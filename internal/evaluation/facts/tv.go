@@ -1,60 +1,44 @@
 package facts
 
 import (
-	"errors"
-	"regexp"
-
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 )
 
-var episodeCoordinate = regexp.MustCompile(`[Ss][0-9]+[Ee][0-9]+`)
-
-// TV fills base with the facts the runtime TV parser observes in a title
-// that names no particular episode, as custom-format tests do (PRF-090).
-// The structure comes from the Sonarr cascade (D8); the attributes come from
-// the shared attribute parser, read from the episode coordinate on when the
-// title has one, as episode evaluation does, so words in the series name
-// cannot change quality. A title without TV numbering still gets its
-// attributes and keeps release_type, season and episode Unknown.
+// TV fills base with the TV facts used by the custom-format tester.
 func TV(title string, base cond.Facts, item Item) (cond.Facts, error) {
-	structure, err := tv.Parse(title)
-	numbered := err == nil
-	if err != nil && !errors.Is(err, tv.ErrNotParsed) {
-		facts := base
-		facts.Title = title
-		return facts, err
-	}
-	from := title
-	if at := episodeCoordinate.FindStringIndex(title); at != nil {
-		from = title[at[0]:]
-	}
-	parsed, err := movie.Parse(from)
+	parsed, err := releaseparser.ParseTVRelease(title)
 	if err != nil {
-		facts := base
-		facts.Title = title
-		return facts, err
+		base.Title = title
+		return base, err
 	}
-	parsed.Title, parsed.Year, parsed.Editions = structure.Title, structure.Year, nil
-	facts := FromMovie(title, parsed, base, item)
+	return FromTV(title, parsed, base, item), nil
+}
+
+// FromTV builds condition facts from an already parsed TV release.
+func FromTV(title string, parsed releaseparser.TVRelease, base cond.Facts, item Item) cond.Facts {
+	structure := parsed.Structure
+	facts := FromMovie(title, movie.Release{Title: structure.Title, Year: structure.Year, Attributes: parsed.Attributes}, base, item)
 	facts.Editions = cond.Known[[]string]{}
 	facts.ReleaseType = cond.Known[string]{}
-	if !numbered {
+	if structure.Title == "" {
 		facts.ParsedTitle = cond.Known[string]{}
-		return facts, nil
 	}
+
 	switch {
 	case structure.FullSeason:
 		facts.ReleaseType = cond.Is("season_pack")
 	case len(structure.Episodes) > 1:
 		facts.ReleaseType = cond.Is("multi_episode")
+	case structure.AirDate != "":
+		facts.ReleaseType = cond.Is("single_episode")
 	case len(structure.Episodes) == 1:
 		facts.ReleaseType = cond.Is("single_episode")
 		facts.Episode = cond.Is(structure.Episodes[0])
 	}
-	if len(structure.Seasons) == 1 {
+	if len(structure.Seasons) == 1 && structure.AirDate == "" {
 		facts.Season = cond.Is(structure.Seasons[0])
 	}
-	return facts, nil
+	return facts
 }

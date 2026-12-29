@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -325,8 +326,16 @@ func valuesOf(ctx context.Context, client *ent.Client, c Candidate, needs map[st
 				}
 				if needs["release_group"] {
 					name := strings.TrimSuffix(path.Base(f.Path), path.Ext(f.Path))
-					if parsed, err := movie.Parse(name); err == nil && parsed.Attributes.Group != "" {
-						v.Sets["release_group"] = append(v.Sets["release_group"], parsed.Attributes.Group)
+					var group string
+					if c.MediaKind == "tv" {
+						if parsed, err := releaseparser.ParseTVRelease(name); err == nil {
+							group = parsed.Attributes.Group
+						}
+					} else if parsed, err := movie.Parse(name); err == nil {
+						group = parsed.Attributes.Group
+					}
+					if group != "" {
+						v.Sets["release_group"] = append(v.Sets["release_group"], group)
 					}
 				}
 			}

@@ -681,6 +681,7 @@
   TestTVEpisodeWorkflow
   TestTVFailedGrabPromotesFallback
   TestTVFetchPolicy
+  TestTVFileHolderQualityEvidence
   TestTVFileWorkGetsLongDeadline
   TestTVFinishedPayloadCanBeBlocked
   TestTVGrabAndDownloads
@@ -1034,7 +1035,6 @@
 [internal/evaluation/customformat]
   TestCompileProblemsDisableOnlyTheirFormat
   TestDictionarry
-  TestDictionarryOutcomeRejectsUnevaluatedPendingCase
   TestEnrichFields
   TestEnrichmentMetrics
   TestEvaluateLazily
@@ -1070,6 +1070,7 @@
   TestPropersAndRepacks
   TestQualityOrderingAndGroups
   TestSearchRanking
+  TestTVAttributeParity
   TestTVRankCoverageAndOptionalFlags
   TestTVSelectionDeferredHoldAndDominance
   TestTVSelectionExplainsWinningCombination
@@ -1083,6 +1084,7 @@
   TestApplyProbe
   TestLanguageAggregation
   TestMovieFacts
+  TestTVFactsUseSonarrQualityAndGroup
   TestUnparsableTitleKeepsOnlyKnownFacts
 [internal/evaluation/quality]
   TestCatalogueIDsAreUniqueAndDerivable

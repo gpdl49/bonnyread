@@ -47,7 +47,7 @@ func MatchDailyEpisode(release, seriesTitle, airDate string) (int, bool) {
 	prefix := release[:start]
 	last, _ := utf8.DecodeLastRuneInString(prefix)
 	title := normalizedTitle(seriesTitle)
-	if !titleSeparator(last) || title == "" || !strings.EqualFold(normalizedTitle(prefix), title) {
+	if !titleSeparator(last) || title == "" || !matchesSeriesPrefix(prefix, title) {
 		return 0, false
 	}
 	if suffix := release[end:]; dailyPart.MatchString(suffix) || !unambiguousSuffix(suffix) {

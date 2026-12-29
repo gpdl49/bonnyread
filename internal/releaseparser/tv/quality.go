@@ -27,6 +27,8 @@ type Attributes struct {
 	Quality  Quality
 	Revision Revision
 	Group    string
+	// NamedSource distinguishes a source token from resolution, codec or extension defaults.
+	NamedSource bool
 }
 
 type Revision struct {
@@ -188,7 +190,7 @@ func ParseAttributes(title string) (Attributes, error) {
 	}
 	m := &matcher{}
 	name := strings.TrimSpace(title)
-	q, revision := m.parseQualityName(name)
+	q, revision, namedSource := m.parseQualityName(name)
 	if q == qUnknown && !strings.ContainsAny(name, "\"<>|\x00") {
 		q = extensionQuality(filepath.Ext(name))
 	}
@@ -196,14 +198,14 @@ func ParseAttributes(title string) (Attributes, error) {
 	if m.err != nil {
 		return Attributes{}, m.err
 	}
-	return Attributes{Quality: q.project(), Revision: revision, Group: group}, nil
+	return Attributes{Quality: q.project(), Revision: revision, Group: group, NamedSource: namedSource}, nil
 }
 
-func (m *matcher) parseQualityName(name string) (quality, Revision) {
+func (m *matcher) parseQualityName(name string) (quality, Revision, bool) {
 	normalized := strings.TrimSpace(strings.ReplaceAll(name, "_", " "))
 	revision := m.revision(name, normalized)
 	if m.find(rawHD, normalized) != nil {
-		return qRawHD, revision
+		return qRawHD, revision, true
 	}
 	sources := m.all(qualitySource, normalized)
 	resolution := m.resolution(normalized)
@@ -218,113 +220,113 @@ func (m *matcher) parseQualityName(name string) (quality, Revision) {
 		case group(source, "bluray") != nil:
 			switch {
 			case group(codec, "xvid") != nil || group(codec, "divx") != nil:
-				return qBluray480, revision
+				return qBluray480, revision, true
 			case resolution == 2160:
-				return pick(remux, qRemux2160, qBluray2160), revision
+				return pick(remux, qRemux2160, qBluray2160), revision, true
 			case resolution == 1080:
-				return pick(remux, qRemux1080, qBluray1080), revision
+				return pick(remux, qRemux1080, qBluray1080), revision, true
 			case resolution == 576:
-				return qBluray576, revision
+				return qBluray576, revision, true
 			case resolution == 360 || resolution == 480 || resolution == 540:
-				return qBluray480, revision
+				return qBluray480, revision, true
 			case remux && resolution != 720:
-				return qRemux1080, revision
+				return qRemux1080, revision, true
 			}
-			return qBluray720, revision
+			return qBluray720, revision, true
 		case group(source, "webdl") != nil:
 			switch {
 			case resolution == 2160:
-				return qWEBDL2160, revision
+				return qWEBDL2160, revision, true
 			case resolution == 1080:
-				return qWEBDL1080, revision
+				return qWEBDL1080, revision, true
 			case resolution == 720 || strings.Contains(name, "[WEBDL]"):
-				return qWEBDL720, revision
+				return qWEBDL720, revision, true
 			}
-			return qWEBDL480, revision
+			return qWEBDL480, revision, true
 		case group(source, "webrip") != nil:
 			switch resolution {
 			case 2160:
-				return qWEBRip2160, revision
+				return qWEBRip2160, revision, true
 			case 1080:
-				return qWEBRip1080, revision
+				return qWEBRip1080, revision, true
 			case 720:
-				return qWEBRip720, revision
+				return qWEBRip720, revision, true
 			}
-			return qWEBRip480, revision
+			return qWEBRip480, revision, true
 		case group(source, "hdtv") != nil:
 			switch {
 			case m.find(mpeg2, normalized) != nil:
-				return qRawHD, revision
+				return qRawHD, revision, true
 			case resolution == 2160:
-				return qHDTV2160, revision
+				return qHDTV2160, revision, true
 			case resolution == 1080:
-				return qHDTV1080, revision
+				return qHDTV1080, revision, true
 			case resolution == 720 || strings.Contains(name, "[HDTV]"):
-				return qHDTV720, revision
+				return qHDTV720, revision, true
 			}
-			return qSDTV, revision
+			return qSDTV, revision, true
 		case group(source, "bdrip") != nil || group(source, "brrip") != nil:
 			switch resolution {
 			case 720:
-				return qBluray720, revision
+				return qBluray720, revision, true
 			case 1080:
-				return qBluray1080, revision
+				return qBluray1080, revision, true
 			case 2160:
-				return qBluray2160, revision
+				return qBluray2160, revision, true
 			}
-			return qBluray480, revision
+			return qBluray480, revision, true
 		case group(source, "dvd") != nil:
-			return qDVD, revision
+			return qDVD, revision, true
 		case group(source, "pdtv") != nil || group(source, "sdtv") != nil || group(source, "dsr") != nil || group(source, "tvrip") != nil:
 			switch {
 			case resolution == 1080 || has("1080p"):
-				return qHDTV1080, revision
+				return qHDTV1080, revision, true
 			case resolution == 720 || has("720p"):
-				return qHDTV720, revision
+				return qHDTV720, revision, true
 			case m.find(highDefPDTV, normalized) != nil:
-				return qHDTV720, revision
+				return qHDTV720, revision, true
 			}
-			return qSDTV, revision
+			return qSDTV, revision, true
 		}
 	}
 
 	if len(sources) == 0 && remux && resolution != 0 {
 		switch resolution {
 		case 480:
-			return qBluray480, revision
+			return qBluray480, revision, true
 		case 720:
-			return qBluray720, revision
+			return qBluray720, revision, true
 		case 2160:
-			return qRemux2160, revision
+			return qRemux2160, revision, true
 		case 1080:
-			return qRemux1080, revision
+			return qRemux1080, revision, true
 		}
 	}
 
 	if m.find(animeBluray, normalized) != nil {
 		switch {
 		case resolution == 360 || resolution == 480 || resolution == 540 || resolution == 576 || has("480p"):
-			return qDVD, revision
+			return qDVD, revision, true
 		case resolution == 1080 || has("1080p"):
-			return pick(remux, qRemux1080, qBluray1080), revision
+			return pick(remux, qRemux1080, qBluray1080), revision, true
 		case resolution == 2160 || has("2160p"):
-			return pick(remux, qRemux2160, qBluray2160), revision
+			return pick(remux, qRemux2160, qBluray2160), revision, true
 		case remux && resolution != 720:
-			return qRemux1080, revision
+			return qRemux1080, revision, true
 		}
-		return qBluray720, revision
+		return qBluray720, revision, true
 	}
 
 	if m.find(animeWebDL, normalized) != nil {
 		switch {
 		case resolution == 360 || resolution == 480 || resolution == 540 || resolution == 576 || has("480p"):
-			return qWEBDL480, revision
+			return qWEBDL480, revision, true
 		case resolution == 1080 || has("1080p"):
-			return qWEBDL1080, revision
+			return qWEBDL1080, revision, true
 		case resolution == 2160 || has("2160p"):
-			return qWEBDL2160, revision
+			return qWEBDL2160, revision, true
 		}
-		return qWEBDL720, revision
+		return qWEBDL720, revision, true
 	}
 
 	if resolution != 0 {
@@ -341,48 +343,48 @@ func (m *matcher) parseQualityName(name string) (quality, Revision) {
 		}
 		if source == sourceUnknown {
 			if q, ok := fallback[target]; ok {
-				return q, revision
+				return q, revision, false
 			}
-			return qSDTV, revision
+			return qSDTV, revision, false
 		}
-		return findBySourceAndResolution(source, target), revision
+		return findBySourceAndResolution(source, target), revision, remux
 	}
 
 	if group(codec, "x264") != nil {
-		return qSDTV, revision
+		return qSDTV, revision, false
 	}
 	if strings.Contains(normalized, "848x480") {
 		switch {
 		case strings.Contains(normalized, "dvd"):
-			return qDVD, revision
+			return qDVD, revision, true
 		case has("bluray"):
-			return qBluray480, revision
+			return qBluray480, revision, true
 		}
-		return qSDTV, revision
+		return qSDTV, revision, false
 	}
 	if has("1280x720") {
-		return pick(has("bluray"), qBluray720, qHDTV720), revision
+		return pick(has("bluray"), qBluray720, qHDTV720), revision, has("bluray")
 	}
 	if has("1920x1080") {
-		return pick(has("bluray"), qBluray1080, qHDTV1080), revision
+		return pick(has("bluray"), qBluray1080, qHDTV1080), revision, has("bluray")
 	}
 	switch {
 	case has("bluray720p"):
-		return qBluray720, revision
+		return qBluray720, revision, true
 	case has("bluray1080p"):
-		return qBluray1080, revision
+		return qBluray1080, revision, true
 	case has("bluray2160p"):
-		return qBluray2160, revision
+		return qBluray2160, revision, true
 	}
 	if other := m.find(otherSource, normalized); other != nil {
 		switch {
 		case group(other, "sdtv") != nil:
-			return qSDTV, revision
+			return qSDTV, revision, true
 		case group(other, "hdtv") != nil:
-			return qHDTV720, revision
+			return qHDTV720, revision, true
 		}
 	}
-	return qUnknown, revision
+	return qUnknown, revision, false
 }
 
 func pick(condition bool, yes, no quality) quality {

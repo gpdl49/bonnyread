@@ -63,7 +63,11 @@ func newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 		}
 		var out wanted.Cutoff
 		for _, f := range files {
-			quality, format, score := c.HolderCutoff(ctx, fileHolder(ctx, client, f))
+			holder, err := fileHolder(ctx, client, f, row.MediaKind)
+			if err != nil {
+				return wanted.Cutoff{}, err
+			}
+			quality, format, score := c.HolderCutoff(ctx, holder)
 			out.Quality = out.Quality || quality
 			out.Format = out.Format || format
 			if out.Score == nil || score < *out.Score {

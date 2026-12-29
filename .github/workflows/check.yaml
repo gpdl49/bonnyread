@@ -216,13 +216,16 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Verify pinned Dictionarry custom formats (E1.3)
-        shell: sh
-        run: |
-          set -eu
-          data=$(./scripts/fetch-dictionarry)
-          trap 'rm -rf -- "$data"' EXIT
-          BONNYREAD_DICTIONARRY_DIR="$data" go test -count=1 -run '^TestDictionarry$' -v ./internal/evaluation/customformat
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        with:
+          dotnet-version: '8.0.428'
+      - name: Compare pinned Dictionarry custom formats with Profilarr (E1.3)
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+        run: ./scripts/run-dictionarry
   cardigann-golden:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -1,86 +1,41 @@
-# Dictionarry v1 disagreements (E1.3)
+# Dictionarry v2 custom-format comparison
 
-The original list had 40 cases. PR [#54](https://github.com/gpdl49/bonnyread/pull/54) fixed `v1/cf/DVD Remux/1` and removed it from the list. The movie parser now preserves the DVD source on a DVD remux, covered by `TestParseMovieDVDRemuxKeepsDVDSource`. The pinned format test also passes with the parsed DVD source. The other 39 cases have upstream fixture or pattern discrepancies. The pinned lane still runs and accounts for each in [the pending list](../../scripts/dictionarry-pending.json).
+The 2026-12-29 run compared 1,291 Radarr movie samples and 443 Sonarr series samples with all 256 formats. Of 443,904 pairs, 9,364 matched in both engines, 434,177 matched in neither, 329 matched only in Bonnyread and 34 matched only in Profilarr. The [checked list](../../scripts/dictionarry-differences.json) identifies each remaining difference by `test_releases.id` and `custom_formats.id` at the pins. Each row records the two match booleans in Bonnyread, Profilarr order. The test verifies the cause and fails if a difference appears, disappears or changes direction.
 
-## Reference run
+## Inputs and limits
 
-`scripts/fetch-dictionarry` verifies the fixture files against the repository's hash manifest. The v1 input is Dictionarry commit [`5ba1f9f`](https://github.com/Dictionarry-Hub/database/tree/5ba1f9f163fc9b2aacefe14636f07106802a52d4).
+Both engines receive each sample's declared languages. The [driver](../../scripts/dictionarry-oracle/driver.mjs) records the original language for each of the 12 entities by kind and TMDb ID. Bonnyread receives that as the item's original language. Profilarr receives the additional literal `Original` exactly when the declared list includes that language. Its evaluator looks for the literal token, while Bonnyread resolves the item language per EVL-040. Without the original-language facts and mapping, formats 254, 255 and 257 accounted for 3,558 disagreements. A condition-by-condition control in the driver verified that adding the token changed only conditions on `Original`, including required, negated and except conditions.
 
-For each of the 400 v1 pattern cases, I passed the original decoded YAML strings to Microsoft's `System.Text.RegularExpressions.Regex.Match` on .NET 8.0.34 with invariant culture and a 100 ms timeout. I used `RegexOptions.IgnoreCase` to match PRF-099 and ran `RegexOptions.None` as a case-sensitivity control. I compared the `IgnoreCase` result with the match boolean from Bonnyread's normalised and filtered matcher on the same input. All 400 agreed, including the 34 disagreements with the YAML expectations. Four of those cases agree with their YAML expectation under `None`. The case-sensitivity control establishes the effect of the flag without determining the historical Profilarr runner's options.
+Every pinned sample declares at least one language. For an empty list, Profilarr falls back to its parser's languages. Bonnyread also falls back to parsed languages and resolves a sole unknown language to the item language under EVL-029. No empty-list difference occurs at this pin.
 
-For the five pending custom-format cases, I evaluated the converted v1 condition sets in explain mode with facts from the movie parser. I also ran .NET `IgnoreCase` on each of the two linked release-group patterns against each parsed group value. All ten booleans agreed with the corresponding Bonnyread condition trace. The required Blu-ray source and the release-group group passed in all five cases. The required resolution failed in all five. Replacing only the resolution fact with the required value made each format pass. The saved v1 results cover only the two group regex conditions.
+Five Radarr formats and four Sonarr formats have indexer-flag conditions. Profilarr's entity evaluator gives those conditions a raw false result and has no flag input. Bonnyread receives a known empty flag set with neutral download and upload factors. Flag presence, absence, requirement and negation are also exercised with synthetic inputs in the Go suite. Profilarr likewise has no size input and gives size conditions a raw false result. The pinned formats include zero size conditions.
 
-## Upstream report drafts
+After the per-Arr filter, seven Radarr formats and fourteen Sonarr formats have no conditions. The entity-testing route treats them as misses. The Bonnyread comparison applies the same applicability boundary and counts those pairs in the matrix.
 
-All case numbers below are test IDs in the named v1 YAML records at the pin above.
+## Verified differences
 
-| Cases | Reference evidence | Draft report |
-| --- | --- | --- |
-| ASL 3, 4 · DS4K 3, 4 · HDTV 3, 4 | YAML expects matches. .NET finds none. These three files and `h265.yml` have identical ordered input/expectation pairs. The two claimed positives carry H265 and none of the respective patterns' tokens. | **Replace shared H265 fixtures in ASL, DS4K and HDTV.** Give each pattern a positive fixture with its own token and retain the H265 inputs as negatives where appropriate. |
-| BBC iPlayer 1, 2, 4 · Dropout TV 1, 2, 4 | YAML expects matches. .NET finds none. Both files have the same ordered input/expectation pairs as Apple TV+. The inputs use `APTV` or `Apple TV+` and lack the standalone `iP` or `DRPO` tokens required by the affected patterns. | **Replace Apple TV+ fixtures in BBC iPlayer and Dropout TV.** Add positive examples for `iP` and `DRPO` to the corresponding files. |
-| AVC 1–5 | AVC and HEVC have identical ordered input/expectation pairs. IDs 1–3 expect matches and use `H.265`, `x265`, and `HEVC` respectively. .NET rejects all three. IDs 4–5 expect misses and .NET matches `H.264` and `x264`. Only ID 4 flips under case-sensitive matching. | **Give AVC its own fixture expectations.** Treat the HEVC examples as AVC negatives and the 264 examples as AVC positives under case-insensitive matching. |
-| B&W 1 | YAML expects a match. .NET finds none. The input contains `Black and White 2007`. The long-form branch requires four digits before the colour phrase, and the input lacks the short-form marker. | **Align the B&W fixture with the intended year placement.** If the long-form pattern is meant to require the year first, add a positive with the year before the phrase and mark this case negative. If year-after-colour titles should match, update the pattern and cover both orders. |
-| HDR10 (Missing Groups) 1, 3 | YAML expects matches. .NET finds none. The group names in the inputs are `HDS` and `Aisha@RFX`. The pattern contains neither group and does not match anywhere else in either input. | **Align the Missing Groups fixtures with the group list.** Replace the positives with listed groups or update membership if these two groups are intended to match. |
-| HDR10 (Negation) 1–3 | YAML expects raw matches. .NET finds no `BHDStudio` token in any of the three. The `HDR10 (Missing)` format uses this pattern on a negated release-group condition. The three expectations agree with the inverted condition boolean. | **Test HDR10 negation at the condition level.** Expect a raw regex miss for these inputs. Cover the inversion separately in the format and include a `BHDStudio` example to exercise rejection by the negated condition. |
-| Max Rename 1, 5 · iTunes Rename 2–4 | YAML expects matches. .NET finds none. Each rename suite shares its ordinary service suite's ordered input/expectation pairs. The rename patterns require an adjoining square bracket. Max 1 and 5 and iTunes 4 have bare tokens. iTunes 2 and 3 contain the long form `iTunes`, outside the short-token pattern. | **Give the rename patterns bracketed fixtures.** Add positives such as `[MAX]` and `[iT]` and assert the intended behavior for the bare and long-form names separately. |
-| Repack1 2 · Roku 2, 3 | YAML expects misses. .NET `IgnoreCase` matches `Proper` in `Proper.Pronouns` and `Roku` in `Yuujinchou Roku`. `None` misses in all three. | **Clarify case-insensitive false positives for Repack1 and Roku.** Run the fixtures with the consumer's case-insensitive flags. If these are intended negatives, constrain the token context and add genuine release-marker positives. |
-| x264 3–5 | YAML expects misses. .NET matches `DVDRip` in IDs 3 and 5. ID 4 contains both `DVDRip` and `x264`, and .NET selects the latter. | **Align x264 expectations with the DVDRip alternative.** If DVDRip alone should match, make IDs 3 and 5 positives. Otherwise, revisit the alternative. ID 4 also has an explicit `x264` token and needs its own corrected expectation or an explicit exclusion. |
+| Cause in the checked list | Pairs | Evidence |
+| --- | ---: | --- |
+| `radarr-disc-resolution` | 265 | At the pinned Radarr commit, `QualityParser.ParseQuality` selects the BR-DISK quality with a fixed 1080p resolution. Bonnyread's port agrees. Profilarr retains the separately parsed title resolution, 2160p on 237 pairs and unknown on 28. |
+| `radarr-remux-resolution` | 3 | The pinned Radarr parser selects Remux-1080p. Profilarr retains a 720p token as the resolution. This changes the format's resolution condition. |
+| `radarr-last-source` | 7 | The pinned Radarr parser uses the last source match and selects WEB-DL. Profilarr uses the first source match and selects television. The three releases are 290, 886 and 1286. All three lack a Profilarr movie title and still return parse facts. The source precedence explains the difference. |
+| `sonarr-release-group` | 6 | On releases 1321, 1486 and 1564, the pinned Sonarr release-group parser and Bonnyread select the same group. Profilarr selects a different group. The result changes two formats on each release. |
+| `except-original-in-multilingual-release` | 82 | Format 255 asks for a language other than the original. Under EVL-040, Bonnyread matches a multilingual release containing the original and another language. Profilarr rejects it when the original token is present. The test predicts both outcomes for every sample for formats 254, 255 and 257, including their negation and except clauses. |
 
-### Balanced tier fixtures omit required resolution
+The parser findings were cross-checked with the pinned Arr quality and release-group methods in a disposable probe and the ported parser floors. The lane verifies each listed parser difference by substituting only Profilarr's conflicting fact and rerunning the Bonnyread condition set. All pairs fall into the causes above. The prefilter check also found no difference in 1,156,578 filtered and unfiltered comparisons.
 
-**Draft report.** Five v1 positives pass the saved release-group checks and fail against the current complete custom format. Their title resolution tokens agree with the movie parser output below. The saved results omit the required source and resolution checks. Please rerun the fixtures against the full format and use the required resolution for positive examples, or mark the current titles as negatives.
+The comparison found two Bonnyread faults. Movie group detection missed groups ahead of trailing annotations or ignored an explicit bracketed group. The TV custom-format facts adapter used movie quality and group detection instead of the Sonarr port. Both changes have synthetic tests, and the pinned Arr floors still pass.
 
-| Format | ID | Required resolution | Title and parsed resolution | Matching release-group condition |
-| --- | --- | --- | --- | --- |
-| 2160p Balanced Tier 3 | 1 | 2160p | 1080p | hallowed |
-| 2160p Balanced Tier 3 | 3 | 2160p | 720p | BHDStudio |
-| 720p Balanced Tier 1 | 1 | 720p | 1080p | hallowed |
-| 720p Balanced Tier 1 | 2 | 720p | 2160p | hallowed |
-| 720p Balanced Tier 1 | 4 | 720p | 2160p | BHDStudio |
+## Movie-title observations
 
-## Reproduce the pattern oracle
+The pinned Profilarr route evaluated all 57 releases with an empty `movieTitles` array. The checked list's `missingMovieTitle` object records those release IDs. A value of `true` means Bonnyread also did not parse the movie title. Bonnyread read one, ID 285. The lane checks both parsers' title status for all 57, and fails on any addition or removal. It compares the reported condition facts for these cases in the same pass as all other releases.
 
-From the repository root, use Mike Farah's `yq` and `jq` to decode the pinned YAML into a temporary file. The output shows record IDs and match booleans.
+The driver fails on missing parse results, failing parser requests, invalid regexes, timeouts and missing release or format results. It checks exceptions from the original matching handlers because a false result from those handlers can also mean a timeout or invalid pattern.
 
-```sh
-data=$(./scripts/fetch-dictionarry)
-scratch=$(mktemp -d)
-dotnet new console --framework net8.0 --output "$scratch/oracle"
-yq -o=json -I=0 '
-  . as $pattern | .tests[] |
-  {"ID": ($pattern.name + "/" + (.id | to_string)),
-   "Pattern": $pattern.pattern, "Input": .input, "Expected": .expected}
-' "$data"/database-v1/regex_patterns/*.yml | jq -s . > "$scratch/cases.json"
-```
+## TV runtime parity
 
-Replace the generated `Program.cs` with this program and run `dotnet run --project "$scratch/oracle" -- "$scratch/cases.json"`. Expect 400 rows evaluated and 34 IDs printed.
+The TV comparison exercises the production incumbent parser for all 443 series samples. It checks the facts against the format tester, supplies the sample's declared languages and empty flags, and uses the production facts for the Profilarr comparison. Episode and season candidates use the same Sonarr attributes as the incumbent parser. Synthetic tests exercise both candidate entry points, files and in-flight grabs, including a daily title and a standard-numbered release with a leading anime subgroup.
 
-```csharp
-using System.Globalization;
-using System.Text.Json;
-using System.Text.RegularExpressions;
+Compared with the previous full-name movie parse for TV incumbents, 16 of the 443 names changed quality and five changed group, for 21 distinct names. Among the 406 samples that could be placed by the old strict candidate matcher using their parsed identity, 15 changed quality and four changed group relative to the old movie parse from the coordinate onward. The other 37 still participate in the incumbent and format comparison.
 
-CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-var rows = JsonSerializer.Deserialize<Fixture[]>(File.ReadAllText(args[0]))!;
-var timeout = TimeSpan.FromMilliseconds(100);
-foreach (var row in rows)
-{
-    bool actual = Regex.IsMatch(row.Input, row.Pattern, RegexOptions.IgnoreCase, timeout);
-    if (actual != row.Expected)
-    {
-        bool control = Regex.IsMatch(row.Input, row.Pattern, RegexOptions.None, timeout);
-        Console.WriteLine($"{row.ID} expected={row.Expected} ignoreCase={actual} caseSensitive={control}");
-    }
-}
-Console.WriteLine($"Evaluated {rows.Length} cases");
-
-record Fixture(string ID, string Pattern, string Input, bool Expected);
-```
-
-Run the pinned Bonnyread lane against the same fetch.
-
-```sh
-BONNYREAD_DICTIONARRY_DIR="$data" go test -count=1 -run '^TestDictionarry$' -v ./internal/evaluation/customformat
-```
-
-The lane reported 366 of 400 v1 pattern cases and 40 of 45 current v1 custom-format cases passing, with the remaining 39 accounted for above. It separately counted 241 stale custom-format cases and confirmed zero prefilter differences or timeouts across 786,156 comparisons. The v2 pin has no custom-format test rows.
+On those 406 names, Sonarr gave identical quality from the full name and from the coordinate onward. The full-name rule nevertheless matters when a series-name token also names a resolution. The synthetic “first Sonarr resolution” case verifies that Sonarr reads the first resolution token. The “source word in series name” case verifies that a later WEB-DL source token wins. The ported Sonarr and Radarr corpus results are unchanged.

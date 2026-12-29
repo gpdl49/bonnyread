@@ -66,7 +66,7 @@ func target(incumbents ...Incumbent) Target {
 }
 
 func file(name string, added time.Time) Incumbent {
-	return NewIncumbent(File, "file-1", name, added, facts.Item{})
+	return NewIncumbent("movie", File, "file-1", name, added, facts.Item{})
 }
 
 func evaluate(t *testing.T, c *Compiled, r Release, tg Target, opt Options) Decision {
@@ -359,7 +359,7 @@ func TestPropersAndRepacks(t *testing.T) {
 
 func TestInFlightIncumbent(t *testing.T) {
 	c := compile(t, hdProfile())
-	inflight := NewIncumbent(InFlight, "dl-1", "Lantern.Harbor.2024.1080p.BluRay.x264-Beta", time.Time{}, facts.Item{})
+	inflight := NewIncumbent("movie", InFlight, "dl-1", "Lantern.Harbor.2024.1080p.BluRay.x264-Beta", time.Time{}, facts.Item{})
 	d := evaluate(t, c, release("r", "Lantern.Harbor.2024.1080p.WEB-DL.H264-Alpha"), target(inflight), Options{})
 	if !slices.Equal(codes(d, Fail), []Code{BetterQuality}) || d.Findings[0].Params["incumbent"] != "InFlight" {
 		t.Fatalf("in-flight holder: %+v", d.Findings)

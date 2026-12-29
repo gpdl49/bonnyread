@@ -3,7 +3,6 @@ package releaseparser
 import (
 	"errors"
 
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 )
 
@@ -53,39 +52,26 @@ func TVFacts(title string, hints Hints) (Facts, error) {
 		}
 	}
 
-	attributes, err := tv.ParseAttributes(title)
+	release, err := tvRelease(title, parsed)
 	if err != nil {
 		return Facts{}, err
 	}
-	languages, err := tv.ParseLanguages(title)
-	if err != nil {
-		return Facts{}, err
-	}
-	// Codec, HDR, hardcoded subtitles and obfuscation have no Sonarr
-	// parser; they come from the shared runtime attribute rules.
-	shared, err := movie.Parse(title)
-	if err != nil {
-		return Facts{}, err
-	}
-	quality := attributes.Quality
-	group := attributes.Group
-	if parsed.SubGroup != "" {
-		group = parsed.SubGroup
-	}
+	attributes := release.Attributes
+
 	facts.Attributes = Axes{
-		"source":         nullable(quality.Source),
-		"resolution":     nullable(quality.Resolution),
-		"language":       observe(languages),
-		"codec":          nullable(shared.Attributes.Codec),
-		"hdr":            observe(shared.Attributes.HDR),
-		"hardcoded_subs": observe(shared.Attributes.HardcodedSubs),
-		"obfuscated":     observe(shared.Attributes.Obfuscated),
-		"group":          nullable(group),
+		"source":         nullable(attributes.Source),
+		"resolution":     nullable(attributes.Resolution),
+		"language":       observe(attributes.Languages),
+		"codec":          nullable(attributes.Codec),
+		"hdr":            observe(attributes.HDR),
+		"hardcoded_subs": observe(attributes.HardcodedSubs),
+		"obfuscated":     observe(attributes.Obfuscated),
+		"group":          nullable(attributes.Group),
 		"hash":           nullable(parsed.Hash),
 		"revision":       observe(attributes.Revision),
 	}
-	if quality.Modifier != "" {
-		facts.Attributes["modifier"] = observe(quality.Modifier)
+	if attributes.Modifier != "" {
+		facts.Attributes["modifier"] = observe(attributes.Modifier)
 	}
 	return facts, nil
 }

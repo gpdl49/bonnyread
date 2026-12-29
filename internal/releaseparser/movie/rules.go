@@ -67,6 +67,11 @@ var (
 	bracketGroup      = compile(`[. -]\[(?<group>(?!tmdb(?:id)?-\d+\])[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*)\]$`)
 	knownBracketGroup = compile(`(?<=[. \[])(?<group>Silence|afm72|Panda|Ghost|MONOLITH|Tigole|Joy|ImE|UTR|t3nzin|Anime Time|Project Angel|Hakata Ramen|HONE|GiLG|Vyndros|SEV|Garshasp|Kappa|Natty|RCVR|SAMPA|YOGI|r00t|EDGE2020|RZeroX|FreetheFish|Anna|Bandi|Qman|theincognito|HDO|DusIctv|DHD|CtrlHD|-ZR-|ADC|XZVN|RH|Kametsu|Celdra)(?=\]|\))`)
 	dashGroup         = compile(`-(?!(?:dl|rip|mux|ray|hd|bit)-)(?<group>[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)?)(?<!(?:WEB-(?:DL|RIP|MUX)|BLU-RAY|DTS-(?:HD|X|MA|ES)|\bHD-(?:CAM|TS|TC|DVD)|\bC[. ]?M-\d+|\d{1,2}-bit|\b(?:tmdb(?:id)?|tt[0-9]{7,8})-\d+))$`)
+	// Radarr also reads groups before trailing annotations. The matcher
+	// scans only after the final resolution token to avoid retrying a
+	// lookahead over the same suffix at every dash.
+	inlineGroup     = compile(`-(?<group>[a-z0-9]+(?<second>-[a-z0-9]+)?)(?<!(?:WEB-(?:DL|Rip)|Blu-Ray|480p|576p|720p|1080p|2160p|DTS-(?:HD|X|MA|ES)|-(?:ES|EN|CAT|ENG|JAP|GER|FRA|FRE|ITA|HDRip)|\d{1,2}-bit|[ ._]\d{4}-\d{2}|-\d{2}|tmdb(?:id)?-\d+|tt\d{7,8})(?:\k<second>)?)(?:\b|[-._ ])`)
+	groupResolution = compile(`(?:480p|576p|720p|1080p|2160p)`)
 	// A source-looking token attached to a complete codec token can be a
 	// group name. Keep the codec while excluding that adjacent group.
 	codecDashGroup = compile(`\b(?:[xh][. -]?26[45]|AVC|HEVC|AV1|XviD)-(?<group>WEB[. -]?(?:DL|Rip|Mux)|Blu[. -]?Ray|DVD(?:Rip)?|HDTV)$`)
