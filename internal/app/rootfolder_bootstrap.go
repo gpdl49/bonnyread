@@ -13,8 +13,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/placement"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 )
 
 const rootFolderBootstrapID = 1

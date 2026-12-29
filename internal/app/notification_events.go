@@ -13,9 +13,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 )
 
 func (app *App) setupNotifications(config Config) {

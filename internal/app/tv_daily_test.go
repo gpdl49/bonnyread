@@ -16,11 +16,11 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
-	"github.com/gpdl49/bonnyread/internal/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 )
 
 // The daily fixture's episode airs at 23:30 New York time on 2021-03-04, which

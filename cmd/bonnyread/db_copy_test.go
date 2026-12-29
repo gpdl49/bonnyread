@@ -15,9 +15,9 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
-	"github.com/gpdl49/bonnyread/internal/store"
-	catalogschema "github.com/gpdl49/bonnyread/internal/store/ent/migrate"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	catalogschema "github.com/gpdl49/bonnyread/internal/platform/store/ent/migrate"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 type copyFixtureJob struct {

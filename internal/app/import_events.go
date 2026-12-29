@@ -12,11 +12,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
-	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
-	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 )
 
 // The import events of 06-import.md IMP-095 that the movie and TV episode

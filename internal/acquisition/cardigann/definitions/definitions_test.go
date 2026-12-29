@@ -16,11 +16,11 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
-	"github.com/gpdl49/bonnyread/internal/store/ent/event"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definitionset"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 func body(id, extra string) string {

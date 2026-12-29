@@ -13,9 +13,9 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/platform/claim"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
-	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersession"
+	"github.com/gpdl49/bonnyread/internal/platform/store/schema"
 )
 
 const (

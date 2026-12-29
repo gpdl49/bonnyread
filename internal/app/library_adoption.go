@@ -14,10 +14,10 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
-	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfileextra"
 )
 
 func (app *App) scanLibraryAdoption(ctx context.Context) (httpapi.Reply, error) {

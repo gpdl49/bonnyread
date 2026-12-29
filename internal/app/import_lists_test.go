@@ -11,15 +11,15 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/library"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/exclusion"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importlist"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"github.com/gpdl49/bonnyread/internal/request"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/exclusion"
-	"github.com/gpdl49/bonnyread/internal/store/ent/importlist"
-	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 type listServer struct {

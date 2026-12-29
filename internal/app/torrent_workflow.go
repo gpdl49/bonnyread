@@ -11,8 +11,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) error {

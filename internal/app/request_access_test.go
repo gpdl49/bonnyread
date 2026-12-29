@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/roleassignment"
 )
 
 // Use the same built-in grants and scope conversion as authenticated users.

@@ -12,7 +12,7 @@ import (
 	"errors"
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // StructureAuthority decides a series' identity, seasons, episodes and numbering

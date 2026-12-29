@@ -9,11 +9,11 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // TestTVVanishedGrabResolvesHolds covers DLD-039 with EVL-079: a TV torrent

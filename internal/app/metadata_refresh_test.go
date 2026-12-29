@@ -12,8 +12,8 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
-	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/metadatarefresh"
 )
 
 // Adding a series stores its TMDb id and refresh root (MET-077, MET-102),

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // ScheduledBackupCheck reports a failed last scheduled backup. The last one

@@ -15,10 +15,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
-	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 )
 
 func text(t *testing.T, gather func() ([]byte, error)) string {

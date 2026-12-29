@@ -14,7 +14,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // The TVDB client wired to the catalog-backed resolver and token store, as

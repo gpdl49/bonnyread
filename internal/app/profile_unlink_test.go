@@ -6,12 +6,12 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/pcd/pcdtest"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
-	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
-	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
-	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
 // TestProfileDatabaseUnlinkOverHTTP: an in-use database is refused, then

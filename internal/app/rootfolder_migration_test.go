@@ -138,7 +138,7 @@ func createLegacyRootCatalog(t *testing.T, config Config, adoptionRootID string,
 		names = append(names, "20261214151948_root_folders.sql")
 	}
 	for _, name := range names {
-		data, err := os.ReadFile(filepath.Join("../store/migrations", name))
+		data, err := os.ReadFile(filepath.Join("../platform/store/migrations", name))
 		if err != nil {
 			t.Fatal(err)
 		}

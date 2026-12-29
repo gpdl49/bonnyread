@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // DefaultMaxHold is how long a claim lasts when the caller names no limit.

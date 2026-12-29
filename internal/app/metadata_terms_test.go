@@ -8,7 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/platform/credentials"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // A purge raises one issue with the count and cause; a full refresh resolves it (MET-066, MET-098).

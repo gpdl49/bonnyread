@@ -9,8 +9,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/credentials"
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 )
 
 // Metadata source credentials (MET-085, MET-086). Values are write-only;

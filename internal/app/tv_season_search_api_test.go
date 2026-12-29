@@ -20,11 +20,11 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/model"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 func TestTVSeasonSearchHTTP(t *testing.T) {

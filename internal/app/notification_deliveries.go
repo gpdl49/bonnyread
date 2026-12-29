@@ -19,11 +19,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
-	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationdelivery"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
 )
 
 func (app *App) ListNotificationDeliveries(ctx context.Context, target string, params gen.ListNotificationDeliveriesParams) (gen.NotificationDeliveryList, error) {

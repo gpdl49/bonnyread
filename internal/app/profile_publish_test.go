@@ -11,11 +11,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/pcd"
 	"github.com/gpdl49/bonnyread/internal/pcd/pcdtest"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpatch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
 )
 
 const publishToken = "synthetic-push-token-not-a-secret"

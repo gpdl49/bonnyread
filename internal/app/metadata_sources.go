@@ -18,8 +18,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/credentials"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 )
 
 // Metadata source clients and their credential tests (MET-016, MET-085,

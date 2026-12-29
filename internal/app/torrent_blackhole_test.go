@@ -7,7 +7,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/gpdl49/bonnyread/internal/downloads/policy"
-	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicy"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpolicy"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,11 +20,11 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/event"
-	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 const blackholeInfo = "d6:lengthi13e4:name9:movie.mp412:piece lengthi16384e6:pieces20:01234567890123456789e"

@@ -17,11 +17,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvresolve"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
-	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
-	"github.com/gpdl49/bonnyread/internal/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 )
 
 func (app *App) searchTVMetadata(ctx context.Context, title string) (httpapi.Reply, error) {

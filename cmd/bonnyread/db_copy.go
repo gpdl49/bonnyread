@@ -9,7 +9,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 const dbCopyUsage = "usage: bonnyread db copy --from sqlite:<path> --to postgres:<dsn>"

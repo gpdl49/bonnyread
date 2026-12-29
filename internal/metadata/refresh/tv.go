@@ -19,9 +19,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 )
 
 // TMDbNamespace is the ExternalID namespace of TMDb series ids, TMDb's own

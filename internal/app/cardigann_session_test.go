@@ -18,7 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersession"
 )
 
 const dunlinDefinition = `id: dunlin

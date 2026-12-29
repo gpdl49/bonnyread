@@ -14,13 +14,13 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/lease"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
-	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definition"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/ircchannel"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/ircnetwork"
 )
 
 // IRC network settings and announce injection (03-acquisition §14,

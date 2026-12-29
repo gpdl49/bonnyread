@@ -20,12 +20,12 @@ import (
 	"golang.org/x/crypto/argon2"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
-	"github.com/gpdl49/bonnyread/internal/store/ent/session"
-	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/loginchallenge"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/session"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
 const (

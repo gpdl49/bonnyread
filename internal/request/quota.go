@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
 // Quota limits the units one user may request per media kind in a rolling

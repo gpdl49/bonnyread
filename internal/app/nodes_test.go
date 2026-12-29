@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/node"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // TestPlatformNodeRegistration starts application nodes and checks their

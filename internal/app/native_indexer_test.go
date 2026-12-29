@@ -17,9 +17,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/model"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 func TestNativeIndexerSearchRSSAndGrab(t *testing.T) {

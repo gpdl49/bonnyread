@@ -6,9 +6,9 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/request"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 )
 
 func TestExecuteTVRequestPlan(t *testing.T) {

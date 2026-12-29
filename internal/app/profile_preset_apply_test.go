@@ -10,10 +10,10 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/pcd/pcdtest"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
-	"github.com/gpdl49/bonnyread/internal/store/ent/user"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 // Synthetic presets; every name is invented for this test.

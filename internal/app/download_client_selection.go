@@ -4,8 +4,8 @@ import (
 	"context"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // nzbfastClientID names the NZBFast client among selection candidates.

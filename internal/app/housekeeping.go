@@ -12,7 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 func (app *App) registerHousekeepers(reg *registry.Registrar, retention housekeeping.Retention) error {

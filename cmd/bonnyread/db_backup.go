@@ -17,7 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 const dbBackupUsage = "usage: bonnyread db export [--directory DIR] [--sanitised] | bonnyread db import --archive PATH [--confirm-sanitised] | db copy --from sqlite:<path> --to postgres:<dsn>"

@@ -15,8 +15,8 @@ import (
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"github.com/gpdl49/bonnyread/internal/profiles/merge"
-	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 func init() { allowFileRemotes = true }

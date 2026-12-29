@@ -15,14 +15,14 @@ import (
 	cfeval "github.com/gpdl49/bonnyread/internal/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/evaluation/simulate"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
-	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
-	"github.com/gpdl49/bonnyread/internal/store/ent/item"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettings"
-	"github.com/gpdl49/bonnyread/internal/store/ent/search"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/customformat"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // Profile testing (07-profiles.md §3.17, PRF-090, PRF-092, PRF-093). Every

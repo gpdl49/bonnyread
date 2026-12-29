@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/app"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 const adminUsage = `usage: bonnyread admin create-service-account --preset metrics|automation [--name NAME] [--key-file PATH]`

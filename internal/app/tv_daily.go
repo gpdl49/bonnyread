@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
-	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
-	"github.com/gpdl49/bonnyread/internal/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 )
 
 // Daily series are searched, matched and imported by EpisodeInfo.air_date: the

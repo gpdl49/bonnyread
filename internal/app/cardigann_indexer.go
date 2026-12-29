@@ -12,8 +12,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
 )
 
 // indexerDriver is what search, RSS and grab need from an indexer

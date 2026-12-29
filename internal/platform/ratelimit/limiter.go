@@ -20,7 +20,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // ErrUnknownKey means the key was not registered with this Limiter.

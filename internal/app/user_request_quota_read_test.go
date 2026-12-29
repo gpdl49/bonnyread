@@ -6,12 +6,12 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/library"
-	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 )
 
 func TestDraftRequestQuotaRead(t *testing.T) {

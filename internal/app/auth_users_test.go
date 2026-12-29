@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
-	"github.com/gpdl49/bonnyread/internal/store/ent/event"
-	"github.com/gpdl49/bonnyread/internal/store/ent/session"
-	"github.com/gpdl49/bonnyread/internal/store/ent/user"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/apikey"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/session"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 // sendFrom is send with a chosen client address, for throttle keys.

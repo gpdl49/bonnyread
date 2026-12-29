@@ -1,6 +1,6 @@
 package payload
 
-import "github.com/gpdl49/bonnyread/internal/store/model"
+import "github.com/gpdl49/bonnyread/internal/platform/store/model"
 
 const Redacted = model.Redacted
 

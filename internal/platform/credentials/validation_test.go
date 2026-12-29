@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/credential"
 )
 
 // validation runs inside conformance, so it covers SQLite and PostgreSQL.

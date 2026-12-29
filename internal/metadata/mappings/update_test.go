@@ -15,13 +15,13 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
-	"github.com/gpdl49/bonnyread/internal/store/ent/scenemapping"
-	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mappingdataset"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/scenemapping"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 // fakeGitHub serves the GitHub API calls and raw files of a few

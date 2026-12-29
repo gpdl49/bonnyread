@@ -6,9 +6,9 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
 )
 
 var failUnregistered = policy.Policy{ID: "gone", Name: "Gone", Enabled: true, Priority: 1, Condition: policy.Unregistered,

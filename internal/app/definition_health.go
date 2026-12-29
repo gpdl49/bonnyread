@@ -8,10 +8,10 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definition"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definitionfeed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 )
 
 const (

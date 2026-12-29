@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // Issue codes raised by the built-in checks. platform.temp_space and

@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 // engines runs check with two independent connections to one database:

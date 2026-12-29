@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // Release attribute names that carry announce facts to evaluation. They

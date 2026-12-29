@@ -5,10 +5,10 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingpreset"
-	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysizepreset"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettingspreset"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/namingpreset"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualitysizepreset"
 	"github.com/oapi-codegen/nullable"
 )
 

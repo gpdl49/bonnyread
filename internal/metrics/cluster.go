@@ -11,12 +11,12 @@ import (
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/gpdl49/bonnyread/internal/platform/node"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definitionfeed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 )
 
 // ClusterTTL is how long /metrics/cluster reuses one snapshot (PLT-097).

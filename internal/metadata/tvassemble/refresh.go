@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
 // Refresh applies a TVDB snapshot to a series that is already in the catalog; see

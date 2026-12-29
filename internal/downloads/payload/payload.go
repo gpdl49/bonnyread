@@ -19,7 +19,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // Kind names a payload variant. Values match ACQ-126's payload kinds, with

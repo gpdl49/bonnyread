@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 // catalogs runs a test on SQLite and on PostgreSQL. open returns a new

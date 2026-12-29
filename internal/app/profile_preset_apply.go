@@ -15,12 +15,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/naming"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettings"
-	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/namingscheme"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // Applying a preset copies its values into this server's settings once

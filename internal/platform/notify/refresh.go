@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
-	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationdelivery"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
 )
 
 // Media-server library refresh (06-import.md IMP-078). A refresh target

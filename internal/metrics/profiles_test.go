@@ -10,11 +10,11 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpatch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 func exposition(t *testing.T, p *Process) string {

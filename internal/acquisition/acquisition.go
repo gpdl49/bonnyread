@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 const maxDocument = 8 << 20

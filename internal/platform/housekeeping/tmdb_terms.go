@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // TMDbTermsTask is the daily TMDb terms sweep (MET-066, MET-104).

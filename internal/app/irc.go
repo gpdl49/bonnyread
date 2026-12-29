@@ -27,14 +27,14 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/lease"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
-	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
-	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definitionfeed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerdiscoveredrelease"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/ircchannel"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/ircnetwork"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // IRC ingest runtime (03-acquisition §14): one supervisor per worker node

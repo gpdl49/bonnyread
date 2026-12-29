@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/animeidmap"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
-	"github.com/gpdl49/bonnyread/internal/store/ent/scenemapping"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/animeidmap"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mappingdataset"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/scenemapping"
 )
 
 // Dataset ids.
