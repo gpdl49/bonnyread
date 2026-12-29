@@ -34,6 +34,7 @@ jobs:
   # installer is built here too: makensis runs on Linux, so one job builds the
   # web UI once for every package. Windows only runs the result.
   build:
+    if: github.event_name != 'push' || !github.event.deleted
     name: Build packages
     runs-on: ubuntu-24.04
     timeout-minutes: 40
