@@ -186,7 +186,7 @@ func TestTorrentSeedObligationCapturedAtGrab(t *testing.T) {
 	}
 
 	// A search verdict carries the policy to an interactive grab.
-	eval := &movieEvaluation{torrentConfigured: true}
+	eval := &movieEvaluation{engine: h.app.releaseParser, torrentConfigured: true}
 	verdict := eval.verdict(h.ctx, "id", "indexer", acquisition.Release{Protocol: model.ProtocolTorrent, Title: webAlpha,
 		Attributes: map[string]string{"minimumratio": "1", "minimumseedtime": "3600"}})
 	if verdict.Seed == nil || *verdict.Seed.MinRatio != 1 || *verdict.Seed.MinSeconds != 3600 {
