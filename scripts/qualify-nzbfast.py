@@ -22,7 +22,8 @@ import urllib.parse
 import urllib.request
 
 
-MANIFEST = Path(__file__).resolve().parents[1] / "internal/domain/downloads/nzbfast/qualification.json"
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "internal/domain/downloads/nzbfast/qualification.json"
 RELEASE = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 IMAGE = re.compile(rf"nzbfast/nzbfast:({RELEASE})@sha256:[0-9a-f]{{64}}")
 
@@ -49,7 +50,10 @@ def prepare_fixture(directory):
         "-i", "color=black:s=160x90:r=1/60", "-t", "7200",
         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(media),
     ], check=True)
-    embedded = MANIFEST.parents[1] / "platform/fixture/lantern-harbor.mp4"
+    embedded = ROOT / "internal/platform/fixture/lantern-harbor.mp4"
+    if not embedded.is_file():
+        # Go ignores an overlay entry for a file that no package embeds.
+        raise RuntimeError(f"embedded fixture not found: {embedded}")
     overlay = directory / "overlay.json"
     overlay.write_text(json.dumps({"Replace": {str(embedded): str(media)}}))
 
