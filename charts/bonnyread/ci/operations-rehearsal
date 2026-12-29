@@ -49,11 +49,50 @@ api() {
     -H "Origin: $origin" "$@" "$origin/api/v1$path"
 }
 
+enrol_totp() {
+  api /auth/totp/enrolment -X POST >"$work/totp.json"
+  # Generate a current code for the disposable Owner's new authenticator.
+  python3 - "$work/totp.json" <<'PYTHON' |
+import base64
+import hmac
+import json
+import sys
+import time
+from pathlib import Path
+
+enrolment = json.loads(Path(sys.argv[1]).read_text())
+secret = base64.b32decode(enrolment["secret"])
+step = int(time.time()) // enrolment["period"]
+digest = hmac.digest(secret, step.to_bytes(8, "big"), "sha1")
+offset = digest[-1] & 15
+code = (int.from_bytes(digest[offset:offset + 4], "big") & 0x7fffffff) % 1000000
+print(json.dumps({"code": f"{code:06d}"}))
+PYTHON
+    api /auth/totp/enrolment/confirm -H 'Content-Type: application/json' --data-binary @- \
+      >"$work/recovery-codes.json"
+  rm "$work/totp.json"
+}
+
 sign_in() {
   rm -f "$work/session"
   jq -cn --rawfile password "$work/owner-password" '{username:"owner", password:$password}' |
-    api /auth/login -H 'Content-Type: application/json' --data-binary @-
+    api /auth/login -H 'Content-Type: application/json' --data-binary @- >"$work/login.json"
+  if [[ ! -f $work/recovery-codes.json ]]; then
+    jq -e '.step == "enrol-totp"' "$work/login.json" >/dev/null
+    enrol_totp
+  else
+    # Use a new recovery code for each sign-in, including after the restore.
+    jq -ec --slurpfile recovery "$work/recovery-codes.json" --argjson index "$recovery_index" '
+      select(.step == "totp") |
+      {challenge, recoveryCode: $recovery[0].recoveryCodes[$index]} |
+      select(.challenge and .recoveryCode)
+    ' "$work/login.json" |
+      api /auth/login/totp -H 'Content-Type: application/json' --data-binary @- >/dev/null
+    recovery_index=$((recovery_index + 1))
+  fi
+  rm "$work/login.json"
   api /settings/backup | jq -e '.externalBackupRequired' >/dev/null
+  echo 'Signed in as the Owner with two-factor authentication'
 }
 
 backup_setting() {
@@ -147,7 +186,7 @@ imported_once() {
 
 run_operations_rehearsal() {
   local origin=http://127.0.0.1:17979
-  local deployment=ops-bonnyread
+  local deployment=ops-bonnyread recovery_index=0
   local results_path marker client_id item ops_pod
   export release=ops values_file="$work/ops.yaml"
   export deployment

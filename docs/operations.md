@@ -32,7 +32,7 @@ Set `release` to the Helm release name, `namespace` to the existing namespace, `
 helm install "$release" "$chart" --namespace "$namespace" -f "$values_file" --wait=legacy --timeout=5m
 ```
 
-Open the app through your configured ingress or a loopback port-forward on that origin. Sign in with the bootstrap Owner. Check **Health**, the registered movie and TV roots, and the NZBFast connection. Keep the library's `.bonnyread-root` marker files with the library.
+Open the app through your configured ingress or a loopback port-forward on that origin. Sign in with the bootstrap Owner, enrol TOTP when prompted, and keep the recovery codes in private storage. Check **Health**, the registered movie and TV roots, and the NZBFast connection. Keep the library's `.bonnyread-root` marker files with the library.
 
 ## 3. Back up PostgreSQL
 
@@ -40,7 +40,7 @@ Pause new grabs and NZBFast activity for a backup you can line up with media and
 
 <!-- rehearse: stop -->
 ```fish
-set -l pods (kubectl -n "$namespace" get pods -l "app.kubernetes.io/instance=$release,app.kubernetes.io/name=bonnyread" -o name)
+set -l pods (kubectl -n "$namespace" get pods -l "app.kubernetes.io/instance=$release,app.kubernetes.io/name=bonnyread,app.kubernetes.io/component notin (migrate,metrics-scraper)" -o name)
 or exit 1
 kubectl -n "$namespace" scale "deployment/$deployment" --replicas=0
 or exit 1
@@ -113,5 +113,5 @@ extraEnv:
 Before starting, compare the library and NZBFast queue/history with your backup record. Keep a separate copy of any source you need to preserve. The settings above disable NZBFast cleanup requests. Movie and episode import placement can still move or unlink a verified source as part of import. Start Bonnyread and check readiness, Owner sign-in, settings, root markers and the library.
 
 - A pending job present in the backup can resume using its recorded client ID or submission marker. If the client finished while Bonnyread was stopped, keep the matching history and completed files so it can observe the result.
-- A grab made after the backup has no corresponding job in the restored database. Keep its client entry and files while you check. If it already made it into the library, use library reindexing to reconcile the file in place. For a completed file still outside the library, verify the title and destination. If you place the file yourself, copy it to the intended library path only after checking for an existing copy or conflicting file. Then reindex and verify the match.
-- If Activity shows a missing source, changed root marker, or destination conflict, compare the existing file and its intended path before retrying. Keep the verified library copy, reindex it if its record is missing, and recover a missing source from storage backup if needed. Verify there is one intended library file and record before resuming normal grabs or re-enabling NZBFast cleanup.
+- A grab made after the backup has no corresponding job in the restored database. Keep its client entry and files while you check. If it already made it into the library, run a scan from **Library scans** to reconcile the file in place. Review unmatched files before adopting them. For a completed file still outside the library, verify the title and destination. If you place the file yourself, copy it to the intended library path only after checking for an existing copy or conflicting file. Then scan the library and verify the match.
+- If Activity shows a missing source, changed root marker, or destination conflict, compare the existing file and its intended path before retrying. Keep the verified library copy, rescan it if its record is missing, and recover a missing source from storage backup if needed. Verify there is one intended library file and record before resuming normal grabs or re-enabling NZBFast cleanup.
