@@ -1,0 +1,423 @@
+#!/usr/bin/env bash
+# Sourced by kind-test after it creates an isolated namespace and fixtures.
+guide() {
+  local section=$1
+  local guide_path="$chart/../../docs/operations.md"
+  awk -v label="<!-- rehearse: $section -->" '
+    $0 == label { matches++; previous = $0; next }
+    previous == label && /^```fish$/ { inside = 1; previous = ""; next }
+    inside && /^```$/ { inside = 0; complete++; next }
+    inside { print }
+    { previous = $0 }
+    END { if (matches != 1 || complete != 1) exit 1 }
+  ' "$guide_path" >"$work/guide.fish"
+  test -s "$work/guide.fish"
+  echo "Running guide section: $section (release $release)"
+  chart=$chart namespace=$namespace fish --no-config "$work/guide.fish"
+}
+
+check_guide_commands() {
+  local actual
+  actual=$(awk '
+    /^```fish$/ { print previous }
+    { previous = $0 }
+  ' "$chart/../../docs/operations.md")
+  local expected
+  expected=$(printf '<!-- rehearse: %s -->\n' install stop dump start upgrade rollback restore)
+  if [[ $actual != "$expected" ]]; then
+    echo "Guide command blocks changed. Update the operations rehearsal with the new steps." >&2
+    return 1
+  fi
+}
+
+eventually() {
+  local attempts=$1
+  shift
+  local attempt
+  for ((attempt = 0; attempt < attempts; attempt++)); do
+    if "$@"; then return; fi
+    sleep 2
+  done
+  printf 'Timed out waiting for %s\n' "$1" >&2
+  return 1
+}
+
+api() {
+  local path=$1
+  shift
+  curl -fsS --max-time 10 --cookie "$work/session" --cookie-jar "$work/session" \
+    -H "Origin: $origin" "$@" "$origin/api/v1$path"
+}
+
+enrol_totp() {
+  api /auth/totp/enrolment -X POST >"$work/totp.json"
+  # Generate a current code for the disposable Owner's new authenticator.
+  python3 - "$work/totp.json" <<'PYTHON' |
+import base64
+import hmac
+import json
+import sys
+import time
+from pathlib import Path
+
+enrolment = json.loads(Path(sys.argv[1]).read_text())
+secret = base64.b32decode(enrolment["secret"])
+step = int(time.time()) // enrolment["period"]
+digest = hmac.digest(secret, step.to_bytes(8, "big"), "sha1")
+offset = digest[-1] & 15
+code = (int.from_bytes(digest[offset:offset + 4], "big") & 0x7fffffff) % 1000000
+print(json.dumps({"code": f"{code:06d}"}))
+PYTHON
+    api /auth/totp/enrolment/confirm -H 'Content-Type: application/json' --data-binary @- \
+      >"$work/recovery-codes.json"
+  rm "$work/totp.json"
+}
+
+sign_in() {
+  rm -f "$work/session"
+  jq -cn --rawfile password "$work/owner-password" '{username:"owner", password:$password}' |
+    api /auth/login -H 'Content-Type: application/json' --data-binary @- >"$work/login.json"
+  if [[ ! -f $work/recovery-codes.json ]]; then
+    jq -e '.step == "enrol-totp"' "$work/login.json" >/dev/null
+    enrol_totp
+  else
+    # Use a new recovery code for each sign-in, including after the restore.
+    jq -ec --slurpfile recovery "$work/recovery-codes.json" --argjson index "$recovery_index" '
+      select(.step == "totp") |
+      {challenge, recoveryCode: $recovery[0].recoveryCodes[$index]} |
+      select(.challenge and .recoveryCode)
+    ' "$work/login.json" |
+      api /auth/login/totp -H 'Content-Type: application/json' --data-binary @- >/dev/null
+    recovery_index=$((recovery_index + 1))
+  fi
+  rm "$work/login.json"
+  api /settings/backup | jq -e '.externalBackupRequired' >/dev/null
+  echo 'Signed in as the Owner with two-factor authentication'
+}
+
+backup_setting() {
+  local actual
+  actual=$(api /settings/backup | jq -r .externalBackupAcknowledged)
+  if [[ $actual != "$1" ]]; then
+    printf 'Expected externalBackupAcknowledged=%s, got %s\n' "$1" "$actual" >&2
+    return 1
+  fi
+}
+
+set_backup_setting() {
+  api /settings/backup -X PUT -H 'Content-Type: application/json' \
+    --data "{\"externalBackupAcknowledged\":$1}" >/dev/null
+}
+
+open_app() {
+  if [[ -n ${forward_pid:-} ]]; then
+    kill "$forward_pid" 2>/dev/null || true
+    wait "$forward_pid" 2>/dev/null || true
+  fi
+  kubectl port-forward "deployment/$deployment" 17979:7979 >"$work/forward.log" 2>&1 &
+  forward_pid=$!
+  eventually 30 app_ready
+}
+
+app_ready() {
+  curl -fs --max-time 2 -o /dev/null "$origin/readyz"
+}
+
+write_dsn() {
+  local database=$1
+  kubectl get secret bonnyread-db-app -o json |
+    jq -ej --arg database "$database" '.data.uri | @base64d | sub("/bonnyread(?=[?]|$)"; "/" + $database)' \
+      >"$work/dsn"
+}
+
+create_client() {
+  local name=$1 secret=$2
+  local postgres_image
+  postgres_image=$(kubectl get pod "$db_pod" -o jsonpath='{.spec.containers[?(@.name=="postgres")].image}')
+  test -n "$postgres_image"
+  kubectl run "$name" --image="$postgres_image" --restart=Never \
+    --overrides="$(jq -nc --arg name "$name" --arg secret "$secret" --arg image "$postgres_image" '{
+      spec:{automountServiceAccountToken:false, containers:[{
+        name:$name, image:$image, command:["sleep","infinity"],
+        env:[{name:"DATABASE_URL", valueFrom:{secretKeyRef:{name:$secret,key:"dsn"}}}]
+      }]}
+    }')"
+  kubectl wait --for=condition=Ready "pod/$name" --timeout=180s
+}
+
+native() {
+  kubectl exec "$core_pod" -c chart-probe -- /bin/sh -ec '
+    curl --fail --silent --show-error --get --data-urlencode "mode=$1" \
+      --data-urlencode output=json --data-urlencode "apikey@/run/secrets/bonnyread/nzbfast-key" \
+      "$BONNYREAD_NZBFAST_URL/api"
+  ' sh "$1"
+}
+
+bundle_file() {
+  kubectl exec "$core_pod" -c chart-probe -- /bin/sh -ec "$1"
+}
+
+copy_volume() {
+  kubectl exec "$ops_pod" -c chart-probe -- /bin/sh -ec "$1"
+}
+
+search_result() {
+  api "$results_path" | jq -er 'first(.items[] | select(.accepted)) | .id // empty'
+}
+
+queued_client_id() {
+  native queue | jq -er --arg marker "$marker" \
+    '.queue.slots[] | select(.filename == $marker) | .nzo_id'
+}
+
+completed_in_client() {
+  native history | jq -e --arg marker "$marker" --arg client "$client_id" \
+    '[.history.slots[] | select(.name == $marker)] |
+      length == 1 and .[0].status == "Completed" and .[0].nzo_id == $client' >/dev/null
+}
+
+pending_download() {
+  api /activity | jq -e --arg marker "$marker" --arg client "$client_id" \
+    '.items | any(.id == $marker and .phase == "downloading" and .clientId == $client)' >/dev/null
+}
+
+library_record() {
+  api /items | jq -e --arg id "$item" \
+    '.items | any(.id == $id and .title == "Lantern Harbor" and .monitored)' >/dev/null ||
+    { echo 'The monitored fixture catalog item is missing' >&2; return 1; }
+}
+
+imported_once() {
+  api /activity | jq -e --arg marker "$marker" --arg client "$client_id" \
+    '[.items[] | select(.id == $marker)] |
+      length == 1 and .[0].phase == "imported" and .[0].clientId == $client' >/dev/null
+}
+
+expect_baseline_migration_refusal() {
+  local baseline_values=$1 revision=$2
+  # Run the old migration hook against the upgraded database without
+  # deploying an old application replica or changing the Helm release.
+  helm template "$release" "$chart" --namespace "$namespace" -f "$baseline_values" \
+    --show-only templates/migrate-job.yaml |
+    kubectl create --dry-run=client -f - -o json |
+    jq '.metadata.name = "baseline-schema-check" |
+        del(.metadata.annotations) | .spec.backoffLimit = 0' |
+    kubectl create -f -
+  kubectl wait --for=condition=failed job/baseline-schema-check --timeout=120s
+  kubectl logs job/baseline-schema-check >"$work/baseline-schema-check.log"
+  grep -Fq "database migration $revision is unavailable in this build" "$work/baseline-schema-check.log" ||
+    { echo 'Expected the baseline to reject the recorded migration revision' >&2; return 1; }
+  echo "The baseline migration hook refused schema revision $revision as unavailable in this build"
+}
+
+run_operations_rehearsal() {
+  local origin=http://127.0.0.1:17979
+  local deployment=ops-bonnyread recovery_index=0
+  # Published main image after #393. The D34 migration drops a column and
+  # records an incompatible revision, so restoring the old schema matters.
+  local migration_upgrade=956c00c2c3b0c56eb1cc1f32d7cdb7bfccec7a76
+  local migration_version=20261229440000
+  local migration_sql="SELECT count(*) FROM bonnyread_atlas_revisions WHERE version = '$migration_version'"
+  local baseline_values="$work/ops.yaml"
+  local results_path marker client_id item ops_pod
+  export release=ops values_file="$baseline_values"
+  export deployment
+  export previous_revision=1 backup_client=backup-client restore_client=restore-client
+  export backup_file="$work/bonnyread.dump"
+
+  # A second filesystem for the destination. Two default kind PVCs can have
+  # the same device number, so provision this one explicitly on tmpfs.
+  docker exec "$cluster-control-plane" sh -ec '
+    mkdir -p /mnt/operations-media
+    mount -t tmpfs -o size=4G tmpfs /mnt/operations-media
+    mkdir /mnt/operations-media/movies /mnt/operations-media/tv
+    chown 65532:65532 /mnt/operations-media/movies /mnt/operations-media/tv
+  '
+  kubectl apply -f - <<YAML
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: operations-copy
+spec:
+  capacity: {storage: 4Gi}
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""
+  hostPath: {path: /mnt/operations-media, type: Directory}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: operations-copy
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 4Gi}
+  storageClassName: ""
+  volumeName: operations-copy
+YAML
+  postgres -d postgres -c 'CREATE DATABASE operations OWNER bonnyread'
+  write_dsn operations
+  kubectl create secret generic bonnyread-database --from-file="$work/dsn"
+  cat >"$values_file" <<YAML
+replicaCount: 1
+publicOrigin: $origin
+image:
+  tag: sha-$baseline
+database:
+  existingSecret: bonnyread-database
+indexer:
+  url: http://fixture:8080
+nzbfast:
+  url: http://bonnyread-nzbfast:6789
+auth:
+  bootstrapOwner:
+    username: owner
+secrets:
+  existingSecret: bonnyread-secrets
+paths:
+  downloads: /media/downloads
+  library: /copy/movies
+  tvLibrary: /copy/tv
+media:
+  volumes:
+    - {name: shared, existingClaim: shared, mountPath: /media}
+    - {name: copy, existingClaim: operations-copy, mountPath: /copy}
+YAML
+  # Use the exact recovery environment from the guide.
+  awk '/^extraEnv:$/ { inside = 1 } inside && /^```$/ { exit } inside { print }' \
+    "$chart/../../docs/operations.md" >>"$values_file"
+  guide install
+  open_app
+  sign_in
+  ops_pod=$(check_client_pod "$release")
+  # The device numbers are from the probe container.
+  # shellcheck disable=SC2016
+  copy_volume '
+    test "$(stat -c %d /media/downloads)" != "$(stat -c %d /copy/movies)"
+    df -Pk /media/downloads /copy/movies
+    chmod a-w /copy/movies
+  '
+  api /root-folders | jq -e '
+    .roots[] | select(.path == "/copy/movies") | .issues[] |
+    select(.code == "platform.root_unavailable" and .reason == "root_not_writable")
+  '
+  copy_volume 'chmod u+w /copy/movies'
+  api /root-folders | jq -e '.roots[] | select(.path == "/copy/movies") | .issues == [] and .freeBytes > 0' >/dev/null
+
+  backup_setting false
+  set_backup_setting true
+  guide stop
+  printf 'podAnnotations:\n  operations-revision: second\n' >>"$values_file"
+  guide upgrade
+  open_app
+  sign_in
+  backup_setting true
+  kubectl get deployment "$deployment" -o json | jq -e \
+    '.spec.template.metadata.annotations["operations-revision"] == "second"' >/dev/null
+  guide stop
+  guide rollback
+  open_app
+  sign_in
+  backup_setting true
+  echo 'Owner changed a PostgreSQL setting through the app. It survived the chart upgrade and rollback.'
+
+  native pause >/dev/null
+  item=$(api /items -H 'Content-Type: application/json' \
+    --data '{"metadataId":"fixture:lantern-harbor"}' | jq -er .id)
+  library_record
+  local search
+  search=$(api /searches -H 'Content-Type: application/json' -H 'Idempotency-Key: operations-search' \
+    --data "{\"itemId\":\"$item\"}" | jq -er .searchId)
+  results_path="/searches/$search/results"
+  local result
+  result=$(eventually 40 search_result)
+  marker=$(api "$results_path/$result/grab" -X POST -H 'Idempotency-Key: operations-grab' |
+    jq -er .target.id)
+  client_id=$(eventually 50 queued_client_id)
+  test -n "$client_id"
+  eventually 25 pending_download
+  create_client "$backup_client" bonnyread-database
+
+  guide stop
+  test "$(postgres -d operations -Atc "$migration_sql")" = 0
+  guide dump
+  test -s "$backup_file"
+  guide start
+  open_app
+  sign_in
+  backup_setting true
+  guide stop
+
+  sed "s/tag: sha-$baseline/tag: sha-$migration_upgrade/" "$baseline_values" >"$work/upgraded-values.yaml"
+  values_file="$work/upgraded-values.yaml"
+  guide upgrade
+  open_app
+  sign_in
+  test "$(kubectl get deployment "$deployment" -o jsonpath='{.spec.template.spec.containers[?(@.name=="bonnyread")].image}')" = \
+    "ghcr.io/gpdl49/bonnyread:sha-$migration_upgrade"
+  test "$(postgres -d operations -Atc "$migration_sql")" = 1
+  backup_setting true
+  library_record
+  eventually 25 pending_download
+  echo "Recorded migration $migration_version and verified the existing setting, catalog item and pending download"
+
+  set_backup_setting false
+  backup_setting false
+  guide stop
+  expect_baseline_migration_refusal "$baseline_values" "$migration_version"
+
+  # Let the external client finish after the backup while Bonnyread is off.
+  # Save a separate source copy before allowing the import to move that file.
+  native resume >/dev/null
+  eventually 70 completed_in_client
+  bundle_file 'find /media/downloads/bonnyread-movies -type f -name "*.mp4" -exec cat {} +' >"$work/retained.mp4"
+  cmp "$work/feature-fixture/lantern-harbor.mp4" "$work/retained.mp4"
+
+  postgres -d postgres -c 'CREATE DATABASE operations_restored OWNER bonnyread'
+  write_dsn operations_restored
+  kubectl create secret generic restored-database --from-file="$work/dsn"
+  create_client "$restore_client" restored-database
+  test "$(postgres -d operations_restored -Atc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")" = 0
+  guide restore
+  test "$(postgres -d operations_restored -Atc "$migration_sql")" = 0
+  # Use the pre-upgrade image and a fresh Secret for the restored database.
+  sed 's/existingSecret: bonnyread-database/existingSecret: restored-database/' "$baseline_values" \
+    >"$work/restored-values.yaml"
+  values_file="$work/restored-values.yaml"
+  guide upgrade
+  open_app
+  sign_in
+  test "$(kubectl get deployment "$deployment" -o jsonpath='{.spec.template.spec.containers[?(@.name=="bonnyread")].image}')" = \
+    "ghcr.io/gpdl49/bonnyread:sha-$baseline"
+  test "$(postgres -d operations_restored -Atc "$migration_sql")" = 0
+  test "$(postgres -d operations -Atc "$migration_sql")" = 1
+  test "$(postgres -d postgres -Atc "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = 'operations_restored' AND usename = 'bonnyread')")" = t ||
+    { echo 'Bonnyread is not connected to the restored database' >&2; return 1; }
+  backup_setting true
+  library_record
+  echo 'Confirmed the pre-upgrade image and schema, restored database connection, Owner sign-in, backup setting and catalog item'
+  if ! eventually 80 imported_once; then
+    api /activity | jq -c --arg marker "$marker" --arg client "$client_id" '
+      [.items[] | select(.id == $marker) | {phase, matchesOriginalClient: (.clientId == $client)}]
+    '
+    return 1
+  fi
+  api /items | jq -e --arg id "$item" '
+    .items[] | select(.id == $id) | .files |
+      length == 1 and .[0].source == "import"
+  ' >/dev/null || { echo 'Expected a single imported file for the monitored item' >&2; return 1; }
+  # The monitored-movie API omits transfer even when placement records it.
+  test "$(postgres -d operations_restored -Atc 'SELECT transfer FROM catalog_files')" = copy ||
+    { echo 'Expected one catalog file with transfer method copy' >&2; return 1; }
+  ops_pod=$(check_client_pod "$release")
+  copy_volume 'find /copy/movies -type f -name "*.mp4" -exec cat {} +' >"$work/imported.mp4"
+  cmp "$work/retained.mp4" "$work/imported.mp4"
+  completed_in_client
+  native queue | jq -e --arg marker "$marker" '.queue.slots | all(.filename != $marker)' >/dev/null
+  # The source path is inside the probe container.
+  # shellcheck disable=SC2016
+  if bundle_file 'test -z "$(find /media/downloads/bonnyread-movies -type f -name "*.mp4")"'; then
+    echo 'NZBFast history was retained, but Bonnyread import placement removed the completed source.'
+  fi
+  echo 'Restored into an empty PostgreSQL database, signed in, recovered setting and catalog, and copied the original pending download once.'
+}
