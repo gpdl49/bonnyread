@@ -51,28 +51,39 @@ COPY web/*.go ./web/
 COPY --from=web /src/web/build ./web/build
 COPY scripts/build-ldflags scripts/check-licenses ./scripts/
 COPY build/licenses ./build/licenses
-# Project metadata keys (MET-086) arrive only as optional BuildKit secrets, so
-# they never enter a build argument, the image history or a layer other than
-# the binary. Without the secrets the image has no project keys.
-RUN --mount=type=secret,id=tvdb_api_key,required=false \
-    --mount=type=secret,id=tmdb_api_key,required=false \
-    set -eu; \
-    if [ -s /run/secrets/tvdb_api_key ]; then BONNYREAD_TVDB_API_KEY=$(cat /run/secrets/tvdb_api_key); export BONNYREAD_TVDB_API_KEY; fi; \
-    if [ -s /run/secrets/tmdb_api_key ]; then BONNYREAD_TMDB_API_KEY=$(cat /run/secrets/tmdb_api_key); export BONNYREAD_TMDB_API_KEY; fi; \
-    ldflags=$(./scripts/build-ldflags); \
-    export CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}"; \
-    go build -trimpath -tags webui -ldflags "$ldflags" -o /out/bonnyread ./cmd/bonnyread; \
+RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" \
     go build -trimpath -o /out/fixture ./cmd/fixture
 # Licence report and texts for every shipped Go module and bundled tool (D5, RDM-024).
 COPY --from=tools /out/bundled-tools.tsv /tmp/bundled-tools.tsv
 RUN ./scripts/check-licenses /out/licenses /tmp/bundled-tools.tsv
+
+FROM go AS binary
+ARG BONNYREAD_REQUIRE_PROJECT_KEYS=0
+# Only the release link step sees the BuildKit secrets. Keep its Go cache
+# temporary and suppress Go diagnostics, which can include linker flags.
+RUN --mount=type=secret,id=tvdb_api_key,env=BONNYREAD_TVDB_API_KEY \
+    --mount=type=secret,id=tmdb_api_key,env=BONNYREAD_TMDB_API_KEY \
+    set -eu; \
+    export CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}"; \
+    if [ "$BONNYREAD_REQUIRE_PROJECT_KEYS" = 1 ]; then \
+        ldflags=$(./scripts/build-ldflags); \
+        unset BONNYREAD_TVDB_API_KEY BONNYREAD_TMDB_API_KEY; \
+        GOCACHE=$(mktemp -d); export GOCACHE; \
+        trap 'rm -rf "$GOCACHE"' EXIT; \
+        if ! go build -trimpath -tags webui -ldflags "$ldflags" -o /out/bonnyread ./cmd/bonnyread >/dev/null 2>&1; then \
+            echo 'Failed to link the release binary with project keys' >&2; exit 1; \
+        fi; \
+    else \
+        unset BONNYREAD_TVDB_API_KEY BONNYREAD_TMDB_API_KEY; \
+        go build -trimpath -tags webui -o /out/bonnyread ./cmd/bonnyread; \
+    fi
 
 FROM scratch
 COPY --from=go /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 # Static tools, a 65532-owned /data and a sticky world-writable /tmp.
 COPY --from=tools /out/rootfs/ /
 COPY --from=go /out/licenses /usr/share/licenses/bonnyread
-COPY --from=go /out/bonnyread /bonnyread
+COPY --from=binary /out/bonnyread /bonnyread
 COPY --from=go /out/fixture /fixture
 # DEP-043. The state directory defaults to $BONNYREAD_DATA_DIR/state.
 ENV PATH=/usr/bin \

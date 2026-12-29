@@ -1,4 +1,4 @@
-// Package nzbfast implements the native HTTP contract of NZBFast v1.11.0.
+// Package nzbfast implements the native HTTP contract of NZBFast.
 package nzbfast
 
 import (
@@ -18,7 +18,6 @@ import (
 )
 
 const (
-	Version       = "1.11.0"
 	MovieCategory = "bonnyread-movies"
 	TVCategory    = "bonnyread-tv"
 	Category      = MovieCategory // Default for existing movie callers.
@@ -153,19 +152,6 @@ func (client *Client) request(ctx context.Context, method string, query url.Valu
 	}
 	if err := json.Unmarshal(data, dst); err != nil {
 		return errors.New("invalid NZBFast JSON response")
-	}
-	return nil
-}
-
-func (client *Client) CheckVersion(ctx context.Context) error {
-	var result struct {
-		Version string `json:"nzbfast"`
-	}
-	if err := client.request(ctx, http.MethodGet, url.Values{"mode": {"version"}}, "", nil, &result); err != nil {
-		return err
-	}
-	if result.Version != Version {
-		return errors.New("NZBFast version differs from the qualified version")
 	}
 	return nil
 }

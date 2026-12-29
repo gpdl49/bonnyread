@@ -1,0 +1,19 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["custom.regex"],
+  "automerge": false,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update the newest qualified NZBFast image and retain the previous pin",
+      "managerFilePatterns": ["/^internal/nzbfast/qualification[.]json$/"],
+      "matchStrings": [
+        "\"images\": \\[\n    \"nzbfast/nzbfast:(?<currentValue>\\d+\\.\\d+\\.\\d+)@(?<currentDigest>sha256:[0-9a-f]{64})\""
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "nzbfast/nzbfast",
+      "versioningTemplate": "semver",
+      "autoReplaceStringTemplate": "\"images\": [\n    \"nzbfast/nzbfast:{{{newValue}}}@{{{newDigest}}}\"{{#unless (equals currentValue newValue)}},\n    \"nzbfast/nzbfast:{{{currentValue}}}@{{{currentDigest}}}\"{{/unless}}"
+    }
+  ]
+}

@@ -165,7 +165,7 @@ func TestHTMLUnsupportedDefinitions(t *testing.T) {
 		{"row filter list", "search:\n  rows: {selector: tr, filters: {name: andmatch}}" + fields, "unsupported-row-filter"},
 		{"row selector syntax", "search:\n  rows: {selector: 'tr:hover'}" + fields, "unsupported-selector"},
 		{"empty row selector", "search:\n  rows: {selector: ''}" + fields, "unsupported-selector"},
-		{"templated row selector", "search:\n  rows: {selector: 'tr.{{.Config.x}}'}" + fields, "unsupported-selector"},
+		{"missing class binding in rendered row selector", "search:\n  rows: {selector: 'tr.{{.Config.x}}'}" + fields, "invalid-rendered-selector"},
 		{"preprocessing", "search:\n  preprocessingfilters: [{name: replace}]\n  rows: {selector: tr}" + fields, "unsupported-preprocessing"},
 		{"optional string", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, optional: 'true'}", "unsupported-field"},
 		{"default mapping", "search:\n  rows: {selector: tr}\n  fields:\n    title: {selector: a, optional: true, default: {a: x}}", "unsupported-field"},

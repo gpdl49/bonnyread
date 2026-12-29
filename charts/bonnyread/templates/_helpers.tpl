@@ -44,11 +44,57 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if and (gt (int .Values.replicaCount) 1) (ne $driver "postgres") }}
 {{- fail "replicaCount > 1 requires database.driver=postgres: SQLite supports a single replica (DEP-016, DEP-051)" }}
 {{- end }}
+{{- if .Release.IsUpgrade }}
+{{- if and (eq $driver "sqlite") (not .Values.database.sqliteForTests) }}
+{{- fail "SQLite is for tests only. To keep the existing SQLite database, explicitly set database.driver=sqlite and database.sqliteForTests=true and retain your existing data volume settings." }}
+{{- end }}
+{{- $name := include "bonnyread.fullname" . }}
+{{- $deployment := lookup "apps/v1" "Deployment" .Release.Namespace $name }}
+{{- if not $deployment }}
+{{- fail "Cannot verify the database driver of the existing Bonnyread Deployment. Keep the previous release name and name overrides. Use --dry-run=server to preview an upgrade against the cluster." }}
+{{- end }}
+{{- $previous := "sqlite" }}
+{{- range $deployment.spec.template.spec.containers }}
+{{- if eq .name "bonnyread" }}
+{{- range .env }}
+{{- if eq .name "BONNYREAD_DB_DSN_FILE" }}
+{{- $previous = "postgres" }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if and (eq $previous "sqlite") (eq $driver "postgres") }}
+{{- fail "This release uses SQLite. To keep it for tests, explicitly set database.driver=sqlite and database.sqliteForTests=true and retain the existing data volume settings. To move to PostgreSQL, migrate and verify the data separately before installing a new release against it." }}
+{{- end }}
+{{- if ne $previous $driver }}
+{{- fail "Changing the database driver in a Helm upgrade would replace the database. Keep database.driver=postgres for this release." }}
+{{- end }}
+{{- end }}
 {{- if and (eq $driver "postgres") (not .Values.database.cnpg.enabled) (not .Values.database.existingSecret) }}
-{{- fail "database.driver=postgres requires database.existingSecret (key database.dsnKey) or database.cnpg.enabled" }}
+{{- fail "PostgreSQL requires database.existingSecret (key database.dsnKey) for an existing server or database.cnpg.enabled=true with the CloudNativePG operator installed. SQLite is for tests only (database.driver=sqlite)." }}
 {{- end }}
 {{- if and .Values.database.cnpg.enabled (ne $driver "postgres") }}
 {{- fail "database.cnpg.enabled requires database.driver=postgres" }}
+{{- end }}
+{{- if and .Values.database.cnpg.enabled (or .Values.database.existingSecret .Values.database.listenDsnKey) }}
+{{- fail "Choose either database.cnpg.enabled or an external database.existingSecret and optional database.listenDsnKey." }}
+{{- end }}
+{{- if (.Values.nzbfast.bundled | default dict).enabled }}
+{{- if .Values.nzbfast.url }}
+{{- fail "Choose either nzbfast.url or nzbfast.bundled.enabled." }}
+{{- end }}
+{{- if not .Values.secrets.existingSecret }}
+{{- fail "Bundled NZBFast requires secrets.existingSecret containing the key named by secrets.keys.nzbfastKey." }}
+{{- end }}
+{{- if not (regexMatch "@sha256:[0-9a-f]{64}$" .Values.nzbfast.bundled.image) }}
+{{- fail "nzbfast.bundled.image must be pinned by SHA-256 digest." }}
+{{- end }}
+{{- if or (le (int .Values.podSecurityContext.runAsUser) 0) (le (int .Values.podSecurityContext.runAsGroup) 0) (le (int .Values.podSecurityContext.fsGroup) 0) }}
+{{- fail "Bundled NZBFast shares the non-root runAsUser, runAsGroup and fsGroup from podSecurityContext with Bonnyread." }}
+{{- end }}
+{{- if or (hasKey .Values.securityContext "runAsUser") (hasKey .Values.securityContext "runAsGroup") }}
+{{- fail "Set runAsUser and runAsGroup in podSecurityContext so both Bonnyread and bundled NZBFast use the same identity." }}
+{{- end }}
 {{- end }}
 {{- if not (or .Values.image.tag .Values.image.digest) }}
 {{- fail "set image.tag (for example sha-<commit>) or image.digest" }}
@@ -58,6 +104,49 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- fail "metrics monitors need metrics.bearerTokenSecret.name (an API key with metrics:read) or, with PostgreSQL, metrics.scraperKey.create (DEP-060)" }}
 {{- end }}
 {{- end }}
+{{- end }}
+
+{{- define "bonnyread.nzbfastName" -}}
+{{- printf "%s-nzbfast" (include "bonnyread.fullname" . | trunc 55 | trimSuffix "-") }}
+{{- end }}
+
+{{- define "bonnyread.nzbfastURL" -}}
+{{- if (.Values.nzbfast.bundled | default dict).enabled }}
+{{- printf "http://%s:6789" (include "bonnyread.nzbfastName" .) }}
+{{- else }}
+{{- required "set nzbfast.url or enable nzbfast.bundled.enabled" .Values.nzbfast.url }}
+{{- end }}
+{{- end }}
+
+{{- define "bonnyread.nzbfastDownloadVolume" -}}
+{{- $name := required "set nzbfast.bundled.downloadVolume to a media.volumes[].name" .Values.nzbfast.bundled.downloadVolume }}
+{{- $path := required "set paths.downloads for bundled NZBFast" .Values.paths.downloads }}
+{{- if or (not (isAbs $path)) (ne $path (clean $path)) (eq $path "/") }}
+{{- fail "paths.downloads must be an absolute, clean directory path." }}
+{{- end }}
+{{- range (list "/config" "/watch" "/tmp" "/run/nzbfast-inputs") }}
+{{- if or (eq $path .) (hasPrefix (printf "%s/" .) $path) (hasPrefix (printf "%s/" $path) .) }}
+{{- fail "paths.downloads must be an absolute, clean path separate from NZBFast's config, watch, tmp and secret mounts." }}
+{{- end }}
+{{- end }}
+{{- $volume := dict }}
+{{- range .Values.media.volumes }}
+{{- if eq .name $name }}
+{{- $volume = . }}
+{{- end }}
+{{- end }}
+{{- if not $volume }}
+{{- fail "nzbfast.bundled.downloadVolume must match a media.volumes[].name." }}
+{{- end }}
+{{- $mount := trimSuffix "/" $volume.mountPath }}
+{{- if not (or (eq $path $mount) (hasPrefix (printf "%s/" $mount) $path)) }}
+{{- fail "paths.downloads must be at or below the mountPath of nzbfast.bundled.downloadVolume." }}
+{{- end }}
+{{- $subPath := trimPrefix "/" (trimPrefix $mount $path) }}
+{{- if $volume.subPath }}
+{{- $subPath = trimSuffix "/" (printf "%s/%s" $volume.subPath $subPath) }}
+{{- end }}
+{{- toJson (dict "claim" $volume.existingClaim "subPath" $subPath) }}
 {{- end }}
 
 {{/* The chart generates and registers the Metrics scraper key (DEP-060). */}}

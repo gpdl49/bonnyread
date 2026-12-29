@@ -2,7 +2,6 @@ replicaCount: 3
 image:
   digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
 database:
-  driver: postgres
   existingSecret: bonnyread-db
 indexer:
   url: http://indexer.example.invalid

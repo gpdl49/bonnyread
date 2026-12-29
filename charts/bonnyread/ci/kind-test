@@ -1,0 +1,311 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+chart=$(cd "$(dirname "$0")/.." && pwd)
+cnpg_manifest=${1:?pass the verified CloudNativePG manifest}
+baseline=866d678570b6989f3984edbd28d685d8d1bee49e
+work=$(mktemp -d)
+umask 077
+export KUBECONFIG="$work/kubeconfig"
+cluster="bonnyread-chart-$(basename "$work" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')"
+namespace="chart-test"
+
+cleanup() {
+  status=$?
+  if [[ $status != 0 && -s $KUBECONFIG ]]; then
+    kubectl -n "$namespace" get pods,pvc,jobs,clusters || true
+  fi
+  kind delete cluster --name "$cluster" --kubeconfig "$KUBECONFIG" || true
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+
+kind create cluster --name "$cluster" --kubeconfig "$KUBECONFIG" --wait 120s
+kubectl apply --server-side -f "$cnpg_manifest"
+kubectl -n cnpg-system rollout status deployment/cnpg-controller-manager --timeout=180s
+kubectl create namespace "$namespace"
+kubectl config set-context --current --namespace="$namespace"
+mkdir "$work/legacy"
+git archive "$baseline" charts/bonnyread | tar -xf - -C "$work/legacy"
+
+openssl rand -hex 24 | tr -d '\n' >"$work/indexer-key"
+openssl rand -hex 24 | tr -d '\n' >"$work/nzbfast-key"
+openssl rand -hex 24 | tr -d '\n' >"$work/owner-password"
+kubectl create secret generic bonnyread-secrets \
+  --from-file="$work/indexer-key" --from-file="$work/nzbfast-key" --from-file="$work/owner-password"
+jq -n --arg password "$(openssl rand -hex 24)" '{
+  servers: [{host:"fixture", port:8119, tls:false, enabled:true,
+             username:"fixture", password:$password, connections:1, level:0}]
+}' >"$work/config.json"
+kubectl create secret generic news-servers --from-file="$work/config.json"
+jq -jr '.servers[0].password' "$work/config.json" >"$work/nntp-password"
+kubectl create secret generic fixture-news --from-file=password="$work/nntp-password"
+
+# A plain NNTP and Newznab fixture, and an independent media claim.
+cat <<YAML | kubectl apply -f -
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: shared
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fixture
+spec:
+  selector:
+    app: fixture
+  ports:
+    - {name: http, port: 8080}
+    - {name: nntp, port: 8119}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fixture
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fixture
+  template:
+    metadata:
+      labels:
+        app: fixture
+    spec:
+      containers:
+        - name: fixture
+          image: ghcr.io/gpdl49/bonnyread:sha-$baseline
+          command: [/fixture]
+          args: [-http, "0.0.0.0:8080", -nntp, "0.0.0.0:8119", -origin, "http://fixture:8080"]
+          readinessProbe:
+            httpGet: {path: /livez, port: 8080}
+          env:
+            - name: BONNYREAD_FIXTURE_NNTP_USER
+              value: fixture
+            - name: BONNYREAD_FIXTURE_INDEXER_KEY
+              valueFrom:
+                secretKeyRef: {name: bonnyread-secrets, key: indexer-key}
+            - name: BONNYREAD_FIXTURE_NNTP_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: fixture-news, key: password}
+YAML
+
+bundled_values="$chart/ci/bundled-values.yaml"
+nzbfast_image=$(helm template bonnyread "$chart" -f "$bundled_values" |
+  awk -F'"' '/image: "ghcr.io\/nzbfast\/nzbfast:/ {print $2}')
+test -n "$nzbfast_image"
+cat <<YAML | kubectl apply -f -
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: media-setup
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext: {runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532}
+      containers:
+        - name: media-setup
+          image: $nzbfast_image
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              mkdir -p /media/downloads /media/movies /media/tv
+              mkdir -p /media/external/movies /media/external/tv /media/legacy/movies /media/legacy/tv
+          volumeMounts:
+            - {name: shared, mountPath: /media}
+      volumes:
+        - name: shared
+          persistentVolumeClaim: {claimName: shared}
+YAML
+kubectl wait --for=condition=complete job/media-setup --timeout=180s
+kubectl rollout status deployment/fixture --timeout=120s
+
+helm install bonnyread "$chart" -f "$bundled_values" --wait=legacy --timeout=5m
+kubectl rollout status deployment/bonnyread --timeout=120s
+kubectl rollout status deployment/bonnyread-nzbfast --timeout=120s
+kubectl wait --for=condition=Ready cluster/bonnyread-db --timeout=180s
+echo 'Installed Bonnyread with bundled PostgreSQL and NZBFast'
+
+# The Bonnyread image is scratch. Run a file probe in its pod using precisely its
+# effective user, primary group, media mount and API key mount.
+check_client_pod() {
+  local release=$1
+  local pod
+  pod=$(kubectl get pod -l "app.kubernetes.io/instance=$release,app.kubernetes.io/name=bonnyread" \
+    --field-selector=status.phase=Running -o json |
+    jq -er 'first(.items[] | select(.metadata.deletionTimestamp == null)) | .metadata.name') || return 1
+  kubectl get pod "$pod" -o json | jq --arg image "$nzbfast_image" '
+    .spec as $spec | ($spec.containers[] | select(.name == "bonnyread")) as $core |
+    {spec: {ephemeralContainers: [{
+      name: "chart-probe", image: $image, command: ["/bin/sleep", "600"],
+      securityContext: ($core.securityContext + {
+        runAsUser: $spec.securityContext.runAsUser, runAsGroup: $spec.securityContext.runAsGroup
+      }),
+      env: [$core.env[] | select(.name == "BONNYREAD_NZBFAST_URL")],
+      volumeMounts: [$core.volumeMounts[] | select(.name == "media-shared" or .name == "secrets")]
+    }]}}' |
+    kubectl patch pod "$pod" --subresource=ephemeralcontainers --type=merge --patch-file=/dev/stdin >/dev/null ||
+    return 1
+  kubectl wait --for='jsonpath={.status.ephemeralContainerStatuses[0].state.running.startedAt}' \
+    "pod/$pod" --timeout=120s >/dev/null || return 1
+
+  kubectl exec "$pod" -c chart-probe -- /bin/sh -ec '
+    curl --fail --silent --show-error --get --data-urlencode mode=get_config \
+      --data-urlencode output=json --data-urlencode "apikey@/run/secrets/bonnyread/nzbfast-key" \
+      "$BONNYREAD_NZBFAST_URL/api"
+  ' >"$work/live-config.json" || return 1
+  kubectl get configmap bonnyread-nzbfast -o jsonpath='{.data.settings\.json}' >"$work/settings.json" ||
+    return 1
+  jq -e --slurpfile expected "$work/settings.json" '
+    .config.nzbfast as $live | $expected[0] |
+    del(.categories, .cat_meta, .watch, .update_checks) | to_entries |
+    all(. as $entry | $live[$entry.key] == $entry.value)
+  ' "$work/live-config.json" >/dev/null || {
+    echo "Live NZBFast settings differ from the chart configuration" >&2
+    return 1
+  }
+  jq -e '
+    .config.nzbfast as $live |
+    all(["bonnyread-movies", "bonnyread-tv"][]; . as $category |
+      $live.cat_meta[$category] |
+      .dir == $category and .nzb_name == false and ((.script // "") | . == "" or . == "None")
+    ) and ($live.servers | any(.host == "fixture" and .port == 8119))
+  ' "$work/live-config.json" >/dev/null || {
+    echo "Live NZBFast settings are missing categories or the fixture news server" >&2
+    return 1
+  }
+  rm -f "$work/live-config.json"
+  printf '%s\n' "$pod"
+}
+
+core_pod=$(check_client_pod bonnyread)
+kubectl exec deploy/bonnyread-nzbfast -- /bin/sh -ec '
+  id -u | grep -qx 65532
+  umask 077
+  mkdir /media/downloads/.chart-probe
+  printf "%s\n" nzbfast > /media/downloads/.chart-probe/from-nzbfast
+  touch /config/chart-probe-state
+'
+kubectl exec "$core_pod" -c chart-probe -- /bin/sh -ec '
+  id -u | grep -qx 65532
+  cd /media/downloads/.chart-probe
+  grep -qx nzbfast from-nzbfast
+  printf "%s\n" bonnyread >> from-nzbfast
+  ln from-nzbfast /media/movies/.chart-probe-link
+  test "$(stat -c %i from-nzbfast)" = "$(stat -c %i /media/movies/.chart-probe-link)"
+  rm from-nzbfast
+  grep -qx bonnyread /media/movies/.chart-probe-link
+  rm /media/movies/.chart-probe-link
+  umask 077
+  printf "%s\n" bonnyread > from-bonnyread
+'
+kubectl exec deploy/bonnyread-nzbfast -- /bin/sh -ec '
+  cd /media/downloads/.chart-probe
+  grep -qx bonnyread from-bonnyread
+  printf "%s\n" nzbfast >> from-bonnyread
+  ln from-bonnyread nzbfast-link
+  test "$(stat -c %i from-bonnyread)" = "$(stat -c %i nzbfast-link)"
+  rm from-bonnyread
+  grep -qx nzbfast nzbfast-link
+  rm nzbfast-link
+  rmdir /media/downloads/.chart-probe
+'
+echo 'Shared file read, write, hardlink and delete passed for both workloads'
+
+db_pod=$(kubectl get cluster bonnyread-db -o jsonpath='{.status.currentPrimary}')
+postgres() {
+  kubectl exec "$db_pod" -c postgres -- psql -v ON_ERROR_STOP=1 "$@"
+}
+postgres -d bonnyread -c "CREATE TABLE chart_probe (message text); INSERT INTO chart_probe VALUES ('retained');"
+helm upgrade bonnyread "$chart" -f "$bundled_values" --wait=legacy --timeout=5m \
+  --set podAnnotations.chart-ci-revision=second --set nzbfast.bundled.resources.requests.cpu=10m
+kubectl rollout status deployment/bonnyread --timeout=120s
+kubectl rollout status deployment/bonnyread-nzbfast --timeout=120s
+test "$(postgres -d bonnyread -Atc 'SELECT message FROM chart_probe')" = retained
+kubectl exec deploy/bonnyread-nzbfast -- test -f /config/chart-probe-state
+check_client_pod bonnyread >/dev/null
+echo 'Upgraded both bundled workloads and verified persisted database and NZBFast state'
+
+# The second release brings neither dependency. Give it an independent database
+# on the PostgreSQL service, its own marked library directories, and the
+# separately deployed NZBFast.
+postgres -d postgres -c 'CREATE DATABASE external_bonnyread OWNER bonnyread'
+kubectl get secret bonnyread-db-app -o json |
+  jq -r '.data.uri | @base64d | sub("/bonnyread(?=[?]|$)"; "/external_bonnyread")' >"$work/dsn"
+kubectl create secret generic external-db --from-file="$work/dsn"
+cat >"$work/external.yaml" <<YAML
+image:
+  tag: sha-$baseline
+database:
+  driver: postgres
+  existingSecret: external-db
+indexer:
+  url: http://fixture:8080
+nzbfast:
+  url: http://bonnyread-nzbfast:6789
+auth:
+  bootstrapOwner:
+    username: owner
+secrets:
+  existingSecret: bonnyread-secrets
+paths:
+  downloads: /media/downloads
+  library: /media/external/movies
+  tvLibrary: /media/external/tv
+media:
+  volumes:
+    - name: shared
+      existingClaim: shared
+      mountPath: /media
+YAML
+helm install external "$work/legacy/charts/bonnyread" -f "$work/external.yaml" --wait=legacy --timeout=5m
+helm upgrade external "$chart" --reuse-values --wait=legacy --timeout=5m
+kubectl rollout status deployment/external-bonnyread --timeout=120s
+check_client_pod external >/dev/null
+test "$(postgres -d external_bonnyread -Atc 'SELECT 1')" = 1
+echo 'Upgraded a release with both external dependencies and verified the authenticated NZBFast configuration'
+
+# Install the unmodified 0.1 chart without a driver, then exercise the unsafe
+# config paths against the real release and its SQLite PVC.
+legacy_values="$work/legacy.yaml"
+cat >"$legacy_values" <<'YAML'
+nzbfast:
+  bundled:
+    enabled: false
+  url: http://bonnyread-nzbfast:6789
+database:
+  cnpg:
+    enabled: false
+paths:
+  library: /media/legacy/movies
+  tvLibrary: /media/legacy/tv
+YAML
+helm install legacy "$work/legacy/charts/bonnyread" -f "$bundled_values" -f "$legacy_values" \
+  --wait=legacy --timeout=5m
+expect_upgrade_failure() {
+  local message=$1
+  shift
+  if helm upgrade legacy "$chart" "$@" >"$work/upgrade.out" 2>"$work/upgrade.err" ||
+      ! grep -q "$message" "$work/upgrade.err"; then
+    echo "Expected SQLite upgrade guard: $message" >&2
+    return 1
+  fi
+}
+expect_upgrade_failure 'This release uses SQLite' -f "$bundled_values"
+expect_upgrade_failure 'This release uses SQLite' -f "$work/external.yaml"
+expect_upgrade_failure 'SQLite is for tests only' --reuse-values
+legacy_claim_uid=$(kubectl get pvc legacy-bonnyread-data -o jsonpath='{.metadata.uid}')
+helm upgrade legacy "$chart" -f "$bundled_values" -f "$legacy_values" \
+  --set database.driver=sqlite --set database.sqliteForTests=true --wait=legacy --timeout=5m
+kubectl rollout status deployment/legacy-bonnyread --timeout=120s
+test "$(kubectl get pvc legacy-bonnyread-data -o jsonpath='{.metadata.uid}')" = "$legacy_claim_uid"
+echo 'Legacy upgrade rejected the driver change and retained the SQLite test PVC on explicit opt-in'

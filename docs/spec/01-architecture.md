@@ -160,7 +160,7 @@ _Status (2026-12-29), ARC-021–028:_ D37 schedules the behaviour-preserving res
 | 1 | `platform/*` imports only the standard library, third-party libraries, other `platform/*` packages and the generated `store/ent`. It never imports `domain`, `kinds`, `api` or `app`. |
 | 2 | `domain/*` imports `platform/*` and other `domain/*` packages in an acyclic order. A would-be cycle is broken by an interface owned by the lower package or by a durable event subscriber. |
 | 3 | `kinds/*` import `domain/*` and `platform/*`, never each other. |
-| 4 | `api` imports `domain`, `kinds` (through interfaces) and `platform`. Nothing imports `api` or `app`. |
+| 4 | `api` imports `domain`, `kinds` (through interfaces) and `platform`. Nothing imports `api` or `app`, except the composition roots: `app` may import `api`, and `cmd/*` may import both. |
 
 _Source: design/runtime.md §3.1._
 

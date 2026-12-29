@@ -159,7 +159,7 @@ func Compile(source string) (Template, error) {
 }
 
 // Render substitutes values verbatim in a single pass. Errors return empty output.
-func (t Template) Render(v SearchValues) (string, error) { return t.render(v, nil) }
+func (t Template) Render(v SearchValues) (string, error) { return t.render(v, nil, 0, time.Time{}) }
 
 // RenderEscaped is Render with escape applied to every substituted value,
 // including the current range element and joined categories. Literal template
@@ -167,11 +167,20 @@ func (t Template) Render(v SearchValues) (string, error) { return t.render(v, ni
 // not escaped. A search path uses it so that a value cannot change the URL's
 // structure.
 func (t Template) RenderEscaped(v SearchValues, escape func(string) string) (string, error) {
-	return t.render(v, escape)
+	return t.render(v, escape, 0, time.Time{})
 }
 
-func (t Template) render(v SearchValues, escape func(string) string) (string, error) {
-	values := evaluation{SearchValues: v}
+// RenderEscapedBounded also caps each input read by the template at
+// MaxOutputBytes, including variables used only in conditions.
+func (t Template) RenderEscapedBounded(v SearchValues, escape func(string) string, deadline time.Time) (string, error) {
+	return t.render(v, escape, MaxOutputBytes, deadline)
+}
+
+func (t Template) render(v SearchValues, escape func(string) string, maxInputBytes int, deadline time.Time) (string, error) {
+	if !deadline.IsZero() && !time.Now().Before(deadline) {
+		return "", ErrLimit
+	}
+	values := evaluation{SearchValues: v, maxInputBytes: maxInputBytes, deadline: deadline}
 	var out strings.Builder
 	write := func(s string) bool {
 		if len(s) > MaxOutputBytes-out.Len() {
@@ -247,6 +256,9 @@ func (t Template) render(v SearchValues, escape func(string) string) (string, er
 			}
 			for i, category := range v.Categories {
 				if i > 0 && !write(p.text) {
+					return "", ErrLimit
+				}
+				if maxInputBytes > 0 && len(category) > maxInputBytes {
 					return "", ErrLimit
 				}
 				if escape != nil {

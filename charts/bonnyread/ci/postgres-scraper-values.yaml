@@ -3,7 +3,6 @@
 image:
   tag: sha-0000000
 database:
-  driver: postgres
   existingSecret: bonnyread-db
   listenDsnKey: listen-dsn
 indexer:

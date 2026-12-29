@@ -171,7 +171,9 @@ func quoted(token string) (string, bool) {
 
 type evaluation struct {
 	SearchValues
+	maxInputBytes int
 	err           error
+	deadline      time.Time
 	regexDeadline time.Time
 	download      *url.URL
 	downloadQuery url.Values
@@ -203,6 +205,9 @@ func (e expression) evaluate(v *evaluation, current string) string {
 		}
 		if v.regexDeadline.IsZero() {
 			v.regexDeadline = time.Now().Add(250 * time.Millisecond)
+			if !v.deadline.IsZero() && v.deadline.Before(v.regexDeadline) {
+				v.regexDeadline = v.deadline
+			}
 		}
 		value, err := e.replacement.Replace(input, MaxOutputBytes, v.regexDeadline)
 		v.err = err
@@ -211,11 +216,11 @@ func (e expression) evaluate(v *evaluation, current string) string {
 		}
 		return value
 	case ".DownloadUri.AbsoluteUri", ".DownloadUri.AbsolutePath", ".DownloadUri.PathAndQuery", ".DownloadUri.Query":
-		return v.downloadValue(e.token, e.value)
+		return v.bounded(v.downloadValue(e.token, e.value))
 	case ".":
-		return current
+		return v.bounded(current)
 	case ".Keywords":
-		return v.Keywords
+		return v.bounded(v.Keywords)
 	case ".True":
 		return "True"
 	case ".Categories":
@@ -231,15 +236,23 @@ func (e expression) evaluate(v *evaluation, current string) string {
 			return strconv.Itoa(year)
 		}
 	case "Query":
-		return v.Query[e.value]
+		return v.bounded(v.Query[e.value])
 	case "Config":
-		return v.Config[e.value]
+		return v.bounded(v.Config[e.value])
 	case "Result":
-		return v.Result[e.value]
+		return v.bounded(v.Result[e.value])
 	case "":
 		return e.value
 	}
 	return ""
+}
+
+func (v *evaluation) bounded(value string) string {
+	if v.maxInputBytes > 0 && len(value) > v.maxInputBytes {
+		v.err = ErrLimit
+		return ""
+	}
+	return value
 }
 
 func (v *evaluation) downloadValue(token, key string) string {

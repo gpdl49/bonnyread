@@ -83,10 +83,17 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 	if app.notifications != nil {
 		checks = append(checks, notify.ScriptCheck{Service: app.notifications})
 	}
-	if prober, ok := app.downloader.(interface{ CheckVersion(context.Context) error }); ok {
-		checks = append(checks, health.DownloadClientCheck{
-			Name: "nzbfast", Probe: prober.CheckVersion,
-			Settings: func(ctx context.Context) error { return app.downloader.Verify(ctx, app.downloadDir) },
+	if prober, ok := app.downloader.(interface {
+		CheckVersionCompatibility(context.Context) (string, error)
+	}); ok {
+		checks = append(checks, nzbfastDownloadHealthCheck{
+			compatibility: prober.CheckVersionCompatibility,
+			DownloadClientCheck: health.DownloadClientCheck{
+				Name: "nzbfast",
+				Settings: func(ctx context.Context) error {
+					return app.downloader.Verify(ctx, app.downloadDir)
+				},
+			},
 		})
 	}
 	if config.BackupMaxAge > 0 && !app.store.IsPostgres() {
@@ -116,6 +123,30 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		},
 	}
 	return nil
+}
+
+// nzbfastDownloadHealthCheck adds the instance-wide version warning to the
+// existing download client check, including when settings drift is also reported.
+type nzbfastDownloadHealthCheck struct {
+	health.DownloadClientCheck
+	compatibility func(context.Context) (string, error)
+}
+
+func (check nzbfastDownloadHealthCheck) Run(ctx context.Context) ([]health.Issue, error) {
+	var warning string
+	check.Probe = func(ctx context.Context) error {
+		var err error
+		warning, err = check.compatibility(ctx)
+		return err
+	}
+	issues, err := check.DownloadClientCheck.Run(ctx)
+	if err == nil && warning != "" {
+		issues = append(issues, health.Issue{
+			Code: "downloads.client_version_untested", Severity: health.SeverityWarning, Subject: "nzbfast",
+			Args: map[string]any{"client": "nzbfast", "message": warning},
+		})
+	}
+	return issues, err
 }
 
 // platformChecks are the PLT-094 checks that depend on the database dialect.
