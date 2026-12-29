@@ -11,9 +11,9 @@ import (
 
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/policy"
-	"github.com/gpdl49/bonnyread/internal/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"

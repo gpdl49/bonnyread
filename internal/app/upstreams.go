@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 )
 
 // A fresh install starts without an indexer, a download client or a library

@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/ratelimit"
 	"github.com/gpdl49/bonnyread/internal/plugins/approval"
 	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
 	"github.com/gpdl49/bonnyread/internal/plugins/plugintest"
 	"github.com/gpdl49/bonnyread/internal/plugins/registry"
-	"github.com/gpdl49/bonnyread/internal/ratelimit"
 )
 
 func TestRateKeyFromManifest(t *testing.T) {

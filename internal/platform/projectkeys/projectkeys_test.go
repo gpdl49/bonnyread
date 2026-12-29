@@ -43,11 +43,11 @@ func TestKeyReadsTheLinkerValue(t *testing.T) {
 }
 
 // TestOnlyTheResolverReadsKeys keeps Key private to the credential resolver
-// in practice: any other package must go through internal/credentials so
+// in practice: any other package must go through internal/platform/credentials so
 // user overrides apply (MET-085) and keys stay in one place.
 func TestOnlyTheResolverReadsKeys(t *testing.T) {
 	root := filepath.Join("..", "..", "..")
-	allowed := map[string]bool{filepath.Join("internal", "credentials"): true, filepath.Join("internal", "platform", "projectkeys"): true}
+	allowed := map[string]bool{filepath.Join("internal", "platform", "credentials"): true, filepath.Join("internal", "platform", "projectkeys"): true}
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -82,7 +82,7 @@ func TestOnlyTheResolverReadsKeys(t *testing.T) {
 		ast.Inspect(file, func(node ast.Node) bool {
 			if selector, ok := node.(*ast.SelectorExpr); ok && selector.Sel.Name == "Key" {
 				if pkg, ok := selector.X.(*ast.Ident); ok && pkg.Name == name {
-					t.Errorf("%s reads a project key; use internal/credentials", rel)
+					t.Errorf("%s reads a project key; use internal/platform/credentials", rel)
 				}
 			}
 			return true

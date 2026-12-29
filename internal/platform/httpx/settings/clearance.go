@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/claim"
+	"github.com/gpdl49/bonnyread/internal/platform/claim"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/store"
 )

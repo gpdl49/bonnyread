@@ -68,9 +68,9 @@ func TestDependencyGraphPackageMetadata(t *testing.T) {
 		graph[pkg.ImportPath] = pkg
 	}
 	aliases := map[string]string{
-		"internal/metrics": "internal/platform/metrics",
-		"internal/library": "internal/domain/library",
-		"internal/health":  "internal/platform/health",
+		"internal/metrics":         "internal/platform/metrics",
+		"internal/library":         "internal/domain/library",
+		"internal/platform/health": "internal/platform/health",
 	}
 	violations := make(map[dependencyEdge]bool)
 	problems := make(map[string]bool)

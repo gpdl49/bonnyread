@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/engine"
-	"github.com/gpdl49/bonnyread/internal/claim"
+	"github.com/gpdl49/bonnyread/internal/platform/claim"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
