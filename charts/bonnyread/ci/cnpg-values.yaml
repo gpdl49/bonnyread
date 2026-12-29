@@ -2,7 +2,6 @@ replicaCount: 2
 image:
   tag: sha-0000000000000000000000000000000000000000
 database:
-  driver: postgres
   cnpg:
     enabled: true
 indexer:

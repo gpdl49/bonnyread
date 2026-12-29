@@ -19,8 +19,10 @@ fullnameOverride: ""
 publicOrigin: ""
 
 database:
-  # sqlite (single replica, data on persistence.data) or postgres.
-  driver: sqlite
+  # PostgreSQL for deployments. SQLite is for tests and development only.
+  driver: postgres
+  # Explicit confirmation for SQLite upgrades, including upgrades from chart 0.1.
+  sqliteForTests: false
   # Secret with the PostgreSQL DSN. Required for postgres unless cnpg.enabled.
   existingSecret: ""
   dsnKey: dsn
@@ -50,7 +52,22 @@ migrations:
 indexer:
   url: ""
 nzbfast:
+  # External NZBFast URL when bundled.enabled is false.
   url: ""
+  bundled:
+    enabled: false
+    # Upstream multi-architecture image for NZBFast 1.11.0.
+    image: ghcr.io/nzbfast/nzbfast:1.11.0@sha256:49bf17d1d5a005c83248e1aab1f9493c7fcc9d0d3163974e9468e90a5fceab41
+    # Secret with a native NZBFast config.json containing the news servers.
+    serversSecret: ""
+    serversKey: config.json
+    # Name of the media.volumes entry containing paths.downloads.
+    downloadVolume: ""
+    state:
+      existingClaim: ""
+      size: 5Gi
+      storageClass: ""
+    resources: {}
 
 auth:
   bootstrapOwner:

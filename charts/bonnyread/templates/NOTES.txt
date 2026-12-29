@@ -21,5 +21,6 @@ Reach the web UI:
 {{- end }}
 {{- if eq .Values.database.driver "sqlite" }}
 
-SQLite supports exactly one replica. Move to PostgreSQL with `bonnyread db copy` before scaling out.
+SQLite is for tests and development only and supports one replica. To keep this
+database on upgrade, explicitly set database.driver=sqlite and database.sqliteForTests=true.
 {{- end }}
