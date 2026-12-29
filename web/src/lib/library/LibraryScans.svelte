@@ -23,8 +23,10 @@
   const active = (root: Schema['LibraryScanResource']) => root.status === 'queued' || root.status === 'running';
 
   async function refresh() {
-    const [scans, missingFiles, unmappedFiles] = await Promise.all([
-      read(api.GET('/api/v1/library/scans')),
+    // Read the status first: polling stops once no scan is active, so the file
+    // lists must be read after the status that says the scan finished.
+    const scans = await read(api.GET('/api/v1/library/scans'));
+    const [missingFiles, unmappedFiles] = await Promise.all([
       read(api.GET('/api/v1/library/missing-files')),
       read(api.GET('/api/v1/library/unmapped-files'))
     ]);
