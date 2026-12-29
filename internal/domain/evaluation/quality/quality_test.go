@@ -1,7 +1,7 @@
 package quality
 
 import (
-	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"testing"
 )
 

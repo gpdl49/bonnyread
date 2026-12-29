@@ -12,7 +12,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 )
 
 // ErrDomain reports a score domain without an in-process parser yet.

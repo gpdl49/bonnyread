@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -25,7 +26,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // ProfileMissing is a Bonnyread reason code (additive under EVL-111): the

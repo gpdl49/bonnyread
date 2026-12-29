@@ -5,12 +5,12 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // Evaluation reads the profile binding and monitoring from the movie's

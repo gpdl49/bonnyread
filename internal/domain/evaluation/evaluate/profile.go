@@ -7,8 +7,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // Item is one profile item: a single quality, or a named group whose

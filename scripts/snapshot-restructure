@@ -7,11 +7,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 export GOWORK=off
 pattern='^(Test|Example|Fuzz)'
-if [ -d internal/releaseparser/eval ]; then
-    evaluator=internal/releaseparser/eval
-else
-    evaluator=internal/domain/releaseparser/eval
-fi
+evaluator=internal/domain/releaseparser/eval
 
 # Pass the same Go build flags to both inventories and the runtime probe.
 # For -tags=webui, build the frontend first as in Check.

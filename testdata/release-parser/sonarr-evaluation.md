@@ -1,6 +1,6 @@
 # Sonarr TV parser floor (E1.1)
 
-The runtime TV parser (`internal/releaseparser/tv`, projected by
+The runtime TV parser (`internal/domain/releaseparser/arr/tv`, projected by
 `releaseparser.TVFacts`) is scored against the pinned Sonarr `ParserTests`
 export. Only aggregate counts and case IDs are recorded here (D24); the
 export stays in a disposable directory.
@@ -12,7 +12,7 @@ From the repository root:
 ```sh
 export_dir=$(./scripts/fetch-parser-corpora)
 trap 'rm -rf -- "${export_dir%/*}"' EXIT
-cd internal/releaseparser/eval
+cd internal/domain/releaseparser/eval
 BONNYREAD_SONARR_EXPORT="$export_dir" GOMAXPROCS=1 \
   go test -count=1 -run '^TestSonarrRuntimeFloor$' -v .
 ```
@@ -52,7 +52,7 @@ was the frozen D8 Arr cascade candidate in the evaluator: structure
 The parser is a regexp2 port of Sonarr's ordered `ReportTitleRegex`
 cascade with `ParseMatchCollection`, plus Sonarr's `QualityParser`,
 `ReleaseGroupParser` and `LanguageParser.ParseLanguages`. See
-[the TV notice](../../internal/releaseparser/tv/NOTICE.arr.md). Codec,
+[the TV notice](../../internal/domain/releaseparser/arr/tv/NOTICE.arr.md). Codec,
 HDR, hardcoded subtitles and obfuscation, which Sonarr does not parse,
 come from the shared runtime movie attribute rules. All 35 synthetic TV
 assertions in [tv.json](tv.json) also conform (`TestSyntheticTVCorpus`).

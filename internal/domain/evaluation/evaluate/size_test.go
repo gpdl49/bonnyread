@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 )
 
 func TestMovieSizeGateBoundaries(t *testing.T) {

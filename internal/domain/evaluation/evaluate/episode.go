@@ -3,7 +3,7 @@ package evaluate
 import (
 	"slices"
 
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 )
 
 // EpisodeTarget identifies one episode in canonical season and episode order.
