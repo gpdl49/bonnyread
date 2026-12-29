@@ -94,7 +94,7 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 			t.Fatal(err)
 		}
 	}
-	payload, err := os.ReadFile("../fixture/lantern-harbor.mp4")
+	payload, err := os.ReadFile("../platform/fixture/lantern-harbor.mp4")
 	if err != nil {
 		t.Fatal(err)
 	}
