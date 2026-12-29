@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 )
@@ -25,11 +26,12 @@ const (
 )
 
 type Options struct {
-	Instance     contract.Instance
-	NodeID       string
-	AllowScripts bool
-	Scrub        func(string) string
-	CanReceive   func(context.Context, *ent.Client, string, contract.EventType, contract.Source) (bool, error)
+	Instance       contract.Instance
+	NodeID         string
+	AllowScripts   bool
+	OutboundClient func() *httpx.Client
+	Scrub          func(string) string
+	CanReceive     func(context.Context, *ent.Client, string, contract.EventType, contract.Source) (bool, error)
 	// OnDiscard publishes the event of a discarded job, by job kind. It runs
 	// once for each job, in the transaction that records the job as published.
 	OnDiscard map[string]func(context.Context, *store.Tx, *rivertype.JobRow) error
@@ -38,8 +40,10 @@ type Options struct {
 type Service struct {
 	db *store.Store
 	Options
-	client *httpx.Client
-	now    func() time.Time
+	client         *httpx.Client
+	transports     map[notificationtarget.Impl]transport
+	transportError error
+	now            func() time.Time
 	// smtpRoots overrides the system roots for SMTP TLS in tests.
 	smtpRoots *x509.CertPool
 	// debounce overrides RefreshDebounce in tests.
@@ -50,7 +54,12 @@ type Service struct {
 }
 
 func New(db *store.Store, options Options) *Service {
-	s := &Service{db: db, Options: options, client: outboundClient(), now: time.Now}
+	factory := options.OutboundClient
+	if factory == nil {
+		factory = NewOutboundClient
+	}
+	transports, err := registerTransports()
+	s := &Service{db: db, Options: options, client: factory(), now: time.Now, transports: transports, transportError: err}
 	for i := range s.locks {
 		s.locks[i] = make(chan struct{}, 1)
 	}
@@ -72,7 +81,7 @@ func (s *Service) LockTarget(ctx context.Context, id string) (func(), error) {
 }
 
 func (s *Service) OnPublish(ctx context.Context, tx *store.Tx, row *ent.Event) error {
-	if _, ok := contract.Lookup(row.Type); !ok {
+	if _, ok := lookupEvent(row.Type); !ok {
 		return nil
 	}
 	var source contract.Source

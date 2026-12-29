@@ -11,6 +11,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -158,7 +159,7 @@ func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *auditLo
 			return httpapi.Reply{}, err
 		}
 		if phase == download.PhaseFailed {
-			if err := notifyDownload(ctx, tx, contract.DownloadFailed, updated, actor, detail, nil); err != nil {
+			if err := downloads.PublishDownload(ctx, tx, contract.DownloadFailed, updated, actor, detail, Slot, nil, ""); err != nil {
 				return httpapi.Reply{}, err
 			}
 		}

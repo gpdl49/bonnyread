@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,12 +33,10 @@ func (app *App) ListNotificationDeliveries(ctx context.Context, target string, p
 			return notFound(err, "Notification connection not found.")
 		}
 		showOutput := connection.Impl != notificationtarget.ImplScript || requestPrincipal(ctx).HasUnscopedOwnerAssignment()
-		recent, err := notify.RecentFinishedDeliveries(ctx, tx.Catalog, target)
+		query, err := notify.DeliveryQuery(ctx, tx.Catalog, target)
 		if err != nil {
 			return err
 		}
-		query := tx.Catalog.NotificationDelivery.Query().Where(notificationdelivery.TargetID(target),
-			notificationdelivery.Or(notificationdelivery.FinishedAtIsNil(), notificationdelivery.IDIn(recent...)))
 		if params.Include != nil {
 			count, err := query.Clone().Count(ctx)
 			if err != nil {
@@ -199,13 +196,13 @@ func notificationCursorError() error {
 }
 
 func (app *App) ListNotificationEventTypes(context.Context) (gen.NotificationEventTypeList, error) {
-	return notificationEventTypes(contract.Types), nil
+	return notificationEventTypes(notify.EventTypes(false)), nil
 }
 
 // ListStagedNotificationEventTypes is the event catalog of the staged request
 // server: the published types and the staged ones.
 func (app *App) ListStagedNotificationEventTypes(context.Context) (gen.NotificationEventTypeList, error) {
-	return notificationEventTypes(append(slices.Clone(contract.Types), contract.StagedTypes()...)), nil
+	return notificationEventTypes(notify.EventTypes(true)), nil
 }
 
 func notificationEventTypes(types []contract.EventType) gen.NotificationEventTypeList {

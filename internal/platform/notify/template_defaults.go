@@ -215,12 +215,11 @@ var defaultTemplates = map[string]contract.Template{
 
 // DefaultTemplate returns the built-in template of an event type.
 func DefaultTemplate(eventType string) contract.Template {
-	t, ok := defaultTemplates[eventType]
+	entry, ok := eventCatalog.definitions[eventType]
 	if !ok {
 		return contract.Template{EventType: eventType}
 	}
-	t.EventType = eventType
-	return t
+	return entry.template
 }
 
 // SyntheticEvent builds a representative event for previews. It never reads

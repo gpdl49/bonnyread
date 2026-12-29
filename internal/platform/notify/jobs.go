@@ -87,7 +87,7 @@ func (s *Service) matches(ctx context.Context, catalog *ent.Client, target *ent.
 	if !match || target.OwnerUserID == "" {
 		return match, nil
 	}
-	kind, ok := contract.Lookup(args.Event.Type)
+	kind, ok := lookupEvent(args.Event.Type)
 	if !ok || s.CanReceive == nil || (kind.Admin && args.Event.Actor.Type == "user" && args.Event.Actor.ID == target.OwnerUserID) {
 		return false, nil
 	}

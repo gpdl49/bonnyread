@@ -262,7 +262,7 @@ func healthSchema() *node {
 }
 
 func rootSchema(eventType string) *node {
-	data := dataSchemas[eventType]
+	data := eventCatalog.definitions[eventType].data
 	if data == nil {
 		return nil
 	}
@@ -279,30 +279,22 @@ func rootSchema(eventType string) *node {
 	)
 }
 
-var testTemplateType = contract.EventType{ID: contract.Test, Description: "A test notification."}
-
 // TemplateEventTypes lists every event type with a default template: the
 // notifiable catalog plus the test event.
 func TemplateEventTypes() []contract.EventType {
-	types := slices.Clone(contract.Types)
-	return append(types, testTemplateType)
+	types := EventTypes(false)
+	return append(types, eventCatalog.test)
 }
 
 // StagedTemplateEventTypes includes the additional types available to the staged server.
 func StagedTemplateEventTypes() []contract.EventType {
-	return append(TemplateEventTypes(), contract.StagedTypes()...)
+	return append(TemplateEventTypes(), eventCatalog.staged...)
 }
 
 // TemplateTypeAvailable reports whether a template type is enabled on this API surface.
 func TemplateTypeAvailable(eventType string, staged bool) bool {
-	if eventType == contract.Test {
-		return true
-	}
-	if staged {
-		_, ok := contract.Lookup(eventType)
-		return ok
-	}
-	return slices.ContainsFunc(contract.Types, func(kind contract.EventType) bool { return kind.ID == eventType })
+	entry, ok := eventCatalog.definitions[eventType]
+	return ok && (staged || !entry.staged)
 }
 
 // Variables documents the template variables of an event type.
@@ -536,10 +528,7 @@ func renderPart(source string, context map[string]any) (string, error) {
 // templateContext copies only the fields declared for the event type.
 func templateContext(event contract.Envelope) (map[string]any, error) {
 	root := rootSchema(event.Type)
-	kind, ok := contract.Lookup(event.Type)
-	if event.Type == contract.Test {
-		kind, ok = testTemplateType, true
-	}
+	definition, ok := eventCatalog.definitions[event.Type]
 	if root == nil || !ok {
 		return nil, fmt.Errorf("event type %q has no templates", event.Type)
 	}
@@ -554,7 +543,7 @@ func templateContext(event contract.Envelope) (map[string]any, error) {
 	return map[string]any{
 		"event": map[string]any{
 			"id": event.ID, "type": event.Type, "time": event.Time.UTC().Format(time.RFC3339),
-			"description": kind.Description, "test": event.Type == contract.Test,
+			"description": definition.event.Description, "test": event.Type == contract.Test,
 		},
 		"instance": map[string]any{"name": event.Instance.Name, "url": event.Instance.URL},
 		"actor":    map[string]any{"type": event.Actor.Type, "id": event.Actor.ID},

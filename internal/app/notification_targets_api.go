@@ -2,10 +2,7 @@ package app
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
-	"path/filepath"
-	"regexp"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,13 +11,11 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
 	"github.com/oapi-codegen/nullable"
 )
@@ -126,14 +121,8 @@ func notificationResource(row *ent.NotificationTarget, showScriptPath, stagedTem
 	return out
 }
 
-func notificationQuery(catalog *ent.Client) *ent.NotificationTargetQuery {
-	return catalog.NotificationTarget.Query().WithSubscriptions(func(query *ent.NotificationSubscriptionQuery) {
-		query.Order(ent.Asc(notificationsubscription.FieldID))
-	})
-}
-
 func readNotificationTarget(ctx context.Context, catalog *ent.Client, id string) (*ent.NotificationTarget, error) {
-	row, err := notificationQuery(catalog).Where(notificationtarget.ID(id)).Only(ctx)
+	row, err := notify.ReadTarget(ctx, catalog, id)
 	return row, notFound(err, "Notification connection not found.")
 }
 
@@ -160,7 +149,7 @@ func (app *App) ListNotificationTargets(ctx context.Context, params gen.ListNoti
 func (app *App) listNotificationTargets(ctx context.Context, params gen.ListNotificationTargetsParams, stagedTemplates bool) (gen.NotificationTargetList, error) {
 	out := gen.NotificationTargetList{Items: []gen.NotificationTarget{}, NextCursor: nullable.NewNullNullable[string]()}
 	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
-		query := notificationQuery(tx.Catalog)
+		query := notify.TargetQuery(tx.Catalog)
 		if params.Include != nil {
 			count, err := query.Clone().Count(ctx)
 			if err != nil {
@@ -212,25 +201,9 @@ func (app *App) createNotificationTarget(ctx context.Context, input gen.Notifica
 			replayed = true
 			return nil
 		}
-		id, err := uuid.NewV7()
-		if err != nil {
-			return err
-		}
-		row := &ent.NotificationTarget{ID: id.String(), Impl: notificationtarget.Impl(input.Driver),
-			Enabled: true, Version: 1, ScriptTimeout: 60, MinSeverity: notificationtarget.MinSeverityWarning}
+		var owner string
 		if input.OwnerUserId != nil {
-			row.OwnerUserID = input.OwnerUserId.String()
-			if _, err := tx.Catalog.User.Get(ctx, row.OwnerUserID); err != nil {
-				return notFound(err, "Notification owner not found.")
-			}
-		}
-		if row.Impl == notificationtarget.ImplScript && !app.notifications.AllowScripts {
-			return problem(422, "validation_failed", "Script notification connections are disabled on this server.")
-		}
-		if row.Impl == notificationtarget.ImplWebhook && !input.SigningSecret.IsSpecified() {
-			var secret [32]byte
-			rand.Read(secret[:])
-			row.SigningSecret = base64.RawURLEncoding.EncodeToString(secret[:])
+			owner = input.OwnerUserId.String()
 		}
 		fields := gen.NotificationTargetUpdate{
 			Name: &input.Name, Enabled: input.Enabled, Urls: input.Urls,
@@ -238,19 +211,11 @@ func (app *App) createNotificationTarget(ctx context.Context, input gen.Notifica
 			ScriptTimeoutSeconds: input.ScriptTimeoutSeconds, MinimumSeverity: input.MinimumSeverity,
 			Subscriptions: input.Subscriptions, Email: input.Email, Templates: input.Templates, Message: input.Message,
 		}
-		if err := app.applyNotificationSettings(row, fields, stagedTemplates); err != nil {
-			return err
-		}
-		if err := tx.Catalog.NotificationTarget.Create().SetID(row.ID).SetImpl(row.Impl).
-			SetOwnerUserID(row.OwnerUserID).SetName(row.Name).SetEnabled(row.Enabled).SetUrls(row.Urls).
-			SetSigningSecret(row.SigningSecret).SetScriptPath(row.ScriptPath).SetScriptArgs(row.ScriptArgs).
-			SetScriptTimeout(row.ScriptTimeout).SetMinSeverity(row.MinSeverity).SetEmail(row.Email).
-			SetSMTPUsername(row.SMTPUsername).SetSMTPPassword(row.SMTPPassword).SetTemplates(row.Templates).
-			SetAccessToken(row.AccessToken).SetRecipient(row.Recipient).SetMessage(row.Message).Exec(ctx); err != nil {
-			return err
-		}
-		if err := replaceSubscriptions(ctx, tx, row.ID, fields.Subscriptions); err != nil {
-			return err
+		row, err := app.notifications.NewTarget(ctx, tx, notificationtarget.Impl(input.Driver), owner, notificationPatch(fields), stagedTemplates, func(err error) error {
+			return notFound(err, "Notification owner not found.")
+		})
+		if err != nil {
+			return notificationSettingsProblem(err)
 		}
 		if err := notificationChange(ctx, tx, audit, row.ID, "created"); err != nil {
 			return err
@@ -259,7 +224,7 @@ func (app *App) createNotificationTarget(ctx context.Context, input gen.Notifica
 		if err != nil {
 			return err
 		}
-		registerNotificationSecrets(row)
+		notify.RegisterTargetSecrets(row)
 		out = notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment(), stagedTemplates)
 		return saveNotificationReplay(ctx, tx, idempotencyID, post.Hash, 201, out)
 	})
@@ -287,22 +252,8 @@ func (app *App) updateNotificationTarget(ctx context.Context, id, tag string, fi
 		if err := checkNotificationTag(row, tag); err != nil {
 			return err
 		}
-		if err := app.applyNotificationSettings(row, fields, stagedTemplates); err != nil {
-			return err
-		}
-		if err := tx.Catalog.NotificationTarget.UpdateOneID(row.ID).
-			SetName(row.Name).SetUrls(row.Urls).SetSigningSecret(row.SigningSecret).SetEnabled(row.Enabled).
-			SetScriptPath(row.ScriptPath).SetScriptArgs(row.ScriptArgs).SetScriptTimeout(row.ScriptTimeout).
-			SetMinSeverity(row.MinSeverity).SetEmail(row.Email).SetSMTPUsername(row.SMTPUsername).SetSMTPPassword(row.SMTPPassword).
-			SetTemplates(row.Templates).SetAccessToken(row.AccessToken).SetRecipient(row.Recipient).SetMessage(row.Message).
-			AddVersion(1).SetFailures(0).ClearDisabledUntil().SetLastError("").Exec(ctx); err != nil {
-			return err
-		}
-		if err := replaceSubscriptions(ctx, tx, row.ID, fields.Subscriptions); err != nil {
-			return err
-		}
-		if err := app.notifications.ClearIssue(ctx, tx, id); err != nil {
-			return err
+		if err := app.notifications.UpdateTarget(ctx, tx, row, notificationPatch(fields), stagedTemplates); err != nil {
+			return notificationSettingsProblem(err)
 		}
 		if err := notificationChange(ctx, tx, audit, row.ID, "updated"); err != nil {
 			return err
@@ -311,7 +262,7 @@ func (app *App) updateNotificationTarget(ctx context.Context, id, tag string, fi
 		if err != nil {
 			return err
 		}
-		registerNotificationSecrets(row)
+		notify.RegisterTargetSecrets(row)
 		out = notificationResource(row, requestPrincipal(ctx).HasUnscopedOwnerAssignment(), stagedTemplates)
 		return nil
 	})
@@ -335,10 +286,7 @@ func (app *App) DeleteNotificationTarget(ctx context.Context, id, tag string) er
 		if err := checkNotificationTag(row, tag); err != nil {
 			return err
 		}
-		if err := tx.Catalog.NotificationTarget.DeleteOneID(id).Exec(ctx); err != nil {
-			return err
-		}
-		if err := app.notifications.ClearIssue(ctx, tx, id); err != nil {
+		if err := app.notifications.DeleteTarget(ctx, tx, id); err != nil {
 			return err
 		}
 		return notificationChange(ctx, tx, audit, id, "deleted")
@@ -364,130 +312,69 @@ func checkNotificationTag(row *ent.NotificationTarget, tag string) error {
 	return nil
 }
 
-func (app *App) applyNotificationSettings(row *ent.NotificationTarget, fields gen.NotificationTargetUpdate, stagedTemplates bool) error {
-	row.Name = strings.TrimSpace(valueOr(fields.Name, row.Name))
-	row.Enabled = valueOr(fields.Enabled, row.Enabled)
-	row.Urls = valueOr(fields.Urls, row.Urls)
-	row.ScriptPath = valueOr(fields.ScriptPath, row.ScriptPath)
-	row.ScriptArgs = valueOr(fields.ScriptArguments, row.ScriptArgs)
-	row.ScriptTimeout = valueOr(fields.ScriptTimeoutSeconds, row.ScriptTimeout)
-	row.MinSeverity = notificationtarget.MinSeverity(valueOr(fields.MinimumSeverity, gen.NotificationSeverity(row.MinSeverity)))
-	if fields.SigningSecret.IsSpecified() {
-		row.SigningSecret, _ = fields.SigningSecret.Get()
+func notificationPatch(fields gen.NotificationTargetUpdate) notify.TargetUpdate {
+	out := notify.TargetUpdate{
+		Name: fields.Name, Enabled: fields.Enabled, Urls: fields.Urls, ScriptPath: fields.ScriptPath,
+		ScriptArguments: fields.ScriptArguments, ScriptTimeoutSeconds: fields.ScriptTimeoutSeconds,
+		SigningSecret: notificationSecret(fields.SigningSecret),
 	}
-	if row.Urls == nil {
-		row.Urls = []string{}
-	}
-	if row.ScriptArgs == nil {
-		row.ScriptArgs = []string{}
+	if fields.MinimumSeverity != nil {
+		value := notificationtarget.MinSeverity(*fields.MinimumSeverity)
+		out.MinimumSeverity = &value
 	}
 	if fields.Email != nil {
-		applyEmailSettings(row, *fields.Email)
+		email := fields.Email
+		out.Email = &notify.EmailSettings{
+			Host: email.Host, Port: email.Port, Security: string(email.Security), From: email.From, To: email.To, ReplyTo: email.ReplyTo,
+			Username: notificationSecret(email.Username), Password: notificationSecret(email.Password),
+		}
 	}
 	if fields.Message != nil {
-		applyMessageSettings(row, *fields.Message)
+		message := fields.Message
+		out.Message = &notify.MessageSettings{AccessToken: notificationSecret(message.AccessToken), Recipient: notificationSecret(message.Recipient), Tags: message.Tags}
+		if message.Priority.IsSpecified() {
+			var priority *int
+			if v, err := message.Priority.Get(); err == nil {
+				priority = &v
+			}
+			out.Message.Priority = &priority
+		}
+		if message.PathMappings != nil {
+			var mappings []contract.PathMapping
+			for _, m := range *message.PathMappings {
+				mappings = append(mappings, contract.PathMapping{From: m.From, To: m.To})
+			}
+			out.Message.PathMappings = &mappings
+		}
 	}
-	if err := app.validateNotificationSettings(row, fields, stagedTemplates); err != nil {
-		return err
+	if fields.Subscriptions != nil {
+		var subs []notify.Subscription
+		for _, sub := range *fields.Subscriptions {
+			subs = append(subs, notify.Subscription{EventPattern: sub.EventPattern, Filter: subscriptionFilter(sub.Filter)})
+		}
+		out.Subscriptions = &subs
 	}
 	if fields.Templates != nil {
-		templates := make([]contract.Template, 0, len(*fields.Templates))
-		// Preserve staged overrides when a shipped server edits the published settings.
-		if !stagedTemplates {
-			for _, t := range row.Templates {
-				if notify.TemplateTypeAvailable(t.EventType, true) && !notify.TemplateTypeAvailable(t.EventType, false) {
-					templates = append(templates, t)
-				}
-			}
-		}
-		for _, t := range *fields.Templates {
-			templates = append(templates, notificationTemplate(t))
-		}
-		row.Templates = templates
+		templates := notificationTemplatesInput(*fields.Templates)
+		out.Templates = &templates
 	}
-	return nil
+	return out
 }
 
-var patternSyntax = regexp.MustCompile(`^(\*|[a-z][a-z_0-9]*(\.[a-z][a-z_0-9]*)*(\.[a-z][a-z_0-9]*|\.\*))$`)
+func notificationSecret(value nullable.Nullable[string]) *string {
+	if !value.IsSpecified() {
+		return nil
+	}
+	text, _ := value.Get()
+	return &text
+}
 
-func (app *App) validateNotificationSettings(row *ent.NotificationTarget, fields gen.NotificationTargetUpdate, stagedTemplates bool) error {
-	invalid := func(detail string) error { return problem(422, "validation_failed", detail) }
-	if row.Name == "" {
-		return invalid("Enter a notification connection name.")
+func notificationTemplatesInput(templates []gen.NotificationTemplate) []contract.Template {
+	out := make([]contract.Template, 0, len(templates))
+	for _, t := range templates {
+		out = append(out, notificationTemplate(t))
 	}
-	hasScriptFields := fields.ScriptPath != nil || fields.ScriptArguments != nil || fields.ScriptTimeoutSeconds != nil
-	if row.Impl != notificationtarget.ImplEmail && fields.Email != nil {
-		return invalid("Only email connections accept SMTP settings.")
-	}
-	if !notify.Templated(row.Impl) && fields.Templates != nil {
-		return invalid("Only email and message connections accept templates.")
-	}
-	if !notify.IsMessageDriver(row.Impl) && fields.Message != nil {
-		return invalid("Only message connections accept message settings.")
-	}
-	switch row.Impl {
-	case notificationtarget.ImplWebhook:
-		if len(row.Urls) != 1 || hasScriptFields || fields.MinimumSeverity != nil {
-			return invalid("Webhooks need one URL and accept signing and subscription settings.")
-		}
-	case notificationtarget.ImplAlertmanager:
-		if len(row.Urls) == 0 || len(row.Urls) > 8 || hasScriptFields || fields.SigningSecret.IsSpecified() ||
-			row.OwnerUserID != "" || len(valueOr(fields.Subscriptions, nil)) != 0 {
-			return invalid("Alertmanager uses system connections with URLs and a minimum severity.")
-		}
-	case notificationtarget.ImplEmail:
-		if len(row.Urls) != 0 || hasScriptFields || fields.SigningSecret.IsSpecified() || fields.MinimumSeverity != nil {
-			return invalid("Email connections need SMTP settings, recipients and subscriptions.")
-		}
-		if err := notify.ValidateEmail(row.Email); err != nil {
-			return invalid(err.Error())
-		}
-		if err := validateTemplates(valueOr(fields.Templates, nil), stagedTemplates); err != nil {
-			return err
-		}
-	case notificationtarget.ImplScript:
-		if !app.notifications.AllowScripts && row.Enabled {
-			return invalid("Script notification connections are disabled on this server.")
-		}
-		if !filepath.IsAbs(row.ScriptPath) || strings.ContainsRune(row.ScriptPath, 0) || row.ScriptTimeout < 1 ||
-			row.ScriptTimeout > 60 || fields.Urls != nil || fields.SigningSecret.IsSpecified() || fields.MinimumSeverity != nil ||
-			slices.ContainsFunc(row.ScriptArgs, func(arg string) bool { return strings.ContainsRune(arg, 0) }) {
-			return invalid("Scripts need an absolute executable path, arguments and a timeout up to 60 seconds.")
-		}
-	case notificationtarget.ImplDiscord, notificationtarget.ImplSlack, notificationtarget.ImplTelegram,
-		notificationtarget.ImplNtfy, notificationtarget.ImplGotify, notificationtarget.ImplPushover,
-		notificationtarget.ImplApprise, notificationtarget.ImplKavita,
-		notificationtarget.ImplPlex, notificationtarget.ImplJellyfin, notificationtarget.ImplEmby, notificationtarget.ImplKodi:
-		if hasScriptFields || fields.SigningSecret.IsSpecified() || fields.MinimumSeverity != nil {
-			return invalid("Message connections accept a URL, message settings, templates and subscriptions.")
-		}
-		if err := notify.ValidateMessage(row.Impl, row.Urls, row.AccessToken, row.Recipient, row.Message); err != nil {
-			return invalid(err.Error())
-		}
-		if err := validateTemplates(valueOr(fields.Templates, nil), stagedTemplates); err != nil {
-			return err
-		}
-	default:
-		return invalid("Choose a supported notification driver.")
-	}
-	for _, endpoint := range row.Urls {
-		if err := notify.ValidateURL(endpoint); err != nil {
-			return invalid(err.Error())
-		}
-	}
-	if row.SigningSecret != "" && len(row.SigningSecret) < 32 {
-		return invalid("Use a webhook signing secret of at least 32 bytes.")
-	}
-	for _, sub := range valueOr(fields.Subscriptions, nil) {
-		if !patternSyntax.MatchString(sub.EventPattern) {
-			return invalid("Use a dotted event ID or wildcard pattern.")
-		}
-		filter := subscriptionFilter(sub.Filter)
-		if filter.OwnOnly && row.OwnerUserID == "" {
-			return invalid("An own-only subscription requires a connection owner.")
-		}
-	}
-	return nil
+	return out
 }
 
 func subscriptionFilter(filter *gen.NotificationFilter) contract.Filter {
@@ -502,76 +389,6 @@ func subscriptionFilter(filter *gen.NotificationFilter) contract.Filter {
 		out.MediaKinds = append(out.MediaKinds, string(kind))
 	}
 	return out
-}
-
-func replaceSubscriptions(ctx context.Context, tx *store.Tx, id string, fields *[]gen.NotificationSubscription) error {
-	if fields == nil {
-		return nil
-	}
-	if _, err := tx.Catalog.NotificationSubscription.Delete().Where(notificationsubscription.TargetID(id)).Exec(ctx); err != nil {
-		return err
-	}
-	for _, sub := range *fields {
-		if err := tx.Catalog.NotificationSubscription.Create().SetTargetID(id).SetEventPattern(sub.EventPattern).
-			SetFilter(subscriptionFilter(sub.Filter)).Exec(ctx); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func registerNotificationSecrets(row *ent.NotificationTarget) {
-	metrics.Secrets.Add(row.SigningSecret)
-	metrics.Secrets.Add(row.Urls...)
-	metrics.Secrets.Add(row.ScriptArgs...)
-	metrics.Secrets.Add(row.SMTPUsername, row.SMTPPassword)
-	metrics.Secrets.Add(row.AccessToken, row.Recipient)
-}
-
-func applyMessageSettings(row *ent.NotificationTarget, input gen.NotificationMessageSettings) {
-	// The token and recipient are write-only: omitted keeps, null clears, a
-	// value replaces. Priority follows the same rule; tags are replaced when sent.
-	if input.AccessToken.IsSpecified() {
-		row.AccessToken, _ = input.AccessToken.Get()
-	}
-	if input.Recipient.IsSpecified() {
-		row.Recipient, _ = input.Recipient.Get()
-		row.Recipient = strings.TrimSpace(row.Recipient)
-	}
-	if input.Priority.IsSpecified() {
-		row.Message.Priority = nil
-		if priority, err := input.Priority.Get(); err == nil {
-			row.Message.Priority = &priority
-		}
-	}
-	if input.Tags != nil {
-		row.Message.Tags = slices.Clone(*input.Tags)
-	}
-	if input.PathMappings != nil {
-		row.Message.PathMappings = nil
-		for _, m := range *input.PathMappings {
-			row.Message.PathMappings = append(row.Message.PathMappings, contract.PathMapping{From: strings.TrimSpace(m.From), To: strings.TrimSpace(m.To)})
-		}
-	}
-}
-
-func applyEmailSettings(row *ent.NotificationTarget, input gen.NotificationEmailSettings) {
-	security := string(input.Security)
-	to := make([]string, 0, len(input.To))
-	for _, address := range input.To {
-		to = append(to, strings.TrimSpace(address))
-	}
-	row.Email = contract.Email{
-		Host: strings.TrimSpace(input.Host), Port: valueOr(input.Port, notify.DefaultSMTPPort(security)), Security: security,
-		From: strings.TrimSpace(input.From), To: to, ReplyTo: strings.TrimSpace(valueOr(input.ReplyTo, "")),
-	}
-	// Credentials are write-only: omitted keeps, null clears, a value replaces.
-	if input.Username.IsSpecified() {
-		row.SMTPUsername, _ = input.Username.Get()
-	}
-	if input.Password.IsSpecified() {
-		row.SMTPPassword, _ = input.Password.Get()
-	}
 }
 
 func notificationTemplate(t gen.NotificationTemplate) contract.Template {
@@ -597,33 +414,22 @@ func templateProblem(prefix string, errs []notify.TemplateError) error {
 }
 
 func validateTemplates(templates []gen.NotificationTemplate, staged bool) error {
-	if len(templates) == 0 {
-		return nil
+	return notificationSettingsProblem(notify.ValidateTemplates(notificationTemplatesInput(templates), staged))
+}
+
+func notificationSettingsProblem(err error) error {
+	var failure notify.SettingsError
+	if !errors.As(err, &failure) {
+		return err
 	}
-	validate := notify.ValidateTemplate
-	if staged {
-		validate = notify.ValidateStagedTemplate
+	if len(failure.Templates) == 0 {
+		return problem(422, "validation_failed", failure.Detail)
 	}
-	var all []notify.TemplateError
-	var fields []httpapi.FieldError
-	seen := map[string]bool{}
-	for i, t := range templates {
-		prefix := "/templates/" + strconv.Itoa(i)
-		errs := validate(notificationTemplate(t))
-		if seen[t.EventType] {
-			errs = append(errs, notify.TemplateError{EventType: t.EventType, Part: "eventType", Code: notify.TemplateDuplicate,
-				Message: "Use one template per event type."})
-		}
-		seen[t.EventType] = true
-		for _, err := range errs {
-			fields = append(fields, httpapi.FieldError{Pointer: prefix + "/" + err.Part, Code: err.Code, Message: err.Message})
-		}
-		all = append(all, errs...)
+	fields := make([]httpapi.FieldError, 0, len(failure.Templates))
+	for _, item := range failure.Templates {
+		fields = append(fields, httpapi.FieldError{Pointer: "/templates/" + strconv.Itoa(item.Index) + "/" + item.Part, Code: item.Code, Message: item.Message})
 	}
-	if len(all) == 0 {
-		return nil
-	}
-	return &httpapi.Problem{Status: 422, Code: "template_invalid", Detail: all[0].Message, Errors: fields}
+	return &httpapi.Problem{Status: 422, Code: "template_invalid", Detail: failure.Detail, Errors: fields}
 }
 
 func auditNotificationRead(audit *auditLog, id string) error {
@@ -634,5 +440,5 @@ func notificationChange(ctx context.Context, tx *store.Tx, audit *auditLog, id, 
 	if err := audit.record(auditRecord{action: "notification." + change, outcome: auditevent.OutcomeOk, targetType: "notification_target", targetID: id}); err != nil {
 		return err
 	}
-	return tx.Publish(ctx, "notifications", "notification.changed", map[string]string{"id": id, "action": change})
+	return notify.PublishTargetChange(ctx, tx, id, change)
 }

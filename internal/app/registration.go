@@ -9,8 +9,6 @@ import (
 	healthregistration "github.com/gpdl49/bonnyread/internal/platform/health/registration"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	metricsregistration "github.com/gpdl49/bonnyread/internal/platform/metrics/registration"
-	"github.com/gpdl49/bonnyread/internal/platform/notify"
-	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
 )
 
@@ -44,17 +42,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 				}),
 			)
 		}},
-		appModule{"notifications", func(r *registry.Registrar) error {
-			if err := registerNotificationEvents(r); err != nil {
-				return err
-			}
-			routeOptions := registry.JobOptions{Queues: []string{notify.ScriptQueue}}
-			return errors.Join(
-				registry.Job(r, app.notifications.RouteWorker(), routeOptions),
-				registry.Job(r, app.notifications.DeliverWorker(), unscheduled),
-				registry.Job(r, app.notifications.AlertsWorker(), scheduledOptions(notify.AlertsKind)),
-			)
-		}},
+		app.notifications,
 		healthregistration.New(
 			func(timeout func(string, []byte) time.Duration) []health.Check {
 				return app.healthChecks(config, timeout)
@@ -132,15 +120,4 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 		),
 		metricsregistration.New(metrics.Default, cluster),
 	}
-}
-
-func registerNotificationEvents(r *registry.Registrar) error {
-	for _, events := range [][]contract.EventType{contract.Types, contract.StagedTypes()} {
-		for _, event := range events {
-			if err := r.Event(event); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }

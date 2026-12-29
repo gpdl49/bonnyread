@@ -18,6 +18,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -515,7 +516,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	if err := publishChange(ctx, tx, "activity", "download", row.ID, "created", row.Version); err != nil {
 		return nil, nil, err
 	}
-	if err := notifyDownload(ctx, tx, contract.Grabbed, row, requester, "", nil); err != nil {
+	if err := downloads.PublishDownload(ctx, tx, contract.Grabbed, row, requester, "", Slot, nil, ""); err != nil {
 		return nil, nil, err
 	}
 	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", ItemID: movieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester, TorrentTarget: clientTarget}, 0)
@@ -533,7 +534,7 @@ func (app *App) movieTargetAttached(ctx context.Context, tx *store.Tx, row *ent.
 	if err := publishChange(ctx, tx, "activity", "download", row.ID, "target_attached", row.Version); err != nil {
 		return nil, nil, err
 	}
-	if err := notifyDownload(ctx, tx, contract.Grabbed, row, requester, "", nil); err != nil {
+	if err := downloads.PublishDownload(ctx, tx, contract.Grabbed, row, requester, "", Slot, nil, ""); err != nil {
 		return nil, nil, err
 	}
 	jobs, err := app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds((workArgs{}).Kind()).First(1).Where(
