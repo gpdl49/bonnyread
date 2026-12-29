@@ -12,6 +12,12 @@ import (
 // application. The caller supplies a separate, later deadline for closing
 // listeners and resources after the worker grace expires.
 func (app *App) Shutdown(ctx context.Context, drainUntil, workUntil time.Time, closeHTTP func(context.Context) error) error {
+	work, cancelWork := context.WithDeadline(ctx, workUntil)
+	defer cancelWork()
+	if app.isWorker() {
+		cutoff, _ := work.Deadline()
+		app.store.CloseQueueAdmission(cutoff)
+	}
 	app.Drain()
 	dispatchDone := make(chan error, 1)
 	go func() {
@@ -23,9 +29,8 @@ func (app *App) Shutdown(ctx context.Context, drainUntil, workUntil time.Time, c
 
 	workersStopped := true
 	if app.isWorker() {
-		work, cancel := context.WithDeadline(ctx, workUntil)
 		workersStopped = app.store.DrainQueue(work)
-		cancel()
+		cancelWork()
 	}
 
 	drain := time.NewTimer(time.Until(drainUntil))

@@ -119,9 +119,6 @@ func TestSIGTERMDrainsTVImport(t *testing.T) {
 					h := newTVRestartFixture(t, true)
 					h.dsn = dsn
 					h.config.Database, h.config.NodeID = store.PostgreSQL(dsn), "shutdown-test"
-					// Keep the source so checkJobs can distinguish a duplicate
-					// submission from NZBFast's normal completed-data removal.
-					h.config.NZBFastKeepCompleted = true
 					h.shutdownMode = mode
 					h.writeConfig()
 					h.grab(false)
@@ -219,7 +216,7 @@ func (h *tvRestart) checkShutdownImport(mode string) {
 		h.shutdown()
 	}
 	h.checkImported(&relative)
-	h.checkJobs(map[string]int{tvSubmitAction: 1, tvImportAction: wantAttempts})
+	h.checkJobAttemptsAndSubmission(map[string]int{tvSubmitAction: 1, tvImportAction: wantAttempts})
 	after, err := os.Stat(destination)
 	h.must(err)
 	if !os.SameFile(published, after) || !published.ModTime().Equal(after.ModTime()) {

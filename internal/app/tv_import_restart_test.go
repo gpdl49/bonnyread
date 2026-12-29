@@ -601,6 +601,14 @@ func (h *tvRestart) abandoned(s *store.Store, action string) {
 // attempts, and that the download was fetched and submitted once.
 func (h *tvRestart) checkJobs(attempts map[string]int) {
 	h.Helper()
+	h.checkJobAttemptsAndSubmission(attempts)
+	if entries, err := os.ReadDir(filepath.Join(h.config.DownloadDir, nzbfast.TVCategory)); err != nil || len(entries) != 1 {
+		h.Errorf("download folders = %v, %v", entries, err)
+	}
+}
+
+func (h *tvRestart) checkJobAttemptsAndSubmission(attempts map[string]int) {
+	h.Helper()
 	h.inspectStore(func(s *store.Store) {
 		for action, want := range attempts {
 			var got []int
@@ -621,8 +629,5 @@ func (h *tvRestart) checkJobs(attempts map[string]int) {
 	defer h.services.mu.Unlock()
 	if len(h.services.submitted) != 1 || string(h.services.submitted[0]) != tvFlowNZB || h.services.fetches != 1 || h.services.marker != h.id {
 		h.Errorf("%d submissions and %d NZB fetches, want one of each with the indexer's bytes", len(h.services.submitted), h.services.fetches)
-	}
-	if entries, err := os.ReadDir(filepath.Join(h.config.DownloadDir, nzbfast.TVCategory)); err != nil || len(entries) != 1 {
-		h.Errorf("download folders = %v, %v", entries, err)
 	}
 }

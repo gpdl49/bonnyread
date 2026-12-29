@@ -9,13 +9,17 @@ import (
 	"github.com/riverqueue/river/rivertype"
 )
 
+// CloseQueueAdmission stops admitting jobs to workers on this node and sets
+// the deadline for existing claims to commit.
+func (store *Store) CloseQueueAdmission(deadline time.Time) {
+	store.queueCutoff.Store(&deadline)
+}
+
 // DrainQueue stops all of this client's producers. A fetch already in flight
 // may still return jobs, which the worker middleware puts back without running.
 // If the grace expires, cancel work and let the caller continue closing while
 // River returns cooperative attempts to the queue.
 func (store *Store) DrainQueue(ctx context.Context) bool {
-	deadline, _ := ctx.Deadline()
-	store.queueCutoff.Store(&deadline)
 	if store.Queue.Stop(ctx) == nil {
 		return true
 	}
