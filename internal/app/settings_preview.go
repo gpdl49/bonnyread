@@ -8,7 +8,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/settingspreview"
+	"github.com/gpdl49/bonnyread/internal/domain/settingspreview"
 )
 
 // SettingsPreviewSource configures an upstream used only for settings preview.

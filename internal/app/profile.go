@@ -16,7 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
-	"github.com/gpdl49/bonnyread/internal/libraryadoption"
+	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"

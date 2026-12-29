@@ -1102,7 +1102,7 @@
 [internal/domain/evaluation/simulate]
   TestIdentityTV
   TestRunRanksAndCompares
-[internal/fileclass]
+[internal/domain/importing/fileclass]
   TestOf
 [internal/domain/identity/breached/gen]
 [internal/domain/identity/breached]
@@ -1124,7 +1124,7 @@
   TestIDTokenValidation
   TestIssuerMustBeHTTPS
   TestJWKSRefresh
-[internal/importpipeline]
+[internal/domain/importing/pipeline]
   TestDecideFollowsDLD086
   TestDefaultClassesFollowDLD084
   TestDetailCodes
@@ -1135,7 +1135,7 @@
   TestRequestHelpers
   TestTransientDelaySchedule
   TestUpgradeRejectionComparesQualityRevisionScore
-[internal/library]
+[internal/domain/library]
   TestCustomJSONFetch
   TestCustomJSONValidate
   TestExternalRef
@@ -1146,14 +1146,14 @@
   TestRetractionFor
   TestTargetKey
   TestValidateTransition
-[internal/libraryadoption]
+[internal/domain/library/adoption]
   TestAdoptionRootOverlap
   TestMultipleMovieSidecars
   TestScanEmbeddedMovieIDs
   TestSidecarSymlinksStayOutsideAssociation
   TestSingleMovieSidecars
   TestTVHints
-[internal/libraryscan]
+[internal/domain/library/scan]
   TestClassifyAndSubtitleTags
   TestContainer
   TestContentKey
@@ -1271,7 +1271,7 @@
 [internal/domain/metadata]
   TestCachedDiscovererLifetimes
   TestCachedDiscovererSharesConcurrentMisses
-[internal/metadatawriter]
+[internal/domain/importing/metadatawriter]
   TestGoldenContent
   TestNoDescriptionsRatingsOrImages
   TestNoFolderSidecarWithoutOwnFolder
@@ -1290,7 +1290,7 @@
   TestProfileSnapshotGauges
   TestRedactor
   TestRegexMetricsExposition
-[internal/naming]
+[internal/domain/naming]
   FuzzRender
   TestBuiltInMovieImportRefusesUnsafePaths
   TestBuiltInMovieImportSpelling
@@ -1366,7 +1366,7 @@
   TestPushTipLookupFailureIsUnknown
   TestReplayRequiresNoNetworkAndReleases
   TestResolveTag
-[internal/placement]
+[internal/domain/importing/placement]
   TestAttemptStageOwnership
   TestCloseNilOrZeroRoots
   TestCommitRejectsLibraryAliases
@@ -1689,7 +1689,7 @@
   TestRegexBoundsAndCompile
   TestUnknownPathIsAProblem
   TestValidAggregates
-[internal/recycle]
+[internal/domain/importing/recycle]
   TestPlanAndMoveToReplay
   TestRetireCopiesAcrossFilesystems
   TestRetireDoesNotFollowLinkedDirectories
@@ -1778,14 +1778,14 @@
   TestTVFactsWithoutNumbering
   TestUpstreamIssueReferences
   TestUpstreamProvenanceRequiresPinnedAttribution
-[internal/request]
+[internal/domain/request]
   TestBuiltInQuota
   TestLifecycle
   TestNormalizeDeclineReason
   TestQuotaMeasure
   TestSeasonSets
   TestValidation
-[internal/settingspreview]
+[internal/domain/settingspreview]
   TestCanceledContext
   TestDeadlineKeepsCompletedFields
   TestErrorsDoNotLeak
@@ -2157,7 +2157,7 @@
   TestBuildRejectsPayloadLayout
   TestBuildRejectsStaleOrInvalidAuthorization
   TestBuildSeasonPack
-[internal/wanted]
+[internal/domain/library/wanted]
   TestAvailability
   TestCutoffUnmetAndWanted
   TestMissingFollowsDOM088

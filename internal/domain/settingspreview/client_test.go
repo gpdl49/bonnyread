@@ -38,7 +38,7 @@ type upstream struct {
 
 func loadFixture(t *testing.T, name string) map[string]reply {
 	t.Helper()
-	data, err := os.ReadFile("../../testdata/settings-preview/" + name)
+	data, err := os.ReadFile("../../../testdata/settings-preview/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestFixtureVersionsMatchPins(t *testing.T) {
 			t.Errorf("%s pins %s %s, want %s %s", name, status.AppName, status.Version, want[0], want[1])
 		}
 	}
-	readme, err := os.ReadFile("../../testdata/settings-preview/README.md")
+	readme, err := os.ReadFile("../../../testdata/settings-preview/README.md")
 	if err != nil {
 		t.Fatal(err)
 	}

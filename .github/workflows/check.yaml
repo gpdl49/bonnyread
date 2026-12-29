@@ -204,7 +204,7 @@ jobs:
           set -eu
           cases=$(./scripts/fetch-sonarr-naming)
           trap 'rm -rf -- "${cases%/*}"' EXIT
-          BONNYREAD_SONARR_NAMING_CASES="$cases" go test -count=1 -run '^TestSonarrUpstream$' -v ./internal/naming
+          BONNYREAD_SONARR_NAMING_CASES="$cases" go test -count=1 -run '^TestSonarrUpstream$' -v ./internal/domain/naming
   dictionarry:
     runs-on: ubuntu-latest
     timeout-minutes: 10

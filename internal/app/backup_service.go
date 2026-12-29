@@ -14,7 +14,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/backup"
-	"github.com/gpdl49/bonnyread/internal/libraryadoption"
+	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )

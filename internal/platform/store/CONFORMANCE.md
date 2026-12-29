@@ -60,7 +60,7 @@ run, set `BONNYREAD_TEST_POSTGRES_DSN` to a disposable PostgreSQL 15 database
 whose user can create schemas. The PostgreSQL cases skip when it is unset.
 
 ```sh
-go test -race -count=1 ./internal/platform/store ./internal/app ./internal/libraryscan \
+go test -race -count=1 ./internal/platform/store ./internal/app ./internal/domain/library/scan \
   ./internal/platform/claim ./internal/platform/httpx/settings ./internal/platform/node ./internal/platform/lease ./internal/platform/jobkey \
   ./internal/platform/schedule ./internal/platform/ratelimit ./internal/api \
   -run 'TestRowClaim|TestRateLimit|Test(PostgresClearance|ClearanceClaim|SQLiteConformanceHardRestart|PostgresConformancePeerRescue|LeaseProtocol|PostgresWatcherLeasesSpreadAndWake|IndexerBudgetAcross|PostgresChange|ChangeLog|Lease|SpecAndJitter|Ephemeral|PostgresEphemeral|EventStream|IndexerTablesDrop|IndexerNextSlotDrop|IndexerBudgetClasses|IndexerQueryMemo|IndexerIRCStretchesRSS|DefaultNodeIDPersists|TitleKeySerializes|RootKeyLimit|Ring|LibraryActionsUseIOQueue)|TestPlatform(Library|Store|Concurrent|Workflow|Indexer|ChangeLog|Node|Capability|Scheduler|Readiness)|TestPostgresMultiProcessCluster'

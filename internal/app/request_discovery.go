@@ -12,12 +12,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvresolve"
+	"github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/request"
 )
 
 // SearchRequestableTV is a TMDb title search for principals with discover:read

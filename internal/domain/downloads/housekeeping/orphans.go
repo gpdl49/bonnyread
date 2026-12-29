@@ -20,7 +20,7 @@ import (
 	"time"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 )
 
 // Defaults of DLD-106 and DLD-108.

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/library"
+	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"

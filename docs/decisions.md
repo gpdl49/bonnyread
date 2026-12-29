@@ -629,7 +629,7 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 **Status:** **Decided** (2026-12-14), closing OPN-123. Evidence: Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89`, `TruncatedSeriesTitleFixture.should_truncate_series_title` and `TruncatedReleaseGroupFixture.should_truncate_from_from_end` under `src/NzbDrone.Core.Test/OrganizerTests/FileNameBuilderTests/`.
 
 - `:N` keeps the start of a token value and `:-N` keeps the end. Both cut to N characters, including a three-character ellipsis at the cut.
-- Amended: `06-import.md` IMP-061 step 3; `15-open-items.md` OPN-123. `internal/naming` already implements this behaviour.
+- Amended: `06-import.md` IMP-061 step 3; `15-open-items.md` OPN-123. `internal/domain/naming` already implements this behaviour.
 
 ## D24. Arr test fixtures: fetched by pin, not committed
 
@@ -640,7 +640,7 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - **Not committed, not distributed.** Upstream test inputs and expected values are **not** committed and **never** enter a release image or other redistributed artifact. Only Bonnyread-authored invented cases may be committed as JSON (or similar) alongside the harness.
 - **Extractor and manifest.** The repository commits an extractor plus a manifest of content hashes for each fetched corpus file. CI fetches at the recorded pin, verifies every hash and **fails closed** on mismatch.
 - **Invented cases.** Synthetic or Bonnyread-authored table rows **may** live in the same packages and run in the same suites as fetched corpora.
-- **Interim naming JSON.** The committed Radarr naming adaptations in `internal/naming/testdata/radarr_upstream.json` (and the Radarr entries in `presets.json`) **remain** until RDM-020 clears committed Arr naming fixtures; D24 does not require their immediate removal.
+- **Interim naming JSON.** The committed Radarr naming adaptations in `internal/domain/naming/testdata/radarr_upstream.json` (and the Radarr entries in `presets.json`) **remain** until RDM-020 clears committed Arr naming fixtures; D24 does not require their immediate removal.
 - **IMP-060.** A ported upstream naming suite is satisfied by the fetched suite passing in CI, with skips and deliberate divergences listed in the repository. Sonarr's suite (TV) is ported this way from the start. Movie naming keeps passing against the interim committed JSON until it moves to the fetched flow.
 
 **Aligns with:** `testdata/release-parser/` (`arr_export.py`, `arr-provenance.json`), which already keeps parser corpora out of the repository and generates them locally. A CI fetch lane for the parser corpora is follow-up work and must keep fetched rows out of caches, logs and artifacts.

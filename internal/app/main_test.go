@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
 )
 
 // runtimeProber reports a fixed runtime for every file, so import sample

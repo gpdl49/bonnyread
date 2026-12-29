@@ -6,7 +6,7 @@ import (
 	"time"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/fileclass"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/fileclass"
 )
 
 var torrentCaps = dlclient.Caps{Protocol: dlclient.Torrent, TrackerStatus: true, SwarmCounts: true, Progress: true}

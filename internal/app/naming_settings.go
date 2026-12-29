@@ -9,9 +9,9 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/naming"
+	"github.com/gpdl49/bonnyread/internal/domain/naming"
+	"github.com/gpdl49/bonnyread/internal/domain/settingspreview"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/settingspreview"
 )
 
 func (app *App) CreateNamingSchemeFromSettingsPreview(ctx context.Context, request gen.NamingSchemeFromPreview) (gen.NamingSchemeImport, error) {

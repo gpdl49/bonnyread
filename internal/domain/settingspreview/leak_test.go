@@ -138,7 +138,7 @@ func TestErrorsDoNotLeak(t *testing.T) {
 
 func TestFixturesContainNoRealSecrets(t *testing.T) {
 	for _, name := range []string{"radarr.json", "sonarr.json"} {
-		data, err := os.ReadFile("../../testdata/settings-preview/" + name)
+		data, err := os.ReadFile("../../../testdata/settings-preview/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}

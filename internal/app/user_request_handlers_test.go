@@ -10,10 +10,10 @@ import (
 	"github.com/google/uuid"
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/roleassignment"
-	"github.com/gpdl49/bonnyread/internal/request"
 )
 
 func TestStagedRequestHandlers(t *testing.T) { checkPlatformEngines(t, testStagedRequestHandlers) }

@@ -12,14 +12,14 @@ adapted from that source with Bonnyread's documented naming divergences (see
   [license](https://github.com/Radarr/Radarr/blob/29ac74d49b54eade79e16171ff59b3caaeaf68fc/LICENSE)
   and [Organizer sources](https://github.com/Radarr/Radarr/tree/29ac74d49b54eade79e16171ff59b3caaeaf68fc/src/NzbDrone.Core/Organizer).
 
-This pin matches `internal/naming/testdata`. The movie release parser and
+This pin matches `internal/domain/naming/testdata`. The movie release parser and
 `submodules/radarr` use a different Radarr pin
 (`c90668a520664ad0c91812cfee57c41928ad2148`; see
 `internal/releaseparser/movie/NOTICE.arr.md`). The two were recorded
 independently, and the licence files are identical at both commits.
 
 The adaptation uses GPL version 3. The full license text is in
-[`../releaseparser/movie/LICENSE.arr`](../releaseparser/movie/LICENSE.arr). The
+[`../releaseparser/movie/LICENSE.arr`](../../releaseparser/movie/LICENSE.arr). The
 Arr code is distributed without warranty under GPLv3.
 
 ## Sonarr naming
@@ -44,6 +44,6 @@ These adaptations are licensed under GPL-3.0-or-later.
   and the [organizer tests](https://github.com/Sonarr/Sonarr/tree/a8a82905e7cebad06a8414d84124cd13899abb89/src/NzbDrone.Core.Test/OrganizerTests).
 
 The GPL version 3 text is included in
-[`../releaseparser/movie/LICENSE.arr`](../releaseparser/movie/LICENSE.arr).
+[`../releaseparser/movie/LICENSE.arr`](../../releaseparser/movie/LICENSE.arr).
 The Sonarr adaptations are distributed without warranty. D24 keeps the Sonarr
 test inputs and expectations out of the repository and distribution artifacts.
