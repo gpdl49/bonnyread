@@ -134,6 +134,27 @@ func TestBootstrapValidationAndWiring(t *testing.T) {
 		}
 	}
 
+	for _, separatePool := range []bool{false, true} {
+		values := map[string]string{
+			"BONNYREAD_DB_DSN":       "postgres://fixture@127.0.0.1/database",
+			"BONNYREAD_DB_MAX_CONNS": "2",
+		}
+		if separatePool {
+			values["BONNYREAD_DB_LISTEN_DSN"] = values["BONNYREAD_DB_DSN"]
+		}
+		cfg, err := loadBootstrap(envLookup(values))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = serverConfig(cfg, nil)
+		if separatePool && err != nil {
+			t.Fatal(err)
+		}
+		if !separatePool && (err == nil || !strings.Contains(err.Error(), "BONNYREAD_DB_MAX_CONNS")) {
+			t.Fatal("expected the shared pool to reserve connections for LISTEN")
+		}
+	}
+
 	cfg, err := loadBootstrap(envLookup(map[string]string{
 		"BONNYREAD_BASE_URL":                 "https://example.test:8443/media/",
 		"BONNYREAD_ARGON2_TIME":              "2",

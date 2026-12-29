@@ -56,7 +56,7 @@ var bootstrapKeys = map[string]bootstrapKey{
 	"BONNYREAD_DATA_DIR":                   {defaultDataDir, false, noFile, "Installation data directory. The image sets /data.", nil},
 	"BONNYREAD_DB_DSN":                     {"", true, optionalFile, "PostgreSQL connection URL. Helm supplies it. Empty selects development SQLite.", nil},
 	"BONNYREAD_DB_LISTEN_DSN":              {"", true, optionalFile, "Direct or session-pooled PostgreSQL connection URL for LISTEN. Empty uses the main DSN.", nil},
-	"BONNYREAD_DB_MAX_CONNS":               {"20", false, noFile, "Maximum connections in the main PostgreSQL pool. At least 2 for migrations.", validateInt(2, 1<<31-1)},
+	"BONNYREAD_DB_MAX_CONNS":               {"20", false, noFile, "Maximum connections in the main PostgreSQL pool. At least 4 when it also serves LISTEN sessions, or 2 with a separate LISTEN pool.", validateInt(2, 1<<31-1)},
 	"BONNYREAD_DOWNLOAD_DIR":               {"", false, noFile, "Download directory. Empty uses the downloads directory under the state directory.", nil},
 	"BONNYREAD_HTTP_ADDR":                  {"127.0.0.1:7979", false, noFile, "Main HTTP listener. The image sets 0.0.0.0:7979.", validateAddress},
 	"BONNYREAD_INDEXER_KEY":                {"", true, optionalFile, "Bootstrap indexer API key.", nil},

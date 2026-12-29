@@ -23,6 +23,10 @@ func serverConfig(cfg bootstrapConfig, adoptionRoots []string) (app.Config, erro
 	if err != nil {
 		return app.Config{}, err
 	}
+	// River and the doorbell each hold a connection in the shared pool.
+	if database.IsPostgres() && cfg.value("BONNYREAD_DB_LISTEN_DSN") == "" && cfg.integer("BONNYREAD_DB_MAX_CONNS") < 4 {
+		return app.Config{}, errors.New("BONNYREAD_DB_MAX_CONNS must be at least 4 without BONNYREAD_DB_LISTEN_DSN")
+	}
 	publicOrigin, base, err := splitBaseURL(cfg.value("BONNYREAD_BASE_URL"))
 	if err != nil {
 		return app.Config{}, err
