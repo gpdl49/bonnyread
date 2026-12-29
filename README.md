@@ -10,7 +10,7 @@ bonnyread is a single application, in development, that replaces the most-used *
 - import, renaming, and PCD profile databases (Dictionarry by default); TV files are not upgraded yet (OPN-217);
 - requests, issues, import lists, notifications, and OIDC, media-server and forward-auth sign-in.
 
-There is also a Tauri desktop app, a Helm chart, a container image and headless packages. No release has been published (development images are built from `main`), and the desktop app and packages are unsigned. Music, books, adult content, comics and subtitle search are later phases. The [roadmap](docs/spec/14-roadmap.md) and [open items](docs/spec/15-open-items.md) list what Phase 1 still needs.
+There is also a Tauri desktop app, a Helm chart, a container image and headless packages. No release has been published (development images are built from `main`), and the desktop app and packages are unsigned. Music, books, comics and subtitle search are later phases. The [roadmap](docs/spec/14-roadmap.md) and [open items](docs/spec/15-open-items.md) list what Phase 1 still needs.
 
 [Run it locally](#run-it-locally) describes a source build. [Packages](docs/packaging.md), the [Helm chart](charts/bonnyread/README.md) and the [desktop app](desktop/app/README.md) have their own pages.
 
@@ -37,7 +37,7 @@ Bonnyread drives external download clients. [D21](docs/decisions.md#d21-usenet-d
 
 - A headless **Go core server** holds all business logic and exposes a REST API (`/api/v1`, OpenAPI), live events (SSE) and Prometheus metrics.
 - **Clients** share a static SvelteKit UI built with Vite 8 and Rolldown. The core serves the web UI. The [desktop app](desktop/app/README.md) (Tauri) bundles the same UI. Mobile apps come later.
-- **Deployments** range from a single-user desktop install (the core runs as an OS service with SQLite) to a Kubernetes HA cluster (several replicas on PostgreSQL).
+- **P1 deployment** is Helm on Kubernetes with PostgreSQL and one application replica. The PostgreSQL chart default and managed NZBFast are decided, not built yet. SQLite is for development and tests. Multiple replicas are P2, while desktop, native packages and service installers are deferred. [Decisions D35–D39](docs/decisions.md#d35-p1-runs-on-kubernetes-with-postgresql).
 - Bonnyread-owned data uses **ent** with Atlas migrations. **River** owns the durable job queue and its migrations. Profiles use the Profilarr/Dictionarry PCD format. Plug-ins are WebAssembly.
 
 ## Repository layout
@@ -89,6 +89,8 @@ Imports need `ffprobe` on the `PATH`. Without it they wait, and health reports
 the missing tool (D31). The container image includes it.
 
 ### NZBFast qualification
+
+D39 calls for a qualified version range, Renovate-triggered checks and a warning for versions above the range. The current adapter still checks for 1.11.0, which the isolated procedure below uses.
 
 The original movie workflow, called "first-live" in the code and older
 documents, is still the end-to-end check against a real NZBFast. It uses one
@@ -190,8 +192,9 @@ mise install
 ```
 
 The API check runs `oasdiff breaking --fail-on WARN` against the newest stable
-P1 release tag (`vMAJOR.MINOR.PATCH`). Before the first release it uses the
-merge base with `origin/main`. Both checks accept a base ref as their optional
+release tag (`vMAJOR.MINOR.PATCH`). The script currently uses the
+merge base with `origin/main` before a tag. D42 makes tags optional and
+starts the API compatibility requirement at the first stable release. Both checks accept a base ref as their optional
 first argument. It flattens `allOf` before comparing, and
 `api/oasdiff-severity.txt` lowers new response enum values to info, because
 ARC-051 requires clients to tolerate them.
@@ -225,7 +228,7 @@ read -sx BONNYREAD_TVDB_API_KEY  # prompts without echoing; likewise for TMDb
 go build -tags webui -ldflags (./scripts/build-ldflags) -o /tmp/bonnyread ./cmd/bonnyread
 ```
 
-For a release image, pass the keys as BuildKit secrets. The `Dockerfile`
+Only official release builds receive the project keys (D42). For those builds, pass the keys as BuildKit secrets. The `Dockerfile`
 mounts them only for the build step, so they never reach a build argument,
 the image history or a layer other than the binary:
 
@@ -238,8 +241,8 @@ docker buildx build \
 
 Both secrets are optional. The project’s TVDB and TMDb keys are stored in
 GitHub Actions secrets. The image workflow in `.github/workflows/image.yaml`
-currently builds without project keys. D32 requires official builds to
-include them, so that workflow still has to change before the first release.
+currently builds development images without project keys. The official-release
+injection path is decided, not built yet (D42).
 
 With a working TMDb credential, search for a movie by title on the dashboard
 and choose **Monitor**. Any number of movies can be monitored.
@@ -300,7 +303,7 @@ Prometheus.
 
 ### PostgreSQL development
 
-SQLite is the default. Set `BONNYREAD_DB_DSN_FILE` to a file containing a
+The current local development binary defaults to SQLite. P1 deployment requires PostgreSQL (D35). Set `BONNYREAD_DB_DSN_FILE` to a file containing a
 `postgres://` or `postgresql://` URL to run on PostgreSQL 15 or newer. The
 equivalent environment variable is `BONNYREAD_DB_DSN`. Use one of these
 settings. Bonnyread applies its catalog migrations and River migrations at

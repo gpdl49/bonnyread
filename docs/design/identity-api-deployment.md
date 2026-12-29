@@ -79,6 +79,8 @@ AuditEvent             (actor credential, action, target, diff, ip, outcome)
 
 ### 3.2 Authentication methods
 
+_2026-12-29._ D41 puts the Owner password reset command in P1 and e-mail reset after P1.
+
 **Built-in accounts (argon2id).**
 - Parameters: argon2id, m = 64 MiB, t = 3, p = 2, 16-byte salt, 32-byte key, PHC string format so parameters can be raised later and re-hashed on next login. OWASP's minimum (m = 19 MiB, t = 2) is the floor for low-memory devices; the owner can lower it in bootstrap config, never below the floor. autobrr's `pkg/argon2id` is a usable reference (GPL-2.0-or-later, usable under D5a).
 - A global semaphore limits concurrent hashes to `GOMAXPROCS` so the login endpoint cannot be used to exhaust memory.
@@ -106,6 +108,8 @@ AuditEvent             (actor credential, action, target, diff, ip, outcome)
 
 ### 3.3 Sessions, devices and API keys
 
+_2026-12-29._ D41 defers device and session listing and revocation; credential invalidation on account security changes still applies.
+
 | Credential | Presented as | Lifetime | Narrowing | Stored |
 |---|---|---|---|---|
 | Browser session | Cookie `__Host-br_session` (HttpOnly, Secure, SameSite=Lax, Path=/); falls back to `br_session` without Secure only when served over plain HTTP on a non-loopback address, with a persistent UI warning | Sliding 7 days idle, 30 days absolute | none (full user permissions) | SHA-256 of a 256-bit random token |
@@ -120,6 +124,8 @@ AuditEvent             (actor credential, action, target, diff, ip, outcome)
 - API rate limiting: a loose per-credential token bucket (default 20 req/s burst 100) to protect the server from runaway scripts; not a quota.
 
 ### 3.4 Authorisation: permissions, scopes, roles
+
+_2026-12-29._ D34 removes adult scopes. D41 keeps built-in roles in P1, defers custom roles and turns request limits off by default, with global and per-user settings.
 
 **Permission = `resource:action`.** Actions: `read`, `create`, `update`, `delete`, `execute` (search, grab, import, rename, test), `approve`, `manage` (settings of that resource family). The spec lists every operation's permission (§3.6), so the table below is the complete vocabulary for phase 1–3; domain designs may add resources, never new actions.
 
@@ -208,6 +214,8 @@ Append-only `audit_event`: time, actor (`user`, `credential id + kind`, or `syst
 
 ### 3.6 API conventions and code generation
 
+_2026-12-29._ D42 starts API compatibility enforcement with the first stable release. D41 includes job listing and cancellation in P1.
+
 **Base and versioning.**
 - Everything under `/api/v1`. Within v1 only additive changes (new resources, optional fields, new enum values that clients must tolerate). A breaking change means `/api/v2` served alongside v1 for at least one minor release with `Deprecation` (RFC 9745) and `Sunset` (RFC 8594) headers on v1.
 - `GET /api/v1/meta` (public): `serverId` (UUID, stable), `name`, `version`, `apiVersion` (semver of the spec), `minClientApiVersion`, enabled sign-in methods, whether setup is complete. Nothing else is public except `/livez`, `/readyz` and the login/pairing endpoints.
@@ -256,6 +264,8 @@ The generator emits a route table from these; a CI lint (as Profilarr's `scripts
 
 ### 3.7 Live updates (SSE)
 
+_2026-12-29._ D41 moves Requester live events to P2, scoped to their own requests. P1 sends a separate availability notification.
+
 `GET /api/v1/events?topics=items,activity,jobs,health,requests,logs` — one stream per client (browser tabs share it, below).
 
 - **Framing:** `id: <global sequence>`, `event: <type>`, `data: <JSON>`. Types: `resource.changed {resource, id, action: created|updated|deleted, version}`, `activity.progress {downloadId, itemIds, progress, eta, speed}`, `job {id, state, progress}`, `health {checks}`, `log {…}` (admins), `request {id, status}`, plus control events `reset` and `principal.changed`.
@@ -270,6 +280,8 @@ The generator emits a route table from these; a CI lint (as Profilarr's `scripts
 **Dependency on the runtime design (event bus).** This API needs from it: (1) a cluster-wide monotonic event sequence; (2) a replay window (an outbox/event table, not only `LISTEN/NOTIFY`, which drops messages for disconnected listeners); (3) ACL metadata on every event; (4) cross-node fan-out (`LISTEN/NOTIFY` per D14, in-process on SQLite); (5) a `principal_version` broadcast.
 
 ### 3.8 Clients
+
+_2026-12-29._ D35 defers native desktop deployment. The browser remains the P1 client.
 
 **Web SPA (D6).** SvelteKit static adapter, embedded with `go:embed`, served at `/` with SPA fallback. Sub-path hosting (`/bonnyread/`) is a runtime setting: the build uses relative asset paths and the core injects `<base href>` and a `window.__BR_BASE__` into `index.html` at serve time, so one build works at any path. The SPA never sees an API key; it authenticates with the session cookie.
 
@@ -321,6 +333,8 @@ One mechanism solves three problems: first-run ownership (I6), the desktop app's
 
 ### 3.10 Deployment topologies
 
+_2026-12-29._ D35 limits P1 to Helm on Kubernetes with PostgreSQL. SQLite is for development and tests and the desktop database is open. D36 moves multiple replicas and rolling upgrades to P2. D41 uses environment-only bootstrap configuration.
+
 ```
 A. Single-user desktop (default for entry-level users)
    ┌──────────── one machine ─────────────────────────────┐
@@ -371,6 +385,8 @@ C. Kubernetes HA (D14, D18)
 
 ### 3.11 Container image
 
+_2026-12-29._ D42 reserves TMDb and TVDB project keys for official releases. Public development images omit the keys, Dictionarry snapshot and Arr test data. The legal review follows P1 and precedes public release.
+
 - Multi-stage build: SvelteKit build (Node) → Go build with `CGO_ENABLED=0` (embeds the SPA) → final image.
 - Final base: `gcr.io/distroless/static-debian12:nonroot` (or Chainguard static) plus a statically linked **ffprobe** (media info, as the Arrs use) and CA certificates. No shell, no package manager. RAR extraction is pure Go (xtractr/rardecode, [unpackerr.md](../analysis/unpackerr.md)); 7-Zip support should also be pure Go so no binaries are added. The SQLite driver must therefore be pure Go (modernc or a WASM build); D13's ent/Atlas owner confirms the choice.
 - Runs as UID/GID 65532, works under any arbitrary UID (OpenShift); **no PUID/PGID/UMASK root entrypoint** (Profilarr, Kapowarr, Cleanuparr do this; it forces the container to start as root). Users set `user:` in compose or `runAsUser`/`fsGroup` in Kubernetes; the `umask` for created media files is an app setting.
@@ -379,6 +395,8 @@ C. Kubernetes HA (D14, D18)
 - Multi-arch `linux/amd64`, `linux/arm64` (and `arm/v7` if the pure-Go stack allows). Images signed with cosign, SBOM and SLSA provenance attached; `go-licenses` report included (D5).
 
 ### 3.12 Helm chart shape
+
+_2026-12-29._ D35 makes PostgreSQL the P1 chart default. D39 adds optional chart-managed upstream NZBFast with shared-volume permissions for both UIDs and preserves external NZBFast. Both changes are decided, not built yet.
 
 ```
 charts/bonnyread/
@@ -410,6 +428,8 @@ Key values and rules:
 - `trustedProxies`: the ingress controller's pod CIDR, so client IPs in audit and rate limits are real.
 
 ### 3.13 OS service installation
+
+_2026-12-29._ D35 defers native packages and service installers. Packages will bundle `ffprobe` when work resumes.
 
 **One implementation in the core:** `bonnyread service install|uninstall|start|stop|status [--data DIR] [--user ACCOUNT] [--grant-pairing USER]` built on `kardianos/service` (Windows SCM, systemd, launchd; maintained, last release July 2025). Every installer calls this rather than writing unit files itself.
 

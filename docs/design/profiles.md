@@ -418,6 +418,8 @@ It is used in exactly two places: decode after replay, and encode at publish. It
 
 ### 3.8 Per-kind applicability and version slots
 
+_2026-12-29._ D34 withdraws the adult score domain, starter database and Whisparr patterns.
+
 #### 3.8.1 Domains
 
 A **score domain** equals a media kind: `movie`, `series`, `music`, `book`, `audiobook`, `adult`, `comic`. The PCD `arr_type` column maps to it:
@@ -469,6 +471,8 @@ Plan, pending Issue 2:
 Until the schema supports them, those entities can exist **only in the Local database** and are flagged "not publishable: needs schema ≥ x".
 
 ### 3.9 HA placement (D14)
+
+_2026-12-29._ D36 keeps one replica in P1 while retaining PostgreSQL concurrency conformance tests.
 
 | Work | Where | Mechanism |
 |---|---|---|

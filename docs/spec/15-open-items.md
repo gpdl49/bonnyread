@@ -38,7 +38,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-028 | Calibre integration role | Downstream target only |
 | OPN-029 | Book identification match threshold | 0.30 distance, with the ambiguity margin; validate on fixtures |
 | OPN-030 | Auto-add unknown artists/authors on scan | Per-root option, off by default |
-| OPN-031 | Audiobookshelf and Stash metadata writers | Later phase |
+| OPN-031 | Audiobookshelf metadata writers | Later phase |
 | OPN-032 | EPUB metadata tag writing | Opt-in |
 | OPN-033 | Missing-file grace period | 7 days |
 | OPN-034 | Hash verification of cross-filesystem copies | On for network roots, off otherwise |
@@ -97,7 +97,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-115 | Coverage selection search budget | 10,000 nodes, then deterministic greedy |
 | OPN-116 | Late target attach to an existing download | Attach while `submitting`, `downloading` or `extracting` |
 | OPN-117 | Snapshot staleness bound | Generation check at most every 5 s |
-| OPN-118 | Request quota units per kind | DOM-070 units (TV seasons, movie 1, music albums, book books, adult items, comic volumes); withdrawn and declined requests do not count; IAM-080 aligned |
+| OPN-118 | Request quota units per kind | DOM-070 units (TV seasons, movie 1, music albums, book books, comic volumes); withdrawn and declined requests do not count; IAM-080 aligned |
 | OPN-119 | Forward-auth header details | `Remote-User`/`-Groups`/`-Email`/`-Name`; JIT provisioning off |
 | OPN-120 | Local OS identity binding for pairing | Confirmed 2026-12-27 (D33): `local_os` link; `allowLocalPairing` on by default |
 | OPN-121 | Audio tag library binding | TagLib; binding chosen by spike |
@@ -106,7 +106,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-124 | Slot name naming token | `{Slot Name}` in the common token set |
 | OPN-125 | Recycle bin retention default | 7 days |
 | OPN-126 | Merge fold collision rule | Older row survives; union of monitoring; coverage recomputed |
-| OPN-127 | Default slot definitions on first boot | One per kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `adult/HD`, `comic/Digital` |
+| OPN-127 | Default slot definitions on first boot | One per kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `comic/Digital` |
 | OPN-128 | Hand-monitored specials without `include_specials` | Grabbable by RSS and interactive search; not missing, not backlog-searched |
 | OPN-129 | Auto-unmonitor on delete default | Off |
 | OPN-130 | Movie availability delay scope | Global setting, default 0 days |
@@ -360,8 +360,8 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/import.md §6.2 Q3.
 - Used by: 06-import.md.
 
-**OPN-031** (MUST NOT) Audiobookshelf and Stash metadata writers. The initial release of each kind **MUST NOT** depend on Audiobookshelf (`metadata.json`/OPF) or Stash metadata writers; they come in a later phase.
-- Question: are these writers needed, and is a Stash path-scoped scan enough?
+**OPN-031** (MUST NOT) Audiobookshelf metadata writers. The initial release of each kind **MUST NOT** depend on Audiobookshelf (`metadata.json`/OPF) metadata writers; these come in a later phase.
+- Question: are Audiobookshelf writers needed?
 - Phase: later.
 - Source: design/import.md §3.6, §6.2 Q4.
 - Used by: 06-import.md, 14-roadmap.md.
@@ -501,7 +501,7 @@ Status of the P1 writers (IMP-074, IMP-075): the Kodi writer (movie and episode 
 - Source: design/metadata-and-subtitles.md §3.B7, §6.2 Q7.
 - Used by: 09-subtitles.md, 14-roadmap.md.
 
-**OPN-053** (MUST) Metadata change-feed spikes. Spikes verify change-feed semantics for TVDB `/updates`, TMDb `/changes` (14-day window), MusicBrainz merged-MBID redirects, StashDB `updated_at`, ComicVine `date_last_updated` and Hardcover `updated_at`. They are non-blocking: where a feed is missing or unusable, the refresh engine uses age-based refresh policies. **P1 part closed 2026-12-25:** TVDB and TMDb feeds are usable within their documented windows; the default is unchanged. The P2 and P3 feeds stay open.
+**OPN-053** (MUST) Metadata change-feed spikes. Spikes verify change-feed semantics for TVDB `/updates`, TMDb `/changes` (14-day window), MusicBrainz merged-MBID redirects, ComicVine `date_last_updated` and Hardcover `updated_at`. They are non-blocking: where a feed is missing or unusable, the refresh engine uses age-based refresh policies. **P1 part closed 2026-12-25:** TVDB and TMDb feeds are usable within their documented windows; the default is unchanged. The P2 and P3 feeds stay open.
 - Question: which change feeds are usable?
 - Status (2026-12-25, P1 part closed): evidence is `docs/verification/p1-metadata-change-feeds.md` (PR #156): official provider documentation plus Go contract tests against loopback servers (`internal/metadata/tvdb` `TestPaginatedChanges`, `TestUpdateCursorBoundaries`, `TestUpdatesDiscardPartialBatch`; `internal/metadata/tmdb` `TestChangesWindowsAndPagination`, `TestChangeCursorBoundaries`, `TestChangesFollowPageLimit`, `TestChangesDiscardPartialBatch`, `TestChangesOverPageLimitRequireFallback`). TVDB v4 `/updates` takes an inclusive Unix-second `since` strictly within 90 days, paged by `links.next`; TMDb `/movie/changes` and `/tv/changes` take UTC date windows up to 14 days and at most 500 pages and carry no per-ID timestamps. Both clients return a complete batch or an error with an empty batch, and `ErrChangeWindow` signals the local window rejection and TMDb page overflow, so the planner falls back to MET-071/MET-072 age-based refresh. Fixture-only: provider behaviour at the exact retention and date edges, time-zone interpretation and cross-page consistency under concurrent updates are unmeasured against the live services, which needs provider accounts (TVDB licensing is E1.10).
 - Phase: P1 (TVDB, TMDb); P2/P3 for the others.
@@ -755,8 +755,8 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 
 #### 10.4 Identity and API
 
-**OPN-118** (MUST) Request quota units per kind. Each user request stores `quota_units` (`02-domain-model.md` DOM-070): TV counts requested seasons (all seasons for a whole-series request), movie counts 1, music counts albums, book counts books, adult counts items (scenes and adult movies), comic counts volumes. Quota usage is the sum of `quota_units` over pending and approved requests in the window (`10-identity-and-access.md` IAM-080, IAM-082); declined and withdrawn requests do not count. **Status:** IAM-080 now defers to DOM-070 (2026-09-28), so the files agree; the default awaits the user's confirmation.
-- Question: the unit per kind for music, books, comics and adult; confirm that withdrawn requests do not count.
+**OPN-118** (MUST) Request quota units per kind. Each user request stores `quota_units` (`02-domain-model.md` DOM-070): TV counts requested seasons (all seasons for a whole-series request), movie counts 1, music counts albums, book counts books, comic counts volumes. Quota usage is the sum of `quota_units` over pending and approved requests in the window (`10-identity-and-access.md` IAM-080, IAM-082); declined and withdrawn requests do not count. **Status:** IAM-080 now defers to DOM-070 (2026-09-28), so the files agree; the default awaits the user's confirmation.
+- Question: the unit per kind for music, books and comics; confirm that withdrawn requests do not count.
 - Phase: P1 (TV, movie); P2/P3 kinds in their phase.
 - Source: DOM-070, IAM-080 (design/identity-api-deployment.md §3.4; O15).
 - Used by: 00-overview.md, 02-domain-model.md, 10-identity-and-access.md.
@@ -815,7 +815,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: DOM-037.
 - Used by: 02-domain-model.md, 08-metadata.md.
 
-**OPN-127** (MUST) Default slot definitions on first boot. First boot creates one default slot per media kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `adult/HD`, `comic/Digital`.
+**OPN-127** (MUST) Default slot definitions on first boot. First boot creates one default slot per media kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `comic/Digital`.
 - Question: are these the right default slots and names?
 - Phase: P1 (TV, movie); other kinds in their phase.
 - Source: DOM-039 (D4; design/library.md §4 examples).

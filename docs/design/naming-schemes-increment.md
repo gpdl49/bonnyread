@@ -21,6 +21,8 @@ increment. It follows #3 (pure renderer), #5 (built-in scheme on import) and #8
 
 ## Scope of this increment
 
+_2026-12-29._ D41 adds a P1 automatic rename trigger when metadata changes the rendered name. It queues the affected title, skips library files that are seeding and refreshes the media server. This is decided, not built yet.
+
 1. Persist user naming schemes for the movie kind.
 2. Select a scheme for the library root, resolving DOM-044 with the levels
    that exist today.

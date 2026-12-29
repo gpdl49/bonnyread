@@ -6,7 +6,7 @@ Every file in `docs/spec/` follows these rules.
 
 When sources conflict, this order applies (highest first):
 
-1. `docs/decisions.md`. Later decisions override earlier decisions and design docs where they differ. D21 decides the Usenet client scope. D22 decides the static build and durable queue implementation. D23–D33 amend individual areas and name the requirements they change. D20 also establishes that: For example:
+1. `docs/decisions.md`. Later decisions override earlier decisions and design docs where they differ. D21 decides the Usenet client scope. D22 decides the static build and durable queue implementation. D23–D33 amend individual areas and name the requirements they change. D34–D42 supersede the older scope, phases and defaults. D20 establishes the following where later decisions leave them in force.
    - one download can feed several slots;
    - release selection is coverage-aware;
    - MySQL is dropped;
@@ -46,6 +46,7 @@ Where a design doc says something that a decision or open-issues outcome has sin
 | 14-roadmap.md | RDM |
 | 15-open-items.md | OPN |
 
+- Preserve withdrawn IDs with an explicit decision marker, such as `Withdrawn (D34)`. Cite the decision when changing phase and mark implementation status separately.
 - Each requirement MAY end with a traceability note in italics: `_Source: design/downloads.md §3.4; D20._`
 
 ## Open items
@@ -77,4 +78,4 @@ A Group C default, or any other still-unconfirmed choice, is written as a requir
 - Don't restate other files; cross-reference them by file and requirement ID.
 - The project name is **bonnyread**.
 - The license is AGPL-3.0.
-- Supported databases are PostgreSQL ≥ 15 and SQLite.
+- PostgreSQL ≥ 15 is required for real use. SQLite is for development and tests (D35).
