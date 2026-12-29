@@ -1,0 +1,161 @@
+{{- if .Values.nzbfast.bundled.enabled }}
+{{- $name := include "bonnyread.nzbfastName" . }}
+{{- $download := include "bonnyread.nzbfastDownloadVolume" . | fromJson }}
+{{- $stateClaim := default (printf "%s-state" $name) .Values.nzbfast.bundled.state.existingClaim }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+    app.kubernetes.io/component: nzbfast
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: nzbfast
+  ports:
+    - name: nzbfast
+      port: 6789
+      targetPort: nzbfast
+---
+{{- if not .Values.nzbfast.bundled.state.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $stateClaim }}
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+    app.kubernetes.io/component: nzbfast
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.nzbfast.bundled.state.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.nzbfast.bundled.state.size | quote }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+    app.kubernetes.io/component: nzbfast
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: nzbfast
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: nzbfast
+      annotations:
+        checksum/settings: {{ include (print $.Template.BasePath "/nzbfast-config.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: nzbfast
+          image: {{ .Values.nzbfast.bundled.image | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          workingDir: /config
+          command: [/usr/bin/tini, --, /bin/sh, -ec]
+          args:
+            - |
+              if ! grep -q '[^[:space:]]' /run/nzbfast-inputs/apikey ||
+                 ! test -s /run/nzbfast-inputs/config.json; then
+                echo 'NZBFast needs a nonempty API key and news server config' >&2
+                exit 1
+              fi
+              # Refresh chart-owned configuration while preserving the queue and history.
+              umask 077
+              for file in config.json settings.json apikey; do
+                temporary=$(mktemp "/config/.${file}.XXXXXX")
+                cat "/run/nzbfast-inputs/$file" > "$temporary"
+                mv -f "$temporary" "/config/$file"
+              done
+              umask 022
+              exec /usr/local/bin/docker-entrypoint.sh
+          env:
+            - name: HOME
+              value: /config
+            - name: NZBFAST_OUT
+              value: {{ .Values.paths.downloads | quote }}
+          ports:
+            - name: nzbfast
+              containerPort: 6789
+          startupProbe:
+            tcpSocket:
+              port: nzbfast
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: nzbfast
+          livenessProbe:
+            tcpSocket:
+              port: nzbfast
+          volumeMounts:
+            - name: state
+              mountPath: /config
+            - name: inputs
+              mountPath: /run/nzbfast-inputs
+              readOnly: true
+            - name: downloads
+              mountPath: {{ .Values.paths.downloads | quote }}
+              {{- with $download.subPath }}
+              subPath: {{ . | quote }}
+              {{- end }}
+            - name: watch
+              mountPath: /watch
+            - name: tmp
+              mountPath: /tmp
+          {{- with .Values.nzbfast.bundled.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: {{ $stateClaim }}
+        - name: downloads
+          persistentVolumeClaim:
+            claimName: {{ required "the NZBFast download volume requires an existingClaim" $download.claim }}
+        - name: watch
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: inputs
+          projected:
+            defaultMode: 0440
+            sources:
+              - configMap:
+                  name: {{ $name }}
+                  items:
+                    - key: settings.json
+                      path: settings.json
+              - secret:
+                  name: {{ required "set nzbfast.bundled.serversSecret" .Values.nzbfast.bundled.serversSecret }}
+                  items:
+                    - key: {{ required "set nzbfast.bundled.serversKey" .Values.nzbfast.bundled.serversKey }}
+                      path: config.json
+              - secret:
+                  name: {{ include "bonnyread.secretName" . }}
+                  items:
+                    - key: {{ .Values.secrets.keys.nzbfastKey }}
+                      path: apikey
+{{- end }}

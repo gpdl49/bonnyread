@@ -1,0 +1,29 @@
+image:
+  tag: sha-866d678570b6989f3984edbd28d685d8d1bee49e
+database:
+  cnpg:
+    enabled: true
+    instances: 1
+    storage:
+      size: 1Gi
+indexer:
+  url: http://fixture:8080
+nzbfast:
+  bundled:
+    enabled: true
+    serversSecret: news-servers
+    downloadVolume: shared
+auth:
+  bootstrapOwner:
+    username: owner
+secrets:
+  existingSecret: bonnyread-secrets
+paths:
+  downloads: /media/downloads
+  library: /media/movies
+  tvLibrary: /media/tv
+media:
+  volumes:
+    - name: shared
+      existingClaim: shared
+      mountPath: /media
