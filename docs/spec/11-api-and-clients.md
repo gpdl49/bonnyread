@@ -7,7 +7,7 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 - API-035: only some resources send an `ETag`, and fewer honour `If-None-Match`.
 - API-047: only `GET /jobs/{jobId}` exists. P1 job listing and cancellation in the API and UI are decided, not built yet (D41).
 - API-049: no per-credential rate limit.
-- API-067: the stream cap is fixed at 4 per session and 64 per process (`internal/httpapi/events.go`), not a setting.
+- API-067: the stream cap is fixed at 4 per session and 64 per process (`internal/api/events.go`), not a setting.
 - API-061: the current stream needs `library:read`. Requester access is decided for P2 and not built yet (D41).
 - API-073: each browser tab opens its own stream.
 - API-091: the default socket is `<data>/state/run/bonnyread.sock`, and the endpoint is off unless `LOCAL_ENDPOINT` is set (`bonnyread service install` sets it for system services).

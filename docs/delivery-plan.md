@@ -7,7 +7,7 @@ Written 2026-12-29 from the approved [architecture review](reviews/2026-12-27-ar
 - **Agents.** GPT-6.2-Sol through Codex on the Mac mini, one thread and one worktree per task. The coordinating thread writes the briefs, reviews each pull request, owns this plan and resolves conflicts between tasks.
 - **Definition of done.** A pull request with tests for the new behaviour, spec status notes updated, and a completed, passing `Check`. A cancelled run does not count (D42).
 - **Merging.** The user gave standing approval on 2026-12-29 for this plan's pull requests in `gpdl49/bonnyread`. The coordinator merges one after reviewing it and once `Check` has passed on its latest commit; a docs-only change that does not trigger `Check` needs only the review. Tags, releases, repository settings, posts to other projects and cluster changes still need the user's approval each time. A task starts only when everything in its *After* column is merged, except that a brief may name a branch to build on.
-- **File ownership.** A task edits only the files it owns. If it needs another file, it reports the change to the coordinator. Generated files (`internal/store/ent`, `internal/httpapi/gen`, `web/src/lib/schema.d.ts`) are regenerated and never merged by hand.
+- **File ownership.** A task edits only the files it owns. If it needs another file, it reports the change to the coordinator. Generated files (`internal/store/ent`, `internal/api/gen`, `web/src/lib/schema.d.ts`) are regenerated and never merged by hand.
 - **Shared files.** Only one open task at a time may change the database schema and migrations, and only one may change `api/openapi`. Tasks that need them are marked **S** (schema) and **A** (API). The coordinator orders them.
 - **Paths.** Tasks in stages 3 to 6 name today's paths. T07's mapping gives the new ones after the restructure.
 
@@ -16,8 +16,8 @@ Written 2026-12-29 from the approved [architecture review](reviews/2026-12-27-ar
 As of 2026-12-29. A task is listed as merged only after its `Check` passed.
 
 - **Stage 1:** finished. T01 [#388](https://github.com/gpdl49/bonnyread/pull/388), T02 [#391](https://github.com/gpdl49/bonnyread/pull/391), T03 [#393](https://github.com/gpdl49/bonnyread/pull/393), T04 [#390](https://github.com/gpdl49/bonnyread/pull/390), T05 [#389](https://github.com/gpdl49/bonnyread/pull/389) and [#403](https://github.com/gpdl49/bonnyread/pull/403), T06 [#395](https://github.com/gpdl49/bonnyread/pull/395) with fixes in [#399](https://github.com/gpdl49/bonnyread/pull/399), T07 [#394](https://github.com/gpdl49/bonnyread/pull/394), T08 [#392](https://github.com/gpdl49/bonnyread/pull/392), T09 [#396](https://github.com/gpdl49/bonnyread/pull/396).
-- **Stage 2:** R1a merged [#401](https://github.com/gpdl49/bonnyread/pull/401). R1b is in progress.
-- **Stage 5:** P9 [#397](https://github.com/gpdl49/bonnyread/pull/397) and P11 [#398](https://github.com/gpdl49/bonnyread/pull/398) merged. P12 is in review [#404](https://github.com/gpdl49/bonnyread/pull/404).
+- **Stage 2:** R1 finished: R1a [#401](https://github.com/gpdl49/bonnyread/pull/401), R1b [#405](https://github.com/gpdl49/bonnyread/pull/405) and [#406](https://github.com/gpdl49/bonnyread/pull/406), R1c [#408](https://github.com/gpdl49/bonnyread/pull/408) and [#409](https://github.com/gpdl49/bonnyread/pull/409). R2a is in progress, with its first part [#412](https://github.com/gpdl49/bonnyread/pull/412) merged.
+- **Stage 5:** P9 [#397](https://github.com/gpdl49/bonnyread/pull/397), P11 [#398](https://github.com/gpdl49/bonnyread/pull/398) and P12 [#404](https://github.com/gpdl49/bonnyread/pull/404) merged. The Dictionarry v2 comparison that replaces P11's v1 cases is in review [#410](https://github.com/gpdl49/bonnyread/pull/410).
 - **CI:** `Check` runs its Go tests in parallel shards [#400](https://github.com/gpdl49/bonnyread/pull/400).
 
 ## Stage 1: Start now
@@ -96,7 +96,7 @@ These run beside stages 3 and 4 when their owned files do not overlap.
 | P8 | Environment variables with one naming scheme | R4, T04 | Chart, code and docs use the same names; an unknown `BONNYREAD_` name is reported |
 | P9 | Project keys in official release builds only | T01 | A release build has the keys; a build from `main` or a pull request does not; keys never appear in logs |
 | P10 | _Dropped (2026-12-29)._ D40's evaluation keeps Bonnyread's own torrent clients. Its fixes are in [#399](https://github.com/gpdl49/bonnyread/pull/399) | – | – |
-| P11 | Custom-format disagreements (E1.3) | – | Each is fixed or drafted as an upstream report; the user approves before anything is posted |
+| P11 | Custom-format disagreements (E1.3). On 2026-12-29 the user replaced the unmaintained v1 cases with a comparison against Profilarr v2 on Dictionarry v2 ([#410](https://github.com/gpdl49/bonnyread/pull/410)) | – | Every v2 pattern compiles; each difference from Profilarr v2 is fixed or has a verified explanation; nothing is reported upstream |
 | P12 | Operator guide: install, upgrade, PostgreSQL backup and restore | T04 | The steps are run as written on a throwaway cluster |
 
 ## P1 gaps from the coverage audit
