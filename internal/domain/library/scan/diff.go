@@ -1,6 +1,7 @@
 package libraryscan
 
 import (
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"path"
 	"slices"
 	"strings"
@@ -177,7 +178,7 @@ func inScope(mode Mode, scope, name string) bool {
 }
 
 // Reconcile compares the catalog with a listing.
-func Reconcile(in Input) Result {
+func Reconcile(engine releaseparser.Engine, in Input) Result {
 	var out Result
 	grace := in.Grace
 	if grace <= 0 {
@@ -281,7 +282,7 @@ func Reconcile(in Input) Result {
 	if in.Mode != ModeLight {
 		out.ReplaceUnmapped = true
 		if in.TV {
-			reconcileNewTV(&in, &out, byPath, claimed)
+			reconcileNewTV(engine, &in, &out, byPath, claimed)
 		} else {
 			reconcileNew(&in, &out, listed, byPath, claimed)
 		}

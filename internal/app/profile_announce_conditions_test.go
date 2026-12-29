@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/pcdtest"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 const pcdAnnounceOps = `
@@ -49,7 +50,7 @@ func TestPcdAnnounceConditionsEvaluate(t *testing.T) {
 	}
 	row := h.core.store.Catalog.QualityProfile.Query().Where(qualityprofile.Name("syn/1080p"),
 		qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).OnlyX(ctx)
-	compiled, err := compileProfile(ctx, h.core.store.Catalog, row)
+	compiled, err := compileProfile(ctx, arr.Engine{}, h.core.store.Catalog, row)
 	if err != nil {
 		t.Fatal(err)
 	}

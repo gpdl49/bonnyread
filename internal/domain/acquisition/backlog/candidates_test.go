@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 func eachEngine(t *testing.T, test func(*testing.T, *ent.Client)) {
@@ -103,7 +104,7 @@ func TestCandidatesApplyDLD113(t *testing.T) {
 
 		q := &wanted.Queries{Client: c, Now: func() time.Time { return now }}
 		rule := backlog.Rule{ID: 1, PostReleaseGrace: 6 * time.Hour, CycleStartedAt: now.Add(-24 * time.Hour)}
-		set, err := backlog.Candidates(ctx, c, q, rule, now)
+		set, err := backlog.Candidates(ctx, arr.Engine{}, c, q, rule, now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -129,7 +130,7 @@ func TestCandidatesApplyDLD113(t *testing.T) {
 			{Type: "rule", Field: "series_status", Operator: "is", Value: "ended"},
 			{Type: "rule", Field: "last_searched", Operator: "is_empty"},
 		}}
-		set, err = backlog.Candidates(ctx, c, q, rule, now)
+		set, err = backlog.Candidates(ctx, arr.Engine{}, c, q, rule, now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -137,7 +138,7 @@ func TestCandidatesApplyDLD113(t *testing.T) {
 			t.Fatalf("filtered = %+v", set)
 		}
 		rule.Reasons = []string{string(wanted.CutoffUnmet)}
-		set, err = backlog.Candidates(ctx, c, q, rule, now)
+		set, err = backlog.Candidates(ctx, arr.Engine{}, c, q, rule, now)
 		if err != nil || len(set.Candidates) != 0 || set.Excluded.Reason != 6 {
 			t.Fatalf("cutoff-only = %+v, %v", set, err)
 		}

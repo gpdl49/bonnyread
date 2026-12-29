@@ -41,7 +41,10 @@ func (e *pcdEffective) tests(domain string) []cftest.Case {
 // never blocks the pull: where a Dictionarry test disagrees with the ported
 // Sonarr/Radarr parser tests about attribute detection, the parser is
 // authoritative.
-func (e *pcdEffective) checkFormatTests(ctx context.Context, conditions []pcdCondition) {
+func (e *pcdEffective) checkFormatTests(ctx context.Context, parse func(domain, title string) (cond.Facts, error), conditions []pcdCondition) {
+	if parse == nil {
+		return
+	}
 	for _, domain := range cftest.Domains {
 		cases := e.tests(domain)
 		if len(cases) == 0 {
@@ -58,7 +61,7 @@ func (e *pcdEffective) checkFormatTests(ctx context.Context, conditions []pcdCon
 		if err != nil {
 			continue // an unusable condition is reported on its own
 		}
-		results, err := cftest.Run(ctx, set, domain, cases)
+		results, err := cftest.Run(ctx, parse, set, domain, cases)
 		if err != nil {
 			continue
 		}

@@ -115,3 +115,26 @@ func TestDependencyGraphPackageMetadata(t *testing.T) {
 		t.Errorf("test exception covered production import: %v", diagnostics)
 	}
 }
+
+func TestDependencyGraphParserImports(t *testing.T) {
+	const parser = "internal/domain/releaseparser"
+	const caller = "internal/domain/evaluation/evaluate"
+	for _, test := range []struct {
+		from, to string
+		allowed  bool
+	}{
+		{caller, parser, true},
+		{caller, parser + "/arr", false},
+		{caller, parser + "/arr/movie", false},
+		{"internal/app", parser + "/arr/tv", false},
+		{"internal/platform/plugins", parser + "/arr/movie", false},
+		{"internal/app", parser + "/arr", true},
+		{parser + "/eval", parser + "/arr", true},
+		{parser + "/arr", parser + "/arr/movie", true},
+		{parser + "/arr", parser + "/arr/tv", true},
+	} {
+		if got := parserImportAllowed(test.from, test.to); got != test.allowed {
+			t.Errorf("%s -> %s allowed = %t, want %t", test.from, test.to, got, test.allowed)
+		}
+	}
+}

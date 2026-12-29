@@ -31,6 +31,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // Upgrade replace (06-import.md IMP-032, IMP-041, IMP-044, IMP-045). When a
@@ -153,7 +154,7 @@ func (work attempt) planUpgrade(ctx context.Context, row *ent.Download, itemSlot
 		if err != nil || len(files) == 0 {
 			return nil, "", err
 		}
-		code, err := upgradeRejection(ctx, catalog, itemSlotID, row.ReleaseTitle, files)
+		code, err := upgradeRejection(ctx, work.app.releaseParser, catalog, itemSlotID, row.ReleaseTitle, files)
 		if err != nil || code != "" {
 			return nil, code, err
 		}
@@ -213,21 +214,21 @@ func tvFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, f
 }
 
 // fileHolder uses the same release-name and probe evidence as a TV rescan.
-func fileHolder(ctx context.Context, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
+func fileHolder(ctx context.Context, engine releaseparser.Engine, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
 	id := strconv.FormatInt(f.ID, 10)
 	if mediaKind == "tv" {
 		name, err := tvFileEvidenceName(ctx, client, f.ID, f.Path)
 		if err != nil {
 			return evaluate.Incumbent{}, err
 		}
-		holder := evaluate.NewIncumbent(mediaKind, evaluate.File, id, name, f.CreatedAt, facts.Item{})
+		holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, f.CreatedAt, facts.Item{})
 		info := withProbe(ctx, client, f, &holder)
 		applyTVFileQuality(&holder, f.Quality, info)
 		return holder, nil
 	}
 
 	name := strings.TrimSuffix(path.Base(filepath.ToSlash(f.Path)), path.Ext(f.Path))
-	holder := evaluate.NewIncumbent(mediaKind, evaluate.File, id, name, time.Time{}, facts.Item{})
+	holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, time.Time{}, facts.Item{})
 	if f.Quality != "" {
 		holder.Quality.Quality = f.Quality
 		holder.Facts.Quality = cond.Is(f.Quality)
@@ -275,7 +276,7 @@ func applyTVFileQuality(holder *evaluate.Incumbent, stored string, info *library
 // upgradeRejection compares the release with each present file of the slot
 // under the slot's profile (IMP-032): every file must be beaten. A slot
 // without a usable profile keeps its file (AlreadyImported).
-func upgradeRejection(ctx context.Context, client *ent.Client, itemSlotID int64, releaseTitle string, files []*ent.CatalogFile) (importpipeline.Code, error) {
+func upgradeRejection(ctx context.Context, engine releaseparser.Engine, client *ent.Client, itemSlotID int64, releaseTitle string, files []*ent.CatalogFile) (importpipeline.Code, error) {
 	slot, err := client.ItemSlot.Query().Where(itemslot.IDEQ(itemSlotID)).
 		WithTitleSlot(func(q *ent.TitleSlotQuery) { q.WithTitle() }).Only(ctx)
 	if err != nil {
@@ -293,7 +294,7 @@ func upgradeRejection(ctx context.Context, client *ent.Client, itemSlotID int64,
 		return "", err
 	}
 	mediaKind := string(ts.Edges.Title.MediaKind)
-	compiled, err := compileProfileForDomain(ctx, client, profile, mediaKind)
+	compiled, err := compileProfileForDomain(ctx, engine, client, profile, mediaKind)
 	if err != nil || compiled == nil {
 		return importpipeline.AlreadyImported, err
 	}
@@ -302,9 +303,9 @@ func upgradeRejection(ctx context.Context, client *ent.Client, itemSlotID int64,
 		return importpipeline.FileQuality{Quality: holder.Quality.Quality, QualityRank: compiled.QualityIndex(holder.Quality.Quality),
 			RevisionVersion: holder.Quality.Revision.Version, RevisionReal: holder.Quality.Revision.Real, Score: score}
 	}
-	candidate := quality(evaluate.NewIncumbent(mediaKind, evaluate.InFlight, "", releaseTitle, time.Time{}, facts.Item{}))
+	candidate := quality(evaluate.NewIncumbent(engine, mediaKind, evaluate.InFlight, "", releaseTitle, time.Time{}, facts.Item{}))
 	for _, f := range files {
-		holder, err := fileHolder(ctx, client, f, mediaKind)
+		holder, err := fileHolder(ctx, engine, client, f, mediaKind)
 		if err != nil {
 			return "", err
 		}

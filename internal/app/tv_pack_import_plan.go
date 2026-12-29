@@ -56,7 +56,7 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 	}
 	// Use season evaluation's current catalog eligibility and canonical
 	// numbering. The journal holds the authorized gains across partial imports.
-	evaluation, err := readTVSeasonEvaluation(ctx, catalog, pack.TitleSlotID, pack.SeasonID, work.app.clock(), row.ID)
+	evaluation, err := readTVSeasonEvaluation(ctx, work.app.releaseParser, catalog, pack.TitleSlotID, pack.SeasonID, work.app.clock(), row.ID)
 	if err != nil {
 		return nil, err
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 func ptr(v float64) *float64 { return &v }
@@ -43,7 +44,7 @@ func formats() []Format {
 
 func movieFacts(t *testing.T, title string, base cond.Facts) *cond.Facts {
 	t.Helper()
-	f, err := facts.Movie(title, base, facts.Item{})
+	f, err := facts.Movie(arr.Engine{}, title, base, facts.Item{})
 	if err != nil {
 		t.Fatal(err)
 	}

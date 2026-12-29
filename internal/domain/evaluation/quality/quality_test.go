@@ -1,9 +1,8 @@
 package quality
 
 import (
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 	"testing"
-
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )
 
 func TestDeriveFromParsedTitles(t *testing.T) {
@@ -26,7 +25,7 @@ func TestDeriveFromParsedTitles(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.title, func(t *testing.T) {
-			parsed, err := movie.Parse(tt.title)
+			parsed, err := (arr.Engine{}).ParseMovie(tt.title)
 			if err != nil {
 				t.Fatal(err)
 			}

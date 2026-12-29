@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // Per-target import (EVL-090, IMP-036/037). A Download's first target is
@@ -223,7 +224,7 @@ func settleRefusedTargets(ctx context.Context, tx *store.Tx, downloadID string, 
 
 // planMovieSlot plans an extra movie target: its TitleSlot's root, that
 // root's naming scheme, and the movie's name (IMP-037).
-func planMovieSlot(ctx context.Context, catalog *ent.Client, movie *store.Movie, releaseTitle, source string, itemSlotID int64) (string, string, error) {
+func planMovieSlot(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, movie *store.Movie, releaseTitle, source string, itemSlotID int64) (string, string, error) {
 	slot, err := catalog.ItemSlot.Query().Where(itemslot.IDEQ(itemSlotID)).
 		WithTitleSlot(func(query *ent.TitleSlotQuery) { query.WithRootFolder() }).Only(ctx)
 	if err != nil {
@@ -237,7 +238,7 @@ func planMovieSlot(ctx context.Context, catalog *ent.Client, movie *store.Movie,
 	if err != nil {
 		return "", "", err
 	}
-	destination, _ := renderMovieScheme(scheme, namingMovie(movie, releaseTitle), filepath.Base(source))
+	destination, _ := renderMovieScheme(scheme, namingMovie(engine, movie, releaseTitle), filepath.Base(source))
 	if destination == "" {
 		return "", "", errUnsafeImportName
 	}
@@ -268,7 +269,7 @@ func (work attempt) placeMovieTargets(ctx context.Context, row *ent.Download, mo
 			continue
 		}
 		journaled, err := work.planExtraTarget(ctx, target, func() (string, string, error) {
-			return planMovieSlot(ctx, catalog, movie, row.ReleaseTitle, row.SourcePath, target.ItemSlotID)
+			return planMovieSlot(ctx, work.app.releaseParser, catalog, movie, row.ReleaseTitle, row.SourcePath, target.ItemSlotID)
 		})
 		switch {
 		case errors.Is(err, errMovieTargetRoot):

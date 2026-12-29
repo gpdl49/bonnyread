@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 var (
@@ -118,13 +118,13 @@ type Plan struct {
 // exactly once, including pack episodes outside the gain. Files entirely
 // outside the gain are skipped. Placements are ordered by their lowest
 // canonical episode number and retirement paths are sorted bytewise.
-func Build(auth Authorization, current Snapshot, payload []Entry) (Plan, error) {
+func Build(engine releaseparser.Engine, auth Authorization, current Snapshot, payload []Entry) (Plan, error) {
 	titles := append([]string{current.Series.Title}, current.Aliases...)
-	coverage, gain, err := authorizedCoverage(auth, current, titles)
+	coverage, gain, err := authorizedCoverage(engine, auth, current, titles)
 	if err != nil {
 		return Plan{}, err
 	}
-	units, err := matchPayload(payload, titles, auth.Season, coverage, gain)
+	units, err := matchPayload(engine, payload, titles, auth.Season, coverage, gain)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -150,14 +150,14 @@ func knownSeriesType(kind naming.SeriesType) bool {
 	return kind == naming.SeriesStandard || kind == naming.SeriesDaily || kind == naming.SeriesAnime
 }
 
-func authorizedCoverage(auth Authorization, current Snapshot, titles []string) (map[int]Episode, map[int64]bool, error) {
+func authorizedCoverage(engine releaseparser.Engine, auth Authorization, current Snapshot, titles []string) (map[int]Episode, map[int64]bool, error) {
 	if auth.TitleSlotID <= 0 || auth.TitleSlotID != current.TitleSlotID ||
 		auth.SeasonID <= 0 || auth.SeasonID != current.SeasonID ||
 		auth.Season <= 0 || auth.Season != current.Season || !knownSeriesType(current.Series.Type) ||
 		strings.TrimSpace(current.Series.Title) == "" {
 		return nil, nil, ErrAuthorization
 	}
-	release, ok := namedCoverage(auth.ReleaseTitle, titles)
+	release, ok := namedCoverage(engine, auth.ReleaseTitle, titles)
 	if !ok || release.Season != auth.Season {
 		return nil, nil, fmt.Errorf("%w: release coverage", ErrAuthorization)
 	}
@@ -200,13 +200,13 @@ func authorizedCoverage(auth Authorization, current Snapshot, titles []string) (
 	return coverage, gain, nil
 }
 
-func namedCoverage(name string, titles []string) (tv.Coverage, bool) {
+func namedCoverage(engine releaseparser.Engine, name string, titles []string) (releaseparser.Coverage, bool) {
 	for _, title := range titles {
-		if coverage, start, ok := tv.MatchCoverage(name, title); ok && !ambiguousSuffix.MatchString(name[start:]) {
+		if coverage, start, ok := engine.MatchTVCoverage(name, title); ok && !ambiguousSuffix.MatchString(name[start:]) {
 			return coverage, true
 		}
 	}
-	return tv.Coverage{}, false
+	return releaseparser.Coverage{}, false
 }
 
 type unit struct {
@@ -214,7 +214,7 @@ type unit struct {
 	episodes []Episode
 }
 
-func matchPayload(payload []Entry, titles []string, season int, coverage map[int]Episode, gain map[int64]bool) ([]unit, error) {
+func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string, season int, coverage map[int]Episode, gain map[int64]bool) ([]unit, error) {
 	entries := slices.Clone(payload)
 	slices.SortFunc(entries, func(a, b Entry) int { return cmp.Compare(a.Path, b.Path) })
 	layout := make(pathLayout)
@@ -242,11 +242,11 @@ func matchPayload(payload []Entry, titles []string, season int, coverage map[int
 			continue
 		}
 		name := path.Base(entry.Path)
-		numbers, ok := videoEpisodes(strings.TrimSuffix(name, path.Ext(name)), titles, season)
+		numbers, ok := videoEpisodes(engine, strings.TrimSuffix(name, path.Ext(name)), titles, season)
 		if !ok {
 			return nil, fmt.Errorf("%w: %q", ErrGrabMismatch, entry.Path)
 		}
-		if !foldersAgree(path.Dir(entry.Path), titles, season, numbers, coverage) {
+		if !foldersAgree(engine, path.Dir(entry.Path), titles, season, numbers, coverage) {
 			return nil, fmt.Errorf("%w: %q", ErrFolderMismatch, entry.Path)
 		}
 		placement := unit{source: entry.Path}

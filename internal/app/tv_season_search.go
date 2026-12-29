@@ -19,7 +19,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 	"github.com/riverqueue/river"
 )
 
@@ -45,7 +44,7 @@ type tvSeasonSearchResult struct {
 // and selection findings are returned in memory, without download URLs.
 func (app *App) searchTVSeason(ctx context.Context, titleSlotID, seasonID int64, rootID string) (tvSeasonSearchResult, error) {
 	catalog := app.store.Catalog
-	snapshot, err := loadTVSeasonEvaluation(ctx, catalog, titleSlotID, seasonID, app.clock())
+	snapshot, err := loadTVSeasonEvaluation(ctx, app.releaseParser, catalog, titleSlotID, seasonID, app.clock())
 	if err != nil {
 		return tvSeasonSearchResult{}, err
 	}
@@ -225,7 +224,7 @@ func (snapshot *tvSeasonEvaluation) releaseTarget(releaseTitle string) evaluate.
 	target := snapshot.target
 	season := target.Season
 	for _, episode := range season.Episodes {
-		if !tv.MatchesSingleEpisode(releaseTitle, season.SeriesTitle, season.Season, episode.Episode) {
+		if !snapshot.engine.MatchTVSingleEpisode(releaseTitle, season.SeriesTitle, season.Season, episode.Episode) {
 			continue
 		}
 		target.Season = nil

@@ -8,6 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // All titles are invented for Bonnyread.
@@ -24,7 +25,7 @@ func profile(name string, atmos int) *evaluate.Compiled {
 		Cutoff: "WEBDL-1080p", Scores: map[string]int{"Atmos": atmos},
 	}
 	formats := []customformat.Format{{Name: "Atmos", Conditions: []cond.Condition{{Name: "atmos", Type: cond.ReleaseTitle, Patterns: []string{`\bATMOS\b`}}}}}
-	c, _, err := evaluate.Compile(p, formats, nil)
+	c, _, err := evaluate.Compile(arr.Engine{}, p, formats, nil)
 	if err != nil {
 		panic(err)
 	}
@@ -48,7 +49,7 @@ func TestRunRanksAndCompares(t *testing.T) {
 		"Lantern.Harbor.2024.480p.DVDRip.x264-GRP",
 		"Other.Ferry.2023.1080p.BluRay.x264-GRP",
 	)
-	a, err := Run(ctx, profile("Plain", 0), "movie", input, nil, opt)
+	a, err := Run(ctx, arr.Engine{}, profile("Plain", 0), "movie", input, nil, opt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func TestRunRanksAndCompares(t *testing.T) {
 		t.Fatalf("own identity not matched: %+v", a[3].Decision)
 	}
 
-	b, err := Run(ctx, profile("Atmos", 500), "movie", input, nil, opt)
+	b, err := Run(ctx, arr.Engine{}, profile("Atmos", 500), "movie", input, nil, opt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,26 +80,26 @@ func TestRunRanksAndCompares(t *testing.T) {
 		t.Fatalf("rejected move = %+v", moves[2])
 	}
 
-	if _, err := Run(ctx, profile("Plain", 0), "music", input, nil, opt); err == nil {
+	if _, err := Run(ctx, arr.Engine{}, profile("Plain", 0), "music", input, nil, opt); err == nil {
 		t.Fatal("music domain accepted")
 	}
 }
 
 func TestIdentityTV(t *testing.T) {
-	episode := Identity("tv", "Night.Ferry.S02E05.1080p.WEB-DL-GRP")
+	episode := Identity(arr.Engine{}, "tv", "Night.Ferry.S02E05.1080p.WEB-DL-GRP")
 	if episode.Episode == nil || episode.Episode.Season != 2 || episode.Episode.Episode != 5 {
 		t.Fatalf("episode target = %+v", episode)
 	}
-	pack := Identity("tv", "Night.Ferry.S02.1080p.WEB-DL-GRP")
+	pack := Identity(arr.Engine{}, "tv", "Night.Ferry.S02.1080p.WEB-DL-GRP")
 	if pack.Season == nil || pack.Season.Season != 2 || len(pack.Season.Episodes) != 1 {
 		t.Fatalf("pack target = %+v", pack)
 	}
-	multi := Identity("tv", "Night.Ferry.S02E05E06.1080p.WEB-DL-GRP")
+	multi := Identity(arr.Engine{}, "tv", "Night.Ferry.S02E05E06.1080p.WEB-DL-GRP")
 	if multi.Season == nil || len(multi.Season.Episodes) != 2 {
 		t.Fatalf("multi target = %+v", multi)
 	}
 	c := profile("Plain", 0)
-	rows, err := Run(context.Background(), c, "tv", releases("Night.Ferry.S02E05.1080p.WEB-DL-GRP", "Night.Ferry.S02.720p.WEB-DL-GRP"), nil,
+	rows, err := Run(context.Background(), arr.Engine{}, c, "tv", releases("Night.Ferry.S02E05.1080p.WEB-DL-GRP", "Night.Ferry.S02.720p.WEB-DL-GRP"), nil,
 		evaluate.Options{Mode: evaluate.Interactive, Now: time.Now()})
 	if err != nil || rows[0].Rank == 0 || rows[1].Rank == 0 {
 		t.Fatalf("tv rows = %+v %v", rows, err)

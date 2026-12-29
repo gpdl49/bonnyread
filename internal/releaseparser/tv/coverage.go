@@ -1,6 +1,7 @@
 package tv
 
 import (
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"regexp"
 	"strconv"
 	"strings"
@@ -8,15 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-// Coverage is the standard season and episode set that a multi-episode
-// release or a season pack names.
-type Coverage struct {
-	Season int
-	// Episodes lists the named episodes in ascending, consecutive order.
-	// It is nil for a full season.
-	Episodes   []int
-	FullSeason bool
-}
+type Coverage = releaseparser.Coverage
 
 var (
 	// standardCoordinate finds a season coordinate preceded by the start of

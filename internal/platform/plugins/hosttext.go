@@ -13,8 +13,6 @@ import (
 	"github.com/dlclark/regexp2"
 
 	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 )
 
 const (
@@ -188,7 +186,7 @@ func callHTMLSelect(_ context.Context, _ *hostEnv, request []byte) (any, error) 
 }
 
 // callParseRelease runs the core release parser (D20).
-func callParseRelease(_ context.Context, _ *hostEnv, request []byte) (any, error) {
+func callParseRelease(_ context.Context, env *hostEnv, request []byte) (any, error) {
 	var req struct {
 		Title string `json:"title"`
 		Kind  string `json:"kind"`
@@ -196,19 +194,8 @@ func callParseRelease(_ context.Context, _ *hostEnv, request []byte) (any, error
 	if err := decode(request, &req); err != nil {
 		return nil, err
 	}
-	switch req.Kind {
-	case "tv", "":
-		release, err := tv.Parse(req.Title)
-		if err != nil {
-			return nil, err
-		}
-		return release, nil
-	case "movie":
-		release, err := movie.Parse(req.Title)
-		if err != nil {
-			return nil, err
-		}
-		return release, nil
+	if env.ParseRelease == nil {
+		return nil, ErrUnavailable
 	}
-	return nil, errors.New("kind must be tv or movie")
+	return env.ParseRelease(req.Kind, req.Title)
 }

@@ -39,7 +39,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/unmappedfile"
-	releasemovie "github.com/gpdl49/bonnyread/internal/releaseparser/movie"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // scanQueue runs library scans beside the workflow queue so a long walk
@@ -400,7 +400,7 @@ func (app *App) runScan(ctx context.Context, args scanArgs) error {
 		return err
 	}
 	outcome.subtitles = app.observeScannedSubtitles(ctx, root, input.Listing, files)
-	outcome.result = libraryscan.Reconcile(input)
+	outcome.result = libraryscan.Reconcile(app.releaseParser, input)
 	outcome.qualities = app.examineChanged(ctx, root, outcome.result)
 	if outcome.result.RootEmpty {
 		outcome.status = scanrow.StatusRootEmpty
@@ -1153,7 +1153,7 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 				info = &probed
 			}
 		}
-		qualities[update.ID] = fileQuality(root.MediaKind, name, file.Quality, info)
+		qualities[update.ID] = fileQuality(app.releaseParser, root.MediaKind, name, file.Quality, info)
 	}
 	return qualities
 }
@@ -1161,16 +1161,16 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 // fileQuality derives a quality id from a release or file name and an
 // optional probe: names decide the source and modifier, the probe the
 // resolution (IMP-028). It returns "" when neither tells anything.
-func fileQuality(kind rootfolder.MediaKind, name, stored string, info *libraryscan.MediaInfo) string {
+func fileQuality(engine releaseparser.Engine, kind rootfolder.MediaKind, name, stored string, info *libraryscan.MediaInfo) string {
 	if kind == rootfolder.MediaKindTv {
-		holder := evaluate.NewIncumbent("tv", evaluate.File, "", name, time.Time{}, facts.Item{})
+		holder := evaluate.NewIncumbent(engine, "tv", evaluate.File, "", name, time.Time{}, facts.Item{})
 		applyTVFileQuality(&holder, stored, info)
 		if holder.Quality.Quality == quality.Unknown {
 			return ""
 		}
 		return holder.Quality.Quality
 	}
-	parsed, err := releasemovie.Parse(name)
+	parsed, err := engine.ParseMovie(name)
 	attrs := parsed.Attributes
 	resolution := attrs.Resolution
 	if info != nil {

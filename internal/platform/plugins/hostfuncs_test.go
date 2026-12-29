@@ -163,6 +163,12 @@ func TestHostFunctions(t *testing.T) {
 	}
 	env := &Env{
 		ConfigID: "cfg-1",
+		ParseRelease: func(kind, title string) (any, error) {
+			if kind != "tv" || title != "Show.Name.S01E02.720p.HDTV.x264-GRP" {
+				return nil, errors.New("unexpected parse request")
+			}
+			return map[string]string{"Title": "Show Name"}, nil
+		},
 		Manifest: manifestWith(bundle.Indexer, caps, "127.0.0.1"),
 		Settings: json.RawMessage(`{"api_key":"synthetic"}`),
 		HTTP:     noRedirectClient(),

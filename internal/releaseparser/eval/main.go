@@ -19,8 +19,12 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/contracttest"
 	"github.com/moistari/rls"
 )
+
+var runtimeProjection = contracttest.Projection{Engine: arr.Engine{}}
 
 func main() {
 	directory := flag.String("corpus", "../../../testdata/release-parser", "directory containing provenance.json, movie.json and tv.json")
@@ -44,7 +48,7 @@ func main() {
 			}
 			inputs = append(inputs, arr...)
 		}
-		if err := runAgreement(inputs, os.Stdout); err != nil {
+		if err := runAgreement(runtimeProjection, inputs, os.Stdout); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -67,7 +71,7 @@ func main() {
 
 // candidate scores corpora of one kind. The three D8 candidates are frozen
 // and score TV corpora only. Movie corpora are scored by the runtime parser
-// through releaseparser.MovieFacts, the only maintained movie parser.
+// through runtimeProjection.MovieFacts, the only maintained movie parser.
 // Revision d8d47d09a6bbb042828b96645ee4413b0e2ec3d5 is the last to score
 // movie corpora with the D8 candidates. It reproduces the recorded D8
 // movie aggregates in testdata/release-parser/arr-results.json.
@@ -152,7 +156,7 @@ func runFiles(provenancePath string, paths []string, details bool, output io.Wri
 		{name: "stock-rls", engine: "Go regexp (rls)", kind: "tv", parse: titlesOnly(stockRLS)},
 		{name: "arr-cascade", engine: "regexp2", kind: "tv", parse: titlesOnly(cascade.parse), patterns: cascade.coverage},
 		{name: "rls-hybrid", engine: "Go regexp (rls) + regexp2", kind: "tv", parse: titlesOnly(cascade.parseHybrid), patterns: cascade.hybrid},
-		{name: "runtime-movie", engine: "regexp2", kind: "movie", parse: releaseparser.MovieFacts},
+		{name: "runtime-movie", engine: "regexp2", kind: "movie", parse: runtimeProjection.MovieFacts},
 	}
 	result := evaluation{
 		GoVersion: runtime.Version(), Platform: runtime.GOOS + "/" + runtime.GOARCH,

@@ -231,7 +231,7 @@ func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int
 	if err != nil || !movie.Monitored {
 		return err
 	}
-	wanted, err := automaticWanted(ctx, tx.Catalog, movie)
+	wanted, err := automaticWanted(ctx, app.releaseParser, tx.Catalog, movie)
 	if err != nil || !wanted {
 		return err
 	}

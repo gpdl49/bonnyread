@@ -74,9 +74,10 @@ func (c ConfigRef) key() string { return c.OwnerType + "\x00" + c.OwnerID }
 
 // Services are the node's shared host services.
 type Services struct {
-	Cache    *plugins.NodeCache
-	Logger   *slog.Logger
-	Archives plugins.ArchiveLimits
+	ParseRelease func(kind, title string) (any, error)
+	Cache        *plugins.NodeCache
+	Logger       *slog.Logger
+	Archives     plugins.ArchiveLimits
 	// HTTP builds the http_do client for a configuration. Nil uses
 	// plugins.NewHTTPClient with default options.
 	HTTP func(m bundle.Manifest, cfg ConfigRef) (plugins.HTTPDoer, error)
@@ -323,12 +324,13 @@ func (m *Manager) memoryPages(manifest bundle.Manifest) uint32 {
 
 func (m *Manager) loadPlugin(ctx context.Context, v *version, cfg ConfigRef) (*plugins.Plugin, error) {
 	env := &plugins.Env{
-		ConfigID: cfg.OwnerType + ":" + cfg.OwnerID,
-		Manifest: v.manifest,
-		Settings: cfg.Settings,
-		Cache:    m.Services.Cache,
-		Archives: m.Services.Archives,
-		Logger:   m.logger(),
+		ParseRelease: m.Services.ParseRelease,
+		ConfigID:     cfg.OwnerType + ":" + cfg.OwnerID,
+		Manifest:     v.manifest,
+		Settings:     cfg.Settings,
+		Cache:        m.Services.Cache,
+		Archives:     m.Services.Archives,
+		Logger:       m.logger(),
 	}
 	if m.Services.KV != nil {
 		env.KV = m.Services.KV(cfg)

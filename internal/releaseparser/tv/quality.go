@@ -6,6 +6,7 @@
 package tv
 
 import (
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -13,29 +14,9 @@ import (
 	"github.com/dlclark/regexp2"
 )
 
-// Quality is a Sonarr quality projected onto Bonnyread's attribute
-// vocabulary. Source is empty and Modifier is empty for an unknown quality.
-type Quality struct {
-	Source     string
-	Resolution int
-	Modifier   string
-}
-
-// Attributes are the release-name observations Sonarr reads independently
-// of numbering.
-type Attributes struct {
-	Quality  Quality
-	Revision Revision
-	Group    string
-	// NamedSource distinguishes a source token from resolution, codec or extension defaults.
-	NamedSource bool
-}
-
-type Revision struct {
-	Real     int  `json:"real"`
-	Version  int  `json:"version"`
-	IsRepack bool `json:"is_repack"`
-}
+type Quality = releaseparser.TVQuality
+type Attributes = releaseparser.TVAttributes
+type Revision = releaseparser.Revision
 
 // Sonarr quality sources, in QualitySource order.
 const (

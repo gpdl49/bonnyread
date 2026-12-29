@@ -13,8 +13,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // ErrDomain reports a score domain simulation does not support.
@@ -52,7 +51,7 @@ type Row struct {
 // it were for the title it names: a movie by its parsed title and year, a
 // TV release by its series, season and episodes, every episode aired,
 // monitored and empty.
-func Run(ctx context.Context, c *evaluate.Compiled, domain string, releases []evaluate.Release, target *evaluate.Target,
+func Run(ctx context.Context, engine releaseparser.Engine, c *evaluate.Compiled, domain string, releases []evaluate.Release, target *evaluate.Target,
 	opt evaluate.Options) ([]Row, error) {
 	keys := rank.MovieKeys
 	switch domain {
@@ -73,7 +72,7 @@ func Run(ctx context.Context, c *evaluate.Compiled, domain string, releases []ev
 		if target != nil {
 			t = *target
 		} else {
-			t = Identity(domain, release.Title)
+			t = Identity(engine, domain, release.Title)
 		}
 		d := c.Evaluate(ctx, release, t, opt)
 		row := Row{Index: i, Title: release.Title, Decision: d, LostTo: -1, QualityRank: c.QualityIndex(d.Quality.Quality)}
@@ -110,15 +109,15 @@ var episodeCoordinate = regexp.MustCompile(`[Ss][0-9]+[Ee][0-9]+`)
 // parses to, or the TV episode, episodes or season it covers. A title the
 // parser cannot place gets an empty target and is rejected at matching, as
 // evaluation would reject it.
-func Identity(domain, title string) evaluate.Target {
+func Identity(engine releaseparser.Engine, domain, title string) evaluate.Target {
 	target := evaluate.Target{Monitored: true}
 	if domain != "tv" {
-		if parsed, err := movie.Parse(title); err == nil {
+		if parsed, err := engine.ParseMovie(title); err == nil {
 			target.MovieTitle, target.MovieYear = parsed.Title, parsed.Year
 		}
 		return target
 	}
-	parsed, err := tv.Parse(title)
+	parsed, err := engine.ParseTV(title)
 	if err != nil || parsed.Title == "" || len(parsed.Seasons) != 1 {
 		return target
 	}

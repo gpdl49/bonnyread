@@ -60,7 +60,7 @@ func (app *App) previewProfileDatabase(ctx context.Context, id int64, commit str
 		}
 		return app.store.StorePcdUpdatePreview(ctx, id, preview)
 	}
-	slots := &previewSlots{}
+	slots := &previewSlots{newCutoff: app.newCutoffFunc}
 	preview, err := app.store.PreviewPcdPull(ctx, pullApply(row, pcdpull.TriggerManual, prepared, ""), store.PcdPreviewHooks{
 		Before: func(ctx context.Context, tx *store.Tx) error { return slots.measure(ctx, tx, id, false) },
 		After:  func(ctx context.Context, tx *store.Tx) error { return slots.measure(ctx, tx, id, true) },
@@ -77,6 +77,7 @@ func (app *App) previewProfileDatabase(ctx context.Context, id int64, commit str
 // previewSlots holds the cutoff-met state of every covered item slot bound
 // to a profile of the database, before and after the pull.
 type previewSlots struct {
+	newCutoff     func(*ent.Client) wanted.CutoffFunc
 	before, after map[int64]bool // item slot → cutoff met
 	profileOf     map[int64]int64
 	profiles      map[int64]*ent.QualityProfile
@@ -121,7 +122,7 @@ func (p *previewSlots) measure(ctx context.Context, tx *store.Tx, databaseID int
 	if err != nil {
 		return err
 	}
-	cutoff := newCutoffFunc(client)
+	cutoff := p.newCutoff(client)
 	for _, slot := range slots {
 		profileID := slot.Edges.TitleSlot.QualityProfileID
 		kind := string(p.profiles[profileID].MediaKind)

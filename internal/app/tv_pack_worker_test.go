@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 func newTVPackWorkerFixture(t *testing.T, database store.DatabaseConfig, extraQueues ...string) (*tvWorkerFixture, context.Context) {
@@ -64,7 +65,7 @@ func newTVPackFixtureEpisodes(t *testing.T, database store.DatabaseConfig, count
 	file := db.CatalogFile.Create().SetTitleSlotID(f.place.ID).SetRootFolderID(f.place.RootFolderID).
 		SetPath("Harbor.Signal.S01E01.1080p.BluRay.H264-Test.mkv").SetSizeBytes(1000000).SaveX(ctx)
 	db.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(first.ID).ExecX(ctx)
-	snapshot, err := readTVSeasonEvaluation(ctx, db, f.place.ID, f.info.SeasonID, app.clock(), "")
+	snapshot, err := readTVSeasonEvaluation(ctx, arr.Engine{}, db, f.place.ID, f.info.SeasonID, app.clock(), "")
 	f.must(err)
 	offer := snapshot.offer
 	offer.FullSeason = true

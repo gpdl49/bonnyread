@@ -8,7 +8,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // Item is what Facts need from the matched movie.
@@ -32,8 +32,8 @@ var sources = map[string]string{
 // indexer, protocol, declared languages and so on) with its own known
 // flags; those fields are kept. When the title does not parse, base is
 // returned with only the title known and the parser error.
-func Movie(title string, base cond.Facts, item Item) (cond.Facts, error) {
-	parsed, err := movie.Parse(title)
+func Movie(engine releaseparser.Engine, title string, base cond.Facts, item Item) (cond.Facts, error) {
+	parsed, err := engine.ParseMovie(title)
 	if err != nil {
 		facts := base
 		facts.Title = title
@@ -49,7 +49,7 @@ func Movie(title string, base cond.Facts, item Item) (cond.Facts, error) {
 // parses each release once (EVL-001). The canonical quality id is derived
 // from the parsed axes (EVL-032). Audio and container stay Unknown: the
 // parser does not report audio axes or the extension.
-func FromMovie(title string, parsed movie.Release, base cond.Facts, item Item) cond.Facts {
+func FromMovie(title string, parsed releaseparser.MovieRelease, base cond.Facts, item Item) cond.Facts {
 	facts := base
 	facts.Title = title
 	if item.OriginalLanguage != "" {
@@ -86,7 +86,7 @@ func FromMovie(title string, parsed movie.Release, base cond.Facts, item Item) c
 
 // languages aggregates parsed languages per EVL-029 for a title without
 // indexer-declared languages.
-func languages(attrs movie.Attributes, item Item) []string {
+func languages(attrs releaseparser.MovieAttributes, item Item) []string {
 	out := slices.Clone(attrs.Languages)
 	if attrs.Multi {
 		for _, language := range item.MultiLanguages {

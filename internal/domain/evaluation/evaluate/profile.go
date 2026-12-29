@@ -8,6 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // Item is one profile item: a single quality, or a named group whose
@@ -45,6 +46,7 @@ var ErrInvalidProfile = errors.New("invalid quality profile")
 // Compiled is a profile compiled for the hot path (EVL-051, EVL-052). It is
 // immutable and safe for concurrent use.
 type Compiled struct {
+	engine releaseparser.Engine
 	Profile
 	index        map[string]int // quality id → item index
 	cutoff       int
@@ -119,11 +121,12 @@ func compileItems(p Profile) (*Compiled, error) {
 // formats with a non-zero score should be passed (EVL-049). A format that
 // fails to compile is disabled and reported (EVL-048); the profile still
 // compiles.
-func Compile(p Profile, formats []customformat.Format, cache *dotnetregex.Cache) (*Compiled, []customformat.Problem, error) {
+func Compile(engine releaseparser.Engine, p Profile, formats []customformat.Format, cache *dotnetregex.Cache) (*Compiled, []customformat.Problem, error) {
 	c, err := compileItems(p)
 	if err != nil {
 		return nil, nil, err
 	}
+	c.engine = engine
 	c.formats = customformat.Compile(formats, customformat.Options{Cache: cache})
 	return c, c.formats.Problems(), nil
 }

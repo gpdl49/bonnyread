@@ -1756,26 +1756,28 @@
   TestParseRejects
   TestParseRejectsAmbiguousAndFutureDates
   TestPossibleSpecial
-[internal/releaseparser]
-  TestEvaluate
-  TestEvaluateComparesLanguageContains
-  TestEvaluateComparesPartialRevision
+[internal/releaseparser/contracttest]
   TestEvaluateComparesRejected
-  TestEvaluateComparesSets
-  TestFixtureCollections
-  TestGoldenCorpus
-  TestLanguageContainsExpectedDifference
-  TestLoadCorpusRejectsMalformedFixtures
-  TestLoadCorpusValidatesProvenance
   TestMovieFactsFolderEntry
   TestMovieFactsPathEntry
-  TestNearestRank
   TestRejectedObservation
   TestRejectedTitlesKeepObservations
   TestSyntheticTVCorpus
   TestTVFactsPathEntry
   TestTVFactsReversedNameAttributes
   TestTVFactsWithoutNumbering
+
+[internal/releaseparser]
+  TestEvaluate
+  TestEvaluateComparesLanguageContains
+  TestEvaluateComparesPartialRevision
+  TestEvaluateComparesSets
+  TestFixtureCollections
+  TestGoldenCorpus
+  TestLanguageContainsExpectedDifference
+  TestLoadCorpusRejectsMalformedFixtures
+  TestLoadCorpusValidatesProvenance
+  TestNearestRank
   TestUpstreamIssueReferences
   TestUpstreamProvenanceRequiresPinnedAttribution
 [internal/domain/request]

@@ -1,15 +1,11 @@
 package releaseparser
 
-import (
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
-)
+import "errors"
 
-// The sentinels retain their existing identities through the Arr adapter.
 var (
-	ErrNotParsed         = tv.ErrNotParsed
-	ErrInvalidMovieTitle = movie.ErrInvalidTitle
-	ErrInvalidTVTitle    = tv.ErrInvalidTitle
-	ErrMovieMatchTimeout = movie.ErrMatchTimeout
-	ErrTVMatchTimeout    = tv.ErrMatchTimeout
+	ErrNotParsed         = errors.New("release title has no recognisable TV numbering")
+	ErrInvalidMovieTitle = errors.New("release title exceeds the size limit or is invalid UTF-8")
+	ErrInvalidTVTitle    = errors.New("release title exceeds the size limit or is invalid UTF-8")
+	ErrMovieMatchTimeout = errors.New("movie release pattern match timed out")
+	ErrTVMatchTimeout    = errors.New("tv release pattern match timed out")
 )

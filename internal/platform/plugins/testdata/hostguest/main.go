@@ -85,6 +85,9 @@ func run(r request) (any, error) {
 	case "parse":
 		var v map[string]any
 		return v, guest.ParseRelease(r.Args["title"], r.Args["kind"], &v)
+	case "parse_raw":
+		var v json.RawMessage
+		return v, guest.ParseRelease(r.Args["title"], r.Args["kind"], &v)
 	case "archive":
 		entries, err := guest.ArchiveList(r.Data)
 		if err != nil {

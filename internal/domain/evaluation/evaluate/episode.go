@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 )
 
 // EpisodeTarget identifies one episode in canonical season and episode order.
@@ -21,13 +20,13 @@ type EpisodeTarget struct {
 	AirDate string
 }
 
-func (r *run) matchEpisode(title string, target EpisodeTarget) releaseparser.LegacyTVRelease {
+func (r *run) matchEpisode(title string, target EpisodeTarget) releaseparser.TVReleaseFacts {
 	matches := func(seriesTitle string) bool {
 		if target.Daily {
-			_, ok := tv.MatchDailyEpisode(title, seriesTitle, target.AirDate)
+			_, ok := r.c.engine.MatchTVDailyEpisode(title, seriesTitle, target.AirDate)
 			return ok
 		}
-		return tv.MatchesSingleEpisode(title, seriesTitle, target.Season, target.Episode)
+		return r.c.engine.MatchTVSingleEpisode(title, seriesTitle, target.Season, target.Episode)
 	}
 	matched := matches(target.SeriesTitle) || slices.ContainsFunc(target.Aliases, matches)
 	params := map[string]any{"seriesTitle": target.SeriesTitle, "season": target.Season, "episode": target.Episode}
@@ -36,13 +35,13 @@ func (r *run) matchEpisode(title string, target EpisodeTarget) releaseparser.Leg
 	}
 	if !matched {
 		r.add(StageMatch, r.matchCode(), Fail, params)
-		return releaseparser.LegacyTVRelease{}
+		return releaseparser.TVReleaseFacts{}
 	}
 
-	parsed, err := timedTVParse(title)
+	parsed, err := timedTVParse(r.c.engine, title)
 	if err != nil {
 		r.unparseable("tv")
-		return releaseparser.LegacyTVRelease{}
+		return releaseparser.TVReleaseFacts{}
 	}
 	r.intake(parsed.Attributes)
 	if !r.rejected {

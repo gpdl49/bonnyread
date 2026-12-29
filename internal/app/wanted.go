@@ -26,13 +26,13 @@ import (
 // wantedQueries returns the derived library queries over the catalog, with
 // per-file cutoff evaluation against each title slot's profile (DOM-088).
 func (app *App) wantedQueries(client *ent.Client) *wanted.Queries {
-	return &wanted.Queries{Client: client, Now: app.clock, Cutoff: newCutoffFunc(client)}
+	return &wanted.Queries{Client: client, Now: app.clock, Cutoff: app.newCutoffFunc(client)}
 }
 
 // newCutoffFunc evaluates a covered (item, slot) pair's present files
 // against its title slot's quality profile (EVL-065), compiling each profile
 // once per list. A pair whose profile is missing has no cutoff.
-func newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
+func (app *App) newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 	type key struct {
 		profile int64
 		domain  string
@@ -47,7 +47,7 @@ func newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 				return wanted.Cutoff{}, err
 			}
 			if profile != nil {
-				if c, err = compileProfileForDomain(ctx, client, profile, row.MediaKind); err != nil {
+				if c, err = compileProfileForDomain(ctx, app.releaseParser, client, profile, row.MediaKind); err != nil {
 					return wanted.Cutoff{}, err
 				}
 			}
@@ -63,7 +63,7 @@ func newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 		}
 		var out wanted.Cutoff
 		for _, f := range files {
-			holder, err := fileHolder(ctx, client, f, row.MediaKind)
+			holder, err := fileHolder(ctx, app.releaseParser, client, f, row.MediaKind)
 			if err != nil {
 				return wanted.Cutoff{}, err
 			}

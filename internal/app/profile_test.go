@@ -25,6 +25,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // rankedItem is a listed search result with its evaluation.
@@ -171,7 +172,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	}
 	runtime := 120
 	movie := newTestMovie(t, core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "1080p", RuntimeMinutes: &runtime})
-	eval, err := loadMovieEvaluation(ctx, core.store.Catalog, testMovie(t, core.store.Catalog, movie.ID), evaluate.Interactive)
+	eval, err := loadMovieEvaluation(ctx, arr.Engine{}, core.store.Catalog, testMovie(t, core.store.Catalog, movie.ID), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +268,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if problem := new(httpapi.Problem); !errors.As(err, &problem) || problem.Code != "release_blocklisted" {
 		t.Fatalf("grab of a blocklisted release: %d %s %v", reply.Status, reply.Body, err)
 	}
-	eval, err = loadMovieEvaluation(ctx, core.store.Catalog, testMovie(t, core.store.Catalog, movie.ID), evaluate.Interactive)
+	eval, err = loadMovieEvaluation(ctx, arr.Engine{}, core.store.Catalog, testMovie(t, core.store.Catalog, movie.ID), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +290,7 @@ func TestMissingSlotProfileRejectsEveryRelease(t *testing.T) {
 	movie := newTestMovie(t, h.core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "2160p"})
 	// A movie always has a TitleSlot profile; bind it to one that does not exist.
 	h.core.store.Catalog.TitleSlot.UpdateOneID(movie.TitleSlotID).SetQualityProfileID(999999).ExecX(ctx)
-	eval, err := loadMovieEvaluation(ctx, h.core.store.Catalog, movie, evaluate.Interactive)
+	eval, err := loadMovieEvaluation(ctx, arr.Engine{}, h.core.store.Catalog, movie, evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}

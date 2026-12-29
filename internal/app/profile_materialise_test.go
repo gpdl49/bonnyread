@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // TestMaterialisedProfileIsEvaluated pulls a PCD database and checks that
@@ -74,7 +75,7 @@ func TestMaterialisedProfileIsEvaluated(t *testing.T) {
 	score := func() int {
 		t.Helper()
 		row := h.core.store.Catalog.QualityProfile.Query().Where(qualityprofile.ID(profile.Id)).OnlyX(ctx)
-		compiled, err := compileProfile(ctx, h.core.store.Catalog, row)
+		compiled, err := compileProfile(ctx, arr.Engine{}, h.core.store.Catalog, row)
 		if err != nil {
 			t.Fatal(err)
 		}

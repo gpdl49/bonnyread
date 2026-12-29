@@ -9,6 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 func TestTVAttributeParity(t *testing.T) {
@@ -49,7 +50,7 @@ func TestTVAttributeParity(t *testing.T) {
 			profile := hdProfile()
 			profile.Items = append(profile.Items, single("Bluray-2160p", true), single("WEBDL-2160p", true))
 			profile.Scores = map[string]int{"Exact": 25}
-			compiled, problems, err := Compile(profile, []customformat.Format{{Name: "Exact", Conditions: conditions}}, nil)
+			compiled, problems, err := Compile(arr.Engine{}, profile, []customformat.Format{{Name: "Exact", Conditions: conditions}}, nil)
 			if err != nil || len(problems) > 0 {
 				t.Fatalf("compile: %v %v", err, problems)
 			}
@@ -57,11 +58,11 @@ func TestTVAttributeParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			f, err := cftest.Facts("tv", tc.title)
+			f, err := cftest.Facts(arr.Engine{}, "tv", tc.title)
 			if err != nil || f.Quality.Value != tc.quality || f.ReleaseGroup.Value != tc.group {
 				t.Fatalf("tester quality=%q group=%q error=%v", f.Quality.Value, f.ReleaseGroup.Value, err)
 			}
-			tests, err := cftest.Run(t.Context(), set, "tv", []cftest.Case{{Title: tc.title}})
+			tests, err := cftest.Run(t.Context(), testFormatFacts, set, "tv", []cftest.Case{{Title: tc.title}})
 			if err != nil || len(tests) != 1 || !tests[0].Matched() {
 				t.Fatalf("format tester: %v %v", tests, err)
 			}
@@ -70,8 +71,8 @@ func TestTVAttributeParity(t *testing.T) {
 				decision.Group != tc.group || !slices.Equal(decision.Formats, []FormatScore{{Name: "Exact", Score: 25}}) {
 				t.Fatalf("candidate: %+v", decision)
 			}
-			file := NewIncumbent("tv", File, "file", tc.title, time.Time{}, facts.Item{})
-			inFlight := NewIncumbent("tv", InFlight, "grab", tc.title, time.Time{}, facts.Item{})
+			file := NewIncumbent(arr.Engine{}, "tv", File, "file", tc.title, time.Time{}, facts.Item{})
+			inFlight := NewIncumbent(arr.Engine{}, "tv", InFlight, "grab", tc.title, time.Time{}, facts.Item{})
 			_, _, score := compiled.HolderCutoff(t.Context(), file)
 			_, _, inFlightScore := compiled.HolderCutoff(t.Context(), inFlight)
 			if file.Quality != decision.Quality || file.Group != decision.Group || score != decision.Score ||
@@ -85,4 +86,8 @@ func TestTVAttributeParity(t *testing.T) {
 			}
 		})
 	}
+}
+
+func testFormatFacts(domain, title string) (cond.Facts, error) {
+	return cftest.Facts(arr.Engine{}, domain, title)
 }

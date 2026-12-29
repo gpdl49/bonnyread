@@ -12,6 +12,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // ErrDomain reports a score domain without an in-process parser yet.
@@ -48,25 +49,25 @@ type Result struct {
 func (r Result) Matched() bool { return r.Outcome == cond.Pass }
 
 // Facts parses a title for a score domain.
-func Facts(domain, title string) (cond.Facts, error) {
+func Facts(engine releaseparser.Engine, domain, title string) (cond.Facts, error) {
 	switch domain {
 	case "movie":
-		return facts.Movie(title, cond.Facts{}, facts.Item{})
+		return facts.Movie(engine, title, cond.Facts{}, facts.Item{})
 	case "tv":
-		return facts.TV(title, cond.Facts{}, facts.Item{})
+		return facts.TV(engine, title, cond.Facts{}, facts.Item{})
 	}
 	return cond.Facts{Title: title}, fmt.Errorf("%w: %q", ErrDomain, domain)
 }
 
 // Run evaluates set against every case in explain mode.
-func Run(ctx context.Context, set *cond.Set, domain string, cases []Case) ([]Result, error) {
-	if _, err := Facts(domain, ""); errors.Is(err, ErrDomain) {
+func Run(ctx context.Context, parse func(domain, title string) (cond.Facts, error), set *cond.Set, domain string, cases []Case) ([]Result, error) {
+	if _, err := parse(domain, ""); errors.Is(err, ErrDomain) {
 		return nil, err
 	}
 	results := make([]Result, 0, len(cases))
 	for _, c := range cases {
 		result := Result{Case: c}
-		f, err := Facts(domain, c.Title)
+		f, err := parse(domain, c.Title)
 		if err != nil {
 			result.ParseError = err.Error()
 		}

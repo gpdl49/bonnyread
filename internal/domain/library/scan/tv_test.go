@@ -1,6 +1,7 @@
 package libraryscan
 
 import (
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 	"slices"
 	"testing"
 )
@@ -38,7 +39,7 @@ func TestIdentifyEpisodes(t *testing.T) {
 		{anime, "Anime/[Group] Anime - 13 [1080p].mkv", []int64{21}},
 		{anime, "Anime/Anime - S01E12.mkv", []int64{20}},
 	} {
-		if got := episodeIDs(IdentifyEpisodes(c.series, c.path)); !slices.Equal(got, c.want) && (len(got) != 0 || len(c.want) != 0) {
+		if got := episodeIDs(IdentifyEpisodes(arr.Engine{}, c.series, c.path)); !slices.Equal(got, c.want) && (len(got) != 0 || len(c.want) != 0) {
 			t.Errorf("IdentifyEpisodes(%q) = %v, want %v", c.path, got, c.want)
 		}
 	}
@@ -62,7 +63,7 @@ func TestReconcileTVLinksAndUnmaps(t *testing.T) {
 			{Path: "loose.mkv", Class: ClassVideo, Size: 1},
 		}},
 	}
-	out := Reconcile(in)
+	out := Reconcile(arr.Engine{}, in)
 	if len(out.Links) != 1 || out.Links[0].Path != "Show/Show - S01E02.mkv" || out.Links[0].ItemID != 7 ||
 		!slices.Equal(out.Links[0].Episodes, []TVLinkEpisode{{ItemID: 2}}) {
 		t.Fatalf("links = %+v", out.Links)
@@ -88,7 +89,7 @@ func TestReconcileTVLinksAndUnmaps(t *testing.T) {
 
 	// The covering file goes missing: its episode is free in the same scan.
 	in.Listing.Entries = in.Listing.Entries[1:2]
-	out = Reconcile(in)
+	out = Reconcile(arr.Engine{}, in)
 	if len(out.Missing) != 1 || len(out.Links) != 1 || out.Links[0].Path != "Show/Show - S01E01.proper.mkv" ||
 		!slices.Equal(out.Links[0].Episodes, []TVLinkEpisode{{ItemID: 1, ItemSlotID: 100}}) {
 		t.Fatalf("after missing: missing %+v links %+v", out.Missing, out.Links)

@@ -1,34 +1,39 @@
-package releaseparser
+package contracttest
 
 import (
 	"encoding/json"
 
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
+
+// Projection maps an engine to the evaluator's corpus axes.
+type Projection struct {
+	Engine releaseparser.Engine
+}
 
 // MovieFacts projects the runtime movie parser's typed observations onto the
 // conformance axes. The evaluator only calls it for movie corpora. With the
 // path entry hint the title is a file path, parsed by movie.ParsePath; with
 // the folder entry hint it is a folder name, parsed by movie.ParseFolder.
-func MovieFacts(title string, hints Hints) (Facts, error) {
-	var parsed movie.Release
+func (p Projection) MovieFacts(title string, hints releaseparser.Hints) (releaseparser.Facts, error) {
+	var parsed releaseparser.MovieRelease
 	var err error
 	switch hints.Entry {
-	case EntryPath:
-		var found movie.PathRelease
-		found, err = movie.ParsePath(title)
-		parsed = found.Release
-	case EntryFolder:
-		parsed, err = movie.ParseFolder(title)
+	case releaseparser.EntryPath:
+		var found releaseparser.MoviePathRelease
+		found, err = p.Engine.ParseMoviePath(title)
+		parsed = found.MovieRelease
+	case releaseparser.EntryFolder:
+		parsed, err = p.Engine.ParseMovieFolder(title)
 	default:
-		parsed, err = movie.Parse(title)
+		parsed, err = p.Engine.ParseMovie(title)
 	}
 	if err != nil {
-		return Facts{}, err
+		return releaseparser.Facts{}, err
 	}
 	quality := parsed.Attributes
-	return Facts{
-		Structure: Axes{
+	return releaseparser.Facts{
+		Structure: releaseparser.Axes{
 			"title":            nullable(parsed.Title),
 			"alternate_titles": observedList(parsed.AlternateTitles),
 			"year":             nullable(parsed.Year),
@@ -40,7 +45,7 @@ func MovieFacts(title string, hints Hints) (Facts, error) {
 			// are Bonnyread's own and stay available.
 			"rejected": observe(parsed.Rejected),
 		},
-		Attributes: Axes{
+		Attributes: releaseparser.Axes{
 			"source":         nullable(quality.Source),
 			"resolution":     nullable(quality.Resolution),
 			"modifier":       observe(quality.Modifier),

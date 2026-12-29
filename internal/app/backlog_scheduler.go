@@ -133,7 +133,7 @@ func (app *App) runBacklogRule(ctx context.Context, tx *store.Tx, id int64) (int
 		}
 	}
 	spec := backlog.FromEnt(rule)
-	set, err := backlog.Candidates(ctx, tx.Catalog, app.wantedQueries(tx.Catalog), spec, now)
+	set, err := backlog.Candidates(ctx, app.releaseParser, tx.Catalog, app.wantedQueries(tx.Catalog), spec, now)
 	if err != nil {
 		return 0, err
 	}

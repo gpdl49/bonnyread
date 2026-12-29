@@ -63,7 +63,7 @@ func TestAttributeAgreementRecord(t *testing.T) {
 		checkAgreementInvariants(t, corpus)
 	}
 
-	synthetic, err := buildAgreement(syntheticInputs(agreementFixtures))
+	synthetic, err := buildAgreement(runtimeProjection, syntheticInputs(agreementFixtures))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestAttributeAgreementArr(t *testing.T) {
 		t.Fatal("pinned Arr export manifest could not be read")
 	}
 	var output bytes.Buffer
-	if err := runAgreement(append(syntheticInputs(agreementFixtures), arr...), &output); err != nil {
+	if err := runAgreement(runtimeProjection, append(syntheticInputs(agreementFixtures), arr...), &output); err != nil {
 		t.Fatal("pinned Arr export failed digest or validation checks")
 	}
 	raw, _ := recordedAgreement(t)
@@ -186,7 +186,7 @@ func TestAgreementRejectsUnpinnedExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := buildAgreement(inputs); err == nil || !strings.Contains(err.Error(), "SHA-256") {
+	if _, err := buildAgreement(runtimeProjection, inputs); err == nil || !strings.Contains(err.Error(), "SHA-256") {
 		t.Fatalf("unpinned export accepted: %v", err)
 	}
 }
@@ -202,7 +202,7 @@ func TestAgreementUnsupportedReasons(t *testing.T) {
 				Attributes: releaseparser.Axes{"source": json.RawMessage(`null`)}},
 		},
 	}
-	result := scoreAgreement(corpus, strings.Repeat("0", 64), "test")
+	result := scoreAgreement(runtimeProjection, corpus, strings.Repeat("0", 64), "test")
 	gaps := map[string][]coverageGap{}
 	for _, axis := range result.Axes {
 		gaps[axis.Axis] = axis.Implementations[0].Unsupported

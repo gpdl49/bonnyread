@@ -240,7 +240,7 @@ func (app *App) revalidateTVPackOffer(ctx context.Context, tx *store.Tx, placeme
 	if err != nil || link != release.NZBURL {
 		return errTVPackStale
 	}
-	snapshot, err := readTVSeasonEvaluation(ctx, tx.Catalog, placement, season, app.clock(), ownGrabID)
+	snapshot, err := readTVSeasonEvaluation(ctx, app.releaseParser, tx.Catalog, placement, season, app.clock(), ownGrabID)
 	if err != nil {
 		var refusal *httpapi.Problem
 		if errors.As(err, &refusal) && refusal.Status != 403 {

@@ -23,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // Profile testing (07-profiles.md §3.17, PRF-090, PRF-092, PRF-093). Every
@@ -84,7 +85,7 @@ func (app *App) TestProfileCustomFormat(ctx context.Context, input gen.ProfileFo
 		body.CompileError = &message
 		return body, nil
 	}
-	results, err := cftest.Run(ctx, set, domain, cases)
+	results, err := cftest.Run(ctx, app.profileFormatFacts, set, domain, cases)
 	if err != nil {
 		return body, invalidTest(err.Error())
 	}
@@ -211,13 +212,13 @@ func (app *App) simulate(ctx context.Context, ref gen.ProfileRef, domain string,
 	case (ref.ProfileId == nil) == (ref.Profile == nil):
 		return gen.ProfileSimulation{}, nil, invalidTest("Give exactly one of profileId and profile.")
 	case ref.Profile != nil:
-		compiled, problems, err = compileDraftProfile(ctx, client, *ref.Profile, domain)
+		compiled, problems, err = compileDraftProfile(ctx, app.releaseParser, client, *ref.Profile, domain)
 	default:
 		row, getErr := client.QualityProfile.Get(ctx, *ref.ProfileId)
 		if getErr != nil {
 			return gen.ProfileSimulation{}, nil, notFound(getErr, "Quality profile not found")
 		}
-		compiled, err = compileProfileForDomain(ctx, client, row, domain)
+		compiled, err = compileProfileForDomain(ctx, app.releaseParser, client, row, domain)
 	}
 	if errors.Is(err, evaluate.ErrInvalidProfile) {
 		return gen.ProfileSimulation{}, nil, invalidProfile(strings.TrimPrefix(err.Error(), evaluate.ErrInvalidProfile.Error()+": "))
@@ -234,7 +235,7 @@ func (app *App) simulate(ctx context.Context, ref gen.ProfileRef, domain string,
 		return gen.ProfileSimulation{}, nil, err
 	}
 	opt := evaluate.Options{Mode: evaluate.Interactive, Explain: true, Propers: propers, Now: time.Now()}
-	rows, err := simulate.Run(ctx, compiled, domain, releases, target, opt)
+	rows, err := simulate.Run(ctx, app.releaseParser, compiled, domain, releases, target, opt)
 	if err != nil {
 		return gen.ProfileSimulation{}, nil, invalidTest(err.Error())
 	}
@@ -280,7 +281,7 @@ func (app *App) simulate(ctx context.Context, ref gen.ProfileRef, domain string,
 // compileDraftProfile compiles unsaved profile edits for a domain. Draft
 // scores apply to every domain, as local profile scores do; the scored
 // formats' conditions are filtered to the domain (PRF-083).
-func compileDraftProfile(ctx context.Context, client *ent.Client, input gen.QualityProfileInput, domain string) (*evaluate.Compiled, []cfeval.Problem, error) {
+func compileDraftProfile(ctx context.Context, engine releaseparser.Engine, client *ent.Client, input gen.QualityProfileInput, domain string) (*evaluate.Compiled, []cfeval.Problem, error) {
 	if err := checkProfileInput(ctx, client, input); err != nil {
 		return nil, nil, err
 	}
@@ -306,7 +307,7 @@ func compileDraftProfile(ctx context.Context, client *ent.Client, input gen.Qual
 		scores[row.Name] = byID[row.ID]
 		formats = append(formats, cfeval.Format{Name: row.Name, Conditions: conditions})
 	}
-	return evaluate.Compile(evaluate.Profile{
+	return evaluate.Compile(engine, evaluate.Profile{
 		Name: input.Name, Version: 1, Items: evaluateItems(profileItems(input.Items)), Cutoff: input.Cutoff,
 		UpgradesAllowed: input.UpgradesAllowed, MinFormatScore: input.MinFormatScore, UpgradeUntilScore: input.UpgradeUntilScore,
 		UpgradeScoreIncrement: input.UpgradeScoreIncrement, Language: profileLanguage(input.Language), Scores: scores,
@@ -356,7 +357,7 @@ func (app *App) simulationReleases(ctx context.Context, domain string, source *s
 	if movie == nil {
 		return nil, nil, problem(http.StatusNotFound, "not_found", "Movie or slot not found")
 	}
-	target, err := movieEvalTarget(ctx, client, movie, true, time.Now())
+	target, err := movieEvalTarget(ctx, app.releaseParser, client, movie, true, time.Now())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -450,4 +451,8 @@ func simRelease(r gen.ProfileSimRelease) evaluate.Release {
 		out.IndexerFlags = cond.Is(flags)
 	}
 	return out
+}
+
+func (app *App) profileFormatFacts(domain, title string) (cond.Facts, error) {
+	return cftest.Facts(app.releaseParser, domain, title)
 }

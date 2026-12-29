@@ -11,6 +11,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 func TestEvaluateSingleEpisodeIdentity(t *testing.T) {
@@ -67,7 +68,7 @@ func TestEvaluateSingleEpisodeScoring(t *testing.T) {
 	p.Scores = map[string]int{"Exact TV release": 25}
 	p.MinFormatScore = 25
 	one := 1.0
-	c, problems, err := Compile(p, []customformat.Format{{Name: "Exact TV release", Conditions: []cond.Condition{
+	c, problems, err := Compile(arr.Engine{}, p, []customformat.Format{{Name: "Exact TV release", Conditions: []cond.Condition{
 		{Name: "series", Type: cond.ParsedTitle, Patterns: []string{`^Brass Lantern District$`}, Required: true},
 		{Name: "type", Type: cond.ReleaseType, Values: []string{"single_episode"}, Required: true},
 		{Name: "codec", Type: cond.Codec, Values: []string{"h264"}, Required: true},

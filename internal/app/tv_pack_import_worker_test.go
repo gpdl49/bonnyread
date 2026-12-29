@@ -168,7 +168,7 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 				target := restorePackCatalog(t, s, sanitised)
 				// The restored queue registers only the TV pack workers, so the
 				// replay keeps the completed NZBFast item instead of queuing cleanup.
-				replay := &App{store: target, files: f.app.files, downloader: f.app.downloader,
+				replay := &App{releaseParser: f.app.releaseParser, store: target, files: f.app.files, downloader: f.app.downloader,
 					stateDir: t.TempDir(), downloadDir: f.app.downloadDir, keepCompleted: true}
 				if sanitised {
 					if err := replay.enqueueTVPackImport(ctx, f.pack.ID); !errors.Is(err, errTVPackRestored) {

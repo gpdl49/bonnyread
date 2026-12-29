@@ -25,6 +25,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // ProfileMissing is a Bonnyread reason code (additive under EVL-111): the
@@ -35,6 +36,7 @@ const ProfileMissing = "ProfileMissing"
 // (EVL-002): the compiled profile, the holders and the blocklist are read
 // once, before any release is evaluated.
 type movieEvaluation struct {
+	engine            releaseparser.Engine
 	torrentConfigured bool
 	profile           *ent.QualityProfile
 	compiled          *evaluate.Compiled
@@ -49,9 +51,9 @@ var terminalPhases = store.DownloadTerminalPhases
 
 // loadMovieEvaluation reads the movie's slot profile, its formats, holders
 // and the blocklist.
-func loadMovieEvaluation(ctx context.Context, client *ent.Client, movie *store.Movie, mode evaluate.Mode) (*movieEvaluation, error) {
+func loadMovieEvaluation(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *store.Movie, mode evaluate.Mode) (*movieEvaluation, error) {
 	now := time.Now()
-	e := &movieEvaluation{options: evaluate.Options{
+	e := &movieEvaluation{engine: engine, options: evaluate.Options{
 		Mode: mode, Explain: mode == evaluate.Interactive, Propers: evaluate.PreferAndUpgrade, Now: now,
 	}}
 	var err error
@@ -93,10 +95,10 @@ func loadMovieEvaluation(ctx context.Context, client *ent.Client, movie *store.M
 	if e.options.Propers, err = loadPropers(ctx, client, mediasettings.MediaKindMovie); err != nil {
 		return nil, err
 	}
-	if e.compiled, err = compileProfile(ctx, client, e.profile); err != nil {
+	if e.compiled, err = compileProfile(ctx, engine, client, e.profile); err != nil {
 		return nil, err
 	}
-	if e.target, err = movieEvalTarget(ctx, client, movie, monitored, now); err != nil {
+	if e.target, err = movieEvalTarget(ctx, engine, client, movie, monitored, now); err != nil {
 		return nil, err
 	}
 	return e, nil
@@ -105,11 +107,11 @@ func loadMovieEvaluation(ctx context.Context, client *ent.Client, movie *store.M
 // compileProfile resolves the profile's scores for the movie domain through
 // the fallback chain [movie, *] (PRF-082) and compiles only the scored
 // formats (EVL-049).
-func compileProfile(ctx context.Context, client *ent.Client, row *ent.QualityProfile) (*evaluate.Compiled, error) {
-	return compileProfileForDomain(ctx, client, row, "movie")
+func compileProfile(ctx context.Context, engine releaseparser.Engine, client *ent.Client, row *ent.QualityProfile) (*evaluate.Compiled, error) {
+	return compileProfileForDomain(ctx, engine, client, row, "movie")
 }
 
-func compileProfileForDomain(ctx context.Context, client *ent.Client, row *ent.QualityProfile, domain string) (*evaluate.Compiled, error) {
+func compileProfileForDomain(ctx context.Context, engine releaseparser.Engine, client *ent.Client, row *ent.QualityProfile, domain string) (*evaluate.Compiled, error) {
 	scoreRows, err := client.ProfileScore.Query().Where(profilescore.QualityProfileIDEQ(row.ID),
 		profilescore.DomainIn(domain, anyDomain)).WithCustomFormat().All(ctx)
 	if err != nil {
@@ -152,7 +154,7 @@ func compileProfileForDomain(ctx context.Context, client *ent.Client, row *ent.Q
 		}
 		formats = append(formats, f)
 	}
-	compiled, _, err := evaluate.Compile(evaluate.Profile{
+	compiled, _, err := evaluate.Compile(engine, evaluate.Profile{
 		ID: row.ID, Name: row.Name, Version: row.Version, Items: evaluateItems(row.Items), Cutoff: row.Cutoff,
 		UpgradesAllowed: row.UpgradesAllowed, MinFormatScore: row.MinCfScore, UpgradeUntilScore: row.UpgradeUntilScore,
 		UpgradeScoreIncrement: row.UpgradeScoreIncrement, Language: row.Language, Scores: scores,
@@ -164,7 +166,7 @@ func compileProfileForDomain(ctx context.Context, client *ent.Client, row *ent.Q
 
 // movieEvalTarget loads the holders (EVL-061), the blocklist (EVL-058) and the
 // imported release identities of the movie.
-func movieEvalTarget(ctx context.Context, client *ent.Client, movie *store.Movie, monitored bool, now time.Time) (evaluate.Target, error) {
+func movieEvalTarget(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *store.Movie, monitored bool, now time.Time) (evaluate.Target, error) {
 	target := evaluate.Target{MovieTitle: movie.Title, MovieYear: movie.Year, Monitored: monitored}
 	// The movie's downloads are its ItemSlot's targets (D20, DLD-048).
 	targets, err := client.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDEQ(movie.ItemSlotID)).
@@ -186,7 +188,7 @@ func movieEvalTarget(ctx context.Context, client *ent.Client, movie *store.Movie
 			// InFlight: a pending target of a non-terminal Download;
 			// import_blocked counts (EVL-061).
 			target.Incumbents = append(target.Incumbents,
-				evaluate.NewIncumbent("movie", evaluate.InFlight, d.ID, d.ReleaseTitle, time.Time{}, facts.Item{}))
+				evaluate.NewIncumbent(engine, "movie", evaluate.InFlight, d.ID, d.ReleaseTitle, time.Time{}, facts.Item{}))
 		}
 	}
 	files, err := store.MovieFilesOf(ctx, client, movie.ID)
@@ -198,7 +200,7 @@ func movieEvalTarget(ctx context.Context, client *ent.Client, movie *store.Movie
 		if !ok {
 			name = strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
 		}
-		incumbent := evaluate.NewIncumbent("movie", evaluate.File, strconv.FormatInt(f.ID, 10), name, time.Time{}, facts.Item{})
+		incumbent := evaluate.NewIncumbent(engine, "movie", evaluate.File, strconv.FormatInt(f.ID, 10), name, time.Time{}, facts.Item{})
 		if f.Quality != "" {
 			// A rescan re-derived the quality of the changed file (IMP-079).
 			incumbent.Quality.Quality = f.Quality
@@ -227,7 +229,7 @@ func (e *movieEvaluation) verdict(ctx context.Context, id, indexerID string, rel
 	}
 	if e.compiled == nil {
 		result.Reasons = []string{ProfileMissing}
-		result.Matched = evaluate.MatchesMovie(release.Title, e.target)
+		result.Matched = evaluate.MatchesMovie(e.engine, release.Title, e.target)
 	} else {
 		target := torrentEvaluationTarget(ctx, e.target, string(result.Protocol))
 		d := e.compiled.Evaluate(ctx, evaluateRelease(id, indexerID, release), target, e.options)
@@ -369,13 +371,13 @@ func evaluationBody(r rankedRelease) map[string]any {
 // automaticWanted selects movies for automatic search: no file yet, or a
 // file below the linked profile's cutoff (EVL-065). A movie whose slot has
 // no profile is searched only while it has no file, as before profiles.
-func automaticWanted(ctx context.Context, client *ent.Client, movie *store.Movie) (bool, error) {
+func automaticWanted(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *store.Movie) (bool, error) {
 	files, err := store.MovieFilesOf(ctx, client, movie.ID)
 	found := len(files) > 0
 	if err != nil || !found {
 		return !found, err
 	}
-	e, err := loadMovieEvaluation(ctx, client, movie, evaluate.Automatic)
+	e, err := loadMovieEvaluation(ctx, engine, client, movie, evaluate.Automatic)
 	if err != nil || e.compiled == nil {
 		return false, err
 	}

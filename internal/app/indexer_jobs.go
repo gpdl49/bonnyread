@@ -263,7 +263,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 		}
 		evals := make(map[int64]*movieEvaluation, len(movies))
 		for _, movie := range movies {
-			if evals[movie.ID], err = loadMovieEvaluation(ctx, tx.Catalog, movie, evaluate.RSS); err != nil {
+			if evals[movie.ID], err = loadMovieEvaluation(ctx, w.app.releaseParser, tx.Catalog, movie, evaluate.RSS); err != nil {
 				return err
 			}
 			evals[movie.ID].torrentConfigured = torrentEnabled
