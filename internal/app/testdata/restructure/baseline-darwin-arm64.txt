@@ -1,0 +1,2443 @@
+[api]
+[cmd/bonnyread]
+  TestAdminHandler
+  TestBackupRestoreCommand
+  TestBinarySchemaVersions
+  TestDatabaseCopyPostgres
+  TestDatabaseCopyRefusesActiveSQLite
+  TestDatabaseExportImportCommand
+  TestDeployConfig
+  TestHealthcheckCommand
+  TestLivezURL
+  TestServiceCommandUsage
+  TestServiceLifecycle
+  TestSetupURLCommand
+  TestStateDirectoryFromDataDir
+  TestWaitForSchemaSQLite
+[cmd/fixture]
+[internal/acquisition]
+  TestIndexerClassifiesErrorsWithoutCredentials
+  TestIndexerProtocols
+  TestReleaseLinkGroupsResolveAtGrabTimeOnly
+  TestTVEpisodePlansQueriesMatchesAndFetchesSyntheticNZB
+  TestTVEpisodeQueries
+[internal/acquisition/cardigann]
+  TestCompileErrors
+  TestConditionalErrors
+  TestConditionalLimits
+  TestDownloadURI
+  TestExpressionNestingLimit
+  TestLimits
+  TestRangeLimits
+  TestRenderFixtures
+  TestReplacement
+  TestReplacementErrors
+  TestUnmatchedConditionParenthesis
+[internal/acquisition/cardigann/cmd/cardigannrecord]
+[internal/acquisition/cardigann/cmd/v11inventory]
+[internal/acquisition/cardigann/definitions]
+  TestDefinitionFollowPostgres
+  TestDefinitionFollowSQLite
+  TestDefinitionStorePostgres
+  TestDefinitionStoreSQLite
+  TestGoldenSuitePin
+[internal/acquisition/cardigann/engine]
+  TestAndmatch
+  TestBadHTMLRowSkipped
+  TestBlockerDetailCap
+  TestBlockerInventory
+  TestBlockerSoleKinds
+  TestCSSHasBudget
+  TestCSSSelectorSubset
+  TestCSSStructuralSelectors
+  TestCategoryDescription
+  TestClientDownload
+  TestClientFollowRedirect
+  TestClientHTTPErrorClasses
+  TestClientLoginCookie
+  TestClientLoginForm
+  TestClientLoginFormCaptcha
+  TestClientLoginGate
+  TestClientLoginGetAndOneURL
+  TestClientLoginPost
+  TestClientRejectsOffSiteURLs
+  TestClientRelogin
+  TestClientReloginUnfollowedRedirect
+  TestClientSearchHTML
+  TestClientSearchJSON
+  TestClientSearchOnLoginPath
+  TestClientSearchPostAndTVKeywords
+  TestClientSessionRestore
+  TestCoerceAndFormatDouble
+  TestCoerceInteger
+  TestConvertGoLayout
+  TestDateFieldModifiers
+  TestDateFilterCompileFailures
+  TestDateFilters
+  TestDateFixtureFailures
+  TestDateFixtures
+  TestDateRecordedFixtures
+  TestDefinitionCaps
+  TestDefinitionConfig
+  TestDefinitionSchema
+  TestDownloadBeforePathSelector
+  TestEmptySearchKeepsSession
+  TestEscapedSlashDocuments
+  TestExpiredCookieNeedsUser
+  TestExtractionFixtures
+  TestFilterRegexValidation
+  TestFromTimeAgo
+  TestFromUnknown
+  TestGoldenFixture
+  TestGoldenMissingFixtureAndMismatchedTree
+  TestGoldenReleaseOrder
+  TestHTMLFieldSemantics
+  TestHTMLFixtureFailures
+  TestHTMLFixtures
+  TestHTMLMalformedMarkup
+  TestHTMLRecordedFixtures
+  TestHTMLRowsAttributeStaysUnsupported
+  TestHTMLSelectorBudget
+  TestHTMLSelectorFixtures
+  TestHTMLSelectorModifiers
+  TestHTMLUnsupportedDefinitions
+  TestInvalidDefinitionSchemas
+  TestInventory
+  TestInventoryValidationSeparatesYAMLFailures
+  TestJSONArrayFixtureFailures
+  TestJSONArrayFixtures
+  TestJSONArrayRecordedFixtures
+  TestJSONFilterFixtures
+  TestJSONIndexAndPseudoSelectors
+  TestJSONParentSelectors
+  TestJSONPseudoSelectors
+  TestJSONSelectorModifiers
+  TestJSONSelectorSyntax
+  TestJSONUnsupportedRows
+  TestJoinJSONArray
+  TestLoginPageOnDownload
+  TestLoginPageServedWith200
+  TestLongFromString
+  TestMagnetAndInfohash
+  TestModifierFixtureFailures
+  TestModifierFixtures
+  TestModifierRecordedFixtures
+  TestMoreStringFilters
+  TestNetFormatCompile
+  TestNetFormatParse
+  TestNewClockTruncatesToTicks
+  TestNoResultsMessage
+  TestNumericInputs
+  TestParseBytes
+  TestParseHTMLBoundedKeepsText
+  TestPeerCountsCoerce
+  TestPortedAllowEmptyInputs
+  TestPortedDownloadSelectorTemplate
+  TestPortedErrorClasses
+  TestPortedFormLoginBySelectors
+  TestPortedInfohashFilter
+  TestPortedJSONAPIKey
+  TestPortedLoginCookiesKeywordsAndRawInput
+  TestPortedPastedCookieHeaderLine
+  TestPortedRejects
+  TestPortedSiteEncodingAndNegatedPathCategories
+  TestQueryArgument
+  TestQueryStringFilterDefinitions
+  TestQueryStringFixtureFailures
+  TestQueryStringFixtures
+  TestQueryStringRecordedFixtures
+  TestRecordReplays
+  TestRecordedFailureReports
+  TestRecordedFixtures
+  TestRecordedRejectedDefinition
+  TestRecordedRenderFailure
+  TestRejectInvalidYAML
+  TestRejectUnverifiedInput
+  TestReleaseFieldFixtureFailures
+  TestReleaseFieldFixtures
+  TestReleaseFieldRecordedFixtures
+  TestReleaseFieldSemantics
+  TestReleaseFilterErrors
+  TestReleaseFilterLimits
+  TestReleaseFilterTimeoutDropsRow
+  TestReleaseRegexpCapture
+  TestRenderBudgetFailure
+  TestRenderFailureLocation
+  TestReportInvalid
+  TestRequestDelay
+  TestResolvePoster
+  TestRowsAfterMerge
+  TestScrubHTML
+  TestSearchInputStrings
+  TestSearchPathEscaping
+  TestSelectorLabel
+  TestSplitGenres
+  TestSplitTrimPrependAndTemplatedReplacement
+  TestStringFilterDefinitions
+  TestStringFilterFixtureFailures
+  TestStringFilterFixtures
+  TestStringFilterLimits
+  TestStringFilterRecordedFixtures
+  TestSuiteDiffAndExpected
+  TestSuiteMainExitStatus
+  TestSuiteRequestStage
+  TestSuiteStagesRecordedFailure
+  TestSuiteSyntheticTree
+  TestSupportedConstructsAreReady
+  TestTemplatedReplacement
+  TestTemplatedRowSelectorBlockers
+  TestURLFiltersOutsideUTF8
+  TestValidationIssueLimit
+  TestXMLResponse
+[internal/acquisition/cardigann/feed]
+  TestExtractAndVerify
+  TestExtractNested
+  TestExtractRejects
+  TestFetch
+  TestFetchRejectsAnotherCommitsArchive
+  TestPinnedArchive
+  TestResolveRefAndPathTree
+  TestSourceValidate
+  TestValidate
+[internal/acquisition/irc]
+  TestBaselineDefinitionsValidate
+  TestBaselineSamplesBecomeReleases
+  TestClientAuthFailures
+  TestClientNickServAndChannelKey
+  TestClientRejectsWrongPin
+  TestClientTLSWithSASLAndInvite
+  TestDefinitionFeedPostgres
+  TestDefinitionFeedSQLite
+  TestLoadRejectsBrokenDefinitions
+  TestMappingsAndFreeleech
+  TestMultiLineAnnounceFacts
+  TestParseMessage
+  TestParseSizeAndClean
+  TestSupervisorDeliversAnnouncesUnderLease
+  TestTrackerAliasExtractors
+  TestTrackerAliasFile
+[internal/acquisition/irc/cmd/aliasids]
+[internal/acquisition/irc/ircfake]
+[internal/acquisition/native]
+  TestAllowedHost
+  TestParseCriteria
+  TestResolutionCategory
+  TestRetryAfter
+[internal/acquisition/native/animebytes]
+  TestAuthFailures
+  TestFetchRejectsOtherHostsAndLoginPages
+  TestQueryMapsGroups
+  TestRateLimit
+  TestRecentEmptyAndUnsupported
+[internal/acquisition/native/avistaz]
+  TestBadCredentials
+  TestExpiredTokenLogsInAgain
+  TestFamilyDrivers
+  TestParams
+  TestQueryLogsInOnceAndMapsReleases
+[internal/acquisition/native/beyondhd]
+  TestBody
+  TestErrorsAreClassified
+  TestQueryMapsResults
+[internal/acquisition/native/btn]
+  TestErrorsAreClassified
+  TestFetchRejectsOtherHostsAndLoginPages
+  TestFilters
+  TestQueryEmptyArray
+  TestQueryMapsTorrents
+  TestSettingsValidation
+  TestTestCallsUserInfo
+[internal/acquisition/native/drivers]
+  TestDriversAreWellFormed
+[internal/acquisition/native/filelist]
+  TestErrorsAreClassified
+  TestFetchRejectsOtherHostsAndLoginPages
+  TestParams
+  TestQueryMapsTorrents
+  TestRecentEmptyAndUnsupported
+[internal/acquisition/native/hdbits]
+  TestBody
+  TestQueryMapsTorrents
+  TestStatusesAreClassified
+[internal/acquisition/native/ptp]
+  TestAuthFailures
+  TestFetchRejectsOtherHosts
+  TestQueryMapsMovies
+  TestQueryOnlyReadsFirstPageAndSkipsTV
+  TestRateLimit
+[internal/acquisition/rssfeed]
+  TestAtomFeed
+  TestErrorsAndRedaction
+  TestFetch
+  TestParseSize
+  TestRecentOnly
+  TestTorrentFeedHeuristics
+  TestUsenetFeed
+  TestValidate
+[internal/app]
+  TestAPIKeyPermissionsAreASubsetOfTheCreator
+  TestAPIKeysAreHashedShownOnceScopedAndRevocable
+  TestAbandonedJobHonorsActionTimeout
+  TestAdoptBesideTheMonitoredFixtureMovie
+  TestApplyProfilePresets
+  TestAssignmentChangeKeepsSessionsWithNewRights
+  TestAuditPruneKeepsRetentionWindow
+  TestAuditPruneScheduleIsFixedUTC
+  TestAuditRowsShareTheTransaction
+  TestAuditTargetFilter
+  TestAuthorizationAcrossHTTPEntryPoints
+  TestAutograbGrabsOnceWhenTwoJobsRaceOnOneSlot
+  TestAutograbHeldReleaseIsReplacedByABetterOne
+  TestAutograbHoldsThenReleasesOnSchedule
+  TestAutograbNeverGrabsTorrents
+  TestAutograbResolveJobReleasesHoldThroughRiver
+  TestAutograbSkipsWhenCutoffMet
+  TestAutograbUpgradesWhenCutoffNotMet
+  TestBacklogRulesAPI
+  TestBacklogSchedulerQueuesDispatchesAndCompletes
+  TestBackupImportOversizedUpload
+  TestBackupImportRefusesNewerAndUnknownSchemas
+  TestBackupScheduleKeepsSlotAlignment
+  TestBlackholeLifecycle
+  TestBlackholeMagnetFileAndMaxAgeNotify
+  TestBlackholeRejectsMagnetsAndFailsAtMaxAge
+  TestBlackholeSettings
+  TestBlocklistExpiryAndDecisionPruning
+  TestBlocklistIdentityAndExpiry
+  TestBootstrapOwnerPasswordIsCheckedOffline
+  TestBundledBreachedPasswordsAreRejected
+  TestCachedProbeFeedsIncumbentsAndNaming
+  TestCardigannCaptchaFlow
+  TestCardigannIndexerSearchRSSAndGrab
+  TestCardigannSharedSessionSingleFlight
+  TestCatalogSubtitleRescan
+  TestChangeAudienceRules
+  TestClientActionFinalFailure
+  TestConcurrentOwnerRemovalsKeepAnOwner
+  TestCorruptArchiveFailsTheDownload
+  TestCreateUserAndUsernameRules
+  TestCreationUsesStoredRequestPolicy
+  TestCrossScopeOperationsAreHiddenOrDenied
+  TestCrossSeededOverlap
+  TestDefaultNodeIDPersists
+  TestDeferredRequestContention
+  TestDeferredRequestFulfilment
+  TestDeferredRequestRestart
+  TestDefinitionFeedPinAndUpdate
+  TestDefinitionFollowSchedule
+  TestDefinitionPinNoticesAndHealth
+  TestDelayProfileCRUDOverHTTP
+  TestDelugeCapabilities
+  TestDelugeETA
+  TestDelugeObservation
+  TestDependencyGraph
+  TestDependencyGraphDirections
+  TestDependencyGraphPackageMetadata
+  TestDisableRevokesCredentialsAndBumpsVersion
+  TestDownloadContentCheckpoint
+  TestDownloadMagnetContentAfterMetadata
+  TestDownloadOrphanCleanup
+  TestDownloadPathMappingsValidateAndRoundTrip
+  TestDownloadPoliciesRoundTripAndValidate
+  TestDownloadPolicyFailAppliesActionParams
+  TestDownloadPolicyNotifyOncePerEpisodeAndStops
+  TestDownloadPolicyRatesTrackerAndRelabel
+  TestDownloadPolicySimulateRecordsWouldFail
+  TestDownloadTargetViews
+  TestDraftRequestPrincipalAndAssignmentScope
+  TestDraftRequestQuotaRead
+  TestDraftRequestRoleMatrix
+  TestDraftRequestSlotScopeBeforeReplay
+  TestEventStreamHidesOutOfScopeItems
+  TestExecuteTVRequestPlan
+  TestExternalBackupAcknowledgement
+  TestFailedGrabBlocklistsTheFixtureRelease
+  TestFailedGrabPromotesFallbackHold
+  TestFileContentPoliciesRoundTripAndValidate
+  TestFileQualityPrefersProbeResolution
+  TestFirstLiveMovieReplay
+  TestFirstOwnerRequiresBootstrapConfiguration
+  TestForwardAuth
+  TestForwardAuthNeedsTrustedProxies
+  TestFreshInstallStartsWithoutUpstreams
+  TestGrabSpaceAndDecisionHistory
+  TestHardRestartAfterImportPublication
+  TestHardRestartAfterTVImportPublication
+  TestHardRestartAfterTVSubmission
+  TestHardRestartBeforeImportPublication
+  TestHardRestartKeepsForeignTVFile
+  TestHardRestartOnLastTVImportAttempt
+  TestHealthAndMetricsEndToEnd
+  TestIRCIndexerSettingsAndInject
+  TestIRCNetworkLifecycle
+  TestImportListAPI
+  TestImportListSync
+  TestImportReasonPoliciesRoundTripAndValidate
+  TestImportSpaceRefusalAndPublishedReplay
+  TestImportSuppressesWatcherForItsWrites
+  TestIndexerBudgetAcrossConnectionsAndRestart
+  TestIndexerBudgetClasses
+  TestIndexerFanoutRSSAndAutomaticSearch
+  TestIndexerHTTPCRUDAndSecret
+  TestIndexerIRCStretchesRSS
+  TestIndexerQueryMemo
+  TestIndexerRateBudgetsKeepUsageAndPrune
+  TestIndexerRequestMetric
+  TestLANAccess
+  TestLibraryActionsUseIOQueue
+  TestLibraryAdoptionOverHTTP
+  TestLibraryGroupCRUD
+  TestLibraryScanReconcilesRootWithoutTouchingFiles
+  TestLibraryScanScopes
+  TestLibraryWatchLeaseHandoverOnOneDatabase
+  TestLocalPairingAuthorizationBindingAndExpiry
+  TestLocalPairingConcurrentFirstOwner
+  TestLocalPairingListenerAndDeviceLifecycle
+  TestLocalPairingTOTPAtomicity
+  TestLocalSetupURL
+  TestLoginThrottleIsDatabaseBacked
+  TestLoginTimingParity
+  TestLogoutRevokesOnlyItsSession
+  TestLoopbackOnly
+  TestMappingDatasetsAPIAndHealth
+  TestMaterialisedProfileBindsTVSlot
+  TestMaterialisedProfileIsEvaluated
+  TestMediaServerSignInJellyfinEmby
+  TestMediaServerSignInPlex
+  TestMediaSettingsPropersOverHTTP
+  TestMetadataCredentialTest
+  TestMetadataCredentialsAPI
+  TestMetadataRefreshPlannerAndWorker
+  TestMetadataSourceCheckFollowsOriginInUse
+  TestMetadataSourceCheckReportsLongCooldown
+  TestMetadataSourcesAPI
+  TestMetadataTMDbCredentialTest
+  TestMetadataTermsCheckReportsPurges
+  TestMetadataWriterMovieImport
+  TestMetadataWriterSettings
+  TestMetadataWriterTVImport
+  TestMetadataWriterTVPackImport
+  TestMissingSlotProfileRejectsEveryRelease
+  TestMonitorTMDbMovie
+  TestMovieEvaluationReadsTheTitleSlot
+  TestMovieImportNamingAndConflicts
+  TestMovieImportRejectsSample
+  TestNZBFastKeepsDataWithoutVerifiedImport
+  TestNZBFastPathMapping
+  TestNZBFastPollSchedule
+  TestNZBFastRemovedAfterFailure
+  TestNZBFastRemovedAfterImport
+  TestNamingAdoptionSubtitleTags
+  TestNamingAssignmentAppliesToObservedDownload
+  TestNamingConcurrentWrites
+  TestNamingMediaInfo
+  TestNamingPreviewReadOnly
+  TestNamingRadarrSettingsImport
+  TestNamingRenamePlan
+  TestNamingSchemesHTTP
+  TestNamingWritesRollBackWhenOutboxFails
+  TestNativeCallerWithoutOriginHeaders
+  TestNativeExchangeIsSingleUseAndBoundToVerifier
+  TestNativeIndexerSearchRSSAndGrab
+  TestNativeIndexerSessionToken
+  TestNativeOIDCSignInEndToEnd
+  TestNativeOIDCStartValidation
+  TestNativePasswordSignInReturnsDeviceCredential
+  TestNativePasswordSignInWithTOTP
+  TestNormalisePairingCode
+  TestNotificationEmailTargetsAndTemplates
+  TestNotificationMessageTargets
+  TestNotificationScriptRequiresUnscopedOwner
+  TestOIDCBootstrapOwner
+  TestOIDCLogout
+  TestOIDCSignInGroupSync
+  TestOTPAuthURIAndRecoveryCodes
+  TestOnlineBreachedPasswordCheck
+  TestOnlineBreachedPasswordFailureFallsBack
+  TestOpenReturnsSetupError
+  TestOwnerBackfillAndRehash
+  TestPasswordChanges
+  TestPcdAnnounceConditionsEvaluate
+  TestPermissionCacheKeyedByPrincipalVersion
+  TestPermissionVocabulary
+  TestPlatformChangeLogResumeAndLag
+  TestPlatformConcurrentGrab
+  TestPlatformConcurrentWorkflowDedupe
+  TestPlatformIndexerCooldownAndReservedQuota
+  TestPlatformIndexerScheduleHandover
+  TestPlatformLibraryKeys
+  TestPlatformNodeRegistration
+  TestPlatformReadinessAndEphemeralProgress
+  TestPlatformWorkflowFollowUpDedupe
+  TestPlatformWorkflowSelfRescheduling
+  TestPluginAdminAPI
+  TestPluginChangedAudience
+  TestPostgresMultiProcessCluster
+  TestPostgresWatcherLeasesSpreadAndWake
+  TestPrincipalChangedClosesStreams
+  TestProbeCache
+  TestProcessingHoldManualFail
+  TestProcessingHoldTimesOutIntoImportBlocked
+  TestProcessingHoldWaitsForTheCallbackThenImports
+  TestProcessingRulesValidation
+  TestProfileCRUDOverHTTP
+  TestProfileConflictListingOverHTTP
+  TestProfileDatabaseAddExtension
+  TestProfileDatabaseAndEntityListingsOverHTTP
+  TestProfileDatabaseExtensionDependency
+  TestProfileDatabaseLinkAndPullOverHTTP
+  TestProfileDatabasePrivateRepository
+  TestProfileDatabasePublish
+  TestProfileDatabasePublishLocal
+  TestProfileDatabaseUnlinkOverHTTP
+  TestProfileDatabaseUpdatePreview
+  TestProfileDefaultsSeedBundledThenGit
+  TestProfileDefaultsSeedWithoutSnapshot
+  TestProfileDelaySettingsPublishAndFallback
+  TestProfileEntityConflictResolutionAndResetOverHTTP
+  TestProfileEntityDenialsOverHTTP
+  TestProfileEntityReadAndEditOverHTTP
+  TestProfileEntityWriteRollsBackWithItsAudit
+  TestProfileListingsAuthorisationOverHTTP
+  TestProfilePresetListingsOverHTTP
+  TestProfilePullNotifications
+  TestProfileRegexTestHTTP
+  TestProfileTestEndpointsHTTP
+  TestPromoteFallbackNeedsAnUnexpiredHold
+  TestProvisionServiceAccountKey
+  TestPublishedNamingPresetsRoundTrip
+  TestQualitySizeSettingsOverHTTP
+  TestRSSIndexerPollAndGrab
+  TestRSSReleaseKeyUsesTrackerTorrentID
+  TestRTorrentFreeSpace
+  TestRTorrentObservation
+  TestRTorrentRatesAndETA
+  TestRTorrentRemoveDeletesOnlyManagedData
+  TestRTorrentStopAndFileSelection
+  TestRTorrentTrackerMessages
+  TestRecycleBinRetireAndPurge
+  TestRegistryBlackholeOwner
+  TestRemotePairing
+  TestRemotePairingLimit
+  TestRemotePairingThrottle
+  TestRenamePlanApplyMovie
+  TestRenamePlanApplyTV
+  TestRequestFulfilmentNotification
+  TestRequestQuotaContract
+  TestRequestRetry
+  TestRequestTVSearchDeferred
+  TestRequestTVSearchImmediate
+  TestRescueHonorsTVFileTimeout
+  TestResolveRequestQuota
+  TestResolveRequestSlotRights
+  TestRestoredTVDownloadHasNoEffects
+  TestRestoredTVJournalIsNotPlaced
+  TestRestructureSnapshot
+  TestRiverBackupScheduleAndSanitisedImport
+  TestRoleAssignmentRulesAuditAndPrincipalVersion
+  TestRoleChangeKeepsCredentialsWithNewRights
+  TestRootFolderAssignedImportAfterRestart
+  TestRootFolderHTTP
+  TestRootFolderMarkerMismatchBlocksImportAndAdoption
+  TestRootFolderRemapPreservesReferencedPathsAndSurvivesRestart
+  TestRootFolderScanSettings
+  TestRootFolderUpgradeFromAB28FB1
+  TestRootReferencedByJournaledDownload
+  TestScanLinkSendsFileImportedNotification
+  TestScanMovesAdoptedSlotPathWithItsFile
+  TestScanReexaminesChangedFileQuality
+  TestScopedListsAndCursors
+  TestSearchMovieMetadata
+  TestSearchQueueLanes
+  TestSearchRankingExplanationAndBlocklistGate
+  TestSeedingRuleRemovesUnlinkedPublicTorrent
+  TestSeedingRuleStopsAtGoal
+  TestSeedingRulesSettings
+  TestServiceAccountKeyExpiryHealthIssue
+  TestServiceAccountScopeWithinCreator
+  TestSessionAuthenticationDuringOwnerDemotion
+  TestSettingsPreviewDispatch
+  TestSetupURLCreatesFirstOwner
+  TestSetupURLDisabledByBootstrapOwner
+  TestSetupURLExpiryAndReplacement
+  TestSetupURLPrintFailureIsNotFatal
+  TestSetupURLRequiresTOTPOffLoopback
+  TestSetupURLThrottlesClaims
+  TestSetupURLWithoutLogging
+  TestSignInEventsAndAuditListing
+  TestStagedNotificationIsNotListed
+  TestStagedRequestApproval
+  TestStagedRequestAutoApproval
+  TestStagedRequestCreationAndFulfilment
+  TestStagedRequestDenials
+  TestStagedRequestHandlers
+  TestStartRunsHealthSchedules
+  TestTOTPCodeChecksAreThrottled
+  TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes
+  TestTOTPMandatoryForOwnerWhenNotLoopbackOnly
+  TestTOTPMatchesRFC6238AppendixB
+  TestTOTPToleranceIsOneStep
+  TestTVAutograb
+  TestTVAutograbCommitsPack
+  TestTVAutograbTorrentCommit
+  TestTVCatalogAccessAndPagination
+  TestTVCatalogTMDbIMDbLink
+  TestTVCopyLeavesRootFoldersResponsive
+  TestTVDailyEpisodeWorkflow
+  TestTVDelaySlotsAndEvaluationOptions
+  TestTVDownloadCategoryHealth
+  TestTVDownloadToJournaledImport
+  TestTVEpisodeSearchHTTP
+  TestTVEpisodeWorkflow
+  TestTVFailedGrabPromotesFallback
+  TestTVFetchPolicy
+  TestTVFileWorkGetsLongDeadline
+  TestTVFinishedPayloadCanBeBlocked
+  TestTVGrabAndDownloads
+  TestTVHealthUnconfigured
+  TestTVHeldDuplicate
+  TestTVImportChecksTargetBeforePlacement
+  TestTVImportConflictKeepsExistingFile
+  TestTVImportKeepsFileThatAppearsDuringCopy
+  TestTVImportKeepsRetryableFailures
+  TestTVImportLastAttemptInRiver
+  TestTVImportPayloadFailureBlocks
+  TestTVImportPlacesAttachedTarget
+  TestTVImportPlan
+  TestTVImportPlanDestinations
+  TestTVImportPlanRejections
+  TestTVImportPlanRestoredBeforeIO
+  TestTVImportPlanStoredSchemes
+  TestTVImportReadsOnlyTVCategory
+  TestTVImportRecoveryBlocksDiscardedImport
+  TestTVImportRecoveryLeavesOtherImports
+  TestTVImportRefusesNonUpgrade
+  TestTVImportRefusesUnreservedRoot
+  TestTVImportRejectsSample
+  TestTVImportReplaysPublishedFile
+  TestTVImportRetryConcurrently
+  TestTVImportRetryIsAtomic
+  TestTVImportRetryNeedsNoLiveJob
+  TestTVImportRetryOverHTTP
+  TestTVImportRetryRefusals
+  TestTVImportRetryScope
+  TestTVImportRetryVersionAndReplay
+  TestTVImportSampleIndeterminate
+  TestTVImportSettlesRefusedAttachedTarget
+  TestTVImportUpgradeReplacesSamePath
+  TestTVImportUpgradeRestoresOnFailure
+  TestTVImportUpgradeRetiresOldFile
+  TestTVImportWaitsForItsRoot
+  TestTVImportWaitsForProbeTool
+  TestTVInterruptedSubmitNeverAddsAgain
+  TestTVLibraryImportAdoptsFolderInPlace
+  TestTVLibraryScanReconciles
+  TestTVLostAddResponseIsObserved
+  TestTVMarkerFoundBeforeAdd
+  TestTVMonitoringAndWanted
+  TestTVMonitoringRootRejectsOverlap
+  TestTVNamingSchemesHTTP
+  TestTVPackCompletionFencesAndRollback
+  TestTVPackImportLeavesCatalogWritable
+  TestTVPackImportPartialRestoreReplay
+  TestTVPackImportRefusalFails
+  TestTVPackImportRefusals
+  TestTVPackReservationStatusHTTP
+  TestTVPackRetryImportCompetingHTTP
+  TestTVPackRetryObservationHTTP
+  TestTVPackRetryRefusalsHTTP
+  TestTVPackWorkerPriorMarkerAndSpentIntent
+  TestTVPackWorkerRecovery
+  TestTVPackWorkerRevalidatesBeforeAdd
+  TestTVPackWorkerRiverScheduling
+  TestTVPayloadClaims
+  TestTVPayloadDailyClaims
+  TestTVQueueSearchAutograbs
+  TestTVRequestPlan
+  TestTVRequestSlotBackfill
+  TestTVRestartProcess
+  TestTVRootMarkerHealth
+  TestTVRootStartsDegraded
+  TestTVRootStartupRefusals
+  TestTVSeasonSearchHTTP
+  TestTVSeasonSearchRecommendations
+  TestTVSettingsDriftPreventsAdd
+  TestTVStaleRowIsNotAdded
+  TestTVSubmitReschedulesDistantIndexerSlot
+  TestTVSubtitleScanLeavesRootFoldersResponsive
+  TestTVTorrentArchiveIsExtractedBeforeTheJournal
+  TestTVTorrentClaimNeedsClient
+  TestTVTorrentDownloadToJournaledImport
+  TestTVTorrentProcessingHoldReleasesToTheJournal
+  TestTVVanishedGrabResolvesHolds
+  TestTermsPurgeCause
+  TestTorrentActivityBody
+  TestTorrentAddUsesTypedPayloads
+  TestTorrentArchiveIsExtractedIntoStagingAndImported
+  TestTorrentAutograbDelayThenSeededImport
+  TestTorrentClientFileAdd
+  TestTorrentClientLifecycle
+  TestTorrentClientLifecycleThroughPathMapping
+  TestTorrentClientNeverAdoptsDuplicate
+  TestTorrentClientPollAndUnmanaged
+  TestTorrentClientRestartAfterLostAddResponse
+  TestTorrentClientSettingsAreWriteOnly
+  TestTorrentClientSettingsRoundTrip
+  TestTorrentFailuresBlocklistAndSearchAgain
+  TestTorrentPollAbsenceAbandonsDownload
+  TestTorrentPublicUnregisteredNotReannounced
+  TestTorrentReannounceLoopEndsThenUnregisteredFails
+  TestTorrentReannounceLoopHoldsUnregisteredClock
+  TestTorrentRedownloadRecurrenceGuard
+  TestTorrentRemovalPolicyAndHardlinkGuard
+  TestTorrentSeedGoalPerObligationMode
+  TestTorrentSeedObligationCapturedAtGrab
+  TestTorrentSeedingSettings
+  TestTorrentSeedingUnregisteredVoidsObligation
+  TestTorrentTargetKeepsClientsApart
+  TestTorrentTargetsSeparateNewModes
+  TestTransmissionDaemonAdapter
+  TestTransmissionDaemonLifecycle
+  TestTransmissionLifecycle
+  TestTransmissionNeverAdoptsDuplicate
+  TestTransmissionObservation
+  TestTransmissionRestartAfterLostAddResponse
+  TestTransmissionSettingsRoundTrip
+  TestUncleanShutdownMarker
+  TestUpgradeFromAB28FB1WithoutRootFoldersIsRefused
+  TestUpstreamNeedsURLAndKey
+  TestUserActionsOnTVPackDownload
+  TestUserActionsOnTVUsenetDownload
+  TestUserFailTorrent
+  TestUserIgnoreTorrentKeepsSeeding
+  TestUserRemoveTorrent
+  TestWorkerTimeoutByAction
+[internal/backlog]
+  TestCandidatesApplyDLD113
+  TestMatch
+  TestSelect
+  TestValidate
+[internal/backup]
+  TestApplyPendingRestoreRefusesInvalidPending
+  TestArchiveMemberOrder
+  TestBackupAgeIgnoresLogicalExports
+  TestBackupRetentionKeepsNewestWithinKind
+  TestCorruptArchiveRejected
+  TestCreatePhysicalSQLiteNoOverwrite
+  TestCreatePhysicalSQLiteRoundTrip
+  TestCreatePhysicalSQLiteUncommittedHidden
+  TestCreatePhysicalSQLiteWALCommittedAfterBackup
+  TestEncryptedBackupRestoreAndLogicalImport
+  TestFailureLeavesNoPublishedArchive
+  TestIsLegacyRawDestination
+  TestLogicalExportImportRoundTrip
+  TestLogicalImportCurrentSchemaSkipsScratch
+  TestLogicalImportFromOlderSanitisedSchemaRequiresConfirmation
+  TestLogicalImportFromOlderSchema
+  TestLogicalImportOlderSchemaRequiresSQLiteTarget
+  TestLogicalImportRefusesNewerAndUnknownSchemas
+  TestPreMigrationSnapshot
+  TestPreMigrationSnapshotIdempotentSameSecond
+  TestQuickCheckRejectsCorruption
+  TestResolveManualDestination
+  TestRestoreCrashAtEachSwapStep
+  TestRestoreMarkerRoundTrip
+  TestRestoreOlderSchemaTakesPreMigrationBackup
+  TestRestoreRoundTripThroughStartup
+  TestSensitiveEntFieldsHaveSanitisationRules
+  TestStageRestoreAcceptsValidArchive
+  TestStageRestoreInterruptedBeforePublish
+  TestStageRestoreLockContention
+  TestStageRestoreRejectsBadArchives
+  TestStageRestoreRejectsCorruptDatabase
+  TestStageRestoreRejectsOversizedDatabase
+  TestStageRestoreRejectsTruncatedAndEncrypted
+  TestValidateRejectsNewerSchema
+[internal/claim]
+  TestRowClaimDeadlineAndCancelledHolderRelease
+  TestRowClaimExpiryTakeoverAndStaleRelease
+  TestRowClaimGuardAndSetColumns
+  TestRowClaimRereadsAfterClaiming
+  TestRowClaimSingleFlightAcrossNodes
+  TestRowClaimSkipsWorkAnotherNodeCompleted
+[internal/credentials]
+  TestConformancePostgres
+  TestConformanceSQLite
+  TestResolvedValuesAreRedacted
+  TestTVDBClientFollowsCredentialChanges
+  TestValuesNeverFormat
+[internal/dotnetregex]
+  FuzzPrefilter
+  TestCacheIsContentAddressedAndBounded
+  TestCompileErrorOmitsPattern
+  TestDotNetSemantics
+  TestMandatoryLiteral
+  TestMatchGroups
+  TestMatchTimeout
+  TestNormalizeUnicodeBlocks
+  TestPrefilterPosixBracketInClass
+[internal/downloads/blackhole]
+  TestManagedAbsenceClearsSettleAcrossClockRollback
+  TestManagedPinsOpenRootsAcrossPathReplacement
+  TestManagedPublishConflictBlocksCompletion
+  TestManagedReconcileRejectsUntrustedReceiptEntries
+  TestManagedSettleSurvivesRestartAndInvalidates
+  TestManagedSubmissionOrderAndRecovery
+  TestObserveExactUnambiguousAndConfined
+  TestObserveFileGrowthAndReplacement
+  TestObserveSameSizeRewriteWithRestoredMtime
+  TestObserveStableDirectory
+  TestPublishBoundAndConcurrentClaim
+  TestPublishKeepsDestinationEntryOnConflict
+  TestPublishMagnetFile
+  TestPublishRejectsConflictsAndIncompleteClaim
+  TestPublishReplayAfterConsumption
+  TestUnacknowledgedPublicationNeverReplays
+  TestUncertainIntentCannotDispatchOrImport
+[internal/downloads/client]
+  TestCollapsed
+  TestNZBFastAdapter
+  TestPollInterval
+  TestSelect
+  TestTorrentAdapterAdd
+  TestTorrentAdapterListsMarkersFromSavePath
+  TestTorrentStateTable
+[internal/downloads/deluge]
+  TestAddFailures
+  TestAddListAndDuplicate
+  TestAmbiguousReplies
+  TestEndpointWithoutPath
+  TestExactObservation
+  TestFileAddBounds
+  TestFileAddRefusesBeforeLookup
+  TestFileAddUnknown
+  TestInputBounds
+  TestLifecycleRates
+  TestLoginAndEnvelope
+  TestLoginRedirectAndDiagnostics
+  TestManagedAdd
+  TestManagedRefusalBeforeLookup
+  TestOriginalFileAdd
+  TestPauseResume
+  TestPreflightFailurePreventsAdd
+  TestResumeAcknowledgement
+  TestResumeGuard
+  TestSkipFiles
+  TestTrackerStatus
+[internal/downloads/deluge/delugetest]
+[internal/downloads/extract]
+  TestFindSkipsMediaContainers
+  TestNeededFollowsModeAndClientUnpacking
+  TestPasswordErrorsNeedTheUser
+  TestPasswordsOrder
+  TestRunChecksFreeSpaceBeforeExtracting
+  TestRunClassifiesCorruptAndMissingArchives
+  TestRunEnforcesByteAndRatioLimits
+  TestRunExtractsIntoStagingAndLeavesThePayloadAlone
+  TestRunExtractsMultiVolumeRAR
+  TestRunExtractsNestedArchivesWithinTheLimit
+  TestStagingRejectsUnsafeIDs
+  TestUncompressedSizeFallsBackToArchiveSize
+[internal/downloads/housekeeping]
+  TestCleanStagingDeletesFinishedAndUnknownDownloads
+  TestClientPathsRequireCompleteListings
+  TestDownloadHistoryRetention
+  TestOrphanCollisionsPurgeAndForeignQuarantineEntries
+  TestOrphanMoveAcrossDevicesCopiesThenDeletes
+  TestOrphanRunRefusesLibraryAndQuarantineOverlap
+  TestOrphansAreQuarantinedUnlessClaimedYoungExcludedOrLinked
+[internal/downloads/metainfo]
+  TestFilesListsSingleAndMultiFileTorrents
+  TestIdentify
+  TestMagnetHash
+  TestMalformedAlternates
+  TestMultifile
+  TestOriginalBytesAndPrivacy
+  TestPathCollisions
+  TestReadLimit
+  TestReject
+  TestSafePathsPreserved
+  TestStrictEnvelope
+  TestUnsafeNames
+[internal/downloads/pathmap]
+  TestComponentBoundariesAndPassThrough
+  TestLongestPrefixWinsBothWays
+  TestNewRejectsInvalidMappings
+[internal/downloads/payload]
+  TestCoverageOverlap
+  TestDeliverableKeepsDDLInactive
+  TestFromFetchedKeepsTheCurrentClassification
+  TestLinkGroupValidationNeverQuotesTheURL
+  TestResolveChoosesNonOverlappingParts
+  TestResolveFailureClassification
+  TestResolveOrdersByPreferenceAndDropsDeadLinks
+  TestResolveRejectsUnsafeResolutionsAndMissingResolver
+  TestSecretBearingValuesNeverRender
+[internal/downloads/policy]
+  TestAdvanceNoProgressAndMetadataClocks
+  TestAdvanceTrackerSwarmSlowAndETA
+  TestCapabilitiesGateConditions
+  TestContentArchivesComicsAndAllowlist
+  TestContentPolicyChecksAndCheckpoints
+  TestDefaultsMatchDLD059
+  TestEvaluateFiresOncePerEpisodeAndFailWins
+  TestEvaluateSimulateRecordsWouldActions
+  TestEvaluateStopRespectsStoppedByPolicy
+  TestEvaluateWallClockConditions
+  TestFailOptionsDefaultDisposition
+  TestFileClassRegistry
+  TestImmediateConditions
+  TestNZBFilesReadsQuotedSubjects
+  TestRunningClocksForTheQueue
+  TestScopeMatchesEveryFilter
+  TestSelectKeepsHighestPriorityPerConditionInScope
+  TestSpeedWindowIsBoundedAndAveraged
+[internal/downloads/processing]
+  TestApplyAndResolve
+  TestDecisions
+  TestInventoryHoldsMediaFiles
+  TestMatchPicksTheHighestPriorityEnabledRuleInScope
+  TestPopulateCopiesWithoutSharingTheSource
+  TestValidate
+[internal/downloads/qbittorrent]
+  TestAuthenticationFailureDoesNotEchoCredentials
+  TestCapabilityOperations
+  TestSeedingFieldsAndDataRemoval
+  TestWebAPI
+[internal/downloads/qbittorrent/qbtest]
+[internal/downloads/rtorrent]
+  TestCanceled
+  TestComplete
+  TestCredentialSettings
+  TestFailedLookup
+  TestFileLayouts
+  TestFileSelection
+  TestFreeSpace
+  TestInvalidConfig
+  TestInvalidEnvelope
+  TestInvalidReceiptBeforeIO
+  TestLoadInputsBeforeIO
+  TestNegotiationFailures
+  TestNoPartialObservation
+  TestObservations
+  TestPausedLoad
+  TestStopStartAndRates
+[internal/downloads/rtorrent/rtorrenttest]
+[internal/downloads/seeding]
+  TestAdvanceClock
+  TestCaptureUsesIndexerValuesThenDefaults
+  TestEvaluateRules
+  TestMetPerMode
+  TestRemain
+  TestSelectFirstMatchingRuleByPriority
+[internal/downloads/tracker]
+  TestClassifyRecordedMessages
+  TestSummarise
+[internal/downloads/transmission]
+  TestConcurrentSessionChallenges
+  TestConfigValidation
+  TestListAndFilesValidateResponse
+  TestRPC
+  TestRPCFailures
+  TestRedirectIsNotFollowed
+  TestRejectsUnscopedWrites
+  TestSessionChallengeAndRotation
+  TestVersionCompatibility
+[internal/downloads/transmission/transmissiontest]
+[internal/evaluation/cftest]
+  TestRun
+  TestTVFacts
+[internal/evaluation/cond]
+  FuzzCompile
+  TestCompileErrors
+  TestConditionTypes
+  TestDeadlineIsUnknown
+  TestGroupSemantics
+  TestKnownEmptyValues
+  TestLanguageNullAndUnknown
+  TestNegatedRequired
+  TestPatternTimeoutIsUnknown
+  TestReleaseTitleMatchesFileName
+  TestRequiredFirstShortCircuit
+  TestSizeBounds
+  TestTypesCombineWithAnd
+  TestUnknownFacts
+  TestUnknownResolution
+[internal/evaluation/customformat]
+  TestCompileProblemsDisableOnlyTheirFormat
+  TestDictionarry
+  TestDictionarryOutcomeRejectsUnevaluatedPendingCase
+  TestEnrichFields
+  TestEnrichmentMetrics
+  TestEvaluateLazily
+  TestEvaluateMovieRelease
+  TestExplainTraces
+  TestPatternsAreSharedAcrossFormats
+  TestTimeoutIsUndeterminedButNotEnrichable
+[internal/evaluation/evaluate]
+  TestCFBelowMinimumNamesDominantFormat
+  TestCompileValidatesProfile
+  TestDelayBypasses
+  TestDelayDefersUntilWindowPlusDelay
+  TestDelayIsPerProtocol
+  TestEarlyStagesExit
+  TestEvaluateDailyEpisodeIdentity
+  TestEvaluateMultiEpisodeIncumbents
+  TestEvaluateSeasonCoverage
+  TestEvaluateSeasonItemGates
+  TestEvaluateSeasonPackPolicy
+  TestEvaluateSeasonRejectsAmbiguousTarget
+  TestEvaluateSeasonSizeAndFacts
+  TestEvaluateSingleEpisodeIdentity
+  TestEvaluateSingleEpisodeScoring
+  TestEvaluationStageMetrics
+  TestExplainAddsPassFindings
+  TestFixtureProfileEquivalence
+  TestInFlightIncumbent
+  TestItemGates
+  TestLanguageGate
+  TestMovieSizeGateBoundaries
+  TestOnlyProtocolRejectsTheOtherProtocol
+  TestProfileGates
+  TestPropersAndRepacks
+  TestQualityOrderingAndGroups
+  TestSearchRanking
+  TestTVRankCoverageAndOptionalFlags
+  TestTVSelectionDeferredHoldAndDominance
+  TestTVSelectionExplainsWinningCombination
+  TestTVSelectionFallbackIsCounted
+  TestTVSelectionUsesEvaluatedCoverage
+  TestTimingLeavesRejectionsAlone
+  TestUpgradeAgainstFileIncumbent
+  TestUpgradeOrderUnit
+  TestWindowStart
+[internal/evaluation/facts]
+  TestApplyProbe
+  TestLanguageAggregation
+  TestMovieFacts
+  TestUnparsableTitleKeepsOnlyKnownFacts
+[internal/evaluation/quality]
+  TestCatalogueIDsAreUniqueAndDerivable
+  TestDeriveCollapsesAliases
+  TestDeriveFromParsedTitles
+[internal/evaluation/rank]
+  TestAgeBuckets
+  TestKeysInMovieOrder
+  TestOrderNamesWinnerAndKey
+  TestSelectTVBruteForce
+  TestSelectTVBudgetIsPerComponent
+  TestSelectTVCombinationTies
+  TestSelectTVDominance
+  TestSelectTVGreedyTieBreaks
+[internal/evaluation/simulate]
+  TestIdentityTV
+  TestRunRanksAndCompares
+[internal/fileclass]
+  TestOf
+[internal/fixture]
+  TestNNTPFixtureDeliversSyntheticMovie
+  TestNewznabFixture
+[internal/health]
+  TestBackupCheck
+  TestClockSkewCheck
+  TestColocationCheck
+  TestCredentialExpiryCheck
+  TestDownloadClientCheck
+  TestExternalBackupAndIntegrityChecks
+  TestIssueTransitions
+  TestIssuesAreScopedByCheckAndNode
+  TestJobsCheck
+  TestListActiveOrdersBySeverity
+  TestListenerCheck
+  TestNewServiceRejectsBadRegistrations
+  TestPostgresClockAndListener
+  TestPruneResolved
+  TestRootsCheck
+  TestRootsCheckListsCatalogRootsAtRunTime
+  TestRunCheckRecordsFailuresAndScrubsArgs
+  TestSameFilesystem
+  TestScheduledBackupCheck
+  TestStateCheck
+  TestTriggerEventsEnqueueDebouncedRuns
+  TestWorkersRunChecksThroughRiver
+[internal/housekeeping]
+  TestChildFailuresDoNotBlockSiblings
+  TestResolvedHealthHousekeeper
+  TestScratchCleanupRemovesOnlyStaleImportScratch
+  TestTMDbTermsSweep
+[internal/httpapi]
+  TestAddTVSeriesManualSelectionProblem
+  TestAdoptionAndPreviewRoutes
+  TestAllowsAndCap
+  TestAuthenticationAndOrigin
+  TestAuthorizeAppliesCredentialCapAndOwnership
+  TestAuthorizeDeniesVisibleTargetsAndHidesOthers
+  TestAuthorizeDiscover
+  TestAuthorizeScopeResolution
+  TestBackupExportJSONKeepsSharedBodyLimit
+  TestCanWithin
+  TestClientIPHonoursForwardedForOnlyFromTrustedProxies
+  TestContractCarriesTheRequestOperations
+  TestEventStream
+  TestEventStreamDeliversEphemeralChangesWithoutIDs
+  TestEventStreamDeliversHealthEvents
+  TestEventStreamDeliversNamingEvents
+  TestEventStreamDeliversPluginChanged
+  TestEventStreamRejectsMalformedCursor
+  TestEventStreamScopesPrincipalChanged
+  TestEventStreamUsesOpaqueCursorsAndWakes
+  TestFirstLiveAuthenticationContract
+  TestForwardAuthAmbiguousCredentials
+  TestForwardAuthHonouredOnlyFromTrustedProxies
+  TestForwardAuthStillRejectsQueryCredentialsAndCrossOrigin
+  TestGeneratedOperations
+  TestImportAuthorisationPrecedesReadingUpload
+  TestKeyedRequestHash
+  TestListHealth
+  TestLoginAndThrottle
+  TestLogout
+  TestLogoutClosesSessionStreams
+  TestLogoutCookieScopeAndFailure
+  TestMediaServerSignInHasNoUnauthenticatedMode
+  TestMediaServerSignInRejectsQueryCredentials
+  TestMediaServerSignInRequiresSameOrigin
+  TestMediaServerSignInUnavailableWithoutBackend
+  TestMetricsAndHealthRequirePermission
+  TestMetricsUseRouteTemplatesAndHideSecrets
+  TestNamingHandlerBindingAndAuthentication
+  TestNamingOutboxReplay
+  TestNamingProblemExtensions
+  TestNamingStubsAnswerNotImplemented
+  TestNewEntryPointsRejectQueryCredentials
+  TestNewEntryPointsRequireSameOrigin
+  TestOIDCCallbackCookies
+  TestOIDCEntryPointsRejectQueryCredentials
+  TestOIDCProvidersHaveNoUnauthenticatedMode
+  TestOIDCUnavailableWithoutBackend
+  TestPairingSecretsHaveNoUnauthenticatedMode
+  TestPreviewRejectsUnconfiguredSourceNamesAndQueryCredentials
+  TestProbeRequestCreate
+  TestQueryCredentialsRejectedAcrossHTTPEntryPoints
+  TestRequestProblemCodes
+  TestRequestValidation
+  TestScopeFilterLibraryGroups
+  TestServerTrace
+  TestSetupFlowCookies
+  TestSetupUnavailableWithoutBackend
+  TestTVImportRetryContract
+  TestTVMonitoringContractDispatch
+  TestTVMonitoringContractValidation
+[internal/httpapi/gen]
+  TestDiscoveryOperations
+  TestRequestDenialAndPageSchemas
+  TestRequestOperations
+  TestRequestWireValidation
+  TestTVAcquisitionBindingRejectsInvalidSearchID
+  TestTVAcquisitionContract
+[internal/httpx]
+  TestHTTPConnectProxy
+  TestIsChallengeKeepsBody
+  TestOutboundTracing
+  TestRedirectPolicy
+  TestResponseSizeLimitAfterDecompression
+  TestRetryReservesEveryAttemptAndLeavesPOSTAlone
+  TestSOCKS5Proxy
+  TestSafeDiagnosticsAndOutboundMetrics
+  TestTLSVerificationAndPin
+  TestUntrustedLoopbackAndRequestTimeout
+[internal/httpx/settings]
+  TestClearanceClaimSerializesHostAndRespectsSolverCapacity
+  TestIndexerSolverReplayAndPersistedReuse
+  TestPostgresClearanceClaimAcrossNodes
+[internal/identity/breached]
+  TestBundledHitAndMiss
+  TestBundledTableIsPinnedAndSorted
+  TestHIBPFailures
+  TestHIBPHitMissAndPrefixOnly
+[internal/identity/breached/gen]
+[internal/identity/mediaserver]
+  TestAuthenticateByName
+  TestNoRedirectsAndTLSVerification
+  TestValidateURL
+  TestVerifyPlexAccess
+[internal/identity/mediaserver/mediaservertest]
+[internal/identity/oidc]
+  TestClaimPaths
+  TestCodeFlowWithPKCE
+  TestDiscoveryBackoff
+  TestIDTokenValidation
+  TestIssuerMustBeHTTPS
+  TestJWKSRefresh
+[internal/identity/oidc/oidctest]
+[internal/importpipeline]
+  TestDecideFollowsDLD086
+  TestDefaultClassesFollowDLD084
+  TestDetailCodes
+  TestDetectSamplePortsSonarr
+  TestOutcomeStatusFollowsIMP058
+  TestPolicyRowsOverrideClassAndAction
+  TestRejectionCodesCarryIMP030Classes
+  TestRequestHelpers
+  TestTransientDelaySchedule
+  TestUpgradeRejectionComparesQualityRevisionScore
+[internal/jobkey]
+  TestRing
+  TestRootKeyLimit
+  TestTitleKeySerializes
+[internal/lan]
+  TestAdvertiseIsBrowsable
+  TestFileCertificateReloads
+  TestGuardRejectsRebindingHosts
+  TestManagerKeepsLoopbackWhenWildcardBusy
+  TestManagerRefusesWhenNotToggleable
+  TestManagerSwitchesLANAccess
+  TestSelfSignedCertificateIsStable
+[internal/lease]
+  TestLeaseHeldMetric
+  TestLeaseHoldStopsWithoutRenewal
+  TestLeaseProtocol
+  TestLeasePruneExpired
+  TestLeaseSpreadRule
+[internal/library]
+  TestCustomJSONFetch
+  TestCustomJSONValidate
+  TestExternalRef
+  TestInitialStatus
+  TestListProviderRegistry
+  TestParseCustomJSON
+  TestReactivate
+  TestRetractionFor
+  TestTargetKey
+  TestValidateTransition
+[internal/libraryadoption]
+  TestAdoptionRootOverlap
+  TestMultipleMovieSidecars
+  TestScanEmbeddedMovieIDs
+  TestSidecarSymlinksStayOutsideAssociation
+  TestSingleMovieSidecars
+  TestTVHints
+[internal/libraryscan]
+  TestClassifyAndSubtitleTags
+  TestContainer
+  TestContentKey
+  TestDecodeProbeErrors
+  TestDecodeProbeFormatHDRAudioAndChapters
+  TestDecodeProbeLegacyVideo
+  TestDecodeProbeStreams
+  TestFFprobeGeneratedAudioChaptersAndHDR
+  TestFFprobeGeneratedSubtitles
+  TestHDRFormatAndBitDepth
+  TestIdentifyEpisodes
+  TestLeaseHolderStopsWithoutRenewal
+  TestParseTitle
+  TestReconcileEmbeddedSubtitles
+  TestReconcileExtras
+  TestReconcileInodeReuseIsNotAMove
+  TestReconcileNewChangedMovedMissing
+  TestReconcileReappearAndAutoLink
+  TestReconcileRootEmptyGuard
+  TestReconcileTVLinksAndUnmaps
+  TestSupervisorLeaseHandover
+  TestSuppressorWindowExpires
+  TestWalkSkipsIgnoredAndWorkingFolders
+  TestWatcherDebouncesBurstIntoOneTargetedScan
+  TestWatcherIgnoresImportWrites
+  TestWatcherMaxDelayAndSuppression
+[internal/localpeer]
+  TestDarwinInstallationNamespace
+  TestDarwinRefusesPrincipalGrantsBeforeTouchingFilesystem
+  TestDarwinRejectsMalformedKernelCredentials
+  TestEndpointCarriesKernelPeerIntoRequests
+  TestKernelPeerAndSocketPermissions
+  TestListenRefusesUnsafeEndpointDirectories
+  TestPeerIdentificationFailsClosed
+[internal/metadata]
+  TestCachedDiscovererLifetimes
+  TestCachedDiscovererSharesConcurrentMisses
+[internal/metadata/cooldown]
+  TestGateHonoursLane
+  TestGateSharesCooldown
+[internal/metadata/mappings]
+  TestDue
+  TestParseAnimeListXML
+  TestParseFribb
+  TestParseScene
+  TestParseTerm
+  TestUpdateAndProject
+[internal/metadata/refresh]
+  TestBackfill
+  TestBackoff
+  TestClaimRespectsBudgetAndPriority
+  TestMovieInterval
+  TestNextDueJitterAndTermsCap
+  TestPendingTitle
+  TestPlannerChangeFeeds
+  TestTVIntervals
+  TestTrackAndRefresh
+[internal/metadata/tmdb]
+  TestChangeCursorBoundaries
+  TestChangesDiscardPartialBatch
+  TestChangesFollowPageLimit
+  TestChangesOverPageLimitRequireFallback
+  TestChangesWindowsAndPagination
+  TestConfigurationCaching
+  TestCredentialFailure
+  TestDiscoverEndpoints
+  TestFetchMovieAndRevalidate
+  TestGateCooldown
+  TestLiveTMDb
+  TestLiveValidateTMDb
+  TestMalformedResponse
+  TestMovieSearchExcludesAdult
+  TestPurgeDocumentDropsTVContentRatings
+  TestPurgeDocumentKeepsIdentityAndDropsDescriptions
+  TestRateLimiterHonorsContext
+  TestRedirectIsNotFollowed
+  TestSearchAndFind
+  TestSearchTV
+  TestSearchTVRejectsInvalidInput
+  TestSearchTVRejectsInvalidResponse
+  TestSourceInfo
+  TestStatusErrors
+  TestTVEnrichment
+  TestTVEnrichmentWithSparseResponses
+  TestValidate
+[internal/metadata/tvassemble]
+  TestAssembleErrors
+  TestAssembleRejectsInconsistentStructure
+  TestAssembleTVDB
+  TestAssembleWithoutAbsoluteOrder
+  TestAssemblerUsesAnyAuthority
+  TestDailySeriesTypeSuggestion
+  TestIngestAssembledSnapshot
+  TestIngestIMDbLinkAlreadyOwned
+  TestIngestRejectsUnusableSnapshots
+  TestRefreshAssembledEpisodeRuntime
+  TestRefreshAssembledSnapshot
+  TestRefreshKeepsForeignSuggestion
+  TestSnapshotReleaseInstants
+[internal/metadata/tvdb]
+  TestClientErrorMapping
+  TestConcurrentLoginAndRefresh
+  TestCredentialChangeDropsToken
+  TestCredentialChangeDuringLogin
+  TestEpisodePaginationAndOrder
+  TestGateCooldown
+  TestLiveTVDB
+  TestLoginReuseAndExpiry
+  TestPaginatedChanges
+  TestRefreshAfterUnauthorized
+  TestSearchRemoteID
+  TestStoredExpiryContract
+  TestUpdateCursorBoundaries
+  TestUpdatesDiscardPartialBatch
+  TestValidate
+  TestValidateDuringLogin
+[internal/metadata/tvresolve]
+  TestResolve
+  TestResolveValidatesTMDbSeries
+[internal/metadata/xem]
+  TestEpisodeMappings
+  TestEpisodeMappingsCanceled
+  TestEpisodeMappingsErrors
+  TestEpisodeMappingsRejectsInvalidID
+  TestNewRejectsInvalidOrigins
+[internal/metadatawriter]
+  TestGoldenContent
+  TestNoDescriptionsRatingsOrImages
+  TestNoFolderSidecarWithoutOwnFolder
+  TestWrite
+[internal/metrics]
+  TestCardigannTimeoutMetric
+  TestClusterAreaGauges
+  TestClusterCachesForTTL
+  TestCustomFormatTimeoutMetric
+  TestEvaluationRejectionsExposition
+  TestHousekeepingMetrics
+  TestLoadSnapshot
+  TestProcessExposition
+  TestProcessSeriesScrape
+  TestProfilePullMetrics
+  TestProfileSnapshotGauges
+  TestRedactor
+  TestRegexMetricsExposition
+[internal/metrics/series]
+[internal/metrics/series/seriestest]
+[internal/naming]
+  FuzzRender
+  TestBuiltInMovieImportRefusesUnsafePaths
+  TestBuiltInMovieImportSpelling
+  TestCleanComponent
+  TestInvalidExtensions
+  TestInvalidUTF8AndControlsAreDeletedBeforeArgs
+  TestMovieTokensReturnsCopy
+  TestOptionDefaults
+  TestParseIsLinear
+  TestParseToken
+  TestPublishedPresets
+  TestRadarrUpstream
+  TestRenderFixtures
+  TestRenderIsSafeForHostileInput
+  TestRenderRefusesMisplacedPaths
+  TestRequiredComponentFailsPath
+  TestReservedNameAfterCut
+  TestSonarrUpstream
+  TestTVCommonAndSeriesTokens
+  TestTVFileUsesSuppliedProbeAndOriginalFilename
+  TestTVNumberGroups
+  TestTVTemplateSelectionAndFolders
+  TestTVTitleJoinsAndBudgets
+  TestTokenDefinitions
+  TestTruncateArgument
+  TestValidateFixtures
+  TestValidateMatchesRender
+  TestValidateOptions
+  TestValidateTVSlots
+  TestValueEdgesKeepDashAndUnderscore
+  TestWrappers
+[internal/node]
+  TestCapabilityQueues
+  TestDetectTools
+  TestParseRoles
+  TestPlatformCapabilityRouting
+  TestPlatformNodeRegistry
+[internal/notify]
+  TestDefaultTemplatesRenderForEveryEventType
+  TestEmailAuthenticationFailureNeverEchoesCredentials
+  TestEmailHeadersStayWithinLineLimits
+  TestEmailImplicitTLSAndLoginAuthentication
+  TestEmailRefusesPlaintextAndMissingSTARTTLS
+  TestEmailRetriesTemporaryFailureThroughDeliveryPipeline
+  TestEmailSTARTTLSWithAuthentication
+  TestEventCatalogHasPLT074Types
+  TestEventCatalogMatchesOpenAPI
+  TestMapPath
+  TestMessageDeliveredThroughRoute
+  TestMessageDriverFailures
+  TestMessageDrivers
+  TestMessageTemplateOverride
+  TestNotificationAlertmanagerLifecycle
+  TestNotificationGoneRaisesHealthAndRoutesTransitions
+  TestNotificationScriptReceivesEnvelopeAndRestrictedEnvironment
+  TestNotificationUsesAssignedProxyOverDefault
+  TestNotificationWebhookRetryAndRestart
+  TestRefreshBatchedThroughRoute
+  TestRefreshDrivers
+  TestStagedRequestTemplateRendering
+  TestTemplateContextHoldsOnlyDeclaredFields
+  TestTemplateDocsAreCurrent
+  TestTemplateHTMLBodiesEscapeEveryValue
+  TestTemplateValidationErrors
+  TestTruncate
+  TestValidateMessage
+[internal/notify/contract]
+[internal/nzbfast]
+  TestAddLostReplyThenObserve
+  TestIncompleteQueueDoesNotAuthorizeObservation
+  TestNZBFastReportedSpace
+  TestRecoveryFixtures
+  TestRemoveDeletesOnlyTheMarkersItems
+  TestUnsupportedCategoryRejectedLocally
+  TestVerifyForCategory
+[internal/pcd]
+  TestAddExtensionDependency
+  TestCheckRemoteURL
+  TestDecodeExtensionAnnounceConditions
+  TestDecodeExtensionDelaySettings
+  TestEmitDelaySettingsWithoutExtension
+  TestEmitExtensionAnnounceConditions
+  TestEmitExtensionDelaySettings
+  TestEmitOpsRoundTrip
+  TestEmitPresetsRoundTrip
+  TestEmitRejectsExtensionOnlyValues
+  TestLiveDictionarry
+  TestManifestExtensionDependency
+  TestNextOpPath
+  TestOrderedOps
+  TestPrepareAppliesExtensionSchema
+  TestPrepareBlocksAndFails
+  TestPrepareDecodesAndTracksRenames
+  TestPrepareDecodesPresets
+  TestPrivateRepositoryNeedsToken
+  TestPublicRepositoryIsFetchedAnonymously
+  TestPushAuthRefusalFails
+  TestPushFirstCommitToEmptyRemote
+  TestPushLostResponseReconciles
+  TestPushPublishesConsecutively
+  TestPushRaceClassifiedStale
+  TestPushServerErrorIsUnknown
+  TestPushStaleBeforePushing
+  TestPushTipLookupFailureIsUnknown
+  TestReplayRequiresNoNetworkAndReleases
+  TestResolveTag
+[internal/pcd/bundled]
+  TestRead
+  TestReleaseTreeCarriesNoSnapshot
+[internal/pcd/pcdtest]
+[internal/placement]
+  TestAttemptStageOwnership
+  TestCloseNilOrZeroRoots
+  TestCommitRejectsLibraryAliases
+  TestCopyFallbackIsCounted
+  TestExplicitMethodsOverrideMode
+  TestMutatingPlacementNeverLinks
+  TestPackPrivateFileMethods
+  TestPackPublishRechecksPreparedPlacement
+  TestReleaseFallsBackToVerifiedCopy
+  TestReleaseKeepsNonEmptySourceDirectory
+  TestReleaseRenamesAndCleansSource
+  TestRenameNoReplace
+  TestReplayAfterInterruptedAndCompletedCopy
+  TestRetainPrefersReflink
+  TestRetireStepsReplay
+  TestScanAndPathBoundaries
+  TestTorrentPlacementRetainsSource
+[internal/plugins]
+  TestArchiveFormats
+  TestArchiveLyingSize
+  TestArchiveRefusals
+  TestGuestContextPassesOnlyCallKeys
+  TestHost
+  TestHostFunctionGrants
+  TestHostFunctions
+  TestImportValidation
+  TestPluginCallMetricsAndSpans
+  TestPluginHTTPClientSSRF
+[internal/plugins/approval]
+  TestApprovalEvidence
+  TestApprovalExpansions
+  TestApprovalSnapshotAgainstMutation
+  TestApprovalWithinGrant
+  TestPrivateNetworksWarning
+  TestSubtitleApproval
+[internal/plugins/bundle]
+  TestManifestDefaultsAndLocalSchemaRef
+  TestManifestJSON
+  TestManifestRejectsInvalidDeclarations
+  TestManifestRequiresDeclarations
+  TestReadBoundsAndIntegrity
+  TestReadPackage
+  TestReadRejectsInvalidZIP
+  TestSubtitleManifest
+[internal/plugins/conformance]
+  TestFirstPartyPlugins
+[internal/plugins/manager]
+  TestAutoDisableAfterFiveTraps
+  TestAutoDisableCountsAcrossNodes
+  TestCallPoolAndKV
+  TestHTTPSolverPath
+  TestHTTPUsesSharedRateKey
+  TestHealthChecks
+  TestPolicyCeilingAtRuntime
+  TestRateKeyFromManifest
+  TestUpgradeDrainsOldVersion
+  TestWatchFollowsOtherNodes
+[internal/plugins/plugintest]
+  TestPackageIsValid
+[internal/plugins/registry]
+  TestInstallApproveUpgrade
+  TestInstallPolicy
+  TestKV
+  TestRecordTrapWindow
+[internal/plugins/trust]
+  TestDecide
+  TestMinisignVector
+  TestParsePolicy
+[internal/profiles/merge]
+  FuzzParsePath
+  FuzzPathText
+  TestCheckPathRejectsMisplacedParts
+  TestEditDraftIgnoresLocal
+  TestEditExistingPatch
+  TestEditIsDeterministicAndIdempotent
+  TestEditLocalOverDraft
+  TestEditMembers
+  TestEditPaths
+  TestEditPendingPatch
+  TestEditRejects
+  TestFields
+  TestItemsCompareWhole
+  TestLayerOrder
+  TestMergeIsIdempotent
+  TestMergeKeepsPublishedDraftUntilSatisfied
+  TestMergeRejectsInvalidInput
+  TestMergeStrategies
+  TestParsePath
+  TestParsePathRejects
+  TestParseValue
+  TestPathsAreIndependent
+  TestPendingReclassifies
+  TestResolve
+  TestResolveConflictsMissingMember
+  TestResolveConflictsPreservesLayerPrecedence
+  TestResolveConflictsRejectsInvalidBatch
+  TestResolveConflictsStaleBatch
+  TestSatisfiedDeletesUnderEveryStrategy
+  TestTagsNeverConflict
+  TestValidatePatch
+[internal/profiles/pcdcodec]
+  TestDomainRoundTrip
+  TestKindlessQuality
+  TestLanguageRoundTrip
+  TestPresetEnumsRoundTrip
+  TestQuality
+[internal/profiles/validate]
+  TestCheckEditMatchesMergeEdit
+  TestCheckEditPassesThroughPathErrors
+  TestCheckEditRejectsInvalidCandidate
+  TestCheckEditRejectsRegexWrite
+  TestCheckEditSamePathReplacement
+  TestCheckEditToleratesUpstreamProblems
+  TestCheckEditValidatesShadowedEffectiveState
+  TestCheckResolutionAcceptsValidKeep
+  TestCheckResolutionPassesThroughStaleConflicts
+  TestCheckResolutionPreservesUnrelatedUpstreamProblem
+  TestCheckResolutionRejectsInvalidTake
+  TestCheckResolutionSamePathReplacement
+  TestCheckWriteCrossPathReplacement
+  TestCheckWriteRejectsOnlyIntroducedProblems
+  TestCheckWriteSamePathReplacement
+  TestDelayPairing
+  TestNameUniqueness
+  TestNewDatabaseRejectsBadIDs
+  TestProblemsDoNotExposeValues
+  TestProfileChecks
+  TestReferences
+  TestRegexBoundsAndCompile
+  TestUnknownPathIsAProblem
+  TestValidAggregates
+[internal/projectkeys]
+  TestBuildLdflagsInjectsKeys
+  TestDefaultBuildHasNoProjectKeys
+  TestKeyReadsTheLinkerValue
+  TestOnlyTheResolverReadsKeys
+[internal/ratelimit]
+  TestRateLimitAdmission
+  TestRateLimitAvailableAndUnlanedQuota
+  TestRateLimitCooldown
+  TestRateLimitCooldownStopsQueuedCaller
+  TestRateLimitDailyReset
+  TestRateLimitDeadlineConsumesNothing
+  TestRateLimitDeletingKeyCascades
+  TestRateLimitLanes
+  TestRateLimitLongWindowBuckets
+  TestRateLimitLongWindowRelease
+  TestRateLimitMetrics
+  TestRateLimitPerNodeIsIsolated
+  TestRateLimitQuotaAcrossNodesAndReopen
+  TestRateLimitRegisterValidates
+  TestRateLimitResponseCooldown
+  TestRateLimitRetryAtFirstExpiringBucket
+  TestRateLimitSelectedAndCountOnlyQuotas
+  TestRateLimitSelectedQuotaKeepsLongUsage
+  TestRateLimitSpacingSerializesSlots
+[internal/recycle]
+  TestPlanAndMoveToReplay
+  TestRetireCopiesAcrossFilesystems
+  TestRetireDoesNotFollowLinkedDirectories
+  TestRetireKeepsRelativePathAndSuffixesCollisions
+  TestRetireRefusesUnsafePaths
+[internal/releaseparser]
+  TestEvaluate
+  TestEvaluateComparesLanguageContains
+  TestEvaluateComparesPartialRevision
+  TestEvaluateComparesRejected
+  TestEvaluateComparesSets
+  TestFixtureCollections
+  TestGoldenCorpus
+  TestLanguageContainsExpectedDifference
+  TestLoadCorpusRejectsMalformedFixtures
+  TestLoadCorpusValidatesProvenance
+  TestMovieFactsFolderEntry
+  TestMovieFactsPathEntry
+  TestNearestRank
+  TestRejectedObservation
+  TestRejectedTitlesKeepObservations
+  TestSyntheticTVCorpus
+  TestTVFactsPathEntry
+  TestTVFactsReversedNameAttributes
+  TestTVFactsWithoutNumbering
+  TestUpstreamIssueReferences
+  TestUpstreamProvenanceRequiresPinnedAttribution
+[internal/releaseparser/eval]
+  TestAdapterDoesNotInventUnsupportedStructure
+  TestAdapterUsesNullForAbsentTitle
+  TestAgreementRejectsUnpinnedExport
+  TestAgreementUnsupportedReasons
+  TestAttributeAgreementArr
+  TestAttributeAgreementRecord
+  TestCascadeProjection
+  TestExplicitCorpusFiles
+  TestExplicitCorpusRejectsMissingInputs
+  TestHybridUsesStockAttributesAndCascadeNumbering
+  TestRadarrRuntimeFloor
+  TestSonarrRuntimeFloor
+  TestTitleCandidatesDoNotParsePaths
+[internal/releaseparser/movie]
+  FuzzDashGroupStart
+  FuzzMovieParse
+  TestBRDiskMatchesRadarrExpression
+  TestBRDiskStaysLinear
+  TestDashGroupStartMatchesFullScan
+  TestGermanRemuxMatchesRadarrExpression
+  TestMatchTimeoutStopsCascade
+  TestNormalizeUnicodeBlocks
+  TestParseFolder
+  TestParseHashedAnimeTitleKeepsParentheses
+  TestParseMovieDVDRemuxKeepsDVDSource
+  TestParseMovieExceptionGroups
+  TestParseMovieGroupBeforeTrailingAnnotation
+  TestParseMovieLateYears
+  TestParseMovieOpenBracketYear
+  TestParseMovieQualityFollowsRadarr
+  TestParseMovieQualityNearTitleBoundary
+  TestParseMovieRadarrLanguages
+  TestParseMovieStructure
+  TestParseMovieTitleAcronyms
+  TestParsePath
+  TestParsePathInvalid
+  TestParseRejectsHashFamilies
+  TestParseRejectsYearFirstOutsideFolderMode
+  TestParseRevision
+  TestParseUsesMetadataForAttributes
+  TestProductionMatchTimeout
+  TestSyntheticMovieCorpus
+[internal/releaseparser/tv]
+  FuzzMatchCoverage
+  FuzzTVParse
+  TestCoverageExcludesSingleEpisode
+  TestDailyNamesStayOutOfStandardMatching
+  TestIntegerFollowsDotNet
+  TestMatchCoverage
+  TestMatchCoverageSyntheticCorpus
+  TestMatchDailyEpisode
+  TestMatchesSingleEpisode
+  TestParse
+  TestParseAttributes
+  TestParseLanguages
+  TestParsePath
+  TestParsePathWithoutRelease
+  TestParseRejects
+  TestParseRejectsAmbiguousAndFutureDates
+  TestPossibleSpecial
+[internal/request]
+  TestBuiltInQuota
+  TestLifecycle
+  TestNormalizeDeclineReason
+  TestQuotaMeasure
+  TestSeasonSets
+  TestValidation
+[internal/requestapi]
+  TestDiscoveryListsOverHTTP
+  TestIssuesOverHTTP
+  TestMovieRequestsOverHTTP
+  TestMyRequestSlotsOverHTTP
+  TestPublishedRequestSurfaceOverHTTP
+  TestRequestDiscoveryOverHTTP
+  TestRequestNotificationsOverHTTP
+  TestRequestPolicyAdministrationOverHTTP
+  TestRequestWorkflowOverHTTP
+  TestServerContainsTheRequestAPI
+  TestStagedRequestNotificationTemplates
+  TestTVProviderRequestsOverHTTP
+[internal/schedule]
+  TestPlatformScheduler
+  TestPlatformSchedulerConcurrentNodes
+  TestPlatformSchedulerLoop
+  TestPlatformSchedulerSystemSchedules
+  TestSpecAndJitter
+[internal/service]
+  TestControlConfig
+  TestLaunchAgentLogs
+  TestLaunchDaemonLogs
+  TestNewPlanDefaults
+  TestNewPlanOptions
+  TestNewPlanRejects
+  TestSystemdUnitHardening
+  TestWindowsGrantPairing
+[internal/settingspreview]
+  TestCanceledContext
+  TestDeadlineKeepsCompletedFields
+  TestErrorsDoNotLeak
+  TestFixtureVersionsMatchPins
+  TestFixturesContainNoRealSecrets
+  TestHostilePayloadDoesNotLeak
+  TestNewRequiresExactOrigin
+  TestOversizedResponse
+  TestPartialResults
+  TestPostStatusAuthFailureIsEndpointIssue
+  TestPreviewIsDeterministic
+  TestRadarrFixturePreview
+  TestRequestsAreAllowlistedReadOnlyGETs
+  TestSonarrFixturePreview
+  TestStatusFailsClosed
+  TestTransportVerifiesTLSWithoutProxies
+  TestTruncatesLargeCollections
+  TestUnknownSource
+  TestUnreachableOrigin
+  TestUnsupportedFieldsCarryNoValueOrTarget
+[internal/storage]
+  TestBackupPublishesDurablyWithoutReplacing
+  TestPublishAndSyncDir
+  TestSQLiteConformanceWriterLockAndBusy
+  TestSQLiteWriterLockAndRestore
+[internal/store]
+  TestApplyImportListEntries
+  TestApplyXEMMappings
+  TestAttachDownloadTargets
+  TestAttachTVGrab
+  TestAutograbMigrationFromQualityProfiles
+  TestBackupSettingsMigrationFromPreviousSchema
+  TestBlackholeAcceptsOwningMovieFence
+  TestBlackholeBackupRoundTrip
+  TestBlackholeStoreRestartAndFences
+  TestBlackholeUpgradeOldDownload
+  TestBlackholeWorkerProtocol
+  TestCatalogFileConstraints
+  TestCatalogFilesMigrationIsExpandOnly
+  TestCatalogFilesUpgradeKeepsRowsAndPendingImport
+  TestCatalogSubtitleUpgrade
+  TestChangeCursorRoundTrip
+  TestChangeLogSQLiteOrderAuditAndBounds
+  TestClaimTVAddIntentOnce
+  TestClaimTVGrab
+  TestCompleteTVImport
+  TestCompleteTVImportRefusals
+  TestCopyUpgradesAnOlderSQLiteSnapshot
+  TestCreateMovie
+  TestCreateMovieWithoutRoot
+  TestCreateTVEpisodeFromAirSchedule
+  TestCredentialUpgradeFromPreviousSchema
+  TestDatabaseConfigHidesCredentials
+  TestDeclineUserRequest
+  TestDownloadPhaseTable
+  TestDownloadPhaseWritesFollowTheTable
+  TestDownloadPolicyMigrationSeedsDefaults
+  TestDownloadTargetsMigrationBackfillsMovieDownloads
+  TestDownloadVanishRule
+  TestDropDownloadItemMigrationKeepsEveryItem
+  TestDropLegacyMoviesIsPrereleaseException
+  TestDropNamingAssignmentsMigrationFromPreviousSchema
+  TestEditionAndTrackSchema
+  TestEditionTrackMigrationIsExpandOnly
+  TestEnsureIntentManualIsIdempotent
+  TestEnsureIntentRejectsInvalidInput
+  TestEnsureTVFollow
+  TestEphemeralChangesSkipTheLog
+  TestEvaluationUpgradeFrom6a2d30e
+  TestExpandOnlyMigration
+  TestIdentitySettingsMigrationFromPreviousSchema
+  TestImportListValidation
+  TestIndexerMigrationFromSharedBase
+  TestIndexerNextSlotDropUpgrade
+  TestIndexerTablesDropIsPrereleaseException
+  TestIndexerTablesDropUpgrade
+  TestIngestTVSeries
+  TestIngestTVSeriesConcurrently
+  TestIngestTVSeriesIsAtomic
+  TestIngestTVSeriesRefusesChanges
+  TestIngestTVSeriesRefusesMergedID
+  TestIntentTransitions
+  TestIntentsMigrationBackfillsTitles
+  TestLegacyMovieDropProjectsEveryMovie
+  TestLegacyMovieDropRefusesUnprojectableMovies
+  TestLibraryScanMigrationFromPreviousSchema
+  TestListIntentReactivation
+  TestListenDSN
+  TestMetadataDocsMigrationIsExpandOnly
+  TestMigrationHistoryCompatibility
+  TestMigrationPlanAtlasPendingUsesExecutor
+  TestMigrationPlanRiverOnlyPending
+  TestMigrationRefusesUnknownRevision
+  TestMigrationsAndAtomicWorker
+  TestMigrationsOff
+  TestMovieCatalogFilesMigrationIsExpandOnly
+  TestMovieCatalogMigrationIsExpandOnly
+  TestMovieItemIDsMigrationIsPrereleaseException
+  TestMovieItemIDsUpgradeRewritesReferences
+  TestNewTVTitleNeedsExplicitType
+  TestNotificationEmailMigrationFromPreviousSchema
+  TestOutboundSettingsUpgradeFromSharedBase
+  TestPcdCollectGarbage
+  TestPcdCustomFormatTestProblems
+  TestPcdLocalAuthoring
+  TestPcdLocalCreateMeetsUpstream
+  TestPcdMaterialise
+  TestPcdMaterialiseAnnounceConditions
+  TestPcdMaterialiseDelaySettings
+  TestPcdMaterialiseFidelity
+  TestPcdMaterialisePresets
+  TestPcdMigrationIsAdditive
+  TestPcdPatchCanonicalValues
+  TestPcdPatchConflictsAndResolution
+  TestPcdPatchEditStoresAndPreserves
+  TestPcdPatchStaleConcurrentWrites
+  TestPcdPatchValidationAndRollback
+  TestPcdPinBackupRoundTrip
+  TestPcdPinMigrationPreservesPopulatedCatalog
+  TestPcdPreviewPull
+  TestPcdPullLifecycle
+  TestPcdPullNotificationHooks
+  TestPcdRefreshPinAndRevisions
+  TestPcdRefreshRollsBackEarlierUpdates
+  TestPcdRefreshSerializesCompetingPins
+  TestPcdResetAfterUpstreamRefresh
+  TestPcdResetValidationAndRollback
+  TestPcdUnlink
+  TestPlatformStoreConformance
+  TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines
+  TestPostgresCatalog
+  TestPostgresChangeLogOutOfOrderCommit
+  TestPostgresChangeTailerWakesOnDoorbell
+  TestPostgresConformancePeerRescue
+  TestPostgresEphemeralChangesReachPeers
+  TestPostgresRollingUpgrade
+  TestPostgresRollingUpgradeKeepsPopulatedTVSubtitleRequestRows
+  TestPruneChangeLogKeepsRecentAndNewest
+  TestPruneJobRecordsDropsOrphanSubjects
+  TestQualityProfileMigrationFromSharedBase
+  TestQueueTVSearch
+  TestRecordTVObservation
+  TestRefreshTVSeriesConcurrently
+  TestRefreshTVSeriesKeepsOmittedRows
+  TestRefreshTVSeriesPreservesItemSlots
+  TestRefreshTVSeriesPreservesOtherData
+  TestRefreshTVSeriesPublishesDelta
+  TestRefreshTVSeriesRefusesStaleSnapshots
+  TestRefreshTVSeriesRejects
+  TestRefreshTVSeriesRenumbers
+  TestRefreshTVSeriesRestoresListedStates
+  TestRefreshTVSeriesRollsBack
+  TestRefreshTVSeriesRollsBackWithDelta
+  TestRefreshTVSeriesUnchanged
+  TestRefreshTVSeriesUpdatesAndAdds
+  TestRemoveAdultCatalogUpgrade
+  TestRemoveTitle
+  TestRequestPolicyStorage
+  TestRestoredTVDownloadIsFrozen
+  TestRetractImportLists
+  TestSQLiteConformanceBackupWhileRunning
+  TestSQLiteConformanceHardRestart
+  TestSQLiteConformanceSchemaVersions
+  TestSQLiteConformanceSubjectSerialization
+  TestSQLiteConformanceWorkerTimeout
+  TestSQLiteStartupWithNewerMigration
+  TestScanFollowupsMigrationFromPreviousSchema
+  TestSetTVEpisodeMonitoring
+  TestSetTVSeriesType
+  TestSettleDownloadTargetsAndFinishNotWanted
+  TestStartupPreMigrationSnapshotRiverOnly
+  TestSuggestTVSeriesType
+  TestTMDbTermsDeadlineAndPurge
+  TestTVAbsentFromMovieRootsAndPermissionDefaults
+  TestTVAcquisitionEligibility
+  TestTVAcquisitionMigrationIsExpandOnly
+  TestTVAcquisitionUpgradeKeepsMovieRowsAndJobs
+  TestTVAddPathsRecordIntents
+  TestTVConstraints
+  TestTVDBAiringReleaseAt
+  TestTVDBCountryZonesLoad
+  TestTVDownloadReferences
+  TestTVDownloadsUnifiedMigration
+  TestTVEpisodeCatalog
+  TestTVFileLinksSeveralEpisodes
+  TestTVFollowMigration
+  TestTVImportJournalIsWrittenOnce
+  TestTVLibraryAndScopedTitles
+  TestTVObservationSharesFenceAndQueue
+  TestTVOpenAPIExposureMatchesLiveRoutes
+  TestTVPackDownloadsMigration
+  TestTVPackGrabExclusionAndRollback
+  TestTVPackGrabLogicalBackup
+  TestTVPackGrabMigrationUpgrade
+  TestTVUpgradeFromD8D47D0
+  TestTitlesWithoutActiveIntent
+  TestTorrentClientUpgradeFromPreviousSchema
+  TestTorrentSeedingUpgradeKeepsPopulatedRows
+  TestUpgradeCurrentSchemaToNotifications
+  TestUpgradeNamingCatalogForIdentity
+  TestUpgradeNamingSchemaToHealthIssues
+  TestUpgradeOldCatalogForAdoption
+  TestUpgradeToIdentityScopes
+  TestUpgradeToLoginThrottles
+  TestUserRequestContention
+  TestUserRequestMigration
+  TestUserRequestOverlap
+  TestUserRequestQuota
+  TestUserRequestQuotaWindow
+  TestUserRequestStorage
+  TestUserRequestUpgradeKeepsRows
+  TestWatcherNodesMigrationUpgrade
+  TestXEMPreservesPriorMappings
+  TestXEMRejectsMappingAcrossRenumber
+  TestXEMRejectsMappingAcrossSceneUpdate
+[internal/store/ent]
+[internal/store/ent/alttitle]
+[internal/store/ent/animeidmap]
+[internal/store/ent/apikey]
+[internal/store/ent/auditevent]
+[internal/store/ent/backlogrule]
+[internal/store/ent/backupsettings]
+[internal/store/ent/blackholestate]
+[internal/store/ent/blocklist]
+[internal/store/ent/blocklistexpiry]
+[internal/store/ent/catalogextrafile]
+[internal/store/ent/catalogfile]
+[internal/store/ent/catalogfileextra]
+[internal/store/ent/catalogfilelink]
+[internal/store/ent/concurrencyslot]
+[internal/store/ent/credential]
+[internal/store/ent/customformat]
+[internal/store/ent/customformatcondition]
+[internal/store/ent/definition]
+[internal/store/ent/definitionfeed]
+[internal/store/ent/definitionset]
+[internal/store/ent/delayprofile]
+[internal/store/ent/delayslot]
+[internal/store/ent/devicecredential]
+[internal/store/ent/download]
+[internal/store/ent/downloadevent]
+[internal/store/ent/downloadfile]
+[internal/store/ent/downloadpathmapping]
+[internal/store/ent/downloadpolicy]
+[internal/store/ent/downloadpolicysettings]
+[internal/store/ent/downloadtarget]
+[internal/store/ent/edition]
+[internal/store/ent/egressproxy]
+[internal/store/ent/entity]
+[internal/store/ent/enttest]
+[internal/store/ent/episodeinfo]
+[internal/store/ent/evaluationsettings]
+[internal/store/ent/event]
+[internal/store/ent/exclusion]
+[internal/store/ent/externalid]
+[internal/store/ent/filecontentpolicy]
+[internal/store/ent/follow]
+[internal/store/ent/forwardauthsettings]
+[internal/store/ent/grabdecision]
+[internal/store/ent/grabslot]
+[internal/store/ent/groupmappingrule]
+[internal/store/ent/healthissue]
+[internal/store/ent/hook]
+[internal/store/ent/identity]
+[internal/store/ent/identitysettings]
+[internal/store/ent/importlist]
+[internal/store/ent/importreasonpolicy]
+[internal/store/ent/indexer]
+[internal/store/ent/indexerdiscoveredrelease]
+[internal/store/ent/indexersearch]
+[internal/store/ent/indexersession]
+[internal/store/ent/indexerstate]
+[internal/store/ent/intent]
+[internal/store/ent/intentscope]
+[internal/store/ent/ircchannel]
+[internal/store/ent/ircnetwork]
+[internal/store/ent/issue]
+[internal/store/ent/issuecomment]
+[internal/store/ent/item]
+[internal/store/ent/itemslot]
+[internal/store/ent/lease]
+[internal/store/ent/leasemember]
+[internal/store/ent/librarygroup]
+[internal/store/ent/librarygroupmember]
+[internal/store/ent/libraryscan]
+[internal/store/ent/localosidentity]
+[internal/store/ent/loginchallenge]
+[internal/store/ent/loginthrottle]
+[internal/store/ent/mappingdataset]
+[internal/store/ent/mediaserver]
+[internal/store/ent/mediasettings]
+[internal/store/ent/mediasettingspreset]
+[internal/store/ent/metadatadoc]
+[internal/store/ent/metadatarefresh]
+[internal/store/ent/metadatasourcestate]
+[internal/store/ent/metadatawritersettings]
+[internal/store/ent/migrate]
+[internal/store/ent/namingpreset]
+[internal/store/ent/namingscheme]
+[internal/store/ent/node]
+[internal/store/ent/notificationdelivery]
+[internal/store/ent/notificationjobfailure]
+[internal/store/ent/notificationsubscription]
+[internal/store/ent/notificationtarget]
+[internal/store/ent/oidcprovider]
+[internal/store/ent/operation]
+[internal/store/ent/pairingsecret]
+[internal/store/ent/pcdblob]
+[internal/store/ent/pcddatabase]
+[internal/store/ent/pcdentity]
+[internal/store/ent/pcdevent]
+[internal/store/ent/pcdpatch]
+[internal/store/ent/pcdpull]
+[internal/store/ent/pcdtreefile]
+[internal/store/ent/pendinggrab]
+[internal/store/ent/plugin]
+[internal/store/ent/pluginkv]
+[internal/store/ent/plugintrustkey]
+[internal/store/ent/predicate]
+[internal/store/ent/proberesult]
+[internal/store/ent/processingrule]
+[internal/store/ent/profilescore]
+[internal/store/ent/qualityprofile]
+[internal/store/ent/qualitysize]
+[internal/store/ent/qualitysizepreset]
+[internal/store/ent/ratelimitkey]
+[internal/store/ent/ratelimitusage]
+[internal/store/ent/recyclebinsettings]
+[internal/store/ent/recycleentry]
+[internal/store/ent/releasedecision]
+[internal/store/ent/requestquota]
+[internal/store/ent/roleassignment]
+[internal/store/ent/rootfolder]
+[internal/store/ent/rootfolderbootstrap]
+[internal/store/ent/runtime]
+[internal/store/ent/scenemapping]
+[internal/store/ent/schedule]
+[internal/store/ent/schema]
+[internal/store/ent/search]
+[internal/store/ent/searchintent]
+[internal/store/ent/searchledger]
+[internal/store/ent/seedingrule]
+[internal/store/ent/seriesinfo]
+[internal/store/ent/server]
+[internal/store/ent/session]
+[internal/store/ent/slotdefinition]
+[internal/store/ent/slotprofile]
+[internal/store/ent/solver]
+[internal/store/ent/solverclearance]
+[internal/store/ent/subject]
+[internal/store/ent/subtitle]
+[internal/store/ent/title]
+[internal/store/ent/titleslot]
+[internal/store/ent/torrentclient]
+[internal/store/ent/totprecoverycode]
+[internal/store/ent/totpsecret]
+[internal/store/ent/track]
+[internal/store/ent/tvpackdownload]
+[internal/store/ent/tvpackplacement]
+[internal/store/ent/tvsearch]
+[internal/store/ent/unmappedfile]
+[internal/store/ent/user]
+[internal/store/ent/watchernode]
+[internal/store/migrationgen]
+  TestMigrationDrift
+[internal/store/model]
+[internal/store/storetest]
+[internal/telemetry]
+  TestConfigureOTLP
+  TestDatabaseTraces
+  TestRiverAbandonedHook
+  TestRiverJobMetrics
+  TestRiverTrace
+  TestStatementShape
+  TestTracingOffByDefault
+[internal/tvimportplan]
+  TestBuildDestinationConflicts
+  TestBuildDestinationUnicodeAlias
+  TestBuildMultiEpisodeRelease
+  TestBuildNamesBySeriesTypeAndScheme
+  TestBuildProtectsNonGainEpisodes
+  TestBuildRejectsPayloadLayout
+  TestBuildRejectsStaleOrInvalidAuthorization
+  TestBuildSeasonPack
+[internal/wanted]
+  TestAvailability
+  TestCutoffUnmetAndWanted
+  TestMissingFollowsDOM088
+  TestPagingAndCursor
+[scripts/migration-lint]
+[web]
+
+[runtime]
+{"section":"river.kind","value":"alerts.tick"}
+{"section":"river.kind","value":"audit_prune"}
+{"section":"river.kind","value":"backlog_rule"}
+{"section":"river.kind","value":"backup_archive"}
+{"section":"river.kind","value":"client_action"}
+{"section":"river.kind","value":"definitions_follow"}
+{"section":"river.kind","value":"definitions_update"}
+{"section":"river.kind","value":"download_client_poll"}
+{"section":"river.kind","value":"download_orphan_cleanup"}
+{"section":"river.kind","value":"event:notify.route"}
+{"section":"river.kind","value":"first_live"}
+{"section":"river.kind","value":"health.prune"}
+{"section":"river.kind","value":"health.run"}
+{"section":"river.kind","value":"housekeeping.run"}
+{"section":"river.kind","value":"housekeeping.task"}
+{"section":"river.kind","value":"import_list_sync"}
+{"section":"river.kind","value":"indexer_automatic_search"}
+{"section":"river.kind","value":"indexer_caps"}
+{"section":"river.kind","value":"indexer_dispatch"}
+{"section":"river.kind","value":"indexer_evaluate_rss"}
+{"section":"river.kind","value":"indexer_rss"}
+{"section":"river.kind","value":"library_scan"}
+{"section":"river.kind","value":"login_throttle_prune"}
+{"section":"river.kind","value":"mapping_dataset_update"}
+{"section":"river.kind","value":"mapping_datasets_follow"}
+{"section":"river.kind","value":"metadata_refresh"}
+{"section":"river.kind","value":"metadata_refresh_plan"}
+{"section":"river.kind","value":"notify.deliver"}
+{"section":"river.kind","value":"pcd_add_extension"}
+{"section":"river.kind","value":"pcd_defaults"}
+{"section":"river.kind","value":"pcd_preview"}
+{"section":"river.kind","value":"pcd_publish"}
+{"section":"river.kind","value":"pcd_schedule"}
+{"section":"river.kind","value":"pcd_sync"}
+{"section":"river.kind","value":"pending_resolve"}
+{"section":"river.kind","value":"request_fulfil"}
+{"section":"river.kind","value":"search_queue_dispatch"}
+{"section":"river.kind","value":"tv_import_recovery"}
+{"section":"river.kind","value":"tv_pack_import"}
+{"section":"river.kind","value":"tv_pack_submission"}
+{"section":"river.kind","value":"tv_pending_resolve"}
+{"section":"river.queue","value":["default",1]}
+{"section":"river.queue","value":["io",2]}
+{"section":"river.queue","value":["library_scan",1]}
+{"section":"river.queue","value":["node_local",1]}
+{"section":"river.queue","value":["notifications",1]}
+{"section":"river.queue","value":["script",1]}
+{"section":"river.queue","value":["tv",1]}
+{"section":"river.queue","value":["tv_pack",1]}
+{"section":"river.queue","value":["tv_season_search",1]}
+{"section":"schedule.kind","value":{"Name":"alerts.tick","Queue":"notifications","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","scheduled","retryable"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"audit_prune","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"backlog_rule","Queue":"default","Priority":3,"MinInterval":60000000000,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"backup_archive","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"definitions_follow","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"definitions_update","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"download_client_poll","Queue":"default","Priority":2,"MinInterval":1000000000,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"download_orphan_cleanup","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"health.run","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","retryable","running","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"housekeeping.run","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"import_list_sync","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"indexer_automatic_search","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"indexer_dispatch","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"indexer_rss","Queue":"default","Priority":3,"MinInterval":600000000000,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"library_scan","Queue":"library_scan","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":3,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"login_throttle_prune","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"mapping_dataset_update","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"mapping_datasets_follow","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"metadata_refresh_plan","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"pcd_defaults","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"pcd_schedule","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"search_queue_dispatch","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"tv_import_recovery","Queue":"tv","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":1,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
+{"section":"schedule.fixed","value":{"Key":"system:housekeeping","Kind":"housekeeping.run","Args":null,"SpecKind":"cron","Spec":"15 4 * * *","TZ":"UTC","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.fixed","value":{"Key":"system:notify.alerts","Kind":"alerts.tick","Args":null,"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":true}}
+{"section":"schedule.fixed","value":{"Key":"system:indexer.dispatch","Kind":"indexer_dispatch","Args":null,"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":true}}
+{"section":"schedule.fixed","value":{"Key":"system:tv.import_recovery","Kind":"tv_import_recovery","Args":null,"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":true}}
+{"section":"schedule.fixed","value":{"Key":"system:library.scan","Kind":"library_scan","Args":{"mode":"schedule","trigger":"schedule"},"SpecKind":"interval","Spec":"5m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.fixed","value":{"Key":"system:audit.prune","Kind":"audit_prune","Args":null,"SpecKind":"cron","Spec":"30 3 * * *","TZ":"UTC","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.fixed","value":{"Key":"system:login_throttle.prune","Kind":"login_throttle_prune","Args":null,"SpecKind":"interval","Spec":"1h0m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.fixed","value":{"Key":"system:pcd.schedule","Kind":"pcd_schedule","Args":null,"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":true}}
+{"section":"schedule.fixed","value":{"Key":"system:search_queue.dispatch","Kind":"search_queue_dispatch","Args":null,"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":true}}
+{"section":"schedule.fixed","value":{"Key":"system:import_lists.sync","Kind":"import_list_sync","Args":null,"SpecKind":"interval","Spec":"15m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.fixed","value":{"Key":"definitions.update:autobrr","Kind":"definitions_update","Args":{"feed":"autobrr"},"SpecKind":"interval","Spec":"24h0m0s","TZ":"","JitterPct":10,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.fixed","value":{"Key":"system:definitions_follow","Kind":"definitions_follow","Args":null,"SpecKind":"cron","Spec":"20 * * * *","TZ":"UTC","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.fixed","value":{"Key":"system:mapping_datasets_follow","Kind":"mapping_datasets_follow","Args":null,"SpecKind":"cron","Spec":"40 * * * *","TZ":"UTC","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.fixed","value":{"Key":"system:metadata.refresh_plan","Kind":"metadata_refresh_plan","Args":null,"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":true}}
+{"section":"schedule.fixed","value":{"Key":"system:downloads.orphans","Kind":"download_orphan_cleanup","Args":null,"SpecKind":"interval","Spec":"1h0m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.fixed","value":{"Key":"system:pcd.defaults","Kind":"pcd_defaults","Args":null,"SpecKind":"interval","Spec":"24h0m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":true,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":true}}
+{"section":"schedule.fixed","value":{"Key":"system:backup","Kind":"backup_archive","Args":{"action":"scheduled"},"SpecKind":"cron","Spec":"0 0 * * 1","TZ":"UTC","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":true}}
+{"section":"schedule.example","value":{"Key":"backlog:rule:42","Kind":"backlog_rule","Args":{"ruleId":42},"SpecKind":"interval","Spec":"10m49s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"backlog_rule","OwnerID":"42","NodeID":"","RunOnStart":false}}
+{"section":"schedule.example","value":{"Key":"dlclient.poll:fixture","Kind":"download_client_poll","Args":{"client":"fixture"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"download_client","OwnerID":"fixture","NodeID":"","RunOnStart":false}}
+{"section":"schedule.example","value":{"Key":"rss:indexer:fixture","Kind":"indexer_rss","Args":{"indexerId":"fixture"},"SpecKind":"interval","Spec":"15m","TZ":"","JitterPct":20,"Overlap":"skip","Disabled":false,"OwnerType":"indexer","OwnerID":"fixture","NodeID":"","RunOnStart":false}}
+{"section":"schedule.example","value":{"Key":"rss:indexer:fixture","Kind":"indexer_rss","Args":{"indexerId":"fixture"},"SpecKind":"interval","Spec":"60m","TZ":"","JitterPct":20,"Overlap":"skip","Disabled":false,"OwnerType":"indexer","OwnerID":"fixture","NodeID":"","RunOnStart":false}}
+{"section":"schedule.retired","value":"system:indexer.automatic"}
+{"section":"schedule.health","value":{"Key":"health:backup","Kind":"health.run","Args":{"checkId":"backup"},"SpecKind":"interval","Spec":"1h0m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:backup_failed","Kind":"health.run","Args":{"checkId":"backup_failed"},"SpecKind":"interval","Spec":"5m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:colocation","Kind":"health.run","Args":{"checkId":"colocation"},"SpecKind":"interval","Spec":"5m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:credentials","Kind":"health.run","Args":{"checkId":"credentials"},"SpecKind":"interval","Spec":"15m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:definitions","Kind":"health.run","Args":{"checkId":"definitions"},"SpecKind":"interval","Spec":"15m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:download_client","Kind":"health.run","Args":{"checkId":"download_client"},"SpecKind":"interval","Spec":"2m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:event_log_lag","Kind":"health.run","Args":{"checkId":"event_log_lag"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:indexer","Kind":"health.run","Args":{"checkId":"indexer"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:irc","Kind":"health.run","Args":{"checkId":"irc"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:jobs","Kind":"health.run","Args":{"checkId":"jobs"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:library_scan","Kind":"health.run","Args":{"checkId":"library_scan"},"SpecKind":"interval","Spec":"15m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:mapping_datasets","Kind":"health.run","Args":{"checkId":"mapping_datasets"},"SpecKind":"interval","Spec":"1h0m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:metadata_sources","Kind":"health.run","Args":{"checkId":"metadata_sources"},"SpecKind":"interval","Spec":"15m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:metadata_terms","Kind":"health.run","Args":{"checkId":"metadata_terms"},"SpecKind":"interval","Spec":"1h0m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:mixed_versions","Kind":"health.run","Args":{"checkId":"mixed_versions"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:notification.scripts","Kind":"health.run","Args":{"checkId":"notification.scripts"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:oidc_providers","Kind":"health.run","Args":{"checkId":"oidc_providers"},"SpecKind":"interval","Spec":"5m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:plugins.cache","Kind":"health.run","Args":{"checkId":"plugins.cache"},"SpecKind":"interval","Spec":"5m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:plugins.disabled","Kind":"health.run","Args":{"checkId":"plugins.disabled"},"SpecKind":"interval","Spec":"10m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:roots","Kind":"health.run","Args":{"checkId":"roots"},"SpecKind":"interval","Spec":"5m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:sqlite_integrity","Kind":"health.run","Args":{"checkId":"sqlite_integrity"},"SpecKind":"interval","Spec":"1h0m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:state","Kind":"health.run","Args":{"checkId":"state"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:tool_missing","Kind":"health.run","Args":{"checkId":"tool_missing"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:tv_download_client","Kind":"health.run","Args":{"checkId":"tv_download_client"},"SpecKind":"interval","Spec":"2m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:tv_root","Kind":"health.run","Args":{"checkId":"tv_root"},"SpecKind":"interval","Spec":"5m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:upstreams","Kind":"health.run","Args":{"checkId":"upstreams"},"SpecKind":"interval","Spec":"10m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"health.id","value":"state"}
+{"section":"health.id","value":"roots"}
+{"section":"health.id","value":"jobs"}
+{"section":"health.id","value":"credentials"}
+{"section":"health.id","value":"indexer"}
+{"section":"health.id","value":"irc"}
+{"section":"health.id","value":"upstreams"}
+{"section":"health.id","value":"definitions"}
+{"section":"health.id","value":"mapping_datasets"}
+{"section":"health.id","value":"library_scan"}
+{"section":"health.id","value":"metadata_sources"}
+{"section":"health.id","value":"oidc_providers"}
+{"section":"health.id","value":"metadata_terms"}
+{"section":"health.id","value":"tv_root"}
+{"section":"health.id","value":"tv_download_client"}
+{"section":"health.id","value":"event_log_lag"}
+{"section":"health.id","value":"mixed_versions"}
+{"section":"health.id","value":"tool_missing"}
+{"section":"health.id","value":"colocation"}
+{"section":"health.id","value":"backup_failed"}
+{"section":"health.id","value":"sqlite_integrity"}
+{"section":"health.id","value":"plugins.cache"}
+{"section":"health.id","value":"plugins.disabled"}
+{"section":"health.id","value":"notification.scripts"}
+{"section":"health.id","value":"download_client"}
+{"section":"health.id","value":"backup"}
+{"section":"event.first_live","value":["download.grabbed","NotificationDownloadData","activity:read",false]}
+{"section":"event.first_live","value":["download.failed","NotificationDownloadData","activity:read",false]}
+{"section":"event.first_live","value":["download.manual_interaction_required","NotificationDownloadData","activity:read",false]}
+{"section":"event.first_live","value":["download.attention","NotificationDownloadData","activity:read",false]}
+{"section":"event.first_live","value":["file.imported","NotificationImportData","library:read",false]}
+{"section":"event.first_live","value":["download.imported","NotificationDownloadData","activity:read",false]}
+{"section":"event.first_live","value":["file.upgraded","NotificationFileUpgradedData","library:read",false]}
+{"section":"event.first_live","value":["file.deleted","NotificationFileDeletedData","library:read",false]}
+{"section":"event.first_live","value":["import.completed","NotificationImportCompletedData","activity:read",false]}
+{"section":"event.first_live","value":["import.rejected","NotificationImportRejectedData","activity:read",false]}
+{"section":"event.first_live","value":["file.renamed","NotificationFileRenamedData","library:read",false]}
+{"section":"event.first_live","value":["extra.written","NotificationExtraData","library:read",false]}
+{"section":"event.first_live","value":["extra.deleted","NotificationExtraData","library:read",false]}
+{"section":"event.first_live","value":["download.extraction_failed","NotificationDownloadData","activity:read",false]}
+{"section":"event.first_live","value":["download.processing_requested","NotificationProcessingData","activity:read",false]}
+{"section":"event.first_live","value":["download.processing_timed_out","NotificationProcessingData","activity:read",false]}
+{"section":"event.first_live","value":["irc.disconnected","NotificationIRCData","indexer:read",true]}
+{"section":"event.first_live","value":["subtitle.downloaded","NotificationSubtitleData","library:read",false]}
+{"section":"event.first_live","value":["health.failed","NotificationHealthData","system:read:health",true]}
+{"section":"event.first_live","value":["health.restored","NotificationHealthData","system:read:health",true]}
+{"section":"event.first_live","value":["job.failed","NotificationJobData","system:read:jobs",true]}
+{"section":"event.first_live","value":["plugin.disabled","NotificationPluginData","system:read:health",true]}
+{"section":"event.first_live","value":["profile.update_blocked","NotificationProfileData","profile:read",false]}
+{"section":"event.first_live","value":["profile.publish_failed","NotificationProfileData","profile:read",false]}
+{"section":"event.first_live","value":["profile.conflict_pending","NotificationProfileData","profile:read",false]}
+{"section":"event.staged","value":["request.fulfilment_failed","NotificationRequestFulfilmentData","request:read",false]}
+{"section":"event.staged","value":["request.created","NotificationRequestData","request:read",false]}
+{"section":"event.staged","value":["request.approved","NotificationRequestData","request:read",false]}
+{"section":"event.staged","value":["request.declined","NotificationRequestData","request:read",false]}
+{"section":"event.staged","value":["request.withdrawn","NotificationRequestData","request:read",false]}
+{"section":"event.staged","value":["issue.created","NotificationIssueData","issue:read",false]}
+{"section":"event.staged","value":["issue.commented","NotificationIssueData","issue:read",false]}
+{"section":"event.staged","value":["issue.resolved","NotificationIssueData","issue:read",false]}
+{"section":"event.staged","value":["issue.reopened","NotificationIssueData","issue:read",false]}
+{"section":"event.test","value":"notification.test"}
+{"section":"settings.key","value":"backup_settings.external_backup_acknowledged_at"}
+{"section":"settings.key","value":"backup_settings.external_backup_acknowledged_by"}
+{"section":"settings.key","value":"backup_settings.id"}
+{"section":"settings.key","value":"backup_settings.version"}
+{"section":"settings.key","value":"download_policy_settings.id"}
+{"section":"settings.key","value":"download_policy_settings.simulate"}
+{"section":"settings.key","value":"download_policy_settings.updated_at"}
+{"section":"settings.key","value":"evaluation_settings.id"}
+{"section":"settings.key","value":"evaluation_settings.minimum_free_bytes"}
+{"section":"settings.key","value":"forward_auth_settings.default_role"}
+{"section":"settings.key","value":"forward_auth_settings.default_scope"}
+{"section":"settings.key","value":"forward_auth_settings.email_header"}
+{"section":"settings.key","value":"forward_auth_settings.enabled"}
+{"section":"settings.key","value":"forward_auth_settings.groups_header"}
+{"section":"settings.key","value":"forward_auth_settings.id"}
+{"section":"settings.key","value":"forward_auth_settings.jit"}
+{"section":"settings.key","value":"forward_auth_settings.match_by_username"}
+{"section":"settings.key","value":"forward_auth_settings.name_header"}
+{"section":"settings.key","value":"forward_auth_settings.user_header"}
+{"section":"settings.key","value":"forward_auth_settings.version"}
+{"section":"settings.key","value":"identity_settings.breached_password_online"}
+{"section":"settings.key","value":"identity_settings.id"}
+{"section":"settings.key","value":"identity_settings.oidc_state_key"}
+{"section":"settings.key","value":"identity_settings.version"}
+{"section":"settings.key","value":"media_settings.created_at"}
+{"section":"settings.key","value":"media_settings.id"}
+{"section":"settings.key","value":"media_settings.media_kind"}
+{"section":"settings.key","value":"media_settings.propers_repacks"}
+{"section":"settings.key","value":"media_settings.updated_at"}
+{"section":"settings.key","value":"media_settings.version"}
+{"section":"settings.key","value":"metadata_writer_settings.enabled"}
+{"section":"settings.key","value":"metadata_writer_settings.id"}
+{"section":"settings.key","value":"metadata_writer_settings.updated_at"}
+{"section":"settings.key","value":"recycle_bin_settings.id"}
+{"section":"settings.key","value":"recycle_bin_settings.path"}
+{"section":"settings.key","value":"recycle_bin_settings.retention_days"}
+{"section":"settings.key","value":"recycle_bin_settings.updated_at"}
+{"section":"metrics.process","value":{"name":"bonnyread_acquisition_irc_announces_total","type":"COUNTER","help":"IRC announces handed off on this node by outcome: new, seen or failed (ACQ-140).","labels":["network","outcome"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_acquisition_irc_network_up","type":"GAUGE","help":"1 while this node holds the IRC network's lease and is connected (ACQ-139).","labels":["network"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_acquisition_request_seconds","type":"HISTOGRAM","help":"Outbound indexer request time by indexer and facet, excluding the rate-limit wait (ACQ-117).","labels":["facet","indexer"],"buckets":[0.05,0.1,0.25,0.5,1,2.5,5,10,30]}}
+{"section":"metrics.process","value":{"name":"bonnyread_acquisition_requests_total","type":"COUNTER","help":"Outbound indexer requests by indexer, facet, failure class (none on success) and outcome (ACQ-117).","labels":["class","facet","indexer","outcome"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_backlog_grabs_per_search","type":"HISTOGRAM","help":"Grabs that one scheduled search produced (DLD-123).","buckets":[0,1,2,3,5,10]}}
+{"section":"metrics.process","value":{"name":"bonnyread_backlog_searches_total","type":"COUNTER","help":"Searches the backlog scheduler started, by lane (DLD-123).","labels":["lane"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_backlog_upgrades_per_cycle","type":"HISTOGRAM","help":"Upgrade grabs started by one backlog cycle (DLD-123).","buckets":[0,1,2,5,10,25,50,100]}}
+{"section":"metrics.process","value":{"name":"bonnyread_download_client_poll_errors_total","type":"COUNTER","help":"Failed download client polls by client (DLD-123).","labels":["client"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_download_client_poll_seconds","type":"HISTOGRAM","help":"Download client poll latency by client (DLD-123).","labels":["client"],"buckets":[0.01,0.05,0.1,0.25,0.5,1,2.5,5,10]}}
+{"section":"metrics.process","value":{"name":"bonnyread_download_extraction_bytes_total","type":"COUNTER","help":"Bytes written by archive extraction (DLD-123)."}}
+{"section":"metrics.process","value":{"name":"bonnyread_download_extraction_seconds","type":"HISTOGRAM","help":"Archive extraction time by outcome (DLD-123).","labels":["outcome"],"buckets":[1,5,15,60,300,900,3600]}}
+{"section":"metrics.process","value":{"name":"bonnyread_download_orphan_bytes_quarantined_total","type":"COUNTER","help":"Bytes of orphaned download data moved to quarantine (DLD-123)."}}
+{"section":"metrics.process","value":{"name":"bonnyread_download_phase_seconds","type":"HISTOGRAM","help":"Time a download spent in a phase when it left it (DLD-123).","labels":["phase"],"buckets":[1,10,60,300,900,3600,14400,43200,86400,604800]}}
+{"section":"metrics.process","value":{"name":"bonnyread_download_policy_firings_total","type":"COUNTER","help":"Download policy firings by condition and action (DLD-123).","labels":["action","condition"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_download_processing_hold_seconds","type":"HISTOGRAM","help":"Processing-hold duration by outcome (DLD-123).","labels":["outcome"],"buckets":[1,10,60,300,900,3600,14400,86400]}}
+{"section":"metrics.process","value":{"name":"bonnyread_download_seed_ratio","type":"HISTOGRAM","help":"Share ratio of torrents when their seeding obligation was met (DLD-123).","buckets":[0.25,0.5,1,1.5,2,3,5,10]}}
+{"section":"metrics.process","value":{"name":"bonnyread_evaluation_cf_seconds","type":"HISTOGRAM","help":"Custom format scoring time per evaluation (EVL-105).","buckets":[0.00005,0.0001,0.00025,0.0005,0.001,0.0025,0.005,0.01,0.025,0.1]}}
+{"section":"metrics.process","value":{"name":"bonnyread_evaluation_deadline_exceeded_total","type":"COUNTER","help":"Enrichment calls that reached their deadline (EVL-044)."}}
+{"section":"metrics.process","value":{"name":"bonnyread_evaluation_enrich_seconds","type":"HISTOGRAM","help":"Lazy enrichment time, reported apart from evaluation (EVL-044).","buckets":[0.01,0.05,0.1,0.25,0.5,1,2.5,5,10,30]}}
+{"section":"metrics.process","value":{"name":"bonnyread_evaluation_grab_conflicts_total","type":"COUNTER","help":"Grab transactions that lost to a concurrent grab for the same slot (EVL-105)."}}
+{"section":"metrics.process","value":{"name":"bonnyread_evaluation_match_seconds","type":"HISTOGRAM","help":"Parse and match stage time per evaluation (EVL-105).","buckets":[0.00005,0.0001,0.00025,0.0005,0.001,0.0025,0.005,0.01,0.025,0.1]}}
+{"section":"metrics.process","value":{"name":"bonnyread_evaluation_parse_seconds","type":"HISTOGRAM","help":"Release title parse time per evaluation (EVL-105).","buckets":[0.00005,0.0001,0.00025,0.0005,0.001,0.0025,0.005,0.01,0.025,0.1]}}
+{"section":"metrics.process","value":{"name":"bonnyread_evaluation_rejections_total","type":"COUNTER","help":"Unmatched candidate evaluations by reason code (EVL-099).","labels":["code"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_evaluation_selection_fallback_total","type":"COUNTER","help":"Selection components that exhausted the exact search budget (EVL-086)."}}
+{"section":"metrics.process","value":{"name":"bonnyread_evaluation_total_seconds","type":"HISTOGRAM","help":"Whole evaluation time, excluding enrichment and the grab transaction (EVL-105).","buckets":[0.00005,0.0001,0.00025,0.0005,0.001,0.0025,0.005,0.01,0.025,0.1]}}
+{"section":"metrics.process","value":{"name":"bonnyread_event_log_lag_seconds","type":"GAUGE","help":"Age of the oldest committed change-log row that is not yet deliverable (PLT-069)."}}
+{"section":"metrics.process","value":{"name":"bonnyread_housekeeping_rows_deleted_total","type":"COUNTER","help":"Rows deleted by housekeeping tasks.","labels":["name"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_housekeeping_tasks_total","type":"COUNTER","help":"Housekeeping child jobs by task name and outcome.","labels":["name","outcome"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_http_request_duration_seconds","type":"HISTOGRAM","help":"HTTP API request latency by OpenAPI route template and method.","labels":["method","route"],"buckets":[0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10]}}
+{"section":"metrics.process","value":{"name":"bonnyread_http_requests_total","type":"COUNTER","help":"HTTP API requests by OpenAPI route template, method and status class.","labels":["method","route","status_class"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_import_copy_fallback_total","type":"COUNTER","help":"Imports that copied because a hardlink or rename was impossible (IMP-091)."}}
+{"section":"metrics.process","value":{"name":"bonnyread_import_outcomes_total","type":"COUNTER","help":"Imports that ended, by media kind and status: imported, not_an_upgrade or failed (IMP-095).","labels":["kind","status"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_import_rejections_total","type":"COUNTER","help":"Import refusals the reason policy acted on, by rejection code and next step (IMP-095).","labels":["code","next"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_import_retired_files_total","type":"COUNTER","help":"Library files an upgrade replaced, by where Clean put them: recycle_bin or deleted (IMP-044).","labels":["destination"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_import_transfers_total","type":"COUNTER","help":"Files placed in the library by transfer method (IMP-091).","labels":["method"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_job_abandoned_total","type":"COUNTER","help":"Jobs on this node that returned more than 30 s after their timeout (PLT-094 platform.job_abandoned)."}}
+{"section":"metrics.process","value":{"name":"bonnyread_job_duration_seconds","type":"HISTOGRAM","help":"Job execution time on this node by kind.","labels":["kind"],"buckets":[0.005,0.025,0.1,0.25,1,2.5,10,30,60,300,900]}}
+{"section":"metrics.process","value":{"name":"bonnyread_jobs_executed_total","type":"COUNTER","help":"Job executions on this node by kind, queue and outcome (completed, failed, cancelled, snoozed).","labels":["kind","outcome","queue"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_lease_held","type":"GAUGE","help":"1 while this node holds the named lease.","labels":["name"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_listen_reconnects_total","type":"COUNTER","help":"Times this node's PostgreSQL LISTEN connection was lost and reopened."}}
+{"section":"metrics.process","value":{"name":"bonnyread_metadata_change_feed_polls_total","type":"COUNTER","help":"Change-feed polls by source and outcome (MET-070, MET-071).","labels":["outcome","source"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_metadata_cooldowns_total","type":"COUNTER","help":"Cooldowns recorded for a metadata source after a 429, a 503 or a Retry-After (MET-083).","labels":["source"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_metadata_refreshes_total","type":"COUNTER","help":"Metadata refresh runs by root source and outcome (MET-075).","labels":["outcome","source"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_plugin_call_duration_seconds","type":"HISTOGRAM","help":"Plug-in export call time by plug-in and export.","labels":["export","plugin"],"buckets":[0.0005,0.001,0.005,0.01,0.05,0.1,0.5,1,5,30]}}
+{"section":"metrics.process","value":{"name":"bonnyread_plugin_calls_total","type":"COUNTER","help":"Plug-in export calls by plug-in, export and outcome (ok, guest_error, trap, timeout, error).","labels":["export","outcome","plugin"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_plugin_traps_total","type":"COUNTER","help":"Plug-in calls that trapped and discarded the instance, by plug-in.","labels":["plugin"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_profiles_pull_duration_seconds","type":"HISTOGRAM","help":"Duration of profile database pulls.","buckets":[0.25,0.5,1,2.5,5,10,30,60,120,300,600]}}
+{"section":"metrics.process","value":{"name":"bonnyread_profiles_pull_total","type":"COUNTER","help":"Profile database pulls by database and status (applied, no_change, blocked, failed).","labels":["db","status"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_ratelimit_denials_total","type":"COUNTER","help":"Rate-limited acquisitions refused, by rate key and reason (budget, cooldown, deadline).","labels":["key","reason"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_ratelimit_wait_seconds_total","type":"COUNTER","help":"Time spent waiting for rate-limit slots, by rate key.","labels":["key"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_ratelimit_waits_total","type":"COUNTER","help":"Rate-limited acquisitions that had to wait for a slot, by rate key.","labels":["key"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_regex_cache_entries","type":"GAUGE","help":"Patterns held in the shared dotnetregex compile cache."}}
+{"section":"metrics.process","value":{"name":"bonnyread_regex_cache_evictions_total","type":"COUNTER","help":"LRU evictions from the dotnetregex compile caches."}}
+{"section":"metrics.process","value":{"name":"bonnyread_regex_slow_patterns_total","type":"COUNTER","help":"Compiled patterns that timed out for the first time (EVL-048)."}}
+{"section":"metrics.process","value":{"name":"bonnyread_regex_timeouts_total","type":"COUNTER","help":"Regex match timeouts by source (PLT-134).","labels":["source"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_sse_connections","type":"GAUGE","help":"Open server-sent event streams on this node."}}
+{"section":"metrics.process","value":{"name":"bonnyread_worker_pool_busy","type":"GAUGE","help":"Workers running a job on this node by queue.","labels":["queue"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_worker_pool_size","type":"GAUGE","help":"Worker slots on this node by queue.","labels":["queue"]}}
+{"section":"metrics.process","value":{"name":"bonnyread_worker_pool_utilisation","type":"GAUGE","help":"Busy workers divided by worker slots on this node by queue (0 to 1).","labels":["queue"]}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_acquisition_budget_remaining","type":"GAUGE","help":"Requests each indexer's budget still admits by class (ACQ-070).","labels":["class","indexer"]}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_acquisition_definition_set_info","type":"GAUGE","help":"Active definition set of each feed.","labels":["commit","feed"]}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_acquisition_rss_lag_seconds","type":"GAUGE","help":"Time since each RSS indexer's last successful poll (ACQ-161).","labels":["indexer"]}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_downloads","type":"GAUGE","help":"Downloads by phase.","labels":["phase"]}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_health_issues","type":"GAUGE","help":"Unresolved health issues by check and severity.","labels":["check","severity"]}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_jobs","type":"GAUGE","help":"River jobs by queue and state.","labels":["queue","state"]}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_jobs_oldest_available_seconds","type":"GAUGE","help":"Age of the oldest available job by queue.","labels":["queue"]}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_media_files","type":"GAUGE","help":"Media files registered in the library."}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_movies","type":"GAUGE","help":"Movies in the library."}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_nodes_live","type":"GAUGE","help":"Nodes with a heartbeat in the last 30 s (PLT-097)."}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_profiles_conflicts_pending","type":"GAUGE","help":"Profile patches with a pending conflict by database.","labels":["db"]}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_profiles_detached_entities","type":"GAUGE","help":"Profile entities kept after upstream removed them, by database.","labels":["db"]}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_profiles_regex_compile_errors","type":"GAUGE","help":"Regex entities whose pattern does not compile."}}
+{"section":"metrics.cluster","value":{"name":"bonnyread_profiles_update_available","type":"GAUGE","help":"1 when a profile database has an upstream commit it has not applied.","labels":["db"]}}
