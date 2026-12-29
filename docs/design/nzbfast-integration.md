@@ -2,7 +2,7 @@
 
 Scope: how bonnyread drives **NZBFast** as its one and only Usenet download client. It covers what bonnyread sends, what it reads, when a Usenet download counts as finished, how NZBFast's failure data maps to bonnyread's download phases, which NZBFast settings bonnyread depends on, and how the pairing is deployed, secured, versioned and licensed. It does not replace [downloads.md](downloads.md); it specialises that design's download-client abstraction (§3.3) for Usenet. Use [the downloads specification](../spec/05-downloads.md) for normative behavior.
 
-Status: **integration proposal; the client has shipped for v1.11.0** (`internal/nzbfast`). D21 approves NZBFast as the sole Usenet client. The first deployment targets v1.11.0. This document was drafted against v1.7.1. The [audit](../audit/findings.md) and DLD-014/DLD-036 supersede its assumptions about replaying an uncertain add, duplicate handling and import eligibility. Section 16 retains the wider integration options.
+Status: **integration proposal; the client has shipped for v1.11.0** (`internal/domain/downloads/nzbfast`). D21 approves NZBFast as the sole Usenet client. The first deployment targets v1.11.0. This document was drafted against v1.7.1. The [audit](../audit/findings.md) and DLD-014/DLD-036 supersede its assumptions about replaying an uncertain add, duplicate handling and import eligibility. Section 16 retains the wider integration options.
 
 Binding decisions used here: D5 (AGPL-3.0), D7 (no compatibility façades), D14/D20 (HA model: schedule rows claimed with `SKIP LOCKED`, leases only for long-lived connections), D16 (secrets in the database), D19 (redesign from outcomes), D21 (NZBFast only).
 

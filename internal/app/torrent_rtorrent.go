@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 
-	"github.com/gpdl49/bonnyread/internal/downloads/metainfo"
-	"github.com/gpdl49/bonnyread/internal/downloads/pathmap"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
-	"github.com/gpdl49/bonnyread/internal/downloads/rtorrent"
-	"github.com/gpdl49/bonnyread/internal/downloads/tracker"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/metainfo"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/pathmap"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/rtorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/tracker"
 )
 
 // rtorrentMode selects an rTorrent 0.9.8 HTTP XML-RPC gateway. The URL is the

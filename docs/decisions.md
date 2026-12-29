@@ -691,7 +691,7 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 
 **Status:** **Decided** (2026-12-26) by the user, closing OPN-211.
 
-- The Deluge and rTorrent adapters keep their **native transports**: `internal/downloads/deluge` speaks the Deluge 2 Web UI JSON-RPC, and `internal/downloads/rtorrent` speaks rTorrent 0.9.8 HTTP XML-RPC. Bonnyread does not adopt `autobrr/go-deluge` or `autobrr/go-rtorrent`, as OPN-210 decided for Transmission.
+- The Deluge and rTorrent adapters keep their **native transports**: `internal/domain/downloads/deluge` speaks the Deluge 2 Web UI JSON-RPC, and `internal/domain/downloads/rtorrent` speaks rTorrent 0.9.8 HTTP XML-RPC. Bonnyread does not adopt `autobrr/go-deluge` or `autobrr/go-rtorrent`, as OPN-210 decided for Transmission.
 - Reasons: no new dependency (and no GPL-2.0-or-later `go-deluge` in the module graph); the native code already runs the whole movie torrent lifecycle under fixture-daemon tests; and wiring it found and fixed the Deluge session-cookie login bug and the rTorrent multi-file and magnet matching bugs.
 - Both transports use the shared outbound HTTP policy, keep daemon text out of errors and never replay a write whose outcome is unknown. They are qualified against fixture daemons only; no real-daemon qualification has run.
 - Amended: `05-downloads.md` DLD-027; `15-open-items.md` OPN-211.

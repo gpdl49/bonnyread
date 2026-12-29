@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
-// The NZBFast v1.11.0 native API subset Bonnyread uses (internal/nzbfast).
+// The NZBFast v1.11.0 native API subset Bonnyread uses (internal/domain/downloads/nzbfast).
 // The real downloader is an external binary, so the browser suite drives this
 // in-process fake. Downloads stay queued until the test calls complete(), so
 // each test controls when the import may start.

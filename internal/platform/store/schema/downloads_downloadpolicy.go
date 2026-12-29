@@ -12,7 +12,7 @@ import (
 
 // DownloadPolicy is one time-based download policy: a condition, a scope, a
 // threshold and an action (05-downloads.md §8, DLD-054–DLD-060). The JSON
-// columns hold internal/downloads/policy's Scope, Params and ActionParams;
+// columns hold internal/domain/downloads/policy's Scope, Params and ActionParams;
 // the app validates them before writing.
 type DownloadPolicy struct{ ent.Schema }
 

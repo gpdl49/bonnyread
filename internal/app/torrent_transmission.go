@@ -7,10 +7,10 @@ import (
 	"path"
 	"slices"
 
-	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
-	"github.com/gpdl49/bonnyread/internal/downloads/tracker"
-	"github.com/gpdl49/bonnyread/internal/downloads/transmission"
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/tracker"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/transmission"
 )
 
 // transmissionMode is the stored torrent client mode that selects the

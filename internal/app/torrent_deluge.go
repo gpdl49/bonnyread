@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/downloads/deluge"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/deluge"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 )
 
 // delugeMode selects the Deluge 2 Web JSON-RPC transport. The URL is the Web

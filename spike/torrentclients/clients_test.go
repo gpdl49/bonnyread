@@ -14,10 +14,10 @@ import (
 	qb "github.com/autobrr/go-qbittorrent"
 	rt "github.com/autobrr/go-rtorrent"
 	"github.com/autobrr/go-rtorrent/xmlrpc"
-	"github.com/gpdl49/bonnyread/internal/downloads/deluge"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
-	"github.com/gpdl49/bonnyread/internal/downloads/rtorrent"
-	"github.com/gpdl49/bonnyread/internal/downloads/transmission"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/deluge"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/rtorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/transmission"
 	tr "github.com/hekmon/transmissionrpc/v3"
 )
 

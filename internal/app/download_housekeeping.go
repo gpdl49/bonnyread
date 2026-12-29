@@ -11,10 +11,10 @@ import (
 
 	"github.com/riverqueue/river"
 
-	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
-	dlhousekeeping "github.com/gpdl49/bonnyread/internal/downloads/housekeeping"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
-	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
+	dlhousekeeping "github.com/gpdl49/bonnyread/internal/domain/downloads/housekeeping"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/store"

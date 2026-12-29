@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )

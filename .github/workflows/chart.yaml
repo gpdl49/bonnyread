@@ -5,7 +5,7 @@ on:
     paths:
       - .github/workflows/chart.yaml
       - charts/**
-      - internal/nzbfast/qualification.json
+      - internal/domain/downloads/nzbfast/qualification.json
       - scripts/check-chart
       - scripts/qualify-nzbfast.py
       - docs/operations.md
@@ -13,7 +13,7 @@ on:
     paths:
       - .github/workflows/chart.yaml
       - charts/**
-      - internal/nzbfast/qualification.json
+      - internal/domain/downloads/nzbfast/qualification.json
       - renovate.json
       - scripts/check-chart
       - scripts/qualify-nzbfast.py

@@ -10,14 +10,14 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seedingrule"
 )
 
 // Seeding rules (05-downloads §14, DLD-097–DLD-101): stored rows, their
-// settings API and their conversion to internal/downloads/seeding.Rule.
+// settings API and their conversion to internal/domain/downloads/seeding.Rule.
 
 var seedingRuleID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 

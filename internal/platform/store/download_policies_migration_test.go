@@ -5,12 +5,12 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/downloads/policy"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpolicy"
 )
 
 // The download policy migration seeds exactly the DLD-059 defaults that
-// internal/downloads/policy declares, and one denylist file-content policy
+// internal/domain/downloads/policy declares, and one denylist file-content policy
 // per kind, on both dialects.
 func TestDownloadPolicyMigrationSeedsDefaults(t *testing.T) {
 	eachTVAcquisitionEngine(t, func(t *testing.T, cfg DatabaseConfig) {

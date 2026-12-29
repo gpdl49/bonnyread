@@ -21,8 +21,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/downloads/metainfo"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/metainfo"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 

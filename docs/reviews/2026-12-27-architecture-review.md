@@ -106,7 +106,7 @@ You were unsure about the release pace. The main releases since v1.7.1 came 11 t
 
 You were unsure whether attaching within one title is enough. It affects releases that span titles, such as film collections. In P1 these need a manual import (*Inferred*).
 
-- **Evidence:** *Code*: `internal/nzbfast/client.go`, `internal/nzbfast/settings.go`, `charts/bonnyread/values.yaml`, `scripts/qualify-nzbfast.py`. NZBFast's GitHub releases, read 2026-12-28. [`audit/homestacks.md`](../audit/homestacks.md). [OPN-218](../spec/15-open-items.md).
+- **Evidence:** *Code*: `internal/domain/downloads/nzbfast/client.go`, `internal/domain/downloads/nzbfast/settings.go`, `charts/bonnyread/values.yaml`, `scripts/qualify-nzbfast.py`. NZBFast's GitHub releases, read 2026-12-28. [`audit/homestacks.md`](../audit/homestacks.md). [OPN-218](../spec/15-open-items.md).
 
 ### A5. The package structure does not match the architecture
 

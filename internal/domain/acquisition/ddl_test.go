@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/downloads/payload"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/payload"
 )
 
 type syntheticHosts struct{ calls int }
