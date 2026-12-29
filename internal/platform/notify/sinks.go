@@ -24,7 +24,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationdelivery"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
 )
 
 const httpTimeout = 10 * time.Second
@@ -47,7 +46,7 @@ func notificationPolicy(proxy *httpx.Proxy) httpx.Policy {
 	}
 }
 
-func outboundClient() *httpx.Client {
+func NewOutboundClient() *httpx.Client {
 	client, err := httpx.New(notificationPolicy(nil))
 	if err != nil {
 		panic(err) // Constant policy with no configurable proxy.
@@ -58,54 +57,50 @@ func outboundClient() *httpx.Client {
 func (s *Service) Close() { s.client.CloseIdleConnections() }
 
 func (s *Service) send(ctx context.Context, target *ent.NotificationTarget, id string, event contract.Envelope, test bool) (outcome, error) {
-	switch target.Impl {
-	case notificationtarget.ImplAlertmanager:
-		return s.sendAlerts(ctx, target, test)
-	case notificationtarget.ImplEmail:
-		return s.sendEmail(ctx, target, id, event, test)
-	case notificationtarget.ImplDiscord, notificationtarget.ImplSlack, notificationtarget.ImplTelegram,
-		notificationtarget.ImplNtfy, notificationtarget.ImplGotify, notificationtarget.ImplPushover,
-		notificationtarget.ImplApprise, notificationtarget.ImplKavita:
-		return s.sendMessage(ctx, target, event)
-	case notificationtarget.ImplPlex, notificationtarget.ImplJellyfin, notificationtarget.ImplEmby, notificationtarget.ImplKodi:
-		// Deliveries go through deliverRefresh; this is the test send.
-		return s.sendRefresh(ctx, target, nil, test)
-	case notificationtarget.ImplScript:
-		if !s.AllowScripts {
-			return outcome{status: notificationdelivery.StatusSkipped, failure: "scripts_disabled"}, nil
-		}
-		payload, err := json.Marshal(event)
-		if err != nil {
-			return outcome{}, err
-		}
-		return s.runScript(ctx, target, event, payload)
-	default:
-		payload, err := json.Marshal(event)
-		if err != nil {
-			return outcome{}, err
-		}
-		headers := http.Header{}
-		headers.Set("X-Bonnyread-Event", event.Type)
-		headers.Set("X-Bonnyread-Delivery", id)
-		if test {
-			headers.Set("X-Bonnyread-Test", "true")
-		}
-		if target.SigningSecret != "" {
-			timestamp := strconv.FormatInt(s.now().Unix(), 10)
-			mac := hmac.New(sha256.New, []byte(target.SigningSecret))
-			io.WriteString(mac, timestamp+".")
-			mac.Write(payload)
-			headers.Set("X-Bonnyread-Signature", "t="+timestamp+",v1="+hex.EncodeToString(mac.Sum(nil)))
-		}
-		if len(target.Urls) != 1 {
-			return outcome{status: notificationdelivery.StatusFailed, failure: "target_url_invalid"}, nil
-		}
-		result, err := s.post(ctx, target.ProxyID, target.Urls[0], payload, headers)
-		if result.httpStatus == http.StatusGone {
-			result.status, result.failure, result.gone = notificationdelivery.StatusFailed, "receiver_gone", true
-		}
-		return result, err
+	send := s.transports[target.Impl]
+	if send == nil {
+		send = (*Service).sendWebhook
 	}
+	return send(s, ctx, target, id, event, test)
+}
+
+func (s *Service) sendScript(ctx context.Context, target *ent.NotificationTarget, _ string, event contract.Envelope, _ bool) (outcome, error) {
+	if !s.AllowScripts {
+		return outcome{status: notificationdelivery.StatusSkipped, failure: "scripts_disabled"}, nil
+	}
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return outcome{}, err
+	}
+	return s.runScript(ctx, target, event, payload)
+}
+
+func (s *Service) sendWebhook(ctx context.Context, target *ent.NotificationTarget, id string, event contract.Envelope, test bool) (outcome, error) {
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return outcome{}, err
+	}
+	headers := http.Header{}
+	headers.Set("X-Bonnyread-Event", event.Type)
+	headers.Set("X-Bonnyread-Delivery", id)
+	if test {
+		headers.Set("X-Bonnyread-Test", "true")
+	}
+	if target.SigningSecret != "" {
+		timestamp := strconv.FormatInt(s.now().Unix(), 10)
+		mac := hmac.New(sha256.New, []byte(target.SigningSecret))
+		io.WriteString(mac, timestamp+".")
+		mac.Write(payload)
+		headers.Set("X-Bonnyread-Signature", "t="+timestamp+",v1="+hex.EncodeToString(mac.Sum(nil)))
+	}
+	if len(target.Urls) != 1 {
+		return outcome{status: notificationdelivery.StatusFailed, failure: "target_url_invalid"}, nil
+	}
+	result, err := s.post(ctx, target.ProxyID, target.Urls[0], payload, headers)
+	if result.httpStatus == http.StatusGone {
+		result.status, result.failure, result.gone = notificationdelivery.StatusFailed, "receiver_gone", true
+	}
+	return result, err
 }
 
 func (s *Service) post(ctx context.Context, proxyID *string, endpoint string, payload []byte, headers http.Header) (outcome, error) {
@@ -263,7 +258,7 @@ func (s *Service) TestSend(ctx context.Context, targetID, actor string, record f
 		return nil, err
 	}
 	now := s.now().UTC()
-	event := contract.NewEnvelope(contract.Test, s.Instance, s.testSource(target, actor), now)
+	event := contract.NewEnvelope(eventCatalog.test.ID, s.Instance, s.testSource(target, actor), now)
 	id, err := newDeliveryID()
 	if err != nil {
 		return nil, err

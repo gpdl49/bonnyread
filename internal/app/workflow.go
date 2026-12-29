@@ -16,6 +16,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
@@ -410,7 +411,7 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
 				return err
 			}
-			if err := notifyObservation(ctx, tx, row, work.job.Args.Requester, observation.Phase, observation.Detail); err != nil {
+			if err := downloads.PublishObservation(ctx, tx, row, work.job.Args.Requester, observation.Phase, observation.Detail, Slot); err != nil {
 				return err
 			}
 			if row.Phase == download.PhaseImporting && observation.Phase == string(download.PhaseImportBlocked) {
@@ -641,7 +642,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
 			return err
 		}
-		if err := notifyImport(ctx, tx, row, work.job.Args.Requester, root.ID); err != nil {
+		if err := downloads.PublishImport(ctx, tx, row, work.job.Args.Requester, root.ID, Slot, transferMethod); err != nil {
 			return err
 		}
 		if len(retired) > 0 {

@@ -1,98 +1,18 @@
-package app
+package downloads
 
 import (
 	"context"
 	"encoding/json"
-	"net/url"
 	"path/filepath"
 	"strconv"
 
-	"github.com/riverqueue/river/rivertype"
-
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/platform/metrics"
-	"github.com/gpdl49/bonnyread/internal/platform/notify"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 )
 
-func (app *App) setupNotifications(config Config) {
-	publicURL := config.PublicOrigin
-	if publicURL == "" {
-		publicURL = "http://127.0.0.1:7979"
-	}
-	if config.MountPath != "" {
-		if origin, err := url.Parse(publicURL); err == nil {
-			publicURL = origin.JoinPath(config.MountPath).String()
-		}
-	}
-	node := config.NodeID
-	if node == "" {
-		node = app.server.InstanceID
-	}
-	app.notifications = notify.New(app.store, notify.Options{
-		Instance: contract.Instance{Name: "Bonnyread", URL: publicURL},
-		NodeID:   node, AllowScripts: !config.DisableScripts,
-		Scrub: metrics.Secrets.String, CanReceive: app.notificationAudience,
-		OnDiscard: map[string]func(context.Context, *store.Tx, *rivertype.JobRow) error{requestFulfilArgs{}.Kind(): app.notifyDiscardedFulfilment},
-	})
-}
-
-func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, owner string, kind contract.EventType, source contract.Source) (bool, error) {
-	u, err := catalog.User.Get(ctx, owner)
-	if ent.IsNotFound(err) || (err == nil && u.Disabled) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	rows, err := loadAssignments(ctx, catalog, owner)
-	if err != nil {
-		return false, err
-	}
-	assignments, grants := scopedAssignments(u, rows)
-	principal := httpapi.Principal{UserID: owner, Assignments: assignments, Grants: grants}
-	if kind.Admin {
-		return principal.Can(kind.Permission) && principal.Can("notification:manage"), nil
-	}
-	if source.Subject.Kind == httpapi.KindTV {
-		return tvNotificationAudience(ctx, catalog, principal, kind, source)
-	}
-	if source.Subject.Kind == profileDatabaseSubject {
-		// Profile permissions are not scoped to libraries or owners.
-		return principal.Can(kind.Permission), nil
-	}
-	if source.Subject.Kind == "request" {
-		return app.requestAudience(ctx, catalog, principal, kind.ID, source.Subject.ID)
-	}
-	if source.Subject.Kind == "issue" {
-		return issueAudience(ctx, catalog, principal, source.Subject.ID)
-	}
-	if source.Subject.Kind != "movie" {
-		return false, nil
-	}
-	id, err := strconv.ParseInt(source.Subject.ID, 10, 64)
-	if err != nil {
-		return false, err
-	}
-	movie, err := store.MovieByID(ctx, catalog, id)
-	if ent.IsNotFound(err) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	target, err := movieTarget(ctx, catalog, movie)
-	if err != nil {
-		return false, err
-	}
-	target.OwnerID = source.OwnerID
-	return httpapi.Authorize(principal, kind.Permission, &target) == nil, nil
-}
-
-func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, owner, reason string, file *ent.CatalogFile) error {
+func PublishDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, owner, reason, slot string, file *ent.CatalogFile, transfer string) error {
 	movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return err
@@ -100,7 +20,7 @@ func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Dow
 	item := strconv.FormatInt(movieID, 10)
 	data := map[string]any{
 		"downloadId": row.ID, "releaseTitle": row.ReleaseTitle,
-		"targets": []map[string]string{{"itemId": item, "slot": Slot}},
+		"targets": []map[string]string{{"itemId": item, "slot": slot}},
 	}
 	severity := ""
 	if reason != "" {
@@ -114,7 +34,7 @@ func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Dow
 	}
 	if file != nil {
 		data["file"] = map[string]any{"id": strconv.FormatInt(file.ID, 10), "rootId": file.RootFolderID, "path": filepath.ToSlash(file.Path), "sizeBytes": file.SizeBytes}
-		data["source"], data["sourcePath"], data["transferMethod"] = "download", filepath.ToSlash(row.SourcePath), transferMethod(file)
+		data["source"], data["sourcePath"], data["transferMethod"] = "download", filepath.ToSlash(row.SourcePath), transfer
 		if file.TransferSourceKey != nil {
 			data["inode"] = *file.TransferSourceKey
 		}
@@ -128,37 +48,37 @@ func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Dow
 		actor = contract.Actor{Type: "user", ID: owner}
 	}
 	return tx.Publish(ctx, "notifications", kind, contract.Source{
-		Actor: actor, Subject: contract.Subject{Kind: "movie", ID: item, Slot: Slot},
+		Actor: actor, Subject: contract.Subject{Kind: "movie", ID: item, Slot: slot},
 		OwnerID: owner, Severity: severity, Data: payload,
 	})
 }
 
-func notifyObservation(ctx context.Context, tx *store.Tx, row *ent.Download, owner, phase, detail string) error {
+func PublishObservation(ctx context.Context, tx *store.Tx, row *ent.Download, owner, phase, detail, slot string) error {
 	if string(row.Phase) == phase {
 		// A blackhole download past max_age keeps its phase; the first
 		// observation of the condition notifies once (DLD-057 notify).
 		if detail == "max_age" && row.Detail != detail {
-			return notifyDownload(ctx, tx, contract.ManualInteraction, row, owner, detail, nil)
+			return PublishDownload(ctx, tx, contract.ManualInteraction, row, owner, detail, slot, nil, "")
 		}
 		return nil
 	}
 	switch phase {
 	case "failed":
-		return notifyDownload(ctx, tx, contract.DownloadFailed, row, owner, detail, nil)
+		return PublishDownload(ctx, tx, contract.DownloadFailed, row, owner, detail, slot, nil, "")
 	case "import_blocked":
-		return notifyDownload(ctx, tx, contract.ManualInteraction, row, owner, detail, nil)
+		return PublishDownload(ctx, tx, contract.ManualInteraction, row, owner, detail, slot, nil, "")
 	default:
 		return nil
 	}
 }
 
-func notifyImport(ctx context.Context, tx *store.Tx, row *ent.Download, owner, rootID string) error {
+func PublishImport(ctx context.Context, tx *store.Tx, row *ent.Download, owner, rootID, slot string, transferMethod func(*ent.CatalogFile) string) error {
 	file, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(row.LibraryPath)).Only(ctx)
 	if err != nil {
 		return err
 	}
-	if err := notifyDownload(ctx, tx, contract.FileImported, row, owner, "", file); err != nil {
+	if err := PublishDownload(ctx, tx, contract.FileImported, row, owner, "", slot, file, transferMethod(file)); err != nil {
 		return err
 	}
-	return notifyDownload(ctx, tx, contract.DownloadImported, row, owner, "", nil)
+	return PublishDownload(ctx, tx, contract.DownloadImported, row, owner, "", slot, nil, "")
 }

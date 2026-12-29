@@ -60,7 +60,7 @@ func scheduledJobKinds() []schedule.Kind {
 	return []schedule.Kind{
 		{Name: indexerRSSArgs{}.Kind(), MinInterval: 10 * time.Minute},
 		{Name: housekeeping.ParentKind, Priority: schedule.PriorityBackground},
-		{Name: notify.AlertsKind, Queue: notify.Queue, UniqueOpts: notify.AlertsUnique()},
+		notify.AlertsScheduleKind(),
 		health.ScheduleKind(),
 		{Name: indexerDispatchArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
 		{Name: indexerAutomaticArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
