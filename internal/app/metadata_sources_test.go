@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/credentials"
+	"github.com/gpdl49/bonnyread/internal/platform/credentials"
 	"github.com/gpdl49/bonnyread/internal/store"
 	entcredential "github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 )
 
 // RFC 6238 Appendix B, SHA-1 rows: the seed is the ASCII string

@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/credentials"
-	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
+	"github.com/gpdl49/bonnyread/internal/platform/credentials"
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
 )
 

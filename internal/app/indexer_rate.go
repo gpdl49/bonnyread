@@ -11,7 +11,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
-	"github.com/gpdl49/bonnyread/internal/ratelimit"
+	"github.com/gpdl49/bonnyread/internal/platform/ratelimit"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 )

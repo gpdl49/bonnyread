@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/lease"
+	"github.com/gpdl49/bonnyread/internal/platform/lease"
 )
 
 // LeasePool is the lease name prefix of IRC networks; leases are balanced

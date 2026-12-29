@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/backup"
-	"github.com/gpdl49/bonnyread/internal/health"
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 )
 
 // backupAgeCheck keeps the existing health check schedule and issue contract.

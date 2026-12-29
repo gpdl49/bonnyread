@@ -20,8 +20,6 @@ internal/acquisition/native/ptp internal/domain/acquisition/native/ptp
 internal/acquisition/rssfeed internal/domain/acquisition/rssfeed
 internal/backlog internal/domain/acquisition/backlog
 internal/backup internal/platform/backup
-internal/claim internal/platform/claim
-internal/credentials internal/platform/credentials
 internal/downloads/blackhole internal/domain/downloads/blackhole
 internal/downloads/client internal/domain/downloads/client
 internal/downloads/deluge internal/domain/downloads/deluge
@@ -50,8 +48,6 @@ internal/evaluation/quality internal/domain/evaluation/quality
 internal/evaluation/rank internal/domain/evaluation/rank
 internal/evaluation/simulate internal/domain/evaluation/simulate
 internal/fileclass internal/domain/importing/fileclass
-internal/health internal/platform/health
-internal/housekeeping internal/platform/housekeeping
 internal/identity/breached internal/domain/identity/breached
 internal/identity/breached/gen internal/domain/identity/breached/gen
 internal/identity/mediaserver internal/domain/identity/mediaserver
@@ -59,8 +55,6 @@ internal/identity/mediaserver/mediaservertest internal/domain/identity/mediaserv
 internal/identity/oidc internal/domain/identity/oidc
 internal/identity/oidc/oidctest internal/domain/identity/oidc/oidctest
 internal/importpipeline internal/domain/importing/pipeline
-internal/jobkey internal/platform/jobkey
-internal/lease internal/platform/lease
 internal/library internal/domain/library
 internal/libraryadoption internal/domain/library/adoption
 internal/libraryscan internal/domain/library/scan
@@ -76,7 +70,6 @@ internal/metadata/xem internal/domain/metadata/xem
 internal/metadatawriter internal/domain/importing/metadatawriter
 internal/metrics internal/platform/metrics
 internal/naming internal/domain/naming
-internal/node internal/platform/node
 internal/notify internal/platform/notify
 internal/notify/contract internal/platform/notify/contract
 internal/nzbfast internal/domain/downloads/nzbfast
@@ -95,14 +88,12 @@ internal/plugins/trust internal/platform/plugins/trust
 internal/profiles/merge internal/domain/profiles/merge
 internal/profiles/pcdcodec internal/domain/profiles/pcdcodec
 internal/profiles/validate internal/domain/profiles/validate
-internal/ratelimit internal/platform/ratelimit
 internal/recycle internal/domain/importing/recycle
 internal/releaseparser internal/domain/releaseparser
 internal/releaseparser/eval internal/domain/releaseparser/eval
 internal/releaseparser/movie internal/domain/releaseparser/arr/movie
 internal/releaseparser/tv internal/domain/releaseparser/arr/tv
 internal/request internal/domain/request
-internal/schedule internal/platform/schedule
 internal/settingspreview internal/domain/settingspreview
 internal/store internal/platform/store
 internal/store/ent internal/platform/store/ent

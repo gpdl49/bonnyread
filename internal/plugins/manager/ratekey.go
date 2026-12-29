@@ -8,13 +8,13 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/ratelimit"
 	"github.com/gpdl49/bonnyread/internal/plugins"
 	"github.com/gpdl49/bonnyread/internal/plugins/approval"
 	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
-	"github.com/gpdl49/bonnyread/internal/ratelimit"
 )
 
-// RateLimiter is the shared limiter of internal/ratelimit (PLT-126 to
+// RateLimiter is the shared limiter of internal/platform/ratelimit (PLT-126 to
 // PLT-132). Each plug-in configuration gets its own global rate key.
 type RateLimiter interface {
 	Register(ctx context.Context, config ratelimit.KeyConfig) error

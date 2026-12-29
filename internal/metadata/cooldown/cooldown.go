@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
-	"github.com/gpdl49/bonnyread/internal/ratelimit"
+	"github.com/gpdl49/bonnyread/internal/platform/ratelimit"
 )
 
 // DefaultWait is the cooldown after a 429 or 503 without a usable

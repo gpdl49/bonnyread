@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/jobkey"
-	"github.com/gpdl49/bonnyread/internal/lease"
-	"github.com/gpdl49/bonnyread/internal/ratelimit"
+	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
+	"github.com/gpdl49/bonnyread/internal/platform/lease"
+	"github.com/gpdl49/bonnyread/internal/platform/ratelimit"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )

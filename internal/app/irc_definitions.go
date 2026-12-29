@@ -7,7 +7,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/acquisition/irc"
-	"github.com/gpdl49/bonnyread/internal/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 )
 
 // ircFeedKind validates the autobrr announce-definition feed (ACQ-046),
