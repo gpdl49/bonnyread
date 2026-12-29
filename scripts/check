@@ -192,6 +192,8 @@ if [ -n "$unformatted" ]; then
 fi
 
 go vet ./...
+# ./... skips testdata, so name the fixture that serves the real handlers.
+go vet ./desktop/local-pairing/testdata/pairing-server
 case "${1:-}" in
     --static) ;;
     --split-app-race)
