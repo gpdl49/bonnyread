@@ -196,6 +196,11 @@ func (app *App) schedules() *schedule.Scheduler {
 	return newScheduler(app.store, "local")
 }
 
+// setupSchedules binds the ordered app contributions to the platform scheduler.
+func (app *App) setupSchedules(ctx context.Context) error {
+	return app.schedules().EnsureStartup(ctx, app.systemSchedules(), app.registrar.ReconcileBootSchedules, app.registrar.ReconcileSchedules)
+}
+
 func (app *App) reconcileBacklogSchedules(ctx context.Context, tx *store.Tx) error {
 	// The backlog rules replace the 15-minute automatic movie search
 	// (DLD-113); its schedule is removed and each enabled rule has one.
