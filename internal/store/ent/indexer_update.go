@@ -11,13 +11,13 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // IndexerUpdate is the builder for updating Indexer entities.
@@ -223,13 +223,13 @@ func (_u *IndexerUpdate) SetSearchParameters(v map[string][]string) *IndexerUpda
 }
 
 // SetLimits sets the "limits" field.
-func (_u *IndexerUpdate) SetLimits(v acquisition.Limits) *IndexerUpdate {
+func (_u *IndexerUpdate) SetLimits(v model.Limits) *IndexerUpdate {
 	_u.mutation.SetLimits(v)
 	return _u
 }
 
 // SetNillableLimits sets the "limits" field if the given value is not nil.
-func (_u *IndexerUpdate) SetNillableLimits(v *acquisition.Limits) *IndexerUpdate {
+func (_u *IndexerUpdate) SetNillableLimits(v *model.Limits) *IndexerUpdate {
 	if v != nil {
 		_u.SetLimits(*v)
 	}
@@ -1041,13 +1041,13 @@ func (_u *IndexerUpdateOne) SetSearchParameters(v map[string][]string) *IndexerU
 }
 
 // SetLimits sets the "limits" field.
-func (_u *IndexerUpdateOne) SetLimits(v acquisition.Limits) *IndexerUpdateOne {
+func (_u *IndexerUpdateOne) SetLimits(v model.Limits) *IndexerUpdateOne {
 	_u.mutation.SetLimits(v)
 	return _u
 }
 
 // SetNillableLimits sets the "limits" field if the given value is not nil.
-func (_u *IndexerUpdateOne) SetNillableLimits(v *acquisition.Limits) *IndexerUpdateOne {
+func (_u *IndexerUpdateOne) SetNillableLimits(v *model.Limits) *IndexerUpdateOne {
 	if v != nil {
 		_u.SetLimits(*v)
 	}

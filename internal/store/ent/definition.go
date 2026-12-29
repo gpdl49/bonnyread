@@ -9,9 +9,9 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // Definition is the model entity for the Definition schema.
@@ -30,7 +30,7 @@ type Definition struct {
 	// Valid holds the value of the "valid" field.
 	Valid bool `json:"valid,omitempty"`
 	// Meta holds the value of the "meta" field.
-	Meta feed.Meta `json:"meta,omitempty"`
+	Meta model.DefinitionMeta `json:"meta,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the DefinitionQuery when eager-loading is set.
 	Edges        DefinitionEdges `json:"edges"`

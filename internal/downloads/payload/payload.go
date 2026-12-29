@@ -56,8 +56,7 @@ var (
 	ErrDDLInactive = errors.New("DDL payloads are not enabled in this release")
 	// ErrInvalid reports a payload that fails validation. Its message never
 	// includes the payload value.
-	ErrInvalid   = errors.New("invalid download payload")
-	errSerialise = errors.New("payload secrets cannot be serialised")
+	ErrInvalid = errors.New("invalid download payload")
 )
 
 // Payload is the closed union carried by AddRequest.Payload (DLD-019).
@@ -95,7 +94,7 @@ func (LinkGroups) sealed()  {}
 func (p TorrentFile) Validate() error {
 	// Full metainfo validation is acquisition's (ACQ-130); this rejects only
 	// what no torrent client accepts.
-	if p.Metainfo.IsZero() || p.Metainfo.value[0] != 'd' {
+	if !p.Metainfo.HasPrefix("d") {
 		return invalid(KindTorrentFile, "metainfo is not a bencoded dictionary")
 	}
 	return nil
@@ -109,7 +108,7 @@ func (p Magnet) Validate() error {
 }
 
 func (p NZB) Validate() error {
-	if len(bytes.TrimSpace(p.Document.value)) == 0 {
+	if p.Document.IsBlank() {
 		return invalid(KindNZB, "empty document")
 	}
 	return nil
@@ -120,7 +119,7 @@ func (p LinkGroups) Validate() error {
 		return invalid(KindLinkGroups, "no link groups")
 	}
 	for i, group := range p.Groups {
-		if err := group.validate(); err != nil {
+		if err := validateLinkGroup(group); err != nil {
 			return fmt.Errorf("group %d: %w", i, err)
 		}
 	}

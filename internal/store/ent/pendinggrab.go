@@ -10,9 +10,9 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // PendingGrab is the model entity for the PendingGrab schema.
@@ -31,7 +31,7 @@ type PendingGrab struct {
 	// Title holds the value of the "title" field.
 	Title string `json:"title,omitempty"`
 	// Release holds the value of the "release" field.
-	Release acquisition.Release `json:"release,omitempty"`
+	Release model.IndexerRelease `json:"release,omitempty"`
 	// Source holds the value of the "source" field.
 	Source pendinggrab.Source `json:"source,omitempty"`
 	// Reason holds the value of the "reason" field.

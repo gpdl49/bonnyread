@@ -11,7 +11,6 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -43,13 +42,13 @@ func (_u *IndexerSearchUpdate) AppendReleases(v []model.Release) *IndexerSearchU
 }
 
 // SetOutcome sets the "outcome" field.
-func (_u *IndexerSearchUpdate) SetOutcome(v acquisition.Outcome) *IndexerSearchUpdate {
+func (_u *IndexerSearchUpdate) SetOutcome(v model.Outcome) *IndexerSearchUpdate {
 	_u.mutation.SetOutcome(v)
 	return _u
 }
 
 // SetNillableOutcome sets the "outcome" field if the given value is not nil.
-func (_u *IndexerSearchUpdate) SetNillableOutcome(v *acquisition.Outcome) *IndexerSearchUpdate {
+func (_u *IndexerSearchUpdate) SetNillableOutcome(v *model.Outcome) *IndexerSearchUpdate {
 	if v != nil {
 		_u.SetOutcome(*v)
 	}
@@ -152,13 +151,13 @@ func (_u *IndexerSearchUpdateOne) AppendReleases(v []model.Release) *IndexerSear
 }
 
 // SetOutcome sets the "outcome" field.
-func (_u *IndexerSearchUpdateOne) SetOutcome(v acquisition.Outcome) *IndexerSearchUpdateOne {
+func (_u *IndexerSearchUpdateOne) SetOutcome(v model.Outcome) *IndexerSearchUpdateOne {
 	_u.mutation.SetOutcome(v)
 	return _u
 }
 
 // SetNillableOutcome sets the "outcome" field if the given value is not nil.
-func (_u *IndexerSearchUpdateOne) SetNillableOutcome(v *acquisition.Outcome) *IndexerSearchUpdateOne {
+func (_u *IndexerSearchUpdateOne) SetNillableOutcome(v *model.Outcome) *IndexerSearchUpdateOne {
 	if v != nil {
 		_u.SetOutcome(*v)
 	}

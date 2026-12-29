@@ -9,9 +9,9 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // Indexer is the model entity for the Indexer schema.
@@ -46,7 +46,7 @@ type Indexer struct {
 	// SearchParameters holds the value of the "search_parameters" field.
 	SearchParameters map[string][]string `json:"search_parameters,omitempty"`
 	// Limits holds the value of the "limits" field.
-	Limits acquisition.Limits `json:"limits,omitempty"`
+	Limits model.Limits `json:"limits,omitempty"`
 	// RssIntervalMinutes holds the value of the "rss_interval_minutes" field.
 	RssIntervalMinutes int `json:"rss_interval_minutes,omitempty"`
 	// Version holds the value of the "version" field.

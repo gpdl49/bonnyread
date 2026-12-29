@@ -50,12 +50,12 @@ func (r Resolution) validate() error {
 		return errResolution
 	}
 	for name, value := range r.Headers {
-		if !validToken(name) || value.contains(isControl) {
+		if !validToken(name) || containsFunc(value.Reveal(), isControl) {
 			return errResolution
 		}
 	}
 	for _, cookie := range r.Cookies {
-		if !validToken(cookie.Name) || cookie.Value.contains(func(r rune) bool { return isControl(r) || r == ';' }) {
+		if !validToken(cookie.Name) || containsFunc(cookie.Value.Reveal(), func(r rune) bool { return isControl(r) || r == ';' }) {
 			return errResolution
 		}
 	}

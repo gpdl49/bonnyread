@@ -10,8 +10,8 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // DefinitionSet is the model entity for the DefinitionSet schema.
@@ -30,7 +30,7 @@ type DefinitionSet struct {
 	// Status holds the value of the "status" field.
 	Status definitionset.Status `json:"status,omitempty"`
 	// Report holds the value of the "report" field.
-	Report feed.Report `json:"report,omitempty"`
+	Report model.DefinitionReport `json:"report,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the DefinitionSetQuery when eager-loading is set.
 	Edges        DefinitionSetEdges `json:"edges"`

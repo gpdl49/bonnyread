@@ -10,7 +10,6 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -28,7 +27,7 @@ type IndexerSearch struct {
 	// Releases holds the value of the "releases" field.
 	Releases []model.Release `json:"releases,omitempty"`
 	// Outcome holds the value of the "outcome" field.
-	Outcome acquisition.Outcome `json:"outcome,omitempty"`
+	Outcome model.Outcome `json:"outcome,omitempty"`
 	// ExpiresAt holds the value of the "expires_at" field.
 	ExpiresAt time.Time `json:"expires_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.

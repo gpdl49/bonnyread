@@ -10,9 +10,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // BlackholeStateUpdate is the builder for updating BlackholeState entities.
@@ -43,13 +43,13 @@ func (_u *BlackholeStateUpdate) SetNillablePhase(v *blackholestate.Phase) *Black
 }
 
 // SetBaseline sets the "baseline" field.
-func (_u *BlackholeStateUpdate) SetBaseline(v blackhole.Baseline) *BlackholeStateUpdate {
+func (_u *BlackholeStateUpdate) SetBaseline(v model.Baseline) *BlackholeStateUpdate {
 	_u.mutation.SetBaseline(v)
 	return _u
 }
 
 // SetNillableBaseline sets the "baseline" field if the given value is not nil.
-func (_u *BlackholeStateUpdate) SetNillableBaseline(v *blackhole.Baseline) *BlackholeStateUpdate {
+func (_u *BlackholeStateUpdate) SetNillableBaseline(v *model.Baseline) *BlackholeStateUpdate {
 	if v != nil {
 		_u.SetBaseline(*v)
 	}
@@ -186,13 +186,13 @@ func (_u *BlackholeStateUpdateOne) SetNillablePhase(v *blackholestate.Phase) *Bl
 }
 
 // SetBaseline sets the "baseline" field.
-func (_u *BlackholeStateUpdateOne) SetBaseline(v blackhole.Baseline) *BlackholeStateUpdateOne {
+func (_u *BlackholeStateUpdateOne) SetBaseline(v model.Baseline) *BlackholeStateUpdateOne {
 	_u.mutation.SetBaseline(v)
 	return _u
 }
 
 // SetNillableBaseline sets the "baseline" field if the given value is not nil.
-func (_u *BlackholeStateUpdateOne) SetNillableBaseline(v *blackhole.Baseline) *BlackholeStateUpdateOne {
+func (_u *BlackholeStateUpdateOne) SetNillableBaseline(v *model.Baseline) *BlackholeStateUpdateOne {
 	if v != nil {
 		_u.SetBaseline(*v)
 	}

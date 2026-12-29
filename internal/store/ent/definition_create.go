@@ -9,9 +9,9 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // DefinitionCreate is the builder for creating a Definition entity.
@@ -52,7 +52,7 @@ func (_c *DefinitionCreate) SetValid(v bool) *DefinitionCreate {
 }
 
 // SetMeta sets the "meta" field.
-func (_c *DefinitionCreate) SetMeta(v feed.Meta) *DefinitionCreate {
+func (_c *DefinitionCreate) SetMeta(v model.DefinitionMeta) *DefinitionCreate {
 	_c.mutation.SetMeta(v)
 	return _c
 }

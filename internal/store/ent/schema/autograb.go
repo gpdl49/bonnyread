@@ -7,7 +7,6 @@ import (
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -117,7 +116,7 @@ func (PendingGrab) Fields() []ent.Field {
 		field.String("release_key").NotEmpty().Immutable(),
 		field.String("indexer_id").NotEmpty().Immutable(),
 		field.String("title").NotEmpty(),
-		field.JSON("release", acquisition.Release{}),
+		field.JSON("release", model.IndexerRelease{}),
 		// source is the evaluation mode the hold was found in (EVL-070).
 		field.Enum("source").Values("rss", "automatic"),
 		field.Enum("reason").Values("delay", "fallback"),

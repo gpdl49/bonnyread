@@ -10,9 +10,9 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // PendingGrabCreate is the builder for creating a PendingGrab entity.
@@ -53,7 +53,7 @@ func (_c *PendingGrabCreate) SetTitle(v string) *PendingGrabCreate {
 }
 
 // SetRelease sets the "release" field.
-func (_c *PendingGrabCreate) SetRelease(v acquisition.Release) *PendingGrabCreate {
+func (_c *PendingGrabCreate) SetRelease(v model.IndexerRelease) *PendingGrabCreate {
 	_c.mutation.SetRelease(v)
 	return _c
 }

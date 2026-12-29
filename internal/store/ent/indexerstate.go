@@ -10,9 +10,9 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // IndexerState is the model entity for the IndexerState schema.
@@ -23,11 +23,11 @@ type IndexerState struct {
 	// IndexerID holds the value of the "indexer_id" field.
 	IndexerID string `json:"indexer_id,omitempty"`
 	// Caps holds the value of the "caps" field.
-	Caps acquisition.Caps `json:"caps,omitempty"`
+	Caps model.Caps `json:"caps,omitempty"`
 	// CapsFetchedAt holds the value of the "caps_fetched_at" field.
 	CapsFetchedAt *time.Time `json:"caps_fetched_at,omitempty"`
 	// Facets holds the value of the "facets" field.
-	Facets map[string]acquisition.FacetState `json:"facets,omitempty"`
+	Facets map[string]model.FacetState `json:"facets,omitempty"`
 	// CooldownMs holds the value of the "cooldown_ms" field.
 	CooldownMs int64 `json:"cooldown_ms,omitempty"`
 	// RssGUID holds the value of the "rss_guid" field.

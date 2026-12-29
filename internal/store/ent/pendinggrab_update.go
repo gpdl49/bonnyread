@@ -12,9 +12,9 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // PendingGrabUpdate is the builder for updating PendingGrab entities.
@@ -45,13 +45,13 @@ func (_u *PendingGrabUpdate) SetNillableTitle(v *string) *PendingGrabUpdate {
 }
 
 // SetRelease sets the "release" field.
-func (_u *PendingGrabUpdate) SetRelease(v acquisition.Release) *PendingGrabUpdate {
+func (_u *PendingGrabUpdate) SetRelease(v model.IndexerRelease) *PendingGrabUpdate {
 	_u.mutation.SetRelease(v)
 	return _u
 }
 
 // SetNillableRelease sets the "release" field if the given value is not nil.
-func (_u *PendingGrabUpdate) SetNillableRelease(v *acquisition.Release) *PendingGrabUpdate {
+func (_u *PendingGrabUpdate) SetNillableRelease(v *model.IndexerRelease) *PendingGrabUpdate {
 	if v != nil {
 		_u.SetRelease(*v)
 	}
@@ -331,13 +331,13 @@ func (_u *PendingGrabUpdateOne) SetNillableTitle(v *string) *PendingGrabUpdateOn
 }
 
 // SetRelease sets the "release" field.
-func (_u *PendingGrabUpdateOne) SetRelease(v acquisition.Release) *PendingGrabUpdateOne {
+func (_u *PendingGrabUpdateOne) SetRelease(v model.IndexerRelease) *PendingGrabUpdateOne {
 	_u.mutation.SetRelease(v)
 	return _u
 }
 
 // SetNillableRelease sets the "release" field if the given value is not nil.
-func (_u *PendingGrabUpdateOne) SetNillableRelease(v *acquisition.Release) *PendingGrabUpdateOne {
+func (_u *PendingGrabUpdateOne) SetNillableRelease(v *model.IndexerRelease) *PendingGrabUpdateOne {
 	if v != nil {
 		_u.SetRelease(*v)
 	}

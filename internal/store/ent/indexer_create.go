@@ -9,12 +9,12 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // IndexerCreate is the builder for creating a Indexer entity.
@@ -159,7 +159,7 @@ func (_c *IndexerCreate) SetSearchParameters(v map[string][]string) *IndexerCrea
 }
 
 // SetLimits sets the "limits" field.
-func (_c *IndexerCreate) SetLimits(v acquisition.Limits) *IndexerCreate {
+func (_c *IndexerCreate) SetLimits(v model.Limits) *IndexerCreate {
 	_c.mutation.SetLimits(v)
 	return _c
 }

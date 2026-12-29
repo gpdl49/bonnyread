@@ -10,7 +10,6 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -50,7 +49,7 @@ func (_c *IndexerDiscoveredReleaseCreate) SetNillableDiscoveredAt(v *time.Time) 
 }
 
 // SetRelease sets the "release" field.
-func (_c *IndexerDiscoveredReleaseCreate) SetRelease(v acquisition.Release) *IndexerDiscoveredReleaseCreate {
+func (_c *IndexerDiscoveredReleaseCreate) SetRelease(v model.IndexerRelease) *IndexerDiscoveredReleaseCreate {
 	_c.mutation.SetRelease(v)
 	return _c
 }

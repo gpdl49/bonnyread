@@ -8,7 +8,7 @@ import (
 	"entgo.io/ent/schema/index"
 	"github.com/google/uuid"
 
-	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // BlackholeState exists only after an explicit submit intent. Local filesystem
@@ -19,11 +19,11 @@ func (BlackholeState) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("download_id").Unique().Immutable(),
 		field.UUID("namespace_id", uuid.UUID{}).Immutable(),
-		field.JSON("roots", blackhole.RootIDs{}).Immutable(),
+		field.JSON("roots", model.RootIDs{}).Immutable(),
 		field.Bytes("torrent_digest").Immutable(),
 		field.Int64("settle_ns").Positive().Immutable(),
 		field.Enum("phase").Values("intent", "published", "indeterminate"),
-		field.JSON("baseline", blackhole.Baseline{}),
+		field.JSON("baseline", model.Baseline{}),
 		field.Int64("revision").Positive().Default(1),
 	}
 }

@@ -18,7 +18,7 @@ func fileID(info fs.FileInfo) (FileID, error) {
 	if !ok || stat.Ino == 0 {
 		return FileID{}, errors.New("filesystem identity unavailable")
 	}
-	return FileID{uint64(stat.Dev), uint64(stat.Ino)}, nil
+	return FileID{Device: uint64(stat.Dev), Inode: uint64(stat.Ino)}, nil
 }
 
 func linkAt(source *os.File, stage string, target *os.File, ref string) error {

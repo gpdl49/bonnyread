@@ -11,9 +11,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // IndexerStateUpdate is the builder for updating IndexerState entities.
@@ -30,13 +30,13 @@ func (_u *IndexerStateUpdate) Where(ps ...predicate.IndexerState) *IndexerStateU
 }
 
 // SetCaps sets the "caps" field.
-func (_u *IndexerStateUpdate) SetCaps(v acquisition.Caps) *IndexerStateUpdate {
+func (_u *IndexerStateUpdate) SetCaps(v model.Caps) *IndexerStateUpdate {
 	_u.mutation.SetCaps(v)
 	return _u
 }
 
 // SetNillableCaps sets the "caps" field if the given value is not nil.
-func (_u *IndexerStateUpdate) SetNillableCaps(v *acquisition.Caps) *IndexerStateUpdate {
+func (_u *IndexerStateUpdate) SetNillableCaps(v *model.Caps) *IndexerStateUpdate {
 	if v != nil {
 		_u.SetCaps(*v)
 	}
@@ -70,7 +70,7 @@ func (_u *IndexerStateUpdate) ClearCapsFetchedAt() *IndexerStateUpdate {
 }
 
 // SetFacets sets the "facets" field.
-func (_u *IndexerStateUpdate) SetFacets(v map[string]acquisition.FacetState) *IndexerStateUpdate {
+func (_u *IndexerStateUpdate) SetFacets(v map[string]model.FacetState) *IndexerStateUpdate {
 	_u.mutation.SetFacets(v)
 	return _u
 }
@@ -302,13 +302,13 @@ type IndexerStateUpdateOne struct {
 }
 
 // SetCaps sets the "caps" field.
-func (_u *IndexerStateUpdateOne) SetCaps(v acquisition.Caps) *IndexerStateUpdateOne {
+func (_u *IndexerStateUpdateOne) SetCaps(v model.Caps) *IndexerStateUpdateOne {
 	_u.mutation.SetCaps(v)
 	return _u
 }
 
 // SetNillableCaps sets the "caps" field if the given value is not nil.
-func (_u *IndexerStateUpdateOne) SetNillableCaps(v *acquisition.Caps) *IndexerStateUpdateOne {
+func (_u *IndexerStateUpdateOne) SetNillableCaps(v *model.Caps) *IndexerStateUpdateOne {
 	if v != nil {
 		_u.SetCaps(*v)
 	}
@@ -342,7 +342,7 @@ func (_u *IndexerStateUpdateOne) ClearCapsFetchedAt() *IndexerStateUpdateOne {
 }
 
 // SetFacets sets the "facets" field.
-func (_u *IndexerStateUpdateOne) SetFacets(v map[string]acquisition.FacetState) *IndexerStateUpdateOne {
+func (_u *IndexerStateUpdateOne) SetFacets(v map[string]model.FacetState) *IndexerStateUpdateOne {
 	_u.mutation.SetFacets(v)
 	return _u
 }

@@ -10,7 +10,6 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -42,7 +41,7 @@ func (_c *IndexerSearchCreate) SetReleases(v []model.Release) *IndexerSearchCrea
 }
 
 // SetOutcome sets the "outcome" field.
-func (_c *IndexerSearchCreate) SetOutcome(v acquisition.Outcome) *IndexerSearchCreate {
+func (_c *IndexerSearchCreate) SetOutcome(v model.Outcome) *IndexerSearchCreate {
 	_c.mutation.SetOutcome(v)
 	return _c
 }

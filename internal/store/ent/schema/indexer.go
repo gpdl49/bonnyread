@@ -9,7 +9,6 @@ import (
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -31,7 +30,7 @@ func (Indexer) Fields() []ent.Field {
 		field.JSON("movie_categories", []int{}),
 		field.JSON("tags", []string{}),
 		field.JSON("search_parameters", map[string][]string{}),
-		field.JSON("limits", acquisition.Limits{}),
+		field.JSON("limits", model.Limits{}),
 		field.Int("rss_interval_minutes").Min(10).Default(15),
 		field.Int("version").Positive().Default(1),
 		// definition_id names the Cardigann definition (file name without
@@ -70,9 +69,9 @@ type IndexerState struct{ ent.Schema }
 func (IndexerState) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("indexer_id").Immutable(),
-		field.JSON("caps", acquisition.Caps{}).Optional(),
+		field.JSON("caps", model.Caps{}).Optional(),
 		field.Time("caps_fetched_at").Optional().Nillable(),
-		field.JSON("facets", map[string]acquisition.FacetState{}).Optional(),
+		field.JSON("facets", map[string]model.FacetState{}).Optional(),
 		field.Int64("cooldown_ms").Default(0),
 		field.String("rss_guid").Default(""),
 		field.Time("rss_published_at").Optional().Nillable(),
@@ -94,7 +93,7 @@ func (IndexerDiscoveredRelease) Fields() []ent.Field {
 		field.String("indexer_id").Immutable(),
 		field.String("release_key").Immutable(),
 		field.Time("discovered_at").Default(time.Now).Immutable(),
-		field.JSON("release", acquisition.Release{}).Immutable(),
+		field.JSON("release", model.IndexerRelease{}).Immutable(),
 		field.JSON("verdicts", map[int]model.Release{}).Optional(),
 	}
 }
@@ -114,7 +113,7 @@ func (IndexerSearch) Fields() []ent.Field {
 		field.String("indexer_id").Immutable(),
 		field.String("search_id").Immutable(),
 		field.JSON("releases", []model.Release{}),
-		field.JSON("outcome", acquisition.Outcome{}),
+		field.JSON("outcome", model.Outcome{}),
 		field.Time("expires_at").Immutable(),
 	}
 }

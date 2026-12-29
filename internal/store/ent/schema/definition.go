@@ -9,7 +9,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // DefinitionFeed is one source of runtime-fetched indexer definitions
@@ -60,7 +60,7 @@ func (DefinitionSet) Fields() []ent.Field {
 		field.Time("fetched_at").Default(func() time.Time { return time.Now().UTC() }).Immutable(),
 		// A pruned set holds only the bodies indexers still need (ACQ-053).
 		field.Enum("status").Values("staged", "active", "retired", "pruned").Default("staged"),
-		field.JSON("report", feed.Report{}),
+		field.JSON("report", model.DefinitionReport{}),
 	}
 }
 
@@ -85,7 +85,7 @@ func (Definition) Fields() []ent.Field {
 		field.String("sha256").NotEmpty().Immutable(),
 		field.Text("body").Immutable(),
 		field.Bool("valid").Immutable(),
-		field.JSON("meta", feed.Meta{}).Immutable(),
+		field.JSON("meta", model.DefinitionMeta{}).Immutable(),
 	}
 }
 

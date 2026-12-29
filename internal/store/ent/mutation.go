@@ -13,9 +13,6 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
-	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/animeidmap"
@@ -7148,12 +7145,12 @@ type BlackholeStateMutation struct {
 	typ             string
 	id              *int
 	namespace_id    *uuid.UUID
-	roots           *blackhole.RootIDs
+	roots           *model.RootIDs
 	torrent_digest  *[]byte
 	settle_ns       *int64
 	addsettle_ns    *int64
 	phase           *blackholestate.Phase
-	baseline        *blackhole.Baseline
+	baseline        *model.Baseline
 	revision        *int64
 	addrevision     *int64
 	clearedFields   map[string]struct{}
@@ -7335,12 +7332,12 @@ func (m *BlackholeStateMutation) ResetNamespaceID() {
 }
 
 // SetRoots sets the "roots" field.
-func (m *BlackholeStateMutation) SetRoots(bi blackhole.RootIDs) {
-	m.roots = &bi
+func (m *BlackholeStateMutation) SetRoots(mi model.RootIDs) {
+	m.roots = &mi
 }
 
 // Roots returns the value of the "roots" field in the mutation.
-func (m *BlackholeStateMutation) Roots() (r blackhole.RootIDs, exists bool) {
+func (m *BlackholeStateMutation) Roots() (r model.RootIDs, exists bool) {
 	v := m.roots
 	if v == nil {
 		return
@@ -7351,7 +7348,7 @@ func (m *BlackholeStateMutation) Roots() (r blackhole.RootIDs, exists bool) {
 // OldRoots returns the old "roots" field's value of the BlackholeState entity.
 // If the BlackholeState object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *BlackholeStateMutation) OldRoots(ctx context.Context) (v blackhole.RootIDs, err error) {
+func (m *BlackholeStateMutation) OldRoots(ctx context.Context) (v model.RootIDs, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRoots is only allowed on UpdateOne operations")
 	}
@@ -7499,12 +7496,12 @@ func (m *BlackholeStateMutation) ResetPhase() {
 }
 
 // SetBaseline sets the "baseline" field.
-func (m *BlackholeStateMutation) SetBaseline(b blackhole.Baseline) {
-	m.baseline = &b
+func (m *BlackholeStateMutation) SetBaseline(value model.Baseline) {
+	m.baseline = &value
 }
 
 // Baseline returns the value of the "baseline" field in the mutation.
-func (m *BlackholeStateMutation) Baseline() (r blackhole.Baseline, exists bool) {
+func (m *BlackholeStateMutation) Baseline() (r model.Baseline, exists bool) {
 	v := m.baseline
 	if v == nil {
 		return
@@ -7515,7 +7512,7 @@ func (m *BlackholeStateMutation) Baseline() (r blackhole.Baseline, exists bool) 
 // OldBaseline returns the old "baseline" field's value of the BlackholeState entity.
 // If the BlackholeState object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *BlackholeStateMutation) OldBaseline(ctx context.Context) (v blackhole.Baseline, err error) {
+func (m *BlackholeStateMutation) OldBaseline(ctx context.Context) (v model.Baseline, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldBaseline is only allowed on UpdateOne operations")
 	}
@@ -7749,7 +7746,7 @@ func (m *BlackholeStateMutation) SetField(name string, value ent.Value) error {
 		m.SetNamespaceID(v)
 		return nil
 	case blackholestate.FieldRoots:
-		v, ok := value.(blackhole.RootIDs)
+		v, ok := value.(model.RootIDs)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -7777,7 +7774,7 @@ func (m *BlackholeStateMutation) SetField(name string, value ent.Value) error {
 		m.SetPhase(v)
 		return nil
 	case blackholestate.FieldBaseline:
-		v, ok := value.(blackhole.Baseline)
+		v, ok := value.(model.Baseline)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -16673,7 +16670,7 @@ type DefinitionMutation struct {
 	sha256        *string
 	body          *string
 	valid         *bool
-	meta          *feed.Meta
+	meta          *model.DefinitionMeta
 	clearedFields map[string]struct{}
 	set           *int64
 	clearedset    bool
@@ -16967,12 +16964,12 @@ func (m *DefinitionMutation) ResetValid() {
 }
 
 // SetMeta sets the "meta" field.
-func (m *DefinitionMutation) SetMeta(f feed.Meta) {
-	m.meta = &f
+func (m *DefinitionMutation) SetMeta(mm model.DefinitionMeta) {
+	m.meta = &mm
 }
 
 // Meta returns the value of the "meta" field in the mutation.
-func (m *DefinitionMutation) Meta() (r feed.Meta, exists bool) {
+func (m *DefinitionMutation) Meta() (r model.DefinitionMeta, exists bool) {
 	v := m.meta
 	if v == nil {
 		return
@@ -16983,7 +16980,7 @@ func (m *DefinitionMutation) Meta() (r feed.Meta, exists bool) {
 // OldMeta returns the old "meta" field's value of the Definition entity.
 // If the Definition object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *DefinitionMutation) OldMeta(ctx context.Context) (v feed.Meta, err error) {
+func (m *DefinitionMutation) OldMeta(ctx context.Context) (v model.DefinitionMeta, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldMeta is only allowed on UpdateOne operations")
 	}
@@ -17168,7 +17165,7 @@ func (m *DefinitionMutation) SetField(name string, value ent.Value) error {
 		m.SetValid(v)
 		return nil
 	case definition.FieldMeta:
-		v, ok := value.(feed.Meta)
+		v, ok := value.(model.DefinitionMeta)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -18584,7 +18581,7 @@ type DefinitionSetMutation struct {
 	tree               *string
 	fetched_at         *time.Time
 	status             *definitionset.Status
-	report             *feed.Report
+	report             *model.DefinitionReport
 	clearedFields      map[string]struct{}
 	definitions        map[int64]struct{}
 	removeddefinitions map[int64]struct{}
@@ -18879,12 +18876,12 @@ func (m *DefinitionSetMutation) ResetStatus() {
 }
 
 // SetReport sets the "report" field.
-func (m *DefinitionSetMutation) SetReport(f feed.Report) {
-	m.report = &f
+func (m *DefinitionSetMutation) SetReport(mr model.DefinitionReport) {
+	m.report = &mr
 }
 
 // Report returns the value of the "report" field in the mutation.
-func (m *DefinitionSetMutation) Report() (r feed.Report, exists bool) {
+func (m *DefinitionSetMutation) Report() (r model.DefinitionReport, exists bool) {
 	v := m.report
 	if v == nil {
 		return
@@ -18895,7 +18892,7 @@ func (m *DefinitionSetMutation) Report() (r feed.Report, exists bool) {
 // OldReport returns the old "report" field's value of the DefinitionSet entity.
 // If the DefinitionSet object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *DefinitionSetMutation) OldReport(ctx context.Context) (v feed.Report, err error) {
+func (m *DefinitionSetMutation) OldReport(ctx context.Context) (v model.DefinitionReport, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldReport is only allowed on UpdateOne operations")
 	}
@@ -19107,7 +19104,7 @@ func (m *DefinitionSetMutation) SetField(name string, value ent.Value) error {
 		m.SetStatus(v)
 		return nil
 	case definitionset.FieldReport:
-		v, ok := value.(feed.Report)
+		v, ok := value.(model.DefinitionReport)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -49508,7 +49505,7 @@ type IndexerMutation struct {
 	tags                      *[]string
 	appendtags                []string
 	search_parameters         *map[string][]string
-	limits                    *acquisition.Limits
+	limits                    *model.Limits
 	rss_interval_minutes      *int
 	addrss_interval_minutes   *int
 	version                   *int
@@ -50185,12 +50182,12 @@ func (m *IndexerMutation) ResetSearchParameters() {
 }
 
 // SetLimits sets the "limits" field.
-func (m *IndexerMutation) SetLimits(a acquisition.Limits) {
-	m.limits = &a
+func (m *IndexerMutation) SetLimits(value model.Limits) {
+	m.limits = &value
 }
 
 // Limits returns the value of the "limits" field in the mutation.
-func (m *IndexerMutation) Limits() (r acquisition.Limits, exists bool) {
+func (m *IndexerMutation) Limits() (r model.Limits, exists bool) {
 	v := m.limits
 	if v == nil {
 		return
@@ -50201,7 +50198,7 @@ func (m *IndexerMutation) Limits() (r acquisition.Limits, exists bool) {
 // OldLimits returns the old "limits" field's value of the Indexer entity.
 // If the Indexer object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IndexerMutation) OldLimits(ctx context.Context) (v acquisition.Limits, err error) {
+func (m *IndexerMutation) OldLimits(ctx context.Context) (v model.Limits, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldLimits is only allowed on UpdateOne operations")
 	}
@@ -51082,7 +51079,7 @@ func (m *IndexerMutation) SetField(name string, value ent.Value) error {
 		m.SetSearchParameters(v)
 		return nil
 	case indexer.FieldLimits:
-		v, ok := value.(acquisition.Limits)
+		v, ok := value.(model.Limits)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -51491,7 +51488,7 @@ type IndexerDiscoveredReleaseMutation struct {
 	id             *int
 	release_key    *string
 	discovered_at  *time.Time
-	release        *acquisition.Release
+	release        *model.IndexerRelease
 	verdicts       *map[int]model.Release
 	clearedFields  map[string]struct{}
 	indexer        *string
@@ -51708,12 +51705,12 @@ func (m *IndexerDiscoveredReleaseMutation) ResetDiscoveredAt() {
 }
 
 // SetRelease sets the "release" field.
-func (m *IndexerDiscoveredReleaseMutation) SetRelease(a acquisition.Release) {
-	m.release = &a
+func (m *IndexerDiscoveredReleaseMutation) SetRelease(mr model.IndexerRelease) {
+	m.release = &mr
 }
 
 // Release returns the value of the "release" field in the mutation.
-func (m *IndexerDiscoveredReleaseMutation) Release() (r acquisition.Release, exists bool) {
+func (m *IndexerDiscoveredReleaseMutation) Release() (r model.IndexerRelease, exists bool) {
 	v := m.release
 	if v == nil {
 		return
@@ -51724,7 +51721,7 @@ func (m *IndexerDiscoveredReleaseMutation) Release() (r acquisition.Release, exi
 // OldRelease returns the old "release" field's value of the IndexerDiscoveredRelease entity.
 // If the IndexerDiscoveredRelease object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IndexerDiscoveredReleaseMutation) OldRelease(ctx context.Context) (v acquisition.Release, err error) {
+func (m *IndexerDiscoveredReleaseMutation) OldRelease(ctx context.Context) (v model.IndexerRelease, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRelease is only allowed on UpdateOne operations")
 	}
@@ -51937,7 +51934,7 @@ func (m *IndexerDiscoveredReleaseMutation) SetField(name string, value ent.Value
 		m.SetDiscoveredAt(v)
 		return nil
 	case indexerdiscoveredrelease.FieldRelease:
-		v, ok := value.(acquisition.Release)
+		v, ok := value.(model.IndexerRelease)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -52110,7 +52107,7 @@ type IndexerSearchMutation struct {
 	search_id      *string
 	releases       *[]model.Release
 	appendreleases []model.Release
-	outcome        *acquisition.Outcome
+	outcome        *model.Outcome
 	expires_at     *time.Time
 	clearedFields  map[string]struct{}
 	indexer        *string
@@ -52342,12 +52339,12 @@ func (m *IndexerSearchMutation) ResetReleases() {
 }
 
 // SetOutcome sets the "outcome" field.
-func (m *IndexerSearchMutation) SetOutcome(a acquisition.Outcome) {
-	m.outcome = &a
+func (m *IndexerSearchMutation) SetOutcome(value model.Outcome) {
+	m.outcome = &value
 }
 
 // Outcome returns the value of the "outcome" field in the mutation.
-func (m *IndexerSearchMutation) Outcome() (r acquisition.Outcome, exists bool) {
+func (m *IndexerSearchMutation) Outcome() (r model.Outcome, exists bool) {
 	v := m.outcome
 	if v == nil {
 		return
@@ -52358,7 +52355,7 @@ func (m *IndexerSearchMutation) Outcome() (r acquisition.Outcome, exists bool) {
 // OldOutcome returns the old "outcome" field's value of the IndexerSearch entity.
 // If the IndexerSearch object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IndexerSearchMutation) OldOutcome(ctx context.Context) (v acquisition.Outcome, err error) {
+func (m *IndexerSearchMutation) OldOutcome(ctx context.Context) (v model.Outcome, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldOutcome is only allowed on UpdateOne operations")
 	}
@@ -52558,7 +52555,7 @@ func (m *IndexerSearchMutation) SetField(name string, value ent.Value) error {
 		m.SetReleases(v)
 		return nil
 	case indexersearch.FieldOutcome:
-		v, ok := value.(acquisition.Outcome)
+		v, ok := value.(model.Outcome)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -53764,9 +53761,9 @@ type IndexerStateMutation struct {
 	op                    Op
 	typ                   string
 	id                    *int
-	caps                  *acquisition.Caps
+	caps                  *model.Caps
 	caps_fetched_at       *time.Time
-	facets                *map[string]acquisition.FacetState
+	facets                *map[string]model.FacetState
 	cooldown_ms           *int64
 	addcooldown_ms        *int64
 	rss_guid              *string
@@ -53917,12 +53914,12 @@ func (m *IndexerStateMutation) ResetIndexerID() {
 }
 
 // SetCaps sets the "caps" field.
-func (m *IndexerStateMutation) SetCaps(a acquisition.Caps) {
-	m.caps = &a
+func (m *IndexerStateMutation) SetCaps(value model.Caps) {
+	m.caps = &value
 }
 
 // Caps returns the value of the "caps" field in the mutation.
-func (m *IndexerStateMutation) Caps() (r acquisition.Caps, exists bool) {
+func (m *IndexerStateMutation) Caps() (r model.Caps, exists bool) {
 	v := m.caps
 	if v == nil {
 		return
@@ -53933,7 +53930,7 @@ func (m *IndexerStateMutation) Caps() (r acquisition.Caps, exists bool) {
 // OldCaps returns the old "caps" field's value of the IndexerState entity.
 // If the IndexerState object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IndexerStateMutation) OldCaps(ctx context.Context) (v acquisition.Caps, err error) {
+func (m *IndexerStateMutation) OldCaps(ctx context.Context) (v model.Caps, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldCaps is only allowed on UpdateOne operations")
 	}
@@ -54015,12 +54012,12 @@ func (m *IndexerStateMutation) ResetCapsFetchedAt() {
 }
 
 // SetFacets sets the "facets" field.
-func (m *IndexerStateMutation) SetFacets(ms map[string]acquisition.FacetState) {
+func (m *IndexerStateMutation) SetFacets(ms map[string]model.FacetState) {
 	m.facets = &ms
 }
 
 // Facets returns the value of the "facets" field in the mutation.
-func (m *IndexerStateMutation) Facets() (r map[string]acquisition.FacetState, exists bool) {
+func (m *IndexerStateMutation) Facets() (r map[string]model.FacetState, exists bool) {
 	v := m.facets
 	if v == nil {
 		return
@@ -54031,7 +54028,7 @@ func (m *IndexerStateMutation) Facets() (r map[string]acquisition.FacetState, ex
 // OldFacets returns the old "facets" field's value of the IndexerState entity.
 // If the IndexerState object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IndexerStateMutation) OldFacets(ctx context.Context) (v map[string]acquisition.FacetState, err error) {
+func (m *IndexerStateMutation) OldFacets(ctx context.Context) (v map[string]model.FacetState, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldFacets is only allowed on UpdateOne operations")
 	}
@@ -54491,7 +54488,7 @@ func (m *IndexerStateMutation) SetField(name string, value ent.Value) error {
 		m.SetIndexerID(v)
 		return nil
 	case indexerstate.FieldCaps:
-		v, ok := value.(acquisition.Caps)
+		v, ok := value.(model.Caps)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -54505,7 +54502,7 @@ func (m *IndexerStateMutation) SetField(name string, value ent.Value) error {
 		m.SetCapsFetchedAt(v)
 		return nil
 	case indexerstate.FieldFacets:
-		v, ok := value.(map[string]acquisition.FacetState)
+		v, ok := value.(map[string]model.FacetState)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -93818,7 +93815,7 @@ type PendingGrabMutation struct {
 	release_key         *string
 	indexer_id          *string
 	title               *string
-	release             *acquisition.Release
+	release             *model.IndexerRelease
 	source              *pendinggrab.Source
 	reason              *pendinggrab.Reason
 	reason_params       *map[string]interface{}
@@ -94127,12 +94124,12 @@ func (m *PendingGrabMutation) ResetTitle() {
 }
 
 // SetRelease sets the "release" field.
-func (m *PendingGrabMutation) SetRelease(a acquisition.Release) {
-	m.release = &a
+func (m *PendingGrabMutation) SetRelease(mr model.IndexerRelease) {
+	m.release = &mr
 }
 
 // Release returns the value of the "release" field in the mutation.
-func (m *PendingGrabMutation) Release() (r acquisition.Release, exists bool) {
+func (m *PendingGrabMutation) Release() (r model.IndexerRelease, exists bool) {
 	v := m.release
 	if v == nil {
 		return
@@ -94143,7 +94140,7 @@ func (m *PendingGrabMutation) Release() (r acquisition.Release, exists bool) {
 // OldRelease returns the old "release" field's value of the PendingGrab entity.
 // If the PendingGrab object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PendingGrabMutation) OldRelease(ctx context.Context) (v acquisition.Release, err error) {
+func (m *PendingGrabMutation) OldRelease(ctx context.Context) (v model.IndexerRelease, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRelease is only allowed on UpdateOne operations")
 	}
@@ -94967,7 +94964,7 @@ func (m *PendingGrabMutation) SetField(name string, value ent.Value) error {
 		m.SetTitle(v)
 		return nil
 	case pendinggrab.FieldRelease:
-		v, ok := value.(acquisition.Release)
+		v, ok := value.(model.IndexerRelease)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}

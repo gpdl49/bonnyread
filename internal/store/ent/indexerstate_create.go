@@ -10,9 +10,9 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // IndexerStateCreate is the builder for creating a IndexerState entity.
@@ -29,13 +29,13 @@ func (_c *IndexerStateCreate) SetIndexerID(v string) *IndexerStateCreate {
 }
 
 // SetCaps sets the "caps" field.
-func (_c *IndexerStateCreate) SetCaps(v acquisition.Caps) *IndexerStateCreate {
+func (_c *IndexerStateCreate) SetCaps(v model.Caps) *IndexerStateCreate {
 	_c.mutation.SetCaps(v)
 	return _c
 }
 
 // SetNillableCaps sets the "caps" field if the given value is not nil.
-func (_c *IndexerStateCreate) SetNillableCaps(v *acquisition.Caps) *IndexerStateCreate {
+func (_c *IndexerStateCreate) SetNillableCaps(v *model.Caps) *IndexerStateCreate {
 	if v != nil {
 		_c.SetCaps(*v)
 	}
@@ -57,7 +57,7 @@ func (_c *IndexerStateCreate) SetNillableCapsFetchedAt(v *time.Time) *IndexerSta
 }
 
 // SetFacets sets the "facets" field.
-func (_c *IndexerStateCreate) SetFacets(v map[string]acquisition.FacetState) *IndexerStateCreate {
+func (_c *IndexerStateCreate) SetFacets(v map[string]model.FacetState) *IndexerStateCreate {
 	_c.mutation.SetFacets(v)
 	return _c
 }

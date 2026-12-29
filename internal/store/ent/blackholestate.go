@@ -10,9 +10,9 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
-	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // BlackholeState is the model entity for the BlackholeState schema.
@@ -25,7 +25,7 @@ type BlackholeState struct {
 	// NamespaceID holds the value of the "namespace_id" field.
 	NamespaceID uuid.UUID `json:"namespace_id,omitempty"`
 	// Roots holds the value of the "roots" field.
-	Roots blackhole.RootIDs `json:"roots,omitempty"`
+	Roots model.RootIDs `json:"roots,omitempty"`
 	// TorrentDigest holds the value of the "torrent_digest" field.
 	TorrentDigest []byte `json:"torrent_digest,omitempty"`
 	// SettleNs holds the value of the "settle_ns" field.
@@ -33,7 +33,7 @@ type BlackholeState struct {
 	// Phase holds the value of the "phase" field.
 	Phase blackholestate.Phase `json:"phase,omitempty"`
 	// Baseline holds the value of the "baseline" field.
-	Baseline blackhole.Baseline `json:"baseline,omitempty"`
+	Baseline model.Baseline `json:"baseline,omitempty"`
 	// Revision holds the value of the "revision" field.
 	Revision int64 `json:"revision,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.

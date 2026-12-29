@@ -10,7 +10,6 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -28,7 +27,7 @@ type IndexerDiscoveredRelease struct {
 	// DiscoveredAt holds the value of the "discovered_at" field.
 	DiscoveredAt time.Time `json:"discovered_at,omitempty"`
 	// Release holds the value of the "release" field.
-	Release acquisition.Release `json:"release,omitempty"`
+	Release model.IndexerRelease `json:"release,omitempty"`
 	// Verdicts holds the value of the "verdicts" field.
 	Verdicts map[int]model.Release `json:"verdicts,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.

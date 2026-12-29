@@ -10,9 +10,9 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // DefinitionSetCreate is the builder for creating a DefinitionSet entity.
@@ -69,7 +69,7 @@ func (_c *DefinitionSetCreate) SetNillableStatus(v *definitionset.Status) *Defin
 }
 
 // SetReport sets the "report" field.
-func (_c *DefinitionSetCreate) SetReport(v feed.Report) *DefinitionSetCreate {
+func (_c *DefinitionSetCreate) SetReport(v model.DefinitionReport) *DefinitionSetCreate {
 	_c.mutation.SetReport(v)
 	return _c
 }

@@ -10,9 +10,9 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
-	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // BlackholeStateCreate is the builder for creating a BlackholeState entity.
@@ -35,7 +35,7 @@ func (_c *BlackholeStateCreate) SetNamespaceID(v uuid.UUID) *BlackholeStateCreat
 }
 
 // SetRoots sets the "roots" field.
-func (_c *BlackholeStateCreate) SetRoots(v blackhole.RootIDs) *BlackholeStateCreate {
+func (_c *BlackholeStateCreate) SetRoots(v model.RootIDs) *BlackholeStateCreate {
 	_c.mutation.SetRoots(v)
 	return _c
 }
@@ -59,7 +59,7 @@ func (_c *BlackholeStateCreate) SetPhase(v blackholestate.Phase) *BlackholeState
 }
 
 // SetBaseline sets the "baseline" field.
-func (_c *BlackholeStateCreate) SetBaseline(v blackhole.Baseline) *BlackholeStateCreate {
+func (_c *BlackholeStateCreate) SetBaseline(v model.Baseline) *BlackholeStateCreate {
 	_c.mutation.SetBaseline(v)
 	return _c
 }

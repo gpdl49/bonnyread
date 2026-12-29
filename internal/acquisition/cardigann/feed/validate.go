@@ -9,40 +9,15 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
 	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // SupportedSchemaVersions is the engine's Supported set (ACQ-047).
 var SupportedSchemaVersions = []int{11}
 
-// Meta is the definition metadata stored beside the body (03-acquisition §18).
-type Meta struct {
-	ID           string   `json:"id,omitempty"`
-	Name         string   `json:"name,omitempty"`
-	Type         string   `json:"type,omitempty"`
-	Language     string   `json:"language,omitempty"`
-	Links        []string `json:"links,omitempty"`
-	LegacyLinks  []string `json:"legacylinks,omitempty"`
-	Replaces     []string `json:"replaces,omitempty"`
-	RequestDelay float64  `json:"requestDelay,omitempty"`
-	// Tombstone is set for an IRC definition that retires its id (ACQ-051).
-	Tombstone *Tombstone `json:"tombstone,omitempty"`
-}
-
-// Tombstone records why an IRC definition id was retired and its successor.
-type Tombstone struct {
-	Reason  string `json:"reason,omitempty"`
-	AliasOf string `json:"aliasOf,omitempty"`
-}
-
-// Result is the validation outcome of one file. Errors and warnings are
-// fixed codes, so reports never echo definition text.
-type Result struct {
-	DefID    string   `json:"id"`
-	Valid    bool     `json:"valid"`
-	Errors   []string `json:"errors,omitempty"`
-	Warnings []string `json:"warnings,omitempty"`
-	Meta     Meta     `json:"meta"`
-}
+type Meta = model.DefinitionMeta
+type Tombstone = model.DefinitionTombstone
+type Result = model.DefinitionResult
 
 // IsDefinition reports whether a feed file is a definition rather than a
 // support file such as schema.json.
@@ -179,22 +154,4 @@ func scalars(n *yaml.Node) []string {
 	return out
 }
 
-// Report summarises one definition set (ACQ-046). Only files with errors or
-// warnings are listed.
-type Report struct {
-	Definitions int      `json:"definitions"`
-	Valid       int      `json:"valid"`
-	Issues      []Result `json:"issues,omitempty"`
-}
-
-// Add records one validation result.
-func (r *Report) Add(result Result) {
-	r.Definitions++
-	if result.Valid {
-		r.Valid++
-	}
-	if !result.Valid || len(result.Warnings) > 0 {
-		result.Meta = Meta{}
-		r.Issues = append(r.Issues, result)
-	}
-}
+type Report = model.DefinitionReport

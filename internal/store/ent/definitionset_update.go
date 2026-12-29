@@ -10,10 +10,10 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // DefinitionSetUpdate is the builder for updating DefinitionSet entities.
@@ -44,13 +44,13 @@ func (_u *DefinitionSetUpdate) SetNillableStatus(v *definitionset.Status) *Defin
 }
 
 // SetReport sets the "report" field.
-func (_u *DefinitionSetUpdate) SetReport(v feed.Report) *DefinitionSetUpdate {
+func (_u *DefinitionSetUpdate) SetReport(v model.DefinitionReport) *DefinitionSetUpdate {
 	_u.mutation.SetReport(v)
 	return _u
 }
 
 // SetNillableReport sets the "report" field if the given value is not nil.
-func (_u *DefinitionSetUpdate) SetNillableReport(v *feed.Report) *DefinitionSetUpdate {
+func (_u *DefinitionSetUpdate) SetNillableReport(v *model.DefinitionReport) *DefinitionSetUpdate {
 	if v != nil {
 		_u.SetReport(*v)
 	}
@@ -233,13 +233,13 @@ func (_u *DefinitionSetUpdateOne) SetNillableStatus(v *definitionset.Status) *De
 }
 
 // SetReport sets the "report" field.
-func (_u *DefinitionSetUpdateOne) SetReport(v feed.Report) *DefinitionSetUpdateOne {
+func (_u *DefinitionSetUpdateOne) SetReport(v model.DefinitionReport) *DefinitionSetUpdateOne {
 	_u.mutation.SetReport(v)
 	return _u
 }
 
 // SetNillableReport sets the "report" field if the given value is not nil.
-func (_u *DefinitionSetUpdateOne) SetNillableReport(v *feed.Report) *DefinitionSetUpdateOne {
+func (_u *DefinitionSetUpdateOne) SetNillableReport(v *model.DefinitionReport) *DefinitionSetUpdateOne {
 	if v != nil {
 		_u.SetReport(*v)
 	}
