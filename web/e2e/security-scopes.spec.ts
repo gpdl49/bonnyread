@@ -186,9 +186,8 @@ test('an assignment limited to a media kind without movies lists no movies', asy
   const { list, form } = await openAssignments(page, username);
   await form.getByLabel('Role', { exact: true }).selectOption('viewer');
   await form.getByRole('checkbox', { name: 'Music', exact: true }).check();
-  await form.getByRole('checkbox', { name: 'Include adult content' }).check();
   await form.getByRole('button', { name: 'Add assignment' }).click();
-  const music = 'Viewer · Music · All library groups · Adult content';
+  const music = 'Viewer · Music · All library groups';
   await expect(list.getByRole('listitem').filter({ hasText: music })).toHaveCount(1);
   await list.getByRole('button', { name: `Remove ${unlimitedViewer} from ${username}`, exact: true }).click();
   await expect(list.getByRole('listitem')).toHaveText([music]);
@@ -197,7 +196,7 @@ test('an assignment limited to a media kind without movies lists no movies', asy
   // An Owner assignment cannot be scoped, so the form drops the scope fields.
   await form.getByLabel('Role', { exact: true }).selectOption('owner');
   await expect(form.getByRole('group', { name: 'Media kinds' })).toHaveCount(0);
-  await expect(form.getByText('An Owner assignment covers every media kind, library group and adult content.')).toBeVisible();
+  await expect(form.getByText('An Owner assignment covers every media kind and library group.')).toBeVisible();
   await users.getByRole('button', { name: `Close assignments for ${username}`, exact: true }).click();
   await expect(list).toHaveCount(0);
 

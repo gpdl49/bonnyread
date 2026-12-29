@@ -10,6 +10,7 @@
 # example `go build -ldflags "$(./scripts/build-ldflags)" ./cmd/bonnyread`,
 # so the keys never reach a log, a build argument or an image layer. Errors
 # name the variable and never its value.
+# Set BONNYREAD_REQUIRE_PROJECT_KEYS=1 for a release that needs both keys.
 set -eu
 
 package=github.com/gpdl49/bonnyread/internal/projectkeys
@@ -19,7 +20,13 @@ add() {
     name=$1
     variable=$2
     eval "value=\${$name:-}"
-    [ -n "$value" ] || return 0
+    if [ -z "$value" ]; then
+        if [ "${BONNYREAD_REQUIRE_PROJECT_KEYS:-0}" = 1 ]; then
+            printf 'build-ldflags: %s is required for a release build\n' "$name" >&2
+            exit 1
+        fi
+        return 0
+    fi
     case $value in
         *[!A-Za-z0-9._-]*)
             printf 'build-ldflags: %s contains characters other than letters, digits, ".", "_" and "-"\n' "$name" >&2

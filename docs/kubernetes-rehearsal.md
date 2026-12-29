@@ -1,5 +1,7 @@
 # Isolated Kubernetes rehearsal
 
+This is the existing disposable SQLite development smoke test. The P1 deployment uses one Helm-managed application replica with PostgreSQL (D35, D36). Chart defaults and bundled NZBFast are decided, not built yet. The supervised P1 trial uses a separate test library and separate download clients (D42).
+
 Use this profile to check the shipped web UI, first Owner, fixture metadata,
 probes, and SQLite persistence on a disposable Kubernetes installation. The
 fixture sidecar serves the synthetic **Lantern Harbor** movie over pod
@@ -94,8 +96,8 @@ platform manifest digest in runtime status. Compare the reported runtime
 identity with the corresponding platform manifest or image config digest.
 Record the expected mapping and redact infrastructure details in shared evidence.
 Investigate any mount, permission, Secret, image-pull, or probe events before
-continuing. Readiness at this revision follows startup migrations and DB
-availability. Use the app listener for all three probes (DEP-012/056).
+continuing. Readiness follows startup migrations and DB availability, and
+fails while the pod drains. Use the app listener for all three probes (DEP-012/056).
 
 In a separate terminal, with the same context and namespace, start the
 loopback-only forward and keep it open during the smoke.

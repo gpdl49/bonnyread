@@ -1,3 +1,5 @@
+database:
+  driver: sqlite
 image:
   tag: sha-0000000000000000000000000000000000000000
 indexer:

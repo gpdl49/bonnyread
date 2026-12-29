@@ -135,7 +135,7 @@
           {#each roles as role (role)}<option value={role}>{roleLabels[role]}</option>{/each}
         </select>
         <fieldset class="kinds">
-          <legend>Media kinds (none ticked means all except adult)</legend>
+          <legend>Media kinds (none ticked means all)</legend>
           {#each scopeKinds as kind (kind)}
             <label class="check"><input type="checkbox" checked={draft.kinds.includes(kind)} disabled={busy}
               onchange={(event) => toggleKind(kind, event.currentTarget.checked)} /> {kind === 'tv' ? 'TV' : 'Movies'}</label>

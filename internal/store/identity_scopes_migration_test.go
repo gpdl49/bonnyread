@@ -123,22 +123,20 @@ func TestUpgradeToIdentityScopes(t *testing.T) {
 	if row, err := upgraded.Catalog.Session.Get(ctx, "session-hash"); err != nil || row.PrincipalVersion != 3 {
 		t.Fatalf("session changed: %v (%v)", row, err)
 	}
-	// Each user's role became one unscoped manual assignment; only the
-	// Owner's includes adult content (IAM-066).
+	// Each user's role became one unscoped manual assignment.
 	rows, err := upgraded.Catalog.RoleAssignment.Query().Order(ent.Asc("user_id")).All(ctx)
 	if err != nil || len(rows) != 3 {
 		t.Fatalf("assignments %v (%v)", rows, err)
 	}
 	want := []struct {
 		user, role string
-		adult      bool
 	}{
-		{"01937000-0000-7000-8000-000000000001", "owner", true},
-		{"01937000-0000-7000-8000-000000000002", "viewer", false},
-		{"01937000-0000-7000-8000-000000000003", "service", false},
+		{"01937000-0000-7000-8000-000000000001", "owner"},
+		{"01937000-0000-7000-8000-000000000002", "viewer"},
+		{"01937000-0000-7000-8000-000000000003", "service"},
 	}
 	for i, row := range rows {
-		if row.UserID != want[i].user || string(row.Role) != want[i].role || row.Adult != want[i].adult ||
+		if row.UserID != want[i].user || string(row.Role) != want[i].role ||
 			row.Source != "manual" || len(row.Kinds) != 0 || len(row.LibraryGroups) != 0 || row.Ownership != nil ||
 			row.CreatedAt.Sub(created).Abs() > time.Second {
 			t.Fatalf("assignment %d: %+v", i, row)

@@ -17,7 +17,7 @@ type Item struct{ ent.Schema }
 func (Item) Fields() []ent.Field {
 	return append(domainTimestamps(),
 		field.Int64("id"),
-		field.Enum("kind").Values("episode", "movie", "album", "book", "scene", "adult_movie", "issue").Immutable(),
+		field.Enum("kind").Values("episode", "movie", "album", "book", "issue").Immutable(),
 		field.String("title").NotEmpty(),
 		field.String("clean_title").NotEmpty(),
 		field.Time("release_at").Optional().Nillable(),
@@ -48,7 +48,7 @@ func (Item) Indexes() []ent.Index {
 
 func (Item) Annotations() []entschema.Annotation {
 	return []entschema.Annotation{entsql.Checks(map[string]string{
-		"item_container_by_kind": "((kind IN ('movie', 'adult_movie') AND container_id IS NULL) OR (kind NOT IN ('movie', 'adult_movie') AND container_id IS NOT NULL))",
+		"item_container_by_kind": "((kind = 'movie' AND container_id IS NULL) OR (kind <> 'movie' AND container_id IS NOT NULL))",
 	})}
 }
 

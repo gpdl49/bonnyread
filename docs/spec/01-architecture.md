@@ -12,7 +12,7 @@ This file specifies the overall shape of bonnyread: the system context, the clie
 | **Role** | A set of services a node runs: `api` (HTTP, SSE) and `worker` (job workers, scheduler loop, lease manager). Default: both. |
 | **Platform** | The runtime kernel packages under `internal/platform/`. They know nothing about media. |
 | **Domain** | The pipeline packages (acquisition, evaluation, downloads, import, library, profiles, metadata, subtitles, identity, requests). |
-| **Media-kind module** | A package under `internal/kinds/<kind>/` (tv, movie, music, book, adult, comic) that contributes kind-specific behaviour through `registry.Module`. |
+| **Media-kind module** | A package under `internal/kinds/<kind>/` (tv, movie, music, book, comic) that contributes kind-specific behaviour through `registry.Module`. |
 | **Job** | A durable unit of background work in the database-backed queue (`12-platform.md` §4). |
 | **Schedule row** | A database row that periodically enqueues a job (`12-platform.md` §5). Replaces "leader-scheduled" work. |
 | **Lease** | A database row granting one node exclusive ownership of a long-lived connection, with a fencing token (`12-platform.md` §6). |
@@ -53,7 +53,7 @@ Alias: design documents say "leader election" for D14 singleton work. After D20 
 
 **ARC-001** (MUST) bonnyread **MUST** be a single Go binary (the core) that contains all business logic, the REST API, the SSE endpoint, the embedded web UI and every built-in provider. There **MUST NOT** be separate services for indexers, subtitles, requests or any other area. _Source: D2, D12; design/runtime.md §3.1._
 
-**ARC-002** (MUST) All durable state **MUST** live in one relational database: PostgreSQL ≥ 15 or SQLite. Another datastore (Redis, message broker, object store, shared data volume) **MUST NOT** be required in any topology. _Source: D13 as amended by D20; open-issues A2, B5._
+**ARC-002** (MUST) All durable state **MUST** live in one relational database. PostgreSQL ≥ 15 is required for real use and SQLite is used for development and tests (D35).
 
 **ARC-003** (MUST) The core **MUST NOT** depend on any hosted service operated by the project in v1. Outside services are called directly (metadata sources, trackers, definition feeds). _Source: D3c._
 
@@ -72,7 +72,7 @@ Alias: design documents say "leader election" for D14 singleton work. After D20 
 | Client | Phase | Transport | Credential |
 |---|---|---|---|
 | Web SPA served by the core | P1 | same-origin fetch + `EventSource` | session cookie |
-| Tauri desktop app | P1 | native (Rust) HTTP client exposed to the UI; SSE via fetch stream | device credential in the OS keychain |
+| Tauri desktop app | After P1 (D35) | native (Rust) HTTP client exposed to the UI; SSE via fetch stream | device credential in the OS keychain |
 | Tauri mobile apps | later | as desktop; HTTPS only | device credential |
 | CLI (`bonnyread` subcommands and the generated Go client) | P1 | HTTP, or direct DB access for offline admin commands (`migrate`, `backup`, `restore`, `db …`) | API key, or local OS access |
 | Generated SDKs | P1 (spec published only) | HTTP | API key |
@@ -82,7 +82,7 @@ Details are in `11-api-and-clients.md`. _Source: D12, D18; design/identity-api-d
 
 **ARC-009** (MUST NOT) Clients **MUST NOT** contain business logic that the server does not also enforce. Crux or any shared client-side core **MUST NOT** be used. _Source: D12._
 
-**ARC-010** (MUST) Native apps **MUST** negotiate compatibility through `GET /api/v1/meta` (`apiVersion`, `minClientApiVersion`). When the bundled UI is incompatible with the server, the app **MUST** offer the server's own web UI in the system browser and **MUST NOT** load remote UI code into its privileged webview. _Source: open-issues A7; design/identity-api-deployment.md §3.8._
+**ARC-010** (MUST) [After P1, D35] Native apps **MUST** negotiate compatibility through `GET /api/v1/meta` (`apiVersion`, `minClientApiVersion`). When the bundled UI is incompatible with the server, the app **MUST** offer the server's own web UI in the system browser and **MUST NOT** load remote UI code into its privileged webview. _Source: open-issues A7; design/identity-api-deployment.md §3.8._
 
 **ARC-011** (MUST NOT) v1 **MUST NOT** include mobile push notifications (APNs/FCM). Background notification on phones is served by existing notification targets (for example ntfy, Pushover, Telegram). _Source: D20; open-issues B13._
 
@@ -91,17 +91,17 @@ Details are in `11-api-and-clients.md`. _Source: D12, D18; design/identity-api-d
 The three topologies share one binary and one code path; they differ only in database, number of nodes and how clients reach the core. Packaging detail is in `13-deployment.md`.
 
 ```
-A. Desktop, single user                       B. Home server / NAS
+A. Desktop (after P1, D35), single user                       B. Standalone home server (after P1, D35) / NAS
 ┌──────────── one machine ─────────────┐      browser / Tauri / phone
 │ Tauri app ──127.0.0.1:7979──► core    │           │ HTTPS
 │  (UI, tray,          (OS service,     │           ▼
-│   keychain)           SQLite)         │      reverse proxy ──► core :7979 (1 node)
-│      └── local socket / named pipe ──►│                         SQLite or PostgreSQL
+│   keychain)           DB TBD)         │      reverse proxy ──► core :7979 (1 node)
+│      └── local socket / named pipe ──►│                         PostgreSQL
 │          (pairing, OS peer creds)     │                         /data /media /downloads
 └───────────────────────────────────────┘
 
-C. Kubernetes HA
- clients ─HTTPS─► Ingress ─► Service ─► N core pods (stateless, all roles)
+C. Kubernetes (D35, D36)
+ clients ─HTTPS─► Ingress ─► Service ─► one core pod in P1; N in P2
                                           │  admin listener :9979 (/metrics, /livez, /readyz)
                                           ├─► PostgreSQL ≥ 15 (managed or operator)
                                           └─► RWX volumes: media, downloads, staging
@@ -109,21 +109,29 @@ C. Kubernetes HA
  Prometheus ─► per-pod /metrics (PodMonitor) + /metrics/cluster once via Service
 ```
 
-**ARC-012** (MUST) Topology A (desktop) **MUST** run the core as an OS service (not as a child of the app) on SQLite, listening on loopback by default, and **MUST** pair the desktop app over a local socket or named pipe authenticated by OS peer credentials, issuing a revocable device credential. The service **MUST** keep running when the app is closed. _Source: D12 as amended by D20; D18; open-issues A15, B13._
+**ARC-012** (MUST) [After P1, D35] Topology A (desktop) **MUST** run the core as an OS service (not as a child of the app) with a database to be decided when desktop work resumes, listening on loopback by default, and **MUST** pair the desktop app over a local socket or named pipe authenticated by OS peer credentials, issuing a revocable device credential. The service **MUST** keep running when the app is closed. _Source: D12 as amended by D20; D18; open-issues A15, B13._
 
-**ARC-013** (MUST) Topology A **MUST** allow opting in to remote access ("allow access from other devices"), which binds non-loopback addresses and enables TLS; the security prerequisites for that switch are in `10-identity-and-access.md`. _Source: design/identity-api-deployment.md §3.10._
+**ARC-013** (MUST) [After P1, D35] Topology A **MUST** allow opting in to remote access ("allow access from other devices"), which binds non-loopback addresses and enables TLS; the security prerequisites for that switch are in `10-identity-and-access.md`. _Source: design/identity-api-deployment.md §3.10._
 
-**ARC-014** (MUST) Topology B (home server) **MUST** support one node on SQLite or PostgreSQL, run from a container image or OS package, behind an optional reverse proxy, including hosting under a sub-path. _Source: D18; design/identity-api-deployment.md §3.10._
+**ARC-014** (MUST) [After P1, D35] Topology B (home server) **MUST** support one node on PostgreSQL, run from a container image or OS package, behind an optional reverse proxy, including hosting under a sub-path. _Source: D18; design/identity-api-deployment.md §3.10._
 
-**ARC-015** (MUST) Topology C (Kubernetes HA) **MUST** support N ≥ 2 active-active nodes on PostgreSQL behind a load balancer with no sticky sessions. Running more than one node against SQLite **MUST** be impossible (`12-platform.md` §1, data-directory lock). _Source: D14, D18._
+**ARC-015** (MUST) [P2, D36] Topology C (Kubernetes HA) **MUST** support N ≥ 2 active-active nodes on PostgreSQL behind a load balancer with no sticky sessions. Running more than one node against SQLite **MUST** be impossible (`12-platform.md` §1, data-directory lock). _Source: D14, D18._
 
-**ARC-016** (SHOULD) The macOS desktop install **SHOULD** default to a per-user agent, with a system daemon package for "server mode" [OPN-023]. _Source: open-issues Group C (identity)._
+**ARC-016** (SHOULD) [After P1, D35] The macOS desktop install **SHOULD** default to a per-user agent, with a system daemon package for "server mode" [OPN-023]. _Source: open-issues Group C (identity)._
 
-**ARC-017** (MUST) A single node **MUST** be the default deployment in every topology; HA is opt-in and needs no code or feature differences, only configuration. _Source: D14; design/runtime.md invariant N3._
+**ARC-017** (MUST) A single node **MUST** be the default deployment in every topology; P1 runs one Helm-deployed PostgreSQL replica of the application; multiple application replicas are a P2 deliverable (D35, D36). _Source: D14; design/runtime.md invariant N3._
 
-**ARC-018** (MUST) A single-node SQLite installation **MUST** be upgradable to PostgreSQL (single node or HA) through `bonnyread db copy` [OPN-072]. _Source: open-issues Group C (runtime); design/runtime.md §3.14._
+**ARC-018** (MUST) The existing `bonnyread db copy` tool moves a stopped SQLite development database into an empty PostgreSQL database. It is outside P1 (D35) [OPN-072]. _Source: open-issues Group C (runtime); design/runtime.md §3.14._
 
 ### 4. Code organisation
+
+_Status (2026-12-27), ARC-021, ARC-022, ARC-024 to ARC-026, ARC-028:_ not implemented as specified. The tree below is the target. The code has one level of packages under `internal/`, without `platform/`, `domain/` or `kinds/`:
+
+- runtime: `store`, `storage`, `schedule`, `lease`, `claim`, `jobkey`, `node`, `notify`, `health`, `housekeeping`, `backup`, `httpx`, `ratelimit`, `dotnetregex`, `plugins`, `metrics`, `telemetry`, `credentials`, `projectkeys`, `localpeer`, `lan`, `service`;
+- domain: `acquisition`, `backlog`, `downloads`, `evaluation`, `fileclass`, `identity`, `importpipeline`, `library`, `libraryadoption`, `libraryscan`, `metadata`, `metadatawriter`, `naming`, `nzbfast`, `pcd`, `placement`, `profiles`, `recycle`, `releaseparser`, `request`, `settingspreview`, `tvimportplan`, `wanted`;
+- API: `httpapi` and `requestapi`. `app` is the composition root (ARC-020) and also holds the job workers and most TV and movie workflow code.
+
+There is no `registry.Module` or Registrar, no kind module or build tag for phase-3 kinds, and no `go list -deps` test. The ent schema is in `internal/store/ent/schema`.
 
 ```
 cmd/bonnyread/            main: flags → config → app.Run; subcommands
@@ -133,7 +141,7 @@ internal/
     housekeeping/ backup/ obs/ httpx/ ratelimit/ regex/ plugin/ registry/
   domain/<area>/          acquisition, evaluation, download, importing, library, profile,
                           metadata, subtitle, identity, request, …
-  kinds/<kind>/           tv, movie, music, book, adult, comic
+  kinds/<kind>/           tv, movie, music, book, comic
   api/                    REST + SSE handlers (generated from OpenAPI)
   app/                    composition root
 plugins/<kind>/<id>/      first-party WASM plug-in sources, built to .wasm in CI
@@ -143,6 +151,8 @@ plugins/<kind>/<id>/      first-party WASM plug-in sources, built to .wasm in CI
 
 **ARC-020** (MUST) Wiring **MUST** be explicit in the composition root (`internal/app`). There **MUST NOT** be a dependency-injection container, `init()`-based registration or reflection-based dispatch. _Source: design/runtime.md §3.1; D19._
 
+_Status (2026-12-29), ARC-021–028:_ D37 schedules the behaviour-preserving restructure before TV automation, after adult removal. The registrar and dependency enforcement come first. The restructure is decided, not built yet. D36 retains the two-process PostgreSQL CI tests and requires new code to stay safe across nodes.
+
 **ARC-021** (MUST) Package dependencies **MUST** obey these rules:
 
 | # | Rule |
@@ -150,7 +160,7 @@ plugins/<kind>/<id>/      first-party WASM plug-in sources, built to .wasm in CI
 | 1 | `platform/*` imports only the standard library, third-party libraries, other `platform/*` packages and the generated `store/ent`. It never imports `domain`, `kinds`, `api` or `app`. |
 | 2 | `domain/*` imports `platform/*` and other `domain/*` packages in an acyclic order. A would-be cycle is broken by an interface owned by the lower package or by a durable event subscriber. |
 | 3 | `kinds/*` import `domain/*` and `platform/*`, never each other. |
-| 4 | `api` imports `domain`, `kinds` (through interfaces) and `platform`. Nothing imports `api` or `app`. |
+| 4 | `api` imports `domain`, `kinds` (through interfaces) and `platform`. Nothing imports `api` or `app`, except the composition roots: `app` may import `api`, and `cmd/*` may import both. |
 
 _Source: design/runtime.md §3.1._
 
@@ -172,7 +182,7 @@ type Module interface {
 
 The registrar **MUST** be frozen before the lifecycle starts; registration after freeze is a programming error that fails startup. The Registrar API is specified in `12-platform.md` §3. _Source: design/runtime.md §3.1._
 
-**ARC-026** (MUST) The composition root **MUST** build the module list explicitly. Phase-3 media kinds (book, adult, comic) **MUST** be excludable with a build tag without breaking the build. _Source: design/runtime.md §3.1; D2._
+**ARC-026** (MUST) The composition root **MUST** build the module list explicitly. Phase-3 media kinds (book, comic) **MUST** be excludable with a build tag without breaking the build. _Source: design/runtime.md §3.1; D2._
 
 **ARC-027** (MUST) The data model and pipeline **MUST** support every media kind from P1, so that adding a kind module in P2 or P3 needs no schema rewrite of shared entities. _Source: D2; open-issues A17._
 
@@ -222,7 +232,7 @@ D14 as amended by D20 and open-issues A1–A4:
 
 **ARC-040** (MUST) A single SQLite node and an N-node PostgreSQL cluster **MUST** run the same code paths. Only the claim SQL, the doorbell (no-op on SQLite), the lease backend (in-memory, always granted, on SQLite) and the rate-limiter backend (in-memory on SQLite) **MAY** differ, each behind one interface with a shared conformance test suite. _Source: design/runtime.md invariant N3._
 
-**ARC-041** (MUST) Failover targets: work held under a lease **MUST** fail over within 20 s of a crash and within 1 s of a graceful shutdown; a job whose node crashed **MUST** become claimable within 60 s; new work **MUST** be claimable by surviving nodes immediately. _Source: design/runtime.md §3.5, §4.1._
+**ARC-041** (MUST) [P2, D36] Failover targets: work held under a lease **MUST** fail over within 20 s of a crash and within 1 s of a graceful shutdown; a job whose node crashed **MUST** become claimable within 60 s; new work **MUST** be claimable by surviving nodes immediately. _Source: design/runtime.md §3.5, §4.1._
 
 Work placement summary (normative through the requirements above):
 
@@ -254,13 +264,13 @@ Work placement summary (normative through the requirements above):
 
 ### 8. Rolling upgrades and version skew
 
-**ARC-049** (MUST) Schema migrations **MUST** follow expand/contract: a release **MAY** only add tables, columns (nullable or defaulted), indexes and constraints that N-1 code tolerates; renames, drops and tightening constraints **MUST** land in a later release, after the release that stopped using the old shape. _Source: open-issues A7; design/runtime.md §3.2._
+**ARC-049** (MUST) Schema migrations **MUST** follow expand/contract: a release **MAY** only add tables, columns (nullable or defaulted), indexes and constraints that N-1 code tolerates; renames, drops and tightening constraints **MUST** land in a later release, after the release that stopped using the old shape. Before the first stable release, D25 allows explicitly marked exceptions, including D34. _Source: open-issues A7; design/runtime.md §3.2._
 
-**ARC-050** (MUST) Release N's binary **MUST** work correctly against the schema of release N+1 during a rollout (N-1 compatibility). The schema **MUST** record the minimum binary version it supports, and a binary older than that **MUST** refuse to start (`12-platform.md` §1). _Source: open-issues A7._
+**ARC-050** (MUST) [P2, D36] Release N's binary **MUST** work against the schema of release N+1 during a rollout. Startup schema compatibility follows the migration markers in PLT-009 (D41).
 
-**ARC-051** (MUST) The public API **MUST** only change additively within `/api/v1` (new resources, new optional fields, new enum values that clients must tolerate). CI **MUST** gate this with `oasdiff breaking` against the last release's specification. _Source: open-issues A7; design/identity-api-deployment.md §3.6._
+**ARC-051** (MUST) [From the first stable release, D42] The public API **MUST** only change additively within `/api/v1` (new resources, new optional fields, new enum values that clients must tolerate). CI **MUST** gate this with `oasdiff breaking` against the last release's specification. _Source: open-issues A7; design/identity-api-deployment.md §3.6._
 
-**ARC-052** (MUST) In a mixed-version cluster, a node **MUST** claim only job kinds it has registered, **MUST** accept job arguments written by the previous release, and new job-argument fields **MUST** be optional. Event envelope changes **MUST** be additive within `bonnyread.event/1`. _Source: open-issues A7 (applied to jobs and events)._
+**ARC-052** (MUST) [P2, D36] In a mixed-version cluster, a node **MUST** claim only job kinds it has registered, **MUST** accept job arguments written by the previous release, and new job-argument fields **MUST** be optional. Event envelope changes **MUST** be additive within `bonnyread.event/1`. _Source: open-issues A7 (applied to jobs and events)._
 
 **ARC-053** (MUST) The `node` table **MUST** record each node's binary and schema versions, and a health check **MUST** warn while more than one binary version is live. _Source: design/runtime.md §3.2._
 
@@ -268,7 +278,7 @@ Work placement summary (normative through the requirements above):
 
 **ARC-054** (MUST) Each node **MUST** detect and advertise, in its `node` row, the native tools it can run with their versions (at least `ffprobe`, `fpcalc`, `alass`, `ffsubsync`, `ffmpeg`). Each job kind **MUST** declare the tools it requires. A node **MUST** claim only jobs whose requirements it satisfies. _Source: open-issues A6._
 
-**ARC-055** (MUST) Desktop installers and container images **MUST** bundle `ffprobe` and `fpcalc`. `alass` **MUST** be bundled where its licence allows; `ffsubsync` is optional. _Source: open-issues A6._
+**ARC-055** (MUST) The container image **MUST** bundle `ffprobe` and `fpcalc`. Desktop installers and native packages are after P1 and **MUST** bundle `ffprobe` when that work resumes (D35). `alass` **MUST** be bundled where its licence allows; `ffsubsync` is optional. _Source: open-issues A6._
 
 **ARC-056** (MUST) When jobs of a kind have waited longer than 5 minutes and no live node advertises the tools that kind requires, a health issue **MUST** be raised naming the missing tool. _Source: open-issues A6 (derived failure path)._
 
@@ -298,7 +308,7 @@ The detailed rules live in `10-identity-and-access.md`, `11-api-and-clients.md`,
 
 **ARC-066** (MUST) Secrets (service keys, passwords, tokens) **MUST** be stored in the database, write-only through the API, redacted from logs, errors, history and sanitised exports. Encryption at rest is the database's (or disk's) responsibility. Bootstrap secrets that unlock the database (DSN, TLS key, OIDC bootstrap) **MUST** come from the bootstrap config file or environment (`*_FILE` supported). _Source: D16 as amended by D20; open-issues A8._
 
-**ARC-067** (MUST) Backup archives **MUST** support optional passphrase encryption, and a clearly labelled sanitised export **MUST** exist (`12-platform.md` §16). _Source: D20; open-issues B10._
+**ARC-067** (MUST) [Outside P1 for SQLite backup work, D35] Backup archives **MUST** support optional passphrase encryption, and a clearly labelled sanitised export **MUST** exist (`12-platform.md` §16). _Source: D20; open-issues B10._
 
 **ARC-068** (MUST) Outbound TLS verification **MUST** always be on; per-connection trust is expressed by a pinned certificate or a custom CA, never by disabling verification. _Source: design/identity-api-deployment.md invariant I4._
 
@@ -316,11 +326,11 @@ The detailed rules live in `10-identity-and-access.md`, `11-api-and-clients.md`,
 
 **ARC-075** (SHOULD) TOTP **SHOULD** be mandatory for Owner and Admin accounts unless the server is loopback-only [OPN-022]; the rule itself is specified in `10-identity-and-access.md`. _Source: open-issues Group C (identity)._
 
-**ARC-076** (MUST) Before the first public release, a `go-licenses` scan of the final module graph **MUST** be run, and the D5b legal review **MUST** cover the items in open-issues B12, including runtime-fetched content stored in user databases and backups. _Source: D5, D20; open-issues A2, B12._
+**ARC-076** (MUST) After P1 and before the first public release (D42), a `go-licenses` scan of the final module graph **MUST** be run, and the D5b legal review **MUST** cover the items in open-issues B12, including runtime-fetched content stored in user databases and backups. _Source: D5, D20; open-issues A2, B12._
 
 ## Data model
 
-Architecture introduces no entities of its own. The platform tables it relies on (`node`, `job`, `schedule`, `lease`, `event_log`, `rate_limit_*`, `schema_meta`, …) are defined in `12-platform.md` §Data model; shared domain entities in `02-domain-model.md`.
+Architecture introduces no entities of its own. The platform tables it relies on (`node`, `job`, `schedule`, `lease`, `event_log`, `rate_limit_*`, `bonnyread_atlas_revisions`, …) are defined in `12-platform.md` §Data model; shared domain entities in `02-domain-model.md`.
 
 ## Flows
 

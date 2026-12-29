@@ -1,6 +1,6 @@
 # Design: Download lifecycle
 
-D21 and [the downloads specification](../spec/05-downloads.md) define the supported adapters. NZBFast is the only Usenet client. The SABnzbd, NZBGet and Usenet blackhole discussions below document the earlier design and reference behavior. [NZBFast audit](../audit/findings.md)
+D21 and [the downloads specification](../spec/05-downloads.md) define the supported adapters. NZBFast is the only Usenet client. The SABnzbd, NZBGet and Usenet blackhole discussions below document the earlier design and reference behavior. [NZBFast audit](../audit/findings.md) Later decisions also supersede parts of this text: D20 (one Download can fill several slots; schedule rows replace leader singletons), D29 (native Deluge and rTorrent transports) and D30 (season packs are Downloads).
 
 
 Scope: everything from a **grab decision** to **handing files to import**, then what happens to the client payload afterwards (seeding, removal, housekeeping), plus the "when to search" side of backlog and upgrade scheduling. Replaces the download handling in the PVRs (Sonarr, Radarr, Lidarr, Bookshelf, Whisparr v2/v3), all of Cleanuparr and Unpackerr, Kapowarr's download queue, and the "when to search" parts of Cleanuparr's Seeker and Profilarr's upgrades.
@@ -157,6 +157,8 @@ It polls the Arr queues every 2 min and keys items **by title**. It extracts int
 Package layout: `internal/downloads/{client, client/qbittorrent, …, grab, monitor, policy, extract, failure, seeding, housekeeping, backlog, contentpolicy}`.
 
 ### 3.3 Download-client abstraction
+
+_2026-12-29._ D39 confirms NZBFast as the only Usenet client, with one P1 instance. D40 reopens torrent library selection per client. The current adapters stay in use pending evaluation.
 
 ```go
 type Protocol string // "torrent" | "usenet" | "ddl"
@@ -344,6 +346,8 @@ Notes:
 - Custom-format scores per media file are stored by import/release evaluation when computed. The backlog reads them, and no syncer exists.
 
 ### 3.5 State machine
+
+_2026-12-29._ D39 makes a password-locked NZBFast download fail, blocklist and search again. D41 requires per-target supersession and an alert for unresolved downloads, without repeating uncertain adds.
 
 ```
                             acquisition: Grab(release, slot, targets)
@@ -590,6 +594,8 @@ Every user-visible "why" is the reason enum, rendered through localisation. This
 
 ### 3.10 Seeding manager
 
+_2026-12-29._ D41 keeps NZBFast data removal on by default after verified import.
+
 The seeding manager **owns every torrent after it leaves `downloading`** (I3): imported, failed-but-kept, not_wanted, and later racing (D16). There is no other remover. The Arr's paused-at-ratio condition and Cleanuparr's "not in any queue" exclusion both disappear.
 
 **Library links** (O10), driven by events instead of inode scans:
@@ -679,6 +685,8 @@ This unifies Cleanuparr's Seeker, Profilarr's upgrades, the Arrs' bulk missing/c
 - **Metrics:** searches per lane, grabs per search, upgrades per cycle (D7).
 
 ### 3.13 HA placement (D14)
+
+_2026-12-29._ D36 keeps P1 on one replica. Multi-node failover and multiple NZBFast instances move to P2.
 
 | Work | Placement | Mechanism |
 |---|---|---|

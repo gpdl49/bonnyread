@@ -90,13 +90,10 @@ func (worker *worker) Work(ctx context.Context, job *river.Job[workArgs]) error 
 	// jobs on the same subject (IMP-093). A job waits for a running holder
 	// instead of taking its fence, which would fail the holder after its
 	// external effects and repeat them on retry.
-	subject := workSubject(job.Args)
-	if busy, err := worker.app.store.SubjectBusy(ctx, subject, job.JobRow); err != nil {
-		return err
-	} else if busy {
+	work.fence, err = worker.app.store.ClaimIdle(ctx, workSubject(job.Args), job.JobRow)
+	if errors.Is(err, store.ErrSubjectBusy) {
 		return keyBusySnooze()
 	}
-	work.fence, err = worker.app.store.Claim(ctx, subject, job.JobRow)
 	if err != nil {
 		return err
 	}

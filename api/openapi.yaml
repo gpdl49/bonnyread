@@ -302,7 +302,7 @@ paths:
     post:
       operationId: completeSetup
       summary: Create the first Owner after claiming the setup secret
-      description: Requires the setup cookie from `POST /api/v1/setup/claim`. Creates the Owner (all media kinds, adult included), signs it in with a session cookie and clears the setup cookie. When the server is not loopback-only, the response sets `totpEnrolmentRequired` and the session only reaches operations marked `x-allowed-before-totp` until TOTP is enrolled (IAM-024). A missing or expired setup cookie returns 401 `invalid_credentials`. Once an Owner exists, returns 404.
+      description: Requires the setup cookie from `POST /api/v1/setup/claim`. Creates the Owner (all media kinds), signs it in with a session cookie and clears the setup cookie. When the server is not loopback-only, the response sets `totpEnrolmentRequired` and the session only reaches operations marked `x-allowed-before-totp` until TOTP is enrolled (IAM-024). A missing or expired setup cookie returns 401 `invalid_credentials`. Once an Owner exists, returns 404.
       x-permission: public
       security: []
       requestBody:
@@ -654,7 +654,7 @@ paths:
     post:
       operationId: createMediaServer
       summary: Add a media server for sign-in
-      description: Owner only (`auth_settings:manage`, IAM-073). The default role may not be Owner or Service; it defaults to Requester, and the default scope to every media kind except adult (IAM-040, IAM-066). A Plex server without `machineIdentifier` is asked for it at `<url>/identity`.
+      description: Owner only (`auth_settings:manage`, IAM-073). The default role may not be Owner or Service; it defaults to Requester, and the default scope to every media kind (IAM-040). A Plex server without `machineIdentifier` is asked for it at `<url>/identity`.
       x-permission: auth_settings:manage
       requestBody:
         required: true
@@ -879,7 +879,7 @@ paths:
     put:
       operationId: setUserRole
       summary: Change a user's built-in role
-      description: Only an Owner may assign or remove Owner or Admin, and an Admin may not change an Owner (IAM-073). Demoting the last Owner returns 409 `last_owner`. Service accounts keep the Service role. Replaces the user's `manual` role assignments with one unscoped assignment of the role (every library group and every non-adult kind; Owner includes adult). For a service account, the caller must hold each of the account's permissions unscoped (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction. The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
+      description: Only an Owner may assign or remove Owner or Admin, and an Admin may not change an Owner (IAM-073). Demoting the last Owner returns 409 `last_owner`. Service accounts keep the Service role. Replaces the user's `manual` role assignments with one unscoped assignment of the role (every library group and every media kind). For a service account, the caller must hold each of the account's permissions unscoped (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction. The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
       x-permission: user:update
       x-session-only: true
       requestBody:
@@ -922,7 +922,7 @@ paths:
     post:
       operationId: createRoleAssignment
       summary: Assign a role within a scope
-      description: Adds a `manual` assignment. Only an Owner may assign Owner or Admin or change an Owner (IAM-073). Owner assignments are always unscoped. Including adult content is an explicit opt-in recorded as `scope.adult_granted` (IAM-066). An identical assignment returns 409 `conflict`; an unknown library group returns 422. For a service account, the caller must hold each of the account's permissions within the whole scope of the assignment (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction (IAM-016). The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
+      description: Adds a `manual` assignment. Only an Owner may assign Owner or Admin or change an Owner (IAM-073). Owner assignments are always unscoped. An identical assignment returns 409 `conflict`; an unknown library group returns 422. For a service account, the caller must hold each of the account's permissions within the whole scope of the assignment (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction (IAM-016). The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
       x-permission: user:update
       x-session-only: true
       requestBody:
@@ -7026,7 +7026,7 @@ paths:
     get:
       operationId: listUserRequests
       summary: List visible requests
-      description: Apply kind (including adult opt-in), library-group and ownership scope inside the query before pagination. Bind the opaque cursor to the filtered query (API-024–027).
+      description: Apply kind, library-group and ownership scope inside the query before pagination. Bind the opaque cursor to the filtered query (API-024–027).
       x-permission: request:read
       x-scope:
         kind: request.mediaKind
@@ -7259,14 +7259,12 @@ paths:
               - tv
               - music
               - book
-              - adult
               - comic
             x-enum-varnames:
               - RequestSlotKindMovie
               - RequestSlotKindTv
               - RequestSlotKindMusic
               - RequestSlotKindBook
-              - RequestSlotKindAdult
               - RequestSlotKindComic
       responses:
         '200':
@@ -7788,7 +7786,7 @@ paths:
     get:
       operationId: listIssues
       summary: List visible issues
-      description: Newest first. Kind (including adult opt-in) and ownership scope apply inside the query before pagination; the opaque cursor is bound to the filtered query (API-024–027).
+      description: Newest first. Kind and ownership scope apply inside the query before pagination; the opaque cursor is bound to the filtered query (API-024–027).
       x-permission: issue:read
       x-scope:
         kind: issue.mediaKind
@@ -8455,14 +8453,12 @@ components:
           - tv
           - music
           - book
-          - adult
           - comic
         x-enum-varnames:
           - QuotaPolicyKindMovie
           - QuotaPolicyKindTv
           - QuotaPolicyKindMusic
           - QuotaPolicyKindBook
-          - QuotaPolicyKindAdult
           - QuotaPolicyKindComic
     DiscoveryPageNumber:
       name: page
@@ -9678,8 +9674,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ScopeKind'
-        adult:
-          type: boolean
         libraryGroupIds:
           type: array
           items:
@@ -10218,7 +10212,7 @@ components:
         - ScopeKindMusic
         - ScopeKindBook
         - ScopeKindComic
-      description: A media kind of an assignment scope (IAM-065). Adult content is opted into with `adult`, not listed here (IAM-066).
+      description: A media kind of an assignment scope (IAM-065).
     RoleAssignmentInput:
       type: object
       additionalProperties: false
@@ -10231,12 +10225,9 @@ components:
           type: array
           maxItems: 8
           uniqueItems: true
-          description: Media kinds in scope. Empty or absent means every kind except adult.
+          description: Media kinds in scope. Empty or absent means every media kind.
           items:
             $ref: '#/components/schemas/ScopeKind'
-        adult:
-          type: boolean
-          description: Include adult content (IAM-066). Owner assignments always include it.
         libraryGroupIds:
           type: array
           maxItems: 64
@@ -10261,7 +10252,6 @@ components:
         - role
         - source
         - kinds
-        - adult
         - libraryGroupIds
         - ownership
         - createdAt
@@ -10284,11 +10274,9 @@ components:
             - AssignmentSourceMediaServerDefault
         kinds:
           type: array
-          description: Media kinds in scope; empty means every kind except adult.
+          description: Media kinds in scope; empty means every media kind.
           items:
             $ref: '#/components/schemas/ScopeKind'
-        adult:
-          type: boolean
         libraryGroupIds:
           type: array
           description: Library groups in scope; empty means every group.
@@ -10869,14 +10857,12 @@ components:
             - movie
             - music
             - book
-            - adult
             - comic
           x-enum-varnames:
             - BacklogKindTV
             - BacklogKindMovie
             - BacklogKindMusic
             - BacklogKindBook
-            - BacklogKindAdult
             - BacklogKindComic
         slot:
           type: string
@@ -11176,14 +11162,12 @@ components:
             - movie
             - music
             - book
-            - adult
             - comic
           x-enum-varnames:
             - WantedMediaTV
             - WantedMediaMovie
             - WantedMediaMusic
             - WantedMediaBook
-            - WantedMediaAdult
             - WantedMediaComic
         itemKind:
           type: string
@@ -11192,16 +11176,12 @@ components:
             - movie
             - album
             - book
-            - scene
-            - adult_movie
             - issue
           x-enum-varnames:
             - WantedItemEpisode
             - WantedItemMovie
             - WantedItemAlbum
             - WantedItemBook
-            - WantedItemScene
-            - WantedItemAdultMovie
             - WantedItemIssue
         title:
           type: string
@@ -21252,14 +21232,12 @@ components:
             - movie
             - music
             - book
-            - adult
             - comic
           x-enum-varnames:
             - UserRequestMediaKindTv
             - UserRequestMediaKindMovie
             - UserRequestMediaKindMusic
             - UserRequestMediaKindBook
-            - UserRequestMediaKindAdult
             - UserRequestMediaKindComic
         includeSpecials:
           type: boolean
@@ -21553,7 +21531,6 @@ components:
           - tv
           - music
           - book
-          - adult
           - comic
       additionalProperties:
         $ref: '#/components/schemas/KindQuota'
@@ -21939,14 +21916,12 @@ components:
             - movie
             - music
             - book
-            - adult
             - comic
           x-enum-varnames:
             - IssueTV
             - IssueMovie
             - IssueMusic
             - IssueBook
-            - IssueAdult
             - IssueComic
         entityId:
           $ref: '#/components/schemas/IssueLocalID'
@@ -22089,14 +22064,12 @@ components:
             - movie
             - music
             - book
-            - adult
             - comic
           x-enum-varnames:
             - RequestEventTV
             - RequestEventMovie
             - RequestEventMusic
             - RequestEventBook
-            - RequestEventAdult
             - RequestEventComic
         slotId:
           type: string

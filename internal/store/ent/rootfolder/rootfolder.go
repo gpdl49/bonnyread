@@ -114,7 +114,6 @@ const (
 	MediaKindTv    MediaKind = "tv"
 	MediaKindMusic MediaKind = "music"
 	MediaKindBook  MediaKind = "book"
-	MediaKindAdult MediaKind = "adult"
 	MediaKindComic MediaKind = "comic"
 )
 
@@ -125,7 +124,7 @@ func (mk MediaKind) String() string {
 // MediaKindValidator is a validator for the "media_kind" field enum values. It is called by the builders before save.
 func MediaKindValidator(mk MediaKind) error {
 	switch mk {
-	case MediaKindMovie, MediaKindTv, MediaKindMusic, MediaKindBook, MediaKindAdult, MediaKindComic:
+	case MediaKindMovie, MediaKindTv, MediaKindMusic, MediaKindBook, MediaKindComic:
 		return nil
 	default:
 		return fmt.Errorf("rootfolder: invalid enum value for media_kind field: %q", mk)

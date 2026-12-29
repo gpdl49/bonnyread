@@ -1,6 +1,16 @@
 # 13. Deployment
 
-This file specifies how bonnyread is installed, configured, stored, backed up and upgraded across the three supported topologies: a single-user desktop with the core as an OS service, a home server (container or package), and Kubernetes with several replicas. It covers `bonnyread service install`, the per-OS installers, the container image, the Helm chart, storage requirements, supported databases, bootstrap configuration, ports and listeners, backups and the upgrade process. Runtime internals (job queue, leases, events, settings, health-check framework) are in `12-platform.md`; pairing and first-owner setup are in `11-api-and-clients.md`. Applies to **P1**.
+This file specifies how bonnyread is installed, configured, stored, backed up and upgraded across the three supported topologies: Kubernetes, with deferred designs for desktop, standalone servers and multi-replica operation. It covers `bonnyread service install`, the per-OS installers, the container image, the Helm chart, storage requirements, supported databases, bootstrap configuration, ports and listeners, backups and the upgrade process. Runtime internals (job queue, leases, events, settings, health-check framework) are in `12-platform.md`; pairing and first-owner setup are in `11-api-and-clients.md`. P1 is Helm on Kubernetes with one replica and PostgreSQL. Standalone installs are deferred, and multi-replica deployments are P2 (D35, D36).
+
+**Status (2026-12-27).** The core service, image, chart, `.deb`, `.rpm` and Windows core installer exist.
+
+- DEP-030, DEP-033, DEP-034: no desktop installers; the Tauri bundler is off. DEP-031: the installing user gets pairing rights but not start and stop rights.
+- DEP-038: no `.apk`, tarballs, Windows zip or Homebrew formula.
+- D35, ARC-055: only the image bundles `ffprobe`. Package users must install it, or imports wait.
+- D42: public development images build without project keys. Only official release builds receive the keys. Signing is due for the first public release.
+- DEP-044: no `linux/arm/v7` image, because `riversqlite` does not compile for 32-bit targets.
+- DEP-060: the chart has no `trustedProxies` value (use `extraEnv`), and it still requires `indexer.url` and `nzbfast.url`.
+- PostgreSQL as the chart default and bundled NZBFast are decided, not built yet (D35, D39).
 
 ## Concepts
 
@@ -9,7 +19,7 @@ This file specifies how bonnyread is installed, configured, stored, backed up an
 | Core | The single `bonnyread` Go binary (API, workers, embedded web UI). |
 | Node | One running core process. In Kubernetes, one pod. |
 | Topology A / B / C | Desktop single-user; home server; Kubernetes HA (DEP-001). |
-| Data directory (`<data>`, `DATA_DIR`) | Holds bootstrap config, the SQLite database, backups, TLS material, the local endpoint and caches. In HA it is node-local and disposable (A2). |
+| Data directory (`<data>`, `DATA_DIR`) | Holds development SQLite data, TLS material, the local endpoint and caches. In HA it is node-local and disposable (A2). |
 | State directory (`STATE_DIR`) | Node-local: lock file, compilation cache, temp and extraction scratch. Defaults to `<data>/state`. |
 | Bootstrap config | Values needed before the database is open or that differ per node (A8). Everything else is a database setting (D16). |
 | Admin listener | An optional second HTTP listener for metrics, probes and profiling. |
@@ -20,21 +30,21 @@ This file specifies how bonnyread is installed, configured, stored, backed up an
 
 ### Topologies
 
-**DEP-001** (MUST) Three topologies are supported with the same binary and the same database schema:
+**DEP-001** (MUST) P1 supports Kubernetes through Helm with PostgreSQL. The table includes deferred topology designs (D35, D36):
 
-| | A. Desktop | B. Home server | C. Kubernetes HA |
+| | A. Desktop (after P1) | B. Standalone home server (after P1) | C. Kubernetes (D35, D36) |
 |---|---|---|---|
 | Install | Tauri app installer installs the core as an OS service | Container image or headless package | Helm chart |
-| Nodes | 1 | 1 | 1..N |
-| Database | SQLite | SQLite or PostgreSQL | PostgreSQL (required for N > 1) |
+| Nodes | 1 | 1 | 1 in P1; several in P2 (D36) |
+| Database | To be decided when desktop work resumes | PostgreSQL | PostgreSQL |
 | Default bind | `127.0.0.1:7979`, TLS off | `0.0.0.0:7979` (container), `127.0.0.1:7979` (package) | `0.0.0.0:7979` behind an Ingress |
 | Clients | Tauri app via local endpoint and loopback; others after LAN access is enabled | Browser, Tauri, phones via a reverse proxy | Browser, Tauri, phones via the Ingress |
 
 _Source: D18; design/identity-api-deployment.md §3.10._
 
-**DEP-002** (MUST) Single-node is the default in every topology (D14). Nothing in topologies A and B requires PostgreSQL, a shared filesystem or an external service.
+**DEP-002** (MUST) P1 **MUST** run a single application replica on Kubernetes (D35, D36). Multi-replica Kubernetes deployment, rolling upgrades and failover tests are P2 (D36).
 
-**DEP-003** (MUST) Desktop "Allow access from other devices" (Owner only, `system:manage`): requires the Owner to have TOTP (IAM-024); sets TLS mode `self-signed` (DEP-013); binds `0.0.0.0:7979`; on Windows adds an inbound firewall rule through an elevated helper triggered from the tray app; starts mDNS `_bonnyread._tcp` advertisement. Disabling it reverses each step.
+**DEP-003** (MUST) [After P1, D35] Desktop "Allow access from other devices" (Owner only, `system:manage`): requires the Owner to have TOTP (IAM-024); sets TLS mode `self-signed` (DEP-013); binds `0.0.0.0:7979`; on Windows adds an inbound firewall rule through an elevated helper triggered from the tray app; starts mDNS `_bonnyread._tcp` advertisement. Disabling it reverses each step.
 
 The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the deployment leaves the listener to it: a loopback `HTTP_ADDR` and public origin, no `TRUSTED_PROXIES` and no explicit `TLS_MODE`. The choice is kept in `<data>/lan-access.json`. While TLS is on, plain HTTP on the same port is served to loopback peers only, so the desktop app and a local browser keep `http://127.0.0.1:7979`, and cookies set over TLS are `Secure`. The Windows rule pair is named `Bonnyread LAN access` (TCP on the listener port and UDP 5353, limited to the core executable and to private and domain networks); the helper is `bonnyread firewall add|remove|status`, and `service uninstall` removes the rules. In this topology the listener also refuses DNS rebinding: a `Host` that is neither an IP literal nor a name of this machine (`localhost`, the public origin's host, the OS host name and its `.local` names) gets 421 `host_not_allowed`, and an `Origin` naming any other host gets 403 `origin_not_allowed`.
 
@@ -52,7 +62,7 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 
 ### Databases
 
-**DEP-015** (MUST) Supported databases are **PostgreSQL ≥ 15** and **SQLite** (the pure-Go `modernc.org/sqlite` driver, A18). MySQL/MariaDB and SQL Server are not supported (D20). On PostgreSQL the core checks `server_version` at startup and refuses to start below 15. [OPN-071]
+**DEP-015** (MUST) PostgreSQL ≥ 15 **MUST** be used for real deployments. The core checks `server_version` and refuses versions below 15. SQLite is for development and tests (D35).
 
 **DEP-016** (MUST) More than one node requires PostgreSQL (D14). On SQLite the core takes an exclusive `flock` on `<data>/bonnyread.lock` and refuses to start with "another instance is running" if it is held.
 
@@ -62,29 +72,29 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 
 **DEP-019** (MUST) The core does not use read replicas in v1; every node reads and writes the primary.
 
-**DEP-020** (MUST) `bonnyread db copy --from sqlite:<path> --to postgres:<dsn>` is a supported, tested path from topology A or B to C: it streams all entities in dependency order into an empty, migrated PostgreSQL database and verifies row counts. [OPN-072]
+**DEP-020** (MUST) [Outside P1, D35] The existing `bonnyread db copy --from sqlite:<path> --to postgres:<dsn>` tool copies a stopped SQLite development database into an empty PostgreSQL database and verifies row counts.
 
 **DEP-021** (MUST) `DB_DSN` accepts `sqlite://<path>` (default `sqlite://$DATA_DIR/bonnyread.db`) and `postgres://…`/`postgresql://…` URLs.
 
 ### OS service installation
 
-**DEP-030** (MUST) The desktop bundle ships the core binary as a resource that is **installed as an OS service**, not a Tauri sidecar started by the app: the core keeps running when the app is closed, and for system services when the user logs out. The desktop app and its local core are installed and upgraded together and are always the same version. Uninstalling removes the service and keeps the data directory unless the user chooses to delete it.
+**DEP-030** (MUST) [After P1, D35] The desktop bundle ships the core binary as a resource that is **installed as an OS service**, not a Tauri sidecar started by the app: the core keeps running when the app is closed, and for system services when the user logs out. The desktop app and its local core are installed and upgraded together and are always the same version. Uninstalling removes the service and keeps the data directory unless the user chooses to delete it.
 
-**DEP-031** (MUST) The installer grants the installing user: start/stop rights on the service; local pairing (`--grant-pairing`, `11-api-and-clients.md` API-093); and, on Linux and macOS daemon installs, membership of the `bonnyread` group.
+**DEP-031** (MUST) [After P1, D35] The installer grants the installing user: start/stop rights on the service; local pairing (`--grant-pairing`, `11-api-and-clients.md` API-093); and, on Linux and macOS daemon installs, membership of the `bonnyread` group.
 
-**DEP-032** (MUST) One implementation installs services on every OS: `bonnyread service install|uninstall|start|stop|status [--data DIR] [--user ACCOUNT] [--grant-pairing USER]`, built on `kardianos/service` (Windows SCM, systemd, launchd). Installers call it; no installer writes service definitions itself.
+**DEP-032** (MUST) [After P1, D35] One implementation installs services on every OS: `bonnyread service install|uninstall|start|stop|status [--data DIR] [--user ACCOUNT] [--grant-pairing USER]`, built on `kardianos/service` (Windows SCM, systemd, launchd). Installers call it; no installer writes service definitions itself.
 
-**DEP-033** (MUST) Windows: an NSIS per-machine installer (Tauri 2 bundler) whose `NSIS_HOOK_POSTINSTALL` runs `bonnyread.exe service install` and `NSIS_HOOK_PREUNINSTALL` runs `service uninstall`. An MSI via WiX fragments **MAY** be offered. The service runs under the virtual account `NT SERVICE\bonnyread`, never LocalSystem. Data: `%ProgramData%\bonnyread`. No firewall rule is added unless LAN access is enabled (DEP-003).
+**DEP-033** (MUST) [After P1, D35] Windows: an NSIS per-machine installer (Tauri 2 bundler) whose `NSIS_HOOK_POSTINSTALL` runs `bonnyread.exe service install` and `NSIS_HOOK_PREUNINSTALL` runs `service uninstall`. An MSI via WiX fragments **MAY** be offered. The service runs under the virtual account `NT SERVICE\bonnyread`, never LocalSystem. Data: `%ProgramData%\bonnyread`. No firewall rule is added unless LAN access is enabled (DEP-003).
 
-**DEP-034** (MUST) macOS: by default the app registers a **per-user LaunchAgent** via `SMAppService.agent` on first launch (macOS 13+, no admin rights; runs while the user is logged in), with data in `~/Library/Application Support/bonnyread`. For always-on "server mode", a separate signed `.pkg` (built with `pkgbuild`) installs a **system LaunchDaemon** running as the dedicated user `_bonnyread`, with data in `/Library/Application Support/bonnyread`. The app and `.pkg` **MUST** be Developer ID-signed and notarised. [OPN-023]
+**DEP-034** (MUST) [After P1, D35] macOS: by default the app registers a **per-user LaunchAgent** via `SMAppService.agent` on first launch (macOS 13+, no admin rights; runs while the user is logged in), with data in `~/Library/Application Support/bonnyread`. For always-on "server mode", a separate signed `.pkg` (built with `pkgbuild`) installs a **system LaunchDaemon** running as the dedicated user `_bonnyread`, with data in `/Library/Application Support/bonnyread`. The app and `.pkg` **MUST** be Developer ID-signed and notarised. [OPN-023]
 
-**DEP-035** (MUST) Linux `.deb` and `.rpm` (Tauri bundler for the desktop app; nfpm for headless packages): the post-install script creates the `bonnyread` system user and group, adds the installing user (`$SUDO_USER` or `$PKEXEC_UID`) to the group, and runs `service install`; the pre-remove script runs `service uninstall`. Data: `/var/lib/bonnyread`.
+**DEP-035** (MUST) [After P1, D35] Linux `.deb` and `.rpm` (Tauri bundler for the desktop app; nfpm for headless packages): the post-install script creates the `bonnyread` system user and group, adds the installing user (`$SUDO_USER` or `$PKEXEC_UID`) to the group, and runs `service install`; the pre-remove script runs `service uninstall`. Data: `/var/lib/bonnyread`.
 
-**DEP-036** (MUST) Linux AppImage cannot install a system service; it offers a **systemd user unit** (`systemctl --user`), suggests `loginctl enable-linger`, uses `$XDG_DATA_HOME/bonnyread` as data and `$XDG_RUNTIME_DIR/bonnyread/bonnyread.sock` as the local endpoint.
+**DEP-036** (MUST) [After P1, D35] Linux AppImage cannot install a system service; it offers a **systemd user unit** (`systemctl --user`), suggests `loginctl enable-linger`, uses `$XDG_DATA_HOME/bonnyread` as data and `$XDG_RUNTIME_DIR/bonnyread/bonnyread.sock` as the local endpoint.
 
-**DEP-037** (MUST) The systemd system unit sets `NoNewPrivileges=yes`, `ProtectSystem=full`, `ProtectHome=read-only`, `PrivateTmp=yes`, `Restart=on-failure`. Media paths under `/home` need a drop-in `ReadWritePaths=`; the root-folder settings UI explains this when a root under `/home` is not writable.
+**DEP-037** (MUST) [After P1, D35] The systemd system unit sets `NoNewPrivileges=yes`, `ProtectSystem=full`, `ProtectHome=read-only`, `PrivateTmp=yes`, `Restart=on-failure`. Media paths under `/home` need a drop-in `ReadWritePaths=`; the root-folder settings UI explains this when a root under `/home` is not writable.
 
-**DEP-038** (MUST) Headless builds (goreleaser + nfpm): `.deb`, `.rpm`, `.apk`, tarballs, a Windows zip and a Homebrew formula, all using `service install`. The first Owner is created with the setup URL or bootstrap owner (`11-api-and-clients.md` API-100, API-101).
+**DEP-038** (MUST) [After P1, D35] Headless builds (goreleaser + nfpm): `.deb`, `.rpm`, `.apk`, tarballs, a Windows zip and a Homebrew formula, all using `service install`. The first Owner is created with the setup URL or bootstrap owner (`11-api-and-clients.md` API-100, API-101).
 
 ### Container image
 
@@ -98,21 +108,21 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 
 **DEP-044** (MUST) Images are multi-arch `linux/amd64` and `linux/arm64`, and **SHOULD** include `linux/arm/v7` when the pure-Go stack and bundled tools build for it.
 
-**DEP-045** (MUST) Images are signed with cosign and carry an SBOM, SLSA provenance and a `go-licenses` report (D5).
+**DEP-045** (MUST) [First public release, D42] Images are signed with cosign and carry an SBOM, SLSA provenance and a `go-licenses` report (D5).
 
 **DEP-046** (MUST) Nodes advertise which native tools they have (ffprobe, fpcalc, alass, ffsubsync) so capability-routed jobs run only where the tool exists (A6; `12-platform.md`).
 
 ### Helm chart
 
-**DEP-050** (MUST) The chart `charts/bonnyread` contains: `deployment.yaml` (replicas, probes, securityContext, volumes, topologySpreadConstraints), `service.yaml` (http 7979, admin 9979), `ingress.yaml`, `migrate-job.yaml`, `servicemonitor.yaml` and `podmonitor.yaml` (optional), `pdb.yaml` (when `replicaCount > 1`), `networkpolicy.yaml` (optional), `secret.yaml` (only when no `existingSecret` is given) and `NOTES.txt` (how to obtain the setup URL or use the bootstrap owner).
+**DEP-050** (MUST) The chart `charts/bonnyread` contains: `deployment.yaml` (replicas, probes, securityContext, volumes, topologySpreadConstraints), `service.yaml` (http 7979, admin 9979), `ingress.yaml`, `migrate-job.yaml`, `servicemonitor.yaml` and `podmonitor.yaml` (optional), `pdb.yaml` (in P2 when `replicaCount > 1`), `networkpolicy.yaml` (optional), `secret.yaml` (only when no `existingSecret` is given) and `NOTES.txt` (how to obtain the setup URL or use the bootstrap owner).
 
-**DEP-051** (MUST) `replicaCount` defaults to 1. Rendering **MUST** fail if `replicaCount > 1` and `database.driver` is not `postgres`.
+**DEP-051** (MUST) `replicaCount` defaults to 1. The P1 deployment runs one replica; PostgreSQL is required for multiple replicas in P2 (D35, D36).
 
-**DEP-052** (MUST) `database`: `driver`, `existingSecret` with key `dsn` and optional `listenDsn`; an optional flag creates a CloudNativePG `Cluster`.
+**DEP-052** (MUST) The chart **MUST** default to PostgreSQL and support both bundled and external PostgreSQL. For an external database, `database.existingSecret` provides `dsn` and optional `listenDsn` (D35).
 
 **DEP-053** (MUST) Migrations run in a `pre-install,pre-upgrade` hook Job executing `bonnyread migrate up`. Pods run with `MIGRATE=off` (DEP-061).
 
-**DEP-054** (MUST) `persistence.data`: an RWO PVC for single-replica SQLite installs. With PostgreSQL the data directory is an `emptyDir`: fetched definitions, PCD data and plug-ins are stored in the database (A2), so no shared data volume is needed.
+**DEP-054** (MUST) The PostgreSQL deployment **MUST** use `emptyDir` for node-local data. Fetched definitions, PCD data and plug-ins live in the database. The existing SQLite PVC path is for development and tests (D35).
 
 **DEP-055** (MUST) `media.volumes[]`: `{name, existingClaim, mountPath, subPath?}`, ReadWriteMany, mounted at the identical `mountPath` on every pod (D14). Storage layout follows DEP-070–DEP-073.
 
@@ -125,6 +135,8 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 **DEP-059** (MUST) Ingress defaults are SSE-friendly: for ingress-nginx `nginx.ingress.kubernetes.io/proxy-buffering: "off"` and `proxy-read-timeout: "3600"`; Traefik equivalents are documented.
 
 **DEP-060** (MUST) Other values:
+- The chart **MUST** offer a preconfigured NZBFast instance from its upstream image or chart, with shared paths writable by both containers despite default UIDs 65534 and 65532. An external NZBFast remains supported (D39).
+- Renovate **MUST** propose NZBFast version updates and run qualification on those PRs. Bonnyread accepts the qualified range, blocks versions below it and warns above it without stopping downloads. Settings drift that threatens imports still blocks. This is decided, not built yet (D39).
 - `metrics.podMonitor` scrapes `/metrics` on every pod; `metrics.serviceMonitor` scrapes `/metrics/cluster` once through the Service (A9). Both use `bearerTokenSecret`: an API key of a *Metrics scraper* service account, supplied or created by a post-install hook running `bonnyread admin create-service-account --preset metrics`.
 - `auth.oidc.providers[]` (issuer, clientId, `clientSecretRef`, groups claim, group→role rules) are seeded into the database at install and are then edited in the UI; `auth.bootstrapOwner` (OIDC group, or username plus a password secret).
 - Pod security: `runAsNonRoot`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, drop ALL capabilities, `seccompProfile: RuntimeDefault`.
@@ -132,13 +144,13 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 
 ### Bootstrap configuration
 
-**DEP-061** (MUST) Bootstrap configuration comes from, in precedence order: command-line flags, environment variables `BONNYREAD_<KEY>`, `BONNYREAD_<KEY>_FILE` (the value is read from that file with trailing newlines trimmed; setting both forms is an error), the config file (`<data>/config.toml`, or `--config <path>`), then defaults. Keys:
+**DEP-061** (MUST) [P1, D41] Bootstrap configuration **MUST** use only environment variables and built-in defaults. Use `BONNYREAD_<KEY>` for Bonnyread-specific keys and `BONNYREAD_<KEY>_FILE` where a file-backed secret is supported. Upstream OpenTelemetry variables keep their standard names. Keys:
 
 | Key | Default | Notes |
 |---|---|---|
 | `DATA_DIR` | per OS (DEP-075) | |
 | `STATE_DIR` | `<data>/state` | node-local |
-| `DB_DSN` | `sqlite://$DATA_DIR/bonnyread.db` | secret |
+| `DB_DSN` | PostgreSQL supplied by Helm | secret; SQLite fallback in development and tests |
 | `DB_LISTEN_DSN` | `DB_DSN` | Postgres LISTEN; secret |
 | `DB_MAX_CONNS` | 20 (PostgreSQL) | pool size (`12-platform.md` PLT-016) |
 | `HTTP_ADDR` | `127.0.0.1:7979` | container image sets `0.0.0.0:7979` |
@@ -164,11 +176,13 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 | `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` | `bonnyread`, empty | OpenTelemetry resource attributes for traces. |
 | `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | SDK defaults | SDK sampling. Database instrumentation selects 1% of queries before SDK sampling. |
 
-[OPN-135] _Source: A8; D20 (D16 amended); runtime.md §3.10._
+_Source: D41; PLT-014–021._
 
-**DEP-062** (MUST) Only the keys above live in bootstrap configuration; every other setting is stored in the database (D16). Settings pinned by environment (`BONNYREAD_SET__…`) are specified in `12-platform.md`.
+_Status (2026-12-27), DEP-061:_ partial. Only environment variables are read. `DB_MAX_CONNS` (fixed at 20), `LOG_*` and `ARGON2_*` (fixed at the defaults above) are not read. `HTTP_ADDR` is `BONNYREAD_LISTEN`, and the external URL is split into `BONNYREAD_PUBLIC_ORIGIN` and the path-only `BASE_URL`. `BASE_URL`, `TRUSTED_PROXIES`, `LOCAL_*`, `SETUP_URL_LOG`, `BOOTSTRAP_OWNER_*`, `OIDC_SEED`, `PLUGINS_*` and `ALLOW_SCRIPTS` are read without the `BONNYREAD_` prefix. `_FILE` works for `DB_DSN`, `DB_LISTEN_DSN` and the owner password. The repository README lists the variables.
 
-**DEP-063** (MUST) On first start without a config file, the desktop and package installs write one with the defaults and mode `0600`. The core logs a warning if the config file or any `_FILE` secret is readable by other OS users.
+**DEP-062** (MUST) The bootstrap keys above configure the process. Runtime settings are stored in the database (PLT-017, D41).
+
+**DEP-063** (MUST NOT) [P1, D41] The core **MUST NOT** read or write a bootstrap configuration file or accept command-line bootstrap overrides.
 
 **DEP-064** (MUST) Seeded values (`OIDC_SEED`, bootstrap owner, Helm `auth.*`) are applied only when the corresponding database rows do not exist; later edits in the UI win.
 
@@ -196,7 +210,6 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 
 ```
 <data>/
-  config.toml                      0600
   bonnyread.db (+ -wal, -shm)      SQLite only
   bonnyread.lock                   SQLite only
   run/bonnyread.sock               local endpoint (Unix), 0660 service account:bonnyread
@@ -212,15 +225,17 @@ Fetched indexer definitions, PCD data and plug-ins are in the database, not in t
 
 ### Backups
 
-**DEP-080** (MUST) On SQLite the core makes backups with `VACUUM INTO`, packaged as `bonnyread-<version>-<timestamp>.tar.zst` with `manifest.json` (app version, schema version, dialect, created at, node). Kinds: scheduled (weekly by default), manual, and pre-migration. A configurable retention count applies; the directory defaults to `<data>/backups`.
+**DEP-080** (MUST) [Outside P1 for SQLite backup and restore work, D35] On SQLite the core makes backups with `VACUUM INTO`, packaged as `bonnyread-<version>-<timestamp>.tar.zst` with `manifest.json` (app version, schema version, dialect, created at, node). Kinds: scheduled (weekly by default), manual, and pre-migration. A configurable retention count applies; the directory defaults to `<data>/backups`.
 
-**DEP-081** (MUST) Backup archives **MAY** be encrypted with a passphrase (age, scrypt recipient). The UI states that unencrypted archives contain every stored secret in plaintext. _Source: B10; D20 (D16 amended)._
+**DEP-081** (MUST) [Outside P1 for SQLite backup and restore work, D35] Backup archives **MAY** be encrypted with a passphrase (age, scrypt recipient). The UI states that unencrypted archives contain every stored secret in plaintext. _Source: B10; D20 (D16 amended)._
 
 **DEP-082** (MUST) A **sanitised export** strips all secrets and is labelled as not restorable without re-entering them. It is meant for sharing configurations and bug reports.
 
-**DEP-083** (MUST) Restore is staged: select or upload an archive; validate the manifest (dialect, and schema version ≤ the binary's); extract to `<data>/restore-pending/`; run `PRAGMA integrity_check`; restart. At the next startup the core swaps files before opening the database, keeps the replaced database as `pre-restore-<timestamp>.db`, then applies newer migrations normally.
+**DEP-083** (MUST) [Outside P1 for SQLite backup and restore work, D35] Restore is staged: select or upload an archive; validate the manifest (dialect, and schema version ≤ the binary's); extract to `<data>/restore-pending/`; run `PRAGMA integrity_check`; restart. At the next startup the core swaps files before opening the database, keeps the replaced database as `pre-restore-<timestamp>.db`, then applies newer migrations normally.
 
-**DEP-084** (MUST) On PostgreSQL the core does not take physical backups; the operator's tooling (PITR, `pg_dump`, CloudNativePG backups) is responsible, and the documentation gives recipes. A health issue is raised until an admin sets the "external backups configured" acknowledgement.
+**DEP-084** (MUST) On PostgreSQL the operator's tooling (PITR, `pg_dump`, CloudNativePG backups) is responsible, and the P1 operator guide covers backup and restore. A health issue is raised until an admin sets the "external backups configured" acknowledgement.
+
+The P1 operator guide **MUST** cover PostgreSQL backup and restore and be rehearsed on a throwaway cluster (D35). This guide is decided, not built yet. See delivery-plan task P12.
 
 **DEP-085** (MUST) `bonnyread db export` / `db import` (also available as a job and API action) stream all entities in dependency order as NDJSON inside the same archive format, for any dialect. `db copy` (DEP-020) uses the same code.
 
@@ -228,26 +243,26 @@ Fetched indexer definitions, PCD data and plug-ins are in the database, not in t
 
 **DEP-090** (MUST) There is no self-updater (D16). Upgrades replace the binary through the package manager, the installer, a new image tag or a Helm upgrade. The desktop installer upgrades app and core together (DEP-030).
 
-**DEP-091** (MUST) Schema changes are expand/contract with N-1 compatibility (A7): release N may only add (tables, nullable or defaulted columns, indexes); removals and tightening happen in a later release once no supported binary uses the old shape. Each applied migration records `min_binary_version`. A binary **MUST** refuse to start (and report not ready) if the database's `min_binary_version` is above its own version; it **MUST** run against the schema of its own release and of the next release.
+**DEP-091** (MUST) Schema changes are expand/contract with N-1 compatibility (A7), subject to pre-release D25 exceptions: release N may only add (tables, nullable or defaulted columns, indexes); removals and tightening happen in a later release once no supported binary uses the old shape. Compatibility uses the Atlas revision markers (PLT-009).
 
 **DEP-092** (MUST) Bonnyread and River migrations run under a shared deployment migration gate and take a migration lock (`pg_advisory_lock` on PostgreSQL; the SQLite `flock` suffices). With `MIGRATE=auto`, a node applies pending Bonnyread and River migrations at startup. With `MIGRATE=off` and pending migrations required by the binary, the node is not ready and logs the reason.
 
-**DEP-093** (MUST) On SQLite, before applying migrations the core runs `PRAGMA quick_check` and writes a pre-migration backup (`backups/pre-<version>-<timestamp>.db` via `VACUUM INTO`). On PostgreSQL it logs that the operator's backup is the safety net.
+**DEP-093** (MUST) [Outside P1 for SQLite backup and restore work, D35] On SQLite, before applying migrations the core runs `PRAGMA quick_check` and writes a pre-migration backup (`backups/pre-<version>-<timestamp>.db` via `VACUUM INTO`). On PostgreSQL it logs that the operator's backup is the safety net.
 
-**DEP-094** (MUST) HA rolling upgrades move one release at a time: the Helm hook migrates the schema to N+1 while N pods run, then pods roll to N+1. Skipping releases requires stopping all pods first. Mixed node versions raise a health warning. Single-node installs **MAY** skip releases; migrations apply in order.
+**DEP-094** (MUST) [P2, D36] HA rolling upgrades move one release at a time: the Helm hook migrates the schema to N+1 while N pods run, then pods roll to N+1. Skipping releases requires stopping all pods first. Mixed node versions raise a health warning. Single-node installs **MAY** skip releases; migrations apply in order.
 
 **DEP-095** (MUST) Downgrade is not supported other than by restoring a pre-migration backup (SQLite) or the operator's backup (PostgreSQL).
 
 ## Flows
 
-### F1. Desktop install (Windows)
+### F1. Desktop install (Windows, after P1, D35)
 
 1. `bonnyread-setup.exe` (NSIS, per-machine, UAC). `NSIS_HOOK_POSTINSTALL` runs `service install --data "%ProgramData%\bonnyread" --grant-pairing <SID>` and starts the service.
-2. The core writes `config.toml` with defaults (loopback, SQLite, TLS off), takes the lock, migrates, opens the named pipe.
+2. The core reads environment settings, migrates, and opens the named pipe. The desktop database is undecided (D35).
 3. The app pairs over the pipe and creates the Owner (`11-api-and-clients.md` F1).
 4. Failure: port 7979 in use → the service logs the error and exits non-zero; the app reports "service failed to start" with the log tail and a link to change `HTTP_ADDR`.
 
-### F2. Kubernetes HA install and upgrade
+### F2. Kubernetes HA install and upgrade (P2, D36)
 
 1. `helm install` with `replicaCount: 3`, `database.driver: postgres`, `database.existingSecret`, a media volume and `auth.bootstrapOwner.oidcGroup: media-admins`.
 2. The pre-install Job runs `bonnyread migrate up` under the advisory lock.
@@ -256,7 +271,7 @@ Fetched indexer definitions, PCD data and plug-ins are in the database, not in t
 5. Upgrade N → N+1: the pre-upgrade Job applies expand migrations; N pods keep working (DEP-091); pods roll one at a time with `preStop` 5 s, readiness drain and SSE `retry`.
 6. Failure: the migration Job fails → Helm aborts the upgrade; N pods keep running on the unchanged schema.
 
-### F3. Moving from SQLite to PostgreSQL
+### F3. Copying a development SQLite database to PostgreSQL (outside P1, D35)
 
 1. Stop the single node. Provision PostgreSQL ≥ 15 and run `bonnyread migrate up` against it.
 2. `bonnyread db copy --from sqlite:/data/bonnyread.db --to postgres:<dsn>`; it verifies row counts.
@@ -278,7 +293,7 @@ Fetched indexer definitions, PCD data and plug-ins are in the database, not in t
 | Shared RWX data volume in HA | A2 |
 | App-managed physical PostgreSQL backups | Operator responsibility (DEP-084) |
 | SQLite on network filesystems | Locking is unreliable (DEP-017) |
-| Declarative provisioning of entities (GitOps) | Later; settings pinning only [OPN-067] |
+| Declarative provisioning of entities (GitOps) | After P1 [OPN-067]; configuration follows D41 |
 
 ## Traceability
 

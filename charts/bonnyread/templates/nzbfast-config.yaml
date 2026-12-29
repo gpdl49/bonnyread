@@ -1,0 +1,45 @@
+{{- if (.Values.nzbfast.bundled | default dict).enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "bonnyread.nzbfastName" . }}
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+data:
+  settings.json: |
+    {
+      "out_dir": {{ .Values.paths.downloads | toJson }},
+      "watch": "/watch",
+      "auto_rename": false,
+      "rename_junk": false,
+      "rename_media_only": false,
+      "rename_from_nzb": false,
+      "early_file_publish": false,
+      "write_through": false,
+      "heal_auto": false,
+      "refeed_nzb": false,
+      "alt_auto_search": false,
+      "alt_auto_switch": false,
+      "identity_lookup": false,
+      "index_enabled": false,
+      "spot_enabled": false,
+      "watchlist_external": false,
+      "update_checks": false,
+      "smart_folders": [],
+      "library_cats": [],
+      "move_completed": "",
+      "move_completed_cats": "",
+      "write_through_cats": "",
+      "pre_queue_script": "",
+      "script": "",
+      "dupe_scope": "exact",
+      "dupe_action": "pause",
+      "history_keep_count": 0,
+      "history_keep_secs": 0,
+      "categories": "bonnyread-movies,bonnyread-tv",
+      "cat_meta": {
+        "bonnyread-movies": {"dir": "bonnyread-movies", "nzb_name": false},
+        "bonnyread-tv": {"dir": "bonnyread-tv", "nzb_name": false}
+      }
+    }
+{{- end }}

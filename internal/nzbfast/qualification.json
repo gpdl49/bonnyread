@@ -1,0 +1,9 @@
+{
+  "images": [
+    "nzbfast/nzbfast:1.11.0@sha256:49bf17d1d5a005c83248e1aab1f9493c7fcc9d0d3163974e9468e90a5fceab41",
+    "nzbfast/nzbfast:1.10.0@sha256:4ad428379a26eb6be1de9b4bd139735f2aadea260a59113d79f74f5b2954d43d",
+    "nzbfast/nzbfast:1.9.0@sha256:97e6d006a2275fab0bc730c7bc9371982e55b214c93d52fab186c0c23d8ed2be",
+    "nzbfast/nzbfast:1.8.0@sha256:e8ac3613b858544197114f691e3ae83828e82c0eed150d92f6219b63690e0612",
+    "nzbfast/nzbfast:1.7.1@sha256:8ab00ae0caf39c08f2fc32c02fcff6424331f930b10634474e9843d36a9025f6"
+  ]
+}

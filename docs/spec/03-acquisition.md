@@ -2,7 +2,7 @@
 
 This file specifies everything that turns external sources into normalized **Release** values and fetches the payload for a release the system decides to grab. Sources are trackers, Usenet indexers, IRC announce channels, tracker APIs and, in phase 3, direct-download (DDL) sites. It covers the Indexer entity and its facets, the driver contract and drivers (Cardigann, native, Newznab/Torznab, generic RSS, WASM, DDL), the Cardigann engine, the definition lifecycle, IRC ingest, search planning and execution, the RSS loop, categories, rate limiting and budgets, health, the tracker HTTP layer (sessions, login, captcha, proxies, FlareSolverr), the grab fetch path, DDL resolution, and the hooks for racing mode. Deciding *what* to search is owned by the library and the backlog scheduler (`05-downloads.md`); deciding *whether* to grab is owned by `04-evaluation.md`; sending payloads to clients is owned by `05-downloads.md`; jobs, leases, schedules, the shared rate limiter and the plug-in host are owned by `12-platform.md`.
 
-**Phases.** P1: indexer layer for TV and movies (Cardigann, Newznab/Torznab, RSS, IRC, P1 natives). P2: music natives and API enrichment for IRC. P3: book, comic and adult natives and categories, DDL. Racing mode: a later phase (D16), with hooks specified here.
+**Phases.** P1: indexer layer for TV and movies (Cardigann, Newznab/Torznab, RSS, movie IRC, native drivers with fixture coverage). P2: music natives and API enrichment for IRC. P3: book and comic natives and categories, DDL. Racing mode: a later phase (D16), with hooks specified here.
 
 ---
 
@@ -100,7 +100,7 @@ _Source: design/acquisition.md §3.4._
 
 _Source: design/acquisition.md §3.13; D2._
 
-_Status (2026-12-26):_ the native driver contract is implemented in `internal/acquisition/native` (`Driver` with `Supersedes`, `Settings`, code-defined `Caps`, `RequestDelay` and recorded `Assumptions`; `Tracker` with `Query`, `Fetch` and `Test`), listed by `native/drivers` and plugged into search, RSS and grab through the same per-indexer tracker HTTP client, egress proxy, solver and rate slot as Cardigann (`internal/app/native_indexer.go`). The indexer `driver` enum has `native`; `definition_id` holds the native id and the write-only `settings` hold credentials. A native indexer is spaced at least by its driver's delay (2 s by default, ACQ-064). `GET /api/v1/indexer-drivers` lists the drivers and their settings for the UI. Drivers: BroadcasTheNet (`native/btn`), PassThePopcorn (`native/ptp`), HDBits (`native/hdbits`), BeyondHD (`native/beyondhd`), AnimeBytes (`native/animebytes`), FileList (`native/filelist`) and the Avistaz family (`native/avistaz`: AvistaZ, CinemaZ, PrivateHD and AnimeZ; ExoticaZ is adult and waits for P3). The Avistaz bearer token is kept in the shared `IndexerSession` row (sensitive `cookies`, bound by a fingerprint of driver, base URL and settings) through `native.SessionStore`, so every node reuses it. All are **fixture-only**: their tests use hand-written responses based on public API notes, each driver lists its unconfirmed assumptions, and live validation is blocked until accounts are available. IPTorrents and TorrentDay keep their Cardigann definitions: whether the YAML is inadequate (ACQ-016) cannot be judged without accounts, so that assessment is blocked. An Avistaz login and the request that follows share one rate slot. BTN and FileList document hourly call limits that spacing alone does not enforce; set the indexer's hourly query limit for them. `Supersedes` is declared but not yet consulted by definition resolution (ACQ-054).
+_Status (2026-12-26):_ the native driver contract is implemented in `internal/acquisition/native` (`Driver` with `Supersedes`, `Settings`, code-defined `Caps`, `RequestDelay` and recorded `Assumptions`; `Tracker` with `Query`, `Fetch` and `Test`), listed by `native/drivers` and plugged into search, RSS and grab through the same per-indexer tracker HTTP client, egress proxy, solver and rate slot as Cardigann (`internal/app/native_indexer.go`). The indexer `driver` enum has `native`; `definition_id` holds the native id and the write-only `settings` hold credentials. A native indexer is spaced at least by its driver's delay (2 s by default, ACQ-064). `GET /api/v1/indexer-drivers` lists the drivers and their settings for the UI. Drivers: BroadcasTheNet (`native/btn`), PassThePopcorn (`native/ptp`), HDBits (`native/hdbits`), BeyondHD (`native/beyondhd`), AnimeBytes (`native/animebytes`), FileList (`native/filelist`) and the Avistaz family (`native/avistaz`: AvistaZ, CinemaZ, PrivateHD and AnimeZ). The Avistaz bearer token is kept in the shared `IndexerSession` row (sensitive `cookies`, bound by a fingerprint of driver, base URL and settings) through `native.SessionStore`, so every node reuses it. All are **fixture-only**: their tests use hand-written responses based on public API notes, each driver lists its unconfirmed assumptions, and live validation of private trackers is after P1 (D38). IPTorrents and TorrentDay keep their Cardigann definitions: whether the YAML is inadequate (ACQ-016) cannot be judged without accounts, so that assessment is blocked. An Avistaz login and the request that follows share one rate slot. BTN and FileList document hourly call limits that spacing alone does not enforce; set the indexer's hourly query limit for them. `Supersedes` is declared but not yet consulted by definition resolution (ACQ-054).
 
 ### 2.4 Newznab and Torznab
 
@@ -142,6 +142,8 @@ _Status (2026-12-27):_ implemented in `internal/acquisition/rssfeed` and wired a
 
 **ACQ-028** (MUST) The engine **MUST** implement the union of Prowlarr v11 and Jackett behaviour, including `replaces`, `allowtvsearchimdb`, `legacylinks`, `requestDelay`, `categorymappings`, `caps.modes`, `settings`, `login` (all methods, §12.2), `search` (paths, inputs, rows, fields, filters, preprocessing), `download` (`selectors`, `before`, `pathselector`, `infohash`, headers) and `login.test`/`login.error`. Unknown keys **MUST** produce warnings, not failures (lenient). _Source: design/acquisition.md §3.4, §3.12._
 
+_D38 (P1):_ The engine **MUST** support templated selectors. The searchable public tracker catalogue **MUST** use runtime-fetched Prowlarr definitions, allow one-step add and show unsupported trackers with the reason. Both are decided, not built yet.
+
 **ACQ-029** (MUST) Where Prowlarr and Jackett differ in behaviour, the engine **MUST** follow Jackett's semantics for `.Today.Year`, checkbox settings and template evaluation (§3.3), and Prowlarr's for `replaces` and schema versioning. _Source: design/acquisition.md §3.4; jackett.md §3.1.4, §11.2._
 
 ### 3.3 Template interpreter
@@ -165,6 +167,8 @@ _Status (2026-12-27):_ implemented in `internal/acquisition/rssfeed` and wired a
 **ACQ-036** (MUST) The golden suite **MUST** fetch definitions by commit at test time. Definition YAML **MUST NOT** be committed to the bonnyread repository or included in any build artifact (§4.1). Recorded fixtures **MUST** be scrubbed of credentials and personal data. _Source: D5b._
 
 **ACQ-037** (SHOULD) A scheduled CI job **SHOULD** run the same suite against the head of each feed's followed ref and report newly failing definitions, so engine gaps are found before users receive a new set. _Source: design/acquisition.md §3.12 (derived)._
+
+_Status (2026-12-27):_ ACQ-035 is partly met and ACQ-036 is met. The `cardigann-golden` CI job runs `scripts/check-cardigann-golden`, which fetches the pinned Prowlarr commit at test time, renders every template with synthetic input, and compares the failures with the committed `internal/acquisition/cardigann/testdata/prowlarr/expected-failures.json`. Recorded response fixtures cover four definitions only: `internetarchive`, `linuxtracker` and `thepiratebay` assert extracted releases, and `nyaasi` asserts an empty results page. No scheduled job runs the suite against the head of a followed ref (ACQ-037).
 
 ---
 
@@ -208,7 +212,9 @@ _Source: D5b; B12; D20._
 
 ### 4.3 Update cycle
 
-**ACQ-044** (MUST) Each feed **MUST** have a schedule row (`12-platform.md`) that enqueues a `definitions.update:<feed>` job daily (dedupe `WhilePendingOrRunning`), plus an on-demand "check now" action. The job **MAY** run on any node. _Source: design/acquisition.md §3.12; A1._
+**ACQ-044** (MUST) Each feed **MUST** have a schedule row (`12-platform.md`) that enqueues a `definitions.update:<feed>` job daily (dedupe `WhilePendingOrRunning`), plus an on-demand "check now" action. The job **MAY** run on any node. Automatic IRC definition updates are after P1 (D41). _Source: design/acquisition.md §3.12; A1._
+
+_Status (2026-12-27):_ one hourly system schedule (`system:definitions_follow`) queues the feeds not checked for a day, instead of one schedule row per feed. It selects Cardigann feeds only (`internal/app/definition_feeds.go`), and the `autobrr` feed is created without `follow` and without the `deprecated/` path (ACQ-042). IRC definitions therefore stay at the embedded baseline or the reviewed pin until an administrator refreshes or re-pins the feed.
 
 **ACQ-045** (MUST) The update job **MUST**:
 1. resolve the feed's ref to a commit, and stop if the commit equals the active set's;
@@ -246,7 +252,9 @@ _Source: design/acquisition.md §3.12; O25, O30, O32._
 
 **ACQ-054** (MUST) Definition resolution for an id **MUST** follow: custom definition > native driver `Supersedes` > primary feed > secondary feed. _Source: design/acquisition.md §3.12; O30._
 
-**ACQ-055** (MUST) Users **MUST** be able to author custom definitions (Cardigann, IRC, DDL YAML) in a UI editor with a test runner. Custom definitions **MUST** pass the same validation, are stored in `CustomDefinition`, and take highest precedence. _Source: design/acquisition.md §3.12; O30._
+**ACQ-055** (MUST) [After P1, D41] Users **MUST** be able to author custom definitions (Cardigann, IRC, DDL YAML) in a UI editor with a test runner. Custom definitions **MUST** pass the same validation, are stored in `CustomDefinition`, and take highest precedence. _Source: design/acquisition.md §3.12; O30._
+
+_Status (2026-12-27):_ custom definitions are not implemented: there is no `CustomDefinition` table, editor or test runner. Custom definitions are after P1 (D41). The last 3 sets are retained and re-pinning to a retained commit re-activates it without a download, but there is no "revert to previous set" action (ACQ-052).
 
 **ACQ-056** (MUST) Activation **MUST** emit `acquisition.definitions_updated{feed, commit, added, changed, removed}` and update `bonnyread_acquisition_definition_set_info{feed,commit}`. _Source: design/acquisition.md §3.17._
 
@@ -285,7 +293,7 @@ _Source: design/acquisition.md §3.12; O25, O30, O32._
 | `info_hash` | string, nullable | Lower-case hex v1 infohash |
 | `torrent` | TorrentAttrs, nullable | seeders, leechers, grabs, files, minimum ratio, minimum seed time |
 | `usenet` | UsenetAttrs, nullable | poster, group, usenet date |
-| `ids` | ExternalIDs | imdb, tmdb, tvdb, tvmaze, trakt, douban, mbid, stash, isbn, product code |
+| `ids` | ExternalIDs | imdb, tmdb, tvdb, tvmaze, trakt, douban, mbid, isbn |
 | `languages` | list of language codes | Indexer-declared only |
 | `flags` | IndexerFlags | Below |
 | `announce` | AnnounceMeta, nullable | uploader, origin, announce type, tags, record label, log score, cue, bonus, raw variables |
@@ -344,11 +352,10 @@ _Source: design/acquisition.md §3.3; evaluation.md §3.3._
 | Kind | Settings |
 |---|---|
 | TV, anime | `season_search_max_single_episode_age`, `anime_standard_format_search` |
-| Adult | date formats; ordered query templates (studio+date, studio+title, code, title-only, …) |
 
 _Source: design/acquisition.md §3.3, §3.5; O8, O17; D10._
 
-**ACQ-074** (MUST) Adult search settings **MUST** be per indexer, not global. _Source: D10._
+**ACQ-074** Withdrawn (D34).
 
 ---
 
@@ -368,8 +375,6 @@ _Source: design/acquisition.md §3.3, §3.5; O8, O17; D10._
 | `MusicAlbum` | artist, album, year, disambiguation |
 | `MusicArtist` | artist |
 | `Book` | author, title, isbn (optional) |
-| `AdultScene` | studios[] with aliases, date, title, code, performers[] |
-| `AdultMovie` | ids, title, year |
 | `ComicIssue` | volume, issue, year |
 | `FreeText` | q, categories |
 
@@ -381,11 +386,15 @@ The caller builds criteria, including scene/XEM numbering and alternate titles; 
 
 **ACQ-078** (MUST) An indexer **MUST** be selected only if the facet is enabled for the purpose, a kind scope with categories exists for the criteria's kind, the facet is not in backoff or a terminal state, and caps support at least one usable mode. An unselected indexer **MUST** be skipped, not errored, with a reason in the report. _Source: O10; design/acquisition.md §3.6._
 
-**ACQ-079** (MUST) TV planning **MUST** produce: tier 1 an id search in the order tvdbid → imdbid → tvmazeid → tmdbid, as far as caps allow; tier 2 a title search over the `titles[]` variants. Daily series **MUST** use `q="<title> yyyy.MM.dd"`. Anime **MUST** search absolute numbers with anime categories, and **MUST** add S/E queries when `anime_standard_format_search` is set. Specials **MUST** be a title search on special titles. _Source: O7, O8; design/acquisition.md §3.6._
+_Status (2026-12-27):_ movie searches use the `automatic` and `backlog` classes and the `auto_search` flag. Every TV search, including one the backlog scheduler dispatches, uses the `interactive` class and the `interactive_search` flag (`searchKind` in `internal/app/backlog_scheduler.go`, `searchTVIndexer` in `internal/app/tv_search.go`), so automatic TV searches can spend the reserved interactive lane (ACQ-066) and ignore `auto_search` (ACQ-003). Indexers have no per-kind scope (ACQ-073): movies use the `movie_categories` list and TV always uses category 5000.
+
+**ACQ-079** (MUST) TV planning **MUST** produce: tier 1 an id search in the order tvdbid → imdbid → tvmazeid → tmdbid, as far as caps allow; tier 2 a title search over the `titles[]` variants. Daily series **MUST** use `q="<title> yyyy.MM.dd"`. After P1 (D38), anime **MUST** search absolute numbers with anime categories, and **MUST** add S/E queries when `anime_standard_format_search` is set. Specials **MUST** be a title search on special titles. _Source: O7, O8; design/acquisition.md §3.6._
+
+_D38 (P1):_ Automatic grabs **MUST** cover standard and daily series from Newznab and each public-tracker-capable indexer type, including RSS and season packs. Automatic traffic uses its own budget class and preserves the interactive reserve (ACQ-066). Anime and scene-numbered TV and IRC for TV are after P1. Full TV coverage is decided, not built yet.
 
 **ACQ-080** (MUST) A `TvSeason` criteria **MUST** be split into episode queries when any episode aired more recently than the indexer's `season_search_max_single_episode_age`; otherwise it **MUST** be a season query. _Source: O8._
 
-**ACQ-081** (MUST) Movie planning **MUST** be imdbid, then tmdbid, then title+year. Music **MUST** use `t=music&artist&album`, else `q="artist album [year]"`. Books **MUST** use `t=book&author&title`, else `q=`. Adult **MUST** use the indexer's ordered template list. Comics **MUST** use `q="volume issue"` variants. _Source: O9; D10; design/acquisition.md §3.6._
+**ACQ-081** (MUST) Movie planning **MUST** be imdbid, then tmdbid, then title+year. Music **MUST** use `t=music&artist&album`, else `q="artist album [year]"`. Books **MUST** use `t=book&author&title`, else `q=`. Comics **MUST** use `q="volume issue"` variants. _Source: O9; D10; design/acquisition.md §3.6._
 
 **ACQ-082** (MUST) Identical queries across tiers **MUST** be sent once. _Source: design/acquisition.md §3.6._
 
@@ -443,6 +452,8 @@ The caller builds criteria, including scene/XEM numbering and alternate titles; 
 
 **ACQ-102** (MUST) For each new release a durable `ReleaseDiscovered` record **MUST** be written for audit and the UI, with a retention of 14 days. _Source: design/acquisition.md §3.8._
 
+_Status (2026-12-27):_ one table, `IndexerDiscoveredRelease`, serves as both `RssSeen` and `ReleaseDiscovered`; its rows are kept for 14 days. RSS covers movies only: the poll asks for the indexer's movie categories, not the union of all kinds (ACQ-096), an indexer without movie categories is not polled, and new releases are evaluated against monitored movies only (`internal/app/indexer_jobs.go`). TV episodes are found by search only.
+
 ---
 
 ## 10. Categories
@@ -451,7 +462,7 @@ The caller builds criteria, including scene/XEM numbering and alternate titles; 
 
 **ACQ-104** (MUST) The standard Newznab category tree (76 ids) **MUST** be used for kind defaults and parent-to-child expansion. Tracker categories **MUST** map onto it through the definition's `categorymappings`. _Source: O16._
 
-**ACQ-105** (MUST) Default categories per kind **MUST** be: TV 5000s, anime 5070, movies 2000s, audio 3000s, books 7000s, comics 7030, adult 6000s for **every** driver type. Users **MAY** override them per indexer. _Source: O17; D10._
+**ACQ-105** (MUST) Default categories per kind **MUST** be: TV 5000s, anime 5070 after P1 (D38), movies 2000s, audio 3000s, books 7000s, comics 7030 for **every** driver type. Users **MAY** override them per indexer. _Source: O17; D10._
 
 **ACQ-106** (MUST) A query **MUST** send the kind's categories expanded parent → children and mapped to tracker keys. `kind_hints` on each Release **MUST** be derived from its categories and the indexer's kind scopes. _Source: design/acquisition.md §3.5._
 
@@ -504,6 +515,8 @@ _Source: O20; design/acquisition.md §3.9c._
 _Source: design/acquisition.md §3.10; O24._
 
 **ACQ-116** (MUST) Proxies **MUST** be explicit references on the indexer (and on IRC networks), falling back to a configured default egress. Tag-intersection proxy selection **MUST NOT** be used. SOCKS4 **MAY** be added later. _Source: design/acquisition.md §2.2, §3.3._
+
+_D38 (P1):_ Search, download and solver traffic **MUST** be tested end to end through HTTP and SOCKS5 proxies, with direct access blocked. This coverage is decided, not built yet.
 
 **ACQ-117** (MUST) Outbound requests **MUST** carry OpenTelemetry spans when tracing is enabled and **MUST** update `bonnyread_acquisition_requests_total{indexer,facet,class,outcome}` and `bonnyread_acquisition_request_seconds`. _Source: design/acquisition.md §3.17; runtime.md §3.11._
 
@@ -558,6 +571,8 @@ _Source: design/acquisition.md §3.11._
 
 **ACQ-134** (MUST) A fetched payload **MUST** be kept in a payload cache for 5 minutes keyed by `(indexer, release key)`, so that an enrichment fetch followed by a grab, or a grab retried on another node, downloads it once. The cache **MUST** be stored in the database so every node can read it. [OPN-104] _Source: design/acquisition.md §3.8; evaluation.md §4.3._
 
+_Status (2026-12-27):_ the payload cache is not implemented.
+
 **ACQ-135** (MUST) A login requiring a captcha during Fetch **MUST** return `ErrNeedsUser`; the download lifecycle keeps the grab pending and retries after the user answers. _Source: design/acquisition.md §4.4._
 
 ---
@@ -576,17 +591,19 @@ _Source: design/acquisition.md §3.11._
 
 ### 14.2 Announce hot path
 
-**ACQ-140** (MUST) On the lease holder, each announce line **MUST** be processed as: definition regex (Go `regexp`, D1c) → variables → mappings → templated download URL (secrets from indexer settings) → Release (`origin=irc`, `size` possibly null, `announce` metadata, flags) → release key extraction (the `torrentId` variable, matched to RSS GUIDs through `TrackerAlias.torrent_id_extractors`) → `RssSeen` insert → `ReleaseSink.Announce` **in process on the same node**. _Source: design/acquisition.md §3.8; D1c._
+**ACQ-140** (MUST) On the lease holder, each announce line **MUST** be processed as: definition regex (Go `regexp`, D1c) → variables → mappings → templated download URL (secrets from indexer settings) → Release (`origin=irc`, `size` possibly null, `announce` metadata, flags) → release key extraction (the `torrentId` variable, matched to RSS GUIDs through `TrackerAlias.torrent_id_extractors`) → `RssSeen` insert → `ReleaseSink.Announce` for evaluation. The existing flow runs in process on the receiving node. Node-safe grab delivery is P2 (D36). _Source: design/acquisition.md §3.8; D1c._
 
 **ACQ-141** (MUST) An announce whose key is already in `RssSeen` **MUST NOT** be handed to evaluation again. _Source: O15; design/acquisition.md §3.8._
 
-**ACQ-142** (MUST) The `RssSeen` insert and every write derived from an announce (including evaluation's grab commit) **MUST** be fenced with the network lease token, so a former holder cannot commit after losing the lease. The lease fence **MUST** travel in the context passed to `ReleaseSink.Announce`. _Source: runtime.md §3.5._
+**ACQ-142** (MUST) [P2 for node-safe grabs, D36] The `RssSeen` insert and every write derived from an announce (including evaluation's grab commit) **MUST** be fenced with the network lease token, so a former holder cannot commit after losing the lease. The lease fence **MUST** travel in the context passed to `ReleaseSink.Announce`. _Source: runtime.md §3.5._
 
 **ACQ-143** (MUST) `ReleaseDiscovered` records for announces **MUST** be written asynchronously and **MUST NOT** delay the hand-off. _Source: design/acquisition.md §3.8._
 
 **ACQ-144** (MUST) IRC is best-effort and RSS is the source of truth: an announce in flight when the lease holder dies **MAY** be lost, and **MUST** be covered by the catch-up RSS job (ACQ-095). _Source: design/acquisition.md §3.8._
 
 **ACQ-145** (MUST) `POST /api/v1/indexers/{id}/announce` **MUST** inject raw announce lines through the same path, for definition debugging and tests (`11-api-and-clients.md`). _Source: design/acquisition.md §3.8._
+
+_Status (2026-12-27):_ an announce is not evaluated in process. `storeAnnounce` (`internal/app/irc.go`) writes the seen row and queues a priority-1 `indexerEvaluate` job in one transaction fenced by the network lease; any node runs that job, and its grab commit does not check the lease (ACQ-140, ACQ-142, ACQ-143). Announces are evaluated against monitored movies only, not TV.
 
 ### 14.3 Enrichment contract with evaluation
 
@@ -597,6 +614,8 @@ _Source: design/acquisition.md §3.11._
 **ACQ-148** (MUST) Enrich **MUST** honour the caller's deadline; evaluation's per-release deadline (A20) applies to the evaluation stages, and enrichment latency is reported separately. On timeout the fields remain unknown. [OPN-018] _Source: A20; evaluation.md §3.19._
 
 **ACQ-149** (MUST) Acquisition **MUST NOT** call Enrich on its own initiative; only evaluation requests it, and only when an unknown fact could change the outcome. _Source: O6; evaluation.md §3.8._
+
+_Status (2026-12-27):_ `Enrich` is not implemented in acquisition (ACQ-146–148). Evaluation has the calling side (`EvaluateLazily` in `internal/evaluation/customformat`), but nothing calls it, so facts an indexer does not send stay unknown.
 
 ---
 
@@ -789,6 +808,6 @@ Failure paths: download or extract failure → job retries with backoff, active 
 | Prowlarr | Cardigann v11 coverage, natives' outcomes, caps, query/grab limits, `requestDelay`, backoff schedule, health checks, `replaces`, schema-version gate, FlareSolverr detection | Fresh engine; definitions from GitHub by commit, stored in DB, atomic sets with rollback and pins; `Supersedes` instead of blocklist; class-aware budgets on the shared limiter; tracker-native category keys; auth failures do not escalate |
 | Jackett | Template semantics, `legacylinks`, lenient keys, re-encoding of unsorted torrents | Purpose-built interpreter with golden suite; only the outer dict is re-encoded so the infohash is preserved; no bundled definitions; no result cache |
 | Sonarr/Radarr | Tiered id → title search, season-vs-episode rule, anime and daily handling, paging to 1,000, `IsValidRelease`, RSS watermark and gap detection, NZB validation, magnet redirects | Gap is an event the backlog can act on; delay is not an RSS side effect; acquisition always fetches authenticated payloads |
-| Lidarr, Bookshelf, Whisparr | Music/book/adult query shapes; adult categories for every driver; per-indexer adult search settings | Kind scopes on one indexer instead of per-app indexers |
+| Lidarr, Bookshelf | Music and book query shapes | Kind scopes on one indexer instead of per-app indexers |
 | autobrr | IRC connection features, announce parsing, IRC definitions with tests and tombstones, on-demand enrichment, feed size heuristics | One indexer identity with an IRC facet; lease per network with fencing; `RssSeen` shared with RSS; in-process sink |
 | Kapowarr | DDL link groups, grab-time link resolution with fallback, host quotas | Cardigann-based site definitions; host plug-ins resolve only, core streams (A11); quotas on the shared limiter |

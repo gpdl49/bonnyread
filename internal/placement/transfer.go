@@ -91,19 +91,8 @@ func (roots *Roots) ReleaseSource(effect Effect) error {
 	if err := VerifyMarker(library, effect.RootMarker); err != nil {
 		return err
 	}
-	// A missing published file is a conflict, like a changed one: the
-	// journal no longer describes the library, so the source stays.
-	target, err := openDirectory(library, filepath.Dir(effect.Destination), false)
-	if err != nil {
-		return publishedError(err)
-	}
-	defer target.Close()
-	published, err := target.Lstat(filepath.Base(effect.Destination))
-	if err != nil {
-		return publishedError(err)
-	}
-	if !published.Mode().IsRegular() || published.Size() != effect.Fingerprint.Size {
-		return ErrConflict
+	if err := VerifyPublishedFile(library, effect.Destination, effect.Fingerprint.Size); err != nil {
+		return err
 	}
 	dir := filepath.Dir(effect.Source)
 	source, err := openDirectory(roots.downloads, dir, false)
@@ -119,6 +108,27 @@ func (roots *Roots) ReleaseSource(effect Effect) error {
 		return err
 	}
 	return roots.removeEmptyParents(dir)
+}
+
+// VerifyPublishedFile checks that the journaled destination still holds a
+// regular file of the recorded size before cleanup may delete its source.
+func VerifyPublishedFile(library *os.Root, destination string, size int64) error {
+	if !safeRelative(destination) {
+		return ErrConflict
+	}
+	target, err := openDirectory(library, filepath.Dir(destination), false)
+	if err != nil {
+		return publishedError(err)
+	}
+	defer target.Close()
+	published, err := target.Lstat(filepath.Base(destination))
+	if err != nil {
+		return publishedError(err)
+	}
+	if !published.Mode().IsRegular() || published.Size() != size {
+		return ErrConflict
+	}
+	return nil
 }
 
 // removeEmptyParents removes dir and its empty ancestors, keeping the

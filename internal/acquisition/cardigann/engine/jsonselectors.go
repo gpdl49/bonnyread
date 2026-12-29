@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
 )
@@ -49,7 +50,7 @@ func compileSelector(selector string) ([]string, bool) {
 	if selector == "" {
 		return nil, true // Top-level array for rows.
 	}
-	if len(selector) > maxJSONSelectorBytes {
+	if len(selector) > maxJSONSelectorBytes || strings.IndexByte(selector, selectorMarker) >= 0 {
 		return nil, false
 	}
 	if selector == "$" {
@@ -83,6 +84,14 @@ func compileSelector(selector string) ([]string, bool) {
 // compileJSONSelector splits a selector into its path and pseudo selectors.
 // The path is nil when the selector has none.
 func compileJSONSelector(selector string, depth int) ([]string, []jsonPseudo, bool) {
+	var bindings selectorBindings
+	if strings.IndexByte(selector, selectorMarker) >= 0 {
+		return nil, nil, false
+	}
+	return parseJSONSelector(selector, depth, &bindings)
+}
+
+func parseJSONSelector(selector string, depth int, bindings *selectorBindings) ([]string, []jsonPseudo, bool) {
 	if len(selector) > maxJSONSelectorBytes || depth > maxJSONPseudoDepth {
 		return nil, nil, false
 	}
@@ -114,9 +123,12 @@ func compileJSONSelector(selector string, depth int) ([]string, []jsonPseudo, bo
 		rest = after[end+1:]
 		switch name {
 		case "contains":
-			p.text = arg
+			p.text = bindings.expand(arg)
+			if p.text == "" {
+				return nil, nil, false
+			}
 		case "has", "not":
-			if p.path, p.pseudos, ok = compileJSONSelector(arg, depth+1); !ok || p.path == nil && p.pseudos == nil {
+			if p.path, p.pseudos, ok = parseJSONSelector(arg, depth+1, bindings); !ok || p.path == nil && p.pseudos == nil {
 				return nil, nil, false
 			}
 		default:
@@ -127,20 +139,55 @@ func compileJSONSelector(selector string, depth int) ([]string, []jsonPseudo, bo
 	return path, pseudos, true
 }
 
-// compileFieldSelector compiles a JSON field selector. Cardigann trims its
-// leading dots, and a selector starting with .. reads the rows array element.
-// The returned path is not nil; it is empty when the pseudo selectors apply to
-// the element itself.
-func compileFieldSelector(selector string) (path []string, pseudos []jsonPseudo, parent, ok bool) {
-	parent = strings.HasPrefix(selector, "..")
-	path, pseudos, ok = compileJSONSelector(strings.TrimLeft(selector, "."), 0)
-	if !ok || path == nil && pseudos == nil {
-		return nil, nil, parent, false
+// jsonSelection holds either a compiled static path or a template. Only
+// :contains arguments can accept literal bindings in the JSON grammar.
+type jsonSelection struct {
+	path    []string
+	pseudos []jsonPseudo
+	tmpl    *cardigann.Template
+}
+
+func compileJSONSelection(source string, field bool) (jsonSelection, string) {
+	tmpl, kind := compileSelectorTemplate(source)
+	if kind != "" {
+		return jsonSelection{}, kind
 	}
-	if path == nil {
+	if tmpl != nil {
+		return jsonSelection{tmpl: tmpl}, ""
+	}
+	path, pseudos, ok := compileJSONSelector(source, 0)
+	if !ok || field && path == nil && pseudos == nil {
+		if field {
+			return jsonSelection{}, "unsupported-field"
+		}
+		return jsonSelection{}, "unsupported-rows"
+	}
+	if field && path == nil {
 		path = []string{}
 	}
-	return path, pseudos, parent, true
+	return jsonSelection{path: path, pseudos: pseudos}, ""
+}
+
+// compileJSONFieldSelection keeps the leading-dot convention separate from
+// rendering. Only a literal .. prefix selects the original array element.
+func compileJSONFieldSelection(source string) (jsonSelection, bool, string) {
+	selection, kind := compileJSONSelection(strings.TrimLeft(source, "."), true)
+	return selection, strings.HasPrefix(source, ".."), kind
+}
+
+func (s jsonSelection) resolve(values cardigann.SearchValues, field bool, deadline time.Time) ([]string, []jsonPseudo, string) {
+	if s.tmpl == nil {
+		return s.path, s.pseudos, ""
+	}
+	syntax, bindings, kind := renderSelector(s.tmpl, values, maxJSONSelectorBytes, deadline)
+	if kind != "" {
+		return nil, nil, kind
+	}
+	path, pseudos, ok := parseJSONSelector(syntax, 0, &bindings)
+	if !ok || len(bindings) != 0 || field && path == nil && pseudos == nil {
+		return nil, nil, "invalid-rendered-selector"
+	}
+	return path, pseudos, ""
 }
 
 func selectJSON(node any, path []string) any {
@@ -231,36 +278,20 @@ func jsonTokenText(value any) (string, bool) {
 	return scalarText(value)
 }
 
-var configReference = regexp.MustCompile(`\.Config\.([A-Za-z0-9_-]+)`)
-
-// compileRowsSelector renders a JSON rows selector with the base template
-// values, as Prowlarr does without row or query variables, and compiles it.
-func compileRowsSelector(selector string, values cardigann.SearchValues) ([]string, []jsonPseudo, string) {
-	if strings.Contains(selector, "{{") {
-		rendered, err := renderText(selector, cardigann.SearchValues{Config: values.Config, Today: values.Today})
-		if err != nil {
-			return nil, nil, "rows-" + templateError(err)
-		}
-		selector = rendered
+// rowsSelectorSupported also smoke-tests the unset and set branches of a
+// templated JSON rows selector in the offline static inventory.
+func rowsSelectorSupported(source string, selector jsonSelection) bool {
+	if selector.tmpl == nil {
+		return true
 	}
-	path, pseudos, ok := compileJSONSelector(selector, 0)
-	if !ok {
-		return nil, nil, "unsupported-rows"
-	}
-	return path, pseudos, ""
-}
-
-// rowsSelectorSupported checks a rows selector without a response: a
-// templated one with every referenced setting unset and then set.
-func rowsSelectorSupported(selector string) bool {
-	set := map[string]string{}
-	if strings.Contains(selector, "{{") {
-		for _, m := range configReference.FindAllStringSubmatch(selector, -1) {
-			set[m[1]] = "x"
+	config := map[string]string{}
+	for _, ref := range contextReference.FindAllStringSubmatch(source, -1) {
+		if ref[1] == "Config" {
+			config[ref[2]] = "x"
 		}
 	}
-	for _, config := range []map[string]string{nil, set} {
-		if _, _, kind := compileRowsSelector(selector, cardigann.SearchValues{Config: config}); kind != "" {
+	for _, values := range []cardigann.SearchValues{{}, {Config: config}} {
+		if _, _, kind := selector.resolve(values, false, time.Time{}); kind != "" {
 			return false
 		}
 	}

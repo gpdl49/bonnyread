@@ -1,5 +1,7 @@
 # First-live movie workflow
 
+> Dated contract for the first milestone. [Downloads](../spec/05-downloads.md) and [import](../spec/06-import.md) describe current behaviour, which now includes TV, season packs, torrents and several slots per Download. NZBFast items are also removed after import or failure by default (DLD-104). An uncertain add is still never replayed.
+
 This contract applies to the isolated Centerpoint milestone in the [implementation handoff](../implementation-handoff.md). D21 and D22 govern downloads and scheduling. The full P1 requirements and exit checks stay in the specification.
 
 ## Components and ownership
@@ -25,6 +27,8 @@ This contract applies to the isolated Centerpoint milestone in the [implementati
 - Validate the report against the dedicated download root and expected category/UUID directory. Reject root overlap, traversal, symlinks, nonregular files, and conflicting destination content. Use root-scoped filesystem operations so checks cannot be bypassed by replacing an ancestor. Journal the expected source identity, destination and content digest before placing. A replay validates existing destination content before marking an effect complete. Place without overwrite by hardlink on a supported filesystem or by staging and syncing an explicit copy before publication. Commit the file record, journal completion, event and River job result together. The first slice keeps downloaded payloads and disables automatic cleanup.
 
 ## Controlled execution
+
+_2026-12-29._ D35 sets the P1 deployment target to Helm on Kubernetes with PostgreSQL. D36 keeps one replica. D42 requires a supervised trial with a separate library and download clients before real use. This section records the earlier isolated movie rehearsal.
 
 The metadata provider returns `fixture:lantern-harbor` from `GET /metadata/movie`. Its Newznab `/api?t=movie&q=Lantern+Harbor&year=2024` returns a 1080p and a 720p candidate. The original profile allows WEB-DL at 1080p and prefers H.264. The 720p candidate fails the resolution rule. The accepted result points to an NZB backed by one authenticated NNTP article. The fixture movie is an original one-second video generated with FFmpeg's color source.
 

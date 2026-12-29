@@ -3504,12 +3504,8 @@ func init() {
 	roleassignmentDescUserID := roleassignmentFields[0].Descriptor()
 	// roleassignment.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
 	roleassignment.UserIDValidator = roleassignmentDescUserID.Validators[0].(func(string) error)
-	// roleassignmentDescAdult is the schema descriptor for adult field.
-	roleassignmentDescAdult := roleassignmentFields[4].Descriptor()
-	// roleassignment.DefaultAdult holds the default value on creation for the adult field.
-	roleassignment.DefaultAdult = roleassignmentDescAdult.Default.(bool)
 	// roleassignmentDescCreatedAt is the schema descriptor for created_at field.
-	roleassignmentDescCreatedAt := roleassignmentFields[10].Descriptor()
+	roleassignmentDescCreatedAt := roleassignmentFields[9].Descriptor()
 	// roleassignment.DefaultCreatedAt holds the default value on creation for the created_at field.
 	roleassignment.DefaultCreatedAt = roleassignmentDescCreatedAt.Default.(func() time.Time)
 	rootfolderFields := schema.RootFolder{}.Fields()

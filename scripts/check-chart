@@ -134,6 +134,38 @@ has cnpg 'helm.sh/hook: pre-upgrade$'
 has cnpg 'secretName: bonnyread-db-app'
 lacks cnpg 'name: BONNYREAD_MIGRATE'
 
+# Both bundled, and bundled NZBFast with a Secret-backed external PostgreSQL.
+for name in bundled external-db-bundled-nzbfast sqlite-bundled-nzbfast; do
+	count "$name" '^kind: Deployment' 2
+	count "$name" '^kind: ConfigMap' 1
+	has "$name" 'value: "http://bonnyread-nzbfast:6789"'
+	has "$name" 'image: "ghcr.io/nzbfast/nzbfast:1.11.0@sha256:49bf17d1d5a005c83248e1aab1f9493c7fcc9d0d3163974e9468e90a5fceab41"'
+	has "$name" 'name: news-servers'
+	has "$name" 'path: apikey'
+	has "$name" 'path: nzbfast-key'
+	has "$name" 'runAsUser: 65532'
+	has "$name" 'claimName: shared'
+	has "$name" '"bonnyread-movies": {"dir": "bonnyread-movies", "nzb_name": false}'
+	has "$name" '"bonnyread-tv": {"dir": "bonnyread-tv", "nzb_name": false}'
+done
+count bundled '^kind: Cluster' 1
+count bundled '^kind: PersistentVolumeClaim' 1
+count bundled '^  replicas: 1$' 2
+has bundled 'subPath: "downloads"'
+lacks external-db-bundled-nzbfast '^kind: Cluster'
+lacks external-db-bundled-nzbfast '^kind: PersistentVolumeClaim'
+has external-db-bundled-nzbfast 'claimName: nzbfast-state'
+has external-db-bundled-nzbfast 'subPath: "bonnyread/downloads"'
+has external-db-bundled-nzbfast 'secretName: bonnyread-db'
+lacks sqlite-bundled-nzbfast '^kind: Cluster'
+lacks sqlite-bundled-nzbfast '^kind: Job'
+count sqlite-bundled-nzbfast '^kind: PersistentVolumeClaim' 2
+for name in sqlite postgres-ha postgres-scraper cnpg; do
+	count "$name" '^kind: Deployment' 1
+	has "$name" 'value: "http://nzbfast.example.invalid"'
+	lacks "$name" 'ghcr.io/nzbfast/nzbfast'
+done
+
 # Render-time guards (DEP-051, DEP-052).
 expect_failure() {
 	message=$1
@@ -148,7 +180,17 @@ expect_failure() {
 expect_failure 'replicaCount > 1 requires database.driver=postgres' -f "$chart/ci/sqlite-values.yaml" --set replicaCount=2
 expect_failure 'replicaCount > 1 requires database.driver=postgres' -f "$chart/ci/postgres-ha-values.yaml" --set database.driver=sqlite
 expect_failure 'database.driver must be sqlite or postgres' -f "$chart/ci/sqlite-values.yaml" --set database.driver=mysql
-expect_failure 'requires database.existingSecret' -f "$chart/ci/postgres-ha-values.yaml" --set database.existingSecret=
+expect_failure 'PostgreSQL requires database.existingSecret'
+expect_failure 'PostgreSQL requires database.existingSecret' -f "$chart/ci/postgres-ha-values.yaml" --set database.existingSecret=
+expect_failure 'SQLite is for tests only' --is-upgrade -f "$chart/ci/sqlite-values.yaml"
+expect_failure 'Cannot verify the database driver' --is-upgrade -f "$chart/ci/bundled-values.yaml"
+expect_failure 'Choose either database.cnpg.enabled' -f "$chart/ci/bundled-values.yaml" --set database.existingSecret=db
+expect_failure 'Choose either nzbfast.url' -f "$chart/ci/bundled-values.yaml" --set nzbfast.url=http://external.invalid
+expect_failure 'requires secrets.existingSecret' -f "$chart/ci/bundled-values.yaml" --set secrets.existingSecret=
+expect_failure 'set nzbfast.bundled.serversSecret' -f "$chart/ci/bundled-values.yaml" --set nzbfast.bundled.serversSecret=
+expect_failure 'must be pinned by SHA-256' -f "$chart/ci/bundled-values.yaml" --set nzbfast.bundled.image=ghcr.io/nzbfast/nzbfast:latest
+expect_failure 'must match a media.volumes' -f "$chart/ci/bundled-values.yaml" --set nzbfast.bundled.downloadVolume=missing
+expect_failure 'paths.downloads must be at or below' -f "$chart/ci/bundled-values.yaml" --set paths.downloads=/elsewhere
 expect_failure 'set image.tag' -f "$chart/ci/sqlite-values.yaml" --set image.tag=
 expect_failure 'metrics.bearerTokenSecret.name' -f "$chart/ci/postgres-ha-values.yaml" --set metrics.bearerTokenSecret.name= --set metrics.scraperKey.create=false
 expect_failure 'metrics.bearerTokenSecret.name' -f "$chart/ci/sqlite-values.yaml" --set metrics.podMonitor.enabled=true

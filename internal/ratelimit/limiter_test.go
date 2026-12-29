@@ -329,7 +329,9 @@ func TestRateLimitPerNodeIsIsolated(t *testing.T) {
 			t.Fatal(err)
 		}
 		var cooldown *ErrCooldown
-		if _, err := second.Acquire(ctx, "egress", LaneInteractive); !errors.As(err, &deadline) || errors.As(err, &cooldown) {
+		secondCtx, cancelSecond := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancelSecond()
+		if _, err := second.Acquire(secondCtx, "egress", LaneInteractive); !errors.As(err, &deadline) || errors.As(err, &cooldown) {
 			t.Fatalf("Acquire on the other node = %v, want its own spacing only", err)
 		}
 		var rows int

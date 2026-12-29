@@ -20,7 +20,7 @@ func (ImportList) Fields() []ent.Field {
 		field.Int64("id"),
 		field.String("name").NotEmpty().MaxLen(128).Unique(),
 		field.String("provider").NotEmpty().Immutable(),
-		field.Enum("media_kind").Values("tv", "movie", "music", "book", "adult", "comic").Immutable(),
+		field.Enum("media_kind").Values("tv", "movie", "music", "book", "comic").Immutable(),
 		// Non-secret provider settings. Secrets belong in the credential store (D16).
 		field.JSON("settings", map[string]any{}).Optional(),
 		field.Bool("enabled").Default(true),

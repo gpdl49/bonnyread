@@ -197,7 +197,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "name", Type: field.TypeString, Unique: true},
 		{Name: "enabled", Type: field.TypeBool, Default: true},
-		{Name: "media_kind", Type: field.TypeEnum, Nullable: true, Enums: []string{"tv", "movie", "music", "book", "adult", "comic"}},
+		{Name: "media_kind", Type: field.TypeEnum, Nullable: true, Enums: []string{"tv", "movie", "music", "book", "comic"}},
 		{Name: "reasons", Type: field.TypeJSON},
 		{Name: "filter", Type: field.TypeJSON, Nullable: true},
 		{Name: "selector", Type: field.TypeEnum, Enums: []string{"balanced_weighted", "oldest_search_first", "newest_first", "lowest_score", "random"}, Default: "balanced_weighted"},
@@ -747,7 +747,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "adult", "comic"}},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "comic"}},
 		{Name: "slot", Type: field.TypeString},
 		{Name: "delay_profile_id", Type: field.TypeInt64},
 	}
@@ -1162,7 +1162,7 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"series", "season", "artist", "author", "comic_volume", "studio", "network", "performer", "person", "movie_collection", "book_series", "label", "publisher"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"series", "season", "artist", "author", "comic_volume", "network", "person", "movie_collection", "book_series", "label", "publisher"}},
 		{Name: "title", Type: field.TypeString},
 		{Name: "sort_title", Type: field.TypeString},
 		{Name: "clean_title", Type: field.TypeString},
@@ -1717,7 +1717,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "name", Type: field.TypeString, Unique: true, Size: 128},
 		{Name: "provider", Type: field.TypeString},
-		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "adult", "comic"}},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "comic"}},
 		{Name: "settings", Type: field.TypeJSON, Nullable: true},
 		{Name: "enabled", Type: field.TypeBool, Default: true},
 		{Name: "sync_interval_s", Type: field.TypeInt, Default: 86400},
@@ -2260,7 +2260,7 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"episode", "movie", "album", "book", "scene", "adult_movie", "issue"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"episode", "movie", "album", "book", "issue"}},
 		{Name: "title", Type: field.TypeString},
 		{Name: "clean_title", Type: field.TypeString},
 		{Name: "release_at", Type: field.TypeTime, Nullable: true},
@@ -2626,8 +2626,8 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "source", Type: field.TypeEnum, Enums: []string{"tvdb", "tmdb", "thexem", "musicbrainz", "caa", "hardcover", "openlibrary", "audnexus", "stashdb", "tpdb", "comicvine", "metron"}},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"series", "episode", "movie", "collection", "person", "artist", "release_group", "release", "recording", "work", "edition", "author", "scene", "performer", "studio", "volume", "issue"}},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"tvdb", "tmdb", "thexem", "musicbrainz", "caa", "hardcover", "openlibrary", "audnexus", "comicvine", "metron"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"series", "episode", "movie", "collection", "person", "artist", "release_group", "release", "recording", "work", "edition", "author", "volume", "issue"}},
 		{Name: "source_id", Type: field.TypeString, Size: 128},
 		{Name: "doc", Type: field.TypeJSON},
 		{Name: "doc_hash", Type: field.TypeBytes, Nullable: true},
@@ -2667,7 +2667,7 @@ var (
 		{Name: "root_source", Type: field.TypeString},
 		{Name: "root_kind", Type: field.TypeString},
 		{Name: "root_id", Type: field.TypeString, Size: 128},
-		{Name: "policy", Type: field.TypeEnum, Enums: []string{"tv_continuing", "tv_ended", "movie", "music_artist", "music_release_group", "book_author", "comic_volume", "adult_followed"}},
+		{Name: "policy", Type: field.TypeEnum, Enums: []string{"tv_continuing", "tv_ended", "movie", "music_artist", "music_release_group", "book_author", "comic_volume"}},
 		{Name: "priority", Type: field.TypeEnum, Enums: []string{"interactive", "change", "due", "background"}, Default: "due"},
 		{Name: "next_due_at", Type: field.TypeTime, Nullable: true},
 		{Name: "terms_deadline", Type: field.TypeTime, Nullable: true},
@@ -3555,7 +3555,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "name", Type: field.TypeString},
 		{Name: "description", Type: field.TypeString, Default: ""},
-		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "adult", "comic"}, Default: "movie"},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "comic"}, Default: "movie"},
 		{Name: "family", Type: field.TypeEnum, Enums: []string{"video", "audio", "text", "archive"}, Default: "video"},
 		{Name: "origin", Type: field.TypeEnum, Enums: []string{"local", "upstream", "detached"}, Default: "local"},
 		{Name: "pcd_entity_id", Type: field.TypeInt64, Nullable: true},
@@ -3772,7 +3772,7 @@ var (
 	// RequestQuotaColumns holds the columns for the "request_quota" table.
 	RequestQuotaColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "adult", "comic"}},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "comic"}},
 		{Name: "default_subject", Type: field.TypeString, Nullable: true},
 		{Name: "days", Type: field.TypeInt},
 		{Name: "unit_limit", Type: field.TypeInt64, Nullable: true},
@@ -3811,7 +3811,6 @@ var (
 		{Name: "role", Type: field.TypeEnum, Enums: []string{"owner", "admin", "manager", "member", "requester", "viewer", "service"}},
 		{Name: "source", Type: field.TypeEnum, Enums: []string{"manual", "oidc_group", "forward_auth_group", "media_server_default"}},
 		{Name: "kinds", Type: field.TypeJSON, Nullable: true},
-		{Name: "adult", Type: field.TypeBool, Default: false},
 		{Name: "library_groups", Type: field.TypeJSON, Nullable: true},
 		{Name: "ownership", Type: field.TypeEnum, Nullable: true, Enums: []string{"own", "any"}},
 		{Name: "source_provider_id", Type: field.TypeString, Nullable: true},
@@ -3836,7 +3835,7 @@ var (
 	RootFoldersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "path", Type: field.TypeString, Unique: true},
-		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "adult", "comic"}},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "comic"}},
 		{Name: "slot_definition_id", Type: field.TypeString, Nullable: true},
 		{Name: "marker", Type: field.TypeUUID, Unique: true},
 		{Name: "auto_add", Type: field.TypeBool, Default: false},
@@ -4199,7 +4198,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "adult", "comic"}},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "comic"}},
 		{Name: "name", Type: field.TypeString},
 		{Name: "position", Type: field.TypeInt, Default: 0},
 		{Name: "quality_family", Type: field.TypeEnum, Enums: []string{"video", "audio", "text", "archive"}},
@@ -4237,7 +4236,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "adult", "comic"}},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "comic"}},
 		{Name: "slot", Type: field.TypeString},
 		{Name: "quality_profile_id", Type: field.TypeInt64},
 	}
@@ -4506,8 +4505,8 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"series", "movie", "artist", "author", "comic_volume", "scene", "adult_movie"}},
-		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "adult", "comic"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"series", "movie", "artist", "author", "comic_volume"}},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "comic"}},
 		{Name: "series_type", Type: field.TypeEnum, Nullable: true, Enums: []string{"standard", "daily", "anime"}},
 		{Name: "use_scene_numbering", Type: field.TypeBool, Nullable: true},
 		{Name: "include_specials", Type: field.TypeBool, Default: false},
@@ -5052,7 +5051,7 @@ func init() {
 	ItemsTable.ForeignKeys[0].RefTable = EntitiesTable
 	ItemsTable.Annotation = &entsql.Annotation{}
 	ItemsTable.Annotation.Checks = map[string]string{
-		"item_container_by_kind": "((kind IN ('movie', 'adult_movie') AND container_id IS NULL) OR (kind NOT IN ('movie', 'adult_movie') AND container_id IS NOT NULL))",
+		"item_container_by_kind": "((kind = 'movie' AND container_id IS NULL) OR (kind <> 'movie' AND container_id IS NOT NULL))",
 	}
 	ItemSlotsTable.ForeignKeys[0].RefTable = ItemsTable
 	ItemSlotsTable.ForeignKeys[1].RefTable = TitleSlotsTable
@@ -5093,7 +5092,7 @@ func init() {
 	RequestQuotaTable.ForeignKeys[0].RefTable = UsersTable
 	RequestQuotaTable.Annotation = &entsql.Annotation{}
 	RequestQuotaTable.Annotation.Checks = map[string]string{
-		"quota_kind":    "media_kind IN ('tv','movie','music','book','adult','comic')",
+		"quota_kind":    "media_kind IN ('tv','movie','music','book','comic')",
 		"quota_limit":   "unit_limit IS NULL OR unit_limit >= 0",
 		"quota_role":    "default_subject IS NULL OR default_subject IN ('global','owner','admin','manager','member','requester','viewer','service')",
 		"quota_subject": "((default_subject IS NULL) <> (user_id IS NULL))",

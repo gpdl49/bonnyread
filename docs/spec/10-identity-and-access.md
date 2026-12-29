@@ -1,6 +1,17 @@
 # 10. Identity and Access
 
-This file specifies who can use a bonnyread server and what they may do. It covers users (people and service accounts) and their linked identities, the sign-in methods (built-in password with TOTP, OIDC, Plex/Jellyfin/Emby, and opt-in forward-auth), the single credential table (sessions, device credentials, API keys), the permission model and default roles, adult-content opt-in, per-slot request rights, request quotas, the audit log, login throttling and the secure defaults. The API surface is in `11-api-and-clients.md`; pairing flows that issue device credentials are in `11-api-and-clients.md` §Pairing. Applies to **P1** (all of it). Media kinds added in P2/P3 (music, book, adult, comic) join the existing scope dimension without schema change.
+This file specifies who can use a bonnyread server and what they may do. It covers users (people and service accounts) and their linked identities, the sign-in methods (built-in password with TOTP, OIDC, Plex/Jellyfin/Emby, and opt-in forward-auth), the single credential table (sessions, device credentials, API keys), the permission model and default roles, per-slot request rights, request quotas, the audit log, login throttling and the secure defaults. The API surface is in `11-api-and-clients.md`; pairing flows that issue device credentials are in `11-api-and-clients.md` §Pairing. Applies to **P1** except the account features deferred by D41. Media kinds added in P2/P3 (music, book, comic) join the existing scope dimension without schema change.
+
+**Status (2026-12-27).** Known gaps (the list may be incomplete):
+
+- IAM-004: the OIDC and media-server sign-in clients accept a custom CA bundle but not a pinned certificate (`internal/identity/oidc/oidc.go`, `internal/identity/mediaserver/mediaserver.go`).
+- IAM-025: reset by another user exists. The P1 Owner reset command is decided, not built yet (API-094, D41). E-mail reset is after P1.
+- IAM-039: local login cannot be disabled, and there is no one-time login link.
+- IAM-041: no Jellyfin Quick Connect.
+- IAM-050: sessions, device credentials and API keys are separate tables; `credentials` holds metadata keys.
+- IAM-056: API keys can be listed and revoked, but sessions and device credentials cannot.
+- IAM-073, IAM-075: no custom roles; only the default roles can be assigned.
+- IAM-062: the code adds a `settings` resource, and media-server routes use `auth_settings`.
 
 ## Concepts
 
@@ -12,9 +23,9 @@ This file specifies who can use a bonnyread server and what they may do. It cove
 | Credential | A secret presented on a request. Kinds: `session` (browser cookie), `device` (native app), `api_key` (automation). All resolve through the same authoriser. |
 | Device credential | A credential issued to a native app by pairing or by a native sign-in. Named after the device, sliding lifetime, revocable (A15). |
 | Permission | A pair `resource:action`, optionally with a facet: `resource:action:facet` (for example `library:execute:search`). |
-| Scope | A narrowing attached to a role assignment. Three dimensions: **media kind**, **library group**, **ownership** (`own`/`any`). An empty kind list means every kind except `adult`; adult content is a separate per-assignment flag (IAM-065, IAM-066). |
+| Scope | A narrowing attached to a role assignment. Three dimensions: **media kind**, **library group**, **ownership** (`own`/`any`). An empty kind list means every available kind (IAM-065). |
 | Library group | A named set of RootFolders (RootFolder is owned by `02-domain-model.md`). The design calls this scope dimension "library". |
-| Role | A named set of permissions. Seven built-in roles; custom roles may be cloned from them. |
+| Role | A named set of permissions. Seven built-in roles; custom roles are after P1 (D41). |
 | Role assignment | `(user, role, scope, source)`. Source is `manual`, `oidc_group`, `forward_auth_group` or `media_server_default`. |
 | Request | An **Intent** with `origin = user_request` (`02-domain-model.md`). "Request" is used for the user-facing concept and API resource. |
 | Loopback-only | The server's HTTP listeners bind only loopback addresses, `TRUSTED_PROXIES` is empty and forward-auth is disabled. A local reverse proxy therefore makes a server *not* loopback-only. |
@@ -70,7 +81,7 @@ This file specifies who can use a bonnyread server and what they may do. It cove
 
 **IAM-024** (MUST) TOTP is mandatory for users holding Owner or Admin whenever the server is not loopback-only. When the server stops being loopback-only (for example "Allow access from other devices", a trusted proxy or a non-loopback bind), an Owner or Admin without TOTP **MUST** enrol at the next sign-in before any other operation. The requirement is a setting (`auth.require_totp_for_admins`, default `true`) that only the Owner may change. [OPN-022] _Source: open-issues.md C (Identity)._
 
-**IAM-025** (MUST) Password reset is possible (a) by a user with `user:update` on the target, which sets a new password and revokes the target's sessions and devices, (b) by e-mail only when SMTP is configured: a single-use token, stored hashed, valid 30 minutes, or (c) by the CLI break-glass commands in `11-api-and-clients.md` API-094. Reset by e-mail **MUST NOT** disclose whether the address exists.
+**IAM-025** (MUST) Password reset is available to a user with `user:update` on the target and revokes the target's sessions and devices. P1 **MUST** provide the audited Owner reset command (API-094, D41). After P1, e-mail reset uses a hashed, single-use token valid for 30 minutes and **MUST NOT** disclose whether an address exists (D41).
 
 **IAM-026** (MAY) Passkeys (WebAuthn) are not in P1; the Identity model reserves provider `webauthn`. [OPN-020]
 
@@ -100,7 +111,7 @@ _Status (2026-12-27), IAM-038:_ implemented. An OIDC session records the identit
 
 ### Media-server sign-in (Plex, Jellyfin, Emby)
 
-**IAM-040** (MUST) Media-server sign-in is configured on the media-server connection (the same connection used for library scans and refreshes). Several servers may be configured; each has its own sign-in policy: `off | existing_users | anyone_with_access`, plus a default role (default **Requester**) and default scope (all non-adult media kinds). _Source: id §3.2 (Seerr `mediaServerLogin`/`newPlexLogin`)._
+**IAM-040** (MUST) Media-server sign-in is configured on the media-server connection (the same connection used for library scans and refreshes). Several servers may be configured; each has its own sign-in policy: `off | existing_users | anyone_with_access`, plus a default role (default **Requester**) and default scope (all available media kinds). _Source: id §3.2 (Seerr `mediaServerLogin`/`newPlexLogin`)._
 
 **IAM-041** (MUST) Plex: the client runs the plex.tv PIN flow; the core validates the resulting token with plex.tv and checks that the account has access to the configured server (owner, home user or shared user). Jellyfin/Emby: the client posts username and password (or a Quick Connect code on Jellyfin) to the core, which authenticates against the configured server. Only accounts with access to *this* server get in.
 
@@ -142,7 +153,7 @@ _Source: id §3.3; A15._
 
 **IAM-055** (MUST) The `<id>` part gives O(1) lookup; the first 4 characters of the secret are stored as a display hint. Credential lists show name, kind, hint, created, last used (updated at most once per minute), last IP, expiry, cap.
 
-**IAM-056** (MUST) Users may always list and revoke their own credentials. Managing other users' credentials requires `credential:*` (IAM-073). Revoking a credential takes effect on the next request on every node (IAM-016), and closes SSE streams using it.
+**IAM-056** (MUST) Users **MUST** be able to list and revoke their own API keys. Device and session listing and revocation ship after P1 (D41). Managing others' credentials requires `credential:*`. Revocation takes effect on the next request (IAM-016) and closes streams using that credential.
 
 **IAM-057** (MUST) A revoked or expired credential returns 401 with problem code `credential_revoked` or `credential_expired`, so native apps can return to sign-in for that server.
 
@@ -198,17 +209,17 @@ A grant without a facet includes all facets.
 | `metrics` | `/metrics`, `/metrics/cluster` | no |
 | `audit` | audit log | no |
 
-**IAM-063** (MUST) A scope is attached to a role assignment, not to a permission. A principal has permission *p* on target *t* if any of its assignments grants *p* and that assignment's scope contains *t* (t.kind = `adult` and the `adult` flag set, or t.kind ≠ `adult` and kinds empty-or-∋ t.kind; library groups empty-or-∋ t.libraryGroup; ownership `any`, or `own` and t.ownerId = user). Unscoped resources ignore scope. Effective permissions are therefore the union over assignments, each with its own scope.
+**IAM-063** (MUST) A scope is attached to a role assignment, not to a permission. A principal has permission *p* on target *t* if any of its assignments grants *p* and that assignment's scope contains *t* (kinds empty-or-∋ t.kind; library groups empty-or-∋ t.libraryGroup; ownership `any`, or `own` and t.ownerId = user). Unscoped resources ignore scope. Effective permissions are therefore the union over assignments, each with its own scope.
 
 **IAM-064** (MUST) Every scoped row carries its media kind and library group (derived from its RootFolder), so the same scope check applies to lists, reads, writes and SSE events. A scoped resource outside the caller's scope is reported as 404, not 403 (API-021).
 
-**IAM-065** (MUST) Media kinds in scope are `tv`, `movie`, `music`, `book`, `adult`, `comic` (the SlotDefinition kind enum, `02-domain-model.md`). An assignment stores the non-adult kinds as a list, where an empty list means every kind except `adult`, and stores `adult` as a separate flag (IAM-066). An unscoped assignment therefore names no kind, so kinds a build has not released never appear in stored scopes, API listings or defaults (RDM-003).
+**IAM-065** (MUST) Media kinds in scope are `tv`, `movie`, `music`, `book`, `comic` (the SlotDefinition kind enum, `02-domain-model.md`). An assignment stores the allowed kinds as a list, where an empty list means every available kind. An unscoped assignment therefore names no kind, so kinds a build has not released never appear in stored scopes, API listings or defaults (RDM-003).
 
-### Adult content
+### Withdrawn requirements
 
-**IAM-066** (MUST) Adult content is opt-in per user. No built-in role's default scope includes kind `adult` except Owner's. Setting an assignment's `adult` flag is an explicit action requiring `user:update`, audited as `scope.adult_granted`. Media-server and OIDC default scopes **MUST NOT** include `adult` unless the rule or policy names it explicitly.
+**IAM-066** Withdrawn (D34).
 
-**IAM-067** (MUST) Adult Titles, Items, discovery results, search results, calendar entries, activity rows, requests, issues and SSE events are filtered by the scope check on the server. Hiding adult content is never a UI-only concern.
+**IAM-067** Withdrawn (D34).
 
 ### Version slots replace 4K permissions
 
@@ -251,26 +262,28 @@ A grant without a facet includes all facets.
 | `metrics:read` | ✓ | ✓ | – | – | – | – | opt |
 | `audit:read` | ✓ | ✓ | – | – | – | – | – |
 | Auto-approve (IAM-069 defaults) | all slots | all slots | all slots | default slot | – | – | – |
-| Quota applies (IAM-080) | no | no | no | yes (default unlimited) | yes | n/a | no |
-| Default scope | all kinds incl. adult | all non-adult | all non-adult | all non-adult | all non-adult | all non-adult | none |
+| Quota applies (IAM-080) | no | no | no | configurable (off by default) | configurable (off by default) | n/a | no |
+| Default scope | all available kinds | all available kinds | all available kinds | all available kinds | all available kinds | all available kinds | none |
 
 _Source: id §3.4. `request:update` own/any is derived from the design's "requests (own vs all is a scope)"; the design's matrix had no row for it._
 
-**IAM-072** (MUST) Role intents: **Owner** holds everything and is the only role that manages authentication settings, custom roles and Admin/Owner assignments. **Admin** runs the server: everything except auth settings, custom roles and Owner accounts. **Manager** curates the library and the request queue. **Member** is a trusted household user. **Requester** discovers and requests under a quota and sees only its own requests and issues; it is the default for media-server sign-ins. **Viewer** is read-only and cannot request. **Service** is a template with no permissions until the creator ticks them.
+**IAM-072** (MUST) Role intents: **Owner** holds everything and is the only role that manages authentication settings, custom roles and Admin/Owner assignments. **Admin** runs the server: everything except auth settings, custom roles and Owner accounts. **Manager** curates the library and the request queue. **Member** is a trusted household user. **Requester** discovers and requests, subject to any configured quota and sees only its own requests and issues; it is the default for media-server sign-ins. **Viewer** is read-only and cannot request. **Service** is a template with no permissions until the creator ticks them.
 
-**IAM-073** (MUST) Only an Owner may assign or remove Owner or Admin, create, edit or delete custom roles and group mapping rules, or change `auth_settings`. An Admin **MUST NOT** revoke, disable or edit an Owner.
+**IAM-073** (MUST) Only an Owner may assign or remove Owner or Admin, manage group mapping rules and, after P1 (D41), create, edit or delete custom roles, or change `auth_settings`. An Admin **MUST NOT** revoke, disable or edit an Owner.
 
 **IAM-074** (MUST) Two service-account presets are offered: **Metrics scraper** (`metrics:read`) and **Automation** (`library:read`, `library:execute`, `activity:read`, `request:create`). A service account's permissions **MUST** be a subset of its creator's effective permissions.
 
-**IAM-075** (MUST) A custom role's permissions **MUST** be a subset of the creating Owner's permissions and **MUST NOT** include `auth_settings:manage`, `role:*` or the ability to assign Owner.
+**IAM-075** (MUST) [After P1, D41] A custom role's permissions **MUST** be a subset of the creating Owner's permissions and **MUST NOT** include `auth_settings:manage`, `role:*` or the ability to assign Owner.
 
 **IAM-076** (MUST) Creating, updating, deleting or testing a script notification target **MUST** require an unscoped Owner assignment in addition to the corresponding `notification` permission. The authoriser **MUST** return 403 and audit any denial (IAM-091). Reading a target requires `notification:read`. Script settings and delivery output follow PLT-085.
 
 ### Request quotas
 
-**IAM-080** (MUST) Quotas are per media kind: `limit` units per rolling `days`. The unit is the `Intent.quota_units` value stored at request creation by `02-domain-model.md` DOM-070 (TV: requested seasons, all seasons for a whole-series request; movie: 1; music: albums; book: books; adult: items; comic: volumes); this file does not redefine it. [OPN-118] _Source: id §3.4 (Seerr `User.getQuota`)._
+**IAM-080** (MUST) Quotas are per media kind: `limit` units per rolling `days`. The unit is the `Intent.quota_units` value stored at request creation by `02-domain-model.md` DOM-070 (TV: requested seasons, all seasons for a whole-series request; movie: 1; music: albums; book: books; comic: volumes); this file does not redefine it. [OPN-118] _Source: id §3.4 (Seerr `User.getQuota`)._
 
-**IAM-081** (MUST) Resolution order: user override → role default (the most generous among the user's assignments that grant `request:create` for that kind) → global default. `limit = null` means unlimited. Built-in defaults: Requester 10 movies and 10 seasons per 7 days; Member unlimited; other kinds unlimited until configured. [OPN-021]
+**IAM-081** (MUST) [P1, D41] Request limits **MUST** be off by default. An administrator **MUST** be able to set a global limit or a per-user override. A user override takes precedence. Existing explicit limits are preserved when the default changes.
+
+_Status (2026-12-29):_ The off-by-default behaviour is decided, not built yet. The older Requester default is 10 movies and 10 seasons per 7 days.
 
 **IAM-082** (MUST) Quota usage is the sum of `quota_units` over Intent rows (`origin = user_request`, `requested_by = user`, created within the window, status `pending` or `approved`), not a counter, so edits and declines are reflected at once. Declined and withdrawn requests do not count. Requests created with `ignore_quota = true` do not count.
 
@@ -282,7 +295,7 @@ _Source: id §3.4. `request:update` own/any is derived from the design's "reques
 
 **IAM-090** (MUST) The audit log is append-only. Each event records: time, actor (user id and credential id and kind, or `system` with job id), action (the operation's `x-permission` plus operation id, or a named auth event), target (type, id, display name), a before/after JSON diff with every `writeOnly` field redacted, IP (resolved through `TRUSTED_PROXIES`), user agent, request id, outcome (`ok`, `denied`, `error`).
 
-**IAM-091** (MUST) Recorded: all writes; all denied requests; logins (success and failure, with method); logouts; pairing claims and completions; credential creation, use of a new IP by a device, revocation and expiry; role and scope changes including group sync; adult-scope grants; quota bypasses; reads of secret-bearing resources' secret state. Not recorded: other reads and SSE traffic.
+**IAM-091** (MUST) Recorded: all writes; all denied requests; logins (success and failure, with method); logouts; pairing claims and completions; credential creation, use of a new IP by a device, revocation and expiry; role and scope changes including group sync; quota bypasses; reads of secret-bearing resources' secret state. Not recorded: other reads and SSE traffic.
 
 **IAM-092** (MUST) Retention defaults to 180 days (setting `audit.retention_days`, minimum 7), pruned by a scheduled job. Audit events are readable through `GET /api/v1/audit-events` (cursor-paged, filterable by actor, action, target, outcome and time; `audit:read`) and are also emitted as JSON log lines with `log_type = audit` for log shippers.
 
@@ -328,7 +341,7 @@ Role { id; name unique; builtin bool; cloned_from -> Role?; permissions []string
 RoleAssignment {
   edges: user -> User; role -> Role; source_provider -> OIDCProvider?; source_rule -> GroupMappingRule?
   source enum(manual, oidc_group, forward_auth_group, media_server_default)
-  kinds []enum(tv, movie, music, book, comic) (empty = all except adult); adult bool (default false; IAM-065)
+  kinds []enum(tv, movie, music, book, comic) (empty = all available kinds; IAM-065)
   library_groups []uuid (empty = all)
   ownership enum(own, any)?  // applies to request and issue
   unique (user_id, role_id, source, source_rule_id)

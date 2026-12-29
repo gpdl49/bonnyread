@@ -23,21 +23,21 @@ gain. Preparation refuses stale offers as a unit. A replay by the authorized
 requester returns the existing reservation, including after offer expiry or
 cleanup. It does not repeat any side effects.
 
-`tv_pack_grabs` holds the release, search provenance and placement.
-`tv_pack_grab_targets` reserves every covered ItemSlot and identifies which
-ones yield gain. A slot outside gain still excludes a single or pack grab.
-Both claim paths run under the same catalog writer lock, using the immediate
-SQLite transaction or the shared PostgreSQL writer lock. The target index
-also enforces pack-to-pack uniqueness. The header, targets and version bumps
-commit or roll back together. Full logical backups keep the reservation.
+A pack is a `downloads` row (D30). `tv_pack_downloads` holds its search
+provenance, placement and offer, and `download_targets` holds one target per
+gain episode. Covered episodes outside the gain are neither targets nor claims;
+they stay only in the offer. Both claim paths run under the same catalog writer
+lock, using the immediate SQLite transaction or the shared PostgreSQL writer
+lock, and refuse a slot that another active Download targets. The Download,
+targets and version bumps commit or roll back together. Full logical backups keep the reservation.
 Sanitised logical backups remove the private offer and release URL and retain
 the reservation and its footprint, consistent with frozen single-episode
 download records.
 
 ## Private NZBFast worker
 
-Preparation still creates only the reservation. The internal
-`enqueueTVPackSubmission` handoff schedules one active River job per
+The grab route and the automatic grab queue the submission in the transaction
+that creates the reservation. `enqueueTVPackSubmission` schedules one active River job per
 reservation on a private queue. It checks the requester's current grab
 authority. The worker rechecks assignments, managed Newznab URL, placement,
 current pack eligibility and exact footprint before fetching and again
@@ -53,7 +53,8 @@ Once the intent is committed, retries consult queue and history only,
 including after a lost response, missing marker or process exit before
 sending the add. A permanently missing marker then leaves the submission
 unknown. A held duplicate keeps its separate client ID. Settled history
-records `payload_ready` for a later workflow. The worker retains every
+records Download phase `importing` (`payload_ready` in the reservation view)
+and queues the import. The worker retains every
 target claim throughout submission and reconciliation.
 
 Full logical restores preserve the intent, marker, client IDs and offer
@@ -65,16 +66,9 @@ reservation remains frozen with its footprint. A reservation prepared
 before the worker migration lacks the pinned offer snapshot and stays
 reserved without a new submission.
 
-## Import and enablement handoff
+## Import
 
-Pack import needs verified coverage for the downloaded files, support for
-files shared by several episodes and a journal for all placements.
-Non-gaining episodes must be preserved. Before opening the feature, every
-writer in a rolling upgrade must understand pack claims. Define
-cancellation and publish corresponding events. The private import workflow
-below releases a reservation after a verified import.
-
-### Private missing-file import
+### Missing-file import
 
 `enqueueTVPackImport` accepts a `payload_ready` reservation from its
 authorized requester. The private River job has no public job projection.
@@ -87,6 +81,8 @@ history and checks that storage is exactly the UUID directory in the TV
 category. It uses the standard-TV planner from #108 to verify the complete
 payload footprint. An episode outside the gain still needs matching payload
 coverage. A video spanning both gaining and non-gaining episodes is refused.
+Until a file is recorded, refusals follow the import reason policy
+(`internal/app/tv_pack_import_refusal.go`, DLD-086).
 
 Only slots with empty coverage and no existing catalog file link qualify for
 this increment. The worker checks current grab and search authority, the
@@ -99,8 +95,10 @@ lock. Copying writes an attempt-private temporary file in the marked
 destination directory. Publication rechecks the fence, reservation, current
 authority, journal, root and destination before creating the exclusive links.
 The journal link remains as proof of ownership until catalog commit. A file
-with the same bytes but without that link is a conflict. The source stays in
-the client directory.
+with the same bytes but without that link is a conflict. The import copies the
+source and leaves it in place. After the pack is imported, `client_cleanup`
+removes the NZBFast item and its data unless
+`BONNYREAD_NZBFAST_REMOVE_COMPLETED=false`.
 
 The River attempt, subject fence and reservation version guard publication,
 catalog writes and journal cleanup.
@@ -122,8 +120,9 @@ expected root marker, placement, path, hash and size. Each file must link
 to exactly its journaled episode slots, with complete coverage. Together
 the files must cover every authorized gain exactly once.
 
-The transition to `imported`, the deletion of every claim (including
-non-gains), the slot version bumps and River completion commit together.
+The transition to `imported`, each target's `imported` outcome with its media
+file, the slot version bumps, the NZBFast cleanup and River completion commit
+together.
 The reservation, pinned offer and journal remain for replay. An older
 reservation with an already-cleaned journal can finish through the private
 handoff without consulting NZBFast. Partial imports, stale attempts,
@@ -133,7 +132,8 @@ retain their claims. Claims have no time-based expiry.
 ### Remaining integration
 
 `GET /api/v1/tv/pack-reservations` lists reservations and their currently
-held episode claims, including non-gaining episodes. The caller needs TV
+held episode claims, which are all gain episodes. Other episodes in the pack
+appear only in `coveredEpisodes`. The caller needs TV
 activity read access and TV library read access to the reservation's original
 root. Scope is reapplied on every page. The response includes catalog IDs,
 phase, and an allowlisted recovery reason when applicable. Import reasons
@@ -149,6 +149,12 @@ enabled for automatic search, RSS or IRC instead of interactive search. Public
 enablement still needs compatibility checks for every writer during rolling upgrades. General startup recovery and operator
 reconciliation remain open. In particular, a process killed during transfer
 may leave an attempt temporary file, and a permanently stale or conflicted
-journal needs operator reconciliation. Retire operations and upgrades,
-sidecars, probe and title-required policy, metadata writers and media-server
-refresh are outside this increment.
+journal needs operator reconciliation.
+
+`POST /api/v1/tv/pack-reservations/{reservationId}/retry` resumes a blocked
+pack, and `/api/v1/downloads/{downloadId}/fail`, `remove` and `ignore` end one.
+Metadata writers run after import. As of 2026-12-27, packs still lack upgrades
+of existing files, sidecars, probe-based sample detection, the file-content
+check, download policies, redownload after an automatic pack fails, and the
+grab, block and import notification events. Without `file.imported`, media
+servers are not refreshed.

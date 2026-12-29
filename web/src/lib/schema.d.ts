@@ -303,7 +303,7 @@ export interface paths {
         put?: never;
         /**
          * Create the first Owner after claiming the setup secret
-         * @description Requires the setup cookie from `POST /api/v1/setup/claim`. Creates the Owner (all media kinds, adult included), signs it in with a session cookie and clears the setup cookie. When the server is not loopback-only, the response sets `totpEnrolmentRequired` and the session only reaches operations marked `x-allowed-before-totp` until TOTP is enrolled (IAM-024). A missing or expired setup cookie returns 401 `invalid_credentials`. Once an Owner exists, returns 404.
+         * @description Requires the setup cookie from `POST /api/v1/setup/claim`. Creates the Owner (all media kinds), signs it in with a session cookie and clears the setup cookie. When the server is not loopback-only, the response sets `totpEnrolmentRequired` and the session only reaches operations marked `x-allowed-before-totp` until TOTP is enrolled (IAM-024). A missing or expired setup cookie returns 401 `invalid_credentials`. Once an Owner exists, returns 404.
          */
         post: operations["completeSetup"];
         delete?: never;
@@ -533,7 +533,7 @@ export interface paths {
         put?: never;
         /**
          * Add a media server for sign-in
-         * @description Owner only (`auth_settings:manage`, IAM-073). The default role may not be Owner or Service; it defaults to Requester, and the default scope to every media kind except adult (IAM-040, IAM-066). A Plex server without `machineIdentifier` is asked for it at `<url>/identity`.
+         * @description Owner only (`auth_settings:manage`, IAM-073). The default role may not be Owner or Service; it defaults to Requester, and the default scope to every media kind (IAM-040). A Plex server without `machineIdentifier` is asked for it at `<url>/identity`.
          */
         post: operations["createMediaServer"];
         delete?: never;
@@ -714,7 +714,7 @@ export interface paths {
         get?: never;
         /**
          * Change a user's built-in role
-         * @description Only an Owner may assign or remove Owner or Admin, and an Admin may not change an Owner (IAM-073). Demoting the last Owner returns 409 `last_owner`. Service accounts keep the Service role. Replaces the user's `manual` role assignments with one unscoped assignment of the role (every library group and every non-adult kind; Owner includes adult). For a service account, the caller must hold each of the account's permissions unscoped (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction. The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
+         * @description Only an Owner may assign or remove Owner or Admin, and an Admin may not change an Owner (IAM-073). Demoting the last Owner returns 409 `last_owner`. Service accounts keep the Service role. Replaces the user's `manual` role assignments with one unscoped assignment of the role (every library group and every media kind). For a service account, the caller must hold each of the account's permissions unscoped (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction. The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
          */
         put: operations["setUserRole"];
         post?: never;
@@ -741,7 +741,7 @@ export interface paths {
         put?: never;
         /**
          * Assign a role within a scope
-         * @description Adds a `manual` assignment. Only an Owner may assign Owner or Admin or change an Owner (IAM-073). Owner assignments are always unscoped. Including adult content is an explicit opt-in recorded as `scope.adult_granted` (IAM-066). An identical assignment returns 409 `conflict`; an unknown library group returns 422. For a service account, the caller must hold each of the account's permissions within the whole scope of the assignment (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction (IAM-016). The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
+         * @description Adds a `manual` assignment. Only an Owner may assign Owner or Admin or change an Owner (IAM-073). Owner assignments are always unscoped. An identical assignment returns 409 `conflict`; an unknown library group returns 422. For a service account, the caller must hold each of the account's permissions within the whole scope of the assignment (IAM-074), else 403 `forbidden`. Bumps the user's `principal_version` and records `role.assigned` in the same transaction (IAM-016). The user's sessions and API keys stay valid and carry the new rights from their next request; its open event streams receive `principal.changed` and close.
          */
         post: operations["createRoleAssignment"];
         delete?: never;
@@ -4788,7 +4788,7 @@ export interface paths {
         };
         /**
          * List visible requests
-         * @description Apply kind (including adult opt-in), library-group and ownership scope inside the query before pagination. Bind the opaque cursor to the filtered query (API-024–027).
+         * @description Apply kind, library-group and ownership scope inside the query before pagination. Bind the opaque cursor to the filtered query (API-024–027).
          */
         get: operations["listUserRequests"];
         put?: never;
@@ -5213,7 +5213,7 @@ export interface paths {
         };
         /**
          * List visible issues
-         * @description Newest first. Kind (including adult opt-in) and ownership scope apply inside the query before pagination; the opaque cursor is bound to the filtered query (API-024–027).
+         * @description Newest first. Kind and ownership scope apply inside the query before pagination; the opaque cursor is bound to the filtered query (API-024–027).
          */
         get: operations["listIssues"];
         put?: never;
@@ -5930,7 +5930,6 @@ export interface components {
         AssignableRole: "admin" | "manager" | "member" | "requester" | "viewer";
         AssignmentScope: {
             kinds?: components["schemas"]["ScopeKind"][];
-            adult?: boolean;
             libraryGroupIds?: string[];
             /** @enum {string} */
             ownership?: "own" | "any";
@@ -6125,16 +6124,14 @@ export interface components {
             newPassword: string;
         };
         /**
-         * @description A media kind of an assignment scope (IAM-065). Adult content is opted into with `adult`, not listed here (IAM-066).
+         * @description A media kind of an assignment scope (IAM-065).
          * @enum {string}
          */
         ScopeKind: "movie" | "tv" | "music" | "book" | "comic";
         RoleAssignmentInput: {
             role: components["schemas"]["Role"];
-            /** @description Media kinds in scope. Empty or absent means every kind except adult. */
+            /** @description Media kinds in scope. Empty or absent means every media kind. */
             kinds?: components["schemas"]["ScopeKind"][];
-            /** @description Include adult content (IAM-066). Owner assignments always include it. */
-            adult?: boolean;
             /** @description Library groups in scope. Empty or absent means every group. */
             libraryGroupIds?: string[];
             /**
@@ -6148,9 +6145,8 @@ export interface components {
             role: components["schemas"]["Role"];
             /** @enum {string} */
             source: "manual" | "oidc_group" | "forward_auth_group" | "media_server_default";
-            /** @description Media kinds in scope; empty means every kind except adult. */
+            /** @description Media kinds in scope; empty means every media kind. */
             kinds: components["schemas"]["ScopeKind"][];
-            adult: boolean;
             /** @description Library groups in scope; empty means every group. */
             libraryGroupIds: string[];
             /** @enum {string|null} */
@@ -6373,7 +6369,7 @@ export interface components {
             /** @default true */
             enabled: boolean;
             /** @enum {string} */
-            mediaKind?: "tv" | "movie" | "music" | "book" | "adult" | "comic";
+            mediaKind?: "tv" | "movie" | "music" | "book" | "comic";
             /** @description Only this slot definition. */
             slot?: string;
             reasons?: ("missing" | "cutoff_unmet" | "cf_below_cutoff")[];
@@ -6482,9 +6478,9 @@ export interface components {
             /** @description The slot definition ID. */
             slot: string;
             /** @enum {string} */
-            mediaKind: "tv" | "movie" | "music" | "book" | "adult" | "comic";
+            mediaKind: "tv" | "movie" | "music" | "book" | "comic";
             /** @enum {string} */
-            itemKind: "episode" | "movie" | "album" | "book" | "scene" | "adult_movie" | "issue";
+            itemKind: "episode" | "movie" | "album" | "book" | "issue";
             title: string;
             /**
              * Format: date-time
@@ -10281,7 +10277,7 @@ export interface components {
             target: components["schemas"]["RequestTarget"];
             slotId: string;
             /** @enum {string} */
-            mediaKind: "tv" | "movie" | "music" | "book" | "adult" | "comic";
+            mediaKind: "tv" | "movie" | "music" | "book" | "comic";
             includeSpecials: boolean;
             /** @enum {string} */
             status: "pending" | "approved" | "declined" | "withdrawn";
@@ -10503,7 +10499,7 @@ export interface components {
             titleId: components["schemas"]["IssueLocalID"];
             titleName: string;
             /** @enum {string} */
-            mediaKind: "tv" | "movie" | "music" | "book" | "adult" | "comic";
+            mediaKind: "tv" | "movie" | "music" | "book" | "comic";
             entityId?: components["schemas"]["IssueLocalID"];
             seasonNumber?: number;
             itemId?: components["schemas"]["IssueLocalID"];
@@ -10559,7 +10555,7 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "approved" | "declined" | "withdrawn";
             /** @enum {string} */
-            mediaKind: "tv" | "movie" | "music" | "book" | "adult" | "comic";
+            mediaKind: "tv" | "movie" | "music" | "book" | "comic";
             slotId: string;
             autoApproved?: boolean;
         };
@@ -10723,7 +10719,7 @@ export interface components {
         RequestIfMatch: string;
         QuotaDefaultSubject: "global" | "owner" | "admin" | "manager" | "member" | "requester" | "viewer" | "service";
         QuotaUserId: string;
-        QuotaPolicyKind: "movie" | "tv" | "music" | "book" | "adult" | "comic";
+        QuotaPolicyKind: "movie" | "tv" | "music" | "book" | "comic";
         DiscoveryPageNumber: number;
         IssueID: components["schemas"]["IssueLocalID"];
     };
@@ -18846,7 +18842,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "movie" | "tv" | "music" | "book" | "adult" | "comic";
+                kind: "movie" | "tv" | "music" | "book" | "comic";
             };
             cookie?: never;
         };

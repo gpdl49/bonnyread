@@ -10,11 +10,11 @@ The terms used in this file are defined in the glossary (§5). "The reference ap
 
 ### 1. Purpose
 
-bonnyread is a single self-hosted Go server (the **core**) that replaces the *arr ecosystem: media library management, indexer management, release evaluation, download handling, profile management, requests and subtitles, for TV, movies, music, books, adult content and comics. It has one data model, one pipeline, one API and one UI.
+bonnyread is a single self-hosted Go server (the **core**) that replaces the *arr ecosystem: media library management, indexer management, release evaluation, download handling, profile management, requests and subtitles, for TV, movies, music, books and comics. It has one data model, one pipeline, one API and one UI.
 
 **OVR-001** (MUST) bonnyread **MUST** be delivered as one Go module and one server binary that holds all business logic, exposes the REST API `/api/v1` (OpenAPI), live events (SSE) and metrics, and embeds the web UI. _Source: D12; D6; design/runtime.md §3.1._
 
-**OVR-002** (MUST) The data model and pipeline **MUST** cover every media kind (TV, movie, music, book, adult, comic) from P1, so that later phases add behaviour without schema rewrites. _Source: D2; open-issues A17._
+**OVR-002** (MUST) The data model and pipeline **MUST** cover every media kind (TV, movie, music, book, comic) from P1, so that later phases add behaviour without schema rewrites. _Source: D2; open-issues A17._
 
 **OVR-003** (MUST) The supported databases **MUST** be PostgreSQL ≥ 15 (production; required for HA) and SQLite (desktop, small installs, development, tests). MySQL/MariaDB and SQL Server **MUST NOT** be supported. _Source: D13; D20; [OPN-071]._
 
@@ -64,9 +64,8 @@ Non-goals:
 | Bazarr | Subtitles | Subtitle pipeline; providers ported as WASM plug-ins | P2 | 09, 12 |
 | Lidarr | Music | Music kind; MusicBrainz, Cover Art Archive, AcoustID direct | P2 | 02, 04, 06, 08 |
 | Bookshelf (Readarr fork) | Books | Book kind with Ebook/Audiobook slots; Hardcover, OpenLibrary, Audnexus | P3 | 02, 04, 06, 08 |
-| Whisparr v2, Whisparr v3 (Eros) | Adult | Adult kind modelled on v3 with v2 safeguards restored; StashDB, ThePornDB | P3 | 02, 04, 06, 08 |
 | Kapowarr | Comics | Comic kind; Usenet/torrent through the indexer layer; optional DDL module | P3 | 02, 03, 05, 06, 08 |
-| Tray apps of the reference apps | Desktop | Tauri desktop app + core installed as an OS service | P1 | 11, 13 |
+| Tray apps of the reference apps | Desktop | Tauri desktop app + core installed as an OS service | After P1 (D35) | 11, 13 |
 
 **OVR-007** (MUST) Each replaced area **MUST** preserve the reference app's user-visible outcomes listed in the owning spec file's Traceability table, and **MUST NOT** carry over workflows that exist only because the reference apps are separate processes (D19). _Source: D19._
 
@@ -74,16 +73,16 @@ Non-goals:
 
 | Phase | Scope | Decision |
 |---|---|---|
-| **P1** | TV, movies; indexers (search, RSS, IRC); profiles; download handling (policies, extraction); requests; identity and API; web UI and Tauri desktop app; single node and HA runtime. Includes phase-2/3 groundwork (below) | D2, D12, D14, A17 |
-| **P2** | Subtitles; music | D2 |
-| **P3** | Books, adult, comics; optional DDL module | D2, D11 |
+| **P1** | TV, movies; indexers (search, RSS, IRC); profiles; download handling (policies, extraction); requests; identity and API; web UI; one replica on Kubernetes with PostgreSQL. Includes phase-2/3 groundwork (below) | D2, D35, D36, D38, A17 |
+| **P2** | Subtitles; music; multi-replica HA (D36) | D2 |
+| **P3** | Books and comics; optional DDL module | D2, D11, D34 |
 | Later | Racing mode, Tauri mobile apps, self-updater and other deferred items in `14-roadmap.md` §Deferred | D16, D12 |
 
 **OVR-008** (MUST) P1 **MUST** include the groundwork later phases depend on: subtitle sidecar indexing and subtitle stream flags (language, HI, forced) in the shared probe; TMDb discovery with TMDb→TVDB resolution for requests; per-kind quality axes and M:N file↔item links in the schema. _Source: open-issues A17; design/metadata-and-subtitles.md §6.1 item 7._
 
 **OVR-009** (MUST) Phase-2 and phase-3 media kinds **MUST** be registered as separate modules so a build can leave them out without affecting P1 behaviour. _Source: design/runtime.md §3.1._
 
-Deliverables and exit criteria per phase are in `14-roadmap.md`.
+Deliverables and exit criteria per phase are in `14-roadmap.md`. A supervised trial with a separate test library and download clients precedes real-library use. Dependent merges require a completed, passing `Check` run (D42).
 
 ### 5. Glossary
 
@@ -95,13 +94,13 @@ Canonical terms. Other spec files use these names; where a design doc uses a dif
 
 | Term | Definition | Aliases / notes |
 |---|---|---|
-| Media kind | One of `tv`, `movie`, `music`, `book`, `adult`, `comic`. Scopes slots, profiles, permissions and modules | "kind"; PCD `arr_type` (radarr→movie, sonarr→tv) |
+| Media kind | One of `tv`, `movie`, `music`, `book`, `comic`. Scopes slots, profiles, permissions and modules | "kind"; PCD `arr_type` (radarr→movie, sonarr→tv) |
 | Catalog | Metadata-owned, refreshable data about entities and items, whether or not the user wants them. Holds no user decisions | replaces `*Metadata` tables |
 | Entity | A catalog node that groups or credits items: series, season, artist, author, comic volume, studio, network, performer, person, collection, book series, label, publisher | "container" in evaluation's `Match` |
-| Item | The unit of want: the smallest thing a user monitors and acquisition targets. Item kinds: `episode`, `movie`, `album`, `book`, `scene`, `adult_movie`, `issue` | "unit" (design/evaluation.md) |
+| Item | The unit of want: the smallest thing a user monitors and acquisition targets. Item kinds: `episode`, `movie`, `album`, `book`, `issue` | "unit" (design/evaluation.md) |
 | Edition | A variant of an item (book edition; music release) that defines what "complete" means. Not a unit of want | music "release" |
 | Track | A component of a music edition | — |
-| Title | The library root the user added and that owns folders. Points at an entity (series, artist, author, comic volume) or an item (movie, scene, adult movie) | "series"/"artist" in reference apps |
+| Title | The library root the user added and that owns folders. Points at an entity (series, artist, author, comic volume) or an item (movie) | "series"/"artist" in reference apps |
 | SlotDefinition | A named version kind defined once per media kind, for example movie {HD, UHD}, book {Ebook, Audiobook}. Carries requestability and auto-approval settings | "slot", "version slot" (D4) |
 | TitleSlot | Per (title, slot): root folder, path, quality profile and pause flag | slot configuration |
 | ItemSlot | Per (item, slot): the monitored flag, target edition (books) or monitored release (music), and coverage. The only stored monitoring state | — |
@@ -112,7 +111,6 @@ Canonical terms. Other spec files use these names; where a design doc uses a dif
 | Intent | A recorded reason for something to be in the library: manual add, request, import-list entry, watchlist, follow expansion, disk import. Requests are Intents with an approval workflow | "request" (Seerr). Not the same as SearchIntent (§5.4) |
 | Exclusion | "Never add automatically" / "never allow requests", keyed by external id or catalog node | — |
 | ExternalID | A (provider, namespace, id) triple in one unique map, for every node type, with state `active`, `merged` or `deleted` | "foreign id" (reference apps); `current`/`alias` (design/library.md) |
-| Product code | Non-unique adult alternate id with its own non-unique index, outside the ExternalID map | D10; A14 |
 | MediaFile | A media file under a root folder, stored as root folder id + path relative to the root. Belongs to exactly one slot | "episode file", "track file" |
 | FileLink | The M:N relation "this MediaFile contains this item (and track or edition part)" | — |
 | Root folder | A library directory that MediaFiles live under | — |
@@ -203,7 +201,7 @@ Canonical terms. Other spec files use these names; where a design doc uses a dif
 
 | Term | Definition | Aliases / notes |
 |---|---|---|
-| Metadata source | One external provider (TVDB, TMDb, MusicBrainz, Hardcover, StashDB, ComicVine, …) behind a per-kind provider interface | "provider" |
+| Metadata source | One external provider (TVDB, TMDb, MusicBrainz, Hardcover, ComicVine, …) behind a per-kind provider interface | "provider" |
 | Assembler | Per kind: composes source documents into canonical catalog data | — |
 | Change feed | A source's "changed since" capability used by refresh; age-based refresh is the fallback | — |
 | Scene mapping | Alternate and scene titles and numbering (XEM, TVDB aliases, community data) used for search and matching | — |
@@ -259,13 +257,13 @@ Canonical terms. Other spec files use these names; where a design doc uses a dif
 
 **OVR-014** (MUST) All metadata sources, definition feeds and OAuth flows **MUST** be called directly from the core, behind interfaces that allow a hosted cache to be added later. Keys **MAY** be project-registered and shipped, clearly attributed, and every key **MUST** be user-overridable; keys copied from other apps **MUST NOT** be shipped. _Source: D3b; D3c._
 
-**OVR-015** (MUST) Indexer definitions and community datasets without a verified licence **MUST** be downloaded at runtime into the user's database and **MUST NOT** be embedded in the binary or distributed. _Source: D5b; open-issues A2, B12._
+**OVR-015** (MUST) Indexer definitions and community datasets without a verified licence **MUST** be downloaded at runtime into the user's database and **MUST NOT** be embedded in the binary or distributed. Public development images **MUST** omit project keys, the Dictionarry snapshot and Arr test data until legal review after P1 and before first public release (D42). _Source: D5b; open-issues A2, B12._
 
 #### 6.3 Secure defaults
 
 **OVR-016** (MUST) Authentication **MUST** always be on; there is no "none" mode and no bypass for local addresses. _Source: design/identity-api-deployment.md §1 I1._
 
-**OVR-017** (MUST) Defaults **MUST** be the secure choice. At minimum: credentials only in headers or cookies, never query strings; argon2id password hashing; TLS verification on for outbound calls; no telemetry; the first account cannot be claimed by whoever reaches the port first; the desktop install listens on loopback only until the user enables remote access; forward-auth login off; unsigned plug-ins refused [OPN-066]; adult content hidden unless the scope includes it. _Source: design/identity-api-deployment.md §1 I2–I7, §3.4, §3.10; D20; D17._
+**OVR-017** (MUST) Defaults **MUST** be the secure choice. At minimum: credentials only in headers or cookies, never query strings; argon2id password hashing; TLS verification on for outbound calls; no telemetry; the first account cannot be claimed by whoever reaches the port first; the desktop install (after P1, D35) listens on loopback only until the user enables remote access; forward-auth login off; unsigned plug-ins refused [OPN-066]. _Source: design/identity-api-deployment.md §1 I2–I7, §3.4, §3.10; D20; D17._
 
 **OVR-018** (MUST) Secrets **MUST** be stored in the database, except bootstrap secrets (bootstrap config). Secrets **MUST NOT** be returned to clients after they are saved. Backup archives **MUST** offer optional passphrase encryption, and a clearly labelled sanitised export **MUST** be available. _Source: D16; D20; open-issues A8._
 
@@ -286,7 +284,7 @@ Canonical terms. Other spec files use these names; where a design doc uses a dif
 | # | Decision | One line |
 |---|---|---|
 | [D1](../decisions.md#d1-regex-engine) | Regex engine | regexp2 (with timeouts and `\p{IsBlock}` normalisation) for dataset, Cardigann and parser patterns; Sonarr/Radarr cascades are the structural reference |
-| [D2](../decisions.md#d2-scope-and-phasing) | Scope and phasing | Apps in §3; P1 TV/movies/indexers/profiles/downloads/requests, P2 subtitles/music, P3 books/adult/comics; model for all kinds from day one |
+| [D2](../decisions.md#d2-scope-and-phasing) | Scope and phasing | Apps in §3; P1 TV/movies/indexers/profiles/downloads/requests, P2 subtitles/music, P3 books/comics; model for all kinds from day one |
 | [D3](../decisions.md#d3-metadata-sources-and-hosted-service-dependencies) | Metadata sources | TVDB v4 canonical for TV; direct sources per kind; project keys allowed and overridable; no hosted infrastructure in v1 |
 | [D4](../decisions.md#d4-multiple-files-versions-per-item) | Versions per item | Version slots from P1, each with its own profile and root folder (amended by D20) |
 | [D5](../decisions.md#d5-license) | Licence | AGPL-3.0; fresh Go Cardigann engine; definitions fetched at runtime, never distributed; legal review before release |
@@ -294,7 +292,7 @@ Canonical terms. Other spec files use these names; where a design doc uses a dif
 | [D7](../decisions.md#d7-external-api-compatibility) | External API compatibility | No compatibility layers; own webhook format; metrics and alerts first-class |
 | [D8](../decisions.md#d8-release-parser-foundation) | Release parser | Port golden corpora first; spike `rls`; choose ported cascades or hybrid by measured pass rates |
 | [D9](../decisions.md#d9-community-profile-data) | Profile data | PCD-native store, Dictionarry default, keep the on-disk format, new materialising engine (amended by D20) |
-| [D10](../decisions.md#d10-adult-model-whisparr-v2-or-v3) | Adult model | Whisparr v3 model with followable Studio/Performer; restore v2 safeguards |
+| [D10](../decisions.md#d10-adult-model-whisparr-v2-or-v3) | Adult model | Withdrawn (D34). Ambiguity rejection remains for other kinds. |
 | [D11](../decisions.md#d11-direct-download-ddl-acquisition) | DDL | Optional isolated DDL module in P3, driven by declarative site/host definitions |
 | [D12](../decisions.md#d12-clientserver-architecture) | Client–server | Headless core; one SvelteKit UI for web, Tauri desktop and later mobile; desktop installs core as OS service (amended by D20) |
 | [D13](../decisions.md#d13-database-and-orm) | Database and ORM | ent with Atlas versioned migrations (amended by D20: PostgreSQL and SQLite only) |
@@ -307,6 +305,26 @@ Canonical terms. Other spec files use these names; where a design doc uses a dif
 | [D20](../decisions.md#d20-design-review-outcomes) | Design-review outcomes | Multi-slot downloads, extension schema, attribute authority, MySQL dropped, external processing hold, coverage-aware selection, TVDB fallback, backup encryption, TMDb purge rule, legal scope, no push, peer-credential pairing, HA refinements |
 | [D21](../decisions.md#d21-usenet-download-client-nzbfast-only) | Usenet | External NZBFast is the sole Usenet client |
 | [D22](../decisions.md#d22-go-static-client-build-and-river) | Runtime and build | Go service, static SvelteKit with Vite 8/Rolldown, River jobs on SQLite and PostgreSQL |
+| [D23](../decisions.md#d23-naming--n-keeps-the-end) | Naming | The `:-N` truncation keeps the end of the value |
+| [D24](../decisions.md#d24-arr-test-fixtures-fetched-by-pin-not-committed) | Test fixtures | Arr test corpora are fetched by pinned commit and never committed |
+| [D25](../decisions.md#d25-pre-release-schema-drops-rebuilds-and-column-drops) | Schema changes | Destructive migrations are allowed before the first release |
+| [D26](../decisions.md#d26-notification-templates-logic-less-mustache-email-first) | Notification templates | Logic-less Mustache; email first |
+| [D27](../decisions.md#d27-plug-in-abi-custom-on-wazero-go-guests-only-in-p1) | Plug-in ABI | Custom ABI on wazero; Go guests only in P1 |
+| [D28](../decisions.md#d28-pcd-publishing-pushes-from-the-depth-1-clone) | PCD publishing | Pushes from the depth-1 clone |
+| [D29](../decisions.md#d29-deluge-and-rtorrent-native-transports) | Deluge and rTorrent | Native transports remain in use while D40 evaluates libraries |
+| [D30](../decisions.md#d30-tv-season-packs-onto-downloads) | TV season packs | Packs are Downloads whose targets are the gain episodes |
+| [D31](../decisions.md#d31-sample-detection-and-missing-probe-tools) | Sample detection | Imports wait without `ffprobe`; the image and desktop installers bundle it |
+| [D32](../decisions.md#d32-p1-release-signing-keys-and-images) | P1 release | Amended by D42. Tags are optional, API compatibility starts at the first stable release, and only official releases include project keys. |
+| [D33](../decisions.md#d33-p1-policy-defaults-confirmed) | P1 defaults | Amended by D38 and D41. No separate scene-mapping repository. |
+| [D34](../decisions.md#d34-adult-content-removed-from-scope) | Adult content removed from scope | Adult scope withdrawn; TMDb filter retained |
+| [D35](../decisions.md#d35-p1-runs-on-kubernetes-with-postgresql) | P1 runs on Kubernetes with PostgreSQL | Kubernetes Helm and PostgreSQL for P1 |
+| [D36](../decisions.md#d36-high-availability-completed-in-p2) | High availability completed in P2 | One replica in P1; HA in P2 |
+| [D37](../decisions.md#d37-restructure-now-one-parser-interface) | Restructure now; one parser interface | Restructure before TV work, with one parser interface |
+| [D38](../decisions.md#d38-p1-tv-scope-and-public-trackers) | P1 TV scope and public trackers | Standard and daily TV, public trackers and proxy validation in P1 |
+| [D39](../decisions.md#d39-nzbfast-in-the-chart-integration-questions) | NZBFast in the chart; integration questions | Chart NZBFast, qualified version range and failed locked downloads |
+| [D40](../decisions.md#d40-torrent-clients-evaluate-libraries) | Torrent clients: evaluate libraries | Torrent library evaluation open per client |
+| [D41](../decisions.md#d41-p1-behaviour-and-policy-defaults) | P1 behaviour and policy defaults | P1 behaviour and defaults |
+| [D42](../decisions.md#d42-releases-merges-and-legal-review) | Releases, merges and legal review | Optional tags, release keys, legal review and completed Check |
 
 ### 8. Reading guide
 
@@ -358,5 +376,4 @@ See §2. This file specifies no behaviour of individual areas; each owning file 
 | Seerr | Requests, approvals, quotas, media-server login | 4K flags → slot settings; requests are Intents |
 | Bazarr | Provider coverage, scoring, sync | Providers as WASM plug-ins; no Bazarr API |
 | Lidarr, Bookshelf | Identification distance, metadata profiles | No hosted metadata proxy; ebook/audiobook as slots |
-| Whisparr v2/v3 | v3 model; v2 product codes, ambiguity rejection | Direct StashDB/ThePornDB calls |
 | Kapowarr | Comic coverage, DDL (optional) | Usenet/torrent via the indexer layer |

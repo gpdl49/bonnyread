@@ -1,5 +1,7 @@
 # Release Evaluation — Design
 
+> **Note (2026-12-27):** this is dated design rationale. Where it differs from [`../spec/04-evaluation.md`](../spec/04-evaluation.md) or [`../decisions.md`](../decisions.md), those win. Scene mappings are fetched at runtime, not bundled as §3.5 and I6 say (`08-metadata.md` MET-028).
+
 Status: draft for review (2026-09-28). Scope: everything between a normalised `Release` (handed over by the acquisition layer) and a grab decision (handed to the download lifecycle). Out of scope and owned by other designs: the library model, indexers and IRC ingest, the PCD engine itself, download tracking, import, metadata, runtime/HA, API.
 
 Binding inputs: [../decisions.md](../decisions.md) (D1, D1a–c, D4, D8, D9, D10, D14, D16, D19 especially), [../analysis/comparison.md](../analysis/comparison.md) §2.3, and the per-app analyses. Paths below are relative to `submodules/<app>/`; `Sonarr Core/` = `sonarr/src/NzbDrone.Core/`, likewise for Radarr, Lidarr, Whisparr (v2) and Eros (v3).
@@ -292,6 +294,8 @@ type Finding struct {
 
 ### 3.4 Parsing
 
+_2026-12-29._ D34 withdraws the adult parser and its patterns. D37 puts the existing Arr parsers behind one interface and measures parsing on a full RSS page during P1.
+
 **Structure (D1a).** Each sub-parser in `parse/<kind>` ports its reference cascade in order (on regexp2, per D1) and returns a kind-specific `Structure`. It is accepted when it passes the corpus.
 - `tv`: Sonarr `Parser.cs`.
 - `movie`: Radarr `Parser.cs`.
@@ -314,6 +318,8 @@ Every structure that parses is kept (`Alternates`), and matching picks the one t
 **Caching.** An LRU keyed by `(ParserVersion, title)`. The same title arrives from several indexers and in repeated RSS polls. The cache is deterministic, so no invalidation is needed beyond the version.
 
 ### 3.5 Matching
+
+_2026-12-29._ D34 withdraws adult matching and product-code lookup. Ambiguity rejection remains for other kinds. D38 uses TVDB numbering in P1, including daily matching by air date.
 
 `match/` holds an in-memory **LibraryIndex** snapshot. It is rebuilt incrementally from library events and swapped atomically. It contains:
 - `cleanTitle → []TitleEntry{item, source(primary|alt|translation|sceneMapping{season}|xem|alias), year}`;
@@ -425,6 +431,8 @@ Specifics:
 - **Radarr's HardcodeSubs setting** becomes a built-in default CF.
 
 ### 3.10 Incumbents and upgrade
+
+_2026-12-29._ D38 requires episode upgrades and season-pack upgrade parity in P1. D41 confirms per-target supersession.
 
 - **`SlotState`** is an in-memory, event-maintained map `(slot, unit) → []Incumbent`. It is updated by `FileImported/Deleted` and `GrabStarted/Finished/Failed`, and reloaded from the DB at start.
 - An incumbent is either:
@@ -570,6 +578,8 @@ On a version conflict, re-evaluate once against fresh state. This removes the do
 
 ### 3.19 Performance and the IRC hot path
 
+_2026-12-29._ D38 defers the TV IRC path. D36 moves node-safe grab commits to P2.
+
 - **Immutable snapshots behind atomic pointers**: `CompiledRules`, `LibraryIndex`, `SlotState` (copy-on-write per container shard) and `ParseCache`. The evaluator takes no locks and does no DB reads before commit.
 - **Cost per release.**
   - Parse: cached, or roughly tens of µs on a miss (regexp2).
@@ -667,6 +677,8 @@ Release{Source: IRC, Protocol: Torrent, Title: "Show.S02E05.1080p.WEB.h264-GRP",
    - With a non-library announce (e.g. a game) the rule grabs on its own. The dedupe identity is the rls-normalised title.
 
 ### 4.4 Ambiguous adult scene date match (phase 3)
+
+_2026-12-29._ Withdrawn (D34). The ambiguity invariant remains for other kinds.
 
 Setup (D10 model):
 - Studio "Brazzlers" with alias "BZ".

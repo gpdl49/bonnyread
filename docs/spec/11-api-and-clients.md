@@ -1,6 +1,18 @@
 # 11. API and Clients
 
-This file specifies the public REST API (`/api/v1`) and its conventions, the OpenAPI contract and code generation, the live event stream (SSE), and the clients that use them: the embedded static SvelteKit web UI built with Vite 8 and Rolldown, the Tauri desktop app and, later, Tauri mobile apps. It also specifies server discovery and switching, version negotiation, first-owner setup, desktop pairing over a local socket or named pipe, pairing further devices by code or QR, and offline behaviour. Authentication methods, credentials and permissions are in `10-identity-and-access.md`; the job queue and event bus internals are in `12-platform.md`; installation is in `13-deployment.md`. Applies to **P1**, except Tauri mobile (**later**, after P1; not scheduled to a phase by D2).
+This file specifies the public REST API (`/api/v1`) and its conventions, the OpenAPI contract and code generation, the live event stream (SSE), and the clients that use them: the embedded static SvelteKit web UI built with Vite 8 and Rolldown, the Tauri desktop app and, later, Tauri mobile apps. It also specifies server discovery and switching, version negotiation, first-owner setup, desktop pairing over a local socket or named pipe, pairing further devices by code or QR, and offline behaviour. Authentication methods, credentials and permissions are in `10-identity-and-access.md`; the job queue and event bus internals are in `12-platform.md`; installation is in `13-deployment.md`. Applies to **P1** for the web API and browser client. Desktop-specific client and service requirements are after P1 (D35). Requester live updates are P2 (D41). Mobile apps remain later.
+
+**Status (2026-12-27).** The contract source is `api/openapi/first-live.yaml`, bundled into `api/openapi.yaml`. The implementation gaps below include deferred features.
+
+- API-035: only some resources send an `ETag`, and fewer honour `If-None-Match`.
+- API-047: only `GET /jobs/{jobId}` exists. P1 job listing and cancellation in the API and UI are decided, not built yet (D41).
+- API-049: no per-credential rate limit.
+- API-067: the stream cap is fixed at 4 per session and 64 per process (`internal/httpapi/events.go`), not a setting.
+- API-061: the current stream needs `library:read`. Requester access is decided for P2 and not built yet (D41).
+- API-073: each browser tab opens its own stream.
+- API-091: the default socket is `<data>/state/run/bonnyread.sock`, and the endpoint is off unless `LOCAL_ENDPOINT` is set (`bonnyread service install` sets it for system services).
+- API-094: of the `admin` commands only `create-service-account` exists. It opens the database directly, so a SQLite core must be stopped first.
+- API-106: `POST /items/{id}/search`, `POST /download-clients/{id}/notify`, `…/clone` and `POST /system/shutdown` do not exist.
 
 ## Concepts
 
@@ -155,15 +167,17 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 | `reset` | none: the client must refetch everything visible |
 | `principal.changed` | none: sent before the server closes the stream |
 
+_Phase (D41):_ P1 serves existing permitted audiences. P2 **MUST** provide live events for Requesters, scoped to their own requests. The P1 availability notification is specified in DOM-091 and PLT-076.
+
 **API-062** (MUST) Change events carry ids and versions, never resource bodies; the UI invalidates its query cache and refetches with ETags. Only `activity.progress`, `job`, `health`, `request`, `search.indexer_completed` and `log` carry small inline payloads. When the principal's `principal_version` changes (IAM-016), the server sends `principal.changed` and closes; the client reconnects with fresh rights.
 
-**API-063** (MUST) Every event is published with ACL metadata `{permission, kind?, libraryGroup?, ownerId?}` and delivered to a connection only if the principal passes the same check as IAM-063. Adult-kind and out-of-scope events are never delivered.
+**API-063** (MUST) Every event is published with ACL metadata `{permission, kind?, libraryGroup?, ownerId?}` and delivered to a connection only if the principal passes the same check as IAM-063. Out-of-scope events are never delivered.
 
 **API-064** (MUST) The server sends a heartbeat comment every 15 seconds and a `retry: 3000` hint. Responses set `Cache-Control: no-cache` and `X-Accel-Buffering: no`.
 
 **API-065** (MUST) Resume: a client reconnects with `Last-Event-ID`. If that id is within the replay window, the server replays later events (permission-filtered) and continues; otherwise it sends `reset`. The replay window is at least 10 minutes or 50,000 events, whichever retains more. Event ids are cluster-global, so a client may resume on any HA node. This requires a retained, cluster-ordered event log from `12-platform.md`; NOTIFY alone is not sufficient (A4). [OPN-026]
 
-**API-066** (MUST) On graceful shutdown a node sends `retry: 1000` and closes its streams, so clients reconnect to other nodes during rolling updates.
+**API-066** (MUST) [P2 for cross-node reconnect during rolling upgrades, D36] On graceful shutdown a node sends `retry: 1000` and closes its streams, so clients reconnect to other nodes during rolling updates.
 
 **API-067** (MUST) Credentials for SSE are the session cookie (browsers) or `Authorization: Bearer` (native transport). Query-string credentials are rejected (IAM-003). A per-principal connection cap applies (setting `api.sse.max_connections_per_principal`); exceeding it returns 429 `rate_limited`.
 
@@ -181,17 +195,17 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 
 ### Desktop client (Tauri)
 
-**API-080** (MUST) The Tauri desktop app bundles the same SvelteKit build. All API calls, including SSE, go through the native transport in Rust (`tauri-plugin-http` or equivalent Tauri commands), which adds `Authorization: Bearer brd_…`, enforces certificate pinning and streams SSE by fetch. The device secret **MUST NOT** be exposed to the webview's JavaScript. _Source: D12, D18._
+**API-080** (MUST) [After P1, D35] The Tauri desktop app bundles the same SvelteKit build. All API calls, including SSE, go through the native transport in Rust (`tauri-plugin-http` or equivalent Tauri commands), which adds `Authorization: Bearer brd_…`, enforces certificate pinning and streams SSE by fetch. The device secret **MUST NOT** be exposed to the webview's JavaScript. _Source: D12, D18._
 
-**API-081** (MUST) Device credentials are stored in the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux) via a keyring plugin. Tauri Stronghold is not used.
+**API-081** (MUST) [After P1, D35] Device credentials are stored in the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux) via a keyring plugin. Tauri Stronghold is not used.
 
-**API-082** (MUST) Certificate pinning: when a server profile has `certFingerprint` (SHA-256 of the SPKI), the native transport accepts only that key, and a mismatch is a fatal connection error, not a prompt. Without a fingerprint, normal WebPKI verification applies.
+**API-082** (MUST) [After P1, D35] Certificate pinning: when a server profile has `certFingerprint` (SHA-256 of the SPKI), the native transport accepts only that key, and a mismatch is a fatal connection error, not a prompt. Without a fingerprint, normal WebPKI verification applies.
 
-**API-083** (MUST) The desktop shell provides: server list and switching, pairing, a tray icon, native OS notifications derived from the SSE stream while the app runs, deep links (`bonnyread://`), "Open in browser", and start/stop of the local service (API-104).
+**API-083** (MUST) [After P1, D35] The desktop shell provides: server list and switching, pairing, a tray icon, native OS notifications derived from the SSE stream while the app runs, deep links (`bonnyread://`), "Open in browser", and start/stop of the local service (API-104).
 
-**API-084** (MUST) Version negotiation: on connecting, the app reads `/meta`. It uses its bundled UI only if the server's `apiVersion` has the same major as the app's and a minor ≥ the minor the app was built against, and the app's API version ≥ the server's `minClientApiVersion`. Otherwise it shows "this server runs version X" and offers to open the server's own web UI in the system browser. The app **MUST NOT** load remote UI code into its webview. _Source: A7; D16 (self-updater deferred)._
+**API-084** (MUST) [After P1, D35] Version negotiation: on connecting, the app reads `/meta`. It uses its bundled UI only if the server's `apiVersion` has the same major as the app's and a minor ≥ the minor the app was built against, and the app's API version ≥ the server's `minClientApiVersion`. Otherwise it shows "this server runs version X" and offers to open the server's own web UI in the system browser. The app **MUST NOT** load remote UI code into its webview. _Source: A7; D16 (self-updater deferred)._
 
-**API-085** (MUST) The locally installed core and the desktop app are always the same version, because they are installed together (`13-deployment.md` DEP-030).
+**API-085** (MUST) [After P1, D35] The locally installed core and the desktop app are always the same version, because they are installed together (`13-deployment.md` DEP-030).
 
 ### Mobile clients (later)
 
@@ -201,29 +215,29 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 
 ### Server discovery and switching
 
-**API-088** (MUST) A client may hold any number of server profiles and switch between them. Credentials are stored per profile; revoking one server's device does not affect other profiles.
+**API-088** (MUST) [After P1, D35] A client may hold any number of server profiles and switch between them. Credentials are stored per profile; revoking one server's device does not affect other profiles.
 
-**API-089** (MUST) Discovery candidates, in order: (1) **local**: the local endpoint at its default path (API-091) answers `GET /api/v1/meta` with an added `local: {httpUrls[], certFingerprint?}`; (2) **LAN**: mDNS/DNS-SD `_bonnyread._tcp`, advertised only when LAN access is enabled; (3) **manual URL**; (4) **QR code or deep link** carrying URLs, `serverId` and fingerprint.
+**API-089** (MUST) [After P1, D35] Discovery candidates, in order: (1) **local**: the local endpoint at its default path (API-091) answers `GET /api/v1/meta` with an added `local: {httpUrls[], certFingerprint?}`; (2) **LAN**: mDNS/DNS-SD `_bonnyread._tcp`, advertised only when LAN access is enabled; (3) **manual URL**; (4) **QR code or deep link** carrying URLs, `serverId` and fingerprint.
 
 The advertisement's SRV target is `bonnyread-<host>.local`, distinct from the OS's own `.local` name, and its TXT keys are `id` (`serverId`), `fp` (lowercase hex SPKI SHA-256), `path` (base path, `/` without one), `tls=1` and `v` (API version). mDNS is unauthenticated, so a client pins `fp` only after showing it to the user, and still verifies `serverId` (API-090). The local candidate is authenticated by API-095, so a client updates the URLs and fingerprint of its profile for the local server from `local` whenever they change.
 
-**API-090** (MUST) Connecting tries a profile's URLs in order (loopback, LAN, remote) with a 2-second timeout each and verifies that `/meta.serverId` matches the profile **before** sending any credential. A mismatch stops the connection and warns the user.
+**API-090** (MUST) [After P1, D35] Connecting tries a profile's URLs in order (loopback, LAN, remote) with a 2-second timeout each and verifies that `/meta.serverId` matches the profile **before** sending any credential. A mismatch stops the connection and warns the user.
 
 ### Local endpoint and desktop pairing
 
-**API-091** (MUST) The core serves a local endpoint: a Unix domain socket at `<data>/run/bonnyread.sock` (mode `0660`, owned by the service account and group `bonnyread`), or on Windows a named pipe `\\.\pipe\bonnyread` created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and a DACL granting only the principals of API-093. The path is configurable (`LOCAL_ENDPOINT`, DEP-061). It speaks HTTP/1.1 and serves only `GET /api/v1/meta`, `/api/v1/local/*` and nothing else. _Source: D20; A15._
+**API-091** (MUST) [After P1, D35] The core serves a local endpoint: a Unix domain socket at `<data>/run/bonnyread.sock` (mode `0660`, owned by the service account and group `bonnyread`), or on Windows a named pipe `\\.\pipe\bonnyread` created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and a DACL granting only the principals of API-093. The path is configurable (`LOCAL_ENDPOINT`, DEP-061). It speaks HTTP/1.1 and serves only `GET /api/v1/meta`, `/api/v1/local/*` and nothing else. _Source: D20; A15._
 
-**API-092** (MUST) The server identifies the caller solely by peer credentials obtained from the kernel for the connection: `SO_PEERCRED` (Linux), `getpeereid`/`LOCAL_PEERCRED` (macOS), the client token of the named pipe (`ImpersonateNamedPipeClient`, Windows). Nothing in the request body or headers identifies the local caller. No pairing secret is written to any file.
+**API-092** (MUST) [After P1, D35] The server identifies the caller solely by peer credentials obtained from the kernel for the connection: `SO_PEERCRED` (Linux), `getpeereid`/`LOCAL_PEERCRED` (macOS), the client token of the named pipe (`ImpersonateNamedPipeClient`, Windows). Nothing in the request body or headers identifies the local caller. No pairing secret is written to any file.
 
-**API-093** (MUST) Allowed local peers: the service account; `root` (Unix) or an elevated member of `BUILTIN\Administrators` (Windows); OS principals granted at install (`bonnyread service install --grant-pairing <user>`, stored as `LOCAL_PAIRING_PRINCIPALS`); and, on Unix, members of the OS group `bonnyread`. Other peers receive 403 `local_peer_not_allowed` and are audited.
+**API-093** (MUST) [After P1, D35] Allowed local peers: the service account; `root` (Unix) or an elevated member of `BUILTIN\Administrators` (Windows); OS principals granted at install (`bonnyread service install --grant-pairing <user>`, stored as `LOCAL_PAIRING_PRINCIPALS`); and, on Unix, members of the OS group `bonnyread`. Other peers receive 403 `local_peer_not_allowed` and are audited.
 
-**API-094** (MUST) CLI break-glass commands run over the local endpoint and require the peer to be the service account, `root` or an elevated Administrator: `bonnyread admin reset-password <user>`, `bonnyread admin login-link <user>` (a one-time sign-in link valid 10 minutes), `bonnyread admin create-service-account [--preset metrics|automation]`, `bonnyread setup-url`. Each **MAY** instead run directly against the database with `--dsn` and database credentials. Every use is audited.
+**API-094** (MUST) [P1, D41] An operator with shell access inside the container **MUST** be able to reset the Owner password with `bonnyread admin reset-password`. The action **MUST** revoke the Owner's sessions and be audited. The existing `bonnyread admin create-service-account` command remains available. Desktop break-glass transport follows the desktop phase (D35).
 
-**API-095** (MUST) The client verifies the server end before sending anything: the socket or pipe server process must run as the expected service account (Unix: peer credentials of the listening process; Windows: `GetNamedPipeServerProcessId` and its token SID, for example `NT SERVICE\bonnyread`). A mismatch aborts, which prevents another local process from squatting the endpoint.
+**API-095** (MUST) [After P1, D35] The client verifies the server end before sending anything: the socket or pipe server process must run as the expected service account (Unix: peer credentials of the listening process; Windows: `GetNamedPipeServerProcessId` and its token SID, for example `NT SERVICE\bonnyread`). A mismatch aborts, which prevents another local process from squatting the endpoint.
 
-**API-096** (MUST) First Owner over the local endpoint: while no Owner exists, `POST /api/v1/local/pair {device}` returns `{step: "create-owner", pairingId}` (bound to the peer principal, valid 10 minutes). `POST /api/v1/local/pair/complete {pairingId, username, password, totp?, device}` creates the Owner with scope all kinds, links a `local_os` identity for the peer principal (not for `root`/SYSTEM), and returns a device credential. TOTP is offered and is optional while the server is loopback-only (IAM-024).
+**API-096** (MUST) [After P1, D35] First Owner over the local endpoint: while no Owner exists, `POST /api/v1/local/pair {device}` returns `{step: "create-owner", pairingId}` (bound to the peer principal, valid 10 minutes). `POST /api/v1/local/pair/complete {pairingId, username, password, totp?, device}` creates the Owner with scope all kinds, links a `local_os` identity for the peer principal (not for `root`/SYSTEM), and returns a device credential. TOTP is offered and is optional while the server is loopback-only (IAM-024).
 
-**API-097** (MUST) Later local pairing: `POST /api/v1/local/pair {device}` from a peer principal that is linked (`local_os`) to a human user who has not disabled local pairing (user setting `allowLocalPairing`, default `true`) returns a device credential for that user. Otherwise it returns `{step: "sign-in"}`, and the app signs in normally over loopback HTTP (F4); after a successful sign-in the app **MAY** offer to link the OS account. All local pairings are audited as `pairing.claimed {method: local_endpoint}`. [OPN-120]
+**API-097** (MUST) [After P1, D35] Later local pairing: `POST /api/v1/local/pair {device}` from a peer principal that is linked (`local_os`) to a human user who has not disabled local pairing (user setting `allowLocalPairing`, default `true`) returns a device credential for that user. Otherwise it returns `{step: "sign-in"}`, and the app signs in normally over loopback HTTP (F4); after a successful sign-in the app **MAY** offer to link the OS account. All local pairings are audited as `pairing.claimed {method: local_endpoint}`. [OPN-120]
 
 **API-098** (MUST) The HTTP pairing claim (API-099) **MUST NOT** accept local or bootstrap-by-file purposes; local pairing exists only on the local endpoint.
 
@@ -245,7 +259,7 @@ The device verifies `serverId` and fingerprint and calls `POST /api/v1/pairing/c
 
 **API-103** (MUST) When the server is unreachable, clients show a banner with retry (exponential backoff capped at 30 s) and show the last fetched views read-only from the query cache (memory, plus a small persisted snapshot of the dashboard, calendar and queue in native apps). Mutations are disabled, never queued; there are no offline writes.
 
-**API-104** (MUST) Desktop: when the local service is stopped, the app offers *Start service* (the installer grants the installing user start/stop rights, DEP-031) and shows the tail of the service log when it is readable.
+**API-104** (MUST) [After P1, D35] Desktop: when the local service is stopped, the app offers *Start service* (the installer grants the installing user start/stop rights, DEP-031) and shows the tail of the service log when it is readable.
 
 **API-105** (MUST) When a node reports `/readyz` false, the load balancer routes elsewhere; the UI shows domain health from `health` events and `GET /api/v1/health`, which never affect readiness.
 

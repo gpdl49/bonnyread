@@ -26,8 +26,8 @@ type Entity struct{ ent.Schema }
 func (Entity) Fields() []ent.Field {
 	return append(domainTimestamps(),
 		field.Int64("id"),
-		field.Enum("kind").Values("series", "season", "artist", "author", "comic_volume", "studio",
-			"network", "performer", "person", "movie_collection", "book_series", "label", "publisher").Immutable(),
+		field.Enum("kind").Values("series", "season", "artist", "author", "comic_volume",
+			"network", "person", "movie_collection", "book_series", "label", "publisher").Immutable(),
 		field.String("title").NotEmpty(),
 		field.String("sort_title").NotEmpty(),
 		field.String("clean_title").NotEmpty(),

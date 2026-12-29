@@ -106,7 +106,6 @@ var listProviders = map[string]ListProvider{
 	"spotify":            unavailable{kinds: []string{"music"}},
 	"musicbrainz_series": unavailable{kinds: []string{"music"}},
 	"hardcover":          unavailable{kinds: []string{"book"}},
-	"stashdb_filter":     unavailable{kinds: []string{"adult"}},
 }
 
 // ListProviderFor returns the registered provider, or an error for an

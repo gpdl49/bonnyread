@@ -262,7 +262,7 @@ func extractReleases(search *yaml.Node, c goldenCase, format string) ([]acquisit
 	}
 	// XML rows and fields are selected with CSS, as HTML ones are.
 	isHTML := format != "json"
-	rows, kind := compileRows(field(search, "rows"), isHTML)
+	rows, kind := compileRows(field(search, "rows"), format)
 	if kind != "" {
 		return nil, kind
 	}
@@ -303,7 +303,7 @@ func extractReleases(search *yaml.Node, c goldenCase, format string) ([]acquisit
 	now := newClock(c.Now)
 	var source responseRows
 	if isHTML {
-		source, kind = parseMarkupRows(c.Body, rows, format)
+		source, kind = parseMarkupRows(c.Body, rows, format, c.Values, filterDeadline)
 	} else {
 		source, kind = parseJSONRows(c.Body, rows, c.Values, filterDeadline, now)
 	}
@@ -320,7 +320,7 @@ rowsLoop:
 		extracted := map[string]string{}
 		typed := typedFields{base: base}
 		for _, f := range selectors {
-			result, present, kind := rawField(source, row, f, values)
+			result, present, kind := rawField(source, row, f, values, filterDeadline)
 			if kind != "" {
 				return nil, kind
 			}
@@ -372,7 +372,7 @@ rowsLoop:
 // rawField returns the value of one field before filters: the rendered text
 // template, or the selected value or case output. present is false when the
 // field is unset.
-func rawField(source responseRows, row int, f releaseField, values cardigann.SearchValues) (string, bool, string) {
+func rawField(source responseRows, row int, f releaseField, values cardigann.SearchValues, deadline time.Time) (string, bool, string) {
 	if f.text != nil {
 		result, err := f.text.Render(values)
 		if err != nil {
@@ -380,7 +380,7 @@ func rawField(source responseRows, row int, f releaseField, values cardigann.Sea
 		}
 		return result, true, ""
 	}
-	return source.value(row, f, values)
+	return source.value(row, f, values, deadline)
 }
 
 // fieldFate reports what a field does to its row.
@@ -515,7 +515,7 @@ func (t *typedFields) convert(f releaseField, result string, now clock) (string,
 // is a fixed failure code.
 type responseRows interface {
 	count() int
-	value(row int, f releaseField, values cardigann.SearchValues) (result string, present bool, kind string)
+	value(row int, f releaseField, values cardigann.SearchValues, deadline time.Time) (result string, present bool, kind string)
 }
 
 const maxResponseRows = 1024
@@ -537,12 +537,18 @@ func parseJSONRows(body json.RawMessage, rows rowsBlock, values cardigann.Search
 	if dec.Decode(&doc) != nil || dec.Decode(new(any)) != io.EOF {
 		return nil, "response-json"
 	}
-	selector, pseudos, kind := compileRowsSelector(rows.selector, values)
+	selector, pseudos, kind := rows.json.resolve(cardigann.SearchValues{Config: values.Config, Today: values.Today}, false, deadline)
 	if kind != "" {
 		return nil, kind
 	}
-	if rows.count != nil && countBelowOne(doc, *rows.count, values, deadline, now) {
-		return jsonRows{}, ""
+	if rows.count != nil {
+		belowOne, kind := countBelowOne(doc, *rows.count, values, deadline, now)
+		if kind != "" {
+			return nil, kind
+		}
+		if belowOne {
+			return jsonRows{}, ""
+		}
 	}
 	selected := selectJSON(doc, selector)
 	if selected == nil && rows.missingNoResults {
@@ -633,24 +639,28 @@ func appendJSONRows(result jsonRows, element map[string]any, rows rowsBlock) (js
 
 func (r jsonRows) count() int { return len(r) }
 
-func (r jsonRows) value(row int, f releaseField, values cardigann.SearchValues) (string, bool, string) {
+func (r jsonRows) value(row int, f releaseField, values cardigann.SearchValues, deadline time.Time) (string, bool, string) {
 	if f.parent {
-		return jsonField(r[row].element, f, values)
+		return jsonField(r[row].element, f, values, deadline)
 	}
-	return jsonField(r[row].sel, f, values)
+	return jsonField(r[row].sel, f, values, deadline)
 }
 
 // jsonField selects a JSON field value. A missing or null value is unset for
 // an optional field and fails a required one, which in Cardigann fails the
 // whole response. A case block compares the untrimmed value, or matches *,
 // and its output replaces the value.
-func jsonField(node any, f releaseField, values cardigann.SearchValues) (string, bool, string) {
+func jsonField(node any, f releaseField, values cardigann.SearchValues, deadline time.Time) (string, bool, string) {
 	var result string
 	present := false
-	if f.path != nil {
-		selected := selectJSON(node, f.path)
+	if f.json != nil {
+		path, pseudos, kind := f.json.resolve(values, true, deadline)
+		if kind != "" {
+			return "", false, kind
+		}
+		selected := selectJSON(node, path)
 		if selected != nil {
-			match, kind := matchJSONPseudos(selected, f.pseudos)
+			match, kind := matchJSONPseudos(selected, pseudos)
 			if kind != "" {
 				return "", false, kind
 			}
@@ -713,16 +723,17 @@ type htmlRows struct {
 // parseMarkupRows decodes an HTML or XML fixture body, which the case
 // supplies as a JSON string, selects its rows and merges each row with the
 // following rows.after rows.
-func parseMarkupRows(body json.RawMessage, rows rowsBlock, format string) (responseRows, string) {
+func parseMarkupRows(body json.RawMessage, rows rowsBlock, format string, values cardigann.SearchValues, deadline time.Time) (responseRows, string) {
 	var text string
 	dec := json.NewDecoder(bytes.NewReader(body))
 	if dec.Decode(&text) != nil || dec.Decode(new(any)) != io.EOF {
 		return nil, "response-html"
 	}
-	selector, ok := compileSelectorCSS(rows.selector, format == "xml")
-	if !ok {
-		return nil, "unsupported-selector"
+	selector, kind := rows.css.resolve(values, deadline)
+	if kind != "" {
+		return nil, kind
 	}
+	var ok bool
 	var doc *html.Node
 	if format == "xml" {
 		var kind string
@@ -756,12 +767,16 @@ func (r htmlRows) count() int { return len(r.rows) }
 // first case whose selector matches the selection or a descendant, or the
 // attribute, or the text content, trimmed of white space. A selector, case or
 // attribute that does not match leaves the field unset.
-func (r htmlRows) value(row int, f releaseField, values cardigann.SearchValues) (string, bool, string) {
+func (r htmlRows) value(row int, f releaseField, values cardigann.SearchValues, deadline time.Time) (string, bool, string) {
 	selection := r.rows[row]
-	if f.css != nil {
-		ok, err := r.matcher.matches(selection, f.css)
+	css, kind := f.css.resolve(values, deadline)
+	if kind != "" {
+		return "", false, kind
+	}
+	if css != nil {
+		ok, err := r.matcher.matches(selection, css)
 		if err == nil && !ok {
-			selection, err = r.matcher.queryFirst(selection, f.css)
+			selection, err = r.matcher.queryFirst(selection, css)
 		}
 		if err != nil {
 			return "", false, "selector-limit"
@@ -822,9 +837,8 @@ func (r htmlRows) value(row int, f releaseField, values cardigann.SearchValues) 
 }
 
 type releaseField struct {
-	name    string
-	path    []string // JSON selector
-	pseudos []jsonPseudo
+	name string
+	json *jsonSelection
 	// parent marks a JSON selector starting with .., which reads the rows
 	// array element instead of the rows.attribute selection.
 	parent  bool
@@ -836,8 +850,9 @@ type releaseField struct {
 	fallback *cardigann.Template
 	cases    []fieldCase
 	// HTML selector block. A nil css selects the row itself.
-	css, remove cssSelector
-	attribute   string
+	css       cssSelection
+	remove    cssSelector
+	attribute string
 }
 
 // fieldCase is one entry of a case block in YAML order. HTML keys are
@@ -912,11 +927,12 @@ func compileField(name string, value *yaml.Node, format string, remainingFilters
 			return releaseField{}, 0, kind
 		}
 	} else if selector != nil {
-		var ok bool
-		f.path, f.pseudos, f.parent, ok = compileFieldSelector(stringValue(selector))
-		if !ok {
-			return releaseField{}, 0, "unsupported-field"
+		compiled, parent, kind := compileJSONFieldSelection(stringValue(selector))
+		if kind != "" {
+			return releaseField{}, 0, kind
 		}
+		f.json = &compiled
+		f.parent = parent
 	}
 	return f, len(filters), ""
 }
@@ -991,8 +1007,9 @@ func compileHTMLField(f *releaseField, selector, attribute, remove *yaml.Node, x
 		if !isString(selector) {
 			return "unsupported-field"
 		}
-		if f.css, ok = compileSelectorCSS(selector.Value, xml); !ok {
-			return "unsupported-selector"
+		var kind string
+		if f.css, kind = compileCSSSelection(selector.Value, xml); kind != "" {
+			return kind
 		}
 	}
 	if remove != nil {

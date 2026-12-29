@@ -665,13 +665,14 @@ func selectValue(m *cssMatcher, doc *html.Node, block *yaml.Node, values cardiga
 		}
 		return "", definitionError("selector-block")
 	}
-	selector, err := renderText(selector, values)
-	if err != nil {
-		return "", definitionError("selector-" + templateError(err))
+	template, kind := compileCSSSelection(selector, false)
+	if kind != "" {
+		return "", definitionError(kind)
 	}
-	compiled, ok := compileCSS(selector)
-	if !ok {
-		return "", definitionError("unsupported-selector")
+	deadline := time.Now().Add(releaseFilterBudget)
+	compiled, kind := template.resolve(values, deadline)
+	if kind != "" {
+		return "", definitionError(kind)
 	}
 	n, err := m.queryFirst(doc, compiled)
 	if err != nil {
@@ -692,7 +693,7 @@ func selectValue(m *cssMatcher, doc *html.Node, block *yaml.Node, values cardiga
 		if kind != "" {
 			return "", definitionError(kind)
 		}
-		if value, err = applyFieldFilters(compiled, value, values, time.Now().Add(releaseFilterBudget), newClock(&now)); err != nil {
+		if value, err = applyFieldFilters(compiled, value, values, deadline, newClock(&now)); err != nil {
 			return "", definitionError("filter")
 		}
 	}

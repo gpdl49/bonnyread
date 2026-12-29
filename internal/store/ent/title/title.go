@@ -100,8 +100,6 @@ const (
 	KindArtist      Kind = "artist"
 	KindAuthor      Kind = "author"
 	KindComicVolume Kind = "comic_volume"
-	KindScene       Kind = "scene"
-	KindAdultMovie  Kind = "adult_movie"
 )
 
 func (k Kind) String() string {
@@ -111,7 +109,7 @@ func (k Kind) String() string {
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
 func KindValidator(k Kind) error {
 	switch k {
-	case KindSeries, KindMovie, KindArtist, KindAuthor, KindComicVolume, KindScene, KindAdultMovie:
+	case KindSeries, KindMovie, KindArtist, KindAuthor, KindComicVolume:
 		return nil
 	default:
 		return fmt.Errorf("title: invalid enum value for kind field: %q", k)
@@ -127,7 +125,6 @@ const (
 	MediaKindMovie MediaKind = "movie"
 	MediaKindMusic MediaKind = "music"
 	MediaKindBook  MediaKind = "book"
-	MediaKindAdult MediaKind = "adult"
 	MediaKindComic MediaKind = "comic"
 )
 
@@ -138,7 +135,7 @@ func (mk MediaKind) String() string {
 // MediaKindValidator is a validator for the "media_kind" field enum values. It is called by the builders before save.
 func MediaKindValidator(mk MediaKind) error {
 	switch mk {
-	case MediaKindTv, MediaKindMovie, MediaKindMusic, MediaKindBook, MediaKindAdult, MediaKindComic:
+	case MediaKindTv, MediaKindMovie, MediaKindMusic, MediaKindBook, MediaKindComic:
 		return nil
 	default:
 		return fmt.Errorf("title: invalid enum value for media_kind field: %q", mk)

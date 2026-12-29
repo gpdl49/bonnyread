@@ -3,6 +3,188 @@ set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
+timeout=${BONNYREAD_CHECK_GO_TIMEOUT:-30m}
+case "${1:-}" in
+    --plan-race-shards|--run-race-shard|--verify-race-shards)
+        exec python3 - "$timeout" "$@" <<'PYTHON'
+import collections
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+
+def discover(timeout):
+    result = subprocess.run(
+        ["go", "test", "-race", "-timeout", timeout, "-json", "-list", ".*", "./..."],
+        stdout=subprocess.PIPE, text=True,
+    )
+    if result.returncode:
+        sys.stderr.write(result.stdout)
+        raise SystemExit(result.returncode)
+    packages = {}
+    for line in result.stdout.splitlines():
+        event = json.loads(line)
+        package = event.get("Package")
+        if event["Action"] == "start":
+            packages[package] = []
+        elif event["Action"] == "output":
+            name = event["Output"].strip()
+            if re.fullmatch(r"(Test|Example|Fuzz)\w*", name):
+                packages[package].append(name)
+    if not packages or not any(packages.values()):
+        raise SystemExit("Go race discovery returned no tests")
+    return {package: sorted(names) for package, names in sorted(packages.items())}
+
+
+# Package seconds from Check run 52125494259, rounded up. New and moved
+# packages fall back to test counts, so the table only affects balancing.
+PACKAGE_SECONDS = {
+    "cmd/bonnyread": (60, 102),
+    "internal/app": (1826, 2927),
+    "internal/backup": (178, 244),
+    "internal/httpapi": (102, 148),
+    "internal/plugins": (180, 246),
+    "internal/plugins/manager": (71, 99),
+    "internal/ratelimit": (22, 119),
+    "internal/requestapi": (217, 386),
+    "internal/store": (808, 1510),
+    "internal/store/migrationgen": (49, 82),
+}
+
+
+def partition(inventory, backend, count):
+    module = subprocess.check_output(["go", "list", "-m"], text=True).strip()
+    shards = [{} for _ in range(count)]
+    loads = [0] * count
+    whole = []
+    for package, names in inventory.items():
+        fallback = (max(1, len(names)),) * 2
+        seconds = PACKAGE_SECONDS.get(package.removeprefix(module + "/"), fallback)[backend]
+        # Split expensive packages. Ordinary packages stay in a single go
+        # test invocation, which lets Go schedule them in parallel.
+        if (seconds >= 600 or len(names) >= 160) and len(names) >= count:
+            offset = min(range(count), key=loads.__getitem__)
+            for index in range(count):
+                shard = (offset + index) % count
+                batch = names[index::count]
+                shards[shard][package] = batch
+                loads[shard] += seconds * len(batch) / len(names)
+        else:
+            whole.append((seconds, package, names))
+    for seconds, package, names in sorted(whole, reverse=True):
+        shard = min(range(count), key=loads.__getitem__)
+        shards[shard][package] = names
+        loads[shard] += seconds
+    return shards
+
+
+def verify(inventory, shards):
+    expected = collections.Counter(
+        (package, name) for package, names in inventory.items() for name in names or [None]
+    )
+    actual = collections.Counter(
+        (package, name)
+        for shard in shards
+        for package, names in shard.items()
+        for name in names or [None]
+    )
+    if expected != actual:
+        raise SystemExit(
+            f"Race shard coverage mismatch. Missing: {dict(expected - actual)}. "
+            f"Extra or duplicated: {dict(actual - expected)}."
+        )
+
+
+def write_plan(timeout, directory, sqlite_count, postgres_count):
+    inventory = discover(timeout)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "inventory.json").write_text(json.dumps(inventory, indent=2) + "\n")
+    matrix = []
+    for backend, (name, count) in enumerate((("sqlite", sqlite_count), ("postgres", postgres_count))):
+        shards = partition(inventory, backend, count)
+        verify(inventory, shards)
+        for index, shard in enumerate(shards, start=1):
+            if not shard:
+                raise SystemExit(f"{name} shard {index} is empty")
+            shard_id = f"{name}-{index}"
+            (directory / f"{shard_id}.json").write_text(json.dumps(shard, indent=2) + "\n")
+            matrix.append({"shard": shard_id, "postgres": name == "postgres"})
+    print(json.dumps({"include": matrix}, separators=(",", ":")))
+
+
+def run_tests(timeout, packages, pattern=None):
+    command = ["go", "test", "-race", "-count=1", "-timeout", timeout, "-json"]
+    if pattern is not None:
+        command.extend(["-run", pattern])
+    print(" ".join(command + list(packages)), flush=True)
+    expected = collections.Counter((pkg, name) for pkg, names in packages.items() for name in names)
+    actual = collections.Counter()
+    started = set()
+    with tempfile.TemporaryDirectory() as logs:
+        with subprocess.Popen(command + list(packages), stdout=subprocess.PIPE, text=True) as proc:
+            for line in proc.stdout:
+                event = json.loads(line)
+                package = event.get("Package") or event.get("ImportPath")
+                action = event["Action"]
+                if action == "start":
+                    started.add(package)
+                if action == "run" and "/" not in event["Test"]:
+                    actual[package, event["Test"]] += 1
+                if action in ("output", "build-output"):
+                    with Path(logs, package.replace("/", "_")).open("a") as log:
+                        log.write(event["Output"])
+                if action in ("pass", "fail", "skip") and "Test" not in event:
+                    print(f"{action}\t{package}\t{event.get('Elapsed', 0)}s", flush=True)
+            status = proc.wait()
+        if status:
+            for log in sorted(Path(logs).iterdir()):
+                print(log.read_text(), end="", flush=True)
+    if started != packages.keys() or actual != expected:
+        print(
+            f"Race execution coverage mismatch. Missing packages: {sorted(packages.keys() - started)}. "
+            f"Missing tests: {dict(expected - actual)}. Extra or duplicated: {dict(actual - expected)}.",
+            file=sys.stderr,
+        )
+        return 1
+    return status
+
+
+def run_shard(timeout, directory, shard_id):
+    inventory = json.loads((directory / "inventory.json").read_text())
+    shard = json.loads((directory / f"{shard_id}.json").read_text())
+    if not shard:
+        raise SystemExit(f"{shard_id} is empty")
+    if bool(os.environ.get("BONNYREAD_TEST_POSTGRES_DSN")) != shard_id.startswith("postgres-"):
+        raise SystemExit(f"Incorrect database environment for {shard_id}")
+    whole = {package: names for package, names in shard.items() if names == inventory[package]}
+    status = 0
+    for package, names in shard.items():
+        if package not in whole:
+            pattern = "^(" + "|".join(re.escape(name) for name in names) + ")$"
+            if run_tests(timeout, {package: names}, pattern):
+                status = 1
+    if whole and run_tests(timeout, whole):
+        status = 1
+    return status
+
+
+timeout, mode, directory, *args = sys.argv[1:]
+directory = Path(directory)
+if mode == "--plan-race-shards":
+    write_plan(timeout, directory, *map(int, args))
+elif mode == "--verify-race-shards":
+    inventory = json.loads((directory / "inventory.json").read_text())
+    verify(inventory, [json.loads((directory / f"{shard}.json").read_text()) for shard in args])
+else:
+    sys.exit(run_shard(timeout, directory, *args))
+PYTHON
+        ;;
+esac
+
 unformatted=$(gofmt -l cmd internal web)
 if [ -n "$unformatted" ]; then
     printf 'Run gofmt on:\n%s\n' "$unformatted" >&2
@@ -10,57 +192,22 @@ if [ -n "$unformatted" ]; then
 fi
 
 go vet ./...
-timeout=${BONNYREAD_CHECK_GO_TIMEOUT:-30m}
-if [ "${1:-}" = --split-app-race ]; then
-    app=./internal/app
-    app_package=$(go list -race "$app")
-    packages=$(go list -race ./...)
-    other_packages=$(printf '%s\n' "$packages" | awk -v app="$app_package" '$0 != app')
-    if [ -z "$other_packages" ]; then
-        printf 'No packages outside %s\n' "$app_package" >&2
-        exit 1
-    fi
-
-    # Discover the race build's top-level tests, examples and fuzz seed tests.
-    # Sort and distribute names round-robin so additions need no filter updates.
-    listed=$(go test -race -timeout "$timeout" -list '^(Test|Example|Fuzz)' "$app")
-    batches=$(printf '%s\n' "$listed" | LC_ALL=C sort | awk '
-        /^(Test|Example|Fuzz)[^[:space:]]*$/ {
-            if ($0 == previous) {
-                duplicate = 1
-            }
-            previous = $0
-            batch = count++ % 3
-            names[batch] = names[batch] (names[batch] == "" ? "" : "|") $0
-        }
-        END {
-            if (count < 3 || duplicate) {
-                exit 1
-            }
-            for (batch = 0; batch < 3; batch++) {
-                print "^(" names[batch] ")$"
-            }
-        }
-    ') || {
-        printf 'Could not partition the tests listed for %s:\n%s\n' "$app" "$listed" >&2
-        exit 1
-    }
-
-    # Keep running the remaining batches after a failure, as go test ./... does.
-    status=0
-    # Package import paths contain no whitespace.
-    # shellcheck disable=SC2086
-    go test -race -timeout "$timeout" $other_packages || status=1
-    batch=0
-    while IFS= read -r pattern; do
-        batch=$((batch + 1))
-        printf 'Running %s race batch %s/3\n' "$app" "$batch"
-        go test -race -timeout "$timeout" -run "$pattern" "$app" || status=1
-    done <<EOF
-$batches
-EOF
-    [ "$status" -eq 0 ]
-else
-    go test -race -timeout "$timeout" ./...
-fi
+case "${1:-}" in
+    --static) ;;
+    --split-app-race)
+        plan=$(mktemp -d)
+        trap 'rm -rf -- "$plan"' EXIT
+        sh "$root/scripts/check" --plan-race-shards "$plan" 3 3 > /dev/null
+        backend=sqlite
+        if [ -n "${BONNYREAD_TEST_POSTGRES_DSN:-}" ]; then
+            backend=postgres
+        fi
+        status=0
+        for shard in 1 2 3; do
+            sh "$root/scripts/check" --run-race-shard "$plan" "$backend-$shard" || status=1
+        done
+        [ "$status" -eq 0 ]
+        ;;
+    *) go test -race -timeout "$timeout" ./... ;;
+esac
 go build ./...

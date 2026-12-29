@@ -77,7 +77,6 @@ const (
 	MediaKindMovie MediaKind = "movie"
 	MediaKindMusic MediaKind = "music"
 	MediaKindBook  MediaKind = "book"
-	MediaKindAdult MediaKind = "adult"
 	MediaKindComic MediaKind = "comic"
 )
 
@@ -88,7 +87,7 @@ func (mk MediaKind) String() string {
 // MediaKindValidator is a validator for the "media_kind" field enum values. It is called by the builders before save.
 func MediaKindValidator(mk MediaKind) error {
 	switch mk {
-	case MediaKindTv, MediaKindMovie, MediaKindMusic, MediaKindBook, MediaKindAdult, MediaKindComic:
+	case MediaKindTv, MediaKindMovie, MediaKindMusic, MediaKindBook, MediaKindComic:
 		return nil
 	default:
 		return fmt.Errorf("requestquota: invalid enum value for media_kind field: %q", mk)

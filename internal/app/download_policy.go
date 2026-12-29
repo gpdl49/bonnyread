@@ -218,83 +218,90 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 	if err != nil {
 		return nil, nil, err
 	}
-	d, completion := policyDownload(row, subject, obs)
-	sel := policy.Select(policies, d, subject.caps, completion)
-	clocks := clocksOf(row)
-	downloading := row.Phase == download.PhaseDownloading
-	if obs != nil && downloading {
-		var elapsed time.Duration
-		if row.ObservedAt != nil {
-			elapsed = now.Sub(*row.ObservedAt)
-		}
-		clocks = policy.Advance(clocks, policy.Step{Obs: *obs, Caps: subject.caps, Elapsed: elapsed, Poll: observationDelay,
-			Health: policy.Health{ClientDegraded: work.app.clientSnapshots.degraded(subject.pollID)}}, sel)
-	}
-	loop := reannounceStep{attempts: row.ReannounceAttempts, at: row.ReannouncedAt}
-	if obs != nil && downloading {
-		loop = work.reannounce(ctx, row, subject, obs, now)
-		if loop.holding {
-			// The unregistered clock starts only after the loop (DLD-102).
-			clocks.Unregistered = 0
-		}
-	}
-	blocked := row.BlockedSince
-	switch {
-	case row.Phase != download.PhaseImportBlocked:
-		blocked = nil
-	case blocked == nil:
-		blocked = &now
-	}
-	timing := policy.Timing{Now: now, Downloading: downloading, BlockedSince: blocked,
-		ReasonClass: importReasonClass(reasons, row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
-	if row.CreatedAt != nil {
-		timing.GrabbedAt = *row.CreatedAt
-	}
-	result := policy.Evaluate(sel, clocks, timing, episodesOf(row), row.StoppedByPolicy, simulate)
-	episodes := episodeList(result.Episodes)
-	if obs == nil && len(result.Decisions) == 0 && slices.Equal(episodes, row.PolicyEpisodes) &&
-		((blocked == nil) == (row.BlockedSince == nil)) {
-		// Nothing to record: NZBFast polls stay read-only.
-		return row, nil, nil
-	}
-	stopped := row.StoppedByPolicy
-	actions := make([]policyAction, 0, len(result.Decisions))
-	for _, decision := range result.Decisions {
-		action := policyAction{decision: decision}
-		if !decision.Simulated {
-			job := clientActionArgs{Client: subject.pollID, Download: row.ID, Ref: row.ClientID,
-				Condition: string(decision.Condition), PolicyID: decision.Policy.ID, Policy: decision.Policy.Name}
-			switch decision.Action {
-			case policy.Stop:
-				if subject.stopper == nil || row.ClientID == "" {
-					action.unsupported = true
-				} else {
-					job.Action = clientStop
-					action.client, stopped = &job, true
-				}
-			case policy.Relabel:
-				if subject.labeler == nil || row.ClientID == "" {
-					action.unsupported = true
-				} else {
-					job.Action, job.Label = clientRelabel, decision.Policy.ActionParams.Label
-					action.client = &job
-				}
-			}
-		}
-		actions = append(actions, action)
-	}
-	episodes = episodeList(result.Episodes)
-	var failure *policyFailure
-	if decision, ok := result.Fail(); ok {
-		failure = &policyFailure{condition: decision.Condition, options: policy.FailOptions(decision.Policy, d)}
-	}
-	speed, err := json.Marshal(clocks.Speed)
-	if err != nil {
-		return nil, nil, err
-	}
 	var updated *ent.Download
+	var failure *policyFailure
 	err = work.app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
+			return err
+		}
+		// Final client-action failures change policy state without moving the
+		// lifecycle version. Read the current state under the same transaction
+		// lock as those writers, while rejecting stale lifecycle observations.
+		row, err := tx.Catalog.Download.Query().Where(download.IDEQ(row.ID), download.VersionEQ(row.Version)).Only(ctx)
+		if err != nil {
+			return err
+		}
+		d, completion := policyDownload(row, subject, obs)
+		sel := policy.Select(policies, d, subject.caps, completion)
+		clocks := clocksOf(row)
+		downloading := row.Phase == download.PhaseDownloading
+		if obs != nil && downloading {
+			var elapsed time.Duration
+			if row.ObservedAt != nil {
+				elapsed = now.Sub(*row.ObservedAt)
+			}
+			clocks = policy.Advance(clocks, policy.Step{Obs: *obs, Caps: subject.caps, Elapsed: elapsed, Poll: observationDelay,
+				Health: policy.Health{ClientDegraded: work.app.clientSnapshots.degraded(subject.pollID)}}, sel)
+		}
+		loop := reannounceStep{attempts: row.ReannounceAttempts, at: row.ReannouncedAt}
+		if obs != nil && downloading {
+			loop = work.reannounce(ctx, row, subject, obs, now)
+			if loop.holding {
+				// The unregistered clock starts only after the loop (DLD-102).
+				clocks.Unregistered = 0
+			}
+		}
+		blocked := row.BlockedSince
+		switch {
+		case row.Phase != download.PhaseImportBlocked:
+			blocked = nil
+		case blocked == nil:
+			blocked = &now
+		}
+		timing := policy.Timing{Now: now, Downloading: downloading, BlockedSince: blocked,
+			ReasonClass: importReasonClass(reasons, row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
+		if row.CreatedAt != nil {
+			timing.GrabbedAt = *row.CreatedAt
+		}
+		result := policy.Evaluate(sel, clocks, timing, episodesOf(row), row.StoppedByPolicy, simulate)
+		episodes := episodeList(result.Episodes)
+		if obs == nil && len(result.Decisions) == 0 && slices.Equal(episodes, row.PolicyEpisodes) &&
+			((blocked == nil) == (row.BlockedSince == nil)) {
+			// Nothing to record: NZBFast polls stay read-only.
+			updated = row
+			return nil
+		}
+		stopped := row.StoppedByPolicy
+		actions := make([]policyAction, 0, len(result.Decisions))
+		for _, decision := range result.Decisions {
+			action := policyAction{decision: decision}
+			if !decision.Simulated {
+				job := clientActionArgs{Client: subject.pollID, Download: row.ID, Ref: row.ClientID,
+					Condition: string(decision.Condition), PolicyID: decision.Policy.ID, Policy: decision.Policy.Name}
+				switch decision.Action {
+				case policy.Stop:
+					if subject.stopper == nil || row.ClientID == "" {
+						action.unsupported = true
+					} else {
+						job.Action = clientStop
+						action.client, stopped = &job, true
+					}
+				case policy.Relabel:
+					if subject.labeler == nil || row.ClientID == "" {
+						action.unsupported = true
+					} else {
+						job.Action, job.Label = clientRelabel, decision.Policy.ActionParams.Label
+						action.client = &job
+					}
+				}
+			}
+			actions = append(actions, action)
+		}
+		if decision, ok := result.Fail(); ok {
+			failure = &policyFailure{condition: decision.Condition, options: policy.FailOptions(decision.Policy, d)}
+		}
+		speed, err := json.Marshal(clocks.Speed)
+		if err != nil {
 			return err
 		}
 		update := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version)).
@@ -314,7 +321,6 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 				update.SetRetention(download.RetentionActive)
 			}
 		}
-		var err error
 		if updated, err = update.Save(ctx); err != nil {
 			return err
 		}
