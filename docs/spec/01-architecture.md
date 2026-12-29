@@ -125,11 +125,10 @@ C. Kubernetes (D35, D36)
 
 ### 4. Code organisation
 
-_Status (2026-12-30), ARC-021, ARC-024 to ARC-026, ARC-028:_ in progress. The tree below is the target. The API, platform, store and shared domain packages are at their targets in the [package inventory](../design/restructure.md#package-inventory). These are not yet:
+_Status (2026-12-30), ARC-021, ARC-024 to ARC-026, ARC-028:_ in progress. The tree below is the target. The API, platform, store, shared domain and release parser packages are at their targets in the [package inventory](../design/restructure.md#package-inventory). These are not yet:
 
-- `internal/releaseparser` moves to `internal/domain/` in R3b;
-- `internal/backup` and `internal/metrics` move to `internal/platform/`, and `internal/tvimportplan` to `internal/kinds/tv/`, in later steps;
-- `app` is the composition root (ARC-020) and also holds the job workers and most TV and movie workflow code.
+- `internal/tvimportplan` moves to `internal/kinds/tv/` in R8;
+- `app` is the composition root (ARC-020). The platform services left it in R4. It still holds the domain services, their job workers and most TV and movie workflow code, which move in R5 to R8.
 
 Startup builds one explicit module list through the registrar ([#405](https://github.com/gpdl49/bonnyread/pull/405), [#406](https://github.com/gpdl49/bonnyread/pull/406)). There is no kind module or build tag for phase-3 kinds yet. The ent schema is in `internal/platform/store/schema`.
 
