@@ -125,13 +125,13 @@ C. Kubernetes (D35, D36)
 
 ### 4. Code organisation
 
-_Status (2026-12-27), ARC-021, ARC-022, ARC-024 to ARC-026, ARC-028:_ not implemented as specified. The tree below is the target. The code has one level of packages under `internal/`, without `platform/`, `domain/` or `kinds/`:
+_Status (2026-12-29), ARC-021, ARC-024 to ARC-026, ARC-028:_ in progress. The tree below is the target. `internal/api`, `internal/api/requestadapter` and `internal/platform/registry` are in place. The other packages are still one level below `internal/`, without `domain/` or `kinds/`:
 
 - runtime: `store`, `storage`, `schedule`, `lease`, `claim`, `jobkey`, `node`, `notify`, `health`, `housekeeping`, `backup`, `httpx`, `ratelimit`, `dotnetregex`, `plugins`, `metrics`, `telemetry`, `credentials`, `projectkeys`, `localpeer`, `lan`, `service`;
 - domain: `acquisition`, `backlog`, `downloads`, `evaluation`, `fileclass`, `identity`, `importpipeline`, `library`, `libraryadoption`, `libraryscan`, `metadata`, `metadatawriter`, `naming`, `nzbfast`, `pcd`, `placement`, `profiles`, `recycle`, `releaseparser`, `request`, `settingspreview`, `tvimportplan`, `wanted`;
-- API: `httpapi` and `requestapi`. `app` is the composition root (ARC-020) and also holds the job workers and most TV and movie workflow code.
+- `app` is the composition root (ARC-020) and also holds the job workers and most TV and movie workflow code.
 
-There is no `registry.Module` or Registrar, no kind module or build tag for phase-3 kinds, and no `go list -deps` test. The ent schema is in `internal/store/ent/schema`.
+Startup builds one explicit module list through the registrar ([#405](https://github.com/gpdl49/bonnyread/pull/405), [#406](https://github.com/gpdl49/bonnyread/pull/406)). There is no kind module or build tag for phase-3 kinds yet. The ent schema is in `internal/store/ent/schema`.
 
 ```
 cmd/bonnyread/            main: flags → config → app.Run; subcommands
@@ -151,7 +151,7 @@ plugins/<kind>/<id>/      first-party WASM plug-in sources, built to .wasm in CI
 
 **ARC-020** (MUST) Wiring **MUST** be explicit in the composition root (`internal/app`). There **MUST NOT** be a dependency-injection container, `init()`-based registration or reflection-based dispatch. _Source: design/runtime.md §3.1; D19._
 
-_Status (2026-12-29), ARC-021–028:_ D37 schedules the behaviour-preserving restructure before TV automation, after adult removal. Dependency enforcement is built: `TestDependencyGraph` fails on a new violation, and the known ones are listed in `internal/app/testdata/restructure/exceptions.txt` ([#401](https://github.com/gpdl49/bonnyread/pull/401)). The registrar and the moves follow the [restructure contract](../design/restructure.md#delivery-sequence). D36 retains the two-process PostgreSQL CI tests and requires new code to stay safe across nodes.
+_Status (2026-12-29), ARC-021–028:_ D37 schedules the behaviour-preserving restructure before TV automation, after adult removal. Dependency enforcement is built: `TestDependencyGraph` fails on a new violation, and the known ones are listed in `internal/app/testdata/restructure/exceptions.txt` ([#401](https://github.com/gpdl49/bonnyread/pull/401)). The registrar ([#405](https://github.com/gpdl49/bonnyread/pull/405), [#406](https://github.com/gpdl49/bonnyread/pull/406)) and the API package move ([#408](https://github.com/gpdl49/bonnyread/pull/408), [#409](https://github.com/gpdl49/bonnyread/pull/409)) are built. The remaining moves follow the [restructure contract](../design/restructure.md#delivery-sequence). D36 retains the two-process PostgreSQL CI tests and requires new code to stay safe across nodes.
 
 **ARC-021** (MUST) Package dependencies **MUST** obey these rules:
 

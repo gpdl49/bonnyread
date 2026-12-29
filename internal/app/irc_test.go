@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -159,6 +160,11 @@ func TestIRCNetworkLifecycle(t *testing.T) {
 	}
 
 	app.irc.supervisor.Reload = 200 * time.Millisecond
+	// The default first reconnect delay, 15 s, is as long as waitForIRC waits.
+	app.irc.supervisor.Connect = func(ctx context.Context, cfg irc.Config, h irc.Handler) {
+		cfg.Backoff.Min = 200 * time.Millisecond
+		irc.Run(ctx, cfg, h)
+	}
 	app.startIRC(ctx)
 	if !srv.WaitJoined(channel.Name, 15*time.Second) {
 		t.Fatal("the network did not join the announce channel")
