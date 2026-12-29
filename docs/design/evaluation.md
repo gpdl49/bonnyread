@@ -1,5 +1,7 @@
 # Release Evaluation — Design
 
+> **Note (2026-12-27):** this is dated design rationale. Where it differs from [`../spec/04-evaluation.md`](../spec/04-evaluation.md) or [`../decisions.md`](../decisions.md), those win. Scene mappings are fetched at runtime, not bundled as §3.5 and I6 say (`08-metadata.md` MET-028).
+
 Status: draft for review (2026-09-28). Scope: everything between a normalised `Release` (handed over by the acquisition layer) and a grab decision (handed to the download lifecycle). Out of scope and owned by other designs: the library model, indexers and IRC ingest, the PCD engine itself, download tracking, import, metadata, runtime/HA, API.
 
 Binding inputs: [../decisions.md](../decisions.md) (D1, D1a–c, D4, D8, D9, D10, D14, D16, D19 especially), [../analysis/comparison.md](../analysis/comparison.md) §2.3, and the per-app analyses. Paths below are relative to `submodules/<app>/`; `Sonarr Core/` = `sonarr/src/NzbDrone.Core/`, likewise for Radarr, Lidarr, Whisparr (v2) and Eros (v3).

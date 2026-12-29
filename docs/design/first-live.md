@@ -1,5 +1,7 @@
 # First-live movie workflow
 
+> Dated contract for the first milestone. [Downloads](../spec/05-downloads.md) and [import](../spec/06-import.md) describe current behaviour, which now includes TV, season packs, torrents and several slots per Download. NZBFast items are also removed after import or failure by default (DLD-104). An uncertain add is still never replayed.
+
 This contract applies to the isolated Centerpoint milestone in the [implementation handoff](../implementation-handoff.md). D21 and D22 govern downloads and scheduling. The full P1 requirements and exit checks stay in the specification.
 
 ## Components and ownership

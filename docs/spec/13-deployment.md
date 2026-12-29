@@ -2,6 +2,16 @@
 
 This file specifies how bonnyread is installed, configured, stored, backed up and upgraded across the three supported topologies: a single-user desktop with the core as an OS service, a home server (container or package), and Kubernetes with several replicas. It covers `bonnyread service install`, the per-OS installers, the container image, the Helm chart, storage requirements, supported databases, bootstrap configuration, ports and listeners, backups and the upgrade process. Runtime internals (job queue, leases, events, settings, health-check framework) are in `12-platform.md`; pairing and first-owner setup are in `11-api-and-clients.md`. Applies to **P1**.
 
+**Status (2026-12-27).** The core service, image, chart, `.deb`, `.rpm` and Windows core installer exist. These P1 requirements are missing or partial:
+
+- DEP-030, DEP-033, DEP-034: no desktop installers; the Tauri bundler is off. DEP-031: the installing user gets pairing rights but not start and stop rights.
+- DEP-038: no `.apk`, tarballs, Windows zip or Homebrew formula.
+- D31, ARC-055: only the image bundles `ffprobe`. Package users must install it, or imports wait.
+- D32: the image workflow builds without the project's metadata keys. Signing is deferred to the first public release.
+- DEP-044: no `linux/arm/v7` image, because `riversqlite` does not compile for 32-bit targets.
+- DEP-060: the chart has no `trustedProxies` value (use `extraEnv`), and it still requires `indexer.url` and `nzbfast.url`.
+- DEP-063: no configuration file is read or written.
+
 ## Concepts
 
 | Term | Definition |
@@ -165,6 +175,8 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 | `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | SDK defaults | SDK sampling. Database instrumentation selects 1% of queries before SDK sampling. |
 
 [OPN-135] _Source: A8; D20 (D16 amended); runtime.md §3.10._
+
+_Status (2026-12-27), DEP-061:_ partial. Only environment variables are read. `DB_MAX_CONNS` (fixed at 20), `LOG_*` and `ARGON2_*` (fixed at the defaults above) are not read. `HTTP_ADDR` is `BONNYREAD_LISTEN`, and the external URL is split into `BONNYREAD_PUBLIC_ORIGIN` and the path-only `BASE_URL`. `BASE_URL`, `TRUSTED_PROXIES`, `LOCAL_*`, `SETUP_URL_LOG`, `BOOTSTRAP_OWNER_*`, `OIDC_SEED`, `PLUGINS_*` and `ALLOW_SCRIPTS` are read without the `BONNYREAD_` prefix. `_FILE` works for `DB_DSN`, `DB_LISTEN_DSN` and the owner password. The repository README lists the variables.
 
 **DEP-062** (MUST) Only the keys above live in bootstrap configuration; every other setting is stored in the database (D16). Settings pinned by environment (`BONNYREAD_SET__…`) are specified in `12-platform.md`.
 

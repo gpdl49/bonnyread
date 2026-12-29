@@ -1,5 +1,7 @@
 # Design: Import and File Management
 
+> Dated rationale. [The import specification](../spec/06-import.md) is normative and records what is implemented. Later [decisions](../decisions.md) supersede parts of this text: D20 (one Download can fill several slots), D30 (season packs are Downloads) and D31 (sample detection and a missing ffprobe).
+
 Status: draft for review (2026-09-28). Scope: everything from "files are on local disk" to "organised, identified, recorded library files with their extras". Binding inputs: [decisions.md](../decisions.md) (especially D2, D4, D10, D14, D19), [analysis/comparison.md](../analysis/comparison.md) and the per-app analyses. Paths in citations are relative to `submodules/<app>/` unless noted; for the NzbDrone forks, `Core/` means `src/NzbDrone.Core/` and `Common/` means `src/NzbDrone.Common/`.
 
 **Boundaries.** Other design areas own the following; this document states only the contract with each.

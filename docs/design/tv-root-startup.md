@@ -40,4 +40,4 @@ only in domain health.
 several PostgreSQL nodes, only the node that claims a run is checked and
 reported, so DEP-070's every-node rule is not met. The job uses the default
 queue, which has one worker: a mount that hangs, rather than fails, can hold up
-movie jobs. The existing `roots` check has the same limit.
+movie search, submit and observe jobs. Imports run in the separate `io` queue. The existing `roots` check has the same limit.

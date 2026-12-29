@@ -1,5 +1,7 @@
 # Naming schemes increment: storage, selection, preview and rename plans
 
+> Dated contract; [the import specification](../spec/06-import.md) (IMP-059–068) is current. Since then, applying a rename plan and TV schemes have shipped, and the stand-in `naming_assignments` table was dropped. `GET`/`PUT /api/v1/naming/assignment` remains.
+
 Status: **accepted** (2026-12-14): stand-in assignment table, read-only rename plan first, and the `internal/naming/SPEC.md` grammar and validation text adopted into IMP-060 and IMP-065. The migration and OpenAPI operations below are in the contract PR. Root-owned contract draft for the next movie
 increment. It follows #3 (pure renderer), #5 (built-in scheme on import) and #8
 (D23, IMP-067 built-in scheme text). Requirements: IMP-059–068

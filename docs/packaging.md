@@ -18,7 +18,10 @@ build/packaging/build.sh 0.0.0-dev ./dist
 
 Set `NFPM` or `MAKENSIS` to use another command; `MAKENSIS=` skips the Windows
 installer. The script runs `scripts/check-licenses` and ships its report and
-the licence texts in every package. `ffprobe` and `fpcalc` are not bundled.
+the licence texts in every package. `ffprobe` and `fpcalc` are not
+bundled, although D31 and ARC-055 call for `ffprobe` in the desktop installers.
+Install `ffprobe` and make it available on the service's `PATH`: without it,
+imports wait and health reports the missing tool.
 
 ## Linux
 
@@ -28,9 +31,9 @@ installation the user behind `sudo` or `pkexec` joins the group and may pair
 over the local endpoint. Without a running systemd it registers no service and
 prints the command to run.
 
-The core does not yet start without its indexer and NZBFast settings. Add them
-as environment variables with `sudo systemctl edit bonnyread`; see
-`journalctl -u bonnyread` for the one that is missing.
+The core starts without indexer, NZBFast or library settings and reports them
+as health warnings until first run adds them. To set environment variables, use
+`sudo systemctl edit bonnyread`. Logs are in `journalctl -u bonnyread`.
 
 An upgrade reinstalls the unit with the data directory, account, pairing users
 and `--env` settings the old unit records. Other edits to the unit file itself

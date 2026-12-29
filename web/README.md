@@ -8,8 +8,8 @@ npm run check
 npm run build
 ```
 
-The generated types come from the first-live contract snapshot in `../api/openapi/first-live.yaml`.
-Update the snapshot and run `npm run generate` when that contract changes. The check rejects
+The generated types come from the API contract source, `../api/openapi/first-live.yaml`.
+Update it and run `npm run generate` when that contract changes. The check rejects
 generated types that are out of sync.
 
 ## Go embedding
@@ -60,7 +60,7 @@ current browser tab.
 
 ## Requests
 
-`src/lib/requests/` holds the TV season and series request workflow. Its types come from
+`src/lib/requests/` holds the request workflow for TV seasons, TV series and movies. Its types come from
 `src/lib/schema.d.ts`, which `npm run generate` writes from the one API contract
 `../api/openapi/first-live.yaml` (published as `../api/openapi.yaml`); the check rejects stale
 types. The UI reads the live
@@ -106,4 +106,5 @@ that controls follow the principal's permissions and that the server refuses the
 the request UI through states the server cannot reach quickly with a contract-shaped fake
 (`e2e/support/fake-requests.ts`). `e2e/request-discovery.spec.ts`, `e2e/request-approval.spec.ts`,
 `e2e/request-policy.spec.ts` and `e2e/request-search.spec.ts` drive the real adapter
-(`internal/requestapi`) in the same binary. Requests use the built-in `tv-hd` slot.
+(`internal/requestapi`) in the same binary. The request forms offer the slots that
+`GET /api/v1/users/me/request-slots/{kind}` lists for the caller.

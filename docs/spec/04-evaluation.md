@@ -117,6 +117,8 @@ _Status (2026-12-27), EVL-015:_ Sonarr and Radarr are ported. They are fetched b
 
 **EVL-017** (MUST) The decision after the spike **MUST** apply these criteria in order: (1) the chosen implementation must be able to reach 100% of the structure and attribute corpora (EVL-006, EVL-010), with only upstream-filed expected differences; (2) prefer `rlshybrid` only if, at the end of the time box, its per-axis attribute agreement is not lower than `cascade`'s on any axis and its combined corpus pass rate is at least equal; (3) otherwise choose `cascade`. Either way, D1a's reference and acceptance suite apply unchanged, and the unused implementation is removed. [OPN-111] _Source: D8.3; D1a; D20._
 
+_Status (2026-12-25):_ the spike is finished (OPN-019). The ported regular-expression cascades on `regexp2` stay the parser; `rls` was not adopted.
+
 ### 3.3 Matching releases to Items
 
 #### 3.3.1 LibraryIndex
@@ -328,6 +330,8 @@ _Source: design/evaluation.md §1.6._
 
 **EVL-080** (MUST NOT) Delay **MUST NOT** depend on RSS ticks or in-memory sleeps; holds survive restarts and node failover. _Source: design/evaluation.md §3.14; ACQ-101._
 
+_Status (2026-12-27):_ `PendingGrab` holds exist for movies and TV with the reasons `delay` and `fallback` only. `ClientUnavailable` and `GrabBudget` holds (EVL-077, EVL-096) are not implemented: a candidate with no usable client is refused with a reason code instead.
+
 ### 3.13 Ranking
 
 **EVL-081** (MUST) One comparer engine **MUST** rank candidates using a per-kind ordered key list defined as data, reproducing the Arr comparers exactly:
@@ -392,6 +396,15 @@ _Source: design/evaluation.md §3.16; D14; A4._
 
 **EVL-096** (MUST) If no download client can accept the protocol at commit time, the candidate **MUST** become a `ClientUnavailable` hold instead of a grab; if acquisition reports the grab budget exhausted (`Budget.Available` = 0 or `ErrBudget`), it **MUST** become a `GrabBudget` hold due at `retry_at`. _Source: design/evaluation.md §3.11, §1.8; ACQ-127._
 
+_Status (2026-12-27):_ automatic grabbing works as follows.
+
+- **Movies:** RSS, IRC, automatic and backlog searches grab in the grab transaction (`internal/app/autograb.go`).
+- **TV:** only an episode search dispatched from the search queue grabs (`autograbTVEpisode`, `internal/app/tv_autograb.go`). It can commit an episode, a multi-episode release or a season pack, and jobs for due holds re-run the selection. RSS and IRC do not evaluate TV. Only series of type standard without scene numbering are eligible; a daily episode can be searched but is not grabbed automatically.
+- **TV sources:** `tvIndexers` loads Newznab indexers only, so a candidate from a Torznab, Cardigann, native or RSS indexer is rejected with `IndexerUnavailable`. The torrent branch of `commitTVGrab` is tested but is not reached from a real torrent indexer.
+- **TV season searches** query Newznab indexers and never grab on their own; a user grabs a recommended pack.
+- **Reporting (OPN-209):** the grab runs in the transaction that finishes the search, and `searchCompleted` (`internal/app/backlog_scheduler.go`) sets the SearchIntent outcome to `searched` with the Download IDs that were grabbed or joined. For a movie that is at most one ID; for TV it can include a pack Download. A failed TV search reports `failed`. Later grabs by hold-resolution jobs are not added to the outcome, and there is no separate `SearchEvaluated` signal.
+- The IRC lease fence covers the seen row but not the grab commit (EVL-095).
+
 ### 3.17 Explainability and persistence
 
 **EVL-097** (MUST) Every check **MUST** run and record a Finding, except that stages 0 and 2 **MAY** exit early on the hot path for releases that can never be interesting (`NotWantedKind`, `UnknownTitle`, `Retention`); those carry exactly that one reason. There **MUST NOT** be Arr-style priority tiers that hide later reasons. _Source: design/evaluation.md §3.12._
@@ -413,6 +426,8 @@ _Source: design/evaluation.md §3.16; D14; A4._
 **EVL-104** (MUST) The IRC path **MUST** use the compiled-rule cache and literal prefilters (EVL-047) and **MUST** enforce a **per-release deadline** of 250 ms for the CF stage, in addition to the 100 ms per-match timeout: when it expires, remaining conditions are `Unknown` (`EvalDeadline` finding) and evaluation continues rather than stalling the consumer. Patterns that repeatedly time out **MUST** be flagged in the UI. _Source: A20; design/evaluation.md §3.19._
 
 **EVL-105** (SHOULD) The p99 from announce to decision, excluding enrichment and the grab transaction, **SHOULD** be under 5 ms. It **MUST** be measured by the histograms `bonnyread_evaluation_parse_seconds`, `bonnyread_evaluation_match_seconds`, `bonnyread_evaluation_cf_seconds`, `bonnyread_evaluation_total_seconds`, `bonnyread_evaluation_enrich_seconds` and counters `bonnyread_evaluation_rejections_total{code}`, `bonnyread_regex_timeouts_total{source}`, `bonnyread_evaluation_deadline_exceeded_total`, `bonnyread_evaluation_grab_conflicts_total`. _Source: design/evaluation.md §3.19._
+
+_Status (2026-12-27):_ the in-memory snapshots of EVL-101 and EVL-102 (`LibraryIndex`, `SlotState`, `CompiledRules`) do not exist; evaluation reads library state from the database, and automatic grabs read it inside the grab transaction. IRC announces are evaluated by a queued job, not in process (EVL-103). The metrics of EVL-105 are exported; the 5 ms target has not been measured on this path.
 
 ### 3.19 Autograb rules (later phase)
 

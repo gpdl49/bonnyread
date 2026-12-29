@@ -2,6 +2,8 @@
 
 Status: **proposal** (2026-09-28). Scope: the media kinds and their hierarchies, version slots (D4), files and how they relate to items, external ids, followed entities (D10), monitoring and "wanted", import lists and exclusions, requests as intent, availability, how metadata refresh touches the library, library scan at the model level, root folders and tags.
 
+> **Note (2026-12-27).** This is dated rationale. [`02-domain-model.md`](../spec/02-domain-model.md) is the current specification, and later decisions win where they differ: D20 drops MySQL and lets one download feed several slots, and D30 puts TV season packs on Downloads.
+
 Other design areas, referenced by name and not designed here:
 - **acquisition** (indexers, search, RSS/IRC);
 - **release evaluation** (profiles, custom formats, cutoff, the decision engine);

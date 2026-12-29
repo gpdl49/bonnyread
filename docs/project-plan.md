@@ -1,5 +1,9 @@
 # Bonnyread project plan
 
+> **Remaining work (2026-12-29):** see the [delivery plan](delivery-plan.md). D34–D42 in the [decision log](decisions.md) change parts of what follows.
+
+> **Status (2026-12-27).** Stages 1 and 2 are complete, and stage 3 is under way. The first live workflow was built and qualified locally; the Centerpoint rollout has not been activated. Library adoption, the Radarr/Sonarr settings preview and TV acquisition followed. P1 is not complete: the [roadmap](spec/14-roadmap.md) RDM-007 status notes list what each exit criterion still needs, and D30–D33 in the [decision log](decisions.md) are the latest planning decisions. The sections below record the plan as approved on 2026-12-12.
+
 Bonnyread will bring media management and the surrounding automation into one application. The first live milestone is basic use on the user's Homestacks clusters. The broader replacement scope stays on the roadmap and can span later plans.
 
 ## Confirmed direction

@@ -1,5 +1,7 @@
 # Design: metadata providers and subtitles
 
+> **Note (2026-12-27):** this is dated design rationale. Where it differs from [`../spec/08-metadata.md`](../spec/08-metadata.md), [`../spec/09-subtitles.md`](../spec/09-subtitles.md) or [`../decisions.md`](../decisions.md), those win. Mapping datasets are stored in the database, not in the data directory (MET-028), and no separate scene-mapping repository is planned for P1 (D33).
+
 Status: draft for review (2026-09-28). Scope: **A.** metadata providers (D3), all media kinds; **B.** subtitles (phase 2, D2).
 
 Paths without a prefix are relative to `submodules/`. "§" references point to the section in this document unless another doc is named. Binding decisions are in [../decisions.md](../decisions.md); verified facts about external services are in [../verification/metadata-services.md](../verification/metadata-services.md) (cited as *MS C1…E17, F1…F9*).

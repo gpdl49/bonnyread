@@ -1,5 +1,7 @@
 # Prompt for the new Bonnyread implementation thread
 
+> **Historical (status 2026-12-27).** This prompt started the first live milestone. The workflow was built and qualified locally on 2026-12-12; the Centerpoint rollout was not activated. Later work is tracked in the [roadmap](spec/14-roadmap.md) and the [decision log](decisions.md). Do not use this file as a current task list.
+
 Use the existing Bonnyread project checkout as the starting environment. The plan, audit, decision amendments, handoff and NZBFast work are in its working tree. Verify those files are present before using a fresh worktree. Retain the existing reference revisions and preserve unrelated edits when preparing commits.
 
 ## Objective
