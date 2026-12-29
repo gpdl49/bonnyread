@@ -27,8 +27,7 @@ func sensitiveKey(key string) bool {
 	case "authorization", "proxy-authorization", "cookie", "set-cookie",
 		"api-key", "apikey", "api_key", "x-api-key", "x-plex-token", "plextoken",
 		"passkey", "authkey", "token", "access_token", "accesstoken", "refresh_token", "refreshtoken", "id_token", "client_secret", "clientsecret",
-		"password", "passwd", "secret", "session", "session_token", "bonnyread_session", "bonnyread_setup", "bonnyread_oidc",
-		"panic_val":
+		"password", "passwd", "secret", "session", "session_token", "bonnyread_session", "bonnyread_setup", "bonnyread_oidc":
 		return true
 	}
 	return false
@@ -37,14 +36,6 @@ func sensitiveKey(key string) bool {
 // Scrub removes credentials from free text, including error strings, before
 // they can be encoded or passed to a secondary system log.
 func Scrub(value string) string {
-	if strings.HasPrefix(value, "http: panic serving ") {
-		// net/http renders arbitrary recovered values before calling ErrorLog.
-		// Keep the stack and discard the intervening panic text.
-		if stack := strings.LastIndex(value, "\ngoroutine "); stack >= 0 {
-			return "http: panic serving request: " + metrics.Marker + Scrub(value[stack:])
-		}
-		return "http: panic serving request: " + metrics.Marker
-	}
 	if strings.Contains(value, "://") {
 		value = webURL.ReplaceAllStringFunc(value, scrubURLPath)
 		value = userInfo.ReplaceAllString(value, "${1}"+metrics.Marker+"@")

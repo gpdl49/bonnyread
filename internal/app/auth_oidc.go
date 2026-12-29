@@ -308,7 +308,7 @@ func (app *App) CompleteOIDC(ctx context.Context, slug, cookie string, params ge
 		return httpapi.LoginSession{}, problem(503, "provider_unavailable", "The sign-in provider is unavailable.")
 	}
 	if err != nil {
-		slog.WarnContext(ctx, "OIDC code exchange failed", "provider", row.Slug)
+		slog.WarnContext(ctx, "OIDC code exchange failed", "provider", row.Slug, "error", err)
 		return httpapi.LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "token")
 	}
 	var outcome oidcOutcome

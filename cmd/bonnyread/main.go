@@ -31,7 +31,7 @@ import (
 )
 
 func main() {
-	configureLogging()
+	configureLogging(os.Args[1:])
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:]); err != nil {

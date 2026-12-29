@@ -160,12 +160,17 @@ func TestStandardLoggerAndPanicOutput(t *testing.T) {
 		logger := logging.New(&out, terminal, "test-node", nil)
 		slog.SetDefault(logger)
 		log.Print("client Authorization: Secure unsupported-scheme-fixture")
-		log.Print("http: panic serving 127.0.0.1:80: arbitrary-panic-fixture\ngoroutine fixture stack")
-		logger.Error("JobExecutor: panic recovery", "panic_val", "river-first-panic-fixture")
-		logger.Info("JobExecutor: Job panicked", "error", "river-second-panic-fixture")
-		assertScrubbed(t, out.String(), []string{"unsupported-scheme-fixture", "arbitrary-panic-fixture", "river-first-panic-fixture", "river-second-panic-fixture"})
-		if strings.Count(out.String(), "\n") != 4 || !strings.Contains(out.String(), "fixture stack") {
-			t.Error("expected four records and an HTTP panic stack")
+		log.Print("http: panic serving 127.0.0.1:80: nil pointer dereference; Bearer http-panic-secret-fixture\ngoroutine fixture stack")
+		logger.Error("JobExecutor: panic recovery", "panic_val", "index out of range at https://tracker.invalid/announce?passkey=river-first-panic-fixture")
+		logger.Info("JobExecutor: Job panicked", "error", "worker panic at https://tracker.invalid/?token=river-second-panic-fixture")
+		assertScrubbed(t, out.String(), []string{"unsupported-scheme-fixture", "http-panic-secret-fixture", "river-first-panic-fixture", "river-second-panic-fixture"})
+		if strings.Count(out.String(), "\n") != 4 {
+			t.Error("expected four log records")
+		}
+		for _, detail := range []string{"127.0.0.1:80: nil pointer dereference", "fixture stack", "index out of range", "worker panic"} {
+			if !strings.Contains(out.String(), detail) {
+				t.Errorf("panic diagnostic %q was lost", detail)
+			}
 		}
 	}
 }

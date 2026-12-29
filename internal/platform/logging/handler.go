@@ -80,10 +80,6 @@ func (h *handler) Handle(ctx context.Context, record slog.Record) error {
 	}
 	record.Attrs(func(attr slog.Attr) bool {
 		if grouped || !hasKey(root, attr.Key) {
-			// River logs the formatted panic a second time as an error.
-			if attr.Key == "error" && strings.HasSuffix(record.Message, ": Job panicked") {
-				attr.Value = slog.StringValue(metrics.Marker)
-			}
 			clean.AddAttrs(scrubAttr(attr, 0))
 		}
 		return true

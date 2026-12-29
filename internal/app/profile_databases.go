@@ -132,7 +132,7 @@ func (app *App) seedProfileDefaults(ctx context.Context) error {
 	if err != nil || id == 0 {
 		return err
 	}
-	slog.InfoContext(ctx, "linked the default profile database", "database", id, "bundled", bundledOK)
+	slog.InfoContext(ctx, "linked the default profile database", "database", id, "repository", spec.RepoURL, "bundled", bundledOK)
 	if bundledOK {
 		started := time.Now()
 		prepared, err := pcd.PrepareOffline(ctx, pcd.Snapshot{Commit: snap.Commit, Files: snap.Database}, snap.SchemaTag, snap.SchemaCommit, snap.Schema, nil)
