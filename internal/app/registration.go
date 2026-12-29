@@ -134,19 +134,12 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 		appModule{"requests", func(r *registry.Registrar) error {
 			return registry.Job(r, &requestFulfilWorker{app: app}, unscheduled)
 		}},
-		appModule{"schedules", func(r *registry.Registrar) error {
-			for _, def := range app.systemScheduleDefaults(config.ProfileDatabaseDefaults) {
-				if err := r.Schedule(def); err != nil {
-					return err
-				}
-			}
-			return errors.Join(
-				r.BootScheduleFamily("health:", health.RunKind, app.healthSchedules),
-				r.ScheduleFamily("dlclient.poll:", (downloadClientPollArgs{}).Kind(), app.syncDownloadClientPoll),
-				r.ScheduleFamily("backlog:rule:", (backlogRuleArgs{}).Kind(), app.reconcileBacklogSchedules),
-				r.ScheduleFamily("rss:indexer:", (indexerRSSArgs{}).Kind(), app.reconcileRSSSchedules),
-			)
-		}},
+		registry.NewScheduleModule(app.systemScheduleDefaults(config.ProfileDatabaseDefaults),
+			registry.BootSchedule{Prefix: "health:", Kind: health.RunKind, Reconcile: app.healthSchedules},
+			registry.ScheduleFamily{Prefix: "dlclient.poll:", Kind: (downloadClientPollArgs{}).Kind(), Reconcile: app.syncDownloadClientPoll},
+			registry.ScheduleFamily{Prefix: "backlog:rule:", Kind: (backlogRuleArgs{}).Kind(), Reconcile: app.reconcileBacklogSchedules},
+			registry.ScheduleFamily{Prefix: "rss:indexer:", Kind: (indexerRSSArgs{}).Kind(), Reconcile: app.reconcileRSSSchedules},
+		),
 		appModule{"metrics", func(r *registry.Registrar) error {
 			return errors.Join(
 				r.Metrics(registry.ProcessMetrics, "process collectors", metrics.Default.Collector()),

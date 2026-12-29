@@ -190,13 +190,10 @@ type App struct {
 	draining atomic.Bool
 	started  atomic.Bool
 
-	registrar     *registry.Registrar
-	scheduler     *schedule.Scheduler
-	schedulerOnce sync.Once
+	registrar *registry.Registrar
+	scheduler *schedule.Scheduler
 	// budgetOverride replaces Budget.Available in tests of the search queue.
 	budgetOverride budgetFunc
-	schedulerStop  context.CancelFunc
-	schedulerDone  chan struct{}
 }
 
 type downloader interface {
@@ -378,7 +375,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		return err
 	}
 	app.node = nodeService
-	app.scheduler = &schedule.Scheduler{Store: app.store, Node: app.nodeID, NodeQueue: node.NodeQueue}
+	app.scheduler = schedule.New(app.store, app.nodeID, node.NodeQueue)
 	if err := reg.BindScheduler(app.scheduler); err != nil {
 		return err
 	}
@@ -420,7 +417,7 @@ func (app *App) Start(ctx context.Context) error {
 	if app.isWorker() {
 		app.startScans(ctx)
 		app.startIRC(ctx)
-		app.startScheduler(ctx)
+		app.scheduler.Start(ctx)
 	}
 	return app.startSetupURL(ctx)
 }
@@ -431,7 +428,7 @@ func (app *App) Stop(ctx context.Context) error {
 	app.tailer.Stop()
 	app.stopScans()
 	app.stopIRC()
-	app.stopScheduler(ctx, true)
+	app.scheduler.Stop(ctx, true)
 	defer app.node.Stop()
 	app.stopPlugins()
 	if !app.isWorker() {
@@ -443,7 +440,7 @@ func (app *App) Close() error {
 	app.stopSetupURL()
 	app.stopScans()
 	app.stopIRC()
-	app.stopScheduler(context.Background(), false)
+	app.scheduler.Stop(context.Background(), false)
 	app.closePlugins()
 	app.tailer.Stop()
 	app.node.Stop()

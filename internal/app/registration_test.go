@@ -24,7 +24,7 @@ func TestLateRegistrationPreventsAppStart(t *testing.T) {
 	if err := app.Start(t.Context()); err == nil || !strings.Contains(err.Error(), key) {
 		t.Fatalf("Start: %v, want late registration error for %s", err, key)
 	}
-	if app.started.Load() || app.node.Started() || app.tailer.Started() || app.schedulerStop != nil {
+	if app.started.Load() || app.node.Started() || app.tailer.Started() || app.scheduler.Started() {
 		t.Fatal("Start launched background work after a registration error")
 	}
 }
