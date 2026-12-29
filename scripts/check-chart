@@ -135,7 +135,7 @@ has cnpg 'secretName: bonnyread-db-app'
 lacks cnpg 'name: BONNYREAD_MIGRATE'
 
 # Both bundled, and bundled NZBFast with a Secret-backed external PostgreSQL.
-for name in bundled external-db-bundled-nzbfast; do
+for name in bundled external-db-bundled-nzbfast sqlite-bundled-nzbfast; do
 	count "$name" '^kind: Deployment' 2
 	count "$name" '^kind: ConfigMap' 1
 	has "$name" 'value: "http://bonnyread-nzbfast:6789"'
@@ -157,6 +157,9 @@ lacks external-db-bundled-nzbfast '^kind: PersistentVolumeClaim'
 has external-db-bundled-nzbfast 'claimName: nzbfast-state'
 has external-db-bundled-nzbfast 'subPath: "bonnyread/downloads"'
 has external-db-bundled-nzbfast 'secretName: bonnyread-db'
+lacks sqlite-bundled-nzbfast '^kind: Cluster'
+lacks sqlite-bundled-nzbfast '^kind: Job'
+count sqlite-bundled-nzbfast '^kind: PersistentVolumeClaim' 2
 for name in sqlite postgres-ha postgres-scraper cnpg; do
 	count "$name" '^kind: Deployment' 1
 	has "$name" 'value: "http://nzbfast.example.invalid"'

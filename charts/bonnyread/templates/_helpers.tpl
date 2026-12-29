@@ -92,6 +92,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if or (le (int .Values.podSecurityContext.runAsUser) 0) (le (int .Values.podSecurityContext.runAsGroup) 0) (le (int .Values.podSecurityContext.fsGroup) 0) }}
 {{- fail "Bundled NZBFast shares the non-root runAsUser, runAsGroup and fsGroup from podSecurityContext with Bonnyread." }}
 {{- end }}
+{{- if or (hasKey .Values.securityContext "runAsUser") (hasKey .Values.securityContext "runAsGroup") }}
+{{- fail "Set runAsUser and runAsGroup in podSecurityContext so both Bonnyread and bundled NZBFast use the same identity." }}
+{{- end }}
 {{- end }}
 {{- if not (or .Values.image.tag .Values.image.digest) }}
 {{- fail "set image.tag (for example sha-<commit>) or image.digest" }}
@@ -118,8 +121,13 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "bonnyread.nzbfastDownloadVolume" -}}
 {{- $name := required "set nzbfast.bundled.downloadVolume to a media.volumes[].name" .Values.nzbfast.bundled.downloadVolume }}
 {{- $path := required "set paths.downloads for bundled NZBFast" .Values.paths.downloads }}
-{{- if or (not (isAbs $path)) (ne $path (clean $path)) (has $path (list "/" "/config" "/watch" "/tmp" "/run/nzbfast-inputs")) }}
+{{- if or (not (isAbs $path)) (ne $path (clean $path)) (eq $path "/") }}
+{{- fail "paths.downloads must be an absolute, clean directory path." }}
+{{- end }}
+{{- range (list "/config" "/watch" "/tmp" "/run/nzbfast-inputs") }}
+{{- if or (eq $path .) (hasPrefix (printf "%s/" .) $path) (hasPrefix (printf "%s/" $path) .) }}
 {{- fail "paths.downloads must be an absolute, clean path separate from NZBFast's config, watch, tmp and secret mounts." }}
+{{- end }}
 {{- end }}
 {{- $volume := dict }}
 {{- range .Values.media.volumes }}
