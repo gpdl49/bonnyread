@@ -170,7 +170,7 @@ func parse(title string, mode mode) (Release, error) {
 	attrs.Extra = attrs.Extra || m.find(extraTag, suffix) != nil
 	attrs.Obfuscated = m.find(rejectObfuscated, suffix) != nil
 	if attrs.Group == "" {
-		attrs.Group, suffix = m.releaseGroup(suffix)
+		attrs.Group, suffix = m.releaseGroup(suffix, out.Year != 0)
 	}
 	out.IMDbID = strings.ToLower(capture(m.find(imdbID, suffix), "id"))
 	out.TMDbID = number(capture(m.find(tmdbID, suffix), "id"))
