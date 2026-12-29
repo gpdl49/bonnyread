@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"time"
 
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -53,7 +55,7 @@ func (app *App) CreateUserRequest(ctx context.Context, params gen.CreateUserRequ
 	var resolved *resolvedExternalTarget
 	if external != nil {
 		if resolved, err = app.resolveExternalRequest(ctx, p, *external); err != nil {
-			return result, app.recordRequestDenied(ctx, op, err)
+			return result, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
 		}
 	}
 	bypass := body.BypassQuota != nil && *body.BypassQuota
@@ -141,7 +143,7 @@ func (app *App) CreateUserRequest(ctx context.Context, params gen.CreateUserRequ
 		})
 	})
 	if err != nil {
-		return RequestResult{}, app.recordRequestDenied(ctx, op, err)
+		return RequestResult{}, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
 	}
 	return result, nil
 }

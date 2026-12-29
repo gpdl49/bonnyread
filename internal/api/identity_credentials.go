@@ -98,6 +98,9 @@ func UserSummaryToWire(value identity.UserSummary) gen.UserSummary {
 }
 
 func APIKeyToWire(value identity.APIKey) gen.ApiKey {
+	if value.Id == "" {
+		return gen.ApiKey{}
+	}
 	return gen.ApiKey{
 		CreatedAt:   value.CreatedAt,
 		ExpiresAt:   identityNullable(value.ExpiresAt),
@@ -119,6 +122,9 @@ func APIKeyCreatedToWire(value identity.APIKeyCreated) gen.ApiKeyCreated {
 }
 
 func RoleAssignmentToWire(value identity.RoleAssignment) gen.RoleAssignment {
+	if value.Id == "" {
+		return gen.RoleAssignment{}
+	}
 	return gen.RoleAssignment{
 		CreatedAt:       value.CreatedAt,
 		Id:              value.Id,
@@ -133,6 +139,9 @@ func RoleAssignmentToWire(value identity.RoleAssignment) gen.RoleAssignment {
 }
 
 func UserToWire(value identity.User) gen.User {
+	if value.Username == "" {
+		return gen.User{}
+	}
 	return gen.User{
 		Assignments: mapIdentitySlice(value.Assignments, RoleAssignmentToWire),
 		CreatedAt:   value.CreatedAt,
@@ -179,13 +188,33 @@ func PrincipalInfoToWire(value identity.PrincipalInfo) gen.Principal {
 	return result
 }
 
-// IdentityProblem maps the domain's refusal and retry data for HTTP handlers.
+// translatedIdentityError preserves underlying failures when an operation
+// returns a refusal joined with another error, such as a listener rollback.
+type translatedIdentityError struct {
+	error
+	response error
+}
+
+func (e *translatedIdentityError) Unwrap() []error { return []error{e.response, e.error} }
+
+// IdentityProblem maps domain refusals and retry delays at the HTTP boundary.
 func IdentityProblem(err error) error {
+	if _, translated := err.(*translatedIdentityError); translated {
+		return err
+	}
 	if refusal, ok := errors.AsType[*identity.Problem](err); ok {
-		return &Problem{Status: refusal.Status, Code: refusal.Code, Detail: refusal.Detail}
+		response := &Problem{Status: refusal.Status, Code: refusal.Code, Detail: refusal.Detail}
+		if err == refusal {
+			return response
+		}
+		return &translatedIdentityError{error: err, response: response}
 	}
 	if throttle, ok := errors.AsType[*identity.ThrottleError](err); ok {
-		return Throttled(throttle.Retry)
+		response := Throttled(throttle.Retry)
+		if err == throttle {
+			return response
+		}
+		return &translatedIdentityError{error: err, response: response}
 	}
 	return err
 }

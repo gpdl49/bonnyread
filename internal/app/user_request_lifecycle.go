@@ -9,6 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -125,7 +127,7 @@ func (app *App) finishUserRequest(ctx context.Context, id, key, ifMatch, operati
 		})
 	})
 	if err != nil {
-		return RequestResult{ETag: staleTag}, app.recordRequestDenied(ctx, operation, err)
+		return RequestResult{ETag: staleTag}, requestapi.RecordDenied(ctx, app.AuditDenied, operation, err)
 	}
 	return out, nil
 }

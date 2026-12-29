@@ -78,15 +78,15 @@ func (app *Federation) forgetMediaServerClient(id string) {
 
 // MediaServerSummaries lists the servers offered on the sign-in page
 // (GET /meta): those whose policy is not off.
-func (app *Federation) MediaServerSummaries(ctx context.Context) ([]map[string]any, error) {
+func (app *Federation) MediaServerSummaries(ctx context.Context) ([]MediaServerSummary, error) {
 	rows, err := app.store.Catalog.MediaServer.Query().Where(entmedia.SignInPolicyNEQ(entmedia.SignInPolicyOff)).
 		Order(ent.Asc(entmedia.FieldName), ent.Asc(entmedia.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]map[string]any, 0, len(rows))
+	out := make([]MediaServerSummary, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, map[string]any{"id": row.ID, "name": row.Name, "kind": string(row.Kind)})
+		out = append(out, MediaServerSummary{ID: row.ID, Name: row.Name, Kind: string(row.Kind)})
 	}
 	return out, nil
 }
@@ -277,7 +277,7 @@ func (app *Federation) mediaSignIn(ctx context.Context, tx *store.Tx, log *Audit
 		return LoginSession{}, &mediaDenial{code: "not_provisioned"}
 	default:
 		// The first Owner comes only from the bootstrap paths (IAM-002).
-		hasOwner, err := OwnerExists(ctx, client)
+		hasOwner, err := ownerExists(ctx, client)
 		if err != nil {
 			return LoginSession{}, err
 		}

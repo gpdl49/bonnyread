@@ -74,7 +74,7 @@ func (app *Federation) oidcClient(row *ent.OIDCProvider) (*oidc.Provider, error)
 	if entry, ok := app.oidc.providers[row.ID]; ok && entry.version == row.Version {
 		return entry.provider, nil
 	}
-	provider, err := oidc.New(oidcConfig(row, app.oidcRedirectURL(row.Slug)), app.now)
+	provider, err := oidc.New(oidcConfig(row, app.oidcRedirectURL(row.Slug)), app.credentials.Clock())
 	if err != nil {
 		return nil, err
 	}
@@ -101,14 +101,14 @@ func (app *Federation) forgetOIDCClient(id string) {
 }
 
 // OIDCProviders lists the providers for the sign-in page (GET /meta).
-func (app *Federation) OIDCProviders(ctx context.Context) ([]map[string]any, error) {
+func (app *Federation) OIDCProviders(ctx context.Context) ([]OIDCSummary, error) {
 	rows, err := app.store.Catalog.OIDCProvider.Query().Order(ent.Asc(oidcprovider.FieldDisplayName), ent.Asc(oidcprovider.FieldSlug)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]map[string]any, 0, len(rows))
+	out := make([]OIDCSummary, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, map[string]any{"slug": row.Slug, "displayName": row.DisplayName})
+		out = append(out, OIDCSummary{Slug: row.Slug, DisplayName: row.DisplayName})
 	}
 	return out, nil
 }
@@ -128,7 +128,7 @@ type oidcLogin struct {
 // OIDCStateKey returns the catalog-wide HMAC key for state cookies, creating
 // it on first use. Every node signs and verifies with the same key, so a
 // callback may land on another node than the start.
-func (app *Federation) OIDCStateKey(ctx context.Context) ([]byte, error) {
+func (app *Federation) oidcStateKey(ctx context.Context) ([]byte, error) {
 	for range 2 {
 		row, err := app.store.Catalog.IdentitySettings.Get(ctx, SettingsID)
 		if err != nil && !ent.IsNotFound(err) {
@@ -167,7 +167,7 @@ func signOIDCLogin(key []byte, login oidcLogin) (string, error) {
 	return body + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil
 }
 
-func OpenOIDCLogin(key []byte, value string, now time.Time) (oidcLogin, bool) {
+func openOIDCLogin(key []byte, value string, now time.Time) (oidcLogin, bool) {
 	body, sig, ok := strings.Cut(value, ".")
 	if !ok {
 		return oidcLogin{}, false
@@ -203,10 +203,10 @@ func (app *Federation) OIDCProviderBySlug(ctx context.Context, slug string) (*en
 
 // StartOIDC begins a sign-in (F2 step 1).
 func (app *Federation) StartOIDC(ctx context.Context, slug string) (OIDCStart, error) {
-	return app.StartOIDCWithRedirect(ctx, slug, "", "")
+	return app.startOIDC(ctx, slug, "", "")
 }
 
-func (app *Federation) StartOIDCWithRedirect(ctx context.Context, slug, redirect, challenge string) (OIDCStart, error) {
+func (app *Federation) startOIDC(ctx context.Context, slug, redirect, challenge string) (OIDCStart, error) {
 	ctx, cancel := app.callContext(ctx)
 	defer cancel()
 	row, err := app.OIDCProviderBySlug(ctx, slug)
@@ -230,7 +230,7 @@ func (app *Federation) StartOIDCWithRedirect(ctx context.Context, slug, redirect
 	if err != nil {
 		return OIDCStart{}, err
 	}
-	key, err := app.OIDCStateKey(ctx)
+	key, err := app.oidcStateKey(ctx)
 	if err != nil {
 		return OIDCStart{}, err
 	}
@@ -267,11 +267,11 @@ func (app *Federation) CompleteOIDC(ctx context.Context, slug, cookie string, pa
 	if err != nil {
 		return LoginSession{}, err
 	}
-	key, err := app.OIDCStateKey(ctx)
+	key, err := app.oidcStateKey(ctx)
 	if err != nil {
 		return LoginSession{}, err
 	}
-	login, ok := OpenOIDCLogin(key, cookie, app.now())
+	login, ok := openOIDCLogin(key, cookie, app.now())
 	state := ""
 	if params.State != nil {
 		state = *params.State
@@ -388,7 +388,7 @@ func (app *Federation) oidcSignIn(ctx context.Context, tx *store.Tx, log *AuditS
 	if err != nil && !ent.IsNotFound(err) {
 		return oidcOutcome{}, err
 	}
-	hasOwner, err := OwnerExists(ctx, client)
+	hasOwner, err := ownerExists(ctx, client)
 	if err != nil {
 		return oidcOutcome{}, err
 	}

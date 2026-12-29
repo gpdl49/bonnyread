@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -134,4 +136,19 @@ func (app *App) GetIdentitySettings(ctx context.Context) (gen.IdentitySettings, 
 func (app *App) ReplaceIdentitySettings(ctx context.Context, input gen.IdentitySettingsInput) (gen.IdentitySettings, error) {
 	value, err := app.credentials.ReplaceIdentitySettings(ctx, httpapi.IdentitySettingsInputFromWire(input))
 	return httpapi.IdentitySettingsToWire(value), httpapi.IdentityProblem(err)
+}
+
+// Authenticate resolves a session cookie or an API key to its principal
+// (F4 steps 1–3). The credential must carry the user's current
+// principal_version (IAM-016).
+func (app *App) Authenticate(ctx context.Context, kind access.CredentialKind, secret string) (access.Principal, error) {
+	switch kind {
+	case access.CredentialSession:
+		return httpapi.IdentityPrincipalResult(app.credentials.AuthenticateSession(ctx, secret))
+	case access.CredentialDevice:
+		return httpapi.IdentityPrincipalResult(app.localSignIn.AuthenticateDevice(ctx, secret))
+	case access.CredentialAPIKey:
+		return httpapi.IdentityPrincipalResult(app.credentials.AuthenticateAPIKey(ctx, secret))
+	}
+	return access.Principal{}, nil
 }

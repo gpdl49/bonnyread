@@ -65,7 +65,7 @@ func TestBundledBreachedPasswordsAreRejected(t *testing.T) {
 	server := httptest.NewServer(fake)
 	defer server.Close()
 	h := openIdentityApp(t, nil)
-	h.core.breachedOnlineURL = server.URL
+	h.core.credentials.SetBreachedURLForTest(server.URL)
 	owner := h.login()
 
 	// Create, set and change all reject a bundled entry with a stable code.
@@ -98,7 +98,7 @@ func TestOnlineBreachedPasswordCheck(t *testing.T) {
 	server := httptest.NewServer(fake)
 	defer server.Close()
 	h := openIdentityApp(t, nil)
-	h.core.breachedOnlineURL = server.URL
+	h.core.credentials.SetBreachedURLForTest(server.URL)
 	owner := h.login()
 	id := h.createUser(owner, "omar", "member")
 	h.createUser(owner, "ada", "admin")
@@ -157,7 +157,7 @@ func TestOnlineBreachedPasswordFailureFallsBack(t *testing.T) {
 	server := httptest.NewServer(fake)
 	defer server.Close()
 	h := openIdentityApp(t, nil)
-	h.core.breachedOnlineURL = server.URL
+	h.core.credentials.SetBreachedURLForTest(server.URL)
 	owner := h.login()
 	id := h.createUser(owner, "una", "member")
 	h.expect(h.send("PUT", "/api/v1/settings/identity", `{"breachedPasswordOnlineCheck":true}`, cookieCredential(owner)), 200, "")

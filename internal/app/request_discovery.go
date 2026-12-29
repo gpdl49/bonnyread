@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -28,7 +30,7 @@ import (
 // the shared TMDb client, with its credential resolution and rate limit.
 func (app *App) SearchRequestableTV(ctx context.Context, q string) (gen.TVDiscoveryResults, error) {
 	if err := httpapi.AuthorizeDiscover(requestPrincipal(ctx), access.KindTV); err != nil {
-		return gen.TVDiscoveryResults{}, app.recordRequestDenied(ctx, "searchRequestableTV", err)
+		return gen.TVDiscoveryResults{}, requestapi.RecordDenied(ctx, app.AuditDenied, "searchRequestableTV", err)
 	}
 	q = strings.TrimSpace(q)
 	if q == "" {
@@ -67,10 +69,10 @@ func (app *App) GetTVRequestTarget(ctx context.Context, tmdbID, slotID string) (
 	const op = "getTVRequestTarget"
 	p := requestPrincipal(ctx)
 	if err := httpapi.AuthorizeDiscover(p, access.KindTV); err != nil {
-		return gen.TVRequestTarget{}, app.recordRequestDenied(ctx, op, err)
+		return gen.TVRequestTarget{}, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
 	}
 	if err := httpapi.AuthorizeRequestHandoff(p, access.KindTV); err != nil {
-		return gen.TVRequestTarget{}, app.recordRequestDenied(ctx, op, err)
+		return gen.TVRequestTarget{}, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
 	}
 	id, err := strconv.ParseInt(tmdbID, 10, 64)
 	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != tmdbID {

@@ -88,7 +88,7 @@ func (app *Service) breachedOnline(ctx context.Context, password string) (bool, 
 		return false, err
 	}
 	defer client.CloseIdleConnections()
-	return breached.HIBP{Client: client, BaseURL: app.breachedOnlineURL()}.Breached(ctx, password)
+	return breached.HIBP{Client: client, BaseURL: app.breachedOnlineURL}.Breached(ctx, password)
 }
 
 func (app *Service) breachedOnlineEnabled(ctx context.Context) (bool, error) {
