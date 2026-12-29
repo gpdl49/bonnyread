@@ -40,6 +40,7 @@ spec:
       serviceAccountName: {{ include "bonnyread.serviceAccountName" . }}
       # No Kubernetes API access: leases and schedules live in the database (DEP-057).
       automountServiceAccountToken: false
+      enableServiceLinks: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
