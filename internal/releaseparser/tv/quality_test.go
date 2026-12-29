@@ -14,21 +14,21 @@ func TestParseAttributes(t *testing.T) {
 		version int
 		repack  bool
 	}{
-		{"Harbor.Signal.S02E05.1080p.WEB-DL.x264-QUAY", Quality{"webdl", 1080, "none"}, "QUAY", 1, false},
-		{"Harbor.Signal.S02E05.720p.HDTV.x264-QUAY", Quality{"hdtv", 720, "none"}, "QUAY", 1, false},
-		{"Harbor.Signal.S02E05.HDTV.XviD-QUAY", Quality{"hdtv", 480, "none"}, "QUAY", 1, false},
-		{"Harbor.Signal.S02E05.x264-QUAY", Quality{"hdtv", 480, "none"}, "QUAY", 1, false},
-		{"Harbor.Signal.S02E05.1080p.BluRay.REMUX.AVC-QUAY", Quality{"bluray", 1080, "remux"}, "QUAY", 1, false},
-		{"Harbor.Signal.S02E05.1080i.HDTV.MPEG2-QUAY", Quality{"hdtv", 1080, "rawhd"}, "QUAY", 1, false},
-		{"Harbor.Signal.S02E05.DVDRip.XviD-QUAY", Quality{"dvd", 480, "none"}, "QUAY", 1, false},
-		{"Harbor.Signal.S02.2160p.NF.WEB.DDP.5.1.h265-QUAY", Quality{"webdl", 2160, "none"}, "QUAY", 1, false},
-		{"Harbor.Signal.S02E05.PROPER.720p.WEBRip.x264-QUAY", Quality{"webrip", 720, "none"}, "QUAY", 2, false},
-		{"Harbor.Signal.S02E05.REPACK.720p.HDTV.x264-QUAY", Quality{"hdtv", 720, "none"}, "QUAY", 2, true},
-		{"[Tidepool] Kite Runners - 07 [540p].mkv", Quality{"hdtv", 480, "none"}, "Tidepool", 1, false},
-		{"[Tidepool] Kite Runners - 07 [BD 1080p].mkv", Quality{"bluray", 1080, "none"}, "Tidepool", 1, false},
-		{"Harbor.Signal.S02E05.mkv", Quality{"hdtv", 720, "none"}, "", 1, false},
+		{"Harbor.Signal.S02E05.1080p.WEB-DL.x264-QUAY", Quality{Source: "webdl", Resolution: 1080, Modifier: "none"}, "QUAY", 1, false},
+		{"Harbor.Signal.S02E05.720p.HDTV.x264-QUAY", Quality{Source: "hdtv", Resolution: 720, Modifier: "none"}, "QUAY", 1, false},
+		{"Harbor.Signal.S02E05.HDTV.XviD-QUAY", Quality{Source: "hdtv", Resolution: 480, Modifier: "none"}, "QUAY", 1, false},
+		{"Harbor.Signal.S02E05.x264-QUAY", Quality{Source: "hdtv", Resolution: 480, Modifier: "none"}, "QUAY", 1, false},
+		{"Harbor.Signal.S02E05.1080p.BluRay.REMUX.AVC-QUAY", Quality{Source: "bluray", Resolution: 1080, Modifier: "remux"}, "QUAY", 1, false},
+		{"Harbor.Signal.S02E05.1080i.HDTV.MPEG2-QUAY", Quality{Source: "hdtv", Resolution: 1080, Modifier: "rawhd"}, "QUAY", 1, false},
+		{"Harbor.Signal.S02E05.DVDRip.XviD-QUAY", Quality{Source: "dvd", Resolution: 480, Modifier: "none"}, "QUAY", 1, false},
+		{"Harbor.Signal.S02.2160p.NF.WEB.DDP.5.1.h265-QUAY", Quality{Source: "webdl", Resolution: 2160, Modifier: "none"}, "QUAY", 1, false},
+		{"Harbor.Signal.S02E05.PROPER.720p.WEBRip.x264-QUAY", Quality{Source: "webrip", Resolution: 720, Modifier: "none"}, "QUAY", 2, false},
+		{"Harbor.Signal.S02E05.REPACK.720p.HDTV.x264-QUAY", Quality{Source: "hdtv", Resolution: 720, Modifier: "none"}, "QUAY", 2, true},
+		{"[Tidepool] Kite Runners - 07 [540p].mkv", Quality{Source: "hdtv", Resolution: 480, Modifier: "none"}, "Tidepool", 1, false},
+		{"[Tidepool] Kite Runners - 07 [BD 1080p].mkv", Quality{Source: "bluray", Resolution: 1080, Modifier: "none"}, "Tidepool", 1, false},
+		{"Harbor.Signal.S02E05.mkv", Quality{Source: "hdtv", Resolution: 720, Modifier: "none"}, "", 1, false},
 		{"Harbor Signal S02E05", Quality{}, "", 1, false},
-		{"Harbor.Signal.S02E05.720p.WEB-DL.x264-QUAY-xpost", Quality{"webdl", 720, "none"}, "QUAY", 1, false},
+		{"Harbor.Signal.S02E05.720p.WEB-DL.x264-QUAY-xpost", Quality{Source: "webdl", Resolution: 720, Modifier: "none"}, "QUAY", 1, false},
 	} {
 		got, err := ParseAttributes(test.release)
 		if err != nil {
