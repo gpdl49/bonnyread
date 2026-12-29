@@ -1,6 +1,6 @@
 # Design: Download lifecycle
 
-D21 and [the downloads specification](../spec/05-downloads.md) define the supported adapters. NZBFast is the only Usenet client. The SABnzbd, NZBGet and Usenet blackhole discussions below document the earlier design and reference behavior. [NZBFast audit](../audit/findings.md)
+D21 and [the downloads specification](../spec/05-downloads.md) define the supported adapters. NZBFast is the only Usenet client. The SABnzbd, NZBGet and Usenet blackhole discussions below document the earlier design and reference behavior. [NZBFast audit](../audit/findings.md) Later decisions also supersede parts of this text: D20 (one Download can fill several slots; schedule rows replace leader singletons), D29 (native Deluge and rTorrent transports) and D30 (season packs are Downloads).
 
 
 Scope: everything from a **grab decision** to **handing files to import**, then what happens to the client payload afterwards (seeding, removal, housekeeping), plus the "when to search" side of backlog and upgrade scheduling. Replaces the download handling in the PVRs (Sonarr, Radarr, Lidarr, Bookshelf, Whisparr v2/v3), all of Cleanuparr and Unpackerr, Kapowarr's download queue, and the "when to search" parts of Cleanuparr's Seeker and Profilarr's upgrades.

@@ -103,7 +103,8 @@ cargo build --manifest-path desktop/app/src-tauri/Cargo.toml
 
 Linux needs the WebKitGTK 4.1 development packages. The app looks for the
 core binary beside its own executable (`bonnyread` or `bonnyread.exe`).
-Installers ship both together (API-085). Without a core binary the app
+Desktop installers must ship both together (API-085); none is built yet. The
+headless packages contain only the core. Without a core binary the app
 manages remote profiles only.
 
 ## E1.8 in CI
@@ -143,8 +144,10 @@ not driven in CI.
 ## Not done yet
 
 - Code signing and notarisation (Windows Authenticode, Apple Developer ID)
-  need developer accounts. Bundling is off (`bundle.active: false`). This is
-  blocked.
+  are deferred to the first public release (D32) and need developer accounts.
+  Bundling is off (`bundle.active: false`), so there are no desktop installers.
+- D31 has the desktop installers bundle `ffprobe`. Until then the core needs one
+  on its `PATH`, and imports wait without it.
 - Enrolling TOTP needs a web session (`x-session-only`), so an Owner who
   uses only the desktop app enrols in a browser at the loopback URL before
   turning on LAN access; confirming TOTP ends the Owner's device

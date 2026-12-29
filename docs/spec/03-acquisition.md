@@ -166,6 +166,8 @@ _Status (2026-12-27):_ implemented in `internal/acquisition/rssfeed` and wired a
 
 **ACQ-037** (SHOULD) A scheduled CI job **SHOULD** run the same suite against the head of each feed's followed ref and report newly failing definitions, so engine gaps are found before users receive a new set. _Source: design/acquisition.md §3.12 (derived)._
 
+_Status (2026-12-27):_ ACQ-035 is partly met and ACQ-036 is met. The `cardigann-golden` CI job runs `scripts/check-cardigann-golden`, which fetches the pinned Prowlarr commit at test time, renders every template with synthetic input, and compares the failures with the committed `internal/acquisition/cardigann/testdata/prowlarr/expected-failures.json`. Recorded response fixtures cover four definitions only: `internetarchive`, `linuxtracker` and `thepiratebay` assert extracted releases, and `nyaasi` asserts an empty results page. No scheduled job runs the suite against the head of a followed ref (ACQ-037).
+
 ---
 
 ## 4. Definition lifecycle
@@ -210,6 +212,8 @@ _Source: D5b; B12; D20._
 
 **ACQ-044** (MUST) Each feed **MUST** have a schedule row (`12-platform.md`) that enqueues a `definitions.update:<feed>` job daily (dedupe `WhilePendingOrRunning`), plus an on-demand "check now" action. The job **MAY** run on any node. _Source: design/acquisition.md §3.12; A1._
 
+_Status (2026-12-27):_ one hourly system schedule (`system:definitions_follow`) queues the feeds not checked for a day, instead of one schedule row per feed. It selects Cardigann feeds only (`internal/app/definition_feeds.go`), and the `autobrr` feed is created without `follow` and without the `deprecated/` path (ACQ-042). IRC definitions therefore stay at the embedded baseline or the reviewed pin until an administrator refreshes or re-pins the feed.
+
 **ACQ-045** (MUST) The update job **MUST**:
 1. resolve the feed's ref to a commit, and stop if the commit equals the active set's;
 2. download the tarball for **that exact commit** and extract only the feed path;
@@ -247,6 +251,8 @@ _Source: design/acquisition.md §3.12; O25, O30, O32._
 **ACQ-054** (MUST) Definition resolution for an id **MUST** follow: custom definition > native driver `Supersedes` > primary feed > secondary feed. _Source: design/acquisition.md §3.12; O30._
 
 **ACQ-055** (MUST) Users **MUST** be able to author custom definitions (Cardigann, IRC, DDL YAML) in a UI editor with a test runner. Custom definitions **MUST** pass the same validation, are stored in `CustomDefinition`, and take highest precedence. _Source: design/acquisition.md §3.12; O30._
+
+_Status (2026-12-27):_ custom definitions are not implemented: there is no `CustomDefinition` table, editor or test runner. The last 3 sets are retained and re-pinning to a retained commit re-activates it without a download, but there is no "revert to previous set" action (ACQ-052).
 
 **ACQ-056** (MUST) Activation **MUST** emit `acquisition.definitions_updated{feed, commit, added, changed, removed}` and update `bonnyread_acquisition_definition_set_info{feed,commit}`. _Source: design/acquisition.md §3.17._
 
@@ -381,6 +387,8 @@ The caller builds criteria, including scene/XEM numbering and alternate titles; 
 
 **ACQ-078** (MUST) An indexer **MUST** be selected only if the facet is enabled for the purpose, a kind scope with categories exists for the criteria's kind, the facet is not in backoff or a terminal state, and caps support at least one usable mode. An unselected indexer **MUST** be skipped, not errored, with a reason in the report. _Source: O10; design/acquisition.md §3.6._
 
+_Status (2026-12-27):_ movie searches use the `automatic` and `backlog` classes and the `auto_search` flag. Every TV search, including one the backlog scheduler dispatches, uses the `interactive` class and the `interactive_search` flag (`searchKind` in `internal/app/backlog_scheduler.go`, `searchTVIndexer` in `internal/app/tv_search.go`), so automatic TV searches can spend the reserved interactive lane (ACQ-066) and ignore `auto_search` (ACQ-003). Indexers have no per-kind scope (ACQ-073): movies use the `movie_categories` list and TV always uses category 5000.
+
 **ACQ-079** (MUST) TV planning **MUST** produce: tier 1 an id search in the order tvdbid → imdbid → tvmazeid → tmdbid, as far as caps allow; tier 2 a title search over the `titles[]` variants. Daily series **MUST** use `q="<title> yyyy.MM.dd"`. Anime **MUST** search absolute numbers with anime categories, and **MUST** add S/E queries when `anime_standard_format_search` is set. Specials **MUST** be a title search on special titles. _Source: O7, O8; design/acquisition.md §3.6._
 
 **ACQ-080** (MUST) A `TvSeason` criteria **MUST** be split into episode queries when any episode aired more recently than the indexer's `season_search_max_single_episode_age`; otherwise it **MUST** be a season query. _Source: O8._
@@ -442,6 +450,8 @@ The caller builds criteria, including scene/XEM numbering and alternate titles; 
 **ACQ-101** (MUST NOT) The RSS job **MUST NOT** re-evaluate delayed or pending releases; delay is evaluation's persisted timer. _Source: design/acquisition.md §2.2._
 
 **ACQ-102** (MUST) For each new release a durable `ReleaseDiscovered` record **MUST** be written for audit and the UI, with a retention of 14 days. _Source: design/acquisition.md §3.8._
+
+_Status (2026-12-27):_ one table, `IndexerDiscoveredRelease`, serves as both `RssSeen` and `ReleaseDiscovered`; its rows are kept for 14 days. RSS covers movies only: the poll asks for the indexer's movie categories, not the union of all kinds (ACQ-096), an indexer without movie categories is not polled, and new releases are evaluated against monitored movies only (`internal/app/indexer_jobs.go`). TV episodes are found by search only.
 
 ---
 
@@ -558,6 +568,8 @@ _Source: design/acquisition.md §3.11._
 
 **ACQ-134** (MUST) A fetched payload **MUST** be kept in a payload cache for 5 minutes keyed by `(indexer, release key)`, so that an enrichment fetch followed by a grab, or a grab retried on another node, downloads it once. The cache **MUST** be stored in the database so every node can read it. [OPN-104] _Source: design/acquisition.md §3.8; evaluation.md §4.3._
 
+_Status (2026-12-27):_ the payload cache is not implemented.
+
 **ACQ-135** (MUST) A login requiring a captcha during Fetch **MUST** return `ErrNeedsUser`; the download lifecycle keeps the grab pending and retries after the user answers. _Source: design/acquisition.md §4.4._
 
 ---
@@ -588,6 +600,8 @@ _Source: design/acquisition.md §3.11._
 
 **ACQ-145** (MUST) `POST /api/v1/indexers/{id}/announce` **MUST** inject raw announce lines through the same path, for definition debugging and tests (`11-api-and-clients.md`). _Source: design/acquisition.md §3.8._
 
+_Status (2026-12-27):_ an announce is not evaluated in process. `storeAnnounce` (`internal/app/irc.go`) writes the seen row and queues a priority-1 `indexerEvaluate` job in one transaction fenced by the network lease; any node runs that job, and its grab commit does not check the lease (ACQ-140, ACQ-142, ACQ-143). Announces are evaluated against monitored movies only, not TV.
+
 ### 14.3 Enrichment contract with evaluation
 
 **ACQ-146** (MUST) Acquisition **MUST** implement `Enrich(ctx, *Release, FieldSet) → error` for evaluation. `FieldSet` **MUST** support at least `size`, `files`, `uploader`, `record_label`, `log_score`, `cue`, `tags`, `freeleech`. Enrich **MUST** fill only requested, currently unknown fields, and **MUST** mark each requested field `known` or `unavailable`. [OPN-018] _Source: O6; evaluation.md §3.8, §6 Q6; open-issues C (evaluation)._
@@ -597,6 +611,8 @@ _Source: design/acquisition.md §3.11._
 **ACQ-148** (MUST) Enrich **MUST** honour the caller's deadline; evaluation's per-release deadline (A20) applies to the evaluation stages, and enrichment latency is reported separately. On timeout the fields remain unknown. [OPN-018] _Source: A20; evaluation.md §3.19._
 
 **ACQ-149** (MUST) Acquisition **MUST NOT** call Enrich on its own initiative; only evaluation requests it, and only when an unknown fact could change the outcome. _Source: O6; evaluation.md §3.8._
+
+_Status (2026-12-27):_ `Enrich` is not implemented in acquisition (ACQ-146–148). Evaluation has the calling side (`EvaluateLazily` in `internal/evaluation/customformat`), but nothing calls it, so facts an indexer does not send stay unknown.
 
 ---
 

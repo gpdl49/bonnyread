@@ -2,6 +2,18 @@
 
 This file specifies the runtime kernel under `internal/platform/`: the database layer, configuration, process lifecycle, the durable job queue, the scheduler, leases and row claims, the event bus and change log, notifications, webhooks, custom scripts and alert sinks, health checks, metrics, logging and tracing, housekeeping, backup and restore, the outbound HTTP client with proxies and challenge solvers, the shared rate limiter, the regex wrapper, and the WASM plug-in host. Domain areas plug into these through `registry.Module` (`01-architecture.md` §4) and choose their own job kinds, keys, events and settings; this file defines only the mechanisms and their guarantees. Applies from P1, except the plug-in host, which is required no later than P2 (its first consumer is subtitles).
 
+**Status (2026-12-27).** The kernel packages sit directly under `internal/` (`01-architecture.md` §4), and the ent schema is in `internal/store/ent/schema`. These P1 requirements are missing or differ:
+
+- PLT-005: SQLite uses one connection for reads and writes, with `synchronous=FULL` (`internal/storage/sqlite.go`).
+- PLT-008: `internal/app/metadata_writers.go` also takes a transaction advisory lock, for sidecar rows.
+- PLT-009, PLT-010: no `schema_meta` or `min_binary_version`. An older build starts on a newer schema only when every unknown migration carries the expand-only marker (`internal/store/migrations.go`).
+- PLT-014 to PLT-016, PLT-021: bootstrap keys come only from environment variables: no `config.toml`, flags or `BONNYREAD_SET__` pinning, and `_FILE` for a few keys only. `13-deployment.md` DEP-061 lists the differences.
+- PLT-018 to PLT-020, PLT-023: no Registrar and no typed settings namespaces. Each area stores its own settings.
+- PLT-026: no `POST /system/shutdown`. On shutdown, running jobs are cancelled at once and River runs them again later.
+- PLT-032: pools are fixed at one worker per queue and two for `io` (`internal/store/store.go`).
+- PLT-100 to PLT-102: logs use Go's default `slog` text output. There is no JSON format, `LOG_FILE`, redacting handler or log viewer.
+- PLT-117: NZBFast, OIDC, media-server sign-in and the settings preview build their own `http.Client`.
+
 ## Concepts
 
 | Term | Definition |

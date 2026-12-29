@@ -38,6 +38,8 @@ Phases: **P2**. The groundwork in **P1** (sidecar indexing, subtitle stream disp
 
 **SUB-003** (MUST) Phase 1 import **MUST** already index sidecar subtitles (language, HI, forced from the filename) and record embedded subtitle streams with their `forced` and `hearing_impaired` dispositions in the shared probe. This subsystem consumes those records and **MUST NOT** probe a file itself. _Source: A17; design/import.md §3.2, §3.6._
 
+_Status (2026-12-27):_ only this P1 groundwork exists: the shared `Subtitle` table, filled from sidecars and embedded streams by imports and library scans (`internal/app/catalog_subtitles.go`). The rest of this file is P2 and not started.
+
 **SUB-004** (MUST) Embedded tracks **MUST** count as present subtitles. Title heuristics ("SDH", "CC", "Forced", "Signs") **MUST** fill missing dispositions. Settings **MUST** allow ignoring PGS, VobSub and ASS embedded tracks, and set a default language for `und` tracks. _Source: design/metadata-and-subtitles.md S10, §B4._
 
 **SUB-005** (SHOULD) When a sidecar's filename has no language, content-based language detection **SHOULD** be used. _Source: design/metadata-and-subtitles.md §B4._

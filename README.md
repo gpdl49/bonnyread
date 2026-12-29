@@ -1,8 +1,18 @@
 # bonnyread
 
-bonnyread is a planned single application that replaces the most-used *arr apps with one Go server and one set of clients.
+bonnyread is a single application, in development, that replaces the most-used *arr apps with one Go server and one set of clients.
 
-**Status:** Phase 1 implementation. The Go server and browser client support the movie workflow, existing-library adoption, and Radarr/Sonarr settings previews. See the [roadmap](docs/spec/14-roadmap.md) for the remaining Phase 1 requirements.
+**Status (2026-12-27):** Phase 1 implementation, before the first release. The server and browser client cover TV and movies:
+
+- catalog, monitoring, wanted lists, backlog search, library scan and adoption;
+- Newznab, Cardigann, native, RSS and IRC indexers, with automatic and interactive grabs, including TV season packs over Usenet;
+- NZBFast, qBittorrent, Transmission, Deluge, rTorrent and a torrent blackhole;
+- import, renaming, and PCD profile databases (Dictionarry by default); TV files are not upgraded yet (OPN-217);
+- requests, issues, import lists, notifications, and OIDC, media-server and forward-auth sign-in.
+
+There is also a Tauri desktop app, a Helm chart, a container image and headless packages. No release has been published (development images are built from `main`), and the desktop app and packages are unsigned. Music, books, adult content, comics and subtitle search are later phases. The [roadmap](docs/spec/14-roadmap.md) and [open items](docs/spec/15-open-items.md) list what Phase 1 still needs.
+
+[Run it locally](#run-it-locally) describes a source build. [Packages](docs/packaging.md), the [Helm chart](charts/bonnyread/README.md) and the [desktop app](desktop/app/README.md) have their own pages.
 
 ## What it replaces
 
@@ -26,7 +36,7 @@ Bonnyread drives external download clients. [D21](docs/decisions.md#d21-usenet-d
 ## Shape
 
 - A headless **Go core server** holds all business logic and exposes a REST API (`/api/v1`, OpenAPI), live events (SSE) and Prometheus metrics.
-- **Clients** share a static SvelteKit UI built with Vite 8 and Rolldown. The core serves the web UI. Desktop and mobile packaging follow the web milestone.
+- **Clients** share a static SvelteKit UI built with Vite 8 and Rolldown. The core serves the web UI. The [desktop app](desktop/app/README.md) (Tauri) bundles the same UI. Mobile apps come later.
 - **Deployments** range from a single-user desktop install (the core runs as an OS service with SQLite) to a Kubernetes HA cluster (several replicas on PostgreSQL).
 - Bonnyread-owned data uses **ent** with Atlas migrations. **River** owns the durable job queue and its migrations. Profiles use the Profilarr/Dictionarry PCD format. Plug-ins are WebAssembly.
 
@@ -35,10 +45,17 @@ Bonnyread drives external download clients. [D21](docs/decisions.md#d21-usenet-d
 | Path | Contents |
 |---|---|
 | [`docs/spec/`](docs/spec/) | **The specification.** Start at [`00-overview.md`](docs/spec/00-overview.md). |
-| [`docs/decisions.md`](docs/decisions.md) | Architecture decisions D1–D20 and the reasoning behind each. |
+| [`docs/decisions.md`](docs/decisions.md) | Architecture decisions D1–D33 and the reasoning behind each. |
 | [`docs/design/`](docs/design/) | Design rationale per area, plus the consolidated design review ([`open-issues.md`](docs/design/open-issues.md)). |
 | [`docs/analysis/`](docs/analysis/) | Analysis of each reference app, and the cross-app [comparison](docs/analysis/comparison.md). |
 | [`docs/verification/`](docs/verification/) | Independent verification of the analysis claims. |
+| `cmd/`, `internal/` | The Go server and CLI (`cmd/bonnyread`), the test fixture provider (`cmd/fixture`) and their packages. |
+| `api/` | The OpenAPI contract: source in `api/openapi/`, published bundle in `api/openapi.yaml`. |
+| [`web/`](web/README.md) | The SvelteKit client. |
+| `desktop/` | The [desktop app](desktop/app/README.md) and the [local pairing client](desktop/local-pairing/README.md). |
+| [`charts/bonnyread/`](charts/bonnyread/README.md) | The Helm chart. |
+| `build/`, `scripts/` | Packaging, and the check and maintenance scripts. |
+| `sdk/`, `plugins/` | The plug-in SDK and an example plug-in. |
 | `submodules/` | The reference apps' source code, as git submodules, used for analysis only. |
 
 To fetch the reference sources:
@@ -57,14 +74,7 @@ git submodule update --init --depth 1
 
 [AGPL-3.0](LICENSE). The reference apps keep their own licenses; see [`docs/analysis/comparison.md`](docs/analysis/comparison.md) §5.4 and [D5](docs/decisions.md).
 
-## First-live movie workflow
-
-The first-live slice uses one SQLite-backed Bonnyread process, one isolated
-NZBFast v1.11.0 instance, and controlled movie metadata, Newznab and NNTP
-fixtures. See the [first-live contract](docs/design/first-live.md) and the
-[handoff](docs/implementation-handoff.md) for scope and acceptance checks.
-The [Kubernetes rehearsal](docs/kubernetes-rehearsal.md) covers offline manifest
-preflight and an isolated UI and SQLite smoke test.
+## Run it locally
 
 Build the browser client with Node 24 LTS and the service with Go 1.27.
 
@@ -75,24 +85,40 @@ go build -tags webui -o /tmp/bonnyread ./cmd/bonnyread
 go build -o /tmp/bonnyread-fixture ./cmd/fixture
 ```
 
+Imports need `ffprobe` on the `PATH`. Without it they wait, and health reports
+the missing tool (D31). The container image includes it.
+
+### NZBFast qualification
+
+The original movie workflow, called "first-live" in the code and older
+documents, is still the end-to-end check against a real NZBFast. It uses one
+SQLite-backed Bonnyread process, one isolated NZBFast v1.11.0 instance, and
+fixture metadata, Newznab and NNTP. The [first-live contract](docs/design/first-live.md)
+and [handoff](docs/implementation-handoff.md) record its original scope. The
+[Kubernetes rehearsal](docs/kubernetes-rehearsal.md) covers an offline manifest
+preflight and an isolated smoke test.
+
 Use a checksum-verified [NZBFast v1.11.0 release](https://github.com/nzbfast/nzbfast/releases/tag/v1.11.0)
-to run the isolated workflow locally. The harness creates its own loopback
+to run it. The harness creates its own loopback
 listeners, credentials, SQLite file, downloader state and media directories.
 
 ```fish
 ./scripts/qualify-nzbfast.py --nzbfast /absolute/path/to/nzbfast --bonnyread /tmp/bonnyread --fixture /tmp/bonnyread-fixture
 ```
 
-For a manually provisioned test instance, set the following configuration. Only the state directory is needed to start: a fresh install without an indexer, download client or library still serves setup and first run, and health reports `indexer_not_configured`, `download_client_not_configured` and `library_not_configured` until they are added.
+### Configuration
+
+Set the following environment variables. Only the state directory is needed to start: a fresh install without an indexer, download client or library still serves setup and first run, and health reports `indexer_not_configured`, `download_client_not_configured` and `library_not_configured` until they are added.
 
 | Variable | Role |
 | --- | --- |
-| `BONNYREAD_STATE_DIR` | Local state directory, default `./state` |
+| `BONNYREAD_DATA_DIR` | Optional data directory; the installed service sets it |
+| `BONNYREAD_STATE_DIR` | Local state directory, default `<data>/state`, or `./state` without a data directory |
 | `BONNYREAD_DOWNLOAD_DIR` | Dedicated NZBFast output root, mounted at the same absolute path in both processes. Default `<state>/downloads` |
 | `BONNYREAD_LIBRARY_DIR` | Optional. Dedicated movie library root, separate from the download root; without it, add the library in first run |
 | `BONNYREAD_BLACKHOLE_NODE_ID`, `BONNYREAD_BLACKHOLE_NAMESPACE_ID` | Optional overrides. Two different UUIDs that identify this node and its local filesystem for the torrent blackhole. By default the node UUID derives from the node ID and the namespace UUID is kept in `STATE_DIR/blackhole-namespace`. Never copy either to another node or a cloned volume. |
-| `BONNYREAD_INDEXER_URL` | Optional. Fixture HTTP origin; set it together with the key file |
-| `BONNYREAD_INDEXER_KEY_FILE` | Optional. File containing the fixture Newznab credential |
+| `BONNYREAD_INDEXER_URL` | Optional. Origin of the bootstrap Newznab indexer, such as the fixture; set it together with the key file. Add other indexers in the UI |
+| `BONNYREAD_INDEXER_KEY_FILE` | Optional. File containing that indexer's API key |
 | `BONNYREAD_NZBFAST_URL` | Optional. Dedicated NZBFast HTTP origin; set it together with the key file |
 | `BONNYREAD_NZBFAST_KEY_FILE` | Optional. File containing the dedicated downloader API key |
 | `BONNYREAD_NZBFAST_REMOVE_COMPLETED` | Optional, default `true`. Remove the NZBFast history item and its downloaded data after the import |
@@ -102,9 +128,21 @@ For a manually provisioned test instance, set the following configuration. Only 
 | `BONNYREAD_LISTEN` | Listen address, default `127.0.0.1:7979` |
 | `BONNYREAD_PUBLIC_ORIGIN` | Browser origin used for cookie and same-origin checks, default `http://127.0.0.1:7979` |
 | `BASE_URL` | Optional mount path under the browser origin |
+| `TRUSTED_PROXIES` | CIDRs allowed to set forwarding and forward-auth headers, default none |
+| `TLS_MODE`, `TLS_CERT_FILE`, `TLS_KEY_FILE` | TLS on the main listener, default off (DEP-061) |
+| `LOCAL_ENDPOINT`, `LOCAL_PAIRING_PRINCIPALS` | Local endpoint for desktop pairing: `default` or a path, and the OS accounts that may pair. See the [HTTP API notes](internal/httpapi/README.md#local-first-owner-pairing) |
+| `SETUP_URL_LOG` | `true` logs the one-time setup URL while no Owner exists, default `false` |
+| `BOOTSTRAP_OWNER_OIDC_GROUP`, `OIDC_SEED` | Unattended first Owner by OIDC group, and providers seeded at first start (DEP-061) |
+| `BONNYREAD_ROLES` | Node roles, default `api,worker` |
+| `BONNYREAD_PROFILE_DEFAULTS` | `false` skips linking the default profile database, default `true` |
+| `BONNYREAD_AUDIT_RETENTION_DAYS` | Whole days that audit events are kept |
+| `ALLOW_SCRIPTS`, `PLUGINS_ALLOW`, `PLUGINS_MAX_MEMORY_MIB` | Custom-script and plug-in limits (`docs/spec/12-platform.md`) |
 | `BONNYREAD_NODE_ID` | Node name on node-scoped health issues, default the host name |
 | `BONNYREAD_BACKUP_MAX_AGE` | Optional Go duration such as `192h`; enables a health warning when the newest `bonnyread-*.tar.zst` archive is older |
-| `BONNYREAD_BACKUP_DIR` | Directory the backup-age check reads, default `<state>/backups` |
+| `BONNYREAD_BACKUP_DIR` | Backup directory, default `<state>/backups` |
+| `BONNYREAD_BACKUP_INTERVAL` | Interval between scheduled SQLite backups |
+| `BONNYREAD_BACKUP_PASSPHRASE_FILE` | File with the passphrase that encrypts and opens `.tar.zst.age` archives |
+| `BONNYREAD_BACKUP_IMPORT_MAX_BYTES` | Size limit for an uploaded backup archive |
 | `BONNYREAD_ADMIN_ADDR` | Optional admin listener (DEP-011), for example `:9979`: `/metrics`, `/metrics/cluster` (both need `metrics:read`), `/livez`, `/readyz` |
 | `BONNYREAD_PPROF` | `true` adds `/debug/pprof` to the admin listener; it requires a `system:manage` credential |
 | `BONNYREAD_MIGRATE` | `auto` (default) migrates at startup; `off` never migrates and keeps the node live but not ready while migrations it needs are pending (DEP-092) |
@@ -127,7 +165,7 @@ same state directory configured. Manual backups use the physical archive format
 catalog stays `bonnyread.sqlite3` under the state directory; the archive member
 name is intentionally decoupled for platform restore.
 
-For first-live raw single-file snapshots (VACUUM INTO to a `.sqlite3` or
+For raw single-file snapshots (VACUUM INTO to a `.sqlite3` or
 `.db` path), pass that extension explicitly; use the extracted `bonnyread.db`
 from an archive for platform-shaped restores, or stage the archive with the restore command described under "Restore".
 
@@ -139,7 +177,7 @@ did not complete, shown by `.unclean-shutdown` in the state directory, startup
 runs `PRAGMA quick_check` and reports a failure as a health error. The file then
 stays until a later start passes the check.
 
-Run `./scripts/check` for Go vet, race tests and compilation, and
+Run `./scripts/check` for gofmt, Go vet, race tests and compilation, and
 `./scripts/check-api` for OpenAPI lint and bundle verification.
 
 Check API compatibility and new catalog migrations locally with mise and Go.
@@ -200,23 +238,26 @@ docker buildx build \
 
 Both secrets are optional. The project’s TVDB and TMDb keys are stored in
 GitHub Actions secrets. The image workflow in `.github/workflows/image.yaml`
-currently builds without project keys.
+currently builds without project keys. D32 requires official builds to
+include them, so that workflow still has to change before the first release.
 
 With a working TMDb credential, search for a movie by title on the dashboard
-and choose **Monitor**. This uses the existing single monitored-movie
-slot. The fixture movie can also fill that slot during local qualification.
+and choose **Monitor**. Any number of movies can be monitored.
 
 Open **TV** on the dashboard to add a series to the catalog. Search by title
 with a TMDb credential, or enter a TVDB series ID directly. A TVDB credential
 is required to load the seasons and episodes. When a TMDb result has multiple
 TVDB matches, select the correct series before adding it. Adding a series
-catalogs its episodes without scheduling downloads.
+catalogs its episodes without monitoring them or scheduling downloads.
 
 Open a catalogued series to view seasons and episodes or refresh its TVDB
 metadata. Refresh matches episodes by TVDB ID, so renumbering preserves
 monitoring. The **Wanted episodes** list shows monitored episodes that have
-finished airing and still need a file. Episode monitoring uses one HD slot
-and a dedicated writable TV library directory.
+finished airing and still need a file. Backlog searches grab them automatically,
+from Newznab indexers and for standard series only; RSS and IRC cover movies
+only (OPN-216). A search you start yourself leaves the choice to
+you. The series page monitors the built-in HD slot (`tv-hd`), in the TV library
+directory. Requests can use other TV slots.
 
 Admins can test the key in use with the **Test** button under **Metadata
 sources** (`POST /api/v1/metadata/credentials/{source}/test`). TheTVDB gets
@@ -386,8 +427,10 @@ configured:
    including the pre-migration snapshot when the restored schema is older.
 
 An interrupted swap resumes on the next start. To cancel a staged restore
-before starting, remove `state/restore-pending/`. Encrypted (age) archives are
-not supported yet.
+before starting, remove `state/restore-pending/`.
+
+To restore an encrypted `.tar.zst.age` archive, set
+`BONNYREAD_BACKUP_PASSPHRASE_FILE` for the restore command.
 
 ## Existing libraries and settings previews
 

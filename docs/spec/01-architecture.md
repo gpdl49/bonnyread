@@ -125,6 +125,14 @@ C. Kubernetes HA
 
 ### 4. Code organisation
 
+_Status (2026-12-27), ARC-021, ARC-022, ARC-024 to ARC-026, ARC-028:_ not implemented as specified. The tree below is the target. The code has one level of packages under `internal/`, without `platform/`, `domain/` or `kinds/`:
+
+- runtime: `store`, `storage`, `schedule`, `lease`, `claim`, `jobkey`, `node`, `notify`, `health`, `housekeeping`, `backup`, `httpx`, `ratelimit`, `dotnetregex`, `plugins`, `metrics`, `telemetry`, `credentials`, `projectkeys`, `localpeer`, `lan`, `service`;
+- domain: `acquisition`, `backlog`, `downloads`, `evaluation`, `fileclass`, `identity`, `importpipeline`, `library`, `libraryadoption`, `libraryscan`, `metadata`, `metadatawriter`, `naming`, `nzbfast`, `pcd`, `placement`, `profiles`, `recycle`, `releaseparser`, `request`, `settingspreview`, `tvimportplan`, `wanted`;
+- API: `httpapi` and `requestapi`. `app` is the composition root (ARC-020) and also holds the job workers and most TV and movie workflow code.
+
+There is no `registry.Module` or Registrar, no kind module or build tag for phase-3 kinds, and no `go list -deps` test. The ent schema is in `internal/store/ent/schema`.
+
 ```
 cmd/bonnyread/            main: flags → config → app.Run; subcommands
 internal/

@@ -79,6 +79,8 @@ A manual "pin to commit X" **MUST** be accepted under every policy. _Source: des
 
 **PRF-015** (SHOULD) The binary **SHOULD** embed a bundled snapshot of a pinned Dictionarry commit, with its MIT licence notice, used as a `kind = bundled` database when the first-boot link fails or the node is offline. On the first successful fetch the bundled database **MUST** convert in place to `kind = git`, keeping entity ids (the diff is keyed by names). The snapshot **MUST** be refreshed each release. Until its licence is verified (RDM-020), releases ship no snapshot and first boot is network-only. [OPN-062] _Source: design/profiles.md §3.5.5, Q7; open-issues.md Group C._
 
+_Status (2026-12-27):_ no release ships a snapshot. `internal/pcd/bundled/snapshot` holds only a README, so first boot is network-only (OPN-062).
+
 **PRF-016** (MUST) The built-in **Local** database **MUST** always exist. It has an empty upstream; all its patches are in the `draft` layer. It **MUST** be publishable to an empty remote repository (PRF-063). _Source: design/profiles.md §3.5.3._
 
 **PRF-017** (MUST) Once the P2 or P3 media kinds are enabled, bonnyread **MUST** offer to link the project starter database for each enabled kind that no linked database covers (§3.12). _Source: D20; design/profiles.md §3.5.5._
@@ -225,6 +227,8 @@ _Source: design/profiles.md §3.4.2; D20._
 
 **PRF-064** (MUST) Pushing **MUST** work from the depth-1 state bonnyread keeps. A spike **MUST** confirm that go-git can push a commit whose parent is a shallow commit; if it cannot, publishing **MUST** fetch deeper for publish only. The git CLI **MUST NOT** become a runtime requirement. [OPN-058] _Source: design/profiles.md Q3; open-issues.md Group C._
 
+_Status (2026-12-26):_ the spike passed: go-git pushes from the depth-1 clone, so publishing does not fetch deeper (D28, OPN-058). Direct push is implemented (PRF-062, OPN-057); the pull-request flow is not.
+
 **PRF-065** (MUST) Concurrent draft edits on the same path by several users **MUST** be last-write-wins, with `author_id` and `updated_at` visible. Publishing **MUST** be serialised per database (§3.20). _Source: design/profiles.md §3.5.4._
 
 ### 3.11 Extension schema (D20)
@@ -262,7 +266,7 @@ Status of the announce-metadata condition types of PRF-069 and of PRF-070 (2026-
 
 **PRF-073** (MUST) Delay settings **MUST** attach to the quality profile (`QualityProfile.delay_profile`, a reference to a `DelayProfile` in the same database). A slot **MAY** override it: `SlotDefinition.delay_profile_override` and `TitleSlot.delay_profile_override` (edges owned by `02-domain-model.md`). The delay in effect for a slot is resolved in this order: TitleSlot override → SlotDefinition override → the highest-priority tag-scoped DelayProfile of the profile's database whose tags intersect the title's tags → the profile's `delay_profile` → no delay. Autograb rules carry their own delay reference. [OPN-113] _Source: D20; open-issues.md B3; design/evaluation.md §3.14, §6 I4._
 
-Status of PRF-073 (2026-12-26): partial. The extension schema's quality-profile delay reference, delay-profile tags, slots and delays in seconds are decoded, materialised and published. A movie slot resolves its SlotDefinition override, then the profile's `delay_profile` (skipped when the delay profile lists other slots), then no delay. TitleSlot overrides and tag-scoped resolution are not applied (titles have no tags yet; delay-profile tags are only stored), TV has no delay evaluation, and the DDL delay is stored but unused because there is no DDL protocol.
+Status of PRF-073 (2026-12-27): partial. The extension schema's quality-profile delay reference, delay-profile tags, slots and delays in seconds are decoded, materialised and published. A movie slot resolves its SlotDefinition override, then the profile's `delay_profile` (skipped when the delay profile lists other slots), then no delay. A TV slot resolves its TitleSlot override, then its SlotDefinition link, then no delay (`loadTVDelayPolicy`, `internal/app/media_settings.go`); it does not fall back to the profile's `delay_profile`. Movies have no TitleSlot override. Tag-scoped resolution is not applied for either kind (titles have no tags yet; delay-profile tags are only stored), and the DDL delay is stored but unused because there is no DDL protocol.
 
 ### 3.12 Starter databases
 

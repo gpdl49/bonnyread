@@ -2,6 +2,8 @@
 
 Status: **design proposal** (2026-09-28). Scope: how the Go core is structured and how it runs: module layout, process lifecycle, the durable job queue, leases, the scheduler, events and cross-node fan-out, notifications, webhooks, scripts and alerts, metrics, logging and tracing, health checks, housekeeping, backup and restore, configuration, shutdown and crash safety, storage, and the WASM plug-in host.
 
+> **Note (2026-12-27).** This is dated rationale. [`12-platform.md`](../spec/12-platform.md) and [`01-architecture.md`](../spec/01-architecture.md) are the current specifications. Later decisions win where they differ: D20 drops MySQL, D22 selects River, D26 selects Mustache notification templates and D27 fixes the plug-in ABI. The package layout in §3.1 was not built as drawn; see the status note in `01-architecture.md` §4.
+
 Domain behaviour (parsing, decisions, import, requests, subtitles), auth, the REST API, clients and deployment packaging belong to other design documents. This one only defines the hooks they plug into.
 
 Binding inputs: [decisions.md](../decisions.md), especially D7 (own webhook and script format, first-class metrics and alerts), D12 (headless core with REST, SSE and `/metrics`), D13 (ent with Atlas, on PostgreSQL and SQLite), D14 (active-active HA on Postgres, leases, SKIP LOCKED, LISTEN/NOTIFY), D15 (wazero plug-ins), D16 (secrets in the database), D18 (the range from Kubernetes HA to a desktop service) and D19 (redesign, don't replicate).

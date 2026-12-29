@@ -2,6 +2,8 @@
 
 Status: proposal, 2026-09-28. Scope: authentication and authorisation (D17), the public API and live events (D7, D12), clients and pairing (D6, D12, D18), and deployment from Kubernetes HA to a single desktop (D14, D16, D18). Domain models, the job queue, leader election and the event bus internals belong to other design documents; this one states what it needs from them.
 
+> **Note (2026-12-27).** This is dated rationale. The current specifications are [`10-identity-and-access.md`](../spec/10-identity-and-access.md), [`11-api-and-clients.md`](../spec/11-api-and-clients.md) and [`13-deployment.md`](../spec/13-deployment.md). Later decisions win where they differ: D20 replaces the pairing token file with OS peer credentials on a local socket or named pipe and rules out mobile push, D22 selects River for jobs, and D32 sets the P1 release and signing plan.
+
 Paths are relative to `submodules/` unless they start with `docs/`. Tool facts were checked on 2026-09-28 against current docs (Context7: oapi-codegen v2, ogen, Huma v2, Tauri 2 and plugins-workspace; web: kardianos/service, Tauri Stronghold status).
 
 ---

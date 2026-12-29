@@ -6,7 +6,7 @@ Every file in `docs/spec/` follows these rules.
 
 When sources conflict, this order applies (highest first):
 
-1. `docs/decisions.md`. Later decisions override earlier decisions and design docs where they differ. D21 decides the Usenet client scope. D22 decides the static build and durable queue implementation. D20 also establishes that: For example:
+1. `docs/decisions.md`. Later decisions override earlier decisions and design docs where they differ. D21 decides the Usenet client scope. D22 decides the static build and durable queue implementation. D23–D33 amend individual areas and name the requirements they change. D20 also establishes that: For example:
    - one download can feed several slots;
    - release selection is coverage-aware;
    - MySQL is dropped;

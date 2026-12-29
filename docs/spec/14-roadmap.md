@@ -30,23 +30,27 @@ The [project plan](../project-plan.md) and [implementation handoff](../implement
 
 ### 2. Phase 1: TV, movies, indexers, profiles, download handling, requests
 
+_Amended 2026-12-29 (D34–D42)._ The [delivery plan](../delivery-plan.md) splits the remaining work into tasks.
+
 **RDM-005** (MUST) P1 **MUST** deliver the following.
 
 | Area | Deliverable | Spec |
 |---|---|---|
-| Parser | Ported Sonarr and Radarr golden corpora (first task of P1, before parser implementation); the parser chosen by the D8 spike; regexp2 with timeouts and `\p{IsBlock}` normalisation; Lidarr, Bookshelf, Whisparr and Kapowarr fixtures ported as data (run in their phases) | 04 |
+| Parser | Ported Sonarr and Radarr golden corpora (first task of P1, before parser implementation); the parser chosen by the D8 spike; regexp2 with timeouts and `\p{IsBlock}` normalisation; Lidarr, Bookshelf and Kapowarr fixtures ported as data (run in their phases) | 04 |
 | Library | Catalog, Title/Item/Edition, SlotDefinition/TitleSlot/ItemSlot, Follow, Intent, Exclusion, MediaFile/FileLink with root-relative paths; TV and movie kinds; wanted and availability queries; import lists | 02 |
-| Metadata | TVDB v4 (project key, optional user PIN) as canonical TV source, or the TMDb TV fallback per RDM-027; TMDb for movies, images, ratings and cross-ids; TheXEM; runtime-fetched scene-mapping and anime-id datasets (never embedded, MET-028); TMDb 180-day rule enforcement; attribution | 08 |
-| Acquisition | One Indexer with facets; fresh Go Cardigann engine with a purpose-built template interpreter; Prowlarr v11 definitions fetched by commit and stored in the DB [OPN-001]; Newznab/Torznab/RSS; RSS loop; IRC ingest with an embedded autobrr baseline [OPN-002]; P1 native indexers (BTN, PTP, HDBits, BeyondHD, AnimeBytes, FileList, the Avistaz family, IPT/TorrentDay where YAML is inadequate); budgets and the DB-backed rate limiter; FlareSolverr-compatible solvers and proxies | 03 |
+| Metadata | TVDB v4 (project key, optional user PIN) as canonical TV source, or the TMDb TV fallback per RDM-027; TMDb for movies, images, ratings and cross-ids, with change-driven refresh and release dates for movies; runtime-fetched scene-mapping and anime-id datasets (never embedded, MET-028); TMDb 180-day rule enforcement; attribution | 08 |
+| Acquisition | One Indexer with facets; fresh Go Cardigann engine with a purpose-built template interpreter; Prowlarr v11 definitions fetched by commit and stored in the DB [OPN-001], with a searchable public tracker catalogue; Newznab/Torznab/RSS; RSS loop for movies and TV; IRC ingest with an embedded autobrr baseline [OPN-002]; P1 native indexers (BTN, PTP, HDBits, BeyondHD, AnimeBytes, FileList, the Avistaz family, IPT/TorrentDay where YAML is inadequate); budgets and the DB-backed rate limiter; FlareSolverr-compatible solvers and proxies | 03 |
 | Evaluation | Canonical quality model (per-kind axes); custom formats; per-slot profiles and scoring; upgrade, proper/repack and delay rules; coverage-aware selection; one download feeding several slots; explainable findings | 04 |
 | Downloads | qBittorrent, Transmission, Deluge, rTorrent, NZBFast and torrent blackhole adapters (aria2 and Flood after P1, DLD-028); phase/retention state machine; duration-based policies; extraction with staging root; seeding manager; blocklist; backlog scheduler; DDL-ready interfaces (link groups, resolve step) without DDL | 05 |
 | Import | Identification, decisions, transfer (rename, reflink, hardlink, copy), naming engine, extras, library scan and watch, external processing hold state, missing-file handling, TV and movie kinds | 06 |
 | Profiles | PCD engine: link, pull, pin, materialise, local/draft patches, override/align/ask conflicts (user value in effect under `ask`), authoring and direct-push publishing [OPN-057]; Dictionarry as default; bundled snapshot [OPN-062]; extension schema for announce conditions, autograb rules and slot/tag-scoped delay | 07 |
 | Requests | Request Intents with approval, per-slot requestability and auto-approval, quotas [OPN-021], issues, TMDb discovery with TMDb→TVDB resolution | 02, 08, 10 |
 | Identity | Built-in auth (argon2id, TOTP), OIDC, Plex/Jellyfin/Emby login, sessions, device credentials, API keys, RBAC default roles, scopes, audit log, forward-auth opt-in (off) | 10 |
-| API and clients | `/api/v1` OpenAPI (generator chosen by spike [OPN-027]), SSE with replay [OPN-026], static SvelteKit web UI built with Vite 8 and Rolldown, Tauri desktop app with local-socket pairing, generated TypeScript client | 11 |
+| API and clients | `/api/v1` OpenAPI (generator chosen by spike [OPN-027]), SSE with replay [OPN-026], static SvelteKit web UI built with Vite 8 and Rolldown, generated TypeScript client | 11 |
 | Platform | River durable job queue, Bonnyread schedules, leases for IRC and file watcher, events with outbox, notifications/webhooks/scripts/alert sinks, health checks (including filesystem co-location), `/metrics` and `/metrics/cluster`, WASM plug-in host [OPN-065], backup/restore with optional encryption and sanitised export, capability-routed jobs | 12 |
-| Deployment | Container image (`CGO_ENABLED=0`, pure-Go SQLite, bundled ffprobe and fpcalc), Helm chart for HA, OS service installers for Windows, macOS [OPN-023] and Linux, `db copy` SQLite→PostgreSQL [OPN-072] | 13 |
+| Deployment | Container image (`CGO_ENABLED=0`, bundled ffprobe and fpcalc), Helm chart with PostgreSQL and an optional bundled NZBFast (D35, D39) | 13 |
+
+_Status (2026-12-27):_ P1 deliverables known to be missing or partial include TV acquisition from RSS and from non-Newznab indexers, TV upgrades and season pack parity (D38), and movie metadata refresh (`08-metadata.md` MET-070 status). The status notes in each owning file have the detail.
 
 _Source: D2; D4; D20; design/acquisition.md §3.13; open-issues A1–A20._
 
@@ -65,19 +69,24 @@ _Source: open-issues A17; design/metadata-and-subtitles.md §6.1 item 7; D11; D1
 | # | Criterion |
 |---|---|
 | E1.1 | Every case of the ported Sonarr and Radarr parser corpora passes, or is listed as a reviewed exception with the upstream bug reference (D20 attribute authority) |
-| E1.2 | The Cardigann golden suite renders every template in every active v11 definition against recorded fixtures without error; failures are listed per definition (open-issues A19) |
+| E1.2 | The Cardigann golden suite renders every template in every active **public** v11 definition against recorded fixtures without error, or the catalogue shows the definition as unsupported (D38); failures are listed per definition (open-issues A19) |
 | E1.3 | Every Dictionarry custom-format pattern compiles after normalisation, and Dictionarry CF tests pass or are listed as reported upstream disagreements |
-| E1.4 | Platform conformance tests (job claim, dedupe, leases, schedules, rate limiter) pass on SQLite and on PostgreSQL 15 with at least two nodes |
-| E1.5 | A rolling upgrade across one schema migration runs with N-1 compatibility; oasdiff reports no breaking API change against the previous P1 release |
-| E1.6 | `db copy` from a populated SQLite install to PostgreSQL passes its CI test |
+| E1.4 | _Exit claim moved to P2 (D36); the tests stay in CI._ Platform conformance tests (job claim, dedupe, leases, schedules, rate limiter) pass on SQLite and on PostgreSQL 15 with at least two nodes |
+| E1.5 | _Moved to P2 (D36)._ A rolling upgrade across one schema migration runs with N-1 compatibility; oasdiff reports no breaking API change against the previous P1 release |
+| E1.6 | _Not required for P1 (D35)._ `db copy` from a populated SQLite install to PostgreSQL passes its CI test |
 | E1.7 | Security invariants have tests: no unauthenticated mode, query-string credentials rejected, first Owner created only through the bootstrap paths (local-endpoint pairing, setup URL, bootstrap owner; IAM-002), one authoriser for every entry point |
-| E1.8 | The desktop first run (install service, pair over local socket, create Owner) works on Windows, macOS and Linux |
+| E1.8 | _Not required for P1 (D35)._ The desktop first run (install service, pair over local socket, create Owner) works on Windows, macOS and Linux |
 | E1.9 | Every P1-scoped spike (RDM-018) is closed in `15-open-items.md` |
 | E1.10 | The TVDB licensing outcome is known and, if refused, the fallback of RDM-027 is shipped |
+| E1.11 | TV automation: a standard and a daily series are monitored, grabbed automatically, imported and upgraded, from Usenet and from a public torrent tracker (D38) |
+| E1.12 | The Helm chart installs and upgrades with the bundled NZBFast and PostgreSQL (D35, D39) |
+| E1.13 | The supervised live trial of D42 passes |
 
-_Status (2026-12-25), E1.1:_ every discovered row of the pinned Sonarr and Radarr `ParserTests` is projected or a reviewed exception. The runtime passes all 1,447 Sonarr and 831 Radarr cases; the 253 and 270 skipped rows and every unprojected assertion are listed with upstream path and line in `testdata/release-parser/arr-exceptions.json`, which the `parser-floor` CI job checks against each pinned export. None is a behavioural deviation, so none carries an upstream bug reference. _E1.2 (partly met, 2026-12-26):_ the `cardigann-golden` CI job fetches the pinned Prowlarr `definitions/v11` (DefaultPin `223d3b1`, tree `5bf55e6`) at test time and runs `v11inventory -suite`. The suite checks each definition's YAML load, v11 schema and filter regexes, template compilation and synthetic rendering, the runtime parser, request building for keyword, RSS, TV and movie queries on the site's own host (OPN-142), static extraction blockers, and recorded fixtures where they exist. It compares the per-definition failures with `internal/acquisition/cardigann/testdata/prowlarr/expected-failures.json`, so a new failure fails CI and a fixed one must be removed from the list. Verified locally at the pin: all 557 definitions load, validate, compile, render, parse and build requests, and 497 have no failure in any stage. Sixty are listed: 53 have extraction blockers (45 templated selectors) and 7 send searches to another host, which the runtime refuses. Recorded response fixtures, made with `cmd/cardigannrecord` from public searches without accounts, cover 4 definitions (`internetarchive`, `linuxtracker`, `thepiratebay`, `nyaasi`), and all 4 pass. Two engine gaps found while recording, ISO dates with a trailing zone and one bad HTML row failing a whole response, were fixed to match Prowlarr (`internal/acquisition/cardigann/cmd/v11inventory/README.md`, Recording fixtures). Still open: recorded coverage of the other 553 definitions. 476 definitions are not `type: public` and need private-tracker accounts to record. The remaining public ones need more recording; some sites block automated clients. _E1.9:_ the P1 spikes of RDM-018 are closed in `15-open-items.md`: OPN-019, OPN-027, OPN-053 (TVDB, TMDb part), OPN-058, OPN-065 and OPN-070. _E1.4 (2026-12-27):_ besides the two-pool conformance tests on both engines (`internal/store/CONFORMANCE.md`, E1.4 coordination checks), `TestPostgresMultiProcessCluster` runs two worker nodes as separate OS processes on one PostgreSQL schema and checks node registration, LISTEN readiness, ephemeral NOTIFY delivery, exactly-once schedule dispatch, single-holder leases with fencing-token handover, and the shared rate key's quota, spacing and cooldown across the processes. CI runs it on PostgreSQL 15. _E1.10 (met 2026-12-26):_ the TVDB outcome is known. The project owner received a TVDB key on 2026-12-21 (`docs/decisions.md` D20, "TVDB application"), so P1 ships TVDB as the canonical TV source (RDM-027) and the TMDb TV fallback (RDM-023, OPN-131) is not needed. Project keys are injected from CI secrets into official builds (D32, 2026-12-27).
+_Status (2026-12-25), E1.1:_ every discovered row of the pinned Sonarr and Radarr `ParserTests` is projected or a reviewed exception. The runtime passes all 1,447 Sonarr and 831 Radarr cases; the 253 and 270 skipped rows and every unprojected assertion are listed with upstream path and line in `testdata/release-parser/arr-exceptions.json`, which the `parser-floor` CI job checks against each pinned export. None is a behavioural deviation, so none carries an upstream bug reference. _E1.2 (partly met, 2026-12-26):_ the `cardigann-golden` CI job fetches the pinned Prowlarr `definitions/v11` (DefaultPin `223d3b1`, tree `5bf55e6`) at test time and runs `v11inventory -suite`. The suite checks each definition's YAML load, v11 schema and filter regexes, template compilation and synthetic rendering, the runtime parser, request building for keyword, RSS, TV and movie queries on the site's own host (OPN-142), static extraction blockers, and recorded fixtures where they exist. It compares the per-definition failures with `internal/acquisition/cardigann/testdata/prowlarr/expected-failures.json`, so a new failure fails CI and a fixed one must be removed from the list. Verified locally at the pin: all 557 definitions load, validate, compile, render, parse and build requests, and 497 have no failure in any stage. Sixty are listed: 53 have extraction blockers (45 templated selectors) and 7 send searches to another host, which the runtime refuses. Recorded response fixtures, made with `cmd/cardigannrecord` from public searches without accounts, cover 4 definitions (`internetarchive`, `linuxtracker`, `thepiratebay`, `nyaasi`), and all 4 pass. Two engine gaps found while recording, ISO dates with a trailing zone and one bad HTML row failing a whole response, were fixed to match Prowlarr (`internal/acquisition/cardigann/cmd/v11inventory/README.md`, Recording fixtures). Still open: recorded coverage of the other 553 definitions. 476 definitions are not `type: public` and need private-tracker accounts to record. The remaining public ones need more recording; some sites block automated clients. _E1.9:_ the P1 spikes of RDM-018 are closed in `15-open-items.md`: OPN-019, OPN-027, OPN-053 (TVDB, TMDb part), OPN-058, OPN-065 and OPN-070. _E1.4 (2026-12-27):_ besides the two-pool conformance tests on both engines (`internal/store/CONFORMANCE.md`, E1.4 coordination checks), `TestPostgresMultiProcessCluster` runs two worker nodes as separate OS processes on one PostgreSQL schema and checks node registration, LISTEN readiness, ephemeral NOTIFY delivery, exactly-once schedule dispatch, single-holder leases with fencing-token handover, and the shared rate key's quota, spacing and cooldown across the processes. CI runs it on PostgreSQL 15. _E1.10 (met 2026-12-26):_ the TVDB outcome is known. The project owner received a TVDB key on 2026-12-21 (`docs/decisions.md` D20, "TVDB application"), so P1 ships TVDB as the canonical TV source (RDM-027) and the TMDb TV fallback (RDM-023, OPN-131) is not needed. D32 (2026-12-27) decides that official builds inject the project keys from CI secrets. The Dockerfile and `scripts/build-ldflags` accept them, but `image.yaml` and `packages.yaml` do not pass them yet, so current builds carry no project key.
 
-### 3. Phase 2: subtitles and music
+_Status (2026-12-27), E1.5 (partly met):_ `TestPostgresRollingUpgradeKeepsPopulatedTVSubtitleRequestRows` keeps a store on the current build working while an expand migration is applied. No release tag exists, so no real N-1 binary has been tested and `scripts/check-api-compatibility` compares with `origin/main` instead of a previous P1 release. D32's first pre-release tag is meant to supply both, but `scripts/p1-release-tag` matches stable tags only, so the API check would not pick up a tag such as `v0.1.0-alpha.1` without a change. _E1.6:_ `bonnyread db copy` exists (`cmd/bonnyread/db_copy.go`) with populated-copy tests in `cmd/bonnyread/db_copy_test.go`. _E1.8:_ the `Desktop pairing and first run` workflow passed its first-run and local-pairing jobs on Ubuntu, macOS and Windows at `e934f5f6`; the run as a whole is marked failed because its macOS Tauri shell build job was cancelled.
+
+### 3. Phase 2: subtitles, music and high availability
 
 **RDM-008** (MUST) P2 **MUST** deliver:
 
@@ -89,6 +98,8 @@ _Status (2026-12-25), E1.1:_ every discovered row of the pinned Sonarr and Radar
 | Music metadata | MusicBrainz (+ Cover Art Archive, AcoustID) direct with rate-limited queues, incremental refresh and optional user-run mirror | 08 |
 | Music import | Distance-based identification ported with Lidarr fixtures, fingerprinting as escalation only, audio tag writing | 06 |
 | Music evaluation | Audio quality axes and music CF conditions via the PCD extension schema or upstream schema changes; project starter database for music | 04, 07 |
+| High availability | Several replicas, configurable worker pools, rolling upgrades, failover tests, node-safe IRC grabs and several NZBFast instances (D36) | 05, 12, 13 |
+| Clients | Live updates for Requesters (D41) | 10, 11 |
 | Indexers | Redacted, Orpheus and the Gazelle family as natives, with API enrichment for IRC | 03 |
 
 _Source: D2; design/metadata-and-subtitles.md §3.B11; design/acquisition.md §3.13; D20._
@@ -104,19 +115,19 @@ _Source: D2; design/metadata-and-subtitles.md §3.B11; design/acquisition.md §3
 | E2.3 | Wave-1 subtitle providers pass their recorded fixtures; subtitle matching uses the main release parser (D1c) |
 | E2.4 | The subzero OCR dictionary licence is resolved before the OCR-fix mod ships [OPN-052] |
 | E2.5 | Music starter database is published and linkable |
+| E2.6 | E1.4 and E1.5 hold with several replicas, and the failover tests pass (D36) |
 
-### 4. Phase 3: books, adult, comics
+### 4. Phase 3: books and comics
 
 **RDM-011** (MUST) P3 **MUST** deliver:
 
 | Area | Deliverable | Spec |
 |---|---|---|
 | Books | Book kind with Ebook and Audiobook slots, per-slot preferred edition, separate score domains [OPN-059]; Hardcover (OAuth device flow) primary, OpenLibrary fallback, Audnexus/AudiobookDB; book identification [OPN-029]; Calibre downstream only [OPN-028] | 02, 06, 07, 08 |
-| Adult | Adult kind on the Whisparr v3 model with followable Studio and Performer; v2 safeguards (non-unique product-code index with code-based fallback, ambiguity rejection, per-indexer search settings, adult default categories); StashDB and ThePornDB with per-user keys | 02, 04, 06, 08 |
 | Comics | Comic kind; ComicVine (per-user key) with Metron optional; Usenet and torrent through the indexer layer; collected editions [OPN-038]; comic transforms [OPN-037] | 02, 06, 08 |
 | DDL | Optional, isolated DDL module: declarative site definitions [OPN-007], host resolvers (core streams bytes), per-host quota via budgets | 03, 05 |
 | Indexers | MyAnonamouse native | 03 |
-| Profiles | Starter databases for books, adult and comics | 07 |
+| Profiles | Starter databases for books and comics | 07 |
 
 _Source: D2; D3d; D10; D11; design/acquisition.md §3.13; open-issues A11._
 
@@ -124,9 +135,9 @@ _Source: D2; D3d; D10; D11; design/acquisition.md §3.13; open-issues A11._
 
 | # | Criterion |
 |---|---|
-| E3.1 | Ported Bookshelf, Whisparr v2/v3 and Kapowarr fixtures pass, or are listed as reviewed exceptions |
+| E3.1 | Ported Bookshelf and Kapowarr fixtures pass, or are listed as reviewed exceptions |
 | E3.2 | An ebook and an audiobook of the same book import into their two slots with different editions |
-| E3.3 | Ambiguous adult date matches are rejected, including in fuzzy matching |
+| E3.3 | _Withdrawn (D34)._ |
 | E3.4 | DDL site and host definitions pass fixture tests; the DDL module can be disabled without affecting other protocols |
 | E3.5 | Hardcover OAuth client is registered and its user-data clause is covered by the legal review [OPN-054] |
 
@@ -148,7 +159,7 @@ _Status (2026-12-25):_ done. OPN-027 is closed: the shipped API uses oapi-codege
 
 **RDM-015** (MUST) The plug-in spike **MUST** compare the Extism Go SDK with a custom wazero ABI on per-call timeouts, memory caps and instance pooling [OPN-065], and measure the cost of `WithCloseOnContextDone` on a hot path such as subtitle scoring [OPN-070]. It runs before the plug-in host is built in P1. _Source: design/runtime.md §6 open questions 1, 6._
 
-**RDM-016** (SHOULD) Metadata change-feed spikes **SHOULD** verify TVDB `/updates` and TMDb `/changes` (14-day window) in P1, MusicBrainz merged-MBID redirects in P2, and StashDB `updated_at`, ComicVine `date_last_updated` and Hardcover `updated_at` in P3. They are non-blocking: the refresh engine falls back to age-based policies [OPN-053]. _Source: design/metadata-and-subtitles.md §6.2 Q8._
+**RDM-016** (SHOULD) Metadata change-feed spikes **SHOULD** verify TVDB `/updates` and TMDb `/changes` (14-day window) in P1, MusicBrainz merged-MBID redirects in P2, and ComicVine `date_last_updated` and Hardcover `updated_at` in P3. They are non-blocking: the refresh engine falls back to age-based policies [OPN-053]. _Source: design/metadata-and-subtitles.md §6.2 Q8._
 
 _Status (2026-12-25):_ P1 part done. TVDB `/updates` and TMDb `/changes` are verified against provider documentation and fixture contract tests (`docs/verification/p1-metadata-change-feeds.md`); live-edge behaviour is unmeasured. The P2 and P3 feeds remain open under OPN-053.
 
@@ -166,7 +177,7 @@ _Status (2026-12-25):_ P1 part done. TVDB `/updates` and TMDb `/changes` are ver
 | TagLib binding | OPN-121 | Music probing and tag writing | P2 |
 | Change feeds: TVDB, TMDb | OPN-053 | (non-blocking) TV/movie refresh tuning | P1 |
 | Change feeds: MusicBrainz | OPN-053 | (non-blocking) music refresh tuning | P2 |
-| Change feeds: StashDB, ComicVine, Hardcover | OPN-053 | (non-blocking) P3 refresh tuning | P3 |
+| Change feeds: ComicVine, Hardcover | OPN-053 | (non-blocking) P3 refresh tuning | P3 |
 
 **RDM-019** (SHOULD) Defaults marked for tuning (indexer budgets [OPN-004], download policy thresholds [OPN-012], book match threshold [OPN-029]) **SHOULD** be validated against beta telemetry or fixtures before the phase that introduces them exits.
 
@@ -188,6 +199,8 @@ The first public release requires every gate below, regardless of phase.
 11. third-party content embedded in upstream test files (captured indexer feeds, XEM and Plex data) and real titles in naming rows;
 12. confirmation that fetching Arr fixtures at a pinned commit in CI, without republishing them, is not conveying;
 13. whether a release may embed a snapshot of Dictionarry-Hub/database (PRF-015, OPN-062), whose only licence statement is `"license": "MIT"` in `pcd.json`, with no LICENSE file or copyright notice. Releases are network-only until this is settled; an upstream LICENSE file would unblock bundling.
+
+_Status (2026-12-27):_ no review outcome is recorded yet. The repository is public and `image.yaml` publishes a publicly pullable development image on every push to `main`, and D42 does not treat those images as a public release; the review takes place after P1.
 
 _Source: D5b; D20; D24; open-issues B12; design/acquisition.md §6.1 I1–I2; design/metadata-and-subtitles.md §6.1 items 4, 6; design/import.md §6.1 item 7; E2 fixture evaluation §3.3._
 
@@ -212,6 +225,10 @@ _Source: D5b; D20; D24; open-issues B12; design/acquisition.md §6.1 I1–I2; de
 | Item | Status | Kept ready | Source |
 |---|---|---|---|
 | Self-updater | Deferred until the core architecture is established | `apiVersion`/`minClientApiVersion` negotiation; server web UI fallback | D16; A7 |
+| TheXEM, anime and scene-numbered series, IRC for TV | After P1 (D38) | XEM client and stored scene numbers; MET-022–024 | D38 |
+| Tags and automatic tagging, movie collections, more import list types, log viewer, custom indexer definitions, IRC definition updates | After P1 (D41) | – | D41 |
+| E-mail password reset, device and session revocation, custom roles | After P1 (D41) | Sessions and credentials tables | D41 |
+| Desktop app, native packages, service installers | Low priority, unscheduled (D35) | Existing builds, while cheap to keep | D35 |
 | Racing mode (library-less autograb) | Later phase, after P1 | IRC ingest, announce conditions and autograb rules in the extension schema, `kind=racing` downloads; budgets [OPN-008]; slot vs rule overlap [OPN-017] | D16; D20 |
 | Tauri mobile apps | Later | Shared UI, native transport, device credentials, QR/deep-link pairing | D12 |
 | Mobile push (APNs/FCM) | Not in v1; needs a hosted relay | Notification target interface; SSE resume; ntfy and similar targets | D20; B13 |

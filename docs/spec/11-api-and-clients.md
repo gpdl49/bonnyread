@@ -2,6 +2,18 @@
 
 This file specifies the public REST API (`/api/v1`) and its conventions, the OpenAPI contract and code generation, the live event stream (SSE), and the clients that use them: the embedded static SvelteKit web UI built with Vite 8 and Rolldown, the Tauri desktop app and, later, Tauri mobile apps. It also specifies server discovery and switching, version negotiation, first-owner setup, desktop pairing over a local socket or named pipe, pairing further devices by code or QR, and offline behaviour. Authentication methods, credentials and permissions are in `10-identity-and-access.md`; the job queue and event bus internals are in `12-platform.md`; installation is in `13-deployment.md`. Applies to **P1**, except Tauri mobile (**later**, after P1; not scheduled to a phase by D2).
 
+**Status (2026-12-27).** The contract source is `api/openapi/first-live.yaml`, bundled into `api/openapi.yaml`. These P1 requirements are missing or partial:
+
+- API-035: only some resources send an `ETag`, and fewer honour `If-None-Match`.
+- API-047: only `GET /jobs/{jobId}` exists; jobs cannot be listed or cancelled.
+- API-049: no per-credential rate limit.
+- API-067: the stream cap is fixed at 4 per session and 64 per process (`internal/httpapi/events.go`), not a setting.
+- API-061: `GET /events` needs `library:read`, which the Requester role lacks, so Requesters get no live updates.
+- API-073: each browser tab opens its own stream.
+- API-091: the default socket is `<data>/state/run/bonnyread.sock`, and the endpoint is off unless `LOCAL_ENDPOINT` is set (`bonnyread service install` sets it for system services).
+- API-094: of the `admin` commands only `create-service-account` exists. It opens the database directly, so a SQLite core must be stopped first.
+- API-106: `POST /items/{id}/search`, `POST /download-clients/{id}/notify`, `…/clone` and `POST /system/shutdown` do not exist.
+
 ## Concepts
 
 | Term | Definition |

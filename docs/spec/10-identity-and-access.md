@@ -2,6 +2,17 @@
 
 This file specifies who can use a bonnyread server and what they may do. It covers users (people and service accounts) and their linked identities, the sign-in methods (built-in password with TOTP, OIDC, Plex/Jellyfin/Emby, and opt-in forward-auth), the single credential table (sessions, device credentials, API keys), the permission model and default roles, adult-content opt-in, per-slot request rights, request quotas, the audit log, login throttling and the secure defaults. The API surface is in `11-api-and-clients.md`; pairing flows that issue device credentials are in `11-api-and-clients.md` §Pairing. Applies to **P1** (all of it). Media kinds added in P2/P3 (music, book, adult, comic) join the existing scope dimension without schema change.
 
+**Status (2026-12-27).** Known gaps (the list may be incomplete):
+
+- IAM-004: the OIDC and media-server sign-in clients accept a custom CA bundle but not a pinned certificate (`internal/identity/oidc/oidc.go`, `internal/identity/mediaserver/mediaserver.go`).
+- IAM-025: only (a), a reset by another user, exists. There is no e-mail reset and no CLI reset (API-094).
+- IAM-039: local login cannot be disabled, and there is no one-time login link.
+- IAM-041: no Jellyfin Quick Connect.
+- IAM-050: sessions, device credentials and API keys are separate tables; `credentials` holds metadata keys.
+- IAM-056: API keys can be listed and revoked, but sessions and device credentials cannot.
+- IAM-073, IAM-075: no custom roles; only the default roles can be assigned.
+- IAM-062: the code adds a `settings` resource, and media-server routes use `auth_settings`.
+
 ## Concepts
 
 | Term | Definition |

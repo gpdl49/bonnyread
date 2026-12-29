@@ -307,6 +307,17 @@ Canonical terms. Other spec files use these names; where a design doc uses a dif
 | [D20](../decisions.md#d20-design-review-outcomes) | Design-review outcomes | Multi-slot downloads, extension schema, attribute authority, MySQL dropped, external processing hold, coverage-aware selection, TVDB fallback, backup encryption, TMDb purge rule, legal scope, no push, peer-credential pairing, HA refinements |
 | [D21](../decisions.md#d21-usenet-download-client-nzbfast-only) | Usenet | External NZBFast is the sole Usenet client |
 | [D22](../decisions.md#d22-go-static-client-build-and-river) | Runtime and build | Go service, static SvelteKit with Vite 8/Rolldown, River jobs on SQLite and PostgreSQL |
+| [D23](../decisions.md#d23-naming--n-keeps-the-end) | Naming | The `:-N` truncation keeps the end of the value |
+| [D24](../decisions.md#d24-arr-test-fixtures-fetched-by-pin-not-committed) | Test fixtures | Arr test corpora are fetched by pinned commit and never committed |
+| [D25](../decisions.md#d25-pre-release-schema-drops-rebuilds-and-column-drops) | Schema changes | Destructive migrations are allowed before the first release |
+| [D26](../decisions.md#d26-notification-templates-logic-less-mustache-email-first) | Notification templates | Logic-less Mustache; email first |
+| [D27](../decisions.md#d27-plug-in-abi-custom-on-wazero-go-guests-only-in-p1) | Plug-in ABI | Custom ABI on wazero; Go guests only in P1 |
+| [D28](../decisions.md#d28-pcd-publishing-pushes-from-the-depth-1-clone) | PCD publishing | Pushes from the depth-1 clone |
+| [D29](../decisions.md#d29-deluge-and-rtorrent-native-transports) | Deluge and rTorrent | Native transports |
+| [D30](../decisions.md#d30-tv-season-packs-onto-downloads) | TV season packs | Packs are Downloads whose targets are the gain episodes |
+| [D31](../decisions.md#d31-sample-detection-and-missing-probe-tools) | Sample detection | Imports wait without `ffprobe`; the image and desktop installers bundle it |
+| [D32](../decisions.md#d32-p1-release-signing-keys-and-images) | P1 release | Pre-release tag first; signing at the first public release; official builds include the project keys |
+| [D33](../decisions.md#d33-p1-policy-defaults-confirmed) | P1 defaults | Policy defaults for OPN-021 and OPN-120 confirmed; no separate scene-mapping repository |
 
 ### 8. Reading guide
 

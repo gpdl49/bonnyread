@@ -1,5 +1,7 @@
 # Design: Acquisition Sources and the Indexer Layer
 
+> **Note (2026-12-27):** this is dated design rationale. Where it differs from [`../spec/03-acquisition.md`](../spec/03-acquisition.md) or [`../decisions.md`](../decisions.md), those win. The open questions I1, I2 and Q2 (§6) are decided: definitions are stored in the database, the primary feed is Prowlarr's GitHub repository (OPN-001), and a small autobrr IRC baseline is embedded (OPN-002).
+
 **Scope.** This document covers everything that turns the outside world (trackers, Usenet indexers, IRC announce channels, tracker APIs, and later DDL sites) into normalized **Release** objects, and fetches the payload for a release the rest of the system decides to grab. That means:
 - the indexer entity and its facets;
 - the Cardigann engine and definition lifecycle;
