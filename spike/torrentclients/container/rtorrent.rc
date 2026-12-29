@@ -1,0 +1,6 @@
+system.daemon.set = true
+network.scgi.open_port = 127.0.0.1:5000
+directory.default.set = /downloads
+session.path.set = /fixture/session
+dht.mode.set = disable
+protocol.pex.set = no
