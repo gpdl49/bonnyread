@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/deluge"
 	"github.com/gpdl49/bonnyread/internal/downloads/pathmap"
@@ -20,7 +21,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/transmission"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/health"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"

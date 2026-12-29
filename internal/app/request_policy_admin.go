@@ -8,10 +8,10 @@ import (
 
 	"github.com/oapi-codegen/nullable"
 
-	"github.com/gpdl49/bonnyread/internal/httpapi"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/request"
-	"github.com/gpdl49/bonnyread/internal/requestapi"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"

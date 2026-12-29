@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gpdl49/bonnyread/internal/httpapi"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/plugins/approval"
 	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
 	"github.com/gpdl49/bonnyread/internal/plugins/registry"

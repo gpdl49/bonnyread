@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/gpdl49/bonnyread/internal/httpapi"
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/importpipeline"
 	"github.com/gpdl49/bonnyread/internal/metrics"

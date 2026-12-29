@@ -3,8 +3,8 @@ package main
 import (
 	"net/http"
 
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/app"
-	"github.com/gpdl49/bonnyread/internal/requestapi"
 )
 
 // newAPI serves the published contract (api/openapi.yaml): the first-live

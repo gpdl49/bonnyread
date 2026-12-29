@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
 const testKey = "SOURCEKEY-7f3a9c2e"

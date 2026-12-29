@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -20,7 +21,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
@@ -205,23 +206,63 @@ func (m *requestMail) received(request string, state gen.RequestFulfilmentState,
 	}
 }
 
-// stream replays the change stream of a principal for a moment.
-func (s *requestServer) stream(who caller) string {
+const notificationReplayEnd = `{"resource":"notification-replay-end"}`
+
+// appendReplayMarker records a change that every principal in the test can see.
+func (s *requestServer) appendReplayMarker(payload string) string {
 	s.Helper()
-	ctx, cancel := context.WithTimeout(s.Context(), 1500*time.Millisecond)
+	txid := "NULL"
+	if s.pg {
+		txid = "pg_current_xact_id()::text::bigint"
+	}
+	query := `INSERT INTO events (type, topic, data, created_at, origin_node, txid)
+		VALUES ('resource.changed', 'fixture', ?, CURRENT_TIMESTAMP, 'request-http', ` + txid + `)
+		RETURNING coalesce(txid, 0), id`
+	var cursor store.ChangeCursor
+	s.must(s.db.QueryRowContext(s.Context(), store.Bind(s.pg, query), payload).Scan(&cursor.TxID, &cursor.Seq))
+	return cursor.String()
+}
+
+// stream reads the change stream through the fixture's replay marker.
+func (s *requestServer) stream(who caller, after string) string {
+	s.Helper()
+	ctx, cancel := context.WithCancel(s.Context())
 	defer cancel()
+	headerTimeout := time.AfterFunc(30*time.Second, cancel)
+	defer headerTimeout.Stop()
 	r, err := http.NewRequestWithContext(ctx, "GET", s.http.URL+requestMount+"/api/v1/events", nil)
 	s.must(err)
 	r.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: who.cookie})
-	r.Header.Set("Last-Event-ID", "0")
+	r.Header.Set("Last-Event-ID", after)
 	res, err := s.http.Client().Do(r)
+	headerTimeout.Stop()
 	s.must(err)
 	defer res.Body.Close()
-	body, _ := io.ReadAll(res.Body) // Ends at the timeout.
-	if res.StatusCode != 200 || !strings.Contains(string(body), "retry:") {
-		s.Fatalf("stream: %d %s", res.StatusCode, body)
+	if res.StatusCode != http.StatusOK {
+		s.Fatalf("stream: status %d", res.StatusCode)
 	}
-	return string(body)
+
+	replayTimeout := time.AfterFunc(30*time.Second, cancel)
+	defer replayTimeout.Stop()
+	reader := bufio.NewReader(res.Body)
+	var body strings.Builder
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			s.Fatalf("stream ended before the replay marker: %v", err)
+		}
+		if line == "event: reset\n" {
+			s.Fatal("stream reset instead of replaying request notifications")
+		}
+		body.WriteString(line)
+		if line == "data: "+notificationReplayEnd+"\n" {
+			break
+		}
+	}
+	if !strings.Contains(body.String(), "retry:") {
+		s.Fatalf("stream is missing retry: %s", body.String())
+	}
+	return body.String()
 }
 
 func TestRequestNotificationsOverHTTP(t *testing.T) {
@@ -258,6 +299,10 @@ func testRequestNotificationsOverHTTP(t *testing.T, database store.DatabaseConfi
 	mail.connect(owner, "bob", bob.id)
 	mail.connect(owner, "tv-mod", tvMod.id)
 	mail.connect(owner, "other-mod", otherMod.id)
+
+	// Start after role setup. Replaying a principal.changed event from setup
+	// would close that principal's stream before any request events.
+	replayStart := s.appendReplayMarker(`{"resource":"notification-replay-start"}`)
 
 	// The series is placed by its first season, so the second is in TV's scope.
 	first, tag := s.request(alice, s.series[0][1])
@@ -325,9 +370,13 @@ func testRequestNotificationsOverHTTP(t *testing.T, database store.DatabaseConfi
 	k.received(unplaced, "", "")
 	mail.received(unplaced, "", "")
 
+	// Append an unscoped change after the request notifications. Each stream
+	// must reach it before the test can assert that it saw no request events.
+	s.appendReplayMarker(notificationReplayEnd)
+
 	// The events are for connections. The change stream has no scope for them.
 	for _, who := range []caller{owner, mod, otherMod} {
-		if body := s.stream(who); strings.Contains(body, "request.") {
+		if body := s.stream(who, replayStart); strings.Contains(body, "request.") {
 			t.Fatalf("the change stream shows a request: %s", body)
 		}
 	}

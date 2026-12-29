@@ -106,5 +106,5 @@ that controls follow the principal's permissions and that the server refuses the
 the request UI through states the server cannot reach quickly with a contract-shaped fake
 (`e2e/support/fake-requests.ts`). `e2e/request-discovery.spec.ts`, `e2e/request-approval.spec.ts`,
 `e2e/request-policy.spec.ts` and `e2e/request-search.spec.ts` drive the real adapter
-(`internal/requestapi`) in the same binary. The request forms offer the slots that
+(`internal/api/requestadapter`) in the same binary. The request forms offer the slots that
 `GET /api/v1/users/me/request-slots/{kind}` lists for the caller.

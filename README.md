@@ -131,7 +131,7 @@ Set the following environment variables. Only the state directory is needed to s
 | `BASE_URL` | Optional mount path under the browser origin |
 | `TRUSTED_PROXIES` | CIDRs allowed to set forwarding and forward-auth headers, default none |
 | `TLS_MODE`, `TLS_CERT_FILE`, `TLS_KEY_FILE` | TLS on the main listener, default off (DEP-061) |
-| `LOCAL_ENDPOINT`, `LOCAL_PAIRING_PRINCIPALS` | Local endpoint for desktop pairing: `default` or a path, and the OS accounts that may pair. See the [HTTP API notes](internal/httpapi/README.md#local-first-owner-pairing) |
+| `LOCAL_ENDPOINT`, `LOCAL_PAIRING_PRINCIPALS` | Local endpoint for desktop pairing: `default` or a path, and the OS accounts that may pair. See the [HTTP API notes](internal/api/README.md#local-first-owner-pairing) |
 | `SETUP_URL_LOG` | `true` logs the one-time setup URL while no Owner exists, default `false` |
 | `BOOTSTRAP_OWNER_OIDC_GROUP`, `OIDC_SEED` | Unattended first Owner by OIDC group, and providers seeded at first start (DEP-061) |
 | `BONNYREAD_ROLES` | Node roles, default `api,worker` |
