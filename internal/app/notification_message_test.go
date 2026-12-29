@@ -15,7 +15,9 @@ func TestNotificationMessageTargets(t *testing.T) {
 		token     = "123456:synthetic-telegram-bot-token"
 		recipient = "-1009876543210"
 	)
-	h := openIdentityApp(t, nil)
+	h := openIdentityApp(t, func(config *Config) {
+		config.Database = notificationTestDatabase(t)
+	})
 	owner := cookieCredential(h.login())
 	secretFree := func(w *httptest.ResponseRecorder) {
 		t.Helper()

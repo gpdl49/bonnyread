@@ -6,16 +6,26 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/plugintest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 func TestPluginAdminAPI(t *testing.T) {
 	ctx := context.Background()
-	core, config := backupApp(t)
+	var database store.DatabaseConfig
+	if os.Getenv("BONNYREAD_TEST_POSTGRES_DSN") != "" {
+		database = store.PostgreSQL(storetest.PostgresDSN(t))
+	}
+	core, config := backupAppWithDatabase(t, database)
 	defer core.Close()
 	session, err := core.Login(ctx, config.OwnerName, "local test owner password")
 	if err != nil {
@@ -43,9 +53,10 @@ func TestPluginAdminAPI(t *testing.T) {
 	}
 
 	signer := plugintest.NewSigner(t)
-	pkg := plugintest.Package(t, plugintest.Manifest("example.api", "1.0.0", map[string]string{
+	manifest := plugintest.Manifest("example.api", "1.0.0", map[string]string{
 		"quotas": `[{"name":"searches","per":"day","limit_from_setting":"search_cap"}]`,
-	}), plugintest.MinimalWASM, &signer)
+	})
+	pkg := plugintest.Package(t, manifest, plugintest.MinimalWASM, &signer)
 
 	// No trust key yet: refused under the default signed policy.
 	if code, body := send("POST", "/api/v1/plugins", "application/octet-stream", pkg); code != 403 || body["code"] != "forbidden" {
@@ -59,8 +70,20 @@ func TestPluginAdminAPI(t *testing.T) {
 	if code, body := send("POST", "/api/v1/plugins", "application/octet-stream", pkg); code != 422 || body["code"] != "validation_failed" {
 		t.Fatalf("invalid module: %d %v", code, body)
 	}
-	// Bypass compilation to exercise the approval flow with a synthetic module.
-	core.plugins.registry.Validate = nil
+	// Use the ABI test reactor for installation and approval through the real host.
+	wasmPath := filepath.Join(t.TempDir(), "guest.wasm")
+	cmd := exec.CommandContext(t.Context(), filepath.Join(runtime.GOROOT(), "bin", "go"),
+		"build", "-buildmode=c-shared", "-o", wasmPath, "./testdata/guest")
+	cmd.Dir = "../platform/plugins"
+	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0", "GOWORK=off")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build ABI test reactor: %v\n%s", err, output)
+	}
+	wasm, err := os.ReadFile(wasmPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg = plugintest.Package(t, manifest, wasm, &signer)
 	code, body := send("POST", "/api/v1/plugins", "application/octet-stream", pkg)
 	if code != 201 || body["held"] != true {
 		t.Fatalf("install: %d %v", code, body)

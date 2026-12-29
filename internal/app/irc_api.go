@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/irc"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/lease"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -320,8 +321,8 @@ func publishIrcChange(ctx context.Context, tx *store.Tx, audit *auditLog, id, ac
 }
 
 func saveIrcNetwork(ctx context.Context, tx *store.Tx, row *ent.IrcNetwork, create bool) error {
-	if err := checkOutboundRefs(ctx, tx.Catalog, row.ProxyID, nil); err != nil {
-		return err
+	if err := settings.CheckRefs(ctx, tx.Catalog, row.ProxyID, nil); err != nil {
+		return outboundProblem(err)
 	}
 	if create {
 		return tx.Catalog.IrcNetwork.Create().SetID(row.ID).SetName(row.Name).SetServer(row.Server).SetPort(row.Port).

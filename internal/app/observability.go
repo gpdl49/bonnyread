@@ -71,7 +71,7 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 		},
 		BackupKind: (backupservice.Args{}).Kind(), IntegrityFailed: app.integrity.Failed(),
 	})...)
-	checks = append(checks, app.pluginHealthChecks()...)
+	checks = append(checks, app.plugins.HealthChecks()...)
 	if app.notifications != nil {
 		checks = append(checks, notify.ScriptCheck{Service: app.notifications})
 	}

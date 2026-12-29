@@ -17,9 +17,15 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 func backupApp(t *testing.T) (*App, Config) {
+	t.Helper()
+	return backupAppWithDatabase(t, store.DatabaseConfig{})
+}
+
+func backupAppWithDatabase(t *testing.T, database store.DatabaseConfig) (*App, Config) {
 	t.Helper()
 	root := t.TempDir()
 	password := filepath.Join(root, "password")
@@ -28,7 +34,7 @@ func backupApp(t *testing.T) (*App, Config) {
 	}
 	config := Config{
 		StateDir: filepath.Join(root, "state"), DownloadDir: filepath.Join(root, "download"), LibraryDir: filepath.Join(root, "library"),
-		BackupDir: filepath.Join(root, "archives"), BackupUploadMaxBytes: 128,
+		BackupDir: filepath.Join(root, "archives"), BackupUploadMaxBytes: 128, Database: database,
 		OwnerName: "owner", OwnerPasswordFile: password,
 		IndexerOrigin: "http://127.0.0.1:2", IndexerKey: "synthetic-indexer-key",
 		NZBFastOrigin: "http://127.0.0.1:3", NZBFastKey: "synthetic-download-key",

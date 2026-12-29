@@ -80,7 +80,7 @@ func (app *App) QueueBackup(ctx context.Context, export, sanitised bool) (int64,
 		return 0, err
 	}
 	id, err := app.backups.Queue(ctx, export, sanitised)
-	return id, backupProblem(err)
+	return id, backupOperationProblem(err)
 }
 
 func (app *App) QueueBackupImport(ctx context.Context, source io.Reader, length int64, confirm bool) (int64, error) {
@@ -88,7 +88,7 @@ func (app *App) QueueBackupImport(ctx context.Context, source io.Reader, length 
 		return 0, err
 	}
 	id, err := app.backups.QueueImport(ctx, source, length, confirm)
-	return id, backupProblem(err)
+	return id, backupOperationProblem(err)
 }
 
 func (app *App) BackupJob(ctx context.Context, id int64) (httpapi.BackupJobStatus, error) {
@@ -97,12 +97,12 @@ func (app *App) BackupJob(ctx context.Context, id int64) (httpapi.BackupJobStatu
 	}
 	status, err := app.backups.Job(ctx, id)
 	if err != nil {
-		return httpapi.BackupJobStatus{}, backupProblem(err)
+		return httpapi.BackupJobStatus{}, backupOperationProblem(err)
 	}
 	return httpapi.BackupJobStatus{ID: strconv.FormatInt(status.ID, 10), State: appJobState(status.State), Code: status.Code, Detail: status.Detail}, nil
 }
 
-func backupProblem(err error) error {
+func backupOperationProblem(err error) error {
 	switch {
 	case errors.Is(err, store.ErrExternalBackup):
 		return problem(http.StatusConflict, "postgres_external_backup", err.Error())
@@ -114,6 +114,13 @@ func backupProblem(err error) error {
 		return problem(http.StatusBadRequest, "validation_failed", err.Error())
 	case errors.Is(err, backupservice.ErrUploadEmpty):
 		return problem(http.StatusUnprocessableEntity, "validation_failed", err.Error())
+	}
+	return err
+}
+
+func backupProblem(err error) error {
+	if errors.Is(err, store.ErrExternalBackup) {
+		return backupOperationProblem(err)
 	}
 	if failure, ok := backupservice.ArchiveFailureOf(err); ok {
 		status := http.StatusUnprocessableEntity

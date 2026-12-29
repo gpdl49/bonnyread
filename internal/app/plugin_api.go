@@ -12,18 +12,18 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/approval"
-	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
+	pluginservice "github.com/gpdl49/bonnyread/internal/platform/plugins/service"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/trust"
 )
 
 var _ httpapi.PluginBackend = (*App)(nil)
 
-func (app *App) pluginRegistry() (*registry.Registry, error) {
+func (app *App) requirePlugins() (*pluginservice.Service, error) {
 	if app.plugins == nil {
 		return nil, problem(http.StatusServiceUnavailable, "provider_unavailable", "The plug-in host is not running.")
 	}
-	return app.plugins.registry, nil
+	return app.plugins, nil
 }
 
 // pluginProblem maps registry and trust errors to API problems.
@@ -31,6 +31,12 @@ func pluginProblem(err error) error {
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, pluginservice.ErrUploadIncomplete):
+		return problem(http.StatusBadRequest, "validation_failed", "The package upload did not complete.")
+	case errors.Is(err, pluginservice.ErrUploadTooLarge):
+		return problem(http.StatusRequestEntityTooLarge, "validation_failed", "The package exceeds 32 MiB.")
+	case errors.Is(err, pluginservice.ErrInvalidTrustKey):
+		return problem(http.StatusUnprocessableEntity, "validation_failed", "Enter a minisign public key.")
 	case errors.Is(err, registry.ErrNotFound):
 		return problem(http.StatusNotFound, "not_found", "Plug-in not found.")
 	case errors.Is(err, registry.ErrDuplicate):
@@ -53,15 +59,15 @@ func pluginProblem(err error) error {
 }
 
 func (app *App) ListPlugins(ctx context.Context) (gen.PluginList, error) {
-	reg, err := app.pluginRegistry()
+	service, err := app.requirePlugins()
 	if err != nil {
 		return gen.PluginList{}, err
 	}
-	rows, err := reg.List(ctx)
+	policy, rows, err := service.List(ctx)
 	if err != nil {
 		return gen.PluginList{}, err
 	}
-	out := gen.PluginList{Policy: gen.PluginListPolicy(reg.Policy), Plugins: make([]gen.PluginVersion, 0, len(rows))}
+	out := gen.PluginList{Policy: gen.PluginListPolicy(policy), Plugins: make([]gen.PluginVersion, 0, len(rows))}
 	for _, row := range rows {
 		out.Plugins = append(out.Plugins, pluginVersion(row))
 	}
@@ -69,27 +75,17 @@ func (app *App) ListPlugins(ctx context.Context) (gen.PluginList, error) {
 }
 
 func (app *App) InstallPlugin(ctx context.Context, body io.Reader, _ int64, allowUnsigned bool) (gen.PluginInstallResult, error) {
-	reg, err := app.pluginRegistry()
+	service, err := app.requirePlugins()
 	if err != nil {
 		return gen.PluginInstallResult{}, err
 	}
-	data, err := io.ReadAll(io.LimitReader(body, bundle.MaxArchiveBytes+1))
-	if err != nil {
-		return gen.PluginInstallResult{}, problem(http.StatusBadRequest, "validation_failed", "The package upload did not complete.")
-	}
-	if len(data) > bundle.MaxArchiveBytes {
-		return gen.PluginInstallResult{}, problem(http.StatusRequestEntityTooLarge, "validation_failed", "The package exceeds 32 MiB.")
-	}
-	res, err := reg.Install(ctx, registry.InstallRequest{
-		Name: "upload.bnyplug", Data: data, AllowUnsigned: allowUnsigned, Actor: requestPrincipal(ctx).UserID,
-	})
+	res, err := service.Install(ctx, body, allowUnsigned, requestPrincipal(ctx).UserID)
 	if err != nil {
 		if mapped := pluginProblem(err); mapped != err {
 			return gen.PluginInstallResult{}, mapped
 		}
 		return gen.PluginInstallResult{}, problem(http.StatusUnprocessableEntity, "validation_failed", err.Error())
 	}
-	app.reconcilePlugins(ctx)
 	out := gen.PluginInstallResult{Plugin: pluginVersion(res.Plugin), Held: res.Held}
 	if res.Replaced != "" {
 		out.Replaced = &res.Replaced
@@ -98,28 +94,27 @@ func (app *App) InstallPlugin(ctx context.Context, body io.Reader, _ int64, allo
 }
 
 func (app *App) GetPlugin(ctx context.Context, id string) (gen.PluginVersion, error) {
-	reg, err := app.pluginRegistry()
+	service, err := app.requirePlugins()
 	if err != nil {
 		return gen.PluginVersion{}, err
 	}
-	row, err := reg.Get(ctx, id)
+	row, err := service.Get(ctx, id)
 	return pluginVersion(row), pluginProblem(err)
 }
 
 func (app *App) DeletePlugin(ctx context.Context, id string) error {
-	reg, err := app.pluginRegistry()
+	service, err := app.requirePlugins()
 	if err != nil {
 		return err
 	}
-	if err := reg.Delete(ctx, id); err != nil {
+	if err := service.Delete(ctx, id); err != nil {
 		return pluginProblem(err)
 	}
-	app.reconcilePlugins(ctx)
 	return nil
 }
 
 func (app *App) ApprovePlugin(ctx context.Context, id string, input gen.PluginApproval) (gen.PluginVersion, error) {
-	reg, err := app.pluginRegistry()
+	service, err := app.requirePlugins()
 	if err != nil {
 		return gen.PluginVersion{}, err
 	}
@@ -130,33 +125,31 @@ func (app *App) ApprovePlugin(ctx context.Context, id string, input gen.PluginAp
 			settings[name] = uint64(value)
 		}
 	}
-	row, err := reg.Approve(ctx, id, requestPrincipal(ctx).UserID, settings)
+	row, err := service.Approve(ctx, id, requestPrincipal(ctx).UserID, settings)
 	if err != nil {
 		return gen.PluginVersion{}, pluginProblem(err)
 	}
-	app.reconcilePlugins(ctx)
 	return pluginVersion(row), nil
 }
 
 func (app *App) SetPluginEnabled(ctx context.Context, id string, enabled bool) (gen.PluginVersion, error) {
-	reg, err := app.pluginRegistry()
+	service, err := app.requirePlugins()
 	if err != nil {
 		return gen.PluginVersion{}, err
 	}
-	row, err := reg.SetEnabled(ctx, id, enabled, "")
+	row, err := service.SetEnabled(ctx, id, enabled)
 	if err != nil {
 		return gen.PluginVersion{}, pluginProblem(err)
 	}
-	app.reconcilePlugins(ctx)
 	return pluginVersion(row), nil
 }
 
 func (app *App) ListPluginTrustKeys(ctx context.Context) ([]gen.PluginTrustKey, error) {
-	reg, err := app.pluginRegistry()
+	service, err := app.requirePlugins()
 	if err != nil {
 		return nil, err
 	}
-	keys, err := reg.ListTrustKeys(ctx)
+	keys, err := service.ListTrustKeys(ctx)
 	out := make([]gen.PluginTrustKey, 0, len(keys))
 	for _, key := range keys {
 		out = append(out, pluginTrustKey(key))
@@ -165,31 +158,20 @@ func (app *App) ListPluginTrustKeys(ctx context.Context) ([]gen.PluginTrustKey, 
 }
 
 func (app *App) AddPluginTrustKey(ctx context.Context, input gen.PluginTrustKeyCreate) (gen.PluginTrustKey, error) {
-	reg, err := app.pluginRegistry()
+	service, err := app.requirePlugins()
 	if err != nil {
 		return gen.PluginTrustKey{}, err
 	}
-	if _, err := trust.ParsePublicKey(input.PublicKey); err != nil {
-		return gen.PluginTrustKey{}, problem(http.StatusUnprocessableEntity, "validation_failed", "Enter a minisign public key.")
-	}
-	key, err := reg.AddTrustKey(ctx, input.Name, input.PublicKey, requestPrincipal(ctx).UserID)
+	key, err := service.AddTrustKey(ctx, input.Name, input.PublicKey, requestPrincipal(ctx).UserID)
 	return pluginTrustKey(key), pluginProblem(err)
 }
 
 func (app *App) DeletePluginTrustKey(ctx context.Context, id string) error {
-	reg, err := app.pluginRegistry()
+	service, err := app.requirePlugins()
 	if err != nil {
 		return err
 	}
-	return pluginProblem(reg.DeleteTrustKey(ctx, id))
-}
-
-// reconcilePlugins applies a local change at once; other nodes follow the
-// event log.
-func (app *App) reconcilePlugins(ctx context.Context) {
-	if app.plugins != nil {
-		_ = app.plugins.manager.Reconcile(context.WithoutCancel(ctx))
-	}
+	return pluginProblem(service.DeleteTrustKey(ctx, id))
 }
 
 func pluginVersion(p registry.Plugin) gen.PluginVersion {
