@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 
@@ -11,6 +12,9 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadevent"
 )
 
@@ -59,29 +63,29 @@ func TestNZBFastPollSchedule(t *testing.T) {
 // job's last attempt; the episode ends so the next observation may fire the
 // policy again, and the download no longer counts as stopped (DLD-119).
 func TestClientActionFinalFailure(t *testing.T) {
-	s := newSeedingHarness(t, nil, boolPointer(false), nil)
-	ctx := s.ctx
-	if err := s.app.store.Catalog.Download.UpdateOneID(s.id).SetPolicyEpisodes([]string{"no_seeders", "no_progress"}).
-		SetStoppedByPolicy(true).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	args := clientActionArgs{Client: movieTorrentClientID, Download: s.id, Action: clientStop, Ref: "ref",
+	ctx := t.Context()
+	app := openTestApp(t, rootFolderTestConfig(t, false))
+	id := newStoppedDownload(t, app).ID
+	args := clientActionArgs{Client: movieTorrentClientID, Download: id, Action: clientStop, Ref: "ref",
 		Condition: "no_seeders", PolicyID: "seedless", Policy: "No seeders"}
-	if err := s.app.recordClientActionFailed(ctx, args, errors.New("synthetic rejection")); err != nil {
+	if err := app.recordClientActionFailed(ctx, args, errors.New("synthetic rejection")); err != nil {
 		t.Fatal(err)
 	}
-	row := s.row()
+	row, err := app.store.Catalog.Download.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if row.StoppedByPolicy || len(row.PolicyEpisodes) != 1 || row.PolicyEpisodes[0] != "no_progress" {
 		t.Fatalf("row after failed stop: stopped %v, episodes %v", row.StoppedByPolicy, row.PolicyEpisodes)
 	}
-	events, err := s.app.store.Catalog.DownloadEvent.Query().
-		Where(downloadevent.DownloadIDEQ(s.id), downloadevent.TypeEQ("policy_stop_failed")).All(ctx)
+	events, err := app.store.Catalog.DownloadEvent.Query().
+		Where(downloadevent.DownloadIDEQ(id), downloadevent.TypeEQ("policy_stop_failed")).All(ctx)
 	if err != nil || len(events) != 1 || events[0].Reason == nil || *events[0].Reason != "no_seeders" {
 		t.Fatalf("failure events = %+v, %v", events, err)
 	}
 
 	// An action for a client that is gone is cancelled, not retried.
-	worker := &clientActionWorker{app: s.app}
+	worker := &clientActionWorker{app: app}
 	gone := args
 	gone.Client = "removed"
 	err = worker.Work(ctx, &river.Job[clientActionArgs]{JobRow: &rivertype.JobRow{Attempt: 1, MaxAttempts: clientActionAttempts}, Args: gone})
@@ -89,4 +93,43 @@ func TestClientActionFinalFailure(t *testing.T) {
 	if !errors.As(err, &cancel) {
 		t.Fatalf("action on a removed client = %v, want a cancel", err)
 	}
+}
+
+// A poll can read the Download before the final failure transaction commits.
+// Its observation must preserve the failure's changes to policy state.
+func TestClientActionFinalFailureDuringObservation(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		ctx := t.Context()
+		config := rootFolderTestConfig(t, false)
+		config.Database = database
+		app := openTestApp(t, config)
+		row := newStoppedDownload(t, app)
+
+		f := &tvWorkerFixture{tvImportFixture: tvImportFixture{T: t, app: app}, row: row}
+		work := f.startTorrent(tvObserveAction, movieTorrentClientID)
+		args := clientActionArgs{Client: movieTorrentClientID, Download: row.ID, Action: clientStop, Condition: "no_seeders"}
+		f.must(app.recordClientActionFailed(ctx, args, errors.New("synthetic rejection")))
+
+		// A paused observation freezes the clocks, so neither episode ends
+		// due to client progress. Only the failed stop ends its own episode.
+		obs := &dlclient.Observation{State: dlclient.StatePaused}
+		subject := policySubject{caps: dlclient.Caps{Protocol: dlclient.Torrent}, clientID: policyClientTorrent, mediaKind: "tv"}
+		updated, _, err := work.applyDownloadPolicy(ctx, row, subject, obs)
+		f.must(err)
+		if updated.StoppedByPolicy || !slices.Equal(updated.PolicyEpisodes, []string{"no_progress"}) {
+			t.Fatalf("row after overlapping observation: stopped %v, episodes %v", updated.StoppedByPolicy, updated.PolicyEpisodes)
+		}
+	})
+}
+
+func newStoppedDownload(t *testing.T, app *App) *ent.Download {
+	t.Helper()
+	row, err := app.store.Catalog.Download.Create().SetID("policy-stop").SetReleaseID("fixture:policy-stop").
+		SetReleaseTitle("Policy fixture").SetNzbURL("magnet:?xt=urn:btih:fixture").SetPhase(download.PhaseDownloading).
+		SetClientID("ref").SetPolicyEpisodes([]string{"no_progress", "no_seeders"}).SetStoppedByPolicy(true).
+		SetNoProgressSeconds(10).SetNoSeedersSeconds(10).Save(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return row
 }
