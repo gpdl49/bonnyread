@@ -127,10 +127,13 @@ write_dsn() {
 
 create_client() {
   local name=$1 secret=$2
-  kubectl run "$name" --image=postgres:18 --restart=Never \
-    --overrides="$(jq -nc --arg name "$name" --arg secret "$secret" '{
+  local postgres_image
+  postgres_image=$(kubectl get pod "$db_pod" -o jsonpath='{.spec.containers[?(@.name=="postgres")].image}')
+  test -n "$postgres_image"
+  kubectl run "$name" --image="$postgres_image" --restart=Never \
+    --overrides="$(jq -nc --arg name "$name" --arg secret "$secret" --arg image "$postgres_image" '{
       spec:{automountServiceAccountToken:false, containers:[{
-        name:$name, image:"postgres:18", command:["sleep","infinity"],
+        name:$name, image:$image, command:["sleep","infinity"],
         env:[{name:"DATABASE_URL", valueFrom:{secretKeyRef:{name:$secret,key:"dsn"}}}]
       }]}
     }')"
