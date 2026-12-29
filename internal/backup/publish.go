@@ -3,7 +3,7 @@ package backup
 import (
 	"fmt"
 
-	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 
 const stagingPrefix = ".bonnyread-archive-"

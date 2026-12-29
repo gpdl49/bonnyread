@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/lease"
-	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
 	"github.com/gpdl49/bonnyread/internal/node"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 
 // SQLitePeer opens another connection to a migrated test database. Only the

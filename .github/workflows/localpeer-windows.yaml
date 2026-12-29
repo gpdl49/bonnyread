@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/localpeer-windows.yaml
-      - internal/localpeer/**
+      - internal/platform/localpeer/**
       - go.mod
       - go.sum
   # Pull-request runs are paused while PRs merge without waiting for CI;
@@ -31,4 +31,4 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - name: Test named pipes on Windows
-        run: go test -count=1 -timeout=2m -v ./internal/localpeer
+        run: go test -count=1 -timeout=2m -v ./internal/platform/localpeer

@@ -18,7 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/gpdl49/bonnyread/internal/backup"
-	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/model"

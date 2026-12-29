@@ -9,9 +9,9 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	"github.com/gpdl49/bonnyread/internal/metrics/series"
-	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
-	"github.com/gpdl49/bonnyread/internal/telemetry"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
+	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 )
 
 // TestPluginCallMetricsAndSpans checks that each export call records

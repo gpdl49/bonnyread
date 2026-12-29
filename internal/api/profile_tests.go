@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 )
 
 // TestProfileRegex runs the regex test (07-profiles.md PRF-091) through the

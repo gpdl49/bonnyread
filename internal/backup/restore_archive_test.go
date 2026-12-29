@@ -15,7 +15,7 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
-	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 
 var fixtureVersions = []string{"20261212161723", "20261212165440"}

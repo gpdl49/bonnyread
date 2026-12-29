@@ -13,7 +13,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 )
 
 // Condition is {type, negate, required, params} (EVL-038). The parameter

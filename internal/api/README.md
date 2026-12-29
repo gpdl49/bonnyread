@@ -69,8 +69,8 @@ services. The [desktop app](../../desktop/app/README.md) is the client.
 On Windows, `LOCAL_ENDPOINT=default` listens at `\\.\pipe\bonnyread`. The
 `Desktop pairing and first run` workflow installs the service, pairs and creates
 the Owner on a Windows runner.
-The transport in `internal/localpeer` can be exercised independently with
-`go test -timeout 60s ./internal/localpeer` on a native Windows host. Its
+The transport in `internal/platform/localpeer` can be exercised independently with
+`go test -timeout 60s ./internal/platform/localpeer` on a native Windows host. Its
 tests use randomly named pipes and synthetic namespaces.
 
 For a manual check of the cases below, use the `NT SERVICE\bonnyread` service

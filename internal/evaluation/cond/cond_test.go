@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 )
 
 func ptr(v float64) *float64 { return &v }

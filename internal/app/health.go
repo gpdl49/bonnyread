@@ -18,7 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
-	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 
 var (

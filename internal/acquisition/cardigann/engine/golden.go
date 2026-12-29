@@ -19,7 +19,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 	"go.yaml.in/yaml/v4"
 	"golang.org/x/net/html"

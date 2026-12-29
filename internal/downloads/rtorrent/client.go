@@ -15,7 +15,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
 const Version = "0.9.8"

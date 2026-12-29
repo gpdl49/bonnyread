@@ -125,9 +125,9 @@ C. Kubernetes (D35, D36)
 
 ### 4. Code organisation
 
-_Status (2026-12-29), ARC-021, ARC-024 to ARC-026, ARC-028:_ in progress. The tree below is the target. `internal/api`, `internal/api/requestadapter` and `internal/platform/registry` are in place. The other packages are still one level below `internal/`, without `domain/` or `kinds/`:
+_Status (2026-12-29), ARC-021, ARC-024 to ARC-026, ARC-028:_ in progress. The tree below is the target. `internal/api`, `internal/api/requestadapter`, `internal/platform/registry` and the platform packages moved so far in R2a are in place. The other packages are still one level below `internal/`, without `domain/` or `kinds/`:
 
-- runtime: `store`, `storage`, `schedule`, `lease`, `claim`, `jobkey`, `node`, `notify`, `health`, `housekeeping`, `backup`, `httpx`, `ratelimit`, `dotnetregex`, `plugins`, `metrics`, `telemetry`, `credentials`, `projectkeys`, `localpeer`, `lan`, `service`;
+- runtime: `store`, `schedule`, `lease`, `claim`, `jobkey`, `node`, `notify`, `health`, `housekeeping`, `backup`, `ratelimit`, `plugins`, `metrics`, `credentials`;
 - domain: `acquisition`, `backlog`, `downloads`, `evaluation`, `fileclass`, `identity`, `importpipeline`, `library`, `libraryadoption`, `libraryscan`, `metadata`, `metadatawriter`, `naming`, `nzbfast`, `pcd`, `placement`, `profiles`, `recycle`, `releaseparser`, `request`, `settingspreview`, `tvimportplan`, `wanted`;
 - `app` is the composition root (ARC-020) and also holds the job workers and most TV and movie workflow code.
 

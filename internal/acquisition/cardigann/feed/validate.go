@@ -8,7 +8,7 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 )
 
 // SupportedSchemaVersions is the engine's Supported set (ACQ-047).

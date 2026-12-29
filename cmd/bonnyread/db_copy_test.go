@@ -14,7 +14,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/backup"
-	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/store"
 	catalogschema "github.com/gpdl49/bonnyread/internal/store/ent/migrate"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"

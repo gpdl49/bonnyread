@@ -13,7 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 
 // testCatalog holds one fully migrated SQLite catalog for a test binary.

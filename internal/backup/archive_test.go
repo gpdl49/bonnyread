@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/klauspost/compress/zstd"
 	_ "modernc.org/sqlite"
 )

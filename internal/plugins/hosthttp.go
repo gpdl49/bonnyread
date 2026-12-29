@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
 )
 

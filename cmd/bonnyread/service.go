@@ -12,8 +12,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/lan"
-	"github.com/gpdl49/bonnyread/internal/service"
+	"github.com/gpdl49/bonnyread/internal/platform/lan"
+	"github.com/gpdl49/bonnyread/internal/platform/service"
 )
 
 const serviceUsage = `usage: bonnyread service install [--scope system|user] [--data DIR] [--user ACCOUNT] [--grant-pairing USER|current-user]... [--env KEY=VALUE]...

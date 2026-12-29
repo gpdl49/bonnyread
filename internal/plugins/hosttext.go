@@ -12,7 +12,7 @@ import (
 	"github.com/andybalholm/cascadia"
 	"github.com/dlclark/regexp2"
 
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 )
