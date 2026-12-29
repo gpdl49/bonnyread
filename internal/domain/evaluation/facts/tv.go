@@ -17,7 +17,7 @@ func TV(title string, base cond.Facts, item Item) (cond.Facts, error) {
 }
 
 // FromTV builds condition facts from an already parsed TV release.
-func FromTV(title string, parsed releaseparser.TVRelease, base cond.Facts, item Item) cond.Facts {
+func FromTV(title string, parsed releaseparser.LegacyTVRelease, base cond.Facts, item Item) cond.Facts {
 	structure := parsed.Structure
 	facts := FromMovie(title, movie.Release{Title: structure.Title, Year: structure.Year, Attributes: parsed.Attributes}, base, item)
 	facts.Editions = cond.Known[[]string]{}

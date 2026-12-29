@@ -7,9 +7,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 )
 
-// TVRelease is the parsed TV structure and the video attributes shared by
+// LegacyTVRelease is the parsed TV structure and the video attributes shared by
 // profile testing, release evaluation and library-file evaluation.
-type TVRelease struct {
+type LegacyTVRelease struct {
 	Structure   tv.Release
 	Attributes  movie.Attributes
 	NamedSource bool
@@ -17,25 +17,25 @@ type TVRelease struct {
 
 // ParseTVRelease reads Sonarr's attributes from the complete name. It can
 // still read quality and other attributes from a name without TV numbering.
-func ParseTVRelease(title string) (TVRelease, error) {
+func ParseTVRelease(title string) (LegacyTVRelease, error) {
 	structure, err := tv.Parse(title)
 	if err != nil && !errors.Is(err, tv.ErrNotParsed) {
-		return TVRelease{}, err
+		return LegacyTVRelease{}, err
 	}
 	return tvRelease(title, structure)
 }
 
-func tvRelease(title string, structure tv.Release) (TVRelease, error) {
+func tvRelease(title string, structure tv.Release) (LegacyTVRelease, error) {
 	if structure.Name != "" {
 		title = structure.Name // Sonarr has turned a reversed name around.
 	}
 	sonarr, err := tv.ParseAttributes(title)
 	if err != nil {
-		return TVRelease{}, err
+		return LegacyTVRelease{}, err
 	}
 	languages, err := tv.ParseLanguages(title)
 	if err != nil {
-		return TVRelease{}, err
+		return LegacyTVRelease{}, err
 	}
 
 	// Shared codec, HDR and other video observations use the metadata
@@ -48,7 +48,7 @@ func tvRelease(title string, structure tv.Release) (TVRelease, error) {
 	}
 	shared, err := movie.Parse(metadata)
 	if err != nil {
-		return TVRelease{}, err
+		return LegacyTVRelease{}, err
 	}
 	attrs := shared.Attributes
 	attrs.Source = sonarr.Quality.Source
@@ -60,5 +60,5 @@ func tvRelease(title string, structure tv.Release) (TVRelease, error) {
 	if structure.SubGroup != "" {
 		attrs.Group = structure.SubGroup
 	}
-	return TVRelease{Structure: structure, Attributes: attrs, NamedSource: sonarr.NamedSource}, nil
+	return LegacyTVRelease{Structure: structure, Attributes: attrs, NamedSource: sonarr.NamedSource}, nil
 }

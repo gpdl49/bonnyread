@@ -21,7 +21,7 @@ type EpisodeTarget struct {
 	AirDate string
 }
 
-func (r *run) matchEpisode(title string, target EpisodeTarget) releaseparser.TVRelease {
+func (r *run) matchEpisode(title string, target EpisodeTarget) releaseparser.LegacyTVRelease {
 	matches := func(seriesTitle string) bool {
 		if target.Daily {
 			_, ok := tv.MatchDailyEpisode(title, seriesTitle, target.AirDate)
@@ -36,13 +36,13 @@ func (r *run) matchEpisode(title string, target EpisodeTarget) releaseparser.TVR
 	}
 	if !matched {
 		r.add(StageMatch, r.matchCode(), Fail, params)
-		return releaseparser.TVRelease{}
+		return releaseparser.LegacyTVRelease{}
 	}
 
 	parsed, err := timedTVParse(title)
 	if err != nil {
 		r.unparseable("tv")
-		return releaseparser.TVRelease{}
+		return releaseparser.LegacyTVRelease{}
 	}
 	r.intake(parsed.Attributes)
 	if !r.rejected {
