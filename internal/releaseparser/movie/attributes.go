@@ -10,7 +10,7 @@ import (
 	"github.com/dlclark/regexp2"
 )
 
-func (m *matcher) releaseGroup(input []rune) (string, []rune) {
+func (m *matcher) releaseGroup(input []rune, afterYear bool) (string, []rune) {
 	// Walk the repost chain from the end. Matching a repeated suffix at
 	// every dash would re-scan the same tags when the last tag is unknown.
 	end := m.groupEnd(input)
@@ -52,14 +52,38 @@ func (m *matcher) releaseGroup(input []rune) (string, []rune) {
 			}
 			return value, append(slices.Clone(input[:group.Index]), input[group.Index+group.Length:]...)
 		}
-		if rule != codecDashGroup && rule != knownBracketGroup && (m.find(invalidGroup, group.Runes()) != nil ||
+		// Radarr accepts REPACK in the explicit bracketed group position.
+		// The revision parser still reads the marker from the whole name.
+		bracketRepack := rule == bracketGroup && strings.EqualFold(group.String(), "repack")
+		if rule != codecDashGroup && rule != knownBracketGroup && !bracketRepack && (m.find(invalidGroup, group.Runes()) != nil ||
 			m.find(qualityBoundary, group.Runes()) != nil || m.find(compactDiscQuality, group.Runes()) != nil) {
+			if rule == bracketGroup {
+				return "", input
+			}
 			continue
 		}
 		// Keep the metadata on either side of a recognized group, including
 		// the original token boundaries.
 		metadata := append(slices.Clone(input[:group.Index]), input[group.Index+group.Length:]...)
 		return group.String(), metadata
+	}
+	boundaries := m.all(groupResolution, groupInput)
+	if len(boundaries) == 0 {
+		boundaries = m.all(qualityBoundary, groupInput)
+	}
+	if len(boundaries) > 0 || afterYear {
+		offset := 0
+		if len(boundaries) > 0 {
+			last := boundaries[len(boundaries)-1]
+			offset = last.Index + last.Length
+		}
+		if matches := m.all(inlineGroup, groupInput[offset:]); len(matches) > 0 {
+			group := matches[len(matches)-1].GroupByName("group")
+			if m.find(invalidGroup, group.Runes()) == nil && m.find(qualityBoundary, group.Runes()) == nil {
+				start := offset + group.Index
+				return group.String(), append(slices.Clone(input[:start]), input[start+group.Length:]...)
+			}
+		}
 	}
 	return "", input
 }

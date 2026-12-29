@@ -549,7 +549,7 @@ On a version conflict, re-evaluate once against fresh state. This removes the do
   - Conditions for types invalid in a kind are dropped for that kind, as in Profilarr's `filterConditionsForArrType` but data-driven.
   - Other kinds (music, book, comic, adult scene) use `all` rows (§6 I2).
 - **Enum mapping** happens once at compile: PCD source/resolution/modifier/flag/language *names* → canonical IDs. There are no per-app integer ids.
-- **Built-in CF tests** (`custom_format_tests`) run through the same engine in CI and in the UI. The Dictionarry test suite is the acceptance test for `cond/` (§1.4).
+- **Built-in CF tests** (`custom_format_tests`) run through the same engine in CI and in the UI. CI also compares Dictionarry v2 release samples with Profilarr v2 for E1.3. See the [comparison report](../verification/dictionarry-disagreements.md).
 - **Only reachable CFs are compiled for the hot path**: those scored non-zero in at least one profile used by an active slot or rule for that kind. The testing UI compiles on demand.
 
 ### 3.18 Autograb rules (library-less; later phase, D16)

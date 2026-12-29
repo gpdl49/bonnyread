@@ -142,10 +142,12 @@ func twoLetter(tag string) string {
 // so custom-format conditions on codec, HDR, bit depth, audio and container
 // read what the file holds rather than only its name (EVL-009, IMP-014).
 // Evaluation never probes: a file not probed yet keeps its name facts.
-func withProbe(ctx context.Context, client *ent.Client, file *ent.CatalogFile, incumbent *evaluate.Incumbent) {
-	if info := cachedProbe(ctx, client, file); info != nil {
+func withProbe(ctx context.Context, client *ent.Client, file *ent.CatalogFile, incumbent *evaluate.Incumbent) *libraryscan.MediaInfo {
+	info := cachedProbe(ctx, client, file)
+	if info != nil {
 		incumbent.Facts = facts.ApplyProbe(incumbent.Facts, probeFacts(*info))
 	}
+	return info
 }
 
 // fileMediaInfo is the {MediaInfo …} naming input of a library file, nil

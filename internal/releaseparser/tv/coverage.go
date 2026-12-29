@@ -60,7 +60,7 @@ func MatchCoverage(release, seriesTitle string) (Coverage, int, bool) {
 	prefix := release[:start]
 	last, _ := utf8.DecodeLastRuneInString(prefix)
 	title := normalizedTitle(seriesTitle)
-	if !titleSeparator(last) || title == "" || !strings.EqualFold(normalizedTitle(prefix), title) {
+	if !titleSeparator(last) || title == "" || !matchesSeriesPrefix(prefix, title) {
 		return Coverage{}, 0, false
 	}
 

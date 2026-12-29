@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 )
 
@@ -91,20 +91,20 @@ func validSeason(target SeasonTarget) bool {
 
 // matchSeason maps the release to an exact set of the target's episodes.
 // Anything it cannot map exactly is a match-stage rejection.
-func (r *run) matchSeason(title string, target SeasonTarget) (movie.Release, covered) {
+func (r *run) matchSeason(title string, target SeasonTarget) (releaseparser.TVRelease, covered) {
 	params := map[string]any{"seriesTitle": target.SeriesTitle, "season": target.Season}
-	fail := func(reason string) (movie.Release, covered) {
+	fail := func(reason string) (releaseparser.TVRelease, covered) {
 		params["reason"] = reason
 		r.add(StageMatch, r.matchCode(), Fail, params)
-		return movie.Release{}, covered{}
+		return releaseparser.TVRelease{}, covered{}
 	}
 	if !validSeason(target) {
 		return fail("season_snapshot")
 	}
 	var coverage tv.Coverage
-	offset, matched := 0, false
+	matched := false
 	for _, name := range append([]string{target.SeriesTitle}, target.Aliases...) {
-		if coverage, offset, matched = tv.MatchCoverage(title, name); matched {
+		if coverage, _, matched = tv.MatchCoverage(title, name); matched {
 			break
 		}
 	}
@@ -132,17 +132,17 @@ func (r *run) matchSeason(title string, target SeasonTarget) (movie.Release, cov
 	params["episodes"] = result.numbers()
 	params["fullSeason"] = result.full
 
-	parsed, err := timedParse(title[offset:])
+	parsed, err := timedTVParse(title)
 	if err != nil {
 		r.unparseable("tv")
-		return movie.Release{}, covered{}
+		return releaseparser.TVRelease{}, covered{}
 	}
 	r.intake(parsed.Attributes)
 	if r.rejected {
-		return movie.Release{}, covered{}
+		return releaseparser.TVRelease{}, covered{}
 	}
 	r.add(StageMatch, r.matchCode(), Pass, params)
-	return movie.Release{Title: target.SeriesTitle, Attributes: parsed.Attributes}, result
+	return parsed, result
 }
 
 // seasonGates are the stage 3 item gates that depend on the covered

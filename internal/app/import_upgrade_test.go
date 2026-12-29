@@ -6,8 +6,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
+	"time"
 
+	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -16,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 )
 
 const upgradeOldContent = "the old episode file"
@@ -37,6 +41,89 @@ func (f *tvWorkerFixture) seedEpisodeFile(rel, quality string) *ent.CatalogFile 
 	catalog.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(f.slot.ID).ExecX(ctx)
 	catalog.ItemSlot.UpdateOneID(f.slot.ID).SetCoverage(itemslot.CoverageComplete).ExecX(ctx)
 	return file
+}
+
+func TestTVFileHolderQualityEvidence(t *testing.T) {
+	f := newTVWorkerFixture(t, store.DatabaseConfig{})
+	if f.app.scans != nil {
+		f.app.scans.prober = nil
+	}
+	ctx, catalog := t.Context(), f.app.store.Catalog
+	root := catalog.RootFolder.GetX(ctx, f.place.RootFolderID)
+	const web = "Harbor.Signal.S01E01.1080p.WEB-DL-QUAY"
+	const pack = "Harbor.Signal.S01.2160p.COMPLETE.UHD.BluRay.HEVC-FERRY"
+	cases := []struct {
+		name, filename, stored, imported, want, source, group string
+		probe                                                 bool
+	}{
+		{name: "resolution only", filename: "Pilot 1080p", stored: "WEBDL-1080p", want: "WEBDL-1080p", source: "web_dl"},
+		{name: "no quality in file name", filename: "Pilot", stored: "WEBDL-1080p", want: "WEBDL-1080p", source: "web_dl"},
+		{name: "file name is the only named source", filename: "BluRay Memories 1080p", stored: "WEBDL-1080p", want: "Bluray-1080p", source: "bluray"},
+		{name: "import survives resolution-only rename", filename: "Pilot A 1080p", stored: "WEBDL-1080p", imported: web, want: "WEBDL-1080p", source: "web_dl", group: "QUAY"},
+		{name: "import survives rename without quality", filename: "Pilot B", stored: "WEBDL-1080p", imported: web, want: "WEBDL-1080p", source: "web_dl", group: "QUAY"},
+		{name: "import beats episode title source word", filename: "BluRay Memories B 1080p", stored: "WEBDL-1080p", imported: web, want: "WEBDL-1080p", source: "web_dl", group: "QUAY"},
+		{name: "Sonarr corrects stale movie quality", filename: "Pilot C", stored: "BR-DISK", imported: pack, want: "Bluray-2160p", source: "bluray", group: "FERRY"},
+		{name: "stored source and measured resolution", filename: "Pilot D 1080p", stored: "WEBDL-1080p", want: "WEBDL-720p", source: "web_dl", probe: true},
+		{name: "import source and measured resolution", filename: "BluRay Memories C 1080p", stored: "WEBDL-1080p", imported: web, want: "WEBDL-720p", source: "web_dl", group: "QUAY", probe: true},
+		{name: "import without a source still wins over path", filename: "BluRay Memories D 1080p", stored: "WEBDL-1080p", imported: "Harbor.Signal.S01E01.1080p", want: "WEBDL-1080p", source: "web_dl"},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			file := f.seedEpisodeFile("Season 01/Harbor Signal - S01E01 - "+tc.filename+".mkv", tc.stored)
+			if tc.imported != "" {
+				id := "import-evidence-" + strconv.Itoa(i)
+				row := catalog.Download.Create().SetID(id).SetReleaseID("fixture:" + id).SetReleaseTitle(tc.imported).
+					SetLibraryPath("Season 01/name before rename.mkv").SetNzbURL("https://indexer.invalid/fixture").
+					SetPhase(download.PhaseImported).SaveX(ctx)
+				catalog.DownloadTarget.Create().SetDownloadID(row.ID).SetItemID(f.slot.ItemID).
+					SetItemSlotID(f.slot.ID).SetSlotDefinitionID(f.slot.SlotDefinitionID).
+					SetOutcome(downloadtarget.OutcomeImported).SetMediaFileID(file.ID).ExecX(ctx)
+			}
+			var info *libraryscan.MediaInfo
+			if tc.probe {
+				probe := libraryscan.MediaInfo{Width: 1280, Height: 720}
+				info = &probe
+				file = catalog.CatalogFile.UpdateOne(file).SetFileKey("2049:" + strconv.Itoa(i)).SetMtimeNs(1234).SaveX(ctx)
+				key, err := libraryscan.ContentKey("", libraryscan.Entry{Key: *file.FileKey, Size: file.SizeBytes, MtimeNs: file.MtimeNs})
+				if err != nil {
+					t.Fatal(err)
+				}
+				data, err := json.Marshal(probe)
+				if err != nil {
+					t.Fatal(err)
+				}
+				catalog.ProbeResult.Create().SetContentKey(key).SetSchemaVersion(libraryscan.ProbeSchemaVersion).SetResult(data).
+					SetProbedAt(time.Now()).ExecX(ctx)
+			}
+			holder, err := fileHolder(ctx, catalog, file, "tv")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if holder.Quality.Quality != tc.want || holder.Facts.Quality.Value != tc.want || holder.Facts.Source.Value != tc.source || holder.Group != tc.group {
+				t.Fatalf("holder name=%q quality=%q CF quality=%q source=%q group=%q", holder.Name, holder.Quality.Quality, holder.Facts.Quality.Value, holder.Facts.Source.Value, holder.Group)
+			}
+			if tc.imported != "" && holder.Name != tc.imported {
+				t.Fatalf("holder evidence = %q, want imported release %q", holder.Name, tc.imported)
+			}
+			if tc.probe {
+				if holder.Facts.Resolution.Value != "720p" {
+					t.Fatalf("holder resolution = %q, want probed 720p", holder.Facts.Resolution.Value)
+				}
+				if got := fileQuality(rootfolder.MediaKindTv, holder.Name, file.Quality, info); got != tc.want {
+					t.Fatalf("probe-derived scan quality = %q, want %q", got, tc.want)
+				}
+			} else {
+				changes := libraryscan.Result{Updates: []libraryscan.Update{{ID: int(file.ID), Path: file.Path, Size: file.SizeBytes}}}
+				if got := f.app.examineChanged(ctx, root, changes)[int(file.ID)]; got != tc.want {
+					t.Fatalf("scan quality = %q, want %q", got, tc.want)
+				}
+			}
+		})
+	}
+	movie, err := fileHolder(ctx, catalog, &ent.CatalogFile{Path: "Lantern Harbor.2024.1080p.BluRay.mkv", Quality: "WEBDL-1080p"}, "movie")
+	if err != nil || movie.Quality.Quality != "WEBDL-1080p" || movie.Facts.Source.Value != "bluray" {
+		t.Fatalf("movie holder quality=%q source=%q error=%v", movie.Quality.Quality, movie.Facts.Source.Value, err)
+	}
 }
 
 func (f *tvWorkerFixture) setRecycleBin() string {
@@ -209,7 +296,9 @@ func TestTVImportUpgradeReplacesSamePath(t *testing.T) {
 // download is imported as not an upgrade (IMP-032, DLD-086).
 func TestTVImportRefusesNonUpgrade(t *testing.T) {
 	f, roots, row := journaledTVFixture(t, store.DatabaseConfig{})
-	old := f.seedEpisodeFile("shows/tvdb-101/Season 01/Harbor.Signal.S01E02.1080p.WEB-DL.mkv", "")
+	// The existing file's name says WEB-DL. An old scan's stale stored
+	// quality must not make an equal release look like an upgrade.
+	old := f.seedEpisodeFile("shows/tvdb-101/Season 01/Harbor.Signal.S01E02.1080p.WEB-DL.mkv", "HDTV-1080p")
 	f.run(tvImportAction)
 	f.want(download.PhaseImported, "not_an_upgrade")
 	wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomeNotWanted, "")

@@ -26,7 +26,7 @@ var (
 // SxxEyy coordinate in standard season order. It tolerates case, common title
 // separators and conventional release metadata. It rejects specials, packs,
 // ranges, alternative coordinates, and suffixes that could extend the episode
-// number. Daily, anime absolute and alternate titles need a different matcher.
+// number. Daily and anime absolute numbers need a different matcher.
 func MatchesSingleEpisode(release, seriesTitle string, season, episode int) bool {
 	if season <= 0 || episode <= 0 || len(release) > maxTitleBytes || len(seriesTitle) > maxTitleBytes ||
 		!utf8.ValidString(release) || !utf8.ValidString(seriesTitle) || strings.ContainsAny(release, "/\\\x00") {
@@ -40,7 +40,7 @@ func MatchesSingleEpisode(release, seriesTitle string, season, episode int) bool
 	prefix := release[:match[0]]
 	last, _ := utf8.DecodeLastRuneInString(prefix)
 	title := normalizedTitle(seriesTitle)
-	if !titleSeparator(last) || title == "" || !strings.EqualFold(normalizedTitle(prefix), title) {
+	if !titleSeparator(last) || title == "" || !matchesSeriesPrefix(prefix, title) {
 		return false
 	}
 	actualSeason, seasonErr := strconv.Atoi(release[match[2]:match[3]])
@@ -49,6 +49,24 @@ func MatchesSingleEpisode(release, seriesTitle string, season, episode int) bool
 		return false
 	}
 	return unambiguousSuffix(release[match[1]:])
+}
+
+// matchesSeriesPrefix accepts a leading anime subgroup before an otherwise
+// exact series name. Numbering and suffix validation still apply.
+func matchesSeriesPrefix(prefix, title string) bool {
+	if strings.EqualFold(normalizedTitle(prefix), title) {
+		return true
+	}
+	if !strings.HasPrefix(prefix, "[") {
+		return false
+	}
+	end := strings.IndexByte(prefix, ']')
+	if end <= 1 {
+		return false
+	}
+	group := prefix[1:end]
+	return strings.TrimSpace(group) == group && !strings.ContainsRune(group, '[') &&
+		strings.EqualFold(normalizedTitle(prefix[end+1:]), title)
 }
 
 func normalizedTitle(title string) string {
