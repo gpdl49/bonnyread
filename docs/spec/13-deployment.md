@@ -10,7 +10,7 @@ This file specifies how bonnyread is installed, configured, stored, backed up an
 - D42: public development images build without project keys. Only official release builds receive the keys. Signing is due for the first public release.
 - DEP-044: no `linux/arm/v7` image, because `riversqlite` does not compile for 32-bit targets.
 - DEP-060: the chart has no `trustedProxies` value (use `extraEnv`), and it still requires `indexer.url` and `nzbfast.url`.
-- PostgreSQL as the chart default and bundled NZBFast are decided, not built yet (D35, D39).
+- The chart defaults to PostgreSQL and can bundle NZBFast (D35, D39; [#390](https://github.com/gpdl49/bonnyread/pull/390)). The `Chart` workflow installs and upgrades both on a temporary cluster and tests the external options.
 
 ## Concepts
 
@@ -136,7 +136,7 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 
 **DEP-060** (MUST) Other values:
 - The chart **MUST** offer a preconfigured NZBFast instance from its upstream image or chart, with shared paths writable by both containers despite default UIDs 65534 and 65532. An external NZBFast remains supported (D39).
-- Renovate **MUST** propose NZBFast version updates and run qualification on those PRs. Bonnyread accepts the qualified range, blocks versions below it and warns above it without stopping downloads. Settings drift that threatens imports still blocks. This is decided, not built yet (D39).
+- Renovate **MUST** propose NZBFast version updates and run qualification on those PRs. Bonnyread accepts the qualified range, blocks versions below it and warns above it without stopping downloads. Settings drift that threatens imports still blocks (D39). Built: `internal/nzbfast/qualification.json` lists the qualified releases (1.7.1 to 1.11.0), and one Renovate pull request updates it together with the chart ([#389](https://github.com/gpdl49/bonnyread/pull/389), [#403](https://github.com/gpdl49/bonnyread/pull/403)). No Renovate pull request has been seen yet.
 - `metrics.podMonitor` scrapes `/metrics` on every pod; `metrics.serviceMonitor` scrapes `/metrics/cluster` once through the Service (A9). Both use `bearerTokenSecret`: an API key of a *Metrics scraper* service account, supplied or created by a post-install hook running `bonnyread admin create-service-account --preset metrics`.
 - `auth.oidc.providers[]` (issuer, clientId, `clientSecretRef`, groups claim, group→role rules) are seeded into the database at install and are then edited in the UI; `auth.bootstrapOwner` (OIDC group, or username plus a password secret).
 - Pod security: `runAsNonRoot`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, drop ALL capabilities, `seccompProfile: RuntimeDefault`.

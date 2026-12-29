@@ -68,7 +68,7 @@ New invariants that the monolith adds, because it runs HA (D14):
 
 ### 3.1 Module structure
 
-_2026-12-29._ D37 moves the code into platform, domain and kinds before TV automation, starting with the registrar and dependency checks after adult removal. This is decided, not built yet.
+_2026-12-29._ D37 moves the code into platform, domain and kinds before TV automation, starting with the registrar and dependency checks after adult removal. The dependency checks are built ([#401](https://github.com/gpdl49/bonnyread/pull/401)).
 
 One Go module, `github.com/gpdl49/bonnyread`, and one binary. Wiring is explicit in a composition root, following autobrr's hand-wired `main.go` ([autobrr.md](../analysis/autobrr.md) l.30). There is no DI container, no `init()` registration and no reflection dispatch.
 

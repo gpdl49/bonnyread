@@ -151,7 +151,7 @@ plugins/<kind>/<id>/      first-party WASM plug-in sources, built to .wasm in CI
 
 **ARC-020** (MUST) Wiring **MUST** be explicit in the composition root (`internal/app`). There **MUST NOT** be a dependency-injection container, `init()`-based registration or reflection-based dispatch. _Source: design/runtime.md §3.1; D19._
 
-_Status (2026-12-29), ARC-021–028:_ D37 schedules the behaviour-preserving restructure before TV automation, after adult removal. The registrar and dependency enforcement come first. The restructure is decided, not built yet. D36 retains the two-process PostgreSQL CI tests and requires new code to stay safe across nodes.
+_Status (2026-12-29), ARC-021–028:_ D37 schedules the behaviour-preserving restructure before TV automation, after adult removal. Dependency enforcement is built: `TestDependencyGraph` fails on a new violation, and the known ones are listed in `internal/app/testdata/restructure/exceptions.txt` ([#401](https://github.com/gpdl49/bonnyread/pull/401)). The registrar and the moves follow the [restructure contract](../design/restructure.md#delivery-sequence). D36 retains the two-process PostgreSQL CI tests and requires new code to stay safe across nodes.
 
 **ARC-021** (MUST) Package dependencies **MUST** obey these rules:
 

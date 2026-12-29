@@ -1,6 +1,6 @@
 # Isolated Kubernetes rehearsal
 
-This is the existing disposable SQLite development smoke test. The P1 deployment uses one Helm-managed application replica with PostgreSQL (D35, D36). Chart defaults and bundled NZBFast are decided, not built yet. The supervised P1 trial uses a separate test library and separate download clients (D42).
+This is the existing disposable SQLite development smoke test. The P1 deployment uses one Helm-managed application replica with PostgreSQL (D35, D36). See the [operations guide](operations.md) for the PostgreSQL chart and recovery rehearsal. The supervised P1 trial uses a separate test library and separate download clients (D42).
 
 Use this profile to check the shipped web UI, first Owner, fixture metadata,
 probes, and SQLite persistence on a disposable Kubernetes installation. The

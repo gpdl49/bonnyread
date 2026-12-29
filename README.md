@@ -36,7 +36,7 @@ Bonnyread drives external download clients. [D21](docs/decisions.md#d21-usenet-d
 
 - A headless **Go core server** holds all business logic and exposes a REST API (`/api/v1`, OpenAPI), live events (SSE) and Prometheus metrics.
 - **Clients** share a static SvelteKit UI built with Vite 8 and Rolldown. The core serves the web UI. The [desktop app](desktop/app/README.md) (Tauri) bundles the same UI. Mobile apps come later.
-- **P1 deployment** is Helm on Kubernetes with PostgreSQL and one application replica. The PostgreSQL chart default and managed NZBFast are decided, not built yet. SQLite is for development and tests. Multiple replicas are P2, while desktop, native packages and service installers are deferred. [Decisions D35–D39](docs/decisions.md#d35-p1-runs-on-kubernetes-with-postgresql).
+- **P1 deployment** is Helm on Kubernetes with PostgreSQL and one application replica. The chart defaults to PostgreSQL and can deploy NZBFast. See the [operations guide](docs/operations.md). SQLite is for development and tests. Multiple replicas are P2, while desktop, native packages and service installers are deferred. [Decisions D35–D39](docs/decisions.md#d35-p1-runs-on-kubernetes-with-postgresql).
 - Bonnyread-owned data uses **ent** with Atlas migrations. **River** owns the durable job queue and its migrations. Profiles use the Profilarr/Dictionarry PCD format. Plug-ins are WebAssembly.
 
 ## Repository layout
@@ -227,21 +227,23 @@ read -sx BONNYREAD_TVDB_API_KEY  # prompts without echoing; likewise for TMDb
 go build -tags webui -ldflags (./scripts/build-ldflags) -o /tmp/bonnyread ./cmd/bonnyread
 ```
 
-Only official release builds receive the project keys (D42). For those builds, pass the keys as BuildKit secrets. The `Dockerfile`
+Only official release builds receive the project keys (D42). For those builds, set the build argument below and pass both keys as BuildKit secrets. The `Dockerfile`
 mounts them only for the build step, so they never reach a build argument,
 the image history or a layer other than the binary:
 
 ```fish
 docker buildx build \
+    --build-arg BONNYREAD_REQUIRE_PROJECT_KEYS=1 --no-cache-filter binary \
     --secret id=tvdb_api_key,env=BONNYREAD_TVDB_API_KEY \
     --secret id=tmdb_api_key,env=BONNYREAD_TMDB_API_KEY \
     -t bonnyread:release .
 ```
 
-Both secrets are optional. The project’s TVDB and TMDb keys are stored in
-GitHub Actions secrets. The image workflow in `.github/workflows/image.yaml`
-currently builds development images without project keys. The official-release
-injection path is decided, not built yet (D42).
+A release build fails if a key is missing. Without the build argument, the
+image has no project keys, even if the secrets are passed. The project’s keys
+are stored in GitHub Actions secrets. `.github/workflows/image.yaml` and
+`packages.yaml` use them only for a pushed stable `vMAJOR.MINOR.PATCH` tag.
+Images from `main` have none.
 
 With a working TMDb credential, search for a movie by title on the dashboard
 and choose **Monitor**. Any number of movies can be monitored.
