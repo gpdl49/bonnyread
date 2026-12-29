@@ -19,9 +19,9 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
-	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"

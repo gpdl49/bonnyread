@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdcodec"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettingspreset"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/namingpreset"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualitysizepreset"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/profiles/pcdcodec"
 )
 
 // Presets materialise one row per live entity (07-profiles §3.16). An entity

@@ -339,7 +339,7 @@ func (m *matcher) parseQualityName(name string) quality {
 	// Deliberate divergence: Radarr returns SDTV for a bare x264 tag with no
 	// source or resolution. No pinned Radarr fixture asserts it, and a codec
 	// alone says nothing about the source, so Bonnyread keeps Unknown
-	// (internal/evaluation/quality TestDeriveFromParsedTitles).
+	// (internal/domain/evaluation/quality TestDeriveFromParsedTitles).
 
 	if contains("848x480") {
 		// Radarr compares "dvd" case-sensitively here.

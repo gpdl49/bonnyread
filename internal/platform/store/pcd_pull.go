@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdblob"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
@@ -20,8 +22,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdtreefile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
-	"github.com/gpdl49/bonnyread/internal/profiles/validate"
 )
 
 // The apply phase of a pull (07-profiles §5.1 steps 7 to 13, PRF-026). One

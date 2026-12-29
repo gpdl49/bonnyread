@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/pcd/pcdtest"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/pcdtest"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"

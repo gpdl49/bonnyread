@@ -1,6 +1,6 @@
 #!/bin/sh
 # Release step (07-profiles PRF-015, OPN-062): writes the bundled profile
-# database snapshot into internal/pcd/bundled/snapshot/ for one release
+# database snapshot into internal/domain/profiles/pcd/bundled/snapshot/ for one release
 # build. Do not commit its output; see the README there for why.
 #
 #   scripts/bundle-pcd-snapshot <database commit> [schema tag]
@@ -13,7 +13,7 @@ commit=${1:?usage: bundle-pcd-snapshot <database commit> [schema tag]}
 repo=https://github.com/Dictionarry-Hub/database
 schema_repo=https://github.com/Dictionarry-Hub/schema
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-out="$root/internal/pcd/bundled/snapshot"
+out="$root/internal/domain/profiles/pcd/bundled/snapshot"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 

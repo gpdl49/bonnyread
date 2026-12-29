@@ -11,12 +11,12 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 // pcdHTTP drives the PCD entity API through a real listener with a

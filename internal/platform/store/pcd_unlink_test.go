@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
@@ -11,7 +12,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 // PRF-013: an unused database unlinks outright; a used one is refused with

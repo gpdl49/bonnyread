@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
-	"github.com/gpdl49/bonnyread/internal/profiles/validate"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
 )
 
 func (f pcdFixture) reset(t *testing.T, reset PcdReset) (PcdWriteResult, error) {

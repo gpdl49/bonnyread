@@ -8,12 +8,12 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpatch"
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
-	"github.com/gpdl49/bonnyread/internal/profiles/validate"
 )
 
 // PCD patch storage (07-profiles §3.6, §3.7, PRF-104). Each write runs inside

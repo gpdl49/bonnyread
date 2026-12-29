@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/evaluation/cftest"
-	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cftest"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 )
 
 // PcdCustomFormatTests returns a custom format entity's tests for one score

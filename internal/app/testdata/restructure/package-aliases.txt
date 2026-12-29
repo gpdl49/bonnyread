@@ -1,12 +1,4 @@
 internal/backup internal/platform/backup
-internal/evaluation/cftest internal/domain/evaluation/cftest
-internal/evaluation/cond internal/domain/evaluation/cond
-internal/evaluation/customformat internal/domain/evaluation/customformat
-internal/evaluation/evaluate internal/domain/evaluation/evaluate
-internal/evaluation/facts internal/domain/evaluation/facts
-internal/evaluation/quality internal/domain/evaluation/quality
-internal/evaluation/rank internal/domain/evaluation/rank
-internal/evaluation/simulate internal/domain/evaluation/simulate
 internal/fileclass internal/domain/importing/fileclass
 internal/importpipeline internal/domain/importing/pipeline
 internal/library internal/domain/library
@@ -15,13 +7,7 @@ internal/libraryscan internal/domain/library/scan
 internal/metadatawriter internal/domain/importing/metadatawriter
 internal/metrics internal/platform/metrics
 internal/naming internal/domain/naming
-internal/pcd internal/domain/profiles/pcd
-internal/pcd/bundled internal/domain/profiles/pcd/bundled
-internal/pcd/pcdtest internal/domain/profiles/pcd/pcdtest
 internal/placement internal/domain/importing/placement
-internal/profiles/merge internal/domain/profiles/merge
-internal/profiles/pcdcodec internal/domain/profiles/pcdcodec
-internal/profiles/validate internal/domain/profiles/validate
 internal/recycle internal/domain/importing/recycle
 internal/releaseparser internal/domain/releaseparser
 internal/releaseparser/eval internal/domain/releaseparser/eval

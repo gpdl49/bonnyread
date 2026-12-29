@@ -1,5 +1,5 @@
 // Package acquisition queries release providers. Release evaluation lives in
-// internal/evaluation.
+// internal/domain/evaluation.
 package acquisition
 
 import (

@@ -13,9 +13,9 @@ import (
 	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpatch"
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
-	"github.com/gpdl49/bonnyread/internal/profiles/validate"
 )
 
 const pcdMigration = "_pcd_patches.sql"

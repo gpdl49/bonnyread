@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/irc"
-	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
-	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 )
 
 // announceRelease maps announce attributes onto evaluation's announce facts

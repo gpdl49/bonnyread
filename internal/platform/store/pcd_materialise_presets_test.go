@@ -3,9 +3,9 @@ package store
 import (
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/namingpreset"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualitysizepreset"
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 func TestPcdMaterialisePresets(t *testing.T) {

@@ -398,7 +398,7 @@ Each value has a `Kinds` set. This replaces the only real information `quality_a
 
 There are **no enum tables in the database** and no `quality_api_mappings`.
 
-#### 3.7.2 Codec (`internal/profiles/pcdcodec`)
+#### 3.7.2 Codec (`internal/domain/profiles/pcdcodec`)
 
 The codec is a set of bijective tables between PCD strings and canonical values, restricted to the vocabulary PCD covers:
 - 31 qualities (`Remux-1080p` ↔ `quality.Video{Bluray, R1080, Remux}`, and so on);

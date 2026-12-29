@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/customformatcondition"
@@ -15,7 +16,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 var pcdRef = regexp.MustCompile(`\{(regex|custom_format):([^}]+)\}`)
