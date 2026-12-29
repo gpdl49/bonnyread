@@ -11,8 +11,8 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 func TestPluginParserABI(t *testing.T) {

@@ -21,8 +21,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // Mode is the evaluation context.

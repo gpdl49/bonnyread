@@ -7,7 +7,7 @@ cd "$root"
 fuzztime=${BONNYREAD_FUZZ_TIME:-30s}
 
 go test ./internal/domain/naming -run='^$' -fuzz=FuzzRender -fuzztime="$fuzztime"
-go test ./internal/releaseparser/movie -run='^$' -fuzz=FuzzMovieParse -fuzztime="$fuzztime" -parallel=2
+go test ./internal/domain/releaseparser/arr/movie -run='^$' -fuzz=FuzzMovieParse -fuzztime="$fuzztime" -parallel=2
 go test ./internal/platform/dotnetregex -run='^$' -fuzz=FuzzPrefilter -fuzztime="$fuzztime"
 go test ./internal/domain/evaluation/cond -run='^$' -fuzz=FuzzCompile -fuzztime="$fuzztime"
-go test ./internal/releaseparser/tv -run='^$' -fuzz=FuzzTVParse -fuzztime="$fuzztime" -parallel=2
+go test ./internal/domain/releaseparser/arr/tv -run='^$' -fuzz=FuzzTVParse -fuzztime="$fuzztime" -parallel=2

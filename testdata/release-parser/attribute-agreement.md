@@ -33,7 +33,7 @@ digests are `arr-provenance.json` `1eaa3bfa…` and `provenance.json`
 
 ## Method
 
-- `go run . -agreement` in `internal/releaseparser/eval` scores each corpus
+- `go run . -agreement` in `internal/domain/releaseparser/eval` scores each corpus
   with two parsers: `stock-rls` (the frozen D8 projection `stockRLS`, unchanged)
   and the runtime parser for the corpus kind. It writes counts only, with no
   latency, so a rerun is byte-identical. Latency stays in
@@ -168,9 +168,9 @@ the pinned sources. Keep the export in the disposable directory.
 ```fish
 if set export_dir (./scripts/fetch-parser-corpora); and string match -q '/tmp/bonnyread-parser-corpora-*/export' -- $export_dir
     set run_dir (path dirname $export_dir)
-    pushd internal/releaseparser/eval
+    pushd internal/domain/releaseparser/eval
     GOMAXPROCS=1 go run . -agreement -arr-export $export_dir > $run_dir/agreement.json
-    and diff ../../../testdata/release-parser/attribute-agreement.json $run_dir/agreement.json
+    and diff ../../../../testdata/release-parser/attribute-agreement.json $run_dir/agreement.json
     BONNYREAD_SONARR_EXPORT=$export_dir go test -count=1 -run 'Agreement' -v .
     popd
     rm -rf -- $run_dir

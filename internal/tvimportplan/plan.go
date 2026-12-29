@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 )
 
 var (

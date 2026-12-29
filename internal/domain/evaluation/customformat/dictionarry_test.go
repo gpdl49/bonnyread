@@ -25,9 +25,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // PCD (v2) loading: replay the schema and database operations into an

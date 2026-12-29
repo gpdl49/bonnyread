@@ -26,17 +26,17 @@ the current pins is in [attribute-agreement.md](attribute-agreement.md)
   recognized TV forms and common movie IDs and editions. The port shares
   a rule set across the two media kinds, uses supplied kind hints when
   available and tries TV numbering before movie rules on unhinted input.
-  See the [port's source and license notices](../../internal/releaseparser/eval/NOTICE.arr.md).
+  See the [port's source and license notices](../../internal/domain/releaseparser/eval/NOTICE.arr.md).
 - `rls-hybrid` uses the same rls attribute projection as stock. It uses the
   recognized cascade numbering and date fields, tries the cascade for a
   missing title and movie editions, and adds movie IDs from the cascade. It
   retains stock observations if the cascade finds no applicable structure.
 - `runtime-movie` runs the movie parser called by acquisition and projects its
-  typed results onto the movie corpus axes. [Runtime rules and notices](../../internal/releaseparser/movie/NOTICE.arr.md)
+  typed results onto the movie corpus axes. [Runtime rules and notices](../../internal/domain/releaseparser/arr/movie/NOTICE.arr.md)
 
 ### Maintained path
 
-The runtime parser in `internal/releaseparser/movie` is the only maintained
+The runtime parser in `internal/domain/releaseparser/arr/movie` is the only maintained
 movie parser. The evaluator scores movie corpora only through
 `releaseparser.MovieFacts`, the adapter used for `runtime-movie`. The three D8
 candidates are frozen and score TV corpora only. Their movie rows below
@@ -174,7 +174,7 @@ No reviewed exception is claimed. [floors.json](floors.json) now requires
 every projected assertion and lists no known failures. The synthetic movie
 corpus stays at 46/46.
 
-The changes in `internal/releaseparser/movie`:
+The changes in `internal/domain/releaseparser/arr/movie`:
 
 - **Quality.** `quality.go` ports Radarr's `QualityParser.ParseQuality`
   decision tree at the pin, including the extension fallback and
@@ -575,21 +575,21 @@ git -C "$sonarr_src" fetch -q --depth 1 https://github.com/Sonarr/Sonarr.git a8a
 git -C "$radarr_src" fetch -q --depth 1 https://github.com/Radarr/Radarr.git c90668a520664ad0c91812cfee57c41928ad2148
 
 for trial in first second
-    python3 -I -B internal/releaseparser/eval/arr_export.py \
+    python3 -I -B internal/domain/releaseparser/arr_export.py \
         --sonarr "$sonarr_src" --radarr "$radarr_src" --out "$eval_run/$trial" \
         --check-provenance testdata/release-parser/arr-provenance.json
 end
 diff -qr "$eval_run/first" "$eval_run/second"
 
-python3 -I -B -m unittest discover -s internal/releaseparser/eval -p arr_export_test.py
+python3 -I -B -m unittest discover -s internal/domain/releaseparser/eval -p arr_export_test.py
 go test ./...
 go vet ./...
 ./scripts/check
-cd internal/releaseparser/eval
+cd internal/domain/releaseparser/eval
 go test ./...
 go vet ./...
 GOMAXPROCS=1 go run . \
-    -provenance ../../../testdata/release-parser/arr-provenance.json \
+    -provenance ../../../../testdata/release-parser/arr-provenance.json \
     -files "$eval_run/first/sonarr-tv.json,$eval_run/first/radarr-movie.json" \
     > "$eval_run/arr-comparison.json"
 ```
@@ -610,7 +610,7 @@ jq '{engines, corpora} |
 jq '{engines, corpora} |
     .corpora |= map(select(.id == "sonarr-parsertests")) |
     del(.corpora[].implementations[].p50_ns, .corpora[].implementations[].p99_ns)' \
-    ../../../testdata/release-parser/arr-results.json > "$eval_run/recorded.json"
+    ../../../../testdata/release-parser/arr-results.json > "$eval_run/recorded.json"
 diff -u "$eval_run/recorded.json" "$eval_run/reproduced.json"
 ```
 
@@ -622,9 +622,9 @@ from the Bonnyread root:
 mkdir "$eval_run/d8"
 git archive d8d47d09a6bbb042828b96645ee4413b0e2ec3d5 | tar -x -C "$eval_run/d8"
 set bonnyread_root (pwd)
-cd "$eval_run/d8/internal/releaseparser/eval"
+cd "$eval_run/d8/internal/domain/releaseparser/eval"
 GOMAXPROCS=1 go run . \
-    -provenance ../../../testdata/release-parser/arr-provenance.json \
+    -provenance ../../../../testdata/release-parser/arr-provenance.json \
     -files "$eval_run/first/sonarr-tv.json,$eval_run/first/radarr-movie.json" \
     > "$eval_run/arr-comparison-d8.json"
 jq '{engines, corpora} |
@@ -642,13 +642,13 @@ cd "$bonnyread_root"
 
 On 2026-12-15 both diffs were empty against the same local export.
 
-To reproduce the parity rows, run from `internal/releaseparser/eval` with
+To reproduce the parity rows, run from `internal/domain/releaseparser/eval` with
 the export already present in `$eval_run/first`:
 
 ```fish
 GOMAXPROCS=1 go run . > "$eval_run/synthetic.json"
 GOMAXPROCS=1 go run . \
-    -provenance ../../../testdata/release-parser/arr-provenance.json \
+    -provenance ../../../../testdata/release-parser/arr-provenance.json \
     -files "$eval_run/first/radarr-movie.json" > "$eval_run/radarr-parity.json"
 jq '.corpora[] | .id as $id | .implementations[] |
     select(.name == "runtime-movie") | {corpus: $id} + .' \
@@ -658,15 +658,15 @@ jq '.corpora[] | .id as $id | .implementations[] |
 From the repository root, run the standalone parser benchmark and fuzz target:
 
 ```fish
-GOMAXPROCS=1 go test ./internal/releaseparser/movie -run='^$' \
+GOMAXPROCS=1 go test ./internal/domain/releaseparser/arr/movie -run='^$' \
     -bench=BenchmarkMovieSyntheticCorpus -benchmem -count=5 -cpu=1
-go test ./internal/releaseparser/movie -run='^$' \
+go test ./internal/domain/releaseparser/arr/movie -run='^$' \
     -fuzz=FuzzMovieParse -fuzztime=30s -parallel=2
 ```
 
 ## Local Radarr floor
 
-Run the floor from `internal/releaseparser/eval` using an existing export
+Run the floor from `internal/domain/releaseparser/eval` using an existing export
 directory. The test prints a skip message when the environment variable is
 unset. If set, it verifies the SHA-256 hashes of `radarr-movie.json` and the
 checked-in Arr provenance before scoring.
@@ -726,11 +726,11 @@ backtracking still exceeds the scaled budget. All measurements were taken on
 2026-12-15 on the Apple M1 Pro host above with Go 1.27.4.
 
 ```fish
-GOMAXPROCS=1 go test ./internal/releaseparser/movie -run='^$' \
+GOMAXPROCS=1 go test ./internal/domain/releaseparser/arr/movie -run='^$' \
     -bench=BenchmarkDashGroupRepostSeed -count=5 -cpu=1
-GOMAXPROCS=1 go test -race ./internal/releaseparser/movie -run='^$' \
+GOMAXPROCS=1 go test -race ./internal/domain/releaseparser/arr/movie -run='^$' \
     -bench=BenchmarkDashGroupRepostSeed -count=3 -cpu=1 -benchtime=10x
-go test ./internal/releaseparser/movie -run='^$' \
+go test ./internal/domain/releaseparser/arr/movie -run='^$' \
     -fuzz=FuzzDashGroupStart -fuzztime=90s -parallel=4
 ```
 

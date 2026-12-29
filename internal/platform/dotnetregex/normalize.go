@@ -15,7 +15,7 @@ var ErrUnknownBlock = errors.New("unknown .NET named block")
 // (PRF-098). Inside a character class the range is spliced in; outside one
 // it is wrapped in [...] or [^...].
 //
-// The rewrite matches internal/releaseparser/movie's normaliser, which
+// The rewrite matches internal/domain/releaseparser/arr/movie's normaliser, which
 // predates this package and should move onto it.
 func Normalize(pattern string) (string, error) {
 	var result strings.Builder

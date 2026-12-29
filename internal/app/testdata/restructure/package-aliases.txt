@@ -1,10 +1,4 @@
 internal/backup internal/platform/backup
 internal/metrics internal/platform/metrics
-internal/releaseparser internal/domain/releaseparser
-internal/releaseparser/arr internal/domain/releaseparser/arr
-internal/releaseparser/contracttest internal/domain/releaseparser/contracttest
-internal/releaseparser/eval internal/domain/releaseparser/eval
-internal/releaseparser/movie internal/domain/releaseparser/arr/movie
-internal/releaseparser/tv internal/domain/releaseparser/arr/tv
 internal/tvimportplan internal/kinds/tv/importplan
 scripts/migration-lint cmd/migration-lint

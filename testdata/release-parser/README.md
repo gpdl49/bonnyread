@@ -12,23 +12,27 @@ EVL-010.
 From the repository root:
 
 ```sh
-go test -count=1 -v ./internal/releaseparser/...
+go test -count=1 -v ./internal/domain/releaseparser/...
 ```
 
 ### Parser corpora floor (CI lane)
 
 CI fetches the pinned Sonarr and Radarr `ParserTests` sources at the commits
 listed in this README, verifies `scripts/parser-corpora-manifest.json`, runs
-`internal/releaseparser/eval/arr_export.py` into a disposable directory, and
+`internal/domain/releaseparser/arr_export.py` into a disposable directory, and
 scores the runtime movie and TV parsers against the exported Radarr and Sonarr corpora. Upstream
 fixture text never enters the repository (D24).
+
+The exporter retains its historical path in pinned provenance and exception
+records. Keeping its source byte-identical also preserves its digest and its
+guard against writing private corpora inside the checkout.
 
 Local run from the repository root:
 
 ```sh
 export_dir=$(./scripts/fetch-parser-corpora)
 trap 'rm -rf -- "${export_dir%/*}"' EXIT
-cd internal/releaseparser/eval
+cd internal/domain/releaseparser/eval
 BONNYREAD_RADARR_EXPORT="$export_dir" GOMAXPROCS=1 \
   go test -count=1 -run '^TestRadarrRuntimeFloor$' -v .
 ```
@@ -138,7 +142,7 @@ paths below. Redistribution of Arr fixture data still needs file-level
 provenance for the test inputs, especially third-party names or datasets
 embedded in the tests. The committed corpora contain authored fixtures. The runtime movie parser and
 the evaluator carry GPL notices for their Arr-derived rules. The evaluator
-also depends on the MIT-licensed stock `rls` library. [Runtime notice](../../internal/releaseparser/movie/NOTICE.arr.md) · [Evaluator notice](../../internal/releaseparser/eval/NOTICE.arr.md)
+also depends on the MIT-licensed stock `rls` library. [Runtime notice](../../internal/domain/releaseparser/arr/movie/NOTICE.arr.md) · [Evaluator notice](../../internal/domain/releaseparser/eval/NOTICE.arr.md)
 
 | Source | Audited reference and treatment |
 | --- | --- |

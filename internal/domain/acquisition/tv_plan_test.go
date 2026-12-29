@@ -2,7 +2,7 @@ package acquisition
 
 import (
 	"fmt"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"net/http"
 	"net/http/httptest"
 	"net/url"

@@ -11,8 +11,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // All titles are invented for Bonnyread.

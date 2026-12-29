@@ -32,6 +32,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/domain/settingspreview"
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
@@ -43,8 +45,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 const (

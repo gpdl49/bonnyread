@@ -2,7 +2,7 @@ package libraryscan
 
 import (
 	"context"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"os"
 	"path/filepath"
 	"slices"

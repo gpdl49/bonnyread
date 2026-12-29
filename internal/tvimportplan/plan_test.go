@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 )
 
 const (

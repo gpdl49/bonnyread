@@ -268,7 +268,7 @@ jobs:
           export_dir=$(./scripts/fetch-parser-corpora)
           trap 'rm -rf -- "${export_dir%/*}"' EXIT
           set +e
-          output=$(cd internal/releaseparser/eval && \
+          output=$(cd internal/domain/releaseparser/eval && \
             BONNYREAD_RADARR_EXPORT="$export_dir" BONNYREAD_SONARR_EXPORT="$export_dir" GOMAXPROCS=1 \
             go test -count=1 -run '^(TestRadarrRuntimeFloor|TestSonarrRuntimeFloor|TestAttributeAgreementArr|TestAttributeAgreementRecord|TestAgreementRejectsUnpinnedExport|TestAgreementUnsupportedReasons)$' -v . 2>&1)
           status=$?

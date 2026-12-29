@@ -53,7 +53,7 @@ func TestDependencyGraph(t *testing.T) {
 	}
 	overlay := graphWebOverlay(t, root)
 	// The evaluator is its own module and is invisible to the root ./....
-	modules := []string{root, dependencyEvaluatorDir(t, root, aliases)}
+	modules := []string{root, filepath.Join(root, "internal", "domain", "releaseparser", "eval")}
 	graph := make(map[string]listedPackage)
 	// Retain the per-build package metadata until extracting edges. One
 	// platform can have a different import map or test set from another.
@@ -96,16 +96,6 @@ func TestDependencyGraph(t *testing.T) {
 	for _, problem := range exceptionProblems(violations, exceptions) {
 		t.Error(problem)
 	}
-}
-
-func dependencyEvaluatorDir(t *testing.T, root string, aliases map[string]string) string {
-	t.Helper()
-	const oldPath = "internal/releaseparser/eval"
-	path := "internal/domain/releaseparser/eval"
-	if _, legacy := aliases[oldPath]; legacy {
-		path = oldPath
-	}
-	return filepath.Join(root, filepath.FromSlash(path))
 }
 
 func graphWebOverlay(t *testing.T, root string) string {
