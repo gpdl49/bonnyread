@@ -7,7 +7,7 @@
   let { principal }: { principal: Schema['Principal'] | undefined } = $props();
   const api = createAPI(base);
   const scriptOwner = $derived(principal?.assignments?.some((assignment) =>
-    assignment.role === 'owner' && assignment.adult && assignment.kinds.length === 0 &&
+    assignment.role === 'owner' && assignment.kinds.length === 0 &&
     assignment.libraryGroupIds.length === 0 && assignment.ownership === null
   ) ?? false);
   const labels: Record<Schema['NotificationDriver'], string> = {

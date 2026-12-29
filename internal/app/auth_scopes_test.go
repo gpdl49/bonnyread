@@ -105,7 +105,6 @@ type assignmentReply struct {
 	ID              string
 	Role            string
 	Kinds           []string
-	Adult           bool
 	LibraryGroupIds []string
 }
 
@@ -120,7 +119,7 @@ func (f *scopeFixture) newUser(name, role string) (string, string) {
 		Assignments []assignmentReply
 	}](f.t, w)
 	if len(created.Assignments) != 1 || created.Assignments[0].Role != role || len(created.Assignments[0].Kinds) != 0 ||
-		len(created.Assignments[0].LibraryGroupIds) != 0 || created.Assignments[0].Adult {
+		len(created.Assignments[0].LibraryGroupIds) != 0 {
 		f.t.Fatalf("default assignment: %+v", created.Assignments)
 	}
 	return created.ID, created.Assignments[0].ID
@@ -382,16 +381,12 @@ func TestRoleAssignmentRulesAuditAndPrincipalVersion(t *testing.T) {
 
 	f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", fmt.Sprintf(`{"role":"member","kinds":["movie"],"libraryGroupIds":[%q,%q]}`, f.groups["A"], f.groups["B"]), f.owner), 409, "conflict")
 	f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", `{"role":"viewer","libraryGroupIds":["`+uuid.NewString()+`"]}`, f.owner), 422, "validation_failed")
-	f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", `{"role":"viewer","kinds":["adult"]}`, f.owner), 400, "validation_failed")
+	for _, input := range []string{`{"role":"viewer","kinds":["adult"]}`, `{"role":"viewer","adult":true}`} {
+		f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", input, f.owner), 400, "validation_failed")
+	}
 	f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", `{"role":"service"}`, f.owner), 422, "validation_failed")
 	f.expect(f.call("POST", "/api/v1/users/"+userID+"/role-assignments", fmt.Sprintf(`{"role":"owner","libraryGroupIds":[%q]}`, f.groups["A"]), f.owner), 422, "validation_failed")
 	f.expect(f.call("DELETE", "/api/v1/users/"+userID+"/role-assignments/999", "", f.owner), 404, "not_found")
-
-	// Adult content is an explicit, audited opt-in (IAM-066).
-	adult := f.assign(userID, `{"role":"viewer","adult":true,"kinds":["movie"]}`, f.owner)
-	if !adult.Adult || len(f.audit("scope.adult_granted")) != 1 {
-		t.Fatal("adult opt-in not recorded")
-	}
 
 	// Admins may not assign Admin (IAM-073); the denial is audited.
 	adminID, _ := f.newUser("scope-admin", "admin")
@@ -666,13 +661,12 @@ func TestServiceAccountScopeWithinCreator(t *testing.T) {
 	for _, body := range []string{
 		`{"role":"service"}`,
 		fmt.Sprintf(`{"role":"service","libraryGroupIds":[%q,%q]}`, f.groups["A"], f.groups["B"]),
-		fmt.Sprintf(`{"role":"service","libraryGroupIds":[%q],"adult":true}`, f.groups["A"]),
 	} {
 		f.expect(f.call("POST", "/api/v1/users/"+account+"/role-assignments", body, admin), 403, "forbidden")
 	}
 	f.expect(f.call("PUT", "/api/v1/users/"+account+"/role", `{"role":"service"}`, admin), 403, "forbidden")
-	if got := f.audit("user:update"); len(got) != denied+4 {
-		t.Fatalf("denied service assignments audited %d times, want 4", len(got)-denied)
+	if got := f.audit("user:update"); len(got) != denied+3 {
+		t.Fatalf("denied service assignments audited %d times, want 3", len(got)-denied)
 	}
 	// Within the Admin's scope is fine, and the key now sees only group A.
 	scopedRow := f.assign(account, fmt.Sprintf(`{"role":"service","kinds":["movie"],"libraryGroupIds":[%q]}`, f.groups["A"]), admin)

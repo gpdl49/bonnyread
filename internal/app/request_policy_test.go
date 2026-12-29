@@ -42,7 +42,7 @@ func TestResolveRequestQuota(t *testing.T) {
 		{"user unlimited wins", "tv", []httpapi.Assignment{requester}, nil, quotaOverrides{User: unlimited}, unlimited},
 		{"role unlimited wins", "tv", []httpapi.Assignment{requester}, nil, quotaOverrides{Roles: map[string]request.Quota{"requester": *unlimited}, Global: global}, unlimited},
 		{"mask before overrides", "tv", []httpapi.Assignment{member}, []string{"request:read"}, quotaOverrides{User: unlimited}, nil},
-		{"adult requires opt in", "adult", []httpapi.Assignment{member}, nil, quotaOverrides{Global: global}, nil},
+		{"removed kind is invalid", "adult", []httpapi.Assignment{member}, nil, quotaOverrides{Global: global}, nil},
 		{"display role only", "movie", nil, nil, quotaOverrides{User: unlimited}, nil},
 		{"invalid kind", "radio", []httpapi.Assignment{member}, nil, quotaOverrides{}, nil},
 		{"invalid user", "tv", []httpapi.Assignment{member}, nil, quotaOverrides{User: &request.Quota{}}, nil},

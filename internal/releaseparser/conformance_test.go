@@ -46,7 +46,7 @@ func TestGoldenCorpus(t *testing.T) {
 			report := Evaluate(corpus, func(title string, hints Hints) (Facts, error) {
 				fixture := corpus.Cases[next]
 				if title != fixture.Title || hints.SearchKind != fixture.Hints.SearchKind ||
-					hints.Adult != fixture.Hints.Adult || strings.Join(hints.KindHints, ",") != strings.Join(fixture.Hints.KindHints, ",") {
+					strings.Join(hints.KindHints, ",") != strings.Join(fixture.Hints.KindHints, ",") {
 					t.Fatalf("unexpected parser input for case %q", fixture.ID)
 				}
 				next++

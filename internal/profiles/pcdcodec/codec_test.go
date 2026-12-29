@@ -26,7 +26,7 @@ func TestLanguageRoundTrip(t *testing.T) {
 }
 
 func TestDomainRoundTrip(t *testing.T) {
-	for _, arr := range []string{"all", "radarr", "sonarr", "lidarr", "readarr", "whisparr"} {
+	for _, arr := range []string{"all", "radarr", "sonarr", "lidarr", "readarr"} {
 		d, ok := Domain(arr)
 		if !ok {
 			t.Fatalf("%q does not decode", arr)

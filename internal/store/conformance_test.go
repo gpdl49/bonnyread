@@ -529,6 +529,37 @@ func checkSubjectFence(t *testing.T, config DatabaseConfig) {
 		peer = openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
 	}
 	replacement := claimConformanceJob(t, ctx, peer)
+	// Cleanup and source release can both be running in River, on different
+	// queues or nodes. Only one may claim an idle subject and do its work.
+	type result struct {
+		db    *Store
+		job   *river.Job[conformanceJob]
+		fence Fence
+		err   error
+	}
+	start := make(chan struct{})
+	results := make(chan result, 2)
+	for _, contender := range []result{{db: db, job: first}, {db: peer, job: replacement}} {
+		go func() {
+			<-start
+			contender.fence, contender.err = contender.db.ClaimIdle(ctx, "cleanup:1", contender.job.JobRow)
+			results <- contender
+		}()
+	}
+	close(start)
+	winner, loser := <-results, <-results
+	if winner.err != nil {
+		winner, loser = loser, winner
+	}
+	if winner.err != nil || !errors.Is(loser.err, ErrSubjectBusy) {
+		t.Fatalf("concurrent cleanup subject claims: winner %v, loser %v", winner.err, loser.err)
+	}
+	if err := winner.db.Transact(ctx, func(tx *Tx) error {
+		return winner.db.CheckFence(ctx, tx, winner.fence, winner.job.JobRow)
+	}); err != nil {
+		t.Fatalf("running cleanup subject lost its fence: %v", err)
+	}
+
 	if err := db.Transact(ctx, func(tx *Tx) error { return db.CheckAttempt(ctx, tx, first.JobRow) }); err != nil {
 		t.Fatal(err)
 	}

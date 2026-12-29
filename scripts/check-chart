@@ -7,7 +7,7 @@
 # render-time guards and the invariants the spec fixes: no RBAC, no mounted
 # service account token, hook-run migrations, probes, PDB only with replicas.
 #
-# Needs helm and kubeconform on PATH. KUBECONFORM_SCHEMA_LOCATIONS (one per
+# Needs helm, kubeconform and python3 on PATH. KUBECONFORM_SCHEMA_LOCATIONS (one per
 # line) replaces the default schema locations, for example with local copies.
 set -eu
 
@@ -135,11 +135,14 @@ has cnpg 'secretName: bonnyread-db-app'
 lacks cnpg 'name: BONNYREAD_MIGRATE'
 
 # Both bundled, and bundled NZBFast with a Secret-backed external PostgreSQL.
+qualified_images=$(python3 "$root/scripts/qualify-nzbfast.py" --list-images)
+newest_image=$(printf '%s\n' "$qualified_images" | head -n 1)
 for name in bundled external-db-bundled-nzbfast sqlite-bundled-nzbfast; do
 	count "$name" '^kind: Deployment' 2
 	count "$name" '^kind: ConfigMap' 1
 	has "$name" 'value: "http://bonnyread-nzbfast:6789"'
-	has "$name" 'image: "ghcr.io/nzbfast/nzbfast:1.11.0@sha256:49bf17d1d5a005c83248e1aab1f9493c7fcc9d0d3163974e9468e90a5fceab41"'
+	grep -Fq -- "image: \"$newest_image\"" "$work/$name.yaml" ||
+		fail "$name: NZBFast image must match the newest qualification pin ($newest_image)"
 	has "$name" 'name: news-servers'
 	has "$name" 'path: apikey'
 	has "$name" 'path: nzbfast-key'
@@ -163,7 +166,7 @@ count sqlite-bundled-nzbfast '^kind: PersistentVolumeClaim' 2
 for name in sqlite postgres-ha postgres-scraper cnpg; do
 	count "$name" '^kind: Deployment' 1
 	has "$name" 'value: "http://nzbfast.example.invalid"'
-	lacks "$name" 'ghcr.io/nzbfast/nzbfast'
+	lacks "$name" 'nzbfast/nzbfast:'
 done
 
 # Render-time guards (DEP-051, DEP-052).
@@ -188,7 +191,7 @@ expect_failure 'Choose either database.cnpg.enabled' -f "$chart/ci/bundled-value
 expect_failure 'Choose either nzbfast.url' -f "$chart/ci/bundled-values.yaml" --set nzbfast.url=http://external.invalid
 expect_failure 'requires secrets.existingSecret' -f "$chart/ci/bundled-values.yaml" --set secrets.existingSecret=
 expect_failure 'set nzbfast.bundled.serversSecret' -f "$chart/ci/bundled-values.yaml" --set nzbfast.bundled.serversSecret=
-expect_failure 'must be pinned by SHA-256' -f "$chart/ci/bundled-values.yaml" --set nzbfast.bundled.image=ghcr.io/nzbfast/nzbfast:latest
+expect_failure 'must be pinned by SHA-256' -f "$chart/ci/bundled-values.yaml" --set nzbfast.bundled.image=nzbfast/nzbfast:latest
 expect_failure 'must match a media.volumes' -f "$chart/ci/bundled-values.yaml" --set nzbfast.bundled.downloadVolume=missing
 expect_failure 'paths.downloads must be at or below' -f "$chart/ci/bundled-values.yaml" --set paths.downloads=/elsewhere
 expect_failure 'set image.tag' -f "$chart/ci/sqlite-values.yaml" --set image.tag=

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -247,6 +248,62 @@ func TestFirstLiveMovieReplay(t *testing.T) {
 	}
 	if daemon.adds != 1 {
 		t.Fatalf("add attempts = %d", daemon.adds)
+	}
+}
+
+func TestNZBFastPackCleanupVerifiesPlacements(t *testing.T) {
+	for _, missing := range []bool{false, true} {
+		t.Run(fmt.Sprintf("missing=%t", missing), func(t *testing.T) {
+			f, ctx := readyPackFixture(t, store.DatabaseConfig{}, 2)
+			f.finish("Harbor.Signal.S01E02.mkv")
+			s := f.app.store
+			jobID := queueImportPack(t, f.app, ctx, f.pack.ID)
+			f.must((&tvPackImportWorker{app: f.app}).Work(f.workCtx, startPackImport(t, s, jobID, f.pack.ID)))
+			f.row = s.Catalog.Download.GetX(ctx, f.pack.ID)
+			f.want(download.PhaseImported, "library_files_recorded")
+			deleteData := 1
+			if missing {
+				journal, err := readPackJournal(ctx, s.Catalog, f.pack.ID)
+				f.must(err)
+				if len(journal) != 1 {
+					t.Fatalf("import recorded %d placements, want one", len(journal))
+				}
+				f.must(os.Remove(filepath.Join(f.library, filepath.FromSlash(journal[0].LibraryPath))))
+				deleteData = 0
+			}
+			f.run(clientCleanupAction)
+			f.wantDeletes(fmt.Sprintf("delete:history:NZB-tv:%d", deleteData))
+			row := s.Catalog.Download.GetX(ctx, f.pack.ID)
+			if row.Retention != download.RetentionRemoved || row.DataDeleted != !missing {
+				t.Fatalf("retention %s, data deleted %t", row.Retention, row.DataDeleted)
+			}
+			if missing && row.RetentionDetail != retentionKeptUnverified {
+				t.Fatalf("retention detail %q, want %q", row.RetentionDetail, retentionKeptUnverified)
+			}
+		})
+	}
+}
+
+func TestNZBFastCleanupKeepsSourceIfExtraPlacementMissing(t *testing.T) {
+	f, _, row := journaledTVFixture(t, store.DatabaseConfig{})
+	extra := f.attachTVSlot(row, "shows/tvdb-101 UHD")
+
+	// A premature cleanup job has no authority to remove the source.
+	f.run(clientCleanupAction)
+	f.wantDeletes()
+	f.run(tvImportAction)
+	f.want(download.PhaseImported, "library_file_recorded")
+	placement := f.target(row, extra.ID)
+	wantTarget(t, placement, downloadtarget.OutcomeImported, "")
+	if placement.LibraryPath == nil {
+		t.Fatal("import did not journal the extra placement")
+	}
+	f.must(os.Remove(filepath.Join(f.library, filepath.FromSlash(*placement.LibraryPath))))
+
+	f.run(clientCleanupAction)
+	f.wantDeletes("delete:history:NZB-tv:0")
+	if _, err := os.Stat(filepath.Join(f.app.downloadDir, filepath.FromSlash(row.SourcePath))); err != nil {
+		t.Fatalf("source of the missing placement: %v", err)
 	}
 }
 

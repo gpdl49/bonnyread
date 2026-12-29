@@ -263,7 +263,6 @@ var requestEntityMedia = map[entity.Kind]slotdefinition.MediaKind{
 	entity.KindSeries: slotdefinition.MediaKindTv, entity.KindSeason: slotdefinition.MediaKindTv,
 	entity.KindArtist: slotdefinition.MediaKindMusic, entity.KindLabel: slotdefinition.MediaKindMusic,
 	entity.KindAuthor: slotdefinition.MediaKindBook, entity.KindBookSeries: slotdefinition.MediaKindBook,
-	entity.KindStudio: slotdefinition.MediaKindAdult, entity.KindPerformer: slotdefinition.MediaKindAdult,
 	entity.KindComicVolume: slotdefinition.MediaKindComic, entity.KindPerson: slotdefinition.MediaKindMovie,
 }
 
@@ -294,7 +293,6 @@ func checkRequestEntity(row *ent.Entity, kind slotdefinition.MediaKind) error {
 var requestItemMedia = map[item.Kind]slotdefinition.MediaKind{
 	item.KindEpisode: slotdefinition.MediaKindTv, item.KindMovie: slotdefinition.MediaKindMovie,
 	item.KindAlbum: slotdefinition.MediaKindMusic, item.KindBook: slotdefinition.MediaKindBook,
-	item.KindScene: slotdefinition.MediaKindAdult, item.KindAdultMovie: slotdefinition.MediaKindAdult,
 	item.KindIssue: slotdefinition.MediaKindComic,
 }
 

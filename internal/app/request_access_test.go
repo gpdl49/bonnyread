@@ -90,7 +90,7 @@ func TestDraftRequestRoleMatrix(t *testing.T) {
 func TestDraftRequestSlotScopeBeforeReplay(t *testing.T) {
 	a := httpapi.Target{Kind: "tv", LibraryGroups: []string{"A"}, OwnerID: "alice"}
 	b := httpapi.Target{Kind: "tv", LibraryGroups: []string{"B"}, OwnerID: "bob"}
-	adult := httpapi.Target{Kind: "adult", LibraryGroups: []string{"A"}, OwnerID: "alice"}
+	outOfScope := httpapi.Target{Kind: "movie", LibraryGroups: []string{"A"}, OwnerID: "alice"}
 	p := draftRequestPrincipal(&ent.RoleAssignment{Role: "requester", Kinds: []string{"tv"}, LibraryGroups: []string{"A"}}, &ent.RoleAssignment{Role: "manager", LibraryGroups: []string{"B"}})
 	p.Role = "manager" // display role must never unlock a slot
 	defaults := httpapi.DefaultRequestSlotRights(true)
@@ -106,7 +106,7 @@ func TestDraftRequestSlotScopeBeforeReplay(t *testing.T) {
 		{"manager other group", httpapi.RequestWrite{Operation: "createUserRequest", Target: &a, SlotRights: restricted}, "slot_not_requestable", false},
 		{"manager own group", httpapi.RequestWrite{Operation: "createUserRequest", Target: &b, SlotRights: restricted}, "", true},
 		{"no slot roles", httpapi.RequestWrite{Operation: "createUserRequest", Target: &b}, "slot_not_requestable", false},
-		{"adult opt-in", httpapi.RequestWrite{Operation: "createUserRequest", Target: &adult, SlotRights: restricted}, "not_found", false},
+		{"kind outside both assignments", httpapi.RequestWrite{Operation: "createUserRequest", Target: &outOfScope, SlotRights: restricted}, "not_found", false},
 		{"bypass outside scope", httpapi.RequestWrite{Operation: "createUserRequest", Target: &a, SlotRights: defaults, BypassQuota: true}, "forbidden", false},
 		{"bypass in scope", httpapi.RequestWrite{Operation: "createUserRequest", Target: &b, SlotRights: restricted, BypassQuota: true}, "", true},
 		{"approval replacement outside scope", httpapi.RequestWrite{Operation: "approveUserRequest", Target: &b, Replacement: &a}, "not_found", false},
@@ -137,7 +137,7 @@ func TestDraftRequestSlotScopeBeforeReplay(t *testing.T) {
 	if code := requestProblemCode(t, httpapi.WithAuthorizedRequestWrite(p, httpapi.RequestWrite{Operation: "approveUserRequest", Target: &b}, func(bool) error { t.Fatal("read-only credential reached replay"); return nil })); code != "forbidden" {
 		t.Fatalf("capped decision: %s", code)
 	}
-	if code := requestProblemCode(t, httpapi.AuthorizeRequestRead(p, &adult)); code != "not_found" {
+	if code := requestProblemCode(t, httpapi.AuthorizeRequestRead(p, &outOfScope)); code != "not_found" {
 		t.Fatal(code)
 	}
 	if code := requestProblemCode(t, httpapi.AuthorizeRequestRead(p, nil)); code != "not_found" {

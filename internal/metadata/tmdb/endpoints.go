@@ -46,7 +46,7 @@ func (c *Client) SearchMovies(ctx context.Context, title string, year, page int)
 	if title == "" || year < 0 || year > 9999 {
 		return Page[MovieSummary]{}, errors.New("invalid TMDb movie search")
 	}
-	query := url.Values{"query": {title}}
+	query := url.Values{"query": {title}, "include_adult": {"false"}}
 	if year > 0 {
 		query.Set("year", strconv.Itoa(year))
 	}

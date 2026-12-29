@@ -3,7 +3,9 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - charts/bonnyread/values.yaml
       - internal/nzbfast/qualification.json
+      - renovate.json
       - scripts/qualify-nzbfast.py
       - .github/workflows/nzbfast-qualification.yaml
 concurrency:

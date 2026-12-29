@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 )
 
 // The client_cleanup job removes an NZBFast item after an import, a failure or
@@ -197,11 +198,33 @@ func (work attempt) recordCleanup(ctx context.Context, row *ent.Download, change
 // releaseImportedSource runs the IMP-044 Clean step for an imported Usenet
 // Download. It is idempotent with the release_source job.
 func (work attempt) releaseImportedSource(ctx context.Context, row *ent.Download) error {
+	catalog := work.app.store.Catalog
 	if row.SourcePath == "" || row.LibraryPath == "" {
-		return nil
+		return work.verifyImportedPack(ctx, row)
+	}
+	// The primary placement is on the Download, with any extra placements
+	// journaled on its targets. Verify those before releasing the source.
+	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID),
+		downloadtarget.OutcomeEQ(downloadtarget.OutcomeImported), downloadtarget.LibraryPathNotNil()).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, target := range targets {
+		if target.RootFolderID == nil || target.LibraryPath == nil {
+			return placement.ErrConflict
+		}
+		root, err := catalog.RootFolder.Get(ctx, *target.RootFolderID)
+		if ent.IsNotFound(err) {
+			return placement.ErrConflict
+		}
+		if err != nil {
+			return err
+		}
+		if err := verifyCleanupPlacement(root, *target.LibraryPath, row.SizeBytes); err != nil {
+			return err
+		}
 	}
 	var root *ent.RootFolder
-	var err error
 	if row.RootFolderID != nil {
 		root, err = work.app.store.Catalog.RootFolder.Get(ctx, *row.RootFolderID)
 	} else {
@@ -218,6 +241,62 @@ func (work attempt) releaseImportedSource(ctx context.Context, row *ent.Download
 	return work.app.files.ReleaseSource(placement.Effect{ID: row.ID, Source: filepath.FromSlash(row.SourcePath),
 		Destination: filepath.FromSlash(row.LibraryPath), RootPath: root.Path, RootMarker: root.Marker,
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256}})
+}
+
+func (work attempt) verifyImportedPack(ctx context.Context, row *ent.Download) error {
+	// Season packs journal each placement separately. Check their files
+	// again at cleanup, since a file can disappear after import commits.
+	pack, err := row.QueryTvPack().Only(ctx)
+	if ent.IsNotFound(err) {
+		return placement.ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	catalog := work.app.store.Catalog
+	journal, err := readPackJournal(ctx, catalog, row.ID)
+	if err != nil {
+		return err
+	}
+	if len(journal) == 0 {
+		return placement.ErrConflict
+	}
+	root, err := catalog.RootFolder.Get(ctx, pack.RootFolderID)
+	if ent.IsNotFound(err) {
+		return placement.ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	library, err := placement.OpenLibrary(root.Path)
+	if err != nil {
+		return err
+	}
+	defer library.Close()
+	if err := placement.VerifyMarker(library, root.Marker); err != nil {
+		return err
+	}
+	for _, op := range journal {
+		if !op.Cleaned || op.FileID == nil || op.RootMarker != root.Marker {
+			return placement.ErrConflict
+		}
+		if err := placement.VerifyPublishedFile(library, filepath.FromSlash(op.LibraryPath), op.SizeBytes); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func verifyCleanupPlacement(root *ent.RootFolder, path string, size int64) error {
+	library, err := placement.OpenLibrary(root.Path)
+	if err != nil {
+		return err
+	}
+	defer library.Close()
+	if err := placement.VerifyMarker(library, root.Marker); err != nil {
+		return err
+	}
+	return placement.VerifyPublishedFile(library, filepath.FromSlash(path), size)
 }
 
 // findUnacknowledgedTorrent looks by marker for a torrent whose add was not

@@ -201,7 +201,7 @@ func TestLocalPairingConcurrentFirstOwner(t *testing.T) {
 			t.Fatalf("device credential verifier or ownership did not persist: %v", err)
 		}
 		assignment, err := first.store.Catalog.RoleAssignment.Query().Only(t.Context())
-		if err != nil || assignment.Role != "owner" || len(assignment.Kinds) != 0 || !assignment.Adult {
+		if err != nil || assignment.Role != "owner" || len(assignment.Kinds) != 0 {
 			t.Fatalf("missing all-kinds Owner assignment: %v", err)
 		}
 		for _, action := range []string{"user.created", "pairing.claimed"} {

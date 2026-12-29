@@ -58,7 +58,7 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 		t.Fatalf("built-in quota and window: %+v", q)
 	}
 	if _, ok := q["adult"]; ok {
-		t.Fatal("adult kind without subject opt-in")
+		t.Fatal("removed kind in quota response")
 	}
 	exec := func(stmt string) {
 		t.Helper()

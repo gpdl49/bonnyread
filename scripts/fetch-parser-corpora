@@ -2,7 +2,7 @@
 """Fetch pinned Sonarr and Radarr parser tests, verify hashes, and export corpora.
 
 With --pending, fetch and verify the manifest entries that have no extractor
-yet ("extract": false: Lidarr, Bookshelf, Whisparr v2/v3, Kapowarr; EVL-015)
+yet ("extract": false: Lidarr, Bookshelf, Kapowarr; EVL-015)
 and print nothing on success. Their files are never written to the repository
 (D24).
 """

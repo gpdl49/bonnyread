@@ -34,13 +34,12 @@ const (
 	DomainMusic     Domain = "music"
 	DomainBook      Domain = "book"
 	DomainAudiobook Domain = "audiobook"
-	DomainAdult     Domain = "adult"
 	DomainComic     Domain = "comic"
 )
 
 func (d Domain) valid() bool {
 	switch d {
-	case DomainAny, DomainMovie, DomainTV, DomainMusic, DomainBook, DomainAudiobook, DomainAdult, DomainComic:
+	case DomainAny, DomainMovie, DomainTV, DomainMusic, DomainBook, DomainAudiobook, DomainComic:
 		return true
 	}
 	return false
