@@ -88,14 +88,23 @@ GO
 gofmt -w internal
 
 check_fixture() {
-    CHECK_TEST_LOG="$fixture/$1.log" BONNYREAD_CHECK_GO_TIMEOUT=2m \
-        sh scripts/check --split-app-race > "$fixture/check.log" 2>&1 || {
-        cat "$fixture/check.log" >&2
-        exit 1
-    }
-    LC_ALL=C sort "$fixture/$1.log" > "$fixture/actual"
-    diff -u "$fixture/expected" "$fixture/actual"
-    test "$(grep -c '^Running ./internal/app race batch ' "$fixture/check.log")" -eq 3
+    plan="$fixture/plan-$1"
+    BONNYREAD_CHECK_GO_TIMEOUT=2m sh scripts/check --plan-race-shards "$plan" 3 3 > "$fixture/matrix.json"
+    for backend in sqlite postgres; do
+        if [ "$backend" = postgres ]; then
+            # The fixture only records test names and opens no connections.
+            export BONNYREAD_TEST_POSTGRES_DSN=fixture
+        else
+            unset BONNYREAD_TEST_POSTGRES_DSN
+        fi
+        export CHECK_TEST_LOG="$fixture/$1-$backend.log"
+        for shard in 1 2 3; do
+            BONNYREAD_CHECK_GO_TIMEOUT=2m sh scripts/check --run-race-shard "$plan" "$backend-$shard"
+        done
+        LC_ALL=C sort "$CHECK_TEST_LOG" > "$fixture/actual"
+        diff -u "$fixture/expected" "$fixture/actual"
+    done
+    unset BONNYREAD_TEST_POSTGRES_DSN
 }
 
 cat > expected <<'CASES'
@@ -127,3 +136,31 @@ gofmt -w internal/app/added_test.go
 printf '%s\n' TestAddedLater TestÉditions >> expected
 LC_ALL=C sort -o expected expected
 check_fixture expanded
+
+# Discover a package that did not exist in the original plan, as a restructure does.
+mkdir -p internal/moved
+sed 's/package app/package moved/g; s/TestAddedLater/TestMoved/g; s/TestÉditions/TestMovedUnicode/g' \
+    internal/app/added_test.go > internal/moved/moved_test.go
+printf '%s\n' TestMoved TestMovedUnicode >> expected
+LC_ALL=C sort -o expected expected
+check_fixture moved
+
+# Simulate an omission from every shard. The production verifier must fail
+# against the independent Go inventory even when each surviving shard passes.
+python3 - "$plan" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+
+for path in Path(sys.argv[1]).glob("sqlite-*.json"):
+    packages = json.loads(path.read_text())
+    for names in packages.values():
+        if "TestPrefix" in names:
+            names.remove("TestPrefix")
+    path.write_text(json.dumps(packages))
+PYTHON
+if sh scripts/check --verify-race-shards "$plan" sqlite-1 sqlite-2 sqlite-3 > "$fixture/verify.log" 2>&1; then
+    echo 'A test missing from every shard passed coverage verification' >&2
+    exit 1
+fi
+grep -F 'Race shard coverage mismatch.' "$fixture/verify.log" | grep -F "'TestPrefix'"
