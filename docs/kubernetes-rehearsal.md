@@ -151,7 +151,7 @@ and confirm reconciliation.
 
 If a migration changed compatibility, stop the writer before rollback and
 restore the pre-update archive with the matching version using the
-[SQLite restore procedure](../internal/backup/README.md). Preserve the
+[SQLite restore procedure](../internal/platform/backup/README.md). Preserve the
 post-upgrade state separately. Confirm the restored catalog and probes before
 recording rollback as passed. Deleting the namespace also deletes its PVC
 and can delete the backing volume. After collecting evidence and any

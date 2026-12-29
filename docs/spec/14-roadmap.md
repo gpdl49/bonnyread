@@ -197,7 +197,7 @@ The first public release requires every gate below, regardless of phase.
 7. Hardcover's clause on commercial use of user-owned data.
 8. committing GPL-3.0 (Radarr) and GPL-3.0-or-later (Sonarr) test inputs and expected outputs into the AGPL-3.0 repository, and the notice form required when upstream test files carry no per-file notices and copyright lies with contributors per git history (D24 keeps them out until this item is decided);
 9. whether test fixtures form part of the Corresponding Source of a published image;
-10. whether short regexes and title-normalisation rules reproduced in `internal/domain/naming` and `internal/releaseparser` need GPL attribution in the shipped binary's notices (they are attributed in any case);
+10. whether short regexes and title-normalisation rules reproduced in `internal/domain/naming` and `internal/domain/releaseparser` need GPL attribution in the shipped binary's notices (they are attributed in any case);
 11. third-party content embedded in upstream test files (captured indexer feeds, XEM and Plex data) and real titles in naming rows;
 12. confirmation that fetching Arr fixtures at a pinned commit in CI, without republishing them, is not conveying;
 13. whether a release may embed a snapshot of Dictionarry-Hub/database (PRF-015, OPN-062), whose only licence statement is `"license": "MIT"` in `pcd.json`, with no LICENSE file or copyright notice. Releases are network-only until this is settled; an upstream LICENSE file would unblock bundling.

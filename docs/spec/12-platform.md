@@ -2,7 +2,7 @@
 
 This file specifies the runtime kernel under `internal/platform/`: the database layer, configuration, process lifecycle, the durable job queue, the scheduler, leases and row claims, the event bus and change log, notifications, webhooks, custom scripts and alert sinks, health checks, metrics, logging and tracing, housekeeping, backup and restore, the outbound HTTP client with proxies and challenge solvers, the shared rate limiter, the regex wrapper, and the WASM plug-in host. Domain areas plug into these through `registry.Module` (`01-architecture.md` §4) and choose their own job kinds, keys, events and settings; this file defines only the mechanisms and their guarantees. Applies from P1, except the plug-in host, which is required no later than P2 (its first consumer is subtitles).
 
-**Status (2026-12-30).** The kernel packages are in `internal/platform/`, except `internal/backup` and `internal/metrics`, which move later (`01-architecture.md` §4), and the ent schema is in `internal/platform/store/schema`. The implementation notes below include deferred features.
+**Status (2026-12-30).** The kernel packages and their services are in `internal/platform/`, and the ent schema is in `internal/platform/store/schema`. The implementation notes below include deferred features.
 
 - PLT-005 (outside P1, D35): SQLite uses one connection for reads and writes, with `synchronous=FULL` (`internal/platform/storage/sqlite.go`).
 - PLT-008: `internal/app/metadata_writers.go` also takes a transaction advisory lock, for sidecar rows.
