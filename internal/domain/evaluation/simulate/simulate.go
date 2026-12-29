@@ -109,7 +109,7 @@ var episodeCoordinate = regexp.MustCompile(`[Ss][0-9]+[Ee][0-9]+`)
 // parses to, or the TV episode, episodes or season it covers. A title the
 // parser cannot place gets an empty target and is rejected at matching, as
 // evaluation would reject it.
-func Identity(engine, domain, title string) evaluate.Target {
+func Identity(engine releaseparser.Engine, domain, title string) evaluate.Target {
 	target := evaluate.Target{Monitored: true}
 	if domain != "tv" {
 		if parsed, err := engine.ParseMovie(title); err == nil {
