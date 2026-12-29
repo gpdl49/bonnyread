@@ -12,10 +12,10 @@ import (
 
 	"github.com/riverqueue/river"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/importpipeline"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"

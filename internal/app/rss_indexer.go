@@ -8,7 +8,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/acquisition/rssfeed"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"

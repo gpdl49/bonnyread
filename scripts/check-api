@@ -2,7 +2,7 @@
 set -eu
 
 # api/openapi.yaml is the published contract: api/openapi/first-live.yaml
-# bundled. internal/httpapi/gen and the web client are generated from the same
+# bundled. internal/api/gen and the web client are generated from the same
 # document.
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"

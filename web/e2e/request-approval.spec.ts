@@ -9,7 +9,7 @@ import { harborSignal } from './support/tv-catalog-fixtures';
 import { region } from './support/workflow';
 
 // The approver side of TV requests against the real adapter
-// (internal/requestapi) in the shipped binary: approve, decline with a
+// (internal/api/requestadapter) in the shipped binary: approve, decline with a
 // reason and retry a stopped fulfilment, with real roles, library-group scope,
 // stale versions and idempotent replays.
 test.use({ tvMonitoring: true });

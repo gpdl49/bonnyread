@@ -14,8 +14,8 @@ import (
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
 
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/backlog"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/schedule"
 	"github.com/gpdl49/bonnyread/internal/store"

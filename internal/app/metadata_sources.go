@@ -8,9 +8,9 @@ import (
 	"slices"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/credentials"
 	"github.com/gpdl49/bonnyread/internal/health"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/metadata/cooldown"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"

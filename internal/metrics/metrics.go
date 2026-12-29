@@ -2,7 +2,7 @@
 // metrics, PLT-096) and /metrics/cluster (database-derived gauges, PLT-097),
 // and writes the text exposition with secret values scrubbed (PLT-125).
 //
-// The HTTP handlers live in internal/httpapi, so both endpoints go through
+// The HTTP handlers live in internal/api, so both endpoints go through
 // the contract pipeline: request validation, authentication, the
 // x-permission authoriser (metrics:read, PLT-099) and request metrics.
 package metrics

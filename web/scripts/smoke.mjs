@@ -44,7 +44,7 @@ const healthIssue = {
   firstSeen: '2026-12-12T00:00:00Z', lastSeen: '2026-12-12T00:05:00Z'
 };
 
-// Mirrors the UI's permission check (src/lib/security/permissions.ts, internal/httpapi/auth_principal.go).
+// Mirrors the UI's permission check (src/lib/security/permissions.ts, internal/api/auth_principal.go).
 function allows(grants, permission) {
   const split = (value) => {
     const [resource = '', action = '', ...facet] = value.split(':');

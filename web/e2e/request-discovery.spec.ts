@@ -5,7 +5,7 @@ import { eveningAtlas, harborSignal } from './support/tv-catalog-fixtures';
 import { region } from './support/workflow';
 
 // Requester TV discovery and the catalog handoff against the real adapter
-// (internal/requestapi) in the shipped binary. The built-in
+// (internal/api/requestadapter) in the shipped binary. The built-in
 // tv-hd request slot exists once a TV library is configured.
 test.use({ tvMonitoring: true });
 

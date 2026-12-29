@@ -15,8 +15,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
 func syntheticDefinitionArchive(t *testing.T, sha string, files map[string]string) []byte {
