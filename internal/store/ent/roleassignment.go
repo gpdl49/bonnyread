@@ -26,8 +26,6 @@ type RoleAssignment struct {
 	Source roleassignment.Source `json:"source,omitempty"`
 	// Kinds holds the value of the "kinds" field.
 	Kinds []string `json:"kinds,omitempty"`
-	// Adult holds the value of the "adult" field.
-	Adult bool `json:"adult,omitempty"`
 	// LibraryGroups holds the value of the "library_groups" field.
 	LibraryGroups []string `json:"library_groups,omitempty"`
 	// Ownership holds the value of the "ownership" field.
@@ -50,8 +48,6 @@ func (*RoleAssignment) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case roleassignment.FieldKinds, roleassignment.FieldLibraryGroups:
 			values[i] = new([]byte)
-		case roleassignment.FieldAdult:
-			values[i] = new(sql.NullBool)
 		case roleassignment.FieldID:
 			values[i] = new(sql.NullInt64)
 		case roleassignment.FieldUserID, roleassignment.FieldRole, roleassignment.FieldSource, roleassignment.FieldOwnership, roleassignment.FieldSourceProviderID, roleassignment.FieldSourceRuleID, roleassignment.FieldCreatedBy:
@@ -104,12 +100,6 @@ func (_m *RoleAssignment) assignValues(columns []string, values []any) error {
 				if err := json.Unmarshal(*value, &_m.Kinds); err != nil {
 					return fmt.Errorf("unmarshal field kinds: %w", err)
 				}
-			}
-		case roleassignment.FieldAdult:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field adult", values[i])
-			} else if value.Valid {
-				_m.Adult = value.Bool
 			}
 		case roleassignment.FieldLibraryGroups:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -197,9 +187,6 @@ func (_m *RoleAssignment) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("kinds=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Kinds))
-	builder.WriteString(", ")
-	builder.WriteString("adult=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Adult))
 	builder.WriteString(", ")
 	builder.WriteString("library_groups=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LibraryGroups))

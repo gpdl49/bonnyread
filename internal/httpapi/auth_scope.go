@@ -4,14 +4,12 @@ import (
 	"slices"
 )
 
-// Media kinds of a scope (IAM-065). KindAdult is never part of an
-// assignment's kind list; it is opted into with Assignment.Adult (IAM-066).
+// Media kinds of a scope (IAM-065).
 const (
 	KindTV    = "tv"
 	KindMovie = "movie"
 	KindMusic = "music"
 	KindBook  = "book"
-	KindAdult = "adult"
 	KindComic = "comic"
 )
 
@@ -22,8 +20,7 @@ const (
 )
 
 // Assignment is one role assignment of the principal with its permission
-// grants and scope (IAM-063). Kinds empty means every media kind except
-// adult; adult content is in scope only when Adult is set. LibraryGroups
+// grants and scope (IAM-063). Kinds empty means every media kind. LibraryGroups
 // empty means every library group. Ownership "own" limits request and issue
 // targets to the principal's own rows.
 type Assignment struct {
@@ -32,7 +29,6 @@ type Assignment struct {
 	Source        string
 	Grants        []string
 	Kinds         []string
-	Adult         bool
 	LibraryGroups []string
 	Ownership     string
 }
@@ -73,14 +69,14 @@ func (p Principal) assignments() []Assignment {
 	if p.Assignments != nil {
 		return p.Assignments
 	}
-	return []Assignment{{Grants: p.Grants, Adult: true}}
+	return []Assignment{{Grants: p.Grants}}
 }
 
 // HasUnscopedOwnerAssignment checks for a single Owner assignment with the
 // full default scope. A wildcard grant or a displayed role is insufficient.
 func (p Principal) HasUnscopedOwnerAssignment() bool {
 	return p.Authenticated() && slices.ContainsFunc(p.Assignments, func(a Assignment) bool {
-		return a.Role == "owner" && a.Adult && len(a.Kinds) == 0 && len(a.LibraryGroups) == 0 && a.Ownership == ""
+		return a.Role == "owner" && len(a.Kinds) == 0 && len(a.LibraryGroups) == 0 && a.Ownership == ""
 	})
 }
 
@@ -91,9 +87,6 @@ func (p Principal) grants(a Assignment, perm string) bool {
 }
 
 func (a Assignment) coversKind(kind string) bool {
-	if kind == KindAdult {
-		return a.Adult
-	}
 	return len(a.Kinds) == 0 || slices.Contains(a.Kinds, kind)
 }
 
@@ -198,7 +191,7 @@ func (a Assignment) covers(resource string, s Assignment) bool {
 		}
 		return true
 	}
-	if dims.kind && (!subset(a.Kinds, s.Kinds) || (s.Adult && !a.Adult)) {
+	if dims.kind && !subset(a.Kinds, s.Kinds) {
 		return false
 	}
 	if dims.group && !subset(a.LibraryGroups, s.LibraryGroups) {

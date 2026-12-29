@@ -1,7 +1,6 @@
 // Package avistaz holds the Avistaz family native drivers (AvistaZ, CinemaZ,
 // PrivateHD and AnimeZ): one torrent API behind a bearer token obtained with
-// username, password and PID (03-acquisition ACQ-016, P1). ExoticaZ shares
-// the API but is an adult site, which is P3. Fixture-only: written from the
+// username, password and PID (03-acquisition ACQ-016, P1). Fixture-only: written from the
 // sites' published API notes; no live account has validated it.
 package avistaz
 

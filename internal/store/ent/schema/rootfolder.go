@@ -19,7 +19,7 @@ func (RootFolder) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty().Immutable(),
 		field.String("path").NotEmpty().Unique(),
-		field.Enum("media_kind").Values("movie", "tv", "music", "book", "adult", "comic").Immutable(),
+		field.Enum("media_kind").Values("movie", "tv", "music", "book", "comic").Immutable(),
 		// Reserved for a nullable FK once SlotDefinition exists.
 		field.String("slot_definition_id").Optional().Nillable(),
 		field.UUID("marker", uuid.UUID{}).Unique().Immutable(),

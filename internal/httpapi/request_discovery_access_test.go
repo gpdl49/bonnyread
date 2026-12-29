@@ -11,6 +11,8 @@ func TestProbeRequestCreate(t *testing.T) {
 	closed := DefaultRequestSlotRights(false)
 	placed := &Target{Kind: KindTV, LibraryGroups: []string{"tv"}}
 	unplaced := &Target{Kind: KindTV}
+	tvOnly := requester()
+	tvOnly.Assignments[0].Kinds = []string{KindTV}
 	for _, c := range []struct {
 		name   string
 		p      Principal
@@ -26,7 +28,7 @@ func TestProbeRequestCreate(t *testing.T) {
 		{"absent", requester(), nil, open, RequestHidden},
 		{"closed slot", requester("tv"), placed, closed, RequestSlotRefused},
 		{"movie target", requester(), &Target{Kind: KindMovie}, open, RequestCreatable},
-		{"adult target", requester(), &Target{Kind: KindAdult}, open, RequestHidden},
+		{"movie outside TV scope", tvOnly, &Target{Kind: KindMovie}, open, RequestHidden},
 	} {
 		got, err := ProbeRequestCreate(c.p, c.target, c.rights)
 		if err != nil || got != c.want {

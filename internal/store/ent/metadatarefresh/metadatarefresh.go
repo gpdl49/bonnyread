@@ -128,7 +128,6 @@ const (
 	PolicyMusicReleaseGroup Policy = "music_release_group"
 	PolicyBookAuthor        Policy = "book_author"
 	PolicyComicVolume       Policy = "comic_volume"
-	PolicyAdultFollowed     Policy = "adult_followed"
 )
 
 func (po Policy) String() string {
@@ -138,7 +137,7 @@ func (po Policy) String() string {
 // PolicyValidator is a validator for the "policy" field enum values. It is called by the builders before save.
 func PolicyValidator(po Policy) error {
 	switch po {
-	case PolicyTvContinuing, PolicyTvEnded, PolicyMovie, PolicyMusicArtist, PolicyMusicReleaseGroup, PolicyBookAuthor, PolicyComicVolume, PolicyAdultFollowed:
+	case PolicyTvContinuing, PolicyTvEnded, PolicyMovie, PolicyMusicArtist, PolicyMusicReleaseGroup, PolicyBookAuthor, PolicyComicVolume:
 		return nil
 	default:
 		return fmt.Errorf("metadatarefresh: invalid enum value for policy field: %q", po)

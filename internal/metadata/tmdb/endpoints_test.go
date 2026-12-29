@@ -9,6 +9,18 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metadata"
 )
 
+func TestMovieSearchExcludesAdult(t *testing.T) {
+	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("include_adult") != "false" {
+			t.Errorf("%s did not exclude adult results", r.URL.Path)
+		}
+		_, _ = fmt.Fprint(w, `{"page":1,"total_pages":1,"results":[]}`)
+	})
+	if _, err := client.SearchMovies(t.Context(), "fixture", 0, 1); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSearchAndFind(t *testing.T) {
 	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()

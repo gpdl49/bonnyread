@@ -25,7 +25,7 @@
   let roleDrafts = $state<Record<string, Role>>({});
   let newPassword = $state('');
   const blankAssignment = (user?: Schema['User']) =>
-    ({ role: (user?.kind === 'service' ? 'service' : 'viewer') as Role, kinds: [] as ScopeKind[], groups: [] as string[], adult: false });
+    ({ role: (user?.kind === 'service' ? 'service' : 'viewer') as Role, kinds: [] as ScopeKind[], groups: [] as string[] });
   let assignment = $state(blankAssignment());
 
   function time(value: string | null) {
@@ -63,8 +63,8 @@
 
   /** Owner assignments cover everything; the server refuses a scoped one. */
   function assignmentInput(): Schema['RoleAssignmentInput'] {
-    const { role, kinds, groups: libraryGroupIds, adult } = $state.snapshot(assignment);
-    return role === 'owner' ? { role } : { role, kinds, libraryGroupIds, adult };
+    const { role, kinds, groups: libraryGroupIds } = $state.snapshot(assignment);
+    return role === 'owner' ? { role } : { role, kinds, libraryGroupIds };
   }
 </script>
 
@@ -240,7 +240,7 @@
               {#each rolesFor(target) as role (role)}<option value={role}>{roleLabels[role]}</option>{/each}
             </select>
             {#if assignment.role === 'owner'}
-              <p>An Owner assignment covers every media kind, library group and adult content.</p>
+              <p>An Owner assignment covers every media kind and library group.</p>
             {:else}
               <fieldset aria-describedby="assignment-kinds-hint">
                 <legend>Media kinds</legend>
@@ -249,7 +249,7 @@
                     <input type="checkbox" value={kind} bind:group={assignment.kinds} disabled={busy} />{kindLabels[kind]}
                   </label>
                 {/each}
-                <small id="assignment-kinds-hint" class="field-hint">None chosen: every media kind except adult content.</small>
+                <small id="assignment-kinds-hint" class="field-hint">None chosen: every media kind.</small>
               </fieldset>
               <fieldset aria-describedby="assignment-groups-hint">
                 <legend>Library groups</legend>
@@ -263,9 +263,6 @@
                     'There are no library groups to choose, so the assignment covers every library group.'}
                 </small>
               </fieldset>
-              <label class="check">
-                <input type="checkbox" bind:checked={assignment.adult} disabled={busy} />Include adult content
-              </label>
             {/if}
             <div class="form-actions">
               <button class="button primary" disabled={busy}>

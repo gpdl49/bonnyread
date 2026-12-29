@@ -109,7 +109,7 @@ const sourceLabels: Record<Schema['RoleAssignment']['source'], string> = {
 
 /**
  * One line describing an assignment's role and scope. No kinds means every
- * media kind except adult content; no library groups means every group.
+ * media kind; no library groups means every group.
  */
 export function assignmentSummary(assignment: Schema['RoleAssignment'], groupName: (id: string) => string | undefined) {
   const parts: string[] = [roleLabels[assignment.role]];
@@ -117,7 +117,6 @@ export function assignmentSummary(assignment: Schema['RoleAssignment'], groupNam
   parts.push(assignment.libraryGroupIds.length ?
     assignment.libraryGroupIds.map((id) => groupName(id) ?? `Library group ${id.slice(0, 8)}`).join(', ') :
     'All library groups');
-  if (assignment.adult) parts.push('Adult content');
   if (assignment.ownership === 'own') parts.push('Own requests only');
   if (assignment.source !== 'manual') parts.push(sourceLabels[assignment.source]);
   return parts.join(' · ');

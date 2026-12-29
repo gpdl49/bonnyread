@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"embed"
 	"encoding/gob"
 	"errors"
@@ -134,6 +135,48 @@ func migrateCatalogDialect(ctx context.Context, db *sql.DB, engine, version stri
 }
 
 func migrateCatalogDir(ctx context.Context, db *sql.DB, engine, version string, dir migrate.Dir) error {
+	err := migrateCatalogBatch(ctx, db, engine, version, dir, engine == dialect.SQLite)
+	if !errors.Is(err, errCatalogRebuildPending) {
+		return err
+	}
+	if err := migrateAdultCatalogSQLite(ctx, db, dir); err != nil {
+		return err
+	}
+	if version == removeAdultCatalogVersion {
+		return nil
+	}
+	return migrateCatalogBatch(ctx, db, engine, version, dir, false)
+}
+
+const removeAdultCatalogVersion = "20261229440000"
+
+var errCatalogRebuildPending = errors.New("SQLite catalog rebuild pending")
+
+// SQLite cannot change an item's CHECK constraint in place. Rebuild the
+// table on one connection with foreign keys suspended to prevent DROP TABLE
+// from cascading to its children. The SQL checks every foreign key before
+// the transaction commits.
+func migrateAdultCatalogSQLite(ctx context.Context, db *sql.DB, dir migrate.Dir) (err error) {
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
+		return err
+	}
+	defer func() {
+		if _, restoreErr := conn.ExecContext(context.WithoutCancel(ctx), "PRAGMA foreign_keys = ON"); restoreErr != nil {
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+			err = errors.Join(err, restoreErr)
+		}
+	}()
+	return migrateCatalogBatch(ctx, conn, dialect.SQLite, removeAdultCatalogVersion, dir, false)
+}
+
+func migrateCatalogBatch(ctx context.Context, db interface {
+	BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
+}, engine, version string, dir migrate.Dir, stopBeforeRebuild bool) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -185,12 +228,26 @@ func migrateCatalogDir(ctx context.Context, db *sql.DB, engine, version string, 
 	for _, revision := range revisions {
 		steps.recorded[revision.Version] = true
 	}
+	rebuildPending := false
+	if stopBeforeRebuild && !steps.recorded[removeAdultCatalogVersion] &&
+		(version == "" || version >= removeAdultCatalogVersion) {
+		for i, file := range available {
+			if file.Version() == removeAdultCatalogVersion {
+				if i == 0 {
+					return errors.New("SQLite catalog rebuild requires its preceding migration")
+				}
+				version = available[i-1].Version()
+				rebuildPending = true
+				break
+			}
+		}
+	}
 	if err := steps.beforeLegacyDrop(ctx, executor, available, version); err != nil {
 		return err
 	}
 	if version == "" {
 		err = executor.ExecuteN(ctx, 0)
-	} else {
+	} else if !steps.recorded[version] {
 		err = executor.ExecuteTo(ctx, version)
 	}
 	if err != nil && !errors.Is(err, migrate.ErrNoPendingFiles) {
@@ -199,7 +256,13 @@ func migrateCatalogDir(ctx context.Context, db *sql.DB, engine, version string, 
 	if err := steps.afterMovieItemIDs(ctx); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if rebuildPending {
+		return errCatalogRebuildPending
+	}
+	return nil
 }
 
 // The bound catalog is the active search-path schema. Atlas's raw driver

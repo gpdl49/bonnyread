@@ -107851,7 +107851,6 @@ type RoleAssignmentMutation struct {
 	source               *roleassignment.Source
 	kinds                *[]string
 	appendkinds          []string
-	adult                *bool
 	library_groups       *[]string
 	appendlibrary_groups []string
 	ownership            *roleassignment.Ownership
@@ -108134,42 +108133,6 @@ func (m *RoleAssignmentMutation) ResetKinds() {
 	m.kinds = nil
 	m.appendkinds = nil
 	delete(m.clearedFields, roleassignment.FieldKinds)
-}
-
-// SetAdult sets the "adult" field.
-func (m *RoleAssignmentMutation) SetAdult(b bool) {
-	m.adult = &b
-}
-
-// Adult returns the value of the "adult" field in the mutation.
-func (m *RoleAssignmentMutation) Adult() (r bool, exists bool) {
-	v := m.adult
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldAdult returns the old "adult" field's value of the RoleAssignment entity.
-// If the RoleAssignment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *RoleAssignmentMutation) OldAdult(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldAdult is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldAdult requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldAdult: %w", err)
-	}
-	return oldValue.Adult, nil
-}
-
-// ResetAdult resets all changes to the "adult" field.
-func (m *RoleAssignmentMutation) ResetAdult() {
-	m.adult = nil
 }
 
 // SetLibraryGroups sets the "library_groups" field.
@@ -108503,7 +108466,7 @@ func (m *RoleAssignmentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RoleAssignmentMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 10)
 	if m.user_id != nil {
 		fields = append(fields, roleassignment.FieldUserID)
 	}
@@ -108515,9 +108478,6 @@ func (m *RoleAssignmentMutation) Fields() []string {
 	}
 	if m.kinds != nil {
 		fields = append(fields, roleassignment.FieldKinds)
-	}
-	if m.adult != nil {
-		fields = append(fields, roleassignment.FieldAdult)
 	}
 	if m.library_groups != nil {
 		fields = append(fields, roleassignment.FieldLibraryGroups)
@@ -108553,8 +108513,6 @@ func (m *RoleAssignmentMutation) Field(name string) (ent.Value, bool) {
 		return m.Source()
 	case roleassignment.FieldKinds:
 		return m.Kinds()
-	case roleassignment.FieldAdult:
-		return m.Adult()
 	case roleassignment.FieldLibraryGroups:
 		return m.LibraryGroups()
 	case roleassignment.FieldOwnership:
@@ -108584,8 +108542,6 @@ func (m *RoleAssignmentMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldSource(ctx)
 	case roleassignment.FieldKinds:
 		return m.OldKinds(ctx)
-	case roleassignment.FieldAdult:
-		return m.OldAdult(ctx)
 	case roleassignment.FieldLibraryGroups:
 		return m.OldLibraryGroups(ctx)
 	case roleassignment.FieldOwnership:
@@ -108634,13 +108590,6 @@ func (m *RoleAssignmentMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetKinds(v)
-		return nil
-	case roleassignment.FieldAdult:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetAdult(v)
 		return nil
 	case roleassignment.FieldLibraryGroups:
 		v, ok := value.([]string)
@@ -108783,9 +108732,6 @@ func (m *RoleAssignmentMutation) ResetField(name string) error {
 		return nil
 	case roleassignment.FieldKinds:
 		m.ResetKinds()
-		return nil
-	case roleassignment.FieldAdult:
-		m.ResetAdult()
 		return nil
 	case roleassignment.FieldLibraryGroups:
 		m.ResetLibraryGroups()

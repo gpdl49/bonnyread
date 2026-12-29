@@ -169,7 +169,7 @@ func requestListPredicate(p httpapi.Principal, scope httpapi.Scope) (string, []a
 	groups = slices.Compact(groups)
 	var terms []string
 	var args []any
-	for _, kind := range []string{httpapi.KindTV, httpapi.KindMovie, httpapi.KindMusic, httpapi.KindBook, httpapi.KindComic, httpapi.KindAdult} {
+	for _, kind := range []string{httpapi.KindTV, httpapi.KindMovie, httpapi.KindMusic, httpapi.KindBook, httpapi.KindComic} {
 		for _, owner := range []string{"", p.UserID} {
 			target := httpapi.Target{Kind: kind, OwnerID: owner}
 			all := scope.Contains(target)

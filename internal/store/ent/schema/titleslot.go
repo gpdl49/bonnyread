@@ -15,7 +15,7 @@ func (SlotDefinition) Fields() []ent.Field {
 	return append(domainTimestamps(),
 		// Match the existing RootFolder.slot_definition_id storage type.
 		field.String("id").NotEmpty().Immutable(),
-		field.Enum("media_kind").Values("tv", "movie", "music", "book", "adult", "comic").Immutable(),
+		field.Enum("media_kind").Values("tv", "movie", "music", "book", "comic").Immutable(),
 		field.String("name").NotEmpty(),
 		field.Int("position").NonNegative().Default(0),
 		field.Enum("quality_family").Values("video", "audio", "text", "archive"),

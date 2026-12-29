@@ -44,20 +44,6 @@ func (_c *RoleAssignmentCreate) SetKinds(v []string) *RoleAssignmentCreate {
 	return _c
 }
 
-// SetAdult sets the "adult" field.
-func (_c *RoleAssignmentCreate) SetAdult(v bool) *RoleAssignmentCreate {
-	_c.mutation.SetAdult(v)
-	return _c
-}
-
-// SetNillableAdult sets the "adult" field if the given value is not nil.
-func (_c *RoleAssignmentCreate) SetNillableAdult(v *bool) *RoleAssignmentCreate {
-	if v != nil {
-		_c.SetAdult(*v)
-	}
-	return _c
-}
-
 // SetLibraryGroups sets the "library_groups" field.
 func (_c *RoleAssignmentCreate) SetLibraryGroups(v []string) *RoleAssignmentCreate {
 	_c.mutation.SetLibraryGroups(v)
@@ -169,10 +155,6 @@ func (_c *RoleAssignmentCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *RoleAssignmentCreate) defaults() {
-	if _, ok := _c.mutation.Adult(); !ok {
-		v := roleassignment.DefaultAdult
-		_c.mutation.SetAdult(v)
-	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := roleassignment.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -204,9 +186,6 @@ func (_c *RoleAssignmentCreate) check() error {
 		if err := roleassignment.SourceValidator(v); err != nil {
 			return &ValidationError{Name: "source", err: fmt.Errorf(`ent: validator failed for field "RoleAssignment.source": %w`, err)}
 		}
-	}
-	if _, ok := _c.mutation.Adult(); !ok {
-		return &ValidationError{Name: "adult", err: errors.New(`ent: missing required field "RoleAssignment.adult"`)}
 	}
 	if v, ok := _c.mutation.Ownership(); ok {
 		if err := roleassignment.OwnershipValidator(v); err != nil {
@@ -257,10 +236,6 @@ func (_c *RoleAssignmentCreate) createSpec() (*RoleAssignment, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Kinds(); ok {
 		_spec.SetField(roleassignment.FieldKinds, field.TypeJSON, value)
 		_node.Kinds = value
-	}
-	if value, ok := _c.mutation.Adult(); ok {
-		_spec.SetField(roleassignment.FieldAdult, field.TypeBool, value)
-		_node.Adult = value
 	}
 	if value, ok := _c.mutation.LibraryGroups(); ok {
 		_spec.SetField(roleassignment.FieldLibraryGroups, field.TypeJSON, value)

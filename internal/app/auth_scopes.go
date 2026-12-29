@@ -134,7 +134,7 @@ func scopedAssignments(u *ent.User, rows []*ent.RoleAssignment) ([]httpapi.Assig
 		role := user.Role(row.Role)
 		a := httpapi.Assignment{
 			ID: row.ID, Role: string(role), Source: string(row.Source), Grants: slices.Clone(roleGrantsFor(u, role)),
-			Kinds: slices.Clone(row.Kinds), Adult: row.Adult, LibraryGroups: slices.Clone(row.LibraryGroups),
+			Kinds: slices.Clone(row.Kinds), LibraryGroups: slices.Clone(row.LibraryGroups),
 		}
 		if row.Ownership != nil {
 			a.Ownership = string(*row.Ownership)
@@ -168,7 +168,6 @@ type assignmentSpec struct {
 	role      user.Role
 	source    roleassignment.Source
 	kinds     []string
-	adult     bool
 	groups    []string
 	ownership *roleassignment.Ownership
 	// providerID and ruleID record the provider and group rule that
@@ -178,14 +177,13 @@ type assignmentSpec struct {
 }
 
 // defaultAssignment is the unscoped assignment of a built-in role: every
-// library group, every kind except adult, and adult for Owners (IAM-066,
-// IAM-071 "Default scope").
+// library group and media kind (IAM-065, IAM-071).
 func defaultAssignment(role user.Role) assignmentSpec {
-	return assignmentSpec{role: role, source: roleassignment.SourceManual, adult: role == user.RoleOwner}
+	return assignmentSpec{role: role, source: roleassignment.SourceManual}
 }
 
 func (s assignmentSpec) unscoped() bool {
-	return len(s.kinds) == 0 && len(s.groups) == 0 && s.ownership == nil && s.adult == (s.role == user.RoleOwner)
+	return len(s.kinds) == 0 && len(s.groups) == 0 && s.ownership == nil
 }
 
 func (s assignmentSpec) matches(row *ent.RoleAssignment) bool {
@@ -195,7 +193,7 @@ func (s assignmentSpec) matches(row *ent.RoleAssignment) bool {
 		}
 		return string(*o)
 	}
-	return string(s.role) == string(row.Role) && s.source == row.Source && s.adult == row.Adult &&
+	return string(s.role) == string(row.Role) && s.source == row.Source &&
 		slices.Equal(s.kinds, sortedSet(row.Kinds)) && slices.Equal(s.groups, sortedSet(row.LibraryGroups)) &&
 		ownership(s.ownership) == ownership(row.Ownership)
 }
@@ -227,7 +225,6 @@ func assignmentSpecFrom(input gen.RoleAssignmentInput) (assignmentSpec, error) {
 		}
 	}
 	spec.kinds, spec.groups = sortedSet(spec.kinds), sortedSet(spec.groups)
-	spec.adult = input.Adult != nil && *input.Adult
 	if input.Ownership != nil {
 		ownership := roleassignment.Ownership(*input.Ownership)
 		if roleassignment.OwnershipValidator(ownership) != nil {
@@ -237,20 +234,18 @@ func assignmentSpecFrom(input gen.RoleAssignmentInput) (assignmentSpec, error) {
 	}
 	if role == user.RoleOwner {
 		// The Owner holds everything everywhere (IAM-071).
-		if len(spec.kinds) > 0 || len(spec.groups) > 0 || spec.ownership != nil || (input.Adult != nil && !*input.Adult) {
+		if len(spec.kinds) > 0 || len(spec.groups) > 0 || spec.ownership != nil {
 			return assignmentSpec{}, problem(422, "validation_failed", "Owner assignments cannot be scoped.")
 		}
-		spec.adult = true
 	}
 	return spec, nil
 }
 
-// createAssignment adds an assignment for u and, when audited, records
-// `role.assigned` and, for an adult opt-in, `scope.adult_granted`. The caller
-// syncs the user's role and bumps its principal_version.
+// createAssignment adds an assignment for u and records `role.assigned`
+// when audited. The caller syncs the user's role and bumps its principal_version.
 func createAssignment(ctx context.Context, log *auditLog, u *ent.User, spec assignmentSpec, createdBy string, audited bool) (*ent.RoleAssignment, error) {
 	create := log.client.RoleAssignment.Create().SetUserID(u.ID).SetRole(roleassignment.Role(spec.role)).
-		SetSource(spec.source).SetAdult(spec.adult).SetNillableOwnership(spec.ownership).SetCreatedAt(time.Now().UTC())
+		SetSource(spec.source).SetNillableOwnership(spec.ownership).SetCreatedAt(time.Now().UTC())
 	if len(spec.kinds) > 0 {
 		create.SetKinds(spec.kinds)
 	}
@@ -276,21 +271,13 @@ func createAssignment(ctx context.Context, log *auditLog, u *ent.User, spec assi
 	if err := log.record(record); err != nil {
 		return nil, err
 	}
-	if row.Adult && spec.role != user.RoleOwner {
-		adult := userTarget(u)
-		adult.action, adult.outcome = "scope.adult_granted", auditevent.OutcomeOk
-		adult.diff = map[string]any{"assignmentId": strconv.Itoa(row.ID), "role": string(row.Role)}
-		if err := log.record(adult); err != nil {
-			return nil, err
-		}
-	}
 	return row, nil
 }
 
 func assignmentDiff(row *ent.RoleAssignment) map[string]any {
 	diff := map[string]any{
 		"assignmentId": strconv.Itoa(row.ID), "role": string(row.Role), "kinds": nonNil(row.Kinds),
-		"adult": row.Adult, "libraryGroupIds": nonNil(row.LibraryGroups), "ownership": nil,
+		"libraryGroupIds": nonNil(row.LibraryGroups), "ownership": nil,
 	}
 	if row.Ownership != nil {
 		diff["ownership"] = string(*row.Ownership)
@@ -328,7 +315,7 @@ func syncUserRole(ctx context.Context, client *ent.Client, u *ent.User) (*ent.Us
 func assignmentBody(row *ent.RoleAssignment) gen.RoleAssignment {
 	body := gen.RoleAssignment{
 		Id: strconv.Itoa(row.ID), Role: gen.Role(row.Role), Source: gen.RoleAssignmentSource(row.Source),
-		Kinds: []gen.ScopeKind{}, Adult: row.Adult, LibraryGroupIds: []openapi_types.UUID{},
+		Kinds: []gen.ScopeKind{}, LibraryGroupIds: []openapi_types.UUID{},
 		Ownership: nullable.NewNullNullable[gen.RoleAssignmentOwnership](), CreatedAt: row.CreatedAt.UTC(),
 	}
 	for _, kind := range row.Kinds {
@@ -394,7 +381,7 @@ func checkServiceScope(ctx context.Context, client *ent.Client, actor, u *ent.Us
 	}
 	assignments, grants := scopedAssignments(actor, rows)
 	principal := httpapi.Principal{UserID: actor.ID, Grants: grants, Assignments: assignments}
-	scope := httpapi.Assignment{Kinds: spec.kinds, Adult: spec.adult, LibraryGroups: spec.groups}
+	scope := httpapi.Assignment{Kinds: spec.kinds, LibraryGroups: spec.groups}
 	if spec.ownership != nil {
 		scope.Ownership = string(*spec.ownership)
 	}
