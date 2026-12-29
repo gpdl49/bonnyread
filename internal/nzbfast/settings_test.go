@@ -60,20 +60,21 @@ func TestVerifyForCategory(t *testing.T) {
 			movieError: "unreadable NZBFast version", tvError: "unreadable NZBFast version",
 		},
 	} {
-		t.Run(test.name, func(t *testing.T) {
-			release := test.version
-			if release == "" {
-				release = Version
-			}
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				switch r.URL.Query().Get("mode") {
-				case "version":
-					fmt.Fprintf(w, `{"nzbfast":%q}`, release)
-				case "get_config":
-					if test.blocksBeforeSettings {
-						t.Error("requested settings after refusing the version")
-					}
-					_, _ = w.Write([]byte(`{"config":{"nzbfast":{
+		releases := qualifiedVersions
+		if test.version != "" {
+			releases = []string{test.version}
+		}
+		for _, release := range releases {
+			t.Run(test.name+"/v"+release, func(t *testing.T) {
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					switch r.URL.Query().Get("mode") {
+					case "version":
+						fmt.Fprintf(w, `{"nzbfast":%q}`, release)
+					case "get_config":
+						if test.blocksBeforeSettings {
+							t.Error("requested settings after refusing the version")
+						}
+						_, _ = w.Write([]byte(`{"config":{"nzbfast":{
 						"out_dir":"` + downloadRoot + `","auto_rename":` + test.autoRename + `,
 						"rename_junk":false,"rename_media_only":false,"rename_from_nzb":false,
 						"early_file_publish":false,"write_through":false,"heal_auto":false,
@@ -84,24 +85,25 @@ func TestVerifyForCategory(t *testing.T) {
 						"pre_queue_script":"","script":"","dupe_scope":"exact","dupe_action":"pause",
 						"history_keep_count":0,"history_keep_secs":0,"cat_meta":{` + test.categories + `}
 					}}}`))
-				default:
-					t.Errorf("unexpected request: %s", r.URL.RequestURI())
-					w.WriteHeader(http.StatusBadRequest)
+					default:
+						t.Errorf("unexpected request: %s", r.URL.RequestURI())
+						w.WriteHeader(http.StatusBadRequest)
+					}
+				}))
+				defer server.Close()
+				client, err := New(server.URL, "fixture-key")
+				if err != nil {
+					t.Fatal(err)
 				}
-			}))
-			defer server.Close()
-			client, err := New(server.URL, "fixture-key")
-			if err != nil {
-				t.Fatal(err)
-			}
-			ctx := context.Background()
-			warning, err := client.CheckVersionCompatibility(ctx)
-			if warning != test.warning || (err != nil) != test.blocksBeforeSettings {
-				t.Errorf("version compatibility returned warning %q, error %v", warning, err)
-			}
-			checkVerification(t, MovieCategory, client.Verify(ctx, downloadRoot), test.movieError)
-			checkVerification(t, TVCategory, client.VerifyForCategory(ctx, TVCategory, downloadRoot), test.tvError)
-		})
+				ctx := context.Background()
+				warning, err := client.CheckVersionCompatibility(ctx)
+				if warning != test.warning || (err != nil) != test.blocksBeforeSettings {
+					t.Errorf("version compatibility returned warning %q, error %v", warning, err)
+				}
+				checkVerification(t, MovieCategory, client.Verify(ctx, downloadRoot), test.movieError)
+				checkVerification(t, TVCategory, client.VerifyForCategory(ctx, TVCategory, downloadRoot), test.tvError)
+			})
+		}
 	}
 }
 
