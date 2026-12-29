@@ -145,7 +145,7 @@ func interceptAdd(t *testing.T, endpoint, kind, fault string) *addFault {
 			conn.Close()
 		}
 	}
-	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body := []byte(nil)
 		if r.Body != nil {
 			var err error
@@ -166,7 +166,12 @@ func interceptAdd(t *testing.T, endpoint, kind, fault string) *addFault {
 			r.Header.Set("X-D40-Test-Add", "1")
 		}
 		proxy.ServeHTTP(w, r)
-	}))
+	})
+	if fault == "transport" {
+		f.server = httptest.NewTLSServer(handler)
+	} else {
+		f.server = httptest.NewServer(handler)
+	}
 	t.Cleanup(f.server.Close)
 	return f
 }
@@ -358,6 +363,9 @@ func TestLive(t *testing.T) {
 		if p.kind == "deluge" {
 			liveDelugeLibrary(t, observer)
 		}
+		t.Run("transport", func(t *testing.T) {
+			liveHTTPPolicy(t, p, endpoint)
+		})
 		if p.kind == "qbittorrent" {
 			t.Run("library/one-attempt-auth-response", func(t *testing.T) {
 				liveHTTPFault(t, p, func(endpoint string, h *http.Client, l *log.Logger) (backend, error) {
@@ -368,6 +376,35 @@ func TestLive(t *testing.T) {
 		return
 	}
 	t.Fatal("unknown D40_CLIENT")
+}
+
+func liveHTTPPolicy(t *testing.T, p protocol, upstream string) {
+	t.Helper()
+	relay := interceptAdd(t, upstream, p.kind, "transport").server
+	base := relay.URL + p.path
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	native, err := p.native(base, nil, nil)
+	requireCall(t, "native constructor", err)
+	if native.probe(ctx) == nil {
+		t.Error("native accepted an untrusted relay certificate")
+	}
+	if p.library == nil {
+		return
+	}
+	pool := x509.NewCertPool()
+	pool.AddCert(relay.Certificate())
+	address, hits := socksRelay(t, relay.Listener.Addr().String())
+	h, transport := policyClient(t, httpx.Policy{
+		RootCAs: pool,
+		Proxy:   &httpx.Proxy{Kind: "socks5", URL: "socks5://" + address},
+	})
+	candidate, err := p.library(base, h, nil)
+	requireCall(t, "candidate constructor", err)
+	requireCall(t, "live daemon probe over trusted TLS and SOCKS5", candidate.probe(ctx))
+	if transport.calls.Load() == 0 || hits.Load() == 0 {
+		t.Fatal("candidate bypassed the supplied transport")
+	}
 }
 
 func describeQbitLogin(t *testing.T, origin string) {
