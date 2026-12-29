@@ -83,11 +83,11 @@ func TestBootstrapSecretFiles(t *testing.T) {
 			values[name] = secret
 			check(name, fileVar)
 			delete(values, name)
-			check(fileVar, file)
+			check(fileVar, fmt.Sprintf("%q", file))
 			if err := os.WriteFile(file, []byte("\r\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			check(fileVar, file, "empty")
+			check(fileVar, fmt.Sprintf("%q", file), "empty")
 			if err := os.WriteFile(file, []byte(secret+"\r\n"), 0600); err != nil {
 				t.Fatal(err)
 			}

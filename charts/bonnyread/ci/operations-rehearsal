@@ -307,7 +307,7 @@ YAML
   set_backup_setting true
   guide stop
   printf 'podAnnotations:\n  operations-revision: second\n' >>"$values_file"
-  guide upgrade
+  guide upgrade "$work/legacy/charts/bonnyread"
   open_app
   sign_in
   backup_setting true
