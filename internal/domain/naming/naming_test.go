@@ -334,7 +334,7 @@ func TestOptionDefaults(t *testing.T) {
 
 // hostile values and templates for the invariant and fuzz tests.
 var hostile = []string{
-	"", " ", ".", "..", "...", "../../..", "../../etc/passwd", "/", "//", "/abs", "\\", `..\..\x`, `C:\Windows`,
+	"", " ", ".", "..", "...", "../..", "../../etc/passwd", "/", "//", "/abs", "\\", `..\..\x`, `C:\Windows`,
 	"CON", "con", "nul.txt", "COM1", "LPT9", "COM¹", "aux ", "PRN.", "a/b", "a\x00b", "a\nb", "\x7f",
 	"\xff\xfe", "{Movie Title}", "{{", "}}", "{", "}", ":", "::", ": ", "<>|\"?*", "---", "___", " . - _ ",
 	"()", "[ ]", "{}", "é", "日本語", strings.Repeat("a", 300), strings.Repeat("日", 200), strings.Repeat(".", 300),
