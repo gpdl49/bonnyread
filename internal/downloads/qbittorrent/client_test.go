@@ -31,6 +31,9 @@ func TestWebAPI(t *testing.T) {
 			}
 			if mode == qbittorrent.Cookie {
 				fake.Expire()
+				if version, err := client.Version(ctx); err != nil || version != "2.14.1" {
+					t.Fatalf("read with expired cookie: version = %q (%v)", version, err)
+				}
 			}
 			for _, input := range []qbittorrent.AddRequest{
 				{URL: "magnet:?xt=urn:btih:" + qbtest.Hash},
