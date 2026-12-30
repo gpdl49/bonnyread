@@ -420,3 +420,40 @@ func TestConfigValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestTransmissionClassification(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		status int
+		body   string
+		want   error
+		add    bool
+	}{
+		{"unavailable", 503, "", transmission.ErrResponse, false},
+		{"unauthorised", 403, "", transmission.ErrAuth, false},
+		{"gateway not found", 404, "", transmission.ErrResponse, false},
+		{"torrent not found", 200, `{"result":"success","arguments":{"torrents":[]}}`, transmission.ErrNotFound, false},
+		{"rejected", 200, `{"result":"invalid argument"}`, transmission.ErrRejected, false},
+		{"unknown", 200, `{"result":"success","arguments":{}}`, transmission.ErrResponse, false},
+		{"archive text is an RPC rejection", 200, `{"result":"password required to unpack"}`, transmission.ErrRejected, false},
+		{"invalid metainfo", 200, `{"result":"invalid or corrupt torrent file"}`, transmission.ErrRejected, true},
+		{"client configuration rejection is release-neutral", 200, `{"result":"download directory path is not absolute"}`, transmission.ErrResponse, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.status)
+				fmt.Fprint(w, tt.body)
+			}, transmission.Config{})
+			if tt.add {
+				_, err := c.Add(t.Context(), transmission.AddRequest{File: []byte("fixture"), Category: label, SavePath: "/fixture"})
+				if !errors.Is(err, tt.want) {
+					t.Fatalf("add = %v, want %v", err, tt.want)
+				}
+				return
+			}
+			if _, err := c.Files(t.Context(), hash); !errors.Is(err, tt.want) {
+				t.Fatalf("files = %v, want %v", err, tt.want)
+			}
+		})
+	}
+}

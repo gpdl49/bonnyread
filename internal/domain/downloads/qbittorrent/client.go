@@ -187,6 +187,11 @@ func (c *Client) call(ctx context.Context, method, endpoint string, query url.Va
 		return res.data, nil
 	case unauthorized(res.status):
 		return nil, ErrAuth
+	case endpoint == "torrents/add" && res.status != http.StatusUnsupportedMediaType:
+		// The add API specifies 415 for invalid metainfo. A gateway or a
+		// misconfigured API route can return other 4xx responses; neither
+		// proves that the release was rejected or that the add did not run.
+		return nil, ErrResponse
 	case res.status >= 400 && res.status < 500 && res.status != 408 && res.status != 429:
 		return nil, ErrRejected
 	default:

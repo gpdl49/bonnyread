@@ -409,6 +409,9 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	}
 	create := tx.Catalog.Download.Create().SetID(id.String()).SetReleaseID(candidate.ID).
 		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL)
+	if candidate.SizeBytes > 0 {
+		create.SetReleaseSizeBytes(candidate.SizeBytes)
+	}
 	if obligation != nil {
 		create.SetTorrentTarget(clientTarget).SetSeedObligation(obligation)
 	} else if app.nzbfastTarget != "" {

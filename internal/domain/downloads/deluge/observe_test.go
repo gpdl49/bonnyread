@@ -107,3 +107,27 @@ func TestResumeAcknowledgement(t *testing.T) {
 		})
 	}
 }
+
+func TestDelugeClassification(t *testing.T) {
+	for _, tt := range []struct {
+		name          string
+		status        int
+		result, fault string
+		want          error
+	}{
+		{"unavailable", 503, "", "", ErrRPC},
+		{"unauthorised", 403, "", "", ErrAuth},
+		{"expired session", 0, "null", `{"code":1}`, ErrAuth},
+		{"unsupported method", 0, "null", `{"code":2}`, ErrMethod},
+		{"not found", 0, "{}", "", ErrNotFound},
+		{"unknown RPC fault", 0, "null", `{"code":3,"message":"password required to unpack"}`, ErrRPC},
+		{"unrecognised observation", 0, "null", "", ErrResponse},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			reply := step{method: "core.get_torrents_status", params: lookupParams, status: tt.status, result: tt.result, fault: tt.fault}
+			if _, err := session(t, reply).Lookup(t.Context(), hash); !errors.Is(err, tt.want) {
+				t.Fatalf("lookup = %v, want %v", err, tt.want)
+			}
+		})
+	}
+}
