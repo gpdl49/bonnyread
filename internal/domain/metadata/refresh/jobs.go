@@ -1,8 +1,13 @@
-package app
+package refresh
 
 import (
+	"errors"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/cooldown"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
 
 	"context"
 	"fmt"
@@ -12,9 +17,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
-	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
-	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
@@ -49,73 +52,92 @@ type metadataRefreshPlanArgs struct{}
 
 func (metadataRefreshPlanArgs) Kind() string { return "metadata_refresh_plan" }
 
-// metadataRefreshArgs refreshes one root. Key is the dedupe key
+// Args refreshes one root. Key is the dedupe key
 // metadata:refresh:<root_ref> (MET-074).
-type metadataRefreshArgs struct {
+type Args struct {
 	Key  string `json:"key" river:"unique"`
 	Root int64  `json:"root"`
 }
 
-func (metadataRefreshArgs) Kind() string { return "metadata_refresh" }
+func (Args) Kind() string { return "metadata_refresh" }
 
 func refreshKey(root *ent.MetadataRefresh) string {
 	return "metadata:refresh:" + root.RootSource + ":" + root.RootKind + ":" + root.RootID
 }
 
-var metadataRefreshSchedule = schedule.Def{
+var PlanSchedule = schedule.Def{
 	Key: "system:metadata.refresh_plan", Kind: metadataRefreshPlanArgs{}.Kind(),
 	SpecKind: schedule.Interval, Spec: time.Minute.String(), Overlap: schedule.Skip, RunOnStart: true,
 }
 
-func (app *App) addMetadataRefreshWorkers(workers *river.Workers) {
-	river.AddWorker(workers, &metadataRefreshPlanWorker{app: app})
-	river.AddWorker(workers, &metadataRefreshWorker{app: app})
+// ApplyRoot applies a kind-specific refresh through the application's catalogue adapter.
+type ApplyRoot func(context.Context, *ent.MetadataRefresh) (Result, error)
+
+type Jobs struct {
+	db    *store.Store
+	tvdb  metadata.ChangeFeed
+	tmdb  metadata.ChangeFeed
+	gate  func(metadata.SourceID) *cooldown.Gate
+	now   func() time.Time
+	apply ApplyRoot
 }
 
-func (app *App) refreshPlanner() *refresh.Planner {
-	feeds := []refresh.Feed{{
-		Source: tvdb.SourceID, Feed: app.metadataSources.TVDB(), Kinds: []metadata.EntityKind{metadata.Series, metadata.Episode},
+func NewJobs(db *store.Store, tvdb, tmdb metadata.ChangeFeed, gate func(metadata.SourceID) *cooldown.Gate, now func() time.Time, apply ApplyRoot) *Jobs {
+	return &Jobs{db: db, tvdb: tvdb, tmdb: tmdb, gate: gate, now: now, apply: apply}
+}
+
+func PlanKind() schedule.Kind {
+	return schedule.Kind{Name: (metadataRefreshPlanArgs{}).Kind(), Priority: schedule.PriorityBackground}
+}
+
+func (jobs *Jobs) RegisterJobs(r *registry.Registrar) error {
+	kind := PlanKind()
+	return errors.Join(
+		registry.Job(r, &metadataRefreshPlanWorker{jobs: jobs}, registry.JobOptions{Schedule: &kind}),
+		registry.Job(r, &metadataRefreshWorker{jobs: jobs}, registry.JobOptions{}),
+	)
+}
+
+func (jobs *Jobs) planner() *Planner {
+	feeds := []Feed{{
+		Source: tvdb.SourceID, Feed: jobs.tvdb, Kinds: []metadata.EntityKind{metadata.Series, metadata.Episode},
 		Namespaces: []string{string(metadata.Series)}, Window: 90 * 24 * time.Hour, WindowError: tvdb.ErrChangeWindow,
 	}, {
-		Source: tmdb.SourceID, Feed: app.metadataSources.TMDb(), Kinds: []metadata.EntityKind{metadata.Series},
-		Namespaces: []string{refresh.TMDbNamespace, string(metadata.Series)}, Window: 14 * 24 * time.Hour,
+		Source: tmdb.SourceID, Feed: jobs.tmdb, Kinds: []metadata.EntityKind{metadata.Series},
+		Namespaces: []string{TMDbNamespace, string(metadata.Series)}, Window: 14 * 24 * time.Hour,
 		WindowError: tmdb.ErrChangeWindow, Spread: true,
 	}}
-	return &refresh.Planner{Store: app.store, Feeds: feeds, PollEvery: refreshPollEvery, Now: app.clock}
-}
-
-func (app *App) tvRefresher() *refresh.TV {
-	return &refresh.TV{Store: app.store, Assembler: app.metadataSources.Assembler(), TMDb: app.metadataSources.TMDb(), Now: app.clock}
+	return &Planner{Store: jobs.db, Feeds: feeds, PollEvery: refreshPollEvery, Now: jobs.now}
 }
 
 type metadataRefreshPlanWorker struct {
 	river.WorkerDefaults[metadataRefreshPlanArgs]
-	app *App
+	jobs *Jobs
 }
 
 func (w *metadataRefreshPlanWorker) Work(ctx context.Context, _ *river.Job[metadataRefreshPlanArgs]) error {
-	return w.app.planMetadataRefresh(ctx)
+	return w.jobs.Plan(ctx)
 }
 
-func (app *App) planMetadataRefresh(ctx context.Context) error {
-	now := app.clock().UTC()
-	if created, err := metadatarepo.New(app.store).EnsureTVRefreshRoots(ctx, now, refreshBackfillSpread); err != nil {
+func (jobs *Jobs) Plan(ctx context.Context) error {
+	now := jobs.now().UTC()
+	if created, err := metadatarepo.New(jobs.db).EnsureTVRefreshRoots(ctx, now, refreshBackfillSpread); err != nil {
 		return err
 	} else if created > 0 {
 		slog.InfoContext(ctx, "created metadata refresh roots", "count", created)
 	}
-	for _, result := range app.refreshPlanner().Poll(ctx) {
+	for _, result := range jobs.planner().Poll(ctx) {
 		metrics.ObserveMetadataFeedPoll(string(result.Source), result.Outcome)
-		if result.Err != nil && refresh.Classify(result.Err) == refresh.OutcomeError {
+		if result.Err != nil && Classify(result.Err) == OutcomeError {
 			slog.WarnContext(ctx, "metadata change feed poll failed", "source", result.Source, "error", result.Err)
 		}
 	}
-	priorities := make([]string, len(refresh.Priorities))
-	for i, priority := range refresh.Priorities {
+	priorities := make([]string, len(Priorities))
+	for i, priority := range Priorities {
 		priorities[i] = string(priority)
 	}
 	for source, budget := range refreshBudget {
-		if gate := app.metadataSources.Gate(source); gate != nil {
+		if gate := jobs.gate(source); gate != nil {
 			left, _, err := gate.CoolingDown(ctx)
 			if err != nil {
 				return err
@@ -124,9 +146,9 @@ func (app *App) planMetadataRefresh(ctx context.Context) error {
 				continue
 			}
 		}
-		_, err := metadatarepo.New(app.store).ClaimRefreshRoots(ctx, string(source), priorities, now, budget, refreshLease,
+		_, err := metadatarepo.New(jobs.db).ClaimRefreshRoots(ctx, string(source), priorities, now, budget, refreshLease,
 			func(tx *store.Tx, root *ent.MetadataRefresh) error {
-				_, err := app.store.Queue.InsertTx(ctx, tx.SQL, metadataRefreshArgs{Key: refreshKey(root), Root: root.ID},
+				_, err := jobs.db.Queue.InsertTx(ctx, tx.SQL, Args{Key: refreshKey(root), Root: root.ID},
 					&river.InsertOpts{UniqueOpts: managed.IndexerPendingUnique()})
 				return err
 			})
@@ -138,16 +160,16 @@ func (app *App) planMetadataRefresh(ctx context.Context) error {
 }
 
 type metadataRefreshWorker struct {
-	river.WorkerDefaults[metadataRefreshArgs]
-	app *App
+	river.WorkerDefaults[Args]
+	jobs *Jobs
 }
 
-func (w *metadataRefreshWorker) Timeout(*river.Job[metadataRefreshArgs]) time.Duration {
+func (w *metadataRefreshWorker) Timeout(*river.Job[Args]) time.Duration {
 	return 10 * time.Minute
 }
 
-func (w *metadataRefreshWorker) Work(ctx context.Context, job *river.Job[metadataRefreshArgs]) error {
-	root, err := w.app.store.Catalog.MetadataRefresh.Get(ctx, job.Args.Root)
+func (w *metadataRefreshWorker) Work(ctx context.Context, job *river.Job[Args]) error {
+	root, err := w.jobs.db.Catalog.MetadataRefresh.Get(ctx, job.Args.Root)
 	if ent.IsNotFound(err) { // the series was deleted
 		return nil
 	}
@@ -158,17 +180,17 @@ func (w *metadataRefreshWorker) Work(ctx context.Context, job *river.Job[metadat
 	if root.Priority == "change" {
 		lane = metadata.LaneChange
 	}
-	_, err = w.app.runRefresh(metadata.WithLane(ctx, lane), root)
+	_, err = w.jobs.Run(metadata.WithLane(ctx, lane), root)
 	return err
 }
 
-// runRefresh refreshes a root and records metrics. Only a failure to record
+// Run refreshes a root and records metrics. Only a failure to record
 // the outcome is returned; the refresh's own error is in the result.
-func (app *App) runRefresh(ctx context.Context, root *ent.MetadataRefresh) (refresh.Result, error) {
+func (jobs *Jobs) Run(ctx context.Context, root *ent.MetadataRefresh) (Result, error) {
 	if root.RootSource != string(tvdb.SourceID) {
-		return refresh.Result{}, fmt.Errorf("no refresh worker for source %q", root.RootSource)
+		return Result{}, fmt.Errorf("no refresh worker for source %q", root.RootSource)
 	}
-	result, err := app.tvRefresher().Refresh(ctx, root)
+	result, err := jobs.apply(ctx, root)
 	metrics.ObserveMetadataRefresh(root.RootSource, string(result.Outcome))
 	if result.Err != nil {
 		slog.WarnContext(ctx, "metadata refresh failed", "root", refreshKey(root), "outcome", result.Outcome, "error", result.Err)
@@ -176,12 +198,18 @@ func (app *App) runRefresh(ctx context.Context, root *ent.MetadataRefresh) (refr
 	return result, err
 }
 
-// trackTVSeries records a series just ingested: its TVDB document, its TMDb
-// id (tmdbID, or a TMDb lookup by TVDB id when zero), its anime ids and its
-// refresh root (MET-077). It is best effort: a failure is logged, and the
-// planner's backfill and the first refresh repeat what failed.
-func (app *App) trackTVSeries(ctx context.Context, seriesID int64, snapshot tvassemble.Snapshot, tmdbID int64) {
-	if err := app.tvRefresher().Track(metadata.WithLane(ctx, metadata.LaneAdd), seriesID, snapshot, tmdbID); err != nil {
-		slog.WarnContext(ctx, "could not record metadata for a new series", "series", seriesID, "error", err)
-	}
+// NewModule binds the mapping and refresh workers in their runtime order.
+func NewModule(datasets *mappings.Service, refresh *Jobs) *Module {
+	return &Module{mappings: datasets, refresh: refresh}
+}
+
+type Module struct {
+	mappings *mappings.Service
+	refresh  *Jobs
+}
+
+func (Module) Name() string { return "metadata" }
+
+func (module Module) Register(r *registry.Registrar) error {
+	return errors.Join(module.mappings.RegisterJobs(r), module.refresh.RegisterJobs(r))
 }

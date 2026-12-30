@@ -25,7 +25,13 @@ func problemStatus(err error) int {
 }
 
 func TestMappingDatasetsAPIAndHealth(t *testing.T) {
-	app := openIndexerTestApp(t)
+	checkPlatformEngines(t, checkMappingDatasetsAPIAndHealth)
+}
+
+func checkMappingDatasetsAPIAndHealth(t *testing.T, database store.DatabaseConfig) {
+	config := indexerTestConfig(t)
+	config.Database = database
+	app := openTestApp(t, config)
 	ctx := t.Context()
 
 	datasets, err := app.ListMappingDatasets(ctx)
@@ -110,7 +116,7 @@ func TestMappingDatasetsAPIAndHealth(t *testing.T) {
 		t.Fatalf("projected rows left = %d", n)
 	}
 	// The hourly follow job projects the dataset mapping for the series.
-	if err := (&mappingsFollowWorker{app: app}).Work(ctx, nil); err != nil {
+	if err := app.mappingService().Follow(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if parse, _, _ := tvSceneTitles(ctx, app.store.Catalog, series.ID, 1); !slices.Equal(parse, []string{"Upstream"}) {
@@ -124,7 +130,7 @@ func TestMappingDatasetsAPIAndHealth(t *testing.T) {
 	// MET-033: a dataset not confirmed for more than 7 days is stale; a
 	// failing update is reported too.
 	issues := func() []string {
-		got, err := mappingHealthCheck{app: app}.Run(ctx)
+		got, err := mappings.HealthCheck{Catalog: app.store.Catalog}.Run(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}

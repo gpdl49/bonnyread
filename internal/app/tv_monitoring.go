@@ -142,7 +142,7 @@ func (app *App) refreshTVSeries(ctx context.Context, value string) (httpapi.Repl
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	result, err := app.runRefresh(metadata.WithLane(ctx, metadata.LaneInteractive), root)
+	result, err := app.metadataRefreshJobs().Run(metadata.WithLane(ctx, metadata.LaneInteractive), root)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}

@@ -193,7 +193,7 @@ func TestTrackAndRefresh(t *testing.T) {
 			t.Fatal(err)
 		}
 		clock = tick()
-		result, err := tv.Refresh(ctx, root)
+		result, err := tv.Refresh(ctx, root, applyTVSnapshot(db))
 		if err != nil || result.Outcome != OutcomeUnchanged || result.TMDb != OutcomeApplied {
 			t.Fatalf("refresh = %+v, %v", result, err)
 		}
@@ -217,7 +217,7 @@ func TestTrackAndRefresh(t *testing.T) {
 		assembler.snapshots["101"] = changed
 		fakeTMDb.notModified = true
 		clock = tick()
-		result, err = tv.Refresh(ctx, root)
+		result, err = tv.Refresh(ctx, root, applyTVSnapshot(db))
 		if err != nil || result.Outcome != OutcomeApplied || result.TMDb != OutcomeUnchanged || fakeTMDb.seenETag != `"v1"` {
 			t.Fatalf("refresh = %+v, %v (etag %q)", result, err, fakeTMDb.seenETag)
 		}
@@ -235,13 +235,13 @@ func TestTrackAndRefresh(t *testing.T) {
 
 		// A throttled fetch waits for the cooldown and counts a failure.
 		assembler.err = &metadata.ThrottledError{RetryAfter: 10 * time.Minute}
-		result, err = tv.Refresh(ctx, result.Root)
+		result, err = tv.Refresh(ctx, result.Root, applyTVSnapshot(db))
 		if err != nil || result.Outcome != OutcomeThrottled || result.Root.Failures != 1 ||
 			!result.Root.NextDueAt.Equal(clock.Add(10*time.Minute)) {
 			t.Fatalf("throttled refresh = %+v, %v", result, err)
 		}
 		assembler.err = &metadata.AuthError{}
-		result, _ = tv.Refresh(ctx, result.Root)
+		result, _ = tv.Refresh(ctx, result.Root, applyTVSnapshot(db))
 		if result.Outcome != OutcomeAuth || !result.Root.NextDueAt.Equal(clock.Add(6*time.Hour)) {
 			t.Fatalf("auth failure = %+v", result)
 		}
@@ -285,7 +285,7 @@ func TestBackfill(t *testing.T) {
 		tv := &TV{Store: db, Assembler: &fakeAssembler{snapshots: snaps},
 			TMDb: &fakeTMDb{byTVDB: map[string]int64{"201": 61, "202": 62}}, Now: func() time.Time { return now }}
 		for _, root := range roots {
-			if _, err := tv.Refresh(ctx, root); err != nil {
+			if _, err := tv.Refresh(ctx, root, applyTVSnapshot(db)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -455,4 +455,10 @@ func TestClaimRespectsBudgetAndPriority(t *testing.T) {
 			t.Fatalf("claim after the lease = %d roots, want 3", len(lost))
 		}
 	})
+}
+
+func applyTVSnapshot(db *store.Store) func(context.Context, tvassemble.Snapshot, time.Time) (*ent.Entity, error) {
+	return func(ctx context.Context, snapshot tvassemble.Snapshot, at time.Time) (*ent.Entity, error) {
+		return tvassemble.Refresh(ctx, db, snapshot, at)
+	}
 }

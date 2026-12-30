@@ -5,6 +5,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
+
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/sources"
 
@@ -56,7 +58,7 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 		app.managed.IRCHealth(),
 		upstreamsCheck{app: app},
 		app.managed.DefinitionHealth(),
-		mappingHealthCheck{app: app},
+		mappings.HealthCheck{Catalog: app.store.Catalog},
 		libraryScanCheck{app: app},
 		sources.SourceCheck{Resolver: app.Credentials, Sources: app.metadataSources, Now: app.clock},
 		app.federation.OIDCHealthCheck(),

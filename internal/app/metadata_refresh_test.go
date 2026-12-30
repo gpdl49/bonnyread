@@ -9,11 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/metadatarefresh"
 )
@@ -22,6 +24,10 @@ import (
 // the planner enqueues due roots once (MET-074), and the refresh worker
 // writes the TMDb document cache (MET-063).
 func TestMetadataRefreshPlannerAndWorker(t *testing.T) {
+	checkPlatformEngines(t, checkMetadataRefreshPlannerAndWorker)
+}
+
+func checkMetadataRefreshPlannerAndWorker(t *testing.T, database store.DatabaseConfig) {
 	var tmdbFetches, finds atomic.Int32
 	providers := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -47,7 +53,10 @@ func TestMetadataRefreshPlannerAndWorker(t *testing.T) {
 		}
 	}))
 	t.Cleanup(providers.Close)
-	h := openIdentityApp(t, func(cfg *Config) { cfg.TVDBOrigin, cfg.TMDbOrigin = providers.URL, providers.URL })
+	h := openIdentityApp(t, func(cfg *Config) {
+		cfg.Database = database
+		cfg.TVDBOrigin, cfg.TMDbOrigin = providers.URL, providers.URL
+	})
 	f := &scopeFixture{identityHarness: h, owner: h.login()}
 	for _, source := range []string{"tvdb", "tmdb"} {
 		f.expect(f.call("PUT", "/api/v1/metadata/credentials/"+source+"/api-key", `{"secret":"fixture-only"}`, f.owner), 200, "")
@@ -75,11 +84,11 @@ func TestMetadataRefreshPlannerAndWorker(t *testing.T) {
 	// Make both due; the planner enqueues each once.
 	db.Catalog.MetadataRefresh.Update().SetNextDueAt(time.Now().Add(-time.Minute)).ExecX(ctx)
 	for range 2 {
-		if err := h.core.planMetadataRefresh(ctx); err != nil {
+		if err := h.core.metadataRefreshJobs().Plan(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
-	jobs, err := db.Queue.JobList(ctx, river.NewJobListParams().Kinds(metadataRefreshArgs{}.Kind()))
+	jobs, err := db.Queue.JobList(ctx, river.NewJobListParams().Kinds(refresh.Args{}.Kind()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +99,7 @@ func TestMetadataRefreshPlannerAndWorker(t *testing.T) {
 	if root.EnqueuedAt == nil {
 		t.Fatal("claimed root has no enqueued_at")
 	}
-	result, err := h.core.runRefresh(ctx, root)
+	result, err := h.core.metadataRefreshJobs().Run(ctx, root)
 	if err != nil || result.Err != nil {
 		t.Fatalf("refresh = %+v, %v", result, err)
 	}
