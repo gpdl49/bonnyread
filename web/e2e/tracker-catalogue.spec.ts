@@ -63,5 +63,9 @@ search:
   expect(await indexers.evaluate((region) => region.scrollWidth - region.clientWidth)).toBe(0);
   const bounds = await catalogue.boundingBox();
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  const rootPath = page.locator('#library-groups label.check > span.mono').first();
+  await expect(rootPath).toBeVisible();
+  await expect(rootPath).toHaveCSS('overflow-wrap', 'anywhere');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expectAccessible(page, 'public tracker catalogue at phone width');
 });
