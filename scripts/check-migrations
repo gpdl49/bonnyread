@@ -49,5 +49,5 @@ if [ -s "$files" ]; then
     else
         set --
     fi
-    xargs -0 go run ./scripts/migration-lint "$@" < "$files"
+    xargs -0 go run ./cmd/migration-lint "$@" < "$files"
 fi

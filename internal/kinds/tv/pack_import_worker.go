@@ -30,7 +30,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackplacement"
-	"github.com/gpdl49/bonnyread/internal/tvimportplan"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv/importplan"
 )
 
 var (

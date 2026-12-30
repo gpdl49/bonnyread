@@ -19,7 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/tvimportplan"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv/importplan"
 )
 
 // packRefusalCode maps a season pack import error to the import pipeline

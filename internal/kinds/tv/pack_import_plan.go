@@ -31,7 +31,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/tvimportplan"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv/importplan"
 )
 
 type PackImportSnapshot struct {
