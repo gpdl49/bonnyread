@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"encoding/json"
 	"fmt"
 	"os"
@@ -51,7 +53,7 @@ func TestTVTorrentDownloadToJournaledImport(t *testing.T) {
 		configureFakeTorrent(t, f.app, fake)
 		ctx := f.Context()
 
-		release := model.Release{Protocol: model.ProtocolTorrent, ID: managedResultID(f.indexerID, strings.Repeat("b", 64)),
+		release := model.Release{Protocol: model.ProtocolTorrent, ID: managed.ManagedResultID(f.indexerID, strings.Repeat("b", 64)),
 			Title: tvImportRelease, NZBURL: "magnet:?xt=urn:btih:" + qbtest.Hash}
 		var claim store.TVTorrentClaim
 		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
@@ -100,7 +102,7 @@ func TestTVTorrentDownloadToJournaledImport(t *testing.T) {
 // client.
 func TestTVTorrentClaimNeedsClient(t *testing.T) {
 	f := newTVWorkerServices(newTVImportFixture(t, store.DatabaseConfig{}))
-	release := model.Release{Protocol: model.ProtocolTorrent, ID: managedResultID(f.indexerID, strings.Repeat("c", 64)),
+	release := model.Release{Protocol: model.ProtocolTorrent, ID: managed.ManagedResultID(f.indexerID, strings.Repeat("c", 64)),
 		Title: tvImportRelease, NZBURL: "magnet:?xt=urn:btih:" + qbtest.Hash}
 	err := f.app.store.Transact(f.Context(), func(tx *store.Tx) error {
 		_, err := tvTorrentClaim(f.Context(), tx.Catalog, release)

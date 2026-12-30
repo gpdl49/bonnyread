@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -96,7 +98,7 @@ func checkTVAutograb(t *testing.T, database store.DatabaseConfig) {
 	now := time.Now().UTC().Truncate(time.Second)
 	offer := func(name string, published time.Time) grabCandidate {
 		key := hex.EncodeToString([]byte(name))
-		return newGrabCandidate(managedResultID(indexerID, key), indexerID, acquisition.Release{
+		return newGrabCandidate(managed.ManagedResultID(indexerID, key), indexerID, acquisition.Release{
 			Key: key, Title: name, Size: 1_500_000_000, Download: server.URL + "/getnzb/" + key + ".nzb", PublishedAt: published,
 		}, pendinggrab.SourceAutomatic, now)
 	}

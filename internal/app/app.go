@@ -184,7 +184,6 @@ type App struct {
 	localSignIn *identity.LocalSignIn
 
 	scans *scanService // library scan and watch (scan.go)
-	irc   *ircService  // IRC announce ingest (irc.go)
 	// Metadata sources (metadata_sources.go).
 	tvdb               *tvdb.Client
 	tmdb               *tmdb.Client
@@ -351,7 +350,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := mappings.EnsureDefaults(ctx, app.store.Catalog); err != nil {
 		return err
 	}
-	if err := app.importIRCBaseline(ctx); err != nil {
+	if err := app.managed.ImportIRCBaseline(ctx); err != nil {
 		return err
 	}
 	app.setupNotifications(config)
@@ -383,7 +382,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	metrics.Default.SetGatherer(processGatherer)
 	cluster.SetGatherer(clusterGatherer)
 	app.setupScans(config.NodeID)
-	app.addIRC(config.NodeID)
+	app.managed.ConfigureIRC(config.NodeID, app.nodeID)
 	workers, err := reg.Workers()
 	if err != nil {
 		return err
@@ -441,7 +440,7 @@ func (app *App) Start(ctx context.Context) error {
 	app.plugins.Start(ctx)
 	if app.isWorker() {
 		app.startScans(ctx)
-		app.startIRC(ctx)
+		app.managed.StartIRC(ctx)
 		app.scheduler.Start(ctx)
 	}
 	return app.startSetupURL(ctx)
@@ -454,7 +453,7 @@ func (app *App) Stop(ctx context.Context) error {
 	}
 	app.tailer.Stop()
 	app.stopScans()
-	app.stopIRC()
+	app.managed.StopIRC()
 	app.scheduler.Stop(ctx, true)
 	app.plugins.Stop()
 	var queueErr error
@@ -474,7 +473,7 @@ func (app *App) Stop(ctx context.Context) error {
 func (app *App) Close() error {
 	app.stopSetupURL()
 	app.stopScans()
-	app.stopIRC()
+	app.managed.StopIRC()
 	app.scheduler.Stop(context.Background(), false)
 	app.plugins.Close()
 	app.tailer.Stop()

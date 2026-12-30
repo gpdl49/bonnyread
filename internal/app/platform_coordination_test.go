@@ -135,7 +135,7 @@ func TestPlatformIndexerScheduleHandover(t *testing.T) {
 		}
 		for i, node := range nodes {
 			workers := river.NewWorkers()
-			river.AddWorker(workers, &indexerRSSWorker{app: node})
+			river.AddWorker(workers, node.managed.RSSWorker())
 			river.AddWorker(workers, node.managed.CapsWorker())
 			if err := node.store.ConfigureQueue(workers); err != nil {
 				t.Fatal(err)

@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"context"
@@ -24,7 +24,7 @@ const (
 // definitionHealthCheck reports definition feeds that fail to update, files
 // that failed validation, and indexers whose definition is invalid, removed
 // or recently changed (ACQ-048, ACQ-051, ACQ-053, ACQ-110).
-type definitionHealthCheck struct{ app *App }
+type definitionHealthCheck struct{ app *Service }
 
 func (definitionHealthCheck) ID() string              { return "definitions" }
 func (definitionHealthCheck) Scope() health.Scope     { return health.ScopeCluster }
@@ -120,3 +120,5 @@ func (check definitionHealthCheck) Run(ctx context.Context) ([]health.Issue, err
 	}
 	return issues, nil
 }
+
+func (app *Service) DefinitionHealth() health.Check { return definitionHealthCheck{app: app} }

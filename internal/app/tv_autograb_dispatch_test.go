@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -104,7 +106,7 @@ func newTVGrabFixture(t *testing.T, database store.DatabaseConfig, upstream stri
 
 func (f *tvGrabFixture) offer(name string, protocol model.ReleaseProtocol, link string, now time.Time) grabCandidate {
 	key := hex.EncodeToString([]byte(name))
-	return newGrabCandidate(managedResultID(f.indexerID, key), f.indexerID, acquisition.Release{
+	return newGrabCandidate(managed.ManagedResultID(f.indexerID, key), f.indexerID, acquisition.Release{
 		Key: key, Title: name, Size: 1_500_000_000, Download: link, Protocol: protocol, PublishedAt: now,
 	}, pendinggrab.SourceAutomatic, now)
 }

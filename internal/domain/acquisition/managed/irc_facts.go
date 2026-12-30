@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"strconv"
@@ -13,7 +13,7 @@ import (
 // and the canonical indexer flags (ACQ-061, 04-evaluation §3.5). IRC
 // announces set every attribute; Torznab feeds share the volume factor
 // names.
-func announceRelease(r *evaluate.Release, attributes map[string]string) {
+func AnnounceRelease(r *evaluate.Release, attributes map[string]string) {
 	r.Uploader = attributes[irc.AttrUploader]
 	r.Category = attributes[irc.AttrCategory]
 	r.AnnounceType = attributes[irc.AttrAnnounceType]

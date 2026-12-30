@@ -1,6 +1,10 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"errors"
 	"io/fs"
@@ -16,7 +20,6 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -498,7 +501,7 @@ func TestTVPackCompletionFencesAndRollback(t *testing.T) {
 		// Both the gaining and non-gaining slots can be reserved again.
 		f.must(s.Transact(ctx, func(tx *store.Tx) error {
 			_, err := tx.ClaimTVPackGrab(ctx, 43, time.Now(), *done.Edges.TvPack.RequesterID, model.Release{
-				ID: managedResultID(f.indexerID, strings.Repeat("b", 64)), Title: done.ReleaseTitle,
+				ID: managed.ManagedResultID(f.indexerID, strings.Repeat("b", 64)), Title: done.ReleaseTitle,
 				Protocol: model.ProtocolUsenet, NZBURL: done.NzbURL, TVPack: done.Edges.TvPack.OfferSnapshot,
 			})
 			return err

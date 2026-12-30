@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -95,7 +97,7 @@ func (h *autograbHarness) candidate(title string, published time.Time) grabCandi
 	key := fmt.Sprintf("%x", sha256.Sum256([]byte(title)))
 	release := acquisition.Release{Protocol: model.ProtocolUsenet, Key: key, Title: title, Size: 6 << 30,
 		PublishedAt: published, Priority: 25, Download: "http://indexer.invalid/api?t=get&id=" + key[:8]}
-	return newGrabCandidate(managedResultID(h.indexer, key), h.indexer, release, pendinggrab.SourceRss, published)
+	return newGrabCandidate(managed.ManagedResultID(h.indexer, key), h.indexer, release, pendinggrab.SourceRss, published)
 }
 
 func (h *autograbHarness) run(source grabdecision.Source, at time.Time, offered ...grabCandidate) autograbResult {

@@ -5,7 +5,6 @@ import (
 
 	"context"
 	"errors"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -13,7 +12,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
-	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -28,8 +26,7 @@ import (
 var errTorrentClientUnavailable = errors.New("torrent download client unavailable")
 
 const (
-	indexerSearchTTL  = time.Hour
-	maxIndexerResults = 1000
+	indexerSearchTTL = time.Hour
 )
 
 func movieCriteria(movie *store.Movie) acquisition.Movie {
@@ -217,14 +214,14 @@ func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria ac
 		return result
 	}
 	for _, query := range queries {
-		releases, _, err := app.indexerPages(ctx, row, client, purpose, caps, query, categories, nil)
+		releases, _, err := app.managed.IndexerPages(ctx, row, client, purpose, caps, query, categories, nil)
 		for _, release := range releases {
 			if automaticPurpose(purpose) && (release.Title == "" || release.Size <= 0 || len(release.Categories) == 0) {
 				continue
 			}
-			result.releases = append(result.releases, eval.searchVerdict(ctx, managedResultID(row.ID, release.Key), row.ID, release))
+			result.releases = append(result.releases, eval.searchVerdict(ctx, managed.ManagedResultID(row.ID, release.Key), row.ID, release))
 			if automaticPurpose(purpose) {
-				result.candidates = append(result.candidates, newGrabCandidate(managedResultID(row.ID, release.Key), row.ID,
+				result.candidates = append(result.candidates, newGrabCandidate(managed.ManagedResultID(row.ID, release.Key), row.ID,
 					release, pendinggrab.SourceAutomatic, time.Now()))
 			}
 		}
@@ -235,55 +232,6 @@ func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria ac
 	}
 	result.outcome = indexerOutcome(nil, 0)
 	return result
-}
-
-func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client acquisition.IndexerDriver, purpose string,
-	caps acquisition.Caps, query url.Values, categories []int, stop func(acquisition.Release) bool) ([]acquisition.Release, bool, error) {
-	var releases []acquisition.Release
-	seen := map[string]bool{}
-	for offset := 0; offset < maxIndexerResults; {
-		limit := min(caps.MaxPage, maxIndexerResults-offset)
-		fetch := func() (acquisition.Page, error) {
-			var page acquisition.Page
-			err := app.managed.IndexerRequest(ctx, row, purpose, func() error {
-				var err error
-				page, err = client.Query(ctx, query, offset, limit)
-				return err
-			})
-			return page, err
-		}
-		var page acquisition.Page
-		var err error
-		if purpose == "rss" {
-			page, err = fetch()
-		} else {
-			now := app.clock()
-			page, err = app.managed.QueryMemo(ctx, row, query, offset, limit, now, fetch)
-		}
-		if err != nil {
-			return releases, false, err
-		}
-		for _, release := range page.Releases[:min(len(page.Releases), limit)] {
-			if stop != nil && stop(release) {
-				return releases, true, nil
-			}
-			if seen[release.Key] || !acquisition.MatchesCategory(release.Categories, categories) {
-				continue
-			}
-			seen[release.Key] = true
-			release.Protocol = managed.IndexerProtocol(row)
-			release.Priority = row.Priority
-			if release.Protocol != model.ProtocolTorrent && qbittorrent.Magnet(release.Download) {
-				release.Download = ""
-			}
-			releases = append(releases, release)
-		}
-		offset += page.Count
-		if page.Count < limit || (page.Total != nil && offset >= *page.Total) {
-			return releases, offset < maxIndexerResults, nil
-		}
-	}
-	return releases, false, nil
 }
 
 // automaticPurpose reports a search that grabs on its own: an automatic or
@@ -307,10 +255,6 @@ func indexerOutcome(err error, count int) acquisition.Outcome {
 		}
 	}
 	return outcome
-}
-
-func managedResultID(id, key string) string {
-	return "managed:" + id + ":" + key
 }
 
 func managedResultIndexer(resultID string) string {

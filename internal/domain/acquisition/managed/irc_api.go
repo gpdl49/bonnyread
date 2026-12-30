@@ -1,11 +1,8 @@
-package app
+package managed
 
 import (
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
-
 	"context"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -13,8 +10,6 @@ import (
 
 	"github.com/google/uuid"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/irc"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
@@ -33,8 +28,8 @@ import (
 
 // ListIrcDefinitions returns the valid definitions of the autobrr feed's
 // active set.
-func (app *App) ListIrcDefinitions(ctx context.Context) (gen.IrcDefinitionList, error) {
-	out := gen.IrcDefinitionList{Items: []gen.IrcDefinition{}}
+func (app *Service) ListIrcDefinitions(ctx context.Context) (IRCDefinitions, error) {
+	out := IRCDefinitions{Items: []IRCDefinition{}}
 	row, err := app.store.Catalog.DefinitionFeed.Query().Where().WithActiveSet().All(ctx)
 	if err != nil {
 		return out, err
@@ -59,58 +54,10 @@ func (app *App) ListIrcDefinitions(ctx context.Context) (gen.IrcDefinitionList, 
 		if err != nil || def.IRC == nil {
 			continue
 		}
-		item := gen.IrcDefinition{
-			Id: d.DefID, Name: def.Name, Network: def.IRC.Network, Server: def.IRC.Server, Port: def.IRC.Port, Tls: def.IRC.TLS,
-			Channels: []gen.IrcDefinitionChannel{}, Settings: ircSettings(def.Settings), NetworkSettings: ircSettings(def.IRC.Settings),
-		}
-		if def.Description != "" {
-			item.Description = &def.Description
-		}
-		if def.Privacy != "" {
-			item.Privacy = &def.Privacy
-		}
-		if len(def.URLs) > 0 {
-			urls := slices.Clone(def.URLs)
-			item.Urls = &urls
-		}
-		if def.IRC.Auth != nil && def.IRC.Auth.Mechanism != "" {
-			mechanism := def.IRC.Auth.Mechanism
-			item.AuthMechanism = &mechanism
-		}
-		for _, ch := range def.IRC.Channels {
-			item.Channels = append(item.Channels, gen.IrcDefinitionChannel{Name: ch.Name, Announcers: append([]string{}, ch.Announcers...)})
-		}
-		if alias, ok := irc.AliasForIRC(d.DefID); ok {
-			if alias.Cardigann != "" {
-				id := alias.Cardigann
-				item.CardigannId = &id
-			}
-			if alias.Native != "" {
-				id := alias.Native
-				item.NativeId = &id
-			}
-		}
-		out.Items = append(out.Items, item)
+		alias, _ := irc.AliasForIRC(d.DefID)
+		out.Items = append(out.Items, IRCDefinition{ID: d.DefID, Definition: def, CardigannID: alias.Cardigann, NativeID: alias.Native})
 	}
 	return out, nil
-}
-
-func ircSettings(in []irc.Setting) []gen.IrcDefinitionSetting {
-	out := make([]gen.IrcDefinitionSetting, 0, len(in))
-	for _, s := range in {
-		item := gen.IrcDefinitionSetting{Name: s.Name, Type: s.Type, Required: s.Required}
-		if s.Label != "" {
-			item.Label = &s.Label
-		}
-		if s.Help != "" {
-			item.Help = &s.Help
-		}
-		if s.Default != "" {
-			item.Default = &s.Default
-		}
-		out = append(out, item)
-	}
-	return out
 }
 
 func readIrcNetwork(ctx context.Context, catalog *ent.Client, id string) (*ent.IrcNetwork, error) {
@@ -119,71 +66,14 @@ func readIrcNetwork(ctx context.Context, catalog *ent.Client, id string) (*ent.I
 	return row, notFound(err, "IRC network not found.")
 }
 
-func (app *App) ListIrcNetworks(ctx context.Context) (gen.IrcNetworkList, error) {
-	rows, err := app.store.Catalog.IrcNetwork.Query().
+func (app *Service) ListIrcNetworks(ctx context.Context) ([]*ent.IrcNetwork, error) {
+	return app.store.Catalog.IrcNetwork.Query().
 		WithChannels(func(q *ent.IrcChannelQuery) { q.Order(ent.Asc(ircchannel.FieldName), ent.Asc(ircchannel.FieldID)) }).
 		Order(ent.Asc(ircnetwork.FieldName), ent.Asc(ircnetwork.FieldID)).All(ctx)
-	out := gen.IrcNetworkList{Items: []gen.IrcNetwork{}}
-	if err != nil {
-		return out, err
-	}
-	for _, row := range rows {
-		out.Items = append(out.Items, ircNetworkResource(row))
-	}
-	return out, nil
 }
 
-func (app *App) GetIrcNetwork(ctx context.Context, id string) (gen.IrcNetwork, string, error) {
-	row, err := readIrcNetwork(ctx, app.store.Catalog, id)
-	if err != nil {
-		return gen.IrcNetwork{}, "", err
-	}
-	return ircNetworkResource(row), httpapi.NamingETag(row.Version), nil
-}
-
-func ircNetworkResource(row *ent.IrcNetwork) gen.IrcNetwork {
-	out := gen.IrcNetwork{
-		Id: uuid.MustParse(row.ID), Version: row.Version, Name: row.Name, Server: row.Server, Port: row.Port, Tls: row.TLS,
-		Nick: row.Nick, AuthMechanism: gen.IrcAuthMechanism(row.AuthMechanism), Enabled: row.Enabled,
-		PassSet: row.Pass != "", AuthPasswordSet: row.AuthPassword != "", InviteCommandSet: row.InviteCommand != "",
-		Channels: []gen.IrcChannel{}, BotMode: &row.BotMode,
-		Status: gen.IrcNetworkStatus{State: row.State},
-	}
-	if row.TLSPin != "" {
-		out.TlsPin = &row.TLSPin
-	}
-	if row.AuthAccount != "" {
-		out.AuthAccount = &row.AuthAccount
-	}
-	if row.BouncerAddr != "" {
-		out.BouncerAddr = &row.BouncerAddr
-	}
-	if row.ProxyID != nil {
-		out.ProxyId = outboundID(row.ProxyID)
-	}
-	if row.HolderNode != "" {
-		out.Status.HolderNode = &row.HolderNode
-	}
-	if row.StateError != "" {
-		out.Status.Error = &row.StateError
-	}
-	if row.StateSinceMs > 0 {
-		since := time.UnixMilli(row.StateSinceMs).UTC()
-		out.Status.Since = &since
-	}
-	for _, ch := range row.Edges.Channels {
-		item := gen.IrcChannel{Name: ch.Name, IndexerId: uuid.MustParse(ch.IndexerID), KeySet: ch.Key != "", Enabled: ch.Enabled,
-			State: row.ChannelStates[ch.Name]}
-		if row.State != string(irc.StateConnected) {
-			item.State = ""
-		}
-		if len(ch.Announcers) > 0 {
-			announcers := slices.Clone(ch.Announcers)
-			item.Announcers = &announcers
-		}
-		out.Channels = append(out.Channels, item)
-	}
-	return out
+func (app *Service) GetIrcNetwork(ctx context.Context, id string) (*ent.IrcNetwork, error) {
+	return readIrcNetwork(ctx, app.store.Catalog, id)
 }
 
 var (
@@ -230,7 +120,7 @@ type ircChannelRow struct {
 	enabled              bool
 }
 
-func ircChannelRows(input []gen.IrcChannelInput) ([]ircChannelRow, error) {
+func ircChannelRows(input []IRCChannelInput) ([]ircChannelRow, error) {
 	seen := map[string]bool{}
 	var out []ircChannelRow
 	for _, ch := range input {
@@ -238,17 +128,14 @@ func ircChannelRows(input []gen.IrcChannelInput) ([]ircChannelRow, error) {
 		if !ircChannelPattern.MatchString(name) || len(name) > 200 {
 			return nil, problem(400, "validation_failed", "Enter channel names starting with #.")
 		}
-		row := ircChannelRow{name: name, indexerID: ch.IndexerId.String(), enabled: valueOr(ch.Enabled, true)}
+		row := ircChannelRow{name: name, indexerID: ch.IndexerID, enabled: valueOr(ch.Enabled, true)}
 		k := strings.ToLower(name) + "\x00" + row.indexerID
 		if seen[k] {
 			return nil, problem(400, "validation_failed", "List each channel once per indexer.")
 		}
 		seen[k] = true
-		if ch.Key.IsSpecified() {
-			row.keySet = true
-			if !ch.Key.IsNull() {
-				row.key, _ = ch.Key.Get()
-			}
+		if ch.Key != nil {
+			row.keySet, row.key = true, *ch.Key
 		}
 		if strings.ContainsAny(row.key, " \r\n,") {
 			return nil, problem(400, "validation_failed", "Channel keys cannot contain spaces or commas.")
@@ -303,20 +190,6 @@ func replaceIrcChannels(ctx context.Context, tx *store.Tx, networkID string, row
 	return nil
 }
 
-func applyIrcSecret(target *string, value interface {
-	IsSpecified() bool
-	IsNull() bool
-	Get() (string, error)
-}) {
-	if !value.IsSpecified() {
-		return
-	}
-	*target = ""
-	if !value.IsNull() {
-		*target, _ = value.Get()
-	}
-}
-
 func publishIrcChange(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, id, action string) error {
 	if err := audit.Record(identity.AuditRecord{Action: "irc_network." + action, TargetType: "irc_network", TargetID: id, Outcome: auditevent.OutcomeOk}); err != nil {
 		return err
@@ -326,7 +199,7 @@ func publishIrcChange(ctx context.Context, tx *store.Tx, audit *identity.AuditSi
 
 func saveIrcNetwork(ctx context.Context, tx *store.Tx, row *ent.IrcNetwork, create bool) error {
 	if err := settings.CheckRefs(ctx, tx.Catalog, row.ProxyID, nil); err != nil {
-		return outboundProblem(err)
+		return err
 	}
 	if create {
 		return tx.Catalog.IrcNetwork.Create().SetID(row.ID).SetName(row.Name).SetServer(row.Server).SetPort(row.Port).
@@ -346,28 +219,28 @@ func saveIrcNetwork(ctx context.Context, tx *store.Tx, row *ent.IrcNetwork, crea
 	return update.Exec(ctx)
 }
 
-func (app *App) CreateIrcNetwork(ctx context.Context, input gen.IrcNetworkCreate) (gen.IrcNetwork, string, error) {
+func (app *Service) CreateIrcNetwork(ctx context.Context, input IRCNetworkInput) (*ent.IrcNetwork, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
-		return gen.IrcNetwork{}, "", err
+		return nil, err
 	}
 	row := &ent.IrcNetwork{
-		ID: id.String(), Name: input.Name, Server: input.Server, Port: valueOr(input.Port, 6697), TLS: valueOr(input.Tls, true),
-		TLSPin: valueOr(input.TlsPin, ""), Nick: input.Nick,
-		AuthMechanism: ircnetwork.AuthMechanism(valueOr(input.AuthMechanism, gen.IrcAuthMechanismNone)),
+		ID: id.String(), Name: valueOr(input.Name, ""), Server: valueOr(input.Server, ""), Port: valueOr(input.Port, 6697), TLS: valueOr(input.TLS, true),
+		TLSPin: valueOr(input.TLSPin, ""), Nick: valueOr(input.Nick, ""),
+		AuthMechanism: valueOr(input.AuthMechanism, ircnetwork.AuthMechanismNone),
 		AuthAccount:   valueOr(input.AuthAccount, ""), BouncerAddr: valueOr(input.BouncerAddr, ""),
 		BotMode: valueOr(input.BotMode, false), Enabled: valueOr(input.Enabled, true),
 	}
-	applyIrcSecret(&row.Pass, input.Pass)
-	applyIrcSecret(&row.AuthPassword, input.AuthPassword)
-	applyIrcSecret(&row.InviteCommand, input.InviteCommand)
-	applyOutboundID(&row.ProxyID, input.ProxyId)
+	row.Pass = valueOr(input.Pass, row.Pass)
+	row.AuthPassword = valueOr(input.AuthPassword, row.AuthPassword)
+	row.InviteCommand = valueOr(input.InviteCommand, row.InviteCommand)
+	row.ProxyID = valueOr(input.ProxyID, row.ProxyID)
 	if err := validateIrcNetwork(row); err != nil {
-		return gen.IrcNetwork{}, "", err
+		return nil, err
 	}
 	channels, err := ircChannelRows(valueOr(input.Channels, nil))
 	if err != nil {
-		return gen.IrcNetwork{}, "", err
+		return nil, err
 	}
 	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if err := saveIrcNetwork(ctx, tx, row, true); err != nil {
@@ -379,13 +252,13 @@ func (app *App) CreateIrcNetwork(ctx context.Context, input gen.IrcNetworkCreate
 		return publishIrcChange(ctx, tx, audit, row.ID, "created")
 	})
 	if err != nil {
-		return gen.IrcNetwork{}, "", err
+		return nil, err
 	}
 	app.wakeIRC()
 	return app.GetIrcNetwork(ctx, row.ID)
 }
 
-func (app *App) UpdateIrcNetwork(ctx context.Context, id, tag string, input gen.IrcNetworkUpdate) (gen.IrcNetwork, string, error) {
+func (app *Service) UpdateIrcNetwork(ctx context.Context, id, tag string, input IRCNetworkInput) (*ent.IrcNetwork, error) {
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := readIrcNetwork(ctx, tx.Catalog, id)
 		if err != nil {
@@ -395,14 +268,14 @@ func (app *App) UpdateIrcNetwork(ctx context.Context, id, tag string, input gen.
 			return err
 		}
 		row.Name, row.Server, row.Port = valueOr(input.Name, row.Name), valueOr(input.Server, row.Server), valueOr(input.Port, row.Port)
-		row.TLS, row.TLSPin, row.Nick = valueOr(input.Tls, row.TLS), valueOr(input.TlsPin, row.TLSPin), valueOr(input.Nick, row.Nick)
-		row.AuthMechanism = ircnetwork.AuthMechanism(valueOr(input.AuthMechanism, gen.IrcAuthMechanism(row.AuthMechanism)))
+		row.TLS, row.TLSPin, row.Nick = valueOr(input.TLS, row.TLS), valueOr(input.TLSPin, row.TLSPin), valueOr(input.Nick, row.Nick)
+		row.AuthMechanism = valueOr(input.AuthMechanism, row.AuthMechanism)
 		row.AuthAccount, row.BouncerAddr = valueOr(input.AuthAccount, row.AuthAccount), valueOr(input.BouncerAddr, row.BouncerAddr)
 		row.BotMode, row.Enabled = valueOr(input.BotMode, row.BotMode), valueOr(input.Enabled, row.Enabled)
-		applyIrcSecret(&row.Pass, input.Pass)
-		applyIrcSecret(&row.AuthPassword, input.AuthPassword)
-		applyIrcSecret(&row.InviteCommand, input.InviteCommand)
-		applyOutboundID(&row.ProxyID, input.ProxyId)
+		row.Pass = valueOr(input.Pass, row.Pass)
+		row.AuthPassword = valueOr(input.AuthPassword, row.AuthPassword)
+		row.InviteCommand = valueOr(input.InviteCommand, row.InviteCommand)
+		row.ProxyID = valueOr(input.ProxyID, row.ProxyID)
 		if err := validateIrcNetwork(row); err != nil {
 			return err
 		}
@@ -421,13 +294,13 @@ func (app *App) UpdateIrcNetwork(ctx context.Context, id, tag string, input gen.
 		return publishIrcChange(ctx, tx, audit, id, "updated")
 	})
 	if err != nil {
-		return gen.IrcNetwork{}, "", err
+		return nil, err
 	}
 	app.wakeIRC()
 	return app.GetIrcNetwork(ctx, id)
 }
 
-func (app *App) DeleteIrcNetwork(ctx context.Context, id, tag string) error {
+func (app *Service) DeleteIrcNetwork(ctx context.Context, id, tag string) error {
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := readIrcNetwork(ctx, tx.Catalog, id)
 		if err != nil {
@@ -451,7 +324,7 @@ func checkIrcTag(row *ent.IrcNetwork, tag string) error {
 	if tag == "" {
 		return problem(428, "precondition_required", "Send the network ETag in If-Match.")
 	}
-	current := httpapi.NamingETag(row.Version)
+	current := versionTag(row.Version)
 	for match := range strings.SplitSeq(tag, ",") {
 		if strings.TrimSpace(match) == current {
 			return nil
@@ -462,16 +335,16 @@ func checkIrcTag(row *ent.IrcNetwork, tag string) error {
 
 // InjectIndexerAnnounce runs raw announce lines through an indexer's IRC
 // definition and the same store path as live announces (ACQ-145).
-func (app *App) InjectIndexerAnnounce(ctx context.Context, id string, input gen.IrcAnnounceInject) (gen.IrcAnnounceResult, error) {
-	out := gen.IrcAnnounceResult{Announces: []gen.IrcAnnounce{}}
-	row, err := managed.ReadIndexer(ctx, app.store.Catalog, id)
+func (app *Service) InjectIndexerAnnounce(ctx context.Context, id string, input IRCAnnounceInput) (IRCAnnounces, error) {
+	out := IRCAnnounces{Announces: []IRCAnnounce{}}
+	row, err := ReadIndexer(ctx, app.store.Catalog, id)
 	if err != nil {
 		return out, err
 	}
 	if row.IrcDefinitionID == "" {
 		return out, problem(422, "validation_failed", "Choose an IRC definition for this indexer first.")
 	}
-	def, _, err := ircDefinition(ctx, app.store.Catalog, row.IrcDefinitionID)
+	def, _, err := IRCDefinitionByID(ctx, app.store.Catalog, row.IrcDefinitionID)
 	if err != nil {
 		return out, problem(422, "definition_error", "The indexer's IRC definition is not available.")
 	}
@@ -494,33 +367,51 @@ func (app *App) InjectIndexerAnnounce(ctx context.Context, id string, input gen.
 				return out, err
 			}
 		}
-		out.Announces = append(out.Announces, ircAnnounceResource(item, fresh))
+		out.Announces = append(out.Announces, IRCAnnounce{Item: item, Fresh: fresh})
 	}
 	return out, nil
 }
 
-func ircAnnounceResource(item irc.Announced, fresh bool) gen.IrcAnnounce {
-	a := item.Announce
-	out := gen.IrcAnnounce{Title: a.ReleaseName, Key: item.Release.Key, New: fresh}
-	str := func(v string) *string {
-		if v == "" {
-			return nil
-		}
-		return &v
-	}
-	out.TorrentId, out.Category, out.Uploader, out.AnnounceType = str(a.TorrentID), str(a.Category), str(a.Uploader), str(a.Type)
-	out.Origin, out.InfoUrl = str(a.Origin), str(item.Release.Attributes[irc.AttrInfoURL])
-	if a.Size > 0 {
-		size := a.Size
-		out.Size = &size
-	}
-	if len(a.Tags) > 0 {
-		tags := slices.Clone(a.Tags)
-		out.Tags = &tags
-	}
-	if a.FactorsKnown {
-		down, up := float32(a.DownloadFactor), float32(a.UploadFactor)
-		out.DownloadFactor, out.UploadFactor = &down, &up
-	}
-	return out
+type IRCDefinitions struct {
+	FeedCommit *string
+	Items      []IRCDefinition
+}
+
+type IRCDefinition struct {
+	ID                    string
+	Definition            *irc.Definition
+	CardigannID, NativeID string
+}
+
+type IRCNetworkInput struct {
+	Name, Server, Nick, TLSPin, AuthAccount, BouncerAddr *string
+	Pass, AuthPassword, InviteCommand                    *string
+	Port                                                 *int
+	TLS, BotMode, Enabled                                *bool
+	AuthMechanism                                        *ircnetwork.AuthMechanism
+	ProxyID                                              **string
+	Channels                                             *[]IRCChannelInput
+}
+
+type IRCChannelInput struct {
+	Name, IndexerID string
+	Key             *string
+	Enabled         *bool
+	Announcers      *[]string
+}
+
+type IRCAnnounceInput struct {
+	Channel *string
+	Lines   []string
+	DryRun  *bool
+}
+
+type IRCAnnounces struct {
+	Announces  []IRCAnnounce
+	Incomplete int
+}
+
+type IRCAnnounce struct {
+	Item  irc.Announced
+	Fresh bool
 }

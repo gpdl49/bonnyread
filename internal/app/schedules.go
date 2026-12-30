@@ -41,12 +41,12 @@ func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
 
 func scheduledJobKinds() []schedule.Kind {
 	return []schedule.Kind{
-		{Name: managed.IndexerRSSArgs{}.Kind(), MinInterval: 10 * time.Minute},
+		managed.IndexerRSSKind(),
 		{Name: housekeeping.ParentKind, Priority: schedule.PriorityBackground},
 		notify.AlertsScheduleKind(),
 		health.ScheduleKind(),
-		{Name: indexerDispatchArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
-		{Name: indexerAutomaticArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
+		managed.IndexerDispatchKind(),
+		managed.IndexerAutomaticKind(),
 		schedule.KindOf(tvImportRecoveryArgs{}),
 		schedule.KindOf(backupservice.Args{}),
 		schedule.KindOf(scanArgs{}),
@@ -54,16 +54,16 @@ func scheduledJobKinds() []schedule.Kind {
 		identity.LoginThrottleScheduleKind(),
 		{Name: pcdScheduleArgs{}.Kind(), UniqueOpts: pcdSyncUnique()},
 		{Name: pcdDefaultsArgs{}.Kind(), UniqueOpts: pcdSyncUnique()},
-		{Name: definitionsUpdateArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: indexerPendingUnique()},
+		managed.DefinitionUpdateKind(),
 		schedule.KindOf(importListSyncArgs{}),
-		{Name: definitionsFollowArgs{}.Kind(), Priority: schedule.PriorityBackground},
-		{Name: mappingUpdateArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: indexerPendingUnique()},
+		managed.DefinitionFollowKind(),
+		{Name: mappingUpdateArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: managed.IndexerPendingUnique()},
 		{Name: mappingsFollowArgs{}.Kind(), Priority: schedule.PriorityBackground},
-		{Name: backlogRuleArgs{}.Kind(), MinInterval: time.Minute, UniqueOpts: indexerPendingUnique()},
-		{Name: searchQueueDispatchArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
+		{Name: backlogRuleArgs{}.Kind(), MinInterval: time.Minute, UniqueOpts: managed.IndexerPendingUnique()},
+		{Name: searchQueueDispatchArgs{}.Kind(), UniqueOpts: managed.IndexerPendingUnique()},
 		{Name: downloadClientPollArgs{}.Kind(), Priority: schedule.PriorityHigh, MinInterval: time.Second},
 		{Name: metadataRefreshPlanArgs{}.Kind(), Priority: schedule.PriorityBackground},
-		{Name: downloadOrphanArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: indexerPendingUnique()},
+		{Name: downloadOrphanArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: managed.IndexerPendingUnique()},
 	}
 }
 
@@ -99,7 +99,7 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 		{Key: housekeepingScheduleKey, Kind: housekeeping.ParentKind,
 			SpecKind: schedule.Cron, Spec: "15 4 * * *", TZ: "UTC", Overlap: schedule.Skip},
 		interval("system:notify.alerts", notify.AlertsKind, nil, time.Minute, true),
-		interval("system:indexer.dispatch", indexerDispatchArgs{}.Kind(), nil, time.Minute, true),
+		managed.DispatchSchedule(),
 		interval("system:tv.import_recovery", tvImportRecoveryArgs{}.Kind(), nil, time.Minute, true),
 		interval("system:library.scan", scanArgs{}.Kind(),
 			scanArgs{Mode: scanModeSchedule, Trigger: scanTriggerSchedule}, scanScheduleInterval, false),
@@ -108,8 +108,8 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 		interval("system:pcd.schedule", pcdScheduleArgs{}.Kind(), nil, time.Minute, true),
 		interval(searchQueueDispatchKey, searchQueueDispatchArgs{}.Kind(), nil, time.Minute, true),
 		interval("system:import_lists.sync", importListSyncArgs{}.Kind(), nil, importListSyncInterval, false),
-		ircFeedSchedule(),
-		definitionsFollowSchedule,
+		managed.IRCFeedSchedule(),
+		managed.DefinitionsFollowSchedule,
 		mappingsFollowSchedule,
 		metadataRefreshSchedule,
 		interval("system:downloads.orphans", downloadOrphanArgs{}.Kind(), nil, downloadOrphanInterval, false),
@@ -154,19 +154,6 @@ func (app *App) reconcileBacklogSchedules(ctx context.Context, tx *store.Tx) err
 	}
 	for _, rule := range rules {
 		if err := app.backlogRuleChanged(ctx, tx, rule); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (app *App) reconcileRSSSchedules(ctx context.Context, tx *store.Tx) error {
-	rows, err := tx.Catalog.Indexer.Query().All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, row := range rows {
-		if err := app.managed.SyncIndexerSchedule(ctx, tx, row); err != nil {
 			return err
 		}
 	}

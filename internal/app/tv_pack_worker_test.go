@@ -78,7 +78,7 @@ func newTVPackFixtureEpisodes(t *testing.T, database store.DatabaseConfig, count
 	}
 	f.must(app.store.Transact(ctx, func(tx *store.Tx) error {
 		f.pack, err = tx.ClaimTVPackGrab(ctx, 42, time.Now(), owner.ID, model.Release{
-			ID: managedResultID(f.indexerID, strings.Repeat("a", 64)), Title: "Harbor.Signal.S01.1080p.WEB-DL.H264-Test",
+			ID: managed.ManagedResultID(f.indexerID, strings.Repeat("a", 64)), Title: "Harbor.Signal.S01.1080p.WEB-DL.H264-Test",
 			SizeBytes: 1000000, Protocol: model.ProtocolUsenet, NZBURL: f.indexerURL + "/api?t=get&id=fixture", TVPack: &offer,
 		})
 		return err
@@ -176,7 +176,7 @@ func TestTVPackWorkerRecovery(t *testing.T) {
 		f.queuePack(ctx) // terminal handoff is idempotent
 		err = f.app.store.Transact(ctx, func(tx *store.Tx) error {
 			_, _, err := tx.ClaimTVGrab(ctx, f.pack.Edges.Targets[0].ItemSlotID, model.Release{
-				ID: managedResultID(f.indexerID, strings.Repeat("b", 64)), Protocol: model.ProtocolUsenet, NZBURL: f.pack.NzbURL,
+				ID: managed.ManagedResultID(f.indexerID, strings.Repeat("b", 64)), Protocol: model.ProtocolUsenet, NZBURL: f.pack.NzbURL,
 				Title: "Harbor.Signal.S01E01.1080p.WEB-DL.H264-Test",
 			})
 			return err
@@ -388,7 +388,7 @@ func TestUserActionsOnTVPackDownload(t *testing.T) {
 				claim := func(key string) error {
 					return s.Transact(ctx, func(tx *store.Tx) error {
 						_, _, err := tx.ClaimTVGrab(ctx, gain, model.Release{
-							ID: managedResultID(f.indexerID, strings.Repeat(key, 64)), Protocol: model.ProtocolUsenet, NZBURL: f.pack.NzbURL,
+							ID: managed.ManagedResultID(f.indexerID, strings.Repeat(key, 64)), Protocol: model.ProtocolUsenet, NZBURL: f.pack.NzbURL,
 							Title: "Harbor.Signal.S01E02.1080p.WEB-DL.H264-Test",
 						})
 						return err

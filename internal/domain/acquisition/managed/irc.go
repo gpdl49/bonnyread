@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"context"
@@ -54,7 +54,8 @@ type ircService struct {
 	done   chan struct{}
 }
 
-func (app *App) addIRC(nodeID string) {
+func (app *Service) ConfigureIRC(nodeID, holderNode string) {
+	app.ircNodeID = holderNode
 	if nodeID == "" {
 		nodeID = "local"
 	}
@@ -67,7 +68,7 @@ func (app *App) addIRC(nodeID string) {
 	app.irc = service
 }
 
-func (app *App) startIRC(ctx context.Context) {
+func (app *Service) StartIRC(ctx context.Context) {
 	service := app.irc
 	if service == nil {
 		return
@@ -91,7 +92,10 @@ func (app *App) startIRC(ctx context.Context) {
 	}()
 }
 
-func (app *App) stopIRC() {
+func (app *Service) StopIRC() {
+	if app == nil {
+		return
+	}
 	service := app.irc
 	if service == nil {
 		return
@@ -108,14 +112,14 @@ func (app *App) stopIRC() {
 
 // wakeIRC reloads networks after a configuration change on this node.
 // Other nodes pick the change up at their next reload.
-func (app *App) wakeIRC() {
+func (app *Service) wakeIRC() {
 	if app.irc != nil {
 		app.irc.supervisor.Wake()
 	}
 }
 
 // ircDefinition resolves and compiles an indexer's IRC definition.
-func ircDefinition(ctx context.Context, catalog *ent.Client, defID string) (*irc.Definition, definitions.Resolved, error) {
+func IRCDefinitionByID(ctx context.Context, catalog *ent.Client, defID string) (*irc.Definition, definitions.Resolved, error) {
 	resolved, err := definitions.ResolveKind(ctx, catalog, definitionfeed.KindIrc, defID)
 	if err != nil {
 		return nil, resolved, err
@@ -169,7 +173,7 @@ func cmpOr(a, b string) string {
 }
 
 // loadIRCNetworks returns the enabled networks with their usable bindings.
-func (app *App) loadIRCNetworks(ctx context.Context) ([]irc.Network, error) {
+func (app *Service) loadIRCNetworks(ctx context.Context) ([]irc.Network, error) {
 	catalog := app.store.Catalog
 	rows, err := catalog.IrcNetwork.Query().Where(ircnetwork.EnabledEQ(true)).
 		WithChannels(func(q *ent.IrcChannelQuery) {
@@ -194,7 +198,7 @@ func (app *App) loadIRCNetworks(ctx context.Context) ([]irc.Network, error) {
 	return out, nil
 }
 
-func (app *App) ircNetwork(ctx context.Context, catalog *ent.Client, row *ent.IrcNetwork, defs map[string]*irc.Definition, shas map[string]string) (irc.Network, error) {
+func (app *Service) ircNetwork(ctx context.Context, catalog *ent.Client, row *ent.IrcNetwork, defs map[string]*irc.Definition, shas map[string]string) (irc.Network, error) {
 	revision := sha256.New()
 	fmt.Fprintf(revision, "network:%s:%d\n", row.ID, row.Version)
 	n := irc.Network{ID: row.ID, Name: row.Name}
@@ -206,7 +210,7 @@ func (app *App) ircNetwork(ctx context.Context, catalog *ent.Client, row *ent.Ir
 		}
 		def, ok := defs[ix.IrcDefinitionID]
 		if !ok {
-			loaded, resolved, err := ircDefinition(ctx, catalog, ix.IrcDefinitionID)
+			loaded, resolved, err := IRCDefinitionByID(ctx, catalog, ix.IrcDefinitionID)
 			if err != nil {
 				slog.Warn("irc: indexer definition unusable", "indexer", ix.ID, "definition", ix.IrcDefinitionID, "error", err)
 			}
@@ -262,7 +266,7 @@ func ircAuth(m ircnetwork.AuthMechanism) irc.AuthMechanism {
 // RssSeen insert (IndexerDiscoveredRelease, shared with RSS: ACQ-100) and
 // the evaluation job are written in one transaction fenced by the network
 // lease (ACQ-142).
-type ircSink struct{ app *App }
+type ircSink struct{ app *Service }
 
 func (s ircSink) Announce(ctx context.Context, held lease.Lease, item irc.Announced) error {
 	fresh, err := s.app.storeAnnounce(ctx, held, item)
@@ -280,7 +284,7 @@ func (s ircSink) Announce(ctx context.Context, held lease.Lease, item irc.Announ
 // storeAnnounce records an announce and queues its evaluation. It reports
 // false when RSS or an earlier announce already saw the key (ACQ-141). A
 // zero lease means an injected announce (ACQ-145).
-func (app *App) storeAnnounce(ctx context.Context, held lease.Lease, item irc.Announced) (bool, error) {
+func (app *Service) storeAnnounce(ctx context.Context, held lease.Lease, item irc.Announced) (bool, error) {
 	fresh := false
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
 		if held.Name != "" {
@@ -297,7 +301,7 @@ func (app *App) storeAnnounce(ctx context.Context, held lease.Lease, item irc.An
 		}
 		release := item.Release
 		release.Attributes = stdmaps.Clone(release.Attributes)
-		key := managedResultID(row.ID, release.Key)
+		key := ManagedResultID(row.ID, release.Key)
 		seen, err := tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IndexerIDEQ(row.ID),
 			indexerdiscoveredrelease.ReleaseKeyEQ(key)).Exist(ctx)
 		if err != nil || seen {
@@ -310,7 +314,7 @@ func (app *App) storeAnnounce(ctx context.Context, held lease.Lease, item irc.An
 			return err
 		}
 		fresh = true
-		torrentEnabled, err := torrentConfigured(ctx, tx.Catalog)
+		torrentEnabled, err := app.torrentConfigured(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
@@ -318,7 +322,7 @@ func (app *App) storeAnnounce(ctx context.Context, held lease.Lease, item irc.An
 		if link != "" && (release.Protocol != model.ProtocolTorrent || torrentEnabled) {
 			links[strconv.Itoa(saved.ID)] = link
 		}
-		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, indexerEvaluateArgs{IDs: []int{saved.ID}, Links: links},
+		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, IndexerEvaluateArgs{IDs: []int{saved.ID}, Links: links},
 			&river.InsertOpts{Priority: 1})
 		return err
 	})
@@ -351,7 +355,7 @@ func ircFacet(status irc.Status, channel string) string {
 // ircStatus records a status change reported by the lease holder: network
 // runtime fields, indexer irc facets, the RSS multiplier, events and the
 // RSS catch-up (ACQ-095, ACQ-139). Writes are fenced by the lease.
-func (app *App) ircStatus(ctx context.Context, n irc.Network, held lease.Lease, status irc.Status) {
+func (app *Service) ircStatus(ctx context.Context, n irc.Network, held lease.Lease, status irc.Status) {
 	metrics.Default.SetIRCNetworkUp(n.ID, status.State == irc.StateConnected, status.State != irc.StateStopped)
 	catchUp := false
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
@@ -365,7 +369,7 @@ func (app *App) ircStatus(ctx context.Context, n irc.Network, held lease.Lease, 
 		if err != nil {
 			return err
 		}
-		node := app.nodeID
+		node := app.ircNodeID
 		if status.State == irc.StateStopped {
 			node = ""
 		}
@@ -420,7 +424,7 @@ func (app *App) ircStatus(ctx context.Context, n irc.Network, held lease.Lease, 
 				continue
 			}
 			seen[b.IndexerID] = true
-			if err := app.managed.CatchUpIndexerRSS(ctx, b.IndexerID); err != nil && ctx.Err() == nil {
+			if err := app.CatchUpIndexerRSS(ctx, b.IndexerID); err != nil && ctx.Err() == nil {
 				slog.Warn("irc: queueing the RSS catch-up failed", "indexer", b.IndexerID, "error", err)
 			}
 		}
@@ -432,7 +436,7 @@ func (app *App) ircStatus(ctx context.Context, n irc.Network, held lease.Lease, 
 
 // setIRCFacet writes an indexer's irc facet and reports whether it left
 // ok. Entering or leaving ok re-syncs the RSS schedule (ACQ-095).
-func (app *App) setIRCFacet(ctx context.Context, tx *store.Tx, indexerID, state string) (bool, error) {
+func (app *Service) setIRCFacet(ctx context.Context, tx *store.Tx, indexerID, state string) (bool, error) {
 	row, err := tx.Catalog.Indexer.Query().Where(indexer.IDEQ(indexerID)).WithState().Only(ctx)
 	if ent.IsNotFound(err) || (err == nil && row.Edges.State == nil) {
 		return false, nil
@@ -467,7 +471,7 @@ func (app *App) setIRCFacet(ctx context.Context, tx *store.Tx, indexerID, state 
 	}
 	row.Edges.State.Facets = facets
 	if (before.State == "ok") != (state == "ok") {
-		if err := app.managed.SyncIndexerSchedule(ctx, tx, row); err != nil {
+		if err := app.SyncIndexerSchedule(ctx, tx, row); err != nil {
 			return false, err
 		}
 	}
@@ -482,7 +486,7 @@ func (app *App) setIRCFacet(ctx context.Context, tx *store.Tx, indexerID, state 
 // ircHealthCheck reports enabled networks that are not connected
 // (ACQ-110). Health issues are notifiable, which carries irc.disconnected
 // (ACQ-139).
-type ircHealthCheck struct{ app *App }
+type ircHealthCheck struct{ app *Service }
 
 func (ircHealthCheck) ID() string              { return "irc" }
 func (ircHealthCheck) Scope() health.Scope     { return health.ScopeCluster }
@@ -524,7 +528,7 @@ func (check ircHealthCheck) Run(ctx context.Context) ([]health.Issue, error) {
 // when the indexer's tracker alias extracts one from the GUID or comments
 // link, so RSS and IRC dedupe against each other (ACQ-057, ACQ-100,
 // ACQ-140); else the driver's key.
-func rssReleaseKey(row *ent.Indexer, release acquisition.Release) string {
+func RSSReleaseKey(row *ent.Indexer, release acquisition.Release) string {
 	alias, ok := irc.AliasForIRC(row.IrcDefinitionID)
 	if !ok && row.DefinitionID != "" {
 		alias, ok = irc.AliasForCardigann(row.DefinitionID)
@@ -537,3 +541,8 @@ func rssReleaseKey(row *ent.Indexer, release acquisition.Release) string {
 	}
 	return release.Key
 }
+
+func (app *Service) IRCHealth() health.Check { return ircHealthCheck{app: app} }
+
+// IRCSupervisorForTest exposes the connection fixture before startup.
+func (app *Service) IRCSupervisorForTest() *irc.Supervisor { return app.irc.supervisor }

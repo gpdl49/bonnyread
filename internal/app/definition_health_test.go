@@ -20,7 +20,7 @@ import (
 
 func definitionIssues(ctx context.Context, t *testing.T, app *App) []string {
 	t.Helper()
-	issues, err := definitionHealthCheck{app: app}.Run(ctx)
+	issues, err := app.managed.DefinitionHealth().Run(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestDefinitionFollowSchedule(t *testing.T) {
 	app := openIndexerTestApp(t)
 	ctx := t.Context()
 	// The follow check is an hourly system schedule (ACQ-044, PLT-046).
-	system, err := app.store.Catalog.Schedule.Get(ctx, definitionsFollowSchedule.Key)
+	system, err := app.store.Catalog.Schedule.Get(ctx, managed.DefinitionsFollowSchedule.Key)
 	if err != nil || system.JobKind != "definitions_follow" || system.Spec != "20 * * * *" || !system.System || !system.Enabled {
 		t.Fatalf("follow schedule = %+v, %v", system, err)
 	}
@@ -140,7 +140,7 @@ func TestDefinitionFollowSchedule(t *testing.T) {
 		return n
 	}
 	tick := func() {
-		if err := (&definitionsFollowWorker{app: app}).Work(ctx, &river.Job[definitionsFollowArgs]{}); err != nil {
+		if err := app.managed.DefinitionFollowWorker().Work(ctx, &river.Job[managed.DefinitionsFollowArgs]{}); err != nil {
 			t.Fatal(err)
 		}
 	}

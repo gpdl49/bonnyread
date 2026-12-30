@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -126,7 +128,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	}
 	indexerID := configured.Id.String()
 	release := func(digit string, episode int, link string) model.Release {
-		return model.Release{ID: managedResultID(indexerID, strings.Repeat(digit, 64)),
+		return model.Release{ID: managed.ManagedResultID(indexerID, strings.Repeat(digit, 64)),
 			Title: fmt.Sprintf("Quiet.Harbor.S01E%02d.1080p.WEB-DL.H264-Test", episode), Protocol: model.ProtocolUsenet,
 			Accepted: true, SizeBytes: 480_000_000, NZBURL: link}
 	}

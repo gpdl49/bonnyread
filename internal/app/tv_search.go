@@ -374,25 +374,25 @@ func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode a
 	defer client.CloseIdleConnections()
 	seen := map[string]bool{}
 	for _, query := range queries {
-		releases, _, err := app.indexerPages(ctx, row, client, purpose, caps, query, categories, nil)
+		releases, _, err := app.managed.IndexerPages(ctx, row, client, purpose, caps, query, categories, nil)
 		matched := false
 		for _, release := range releases {
-			if len(result.releases) == maxIndexerResults {
+			if len(result.releases) == managed.MaxIndexerResults {
 				break
 			}
 			if seen[release.Key] {
 				continue
 			}
 			seen[release.Key] = true
-			verdict := eval.searchVerdict(ctx, managedResultID(row.ID, release.Key), row.ID, release)
+			verdict := eval.searchVerdict(ctx, managed.ManagedResultID(row.ID, release.Key), row.ID, release)
 			result.releases = append(result.releases, verdict)
 			if automatic && release.Title != "" && release.Size > 0 {
-				result.candidates = append(result.candidates, newGrabCandidate(managedResultID(row.ID, release.Key), row.ID,
+				result.candidates = append(result.candidates, newGrabCandidate(managed.ManagedResultID(row.ID, release.Key), row.ID,
 					release, pendinggrab.SourceAutomatic, time.Now()))
 			}
 			matched = matched || verdict.Matched
 		}
-		if err != nil || matched || len(result.releases) >= maxIndexerResults {
+		if err != nil || matched || len(result.releases) >= managed.MaxIndexerResults {
 			result.outcome, result.err = indexerOutcome(err, len(result.releases)), err
 			return result
 		}

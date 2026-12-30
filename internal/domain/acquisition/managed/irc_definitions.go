@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"context"
@@ -17,7 +17,7 @@ var ircFeedKind = definitions.Kind{IsDefinition: irc.IsDefinition, Validate: irc
 // importIRCBaseline makes the embedded autobrr definitions the first set of
 // the autobrr feed on first boot (OPN-002, ACQ-043). Fetched sets replace
 // it through the normal update job.
-func (app *App) importIRCBaseline(ctx context.Context) error {
+func (app *Service) ImportIRCBaseline(ctx context.Context) error {
 	baseline := irc.Baseline()
 	files := make([]feed.File, 0, len(baseline))
 	for _, f := range baseline {
@@ -31,8 +31,8 @@ func (app *App) importIRCBaseline(ctx context.Context) error {
 // downloads when the feed's pin differs from its active set, so on a fresh
 // install the first run fetches the pinned commit and supersedes the
 // baseline.
-func ircFeedSchedule() schedule.Def {
-	return schedule.Def{Key: "definitions.update:" + definitions.AutobrrFeed, Kind: definitionsUpdateArgs{}.Kind(),
-		Args: definitionsUpdateArgs{Feed: definitions.AutobrrFeed}, SpecKind: schedule.Interval,
+func IRCFeedSchedule() schedule.Def {
+	return schedule.Def{Key: "definitions.update:" + definitions.AutobrrFeed, Kind: DefinitionsUpdateArgs{}.Kind(),
+		Args: DefinitionsUpdateArgs{Feed: definitions.AutobrrFeed}, SpecKind: schedule.Interval,
 		Spec: (24 * time.Hour).String(), JitterPct: 10, Overlap: schedule.Skip}
 }

@@ -100,9 +100,7 @@ func storeTestDefinitionsAt(t *testing.T, app *App, mark string, files map[strin
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(archive) }))
 	t.Cleanup(srv.Close)
-	previous := definitionArchiveOrigin
-	definitionArchiveOrigin = srv.URL
-	t.Cleanup(func() { definitionArchiveOrigin = previous })
+	t.Cleanup(managed.SetDefinitionArchiveOriginForTest(srv.URL))
 	prowlarr, err := app.store.Catalog.DefinitionFeed.Get(ctx, definitions.ProwlarrFeed)
 	if err != nil {
 		t.Fatal(err)
@@ -111,8 +109,8 @@ func storeTestDefinitionsAt(t *testing.T, app *App, mark string, files map[strin
 		gen.DefinitionFeedPin{Commit: sha, Tree: feed.TreeID(extracted)}); err != nil {
 		t.Fatal(err)
 	}
-	worker := &definitionsUpdateWorker{app: app}
-	if err := worker.Work(ctx, &river.Job[definitionsUpdateArgs]{Args: definitionsUpdateArgs{Feed: definitions.ProwlarrFeed}}); err != nil {
+	worker := app.managed.DefinitionUpdateWorker()
+	if err := worker.Work(ctx, &river.Job[managed.DefinitionsUpdateArgs]{Args: managed.DefinitionsUpdateArgs{Feed: definitions.ProwlarrFeed}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -220,7 +218,7 @@ func TestCardigannIndexerSearchRSSAndGrab(t *testing.T) {
 	if len(queries) == 0 {
 		t.Fatalf("no movie queries for caps %+v", caps)
 	}
-	releases, _, err := app.indexerPages(ctx, row, client, "interactive", caps, queries[0], categories, nil)
+	releases, _, err := app.managed.IndexerPages(ctx, row, client, "interactive", caps, queries[0], categories, nil)
 	if err != nil || len(releases) != 1 || releases[0].Protocol != model.ProtocolTorrent ||
 		!strings.HasPrefix(releases[0].Title, "Lantern.Harbor.2024") || releases[0].Download == "" {
 		t.Fatalf("search releases = %+v, %v", releases, err)
@@ -230,7 +228,7 @@ func TestCardigannIndexerSearchRSSAndGrab(t *testing.T) {
 	}
 
 	// RSS reuses the stored session and filters to movie categories.
-	rss, _, err := app.pollIndexerRSS(ctx, row)
+	rss, _, err := app.managed.PollIndexerRSS(ctx, row)
 	if err != nil || len(rss) != 1 || rss[0].Key != releases[0].Key {
 		t.Fatalf("rss = %+v, %v", rss, err)
 	}
@@ -256,7 +254,7 @@ func TestCardigannIndexerSearchRSSAndGrab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = app.pollIndexerRSS(ctx, badRow)
+	_, _, err = app.managed.PollIndexerRSS(ctx, badRow)
 	var requestErr *acquisition.RequestError
 	if !errors.As(err, &requestErr) || requestErr.Class != "auth" {
 		t.Fatalf("wrong password = %v", err)
