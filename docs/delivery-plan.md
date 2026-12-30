@@ -176,6 +176,7 @@ Applying anything to the cluster needs the user's approval at that point.
 | H2 | Several NZBFast instances, including what happens when one fails | H1 |
 | H3 | Rolling upgrade from a real earlier build; failover tests | H1 |
 | H4 | Live updates for Requesters, limited to their own requests | P1 exit |
+| H5 | Requesters set up their own notification connections | P1 exit |
 | S1 | Subtitle profiles, wanted list and search | P1 exit |
 | S2 | First group of subtitle providers as plug-ins | S1 |
 | S3 | Subtitle scoring, sync and upgrades | S2 |

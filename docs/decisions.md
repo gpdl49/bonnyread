@@ -808,7 +808,7 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - **Renames:** when renaming is on, a metadata change that alters a rendered name queues a rename for that title. The job skips a library file that is itself seeding, and refreshes the media server.
 - **Supersession:** a better release replaces a running download, per target, as OPN-009 and OPN-106 propose.
 - **NZBFast data** is deleted after a successful import, by default. An uncertain submission is never repeated; a download that stays unresolved raises an alert (DLD-046).
-- **Notifications:** requesters are told when a request becomes available. Live updates for requesters are P2.
+- **Notifications:** requesters are told when a request becomes available. Live updates for requesters are P2. On 2026-12-30 the user decided that requesters setting up their own notifications is also P2; in P1 an administrator does it for them.
 - **Configuration** is by environment variables only in P1, with one naming scheme. The configuration file, command-line overrides and pinning are dropped from P1. PLT-009 describes migration markers as built.
 - **Accounts:** the Owner password reset command is P1. Reset by e-mail, device and session revocation, and custom roles are after P1.
 - **Also P1:** movie metadata refresh, movie release dates and minimum availability, structured logs with secrets removed, and job listing and cancellation.
