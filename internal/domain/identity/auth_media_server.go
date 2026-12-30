@@ -51,7 +51,7 @@ func (app *Federation) mediaServerConfig(kind entmedia.Kind, url, machine, ca st
 }
 
 func (app *Federation) mediaServerClient(ctx context.Context, row *ent.MediaServer) (*mediaserver.Client, error) {
-	proxy, egress, err := settings.Proxy(ctx, app.store.Catalog, nil)
+	proxy, egress, err := settings.Proxy(ctx, app.store.Catalog, settings.SignIn(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: egress unavailable", mediaserver.ErrUnavailable)
 	}
@@ -675,7 +675,7 @@ func (app *Federation) resolveMachineIdentifier(ctx context.Context, valid *medi
 	if valid.kind != entmedia.KindPlex || valid.machine != "" {
 		return nil
 	}
-	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, nil)
+	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, settings.SignIn(), nil)
 	if err != nil {
 		return fmt.Errorf("%w: egress unavailable", mediaserver.ErrUnavailable)
 	}

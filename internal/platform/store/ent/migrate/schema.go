@@ -1139,6 +1139,7 @@ var (
 		{Name: "username", Type: field.TypeString, Default: ""},
 		{Name: "password", Type: field.TypeString, Default: ""},
 		{Name: "is_default", Type: field.TypeBool, Default: false},
+		{Name: "default_kinds", Type: field.TypeJSON, Default: "[\"trackers\"]"},
 		{Name: "version", Type: field.TypeInt, Default: 1},
 	}
 	// EgressProxiesTable holds the schema information for the "egress_proxies" table.

@@ -321,3 +321,28 @@ func TestRetryReservesEveryAttemptAndLeavesPOSTAlone(t *testing.T) {
 		t.Fatalf("POST: %d requests, %d total reservations, status %d", posts.Load(), slots.Load(), response.StatusCode)
 	}
 }
+
+func TestProxyChecksPublicDestinationAtDialTime(t *testing.T) {
+	const publicTarget = "192.0.2.1:80"
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != publicTarget {
+			t.Errorf("HTTP host changed in proxy tunnel: %s", r.Host)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(upstream.Close)
+
+	for _, kind := range []string{"http", "socks5"} {
+		t.Run(kind, func(t *testing.T) {
+			proxyURL := testproxy.New(t, kind, publicTarget, strings.TrimPrefix(upstream.URL, "http://"))
+			client := testClient(t, Policy{Class: Untrusted, Proxy: &Proxy{Kind: kind, URL: proxyURL}})
+			res, err := testGet(t, client, "http://"+publicTarget)
+			if err != nil || res.StatusCode != http.StatusNoContent {
+				t.Fatalf("public address did not go through the proxy: %v", err)
+			}
+			if _, err := testGet(t, client, upstream.URL); !errors.Is(err, ErrDestination) {
+				t.Fatalf("private address must be rejected before reaching the proxy: %v", err)
+			}
+		})
+	}
+}

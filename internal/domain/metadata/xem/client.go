@@ -27,13 +27,14 @@ var (
 )
 
 type Config struct {
+	ResolveProxy httpx.ProxyResolver
 	// Origin optionally overrides the HTTP(S) origin, without the /map prefix.
 	Origin string
 }
 
 type Client struct {
 	origin string
-	http   *httpx.Client
+	http   *httpx.EgressClient
 }
 
 func New(config Config) (*Client, error) {
@@ -46,12 +47,12 @@ func New(config Config) (*Client, error) {
 		(u.Path != "" && u.Path != "/") || u.RawPath != "" || u.ForceQuery || u.RawQuery != "" || u.Fragment != "" {
 		return nil, errors.New("TheXEM requires an HTTP(S) origin")
 	}
-	client, err := httpx.New(httpx.Policy{
+	client, err := httpx.NewWithEgress(httpx.Policy{
 		Purpose:        "xem",
 		Host:           u.Hostname(),
 		Class:          class,
 		DisableRetries: true,
-	})
+	}, config.ResolveProxy)
 	if err != nil {
 		return nil, err
 	}

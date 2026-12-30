@@ -31,7 +31,7 @@ type Service struct {
 	done     chan struct{}
 }
 
-func New(db *store.Store, stateDir, allow string, maxMemoryMiB uint32, outbound func(context.Context, manager.ConfigRef) (*httpx.Proxy, *httpx.Solver, error), parseRelease func(string, string) (any, error)) (*Service, error) {
+func New(db *store.Store, stateDir, allow string, maxMemoryMiB uint32, outbound func(context.Context, bundle.Kind, manager.ConfigRef) (*httpx.Proxy, *httpx.Solver, string, error), parseRelease func(string, string) (any, error)) (*Service, error) {
 	policy, err := trust.ParsePolicy(allow)
 	if err != nil {
 		return nil, err

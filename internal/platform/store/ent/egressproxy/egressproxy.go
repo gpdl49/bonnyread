@@ -25,6 +25,8 @@ const (
 	FieldPassword = "password"
 	// FieldIsDefault holds the string denoting the is_default field in the database.
 	FieldIsDefault = "is_default"
+	// FieldDefaultKinds holds the string denoting the default_kinds field in the database.
+	FieldDefaultKinds = "default_kinds"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
 	// Table holds the table name of the egressproxy in the database.
@@ -40,6 +42,7 @@ var Columns = []string{
 	FieldUsername,
 	FieldPassword,
 	FieldIsDefault,
+	FieldDefaultKinds,
 	FieldVersion,
 }
 
@@ -64,6 +67,8 @@ var (
 	DefaultPassword string
 	// DefaultIsDefault holds the default value on creation for the "is_default" field.
 	DefaultIsDefault bool
+	// DefaultDefaultKinds holds the default value on creation for the "default_kinds" field.
+	DefaultDefaultKinds []string
 	// DefaultVersion holds the default value on creation for the "version" field.
 	DefaultVersion int
 	// VersionValidator is a validator for the "version" field. It is called by the builders before save.

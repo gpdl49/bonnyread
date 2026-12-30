@@ -79,7 +79,7 @@ func CheckOfflinePasswordPolicy(password string) error {
 }
 
 func (app *Service) breachedOnline(ctx context.Context, password string) (bool, error) {
-	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, nil)
+	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, settings.SignIn(), nil)
 	if err != nil {
 		return false, err
 	}

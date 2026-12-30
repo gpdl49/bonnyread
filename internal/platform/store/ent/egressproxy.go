@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -28,6 +29,8 @@ type EgressProxy struct {
 	Password string `json:"-"`
 	// IsDefault holds the value of the "is_default" field.
 	IsDefault bool `json:"is_default,omitempty"`
+	// DefaultKinds holds the value of the "default_kinds" field.
+	DefaultKinds []string `json:"default_kinds,omitempty"`
 	// Version holds the value of the "version" field.
 	Version      int `json:"version,omitempty"`
 	selectValues sql.SelectValues
@@ -38,6 +41,8 @@ func (*EgressProxy) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case egressproxy.FieldDefaultKinds:
+			values[i] = new([]byte)
 		case egressproxy.FieldIsDefault:
 			values[i] = new(sql.NullBool)
 		case egressproxy.FieldVersion:
@@ -101,6 +106,14 @@ func (_m *EgressProxy) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.IsDefault = value.Bool
 			}
+		case egressproxy.FieldDefaultKinds:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field default_kinds", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.DefaultKinds); err != nil {
+					return fmt.Errorf("unmarshal field default_kinds: %w", err)
+				}
+			}
 		case egressproxy.FieldVersion:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field version", values[i])
@@ -158,6 +171,9 @@ func (_m *EgressProxy) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("is_default=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsDefault))
+	builder.WriteString(", ")
+	builder.WriteString("default_kinds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.DefaultKinds))
 	builder.WriteString(", ")
 	builder.WriteString("version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Version))

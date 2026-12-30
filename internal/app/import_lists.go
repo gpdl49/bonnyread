@@ -65,7 +65,7 @@ func (app *App) importListClient(ctx context.Context) (library.HTTPDoer, error) 
 	if importListHTTP != nil {
 		return importListHTTP, nil
 	}
-	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, nil)
+	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, settings.Feeds(), nil)
 	if err != nil {
 		return nil, err
 	}

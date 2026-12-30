@@ -227,7 +227,7 @@ func (app *Service) ircNetwork(ctx context.Context, catalog *ent.Client, row *en
 		n.Bindings = append(n.Bindings, b)
 		channels[ch.Name] = cmpOr(channels[ch.Name], ch.Key)
 	}
-	proxy, proxyRev, err := settings.Proxy(ctx, catalog, row.ProxyID)
+	proxy, proxyRev, err := settings.Proxy(ctx, catalog, settings.Trackers(), row.ProxyID)
 	if err != nil {
 		return n, err
 	}

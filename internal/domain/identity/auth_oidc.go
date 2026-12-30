@@ -73,7 +73,7 @@ func oidcConfig(row *ent.OIDCProvider, redirect string) oidc.Config {
 }
 
 func (app *Federation) oidcClient(ctx context.Context, catalog *ent.Client, row *ent.OIDCProvider) (*oidc.Provider, error) {
-	proxy, egress, err := settings.Proxy(ctx, catalog, nil)
+	proxy, egress, err := settings.Proxy(ctx, catalog, settings.SignIn(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: egress unavailable", oidc.ErrUnavailable)
 	}

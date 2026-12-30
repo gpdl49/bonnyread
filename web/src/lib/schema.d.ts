@@ -7098,11 +7098,16 @@ export interface components {
         OutboundProxyKind: "http" | "socks5";
         /** @enum {string} */
         OutboundSolverKind: "flaresolverr" | "byparr";
+        /** @enum {string} */
+        OutboundRequestKind: "trackers" | "download_clients" | "metadata" | "sign_in" | "notifications" | "feeds";
+        /** @description Request kinds that use this proxy when it is the default. An empty list disables default routing. */
+        OutboundDefaultKinds: components["schemas"]["OutboundRequestKind"][];
         OutboundProxyCreate: {
             name: string;
             kind: components["schemas"]["OutboundProxyKind"];
             url: string;
             isDefault?: boolean;
+            defaultKinds?: components["schemas"]["OutboundDefaultKinds"];
             username?: string | null;
             password?: string | null;
         };
@@ -7111,6 +7116,7 @@ export interface components {
             kind?: components["schemas"]["OutboundProxyKind"];
             url?: string;
             isDefault?: boolean;
+            defaultKinds?: components["schemas"]["OutboundDefaultKinds"];
             username?: string | null;
             password?: string | null;
         };
@@ -7214,6 +7220,7 @@ export interface components {
             kind: components["schemas"]["OutboundProxyKind"];
             url: string;
             isDefault: boolean;
+            defaultKinds: components["schemas"]["OutboundDefaultKinds"];
             /** Format: uuid */
             id: string;
             version: number;

@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
@@ -108,6 +109,18 @@ func (_u *EgressProxyUpdate) SetNillableIsDefault(v *bool) *EgressProxyUpdate {
 	if v != nil {
 		_u.SetIsDefault(*v)
 	}
+	return _u
+}
+
+// SetDefaultKinds sets the "default_kinds" field.
+func (_u *EgressProxyUpdate) SetDefaultKinds(v []string) *EgressProxyUpdate {
+	_u.mutation.SetDefaultKinds(v)
+	return _u
+}
+
+// AppendDefaultKinds appends value to the "default_kinds" field.
+func (_u *EgressProxyUpdate) AppendDefaultKinds(v []string) *EgressProxyUpdate {
+	_u.mutation.AppendDefaultKinds(v)
 	return _u
 }
 
@@ -219,6 +232,14 @@ func (_u *EgressProxyUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.IsDefault(); ok {
 		_spec.SetField(egressproxy.FieldIsDefault, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.DefaultKinds(); ok {
+		_spec.SetField(egressproxy.FieldDefaultKinds, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedDefaultKinds(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, egressproxy.FieldDefaultKinds, value)
+		})
+	}
 	if value, ok := _u.mutation.Version(); ok {
 		_spec.SetField(egressproxy.FieldVersion, field.TypeInt, value)
 	}
@@ -326,6 +347,18 @@ func (_u *EgressProxyUpdateOne) SetNillableIsDefault(v *bool) *EgressProxyUpdate
 	if v != nil {
 		_u.SetIsDefault(*v)
 	}
+	return _u
+}
+
+// SetDefaultKinds sets the "default_kinds" field.
+func (_u *EgressProxyUpdateOne) SetDefaultKinds(v []string) *EgressProxyUpdateOne {
+	_u.mutation.SetDefaultKinds(v)
+	return _u
+}
+
+// AppendDefaultKinds appends value to the "default_kinds" field.
+func (_u *EgressProxyUpdateOne) AppendDefaultKinds(v []string) *EgressProxyUpdateOne {
+	_u.mutation.AppendDefaultKinds(v)
 	return _u
 }
 
@@ -466,6 +499,14 @@ func (_u *EgressProxyUpdateOne) sqlSave(ctx context.Context) (_node *EgressProxy
 	}
 	if value, ok := _u.mutation.IsDefault(); ok {
 		_spec.SetField(egressproxy.FieldIsDefault, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DefaultKinds(); ok {
+		_spec.SetField(egressproxy.FieldDefaultKinds, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedDefaultKinds(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, egressproxy.FieldDefaultKinds, value)
+		})
 	}
 	if value, ok := _u.mutation.Version(); ok {
 		_spec.SetField(egressproxy.FieldVersion, field.TypeInt, value)

@@ -50,15 +50,17 @@ type ConfigRef struct {
 	// Concurrency sizes the pool; zero uses 4.
 	Concurrency int
 	// ProxyID selects the configuration's egress (PLT-121); nil uses the
-	// default egress. SolverID selects the challenge solver for http_do's
+	// default egress for the plug-in's kind. SolverID selects the challenge solver for http_do's
 	// solver path (PLT-123); nil leaves that path unavailable.
 	ProxyID, SolverID *string
 }
 
 // fingerprint changes when anything an instance was built from changes.
-func (c ConfigRef) fingerprint() [32]byte {
+func (c ConfigRef) fingerprint(egress string) [32]byte {
 	h := sha256.New()
 	h.Write(c.Settings)
+	h.Write([]byte{0})
+	h.Write([]byte(egress))
 	for _, id := range []*string{c.ProxyID, c.SolverID} {
 		h.Write([]byte{0})
 		if id != nil {
@@ -87,7 +89,7 @@ type Services struct {
 	KV func(cfg ConfigRef) plugins.KVStore
 	// Outbound resolves a configuration's egress and challenge solver
 	// (PLT-121, PLT-123). Nil uses no proxy and no solver.
-	Outbound func(ctx context.Context, cfg ConfigRef) (*httpx.Proxy, *httpx.Solver, error)
+	Outbound func(ctx context.Context, kind bundle.Kind, cfg ConfigRef) (*httpx.Proxy, *httpx.Solver, string, error)
 }
 
 // Manager owns the running plug-ins of one node. It is safe for concurrent
@@ -214,7 +216,18 @@ func (m *Manager) acquire(ctx context.Context, pluginID string, cfg ConfigRef) (
 			return nil, nil, err
 		}
 	}
-	sum := cfg.fingerprint()
+	var proxy *httpx.Proxy
+	var solver *httpx.Solver
+	var egress string
+	if m.Services.HTTP == nil && m.Services.Outbound != nil {
+		var err error
+		proxy, solver, egress, err = m.Services.Outbound(ctx, v.manifest.Kind, cfg)
+		if err != nil {
+			m.mu.Unlock()
+			return nil, nil, fmt.Errorf("plug-in %s egress: %w", pluginID, err)
+		}
+	}
+	sum := cfg.fingerprint(egress)
 	p := v.pools[cfg.key()]
 	if p != nil && p.settings != sum {
 		// New settings: new instances, the old pool drains.
@@ -240,7 +253,7 @@ func (m *Manager) acquire(ctx context.Context, pluginID string, cfg ConfigRef) (
 		// a short parse deadline must not fail every first call, and the
 		// result is cached by hash for the next configuration (PLT-144).
 		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), compileTimeout)
-		p.plugin, p.err = m.loadPlugin(loadCtx, v, cfg)
+		p.plugin, p.err = m.loadPlugin(loadCtx, v, cfg, proxy, solver)
 		cancel()
 		close(p.ready)
 		if p.err != nil {
@@ -322,7 +335,7 @@ func (m *Manager) memoryPages(manifest bundle.Manifest) uint32 {
 	return min(mib, limit) * 16
 }
 
-func (m *Manager) loadPlugin(ctx context.Context, v *version, cfg ConfigRef) (*plugins.Plugin, error) {
+func (m *Manager) loadPlugin(ctx context.Context, v *version, cfg ConfigRef, proxy *httpx.Proxy, solver *httpx.Solver) (*plugins.Plugin, error) {
 	env := &plugins.Env{
 		ParseRelease: m.Services.ParseRelease,
 		ConfigID:     cfg.OwnerType + ":" + cfg.OwnerID,
@@ -347,14 +360,7 @@ func (m *Manager) loadPlugin(ctx context.Context, v *version, cfg ConfigRef) (*p
 		}
 		env.HTTP = client
 	} else {
-		var opts plugins.HTTPOptions
-		var solver *httpx.Solver
-		if m.Services.Outbound != nil {
-			var err error
-			if opts.Proxy, solver, err = m.Services.Outbound(ctx, cfg); err != nil {
-				return nil, fmt.Errorf("plug-in %s egress: %w", v.pluginID, err)
-			}
-		}
+		opts := plugins.HTTPOptions{Proxy: proxy}
 		if m.RateLimiter != nil {
 			// The rate key spaces requests; the node-local bucket is off.
 			opts.BeforeRequest = func(context.Context) error { return nil }

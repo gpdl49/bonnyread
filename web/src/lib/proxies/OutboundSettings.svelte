@@ -6,6 +6,15 @@
 
   type Proxy = Schema['OutboundProxy'];
   type Solver = Schema['OutboundSolver'];
+  type RequestKind = Schema['OutboundRequestKind'];
+  const requestKinds: { value: RequestKind; label: string }[] = [
+    { value: 'trackers', label: 'Trackers' },
+    { value: 'download_clients', label: 'Download clients (NZBFast)' },
+    { value: 'metadata', label: 'Metadata' },
+    { value: 'sign_in', label: 'Sign-in' },
+    { value: 'notifications', label: 'Notifications' },
+    { value: 'feeds', label: 'Feeds' }
+  ];
   type Indexer = Schema['Indexer'];
   type Target = Schema['NotificationTarget'];
 
@@ -32,6 +41,7 @@
   let password = $state('');
   let clearCredentials = $state(false);
   let isDefault = $state(false);
+  let defaultKinds = $state<RequestKind[]>([]);
   let maxSessions = $state(2);
   let timeoutSeconds = $state(30);
   let confirming = $state(false);
@@ -76,6 +86,7 @@
     if (value.type === 'proxy') {
       proxyKind = value.row?.kind ?? 'http';
       isDefault = value.row?.isDefault ?? false;
+      defaultKinds = value.row ? [...value.row.defaultKinds] : ['trackers'];
     } else {
       solverKind = value.row?.kind ?? 'flaresolverr';
       maxSessions = value.row?.maxSessions ?? 2;
@@ -95,6 +106,7 @@
     if (edit.type === 'proxy') {
       const body = {
         name, kind: proxyKind, url, isDefault,
+        ...(isDefault ? { defaultKinds } : {}),
         ...(clearCredentials ? { username: null, password: null } : {
           ...(username ? { username } : {}), ...(password ? { password } : {})
         })
@@ -222,6 +234,15 @@
           <label class="check"><input type="checkbox" bind:checked={clearCredentials} /> Clear saved credentials</label>
         {/if}
         <label class="check"><input type="checkbox" bind:checked={isDefault} /> Use as the default proxy</label>
+        {#if isDefault}
+          <fieldset class="request-kinds">
+            <legend>Requests that use the default proxy</legend>
+            {#each requestKinds as { value, label } (value)}
+              <label class="check"><input type="checkbox" {value} bind:group={defaultKinds} /> {label}</label>
+            {/each}
+            <p>A proxy chosen for a single indexer always applies.</p>
+          </fieldset>
+        {/if}
       {:else}
         <label>Solver type
           <select bind:value={solverKind}>
@@ -299,6 +320,9 @@
 </section>
 
 <style>
+  .request-kinds { display: grid; gap: 0.5rem; border: 0; padding: 0; margin: 0; }
+  .request-kinds legend { margin-bottom: 0.5rem; }
+  .request-kinds p { margin: 0; }
   .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
   .editor { display: grid; gap: 0.75rem; max-width: 36rem; padding: 0 18px 18px; }
   .editor .check { display: flex; align-items: center; gap: 0.5rem; }

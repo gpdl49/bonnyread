@@ -10,6 +10,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -20,7 +21,7 @@ type Service struct {
 	clock             func() time.Time
 	auditTransact     identity.AuditTransaction
 	schedules         func() *schedule.Scheduler
-	resolveOutbound   func(context.Context, *string, *string) (*httpx.Proxy, *httpx.Solver, error)
+	resolveOutbound   func(context.Context, settings.RequestKind, *string, *string) (*httpx.Proxy, *httpx.Solver, string, error)
 	torrentConfigured func(context.Context, *ent.Client) (bool, error)
 	irc               *ircService
 	ircNodeID         string
@@ -38,7 +39,7 @@ type Service struct {
 
 func New(db *store.Store, clock func() time.Time, audit identity.AuditTransaction,
 	schedules func() *schedule.Scheduler,
-	resolveOutbound func(context.Context, *string, *string) (*httpx.Proxy, *httpx.Solver, error),
+	resolveOutbound func(context.Context, settings.RequestKind, *string, *string) (*httpx.Proxy, *httpx.Solver, string, error),
 	torrentConfigured func(context.Context, *ent.Client) (bool, error),
 ) *Service {
 	service := &Service{
@@ -50,7 +51,9 @@ func New(db *store.Store, clock func() time.Time, audit identity.AuditTransactio
 }
 
 func (s *Service) ConfigureLegacyIndexer(origin, key string) error {
-	client, err := acquisition.New(origin, key)
+	client, err := acquisition.NewWithEgress(origin, key,
+		settings.DefaultProxy(s.store.Catalog, settings.Trackers()),
+		settings.DefaultProxy(s.store.Catalog, settings.Metadata()))
 	s.legacy = client
 	return err
 }

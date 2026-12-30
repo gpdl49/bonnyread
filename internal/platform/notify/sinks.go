@@ -136,7 +136,7 @@ func (s *Service) call(ctx context.Context, proxyID *string, c httpCall) (outcom
 	if c.body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
-	proxy, _, err := settings.Proxy(ctx, s.db.Catalog, proxyID)
+	proxy, _, err := settings.Proxy(ctx, s.db.Catalog, settings.Notifications(), proxyID)
 	if err != nil {
 		return outcome{}, nil, err
 	}

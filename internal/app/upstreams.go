@@ -67,7 +67,7 @@ func (app *App) setupUpstreams(config Config) error {
 		return nil
 	}
 	nzb, err := nzbfast.NewWithEgress(config.NZBFastOrigin, config.NZBFastKey, func(ctx context.Context) (*httpx.Proxy, string, error) {
-		return settings.Proxy(ctx, app.store.Catalog, nil)
+		return settings.Proxy(ctx, app.store.Catalog, settings.DownloadClients(), nil)
 	})
 	if err != nil {
 		return err

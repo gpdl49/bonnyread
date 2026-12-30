@@ -63,10 +63,18 @@ func outboundProblem(err error) error {
 	return err
 }
 
+func proxyKinds[To, From ~string](kinds []From) []To {
+	result := make([]To, len(kinds))
+	for i, kind := range kinds {
+		result[i] = To(kind)
+	}
+	return result
+}
+
 func proxyResource(row *ent.EgressProxy) gen.OutboundProxy {
 	return gen.OutboundProxy{
 		Id: uuid.MustParse(row.ID), Name: row.Name, Kind: gen.OutboundProxyKind(row.Kind), Url: row.URL,
-		IsDefault: row.IsDefault, Version: row.Version, CredentialsSet: row.Username != "" || row.Password != "",
+		IsDefault: row.IsDefault, DefaultKinds: proxyKinds[gen.OutboundRequestKind](row.DefaultKinds), Version: row.Version, CredentialsSet: row.Username != "" || row.Password != "",
 	}
 }
 
@@ -82,6 +90,9 @@ func (app *App) ListOutboundProxies(ctx context.Context) ([]gen.OutboundProxy, e
 func (app *App) CreateOutboundProxy(ctx context.Context, input gen.OutboundProxyCreate) (out gen.OutboundProxy, err error) {
 	row := &ent.EgressProxy{ID: uuid.NewString(), Name: input.Name, Kind: egressproxy.Kind(input.Kind), URL: input.Url,
 		IsDefault: valueOr(input.IsDefault, false)}
+	if input.DefaultKinds != nil {
+		row.DefaultKinds = proxyKinds[string](*input.DefaultKinds)
+	}
 	row.Username, _ = input.Username.Get()
 	row.Password, _ = input.Password.Get()
 	if err := settings.ValidateProxy(row); err != nil {
@@ -111,6 +122,9 @@ func (app *App) UpdateOutboundProxy(ctx context.Context, id, tag string, input g
 		row.Kind = egressproxy.Kind(valueOr(input.Kind, gen.OutboundProxyKind(row.Kind)))
 		row.URL = valueOr(input.Url, row.URL)
 		row.IsDefault = valueOr(input.IsDefault, row.IsDefault)
+		if input.DefaultKinds != nil {
+			row.DefaultKinds = proxyKinds[string](*input.DefaultKinds)
+		}
 		if input.Username.IsSpecified() {
 			row.Username, _ = input.Username.Get()
 		}

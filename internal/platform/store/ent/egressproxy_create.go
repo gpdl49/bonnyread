@@ -79,6 +79,12 @@ func (_c *EgressProxyCreate) SetNillableIsDefault(v *bool) *EgressProxyCreate {
 	return _c
 }
 
+// SetDefaultKinds sets the "default_kinds" field.
+func (_c *EgressProxyCreate) SetDefaultKinds(v []string) *EgressProxyCreate {
+	_c.mutation.SetDefaultKinds(v)
+	return _c
+}
+
 // SetVersion sets the "version" field.
 func (_c *EgressProxyCreate) SetVersion(v int) *EgressProxyCreate {
 	_c.mutation.SetVersion(v)
@@ -146,6 +152,10 @@ func (_c *EgressProxyCreate) defaults() {
 		v := egressproxy.DefaultIsDefault
 		_c.mutation.SetIsDefault(v)
 	}
+	if _, ok := _c.mutation.DefaultKinds(); !ok {
+		v := egressproxy.DefaultDefaultKinds
+		_c.mutation.SetDefaultKinds(v)
+	}
 	if _, ok := _c.mutation.Version(); !ok {
 		v := egressproxy.DefaultVersion
 		_c.mutation.SetVersion(v)
@@ -186,6 +196,9 @@ func (_c *EgressProxyCreate) check() error {
 	}
 	if _, ok := _c.mutation.IsDefault(); !ok {
 		return &ValidationError{Name: "is_default", err: errors.New(`ent: missing required field "EgressProxy.is_default"`)}
+	}
+	if _, ok := _c.mutation.DefaultKinds(); !ok {
+		return &ValidationError{Name: "default_kinds", err: errors.New(`ent: missing required field "EgressProxy.default_kinds"`)}
 	}
 	if _, ok := _c.mutation.Version(); !ok {
 		return &ValidationError{Name: "version", err: errors.New(`ent: missing required field "EgressProxy.version"`)}
@@ -258,6 +271,10 @@ func (_c *EgressProxyCreate) createSpec() (*EgressProxy, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.IsDefault(); ok {
 		_spec.SetField(egressproxy.FieldIsDefault, field.TypeBool, value)
 		_node.IsDefault = value
+	}
+	if value, ok := _c.mutation.DefaultKinds(); ok {
+		_spec.SetField(egressproxy.FieldDefaultKinds, field.TypeJSON, value)
+		_node.DefaultKinds = value
 	}
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(egressproxy.FieldVersion, field.TypeInt, value)

@@ -29,6 +29,7 @@ const (
 type CredentialFunc func(ctx context.Context) (string, error)
 
 type Config struct {
+	ResolveProxy httpx.ProxyResolver
 	// Origin is an optional HTTP(S) origin override, without the /3 prefix.
 	Origin      string
 	Credentials CredentialFunc
@@ -43,7 +44,7 @@ type Config struct {
 
 type Client struct {
 	origin      string
-	http        *httpx.Client
+	http        *httpx.EgressClient
 	credentials CredentialFunc
 	gate        metadata.Gate
 	now         func() time.Time
@@ -79,13 +80,13 @@ func New(config Config) (*Client, error) {
 		ttl = defaultConfigTTL
 	}
 	limiter := &requestLimiter{interval: time.Second / time.Duration(rate)}
-	client, err := httpx.New(httpx.Policy{
+	client, err := httpx.NewWithEgress(httpx.Policy{
 		Purpose:        "tmdb",
 		Host:           u.Hostname(),
 		Class:          class,
 		DisableRetries: true,
 		BeforeRequest:  limiter.wait,
-	})
+	}, config.ResolveProxy)
 	if err != nil {
 		return nil, err
 	}

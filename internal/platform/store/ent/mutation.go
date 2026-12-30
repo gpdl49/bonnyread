@@ -32624,21 +32624,23 @@ func (m *EditionMutation) ResetEdge(name string) error {
 // EgressProxyMutation represents an operation that mutates the EgressProxy nodes in the graph.
 type EgressProxyMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *string
-	name          *string
-	kind          *egressproxy.Kind
-	url           *string
-	username      *string
-	password      *string
-	is_default    *bool
-	version       *int
-	addversion    *int
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*EgressProxy, error)
-	predicates    []predicate.EgressProxy
+	op                  Op
+	typ                 string
+	id                  *string
+	name                *string
+	kind                *egressproxy.Kind
+	url                 *string
+	username            *string
+	password            *string
+	is_default          *bool
+	default_kinds       *[]string
+	appenddefault_kinds []string
+	version             *int
+	addversion          *int
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*EgressProxy, error)
+	predicates          []predicate.EgressProxy
 }
 
 var _ ent.Mutation = (*EgressProxyMutation)(nil)
@@ -32961,6 +32963,57 @@ func (m *EgressProxyMutation) ResetIsDefault() {
 	m.is_default = nil
 }
 
+// SetDefaultKinds sets the "default_kinds" field.
+func (m *EgressProxyMutation) SetDefaultKinds(s []string) {
+	m.default_kinds = &s
+	m.appenddefault_kinds = nil
+}
+
+// DefaultKinds returns the value of the "default_kinds" field in the mutation.
+func (m *EgressProxyMutation) DefaultKinds() (r []string, exists bool) {
+	v := m.default_kinds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefaultKinds returns the old "default_kinds" field's value of the EgressProxy entity.
+// If the EgressProxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EgressProxyMutation) OldDefaultKinds(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefaultKinds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefaultKinds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefaultKinds: %w", err)
+	}
+	return oldValue.DefaultKinds, nil
+}
+
+// AppendDefaultKinds adds s to the "default_kinds" field.
+func (m *EgressProxyMutation) AppendDefaultKinds(s []string) {
+	m.appenddefault_kinds = append(m.appenddefault_kinds, s...)
+}
+
+// AppendedDefaultKinds returns the list of values that were appended to the "default_kinds" field in this mutation.
+func (m *EgressProxyMutation) AppendedDefaultKinds() ([]string, bool) {
+	if len(m.appenddefault_kinds) == 0 {
+		return nil, false
+	}
+	return m.appenddefault_kinds, true
+}
+
+// ResetDefaultKinds resets all changes to the "default_kinds" field.
+func (m *EgressProxyMutation) ResetDefaultKinds() {
+	m.default_kinds = nil
+	m.appenddefault_kinds = nil
+}
+
 // SetVersion sets the "version" field.
 func (m *EgressProxyMutation) SetVersion(i int) {
 	m.version = &i
@@ -33051,7 +33104,7 @@ func (m *EgressProxyMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *EgressProxyMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 8)
 	if m.name != nil {
 		fields = append(fields, egressproxy.FieldName)
 	}
@@ -33069,6 +33122,9 @@ func (m *EgressProxyMutation) Fields() []string {
 	}
 	if m.is_default != nil {
 		fields = append(fields, egressproxy.FieldIsDefault)
+	}
+	if m.default_kinds != nil {
+		fields = append(fields, egressproxy.FieldDefaultKinds)
 	}
 	if m.version != nil {
 		fields = append(fields, egressproxy.FieldVersion)
@@ -33093,6 +33149,8 @@ func (m *EgressProxyMutation) Field(name string) (ent.Value, bool) {
 		return m.Password()
 	case egressproxy.FieldIsDefault:
 		return m.IsDefault()
+	case egressproxy.FieldDefaultKinds:
+		return m.DefaultKinds()
 	case egressproxy.FieldVersion:
 		return m.Version()
 	}
@@ -33116,6 +33174,8 @@ func (m *EgressProxyMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldPassword(ctx)
 	case egressproxy.FieldIsDefault:
 		return m.OldIsDefault(ctx)
+	case egressproxy.FieldDefaultKinds:
+		return m.OldDefaultKinds(ctx)
 	case egressproxy.FieldVersion:
 		return m.OldVersion(ctx)
 	}
@@ -33168,6 +33228,13 @@ func (m *EgressProxyMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetIsDefault(v)
+		return nil
+	case egressproxy.FieldDefaultKinds:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefaultKinds(v)
 		return nil
 	case egressproxy.FieldVersion:
 		v, ok := value.(int)
@@ -33257,6 +33324,9 @@ func (m *EgressProxyMutation) ResetField(name string) error {
 		return nil
 	case egressproxy.FieldIsDefault:
 		m.ResetIsDefault()
+		return nil
+	case egressproxy.FieldDefaultKinds:
+		m.ResetDefaultKinds()
 		return nil
 	case egressproxy.FieldVersion:
 		m.ResetVersion()

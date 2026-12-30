@@ -12749,6 +12749,29 @@ components:
       x-enum-varnames:
         - SolverFlareSolverr
         - SolverByparr
+    OutboundRequestKind:
+      type: string
+      enum:
+        - trackers
+        - download_clients
+        - metadata
+        - sign_in
+        - notifications
+        - feeds
+      x-enum-varnames:
+        - OutboundTrackers
+        - OutboundDownloadClients
+        - OutboundMetadata
+        - OutboundSignIn
+        - OutboundNotifications
+        - OutboundFeeds
+    OutboundDefaultKinds:
+      type: array
+      uniqueItems: true
+      maxItems: 6
+      items:
+        $ref: '#/components/schemas/OutboundRequestKind'
+      description: Request kinds that use this proxy when it is the default. An empty list disables default routing.
     OutboundProxyCreate:
       type: object
       additionalProperties: false
@@ -12769,6 +12792,8 @@ components:
           maxLength: 2048
         isDefault:
           type: boolean
+        defaultKinds:
+          $ref: '#/components/schemas/OutboundDefaultKinds'
         username:
           type:
             - string
@@ -12799,6 +12824,8 @@ components:
           maxLength: 2048
         isDefault:
           type: boolean
+        defaultKinds:
+          $ref: '#/components/schemas/OutboundDefaultKinds'
         username:
           type:
             - string
@@ -13061,6 +13088,7 @@ components:
         - kind
         - url
         - isDefault
+        - defaultKinds
         - credentialsSet
       properties:
         name:
@@ -13075,6 +13103,8 @@ components:
           maxLength: 2048
         isDefault:
           type: boolean
+        defaultKinds:
+          $ref: '#/components/schemas/OutboundDefaultKinds'
         id:
           type: string
           format: uuid
