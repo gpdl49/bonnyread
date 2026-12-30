@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 )
@@ -23,7 +25,7 @@ func (f *spaceTestDownloader) AvailableBytes(context.Context) (*int64, error) {
 func TestImportSpaceRefusalAndPublishedReplay(t *testing.T) {
 	ctx := t.Context()
 	base := t.TempDir()
-	downloads, library := filepath.Join(base, "downloads"), filepath.Join(base, "library")
+	downloadDir, library := filepath.Join(base, "downloads"), filepath.Join(base, "library")
 	for _, dir := range []string{downloadDir, library} {
 		if err := os.Mkdir(dir, 0700); err != nil {
 			t.Fatal(err)
