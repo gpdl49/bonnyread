@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
 )
@@ -27,7 +29,7 @@ func TestBackupImportRefusesNewerAndUnknownSchemas(t *testing.T) {
 		_ = core.Stop(context.Background())
 		_ = core.Close()
 	}()
-	principal := httpapi.WithPrincipal(ctx, httpapi.Principal{UserID: "owner", Grants: []string{"*"}})
+	principal := httpapi.WithPrincipal(ctx, access.Principal{UserID: "owner", Grants: []string{"*"}})
 	for version, code := range map[string]string{"29991231000000": "schema_too_new", "20000101000000": "schema_unknown"} {
 		path := filepath.Join(t.TempDir(), "export.tar.zst")
 		meta := backup.Meta{SchemaVersion: version, AppVersion: "test", Node: "test", CreatedAt: time.Now().UTC()}

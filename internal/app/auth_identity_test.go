@@ -2,7 +2,11 @@ package app
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha1"
 	"crypto/sha256"
+	"encoding/base32"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +20,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/argon2"
@@ -87,11 +93,11 @@ func (h *identityHarness) open() {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	core.now = func() time.Time {
+	core.credentials.SetClockForTest(func() time.Time {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		return h.clock
-	}
+	})
 	h.core = core
 	if h.handler, err = httpapi.New(core, identityOrigin); err != nil {
 		h.t.Fatal(err)
@@ -205,7 +211,7 @@ func (h *identityHarness) enrol(c *http.Cookie) ([]byte, []string) {
 }
 
 func (h *identityHarness) code(secret []byte, offset int64) string {
-	return hotp(secret, uint64(totpStep(h.core.now())+offset), totpDigits)
+	return fixtureTOTPCode(secret, h.core.clock().Add(time.Duration(offset)*totpPeriod*time.Second))
 }
 
 func (h *identityHarness) audit(action string) []*ent.AuditEvent {
@@ -219,12 +225,12 @@ func (h *identityHarness) audit(action string) []*ent.AuditEvent {
 
 func (h *identityHarness) addUser(name string, role user.Role) *ent.User {
 	h.t.Helper()
-	phc, err := newPasswordHasher(PasswordHashConfig{}).newHash(identityPassword)
+	phc, err := identity.NewPasswordHash(identityPassword)
 	if err != nil {
 		h.t.Fatal(err)
 	}
 	u, err := h.core.store.Catalog.User.Create().SetID(uuid.Must(uuid.NewV7()).String()).SetKind(user.KindHuman).
-		SetUsername(name).SetUsernameFolded(foldUsername(name)).SetRole(role).SetPasswordHash(phc).Save(h.t.Context())
+		SetUsername(name).SetUsernameFolded(identity.FoldUsername(name)).SetRole(role).SetPasswordHash(phc).Save(h.t.Context())
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -407,7 +413,7 @@ func TestAPIKeysAreHashedShownOnceScopedAndRevocable(t *testing.T) {
 	if !regexp.MustCompile(`^brk_[a-z2-7]{16}_[A-Za-z0-9_-]{43}$`).MatchString(created.Secret) {
 		t.Fatalf("secret format %q", created.Secret)
 	}
-	id, raw, _ := parseBearer(created.Secret, apiKeyPrefix)
+	id, raw, _ := identity.ParseBearer(created.Secret, identity.ApiKeyPrefix)
 	if id != created.ApiKey.ID || created.ApiKey.Hint != raw[:4] || created.ApiKey.Owner.Kind != "human" ||
 		created.ApiKey.ExpiresAt == nil || created.ApiKey.ExpiresAt.Sub(time.Now()) < 364*24*time.Hour {
 		t.Fatalf("created key %+v", created.ApiKey)
@@ -463,8 +469,9 @@ func TestAPIKeysAreHashedShownOnceScopedAndRevocable(t *testing.T) {
 	w = h.send("POST", "/api/v1/api-keys", `{"name":"short","permissions":["library:read"],"expiresAt":"`+time.Now().Add(time.Hour).UTC().Format(time.RFC3339)+`"}`, cookieCredential(session))
 	h.expect(w, 201, "")
 	short := decode[struct{ Secret string }](t, w).Secret
-	shortID, _, _ := parseBearer(short, apiKeyPrefix)
-	if _, err := h.core.store.State.DB.ExecContext(t.Context(), "UPDATE api_keys SET expires_at = ? WHERE id = ?", time.Now().Add(-time.Minute).UTC(), shortID); err != nil {
+	shortID, _, _ := identity.ParseBearer(short, identity.ApiKeyPrefix)
+	expirySQL := store.Bind(h.core.store.IsPostgres(), "UPDATE api_keys SET expires_at = ? WHERE id = ?")
+	if _, err := h.core.store.State.DB.ExecContext(t.Context(), expirySQL, time.Now().Add(-time.Minute).UTC(), shortID); err != nil {
 		t.Fatal(err)
 	}
 	h.expect(h.send("GET", "/api/v1/items", "", keyCredential("X-Api-Key", short)), 401, "credential_expired")
@@ -623,8 +630,8 @@ func TestAuditRowsShareTheTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	failure := errors.New("injected failure")
-	err = h.core.transact(ctx, func(tx *store.Tx, log *auditLog) error {
-		if err := log.record(auditRecord{action: "test.rolled_back", outcome: auditevent.OutcomeOk}); err != nil {
+	err = h.core.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
+		if err := log.Record(identity.AuditRecord{Action: "test.rolled_back", Outcome: auditevent.OutcomeOk}); err != nil {
 			return err
 		}
 		if _, err := tx.Catalog.User.Update().AddPrincipalVersion(1).Save(ctx); err != nil {
@@ -710,7 +717,7 @@ func TestAuditPruneKeepsRetentionWindow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	deleted, err := h.core.pruneAudit(ctx, now)
+	deleted, err := identity.PruneAudit(ctx, h.core.auditTransact, h.core.auditRetentionDays, now)
 	if err != nil || deleted != 2 {
 		t.Fatalf("pruned %d (%v), want 2", deleted, err)
 	}
@@ -721,7 +728,7 @@ func TestAuditPruneKeepsRetentionWindow(t *testing.T) {
 		t.Fatalf("prune audit rows %+v", rows)
 	}
 	// The worker runs the same prune; nothing is left to delete.
-	if err := (&auditPruneWorker{app: h.core}).Work(ctx, nil); err != nil {
+	if err := identity.NewAuditModule(h.core.auditTransact, h.core.auditRetentionDays).Work(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
 	if left := h.audit("test.aged"); len(left) != 1 {
@@ -757,7 +764,7 @@ func TestOwnerBackfillAndRehash(t *testing.T) {
 	h.expect(h.send("POST", "/api/v1/auth/login", loginBody("FIXTURE-OWNER", identityPassword), credential{}), 204, "")
 	// A weaker stored hash is replaced at the next successful sign-in.
 	salt := []byte("0123456789abcdef")
-	weak := encodePHC(salt, argonKey(identityPassword, salt, 19*1024, 2), 19*1024, 2, argonThreads)
+	weak := identity.EncodePHC(salt, argonKey(identityPassword, salt, 19*1024, 2), 19*1024, 2, identity.ArgonThreads)
 	if err := h.core.store.Catalog.User.UpdateOne(owner).SetPasswordHash(weak).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -772,5 +779,43 @@ func TestOwnerBackfillAndRehash(t *testing.T) {
 }
 
 func argonKey(password string, salt []byte, memory, iterations uint32) []byte {
-	return argon2.IDKey([]byte(password), salt, iterations, memory, argonThreads, argonKeyLen)
+	return argon2.IDKey([]byte(password), salt, iterations, memory, identity.ArgonThreads, identity.ArgonKeyLen)
 }
+
+// Public challenge and throttle limits exercised by the HTTP integration tests.
+const (
+	challengeAttempts     = 5
+	challengeLifetime     = 5 * time.Minute
+	throttleWindow        = 15 * time.Minute
+	throttleUserThreshold = 5
+	throttleIPThreshold   = 30
+)
+
+// TOTP fixtures use the RFC 6238 defaults implemented by a client.
+const (
+	totpPeriod              = 30
+	totpSecretBytes         = 20
+	recoveryCodeCount       = 10
+	bootstrapSecretLifetime = time.Hour
+	setupClaimLifetime      = 10 * time.Minute
+	remotePairingLifetime   = 10 * time.Minute
+	nativeExchangeLifetime  = 60 * time.Second
+)
+
+var base32NoPad = base32.StdEncoding.WithPadding(base32.NoPadding)
+
+func fixtureTOTPCode(secret []byte, now time.Time) string {
+	mac := hmac.New(sha1.New, secret)
+	var counter [8]byte
+	binary.BigEndian.PutUint64(counter[:], uint64(now.Unix()/totpPeriod))
+	mac.Write(counter[:])
+	sum := mac.Sum(nil)
+	offset := sum[len(sum)-1] & 0x0f
+	value := binary.BigEndian.Uint32(sum[offset:offset+4]) & 0x7fffffff
+	return fmt.Sprintf("%06d", value%1_000_000)
+}
+
+const (
+	devicePrefix          = "brd_"
+	maxLivePairingSecrets = 10
+)

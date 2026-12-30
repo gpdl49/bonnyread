@@ -6,6 +6,9 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
@@ -67,11 +70,11 @@ func authorizeDownloadAction(ctx context.Context, catalog *ent.Client, id string
 		if row.RootFolderID == nil || *row.RootFolderID == slot.Edges.TitleSlot.RootFolderID {
 			continue
 		}
-		groups, err := rootLibraryGroups(ctx, catalog, []string{*row.RootFolderID})
+		groups, err := identity.RootLibraryGroups(ctx, catalog, []string{*row.RootFolderID})
 		if err != nil {
 			return err
 		}
-		if err := authorizeTarget(ctx, downloadActionPermission, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups}); err != nil {
+		if err := authorizeTarget(ctx, downloadActionPermission, access.Target{Kind: access.KindTV, LibraryGroups: groups}); err != nil {
 			return err
 		}
 	}
@@ -80,7 +83,7 @@ func authorizeDownloadAction(ctx context.Context, catalog *ent.Client, id string
 
 // downloadAction applies fail, remove or ignore as a compare-and-swap on the
 // version the caller read (DLD-043, DLD-094).
-func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *auditLog, call httpapi.Call) (httpapi.Reply, error) {
+func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, call httpapi.Call) (httpapi.Reply, error) {
 	row, err := tx.Catalog.Download.Get(ctx, call.DownloadID)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Download not found.")
@@ -171,8 +174,8 @@ func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *auditLo
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	if err := audit.record(auditRecord{action: "download." + event, outcome: auditevent.OutcomeOk, targetType: "download", targetID: row.ID,
-		diff: data}); err != nil {
+	if err := audit.Record(identity.AuditRecord{Action: "download." + event, Outcome: auditevent.OutcomeOk, TargetType: "download", TargetID: row.ID,
+		Diff: data}); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return response(http.StatusOK, gen.DownloadActionResult{Id: uuid.MustParse(row.ID), Phase: gen.DownloadActionResultPhase(updated.Phase),

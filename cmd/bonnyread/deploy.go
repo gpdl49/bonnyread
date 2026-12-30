@@ -44,7 +44,6 @@ func adminDatabaseConfig() (store.DatabaseConfig, error) {
 		return store.DatabaseConfig{}, err
 	}
 	return configureDatabase(database, cfg)
-
 }
 
 func parseDatabase(setting bootstrapSetting) (store.DatabaseConfig, error) {
@@ -109,7 +108,7 @@ func waitForSchema(ctx context.Context, database store.DatabaseConfig, stateDir 
 			closeServers(servers)
 			return err
 		}
-		server := &http.Server{Handler: probeHandler(), ReadHeaderTimeout: 5 * time.Second}
+		server := &http.Server{Handler: probeHandler(), ReadHeaderTimeout: 5 * time.Second, ErrorLog: httpErrorLogger()}
 		servers = append(servers, server)
 		go func() { _ = server.Serve(listener) }()
 	}

@@ -59,7 +59,7 @@ For hardlinks into a library, keep the download and library trees on the same fi
 | DEP-053 migrations | Hook Job implemented (PostgreSQL). Pods run with `BONNYREAD_MIGRATE=off`: while migrations they need are pending they answer `/livez` and fail `/readyz`, log the reason, and start once the hook has migrated (DEP-092). With `cnpg.enabled` the hook runs on upgrades only, so pods keep `BONNYREAD_MIGRATE=auto`. |
 | DEP-054 data | SQLite: ReadWriteOnce PVC, kept on uninstall, `Recreate` strategy. PostgreSQL: `emptyDir`. |
 | DEP-055 media | `media.volumes[]` mounted at the same path on every pod. |
-| DEP-056 probes | startup and liveness probes on `/livez`, readiness on `/readyz`, grace period 30 s, `preStop` sleep 5 s (the sleep action, because the image has no shell). `BONNYREAD_READINESS_DRAIN=5s` (`readinessDrain`) keeps `/readyz` failing after SIGTERM before connections close. |
+| DEP-056 probes | startup and liveness probes on `/livez`, readiness on `/readyz`, grace period 30 s, `preStop` sleep 5 s (the sleep action, because the image has no shell). `readinessDrain` defaults to 5 s and `shutdownGrace` defaults to 17 s. The chart checks that `terminationGracePeriodSeconds` covers the sleep, readiness drain, worker grace, and 3 s for closing. |
 | DEP-057 no RBAC | ServiceAccount without roles, `automountServiceAccountToken: false`. |
 | DEP-058 no sticky sessions | `sessionAffinity: None`, no affinity annotations. |
 | DEP-059 SSE ingress | ingress-nginx buffering off and 3600 s timeouts by default. For Traefik, see the comment in `values.yaml`. |

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -311,7 +313,7 @@ func TestEventStreamHidesOutOfScopeItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := f.core.principalFor(ctx, u, httpapi.CredentialSession, "s")
+	principal, err := f.core.credentials.PrincipalFor(ctx, u, access.CredentialSession, "s")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -531,39 +533,39 @@ func TestPermissionCacheKeyedByPrincipalVersion(t *testing.T) {
 	f := openScopeFixture(t)
 	ctx := t.Context()
 	userID, _ := f.newUser("cache-user", "viewer")
-	load := func() (*ent.User, httpapi.Principal) {
+	load := func() (*ent.User, access.Principal) {
 		t.Helper()
 		u, err := f.core.store.Catalog.User.Get(ctx, userID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := f.core.principalFor(ctx, u, httpapi.CredentialSession, "s")
+		p, err := f.core.credentials.PrincipalFor(ctx, u, access.CredentialSession, "s")
 		if err != nil {
 			t.Fatal(err)
 		}
 		return u, p
 	}
-	start := f.core.permissions.loaded()
+	start := f.core.credentials.PermissionLoads()
 	_, p := load()
 	load()
-	if got := f.core.permissions.loaded() - start; got != 1 || len(p.Assignments) != 1 {
+	if got := f.core.credentials.PermissionLoads() - start; got != 1 || len(p.Assignments) != 1 {
 		t.Fatalf("two lookups at one principal_version loaded %d times (%d assignments)", got, len(p.Assignments))
 	}
 	// An assignment change bumps principal_version, so the next lookup misses.
 	f.assign(userID, `{"role":"member","kinds":["movie"]}`, f.owner)
 	_, p = load()
-	if got := f.core.permissions.loaded() - start; got != 2 || len(p.Assignments) != 2 || !slices.Contains(p.Grants, "library:execute:search") {
+	if got := f.core.credentials.PermissionLoads() - start; got != 2 || len(p.Assignments) != 2 || !slices.Contains(p.Grants, "library:execute:search") {
 		t.Fatalf("after assignment: %d loads, %+v", got, p.Assignments)
 	}
 	// Entries expire after 5 seconds even without a bump (IAM-016).
 	f.advance(4 * time.Second)
 	load()
-	if got := f.core.permissions.loaded() - start; got != 2 {
+	if got := f.core.credentials.PermissionLoads() - start; got != 2 {
 		t.Fatalf("within TTL: %d loads", got)
 	}
 	f.advance(2 * time.Second)
 	load()
-	if got := f.core.permissions.loaded() - start; got != 3 {
+	if got := f.core.credentials.PermissionLoads() - start; got != 3 {
 		t.Fatalf("after TTL: %d loads", got)
 	}
 	// A stale entry for an older version is never served: simulate another
@@ -593,7 +595,7 @@ func TestServiceAccountKeyExpiryHealthIssue(t *testing.T) {
 	} {
 		f.expect(f.call("POST", "/api/v1/api-keys", body, f.owner), 201, "")
 	}
-	check := health.CredentialExpiryCheck{List: f.core.expiringServiceKeys}
+	check := health.CredentialExpiryCheck{List: f.core.credentials.ExpiringServiceKeys}
 	issues, err := check.Run(ctx)
 	if err != nil {
 		t.Fatal(err)

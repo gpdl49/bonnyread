@@ -9,6 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -155,33 +158,33 @@ func (app *App) GetImportList(ctx context.Context, id int64) (gen.ImportList, er
 }
 
 func (app *App) CreateImportList(ctx context.Context, in gen.ImportListInput) (out gen.ImportList, err error) {
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.CreateImportList(ctx, importListInput(in))
 		if err != nil {
 			return importListProblem(err, "")
 		}
 		out = importListResource(row)
-		return audit.record(auditRecord{action: "import_list.created", outcome: auditevent.OutcomeOk,
-			targetType: "import_list", targetID: strconv.FormatInt(row.ID, 10), targetName: row.Name})
+		return audit.Record(identity.AuditRecord{Action: "import_list.created", Outcome: auditevent.OutcomeOk,
+			TargetType: "import_list", TargetID: strconv.FormatInt(row.ID, 10), TargetName: row.Name})
 	})
 	return out, err
 }
 
 func (app *App) ReplaceImportList(ctx context.Context, id int64, in gen.ImportListInput) (out gen.ImportList, err error) {
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.UpdateImportList(ctx, id, importListInput(in))
 		if err != nil {
 			return importListProblem(err, "Import list not found.")
 		}
 		out = importListResource(row)
-		return audit.record(auditRecord{action: "import_list.updated", outcome: auditevent.OutcomeOk,
-			targetType: "import_list", targetID: strconv.FormatInt(row.ID, 10), targetName: row.Name})
+		return audit.Record(identity.AuditRecord{Action: "import_list.updated", Outcome: auditevent.OutcomeOk,
+			TargetType: "import_list", TargetID: strconv.FormatInt(row.ID, 10), TargetName: row.Name})
 	})
 	return out, err
 }
 
 func (app *App) DeleteImportList(ctx context.Context, id int64) error {
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.ImportList.Get(ctx, id)
 		if err != nil {
 			return importListProblem(err, "Import list not found.")
@@ -189,8 +192,8 @@ func (app *App) DeleteImportList(ctx context.Context, id int64) error {
 		if err := tx.DeleteImportList(ctx, id, time.Now()); err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: "import_list.deleted", outcome: auditevent.OutcomeOk,
-			targetType: "import_list", targetID: strconv.FormatInt(id, 10), targetName: row.Name})
+		return audit.Record(identity.AuditRecord{Action: "import_list.deleted", Outcome: auditevent.OutcomeOk,
+			TargetType: "import_list", TargetID: strconv.FormatInt(id, 10), TargetName: row.Name})
 	})
 }
 
@@ -263,7 +266,7 @@ func (app *App) ListImportListIntents(ctx context.Context, params gen.ListImport
 // target cannot be approved.
 func (app *App) DecideImportListIntent(ctx context.Context, id int64, approve bool, reason string) (out gen.Intent, err error) {
 	actor := requestPrincipal(ctx).UserID
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.Intent.Query().Where(intent.IDEQ(id), intent.OriginIn(listIntentOrigins...)).Only(ctx)
 		if err != nil {
 			return importListProblem(err, "Import-list intent not found.")
@@ -292,7 +295,7 @@ func (app *App) DecideImportListIntent(ctx context.Context, id int64, approve bo
 			return err
 		}
 		out = intentResource(row)
-		return audit.record(auditRecord{action: action, outcome: auditevent.OutcomeOk, targetType: "intent", targetID: strconv.FormatInt(id, 10)})
+		return audit.Record(identity.AuditRecord{Action: action, Outcome: auditevent.OutcomeOk, TargetType: "intent", TargetID: strconv.FormatInt(id, 10)})
 	})
 	return out, err
 }
@@ -338,7 +341,7 @@ func (app *App) CreateExclusion(ctx context.Context, in gen.ExclusionInput) (out
 	if in.Note != nil {
 		input.Note = *in.Note
 	}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.CreateExclusion(ctx, input)
 		if ent.IsNotFound(err) {
 			return problem(http.StatusUnprocessableEntity, "exclusion_invalid", "The catalog node does not exist.")
@@ -347,32 +350,32 @@ func (app *App) CreateExclusion(ctx context.Context, in gen.ExclusionInput) (out
 			return importListProblem(err, "")
 		}
 		out = exclusionResource(row)
-		return audit.record(auditRecord{action: "exclusion.created", outcome: auditevent.OutcomeOk,
-			targetType: "exclusion", targetID: strconv.FormatInt(row.ID, 10)})
+		return audit.Record(identity.AuditRecord{Action: "exclusion.created", Outcome: auditevent.OutcomeOk,
+			TargetType: "exclusion", TargetID: strconv.FormatInt(row.ID, 10)})
 	})
 	return out, err
 }
 
 func (app *App) DeleteExclusion(ctx context.Context, id int64) error {
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if err := tx.Catalog.Exclusion.DeleteOneID(id).Exec(ctx); err != nil {
 			return importListProblem(err, "Exclusion not found.")
 		}
-		return audit.record(auditRecord{action: "exclusion.deleted", outcome: auditevent.OutcomeOk,
-			targetType: "exclusion", targetID: strconv.FormatInt(id, 10)})
+		return audit.Record(identity.AuditRecord{Action: "exclusion.deleted", Outcome: auditevent.OutcomeOk,
+			TargetType: "exclusion", TargetID: strconv.FormatInt(id, 10)})
 	})
 }
 
 // titleTarget is the scope target of a Title: its media kind and the library
 // groups of its slots' RootFolders (IAM-064).
-func titleTarget(ctx context.Context, client *ent.Client, row *ent.Title) (httpapi.Target, error) {
+func titleTarget(ctx context.Context, client *ent.Client, row *ent.Title) (access.Target, error) {
 	roots, err := client.TitleSlot.Query().Where(titleslot.TitleIDEQ(row.ID)).Select(titleslot.FieldRootFolderID).Strings(ctx)
 	if err != nil {
-		return httpapi.Target{}, err
+		return access.Target{}, err
 	}
 	slices.Sort(roots)
-	groups, err := rootLibraryGroups(ctx, client, slices.Compact(roots))
-	return httpapi.Target{Kind: string(row.MediaKind), LibraryGroups: groups}, err
+	groups, err := identity.RootLibraryGroups(ctx, client, slices.Compact(roots))
+	return access.Target{Kind: string(row.MediaKind), LibraryGroups: groups}, err
 }
 
 func titleRef(row *ent.Title) gen.LibraryTitleRef {
@@ -392,7 +395,7 @@ func (app *App) ListTitlesWithoutIntent(ctx context.Context) ([]gen.LibraryTitle
 	if err != nil {
 		return nil, err
 	}
-	scope := httpapi.ScopeFilter(requestPrincipal(ctx), "library:read")
+	scope := access.ScopeFilter(requestPrincipal(ctx), "library:read")
 	out := make([]gen.LibraryTitleRef, 0, len(rows))
 	for _, row := range rows {
 		target, err := titleTarget(ctx, app.store.Catalog, row)
@@ -414,7 +417,7 @@ func (app *App) RemoveLibraryTitle(ctx context.Context, id int64, params gen.Rem
 	if params.Exclude != nil {
 		opts.Exclude, opts.AppliesTo = true, exclusion.AppliesTo(*params.Exclude)
 	}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.Title.Get(ctx, id)
 		if err != nil {
 			return importListProblem(err, "Title not found.")
@@ -429,8 +432,8 @@ func (app *App) RemoveLibraryTitle(ctx context.Context, id int64, params gen.Rem
 		if err := tx.RemoveTitle(ctx, id, opts); err != nil {
 			return importListProblem(err, "Title not found.")
 		}
-		return audit.record(auditRecord{action: "library.title_removed", outcome: auditevent.OutcomeOk,
-			targetType: "title", targetID: strconv.FormatInt(id, 10), diff: map[string]any{"exclude": params.Exclude != nil}})
+		return audit.Record(identity.AuditRecord{Action: "library.title_removed", Outcome: auditevent.OutcomeOk,
+			TargetType: "title", TargetID: strconv.FormatInt(id, 10), Diff: map[string]any{"exclude": params.Exclude != nil}})
 	})
 	return app.recordScopeDenied(ctx, err)
 }

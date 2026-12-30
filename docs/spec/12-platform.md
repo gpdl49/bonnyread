@@ -97,7 +97,7 @@ Two layers with no overlapping keys: bootstrap configuration (needed before the 
 | `BONNYREAD_LOG_LEVEL`, `BONNYREAD_LOG_FORMAT`, `BONNYREAD_LOG_FILE` | `info`, `json` (non-TTY) / `text` (TTY), none | logging (§13) |
 | `BONNYREAD_NODE_ID` | hostname + persisted random suffix | stable node identity |
 | `BONNYREAD_ROLES` | `api,worker` | node roles |
-| `BONNYREAD_READINESS_DRAIN`, `BONNYREAD_SHUTDOWN_GRACE` | `0s`/`25s` single node; `5s`/`25s` Kubernetes | shutdown timing (§3) |
+| `BONNYREAD_READINESS_DRAIN`, `BONNYREAD_SHUTDOWN_GRACE` | `0s`/`25s` standalone; `20s` grace for the Windows service; `5s`/`17s` Helm | shutdown timing (§3) |
 | `BONNYREAD_ALLOW_SCRIPTS` | `true` | deployment-wide switch for script targets |
 | `BONNYREAD_PLUGINS_ALLOW` | `signed` | ceiling for third-party plug-ins: `none` \| `signed` \| `any` |
 | `BONNYREAD_PLUGINS_MAX_MEMORY_MIB` | `256` | admin cap on plug-in memory requests, 1–256 (PLT-149) |
@@ -153,7 +153,7 @@ _Status (2026-12-29):_ the current startup order differs. The restructure keeps 
 **PLT-026** (MUST) On SIGTERM, SIGINT, a service-manager stop or `POST /api/v1/system/shutdown`, the node **MUST**:
 1. make `/readyz` return 503 and wait `BONNYREAD_READINESS_DRAIN`;
 2. stop the scheduler loop and release all leases (`expires_at = now()`, then `NOTIFY bonnyread_lease`);
-3. stop claiming through River; allow running jobs the remaining `BONNYREAD_SHUTDOWN_GRACE`, then cancel their contexts and let River release or recover interrupted work. Invalidate any Bonnyread ownership token before a stale result can commit;
+3. stop claiming through River; allow running jobs `BONNYREAD_SHUTDOWN_GRACE` after the readiness drain, then cancel their contexts and let River release or recover interrupted work. Invalidate any Bonnyread ownership token before a stale result can commit;
 4. close SSE streams with a `retry` hint, then shut down HTTP (in-flight requests bounded by the grace period);
 5. delete its per-node schedules and cancel its pending node-affine jobs through River; mark the `node` row stopped;
 6. on SQLite: `PRAGMA optimize`, `wal_checkpoint(TRUNCATE)`, remove the unclean-shutdown marker, close, release the `flock`.

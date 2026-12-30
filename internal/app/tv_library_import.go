@@ -12,11 +12,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/library"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
@@ -41,7 +43,7 @@ const maxTVHintBytes = 1 << 20
 // visibleTVRoots returns the TV roots in the caller's scope for permission,
 // narrowed to rootID when it is set.
 func (app *App) visibleTVRoots(ctx context.Context, permission, rootID string) ([]*ent.RootFolder, error) {
-	scope := httpapi.ScopeFilter(requestPrincipal(ctx), permission)
+	scope := access.ScopeFilter(requestPrincipal(ctx), permission)
 	query := app.store.Catalog.RootFolder.Query().Where(rootfolder.MediaKindEQ(rootfolder.MediaKindTv)).
 		Order(ent.Asc(rootfolder.FieldPath), ent.Asc(rootfolder.FieldID))
 	if rootID != "" {
@@ -51,7 +53,7 @@ func (app *App) visibleTVRoots(ctx context.Context, permission, rootID string) (
 	if err != nil {
 		return nil, err
 	}
-	all, _ := scope.LibraryGroups(httpapi.KindTV)
+	all, _ := scope.LibraryGroups(access.KindTV)
 	visible := make([]*ent.RootFolder, 0, len(roots))
 	for _, root := range roots {
 		target, err := scanRootTarget(ctx, app.store.Catalog, root)

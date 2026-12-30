@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/platform/logging"
 )
 
 func TestNamingStubsAnswerNotImplemented(t *testing.T) {
@@ -27,7 +28,7 @@ func TestNamingStubsAnswerNotImplemented(t *testing.T) {
 
 func TestNamingProblemExtensions(t *testing.T) {
 	severity := gen.NamingIssueSeverity("error")
-	ctx := context.WithValue(context.Background(), requestIDKey, "req-1")
+	ctx := logging.WithRequestID(context.Background(), "req-1")
 	w := httptest.NewRecorder()
 	writeError(w, ctx, &Problem{
 		Status: 422, Code: "invalid_naming_scheme", Detail: "The scheme is invalid.",

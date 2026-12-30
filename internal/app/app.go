@@ -27,7 +27,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/cooldown"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
@@ -76,7 +76,7 @@ type Config struct {
 	NZBFastKeepCompleted, NZBFastKeepFailed bool
 	OwnerName                               string
 	OwnerPasswordFile                       string
-	PasswordHash                            PasswordHashConfig
+	PasswordHash                            identity.PasswordHashConfig
 	LocalPairing                            bool
 	// SetupURLLog prints the first-Owner setup URL to standard output while
 	// no Owner exists and no bootstrap owner is configured (API-100).
@@ -86,7 +86,7 @@ type Config struct {
 	BootstrapOwnerOIDCGroup string
 	// OIDCSeed providers are created at start when their slug is absent
 	// (DEP-064).
-	OIDCSeed []OIDCSeed
+	OIDCSeed []identity.OIDCSeed
 	// TrustedProxies are the BONNYREAD_TRUSTED_PROXIES CIDRs whose X-Forwarded-For
 	// and forward-auth headers are honoured (DEP-061, IAM-046).
 	TrustedProxies []netip.Prefix
@@ -118,7 +118,7 @@ type Config struct {
 	PublicOrigin   string
 	MountPath      string
 	DisableScripts bool
-	// PluginsAllow is BONNYREAD_PLUGINS_ALLOW: none, signed (default) or any (PLT-145).
+	// PluginsAllow is PLUGINS_ALLOW: none, signed (default) or any (PLT-145).
 	PluginsAllow string
 	// PluginMaxMemoryMiB caps plug-in memory requests; zero is 256 (PLT-149).
 	PluginMaxMemoryMiB uint32
@@ -140,7 +140,6 @@ type Config struct {
 }
 
 type App struct {
-	passwordHash    passwordHasher
 	releaseParser   releaseparser.Engine
 	backups         *backupservice.Service
 	nodeID          string // Config.NodeID, or "local"
@@ -170,21 +169,20 @@ type App struct {
 	profileDefaults bool
 	// Identity settings (auth*.go, audit.go).
 	loopbackOnly       bool
-	lan                LANController // main listener (lan_access.go); nil in tests
+	lan                identity.LANController // main listener (lan_access.go); nil in tests
 	localHTTPURL       string
-	localPairing       localPairingState
-	setupURLs          setupState          // auth_bootstrap.go
-	oidc               oidcRegistry        // auth_oidc.go
-	forward            forwardAuthState    // auth_forward.go
-	mediaServers       mediaServerRegistry // auth_media_server.go
+	setupURLs          setupState // auth_bootstrap.go
 	auditRetentionDays int
-	now                func() time.Time // TOTP clock; tests replace it
-	permissions        permissionCache  // IAM-016 (auth_scopes.go)
-	breachedOnlineURL  string           // HIBP range API base; tests replace it (auth_password.go)
-	scans              *scanService     // library scan and watch (scan.go)
-	irc                *ircService      // IRC announce ingest (irc.go)
-	limits             appLimiter       // indexer_rate.go
-	queryMemo          indexerQueryMemo // indexer_memo.go
+	auditTransact      identity.AuditTransaction
+
+	credentials *identity.Service
+	federation  *identity.Federation
+	localSignIn *identity.LocalSignIn
+
+	scans     *scanService     // library scan and watch (scan.go)
+	irc       *ircService      // IRC announce ingest (irc.go)
+	limits    appLimiter       // indexer_rate.go
+	queryMemo indexerQueryMemo // indexer_memo.go
 	// Metadata sources (metadata_sources.go).
 	tvdb               *tvdb.Client
 	tmdb               *tmdb.Client
@@ -259,7 +257,8 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	app := &App{passwordHash: newPasswordHasher(config.PasswordHash), releaseParser: arr.Engine{}, store: db, nodeID: cmp.Or(config.NodeID, "local")}
+	app := &App{releaseParser: arr.Engine{}, store: db, nodeID: cmp.Or(config.NodeID, "local")}
+	app.auditTransact = identity.NewAuditTransaction(db, httpapi.AuditMetadata)
 	app.outbound = settings.New(db, app.nodeID)
 	app.backups = backupservice.New(backupConfig, db, func() string { return app.stateDir }, func(ctx context.Context, path string) error {
 		app.rootMu.RLock()
@@ -327,16 +326,16 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupIdentity(config); err != nil {
 		return err
 	}
-	if err := identity.RecoverSanitisedOwner(ctx, app.store, config.OwnerName, config.OwnerPasswordFile, foldUsername, checkOfflinePasswordPolicy, app.passwordHash.hash); err != nil {
+	if err := app.credentials.RecoverSanitisedOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}
 	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}
-	if err := app.seedOIDC(ctx, config.OIDCSeed); err != nil {
+	if err := app.federation.SeedOIDC(ctx, config.OIDCSeed); err != nil {
 		return err
 	}
-	if err := app.setupForwardAuth(ctx, config.TrustedProxies); err != nil {
+	if err := app.federation.SetupForwardAuth(ctx, config.TrustedProxies); err != nil {
 		return err
 	}
 	if err := app.backups.CleanSpools(ctx); err != nil {
@@ -453,13 +452,21 @@ func (app *App) Stop(ctx context.Context) error {
 	app.stopScans()
 	app.stopIRC()
 	app.scheduler.Stop(ctx, true)
-	defer app.node.Stop()
 	app.plugins.Stop()
-	if !app.isWorker() {
-		return nil
+	var queueErr error
+	if app.isWorker() {
+		queueErr = app.store.Queue.StopAndCancel(ctx)
 	}
-	return app.store.Queue.StopAndCancel(ctx)
+	if err := errors.Join(queueErr, app.node.StopContext(ctx)); err != nil {
+		return err
+	}
+	if err := app.store.CheckpointShutdown(ctx); err != nil {
+		return err
+	}
+	app.integrity.MarkStopped()
+	return nil
 }
+
 func (app *App) Close() error {
 	app.stopSetupURL()
 	app.stopScans()
@@ -477,8 +484,6 @@ func (app *App) Close() error {
 	if app.files != nil {
 		err = app.files.Close()
 	}
-	// Still under the state-directory lock, which store.Close releases.
-	app.integrity.MarkStopped()
 	return errors.Join(err, app.store.Close())
 }
 

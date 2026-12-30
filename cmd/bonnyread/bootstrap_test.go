@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func envLookup(values map[string]string) func(string) (string, bool) {
@@ -23,7 +24,7 @@ func envLookup(values map[string]string) func(string) (string, bool) {
 
 func TestBootstrapNames(t *testing.T) {
 	var output bytes.Buffer
-	log := slog.New(slog.NewTextHandler(&output, nil))
+	log := slog.New(slog.NewTextHandler(&output, &slog.HandlerOptions{Level: slog.LevelError}))
 	const marker = "synthetic-private-value"
 	environ := []string{
 		"BONNYREAD_HTP_ADDR=" + marker,
@@ -171,6 +172,27 @@ func TestBootstrapValidationAndWiring(t *testing.T) {
 		got.ListenAddress != "127.0.0.1:7979" || got.PasswordHash.Iterations != 2 ||
 		got.PasswordHash.MemoryKiB != 65536 || !got.NZBFastKeepCompleted || got.NZBFastKeepFailed {
 		t.Fatal("bootstrap defaults or overrides were lost before opening the server")
+	}
+}
+
+func TestBootstrapShutdownGrace(t *testing.T) {
+	for _, test := range []struct {
+		value    string
+		fallback time.Duration
+		want     time.Duration
+	}{
+		{"", 25 * time.Second, 25 * time.Second},
+		{"", 20 * time.Second, 20 * time.Second},
+		{"0", 20 * time.Second, 0},
+		{"17s", 25 * time.Second, 17 * time.Second},
+	} {
+		cfg, err := loadBootstrap(envLookup(map[string]string{"BONNYREAD_SHUTDOWN_GRACE": test.value}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.shutdownGrace(test.fallback); got != test.want {
+			t.Fatalf("shutdown grace = %v, want %v", got, test.want)
+		}
 	}
 }
 

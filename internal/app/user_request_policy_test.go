@@ -4,6 +4,10 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -23,9 +27,9 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 		c.LibraryGroupMember.Create().SetRootFolderID(tvMonitoringRootID).SetLibraryGroupID("tv").ExecX(ctx)
 		c.RoleAssignment.Create().SetUserID("alice").SetRole("requester").SetSource("manual").SetLibraryGroups([]string{"tv"}).ExecX(ctx)
 		// scoped is alice as signed in: limited to one library group.
-		rows, err := loadAssignments(ctx, c, "alice")
+		rows, err := identity.LoadAssignments(ctx, c, "alice")
 		h.must(err)
-		assignments, grants := scopedAssignments(c.User.GetX(ctx, "alice"), rows)
+		assignments, grants := access.ScopedAssignments(c.User.GetX(ctx, "alice"), rows)
 		scoped := h.alice
 		scoped.Assignments, scoped.Grants = assignments, grants
 
@@ -43,7 +47,7 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 				t.Fatalf("quota = %+v, want %d of %d used", tv, used, limit)
 			}
 		}
-		exceeded := func(p httpapi.Principal, target, limit, used int64) {
+		exceeded := func(p access.Principal, target, limit, used int64) {
 			t.Helper()
 			before := c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).CountX(ctx)
 			_, err := h.create(p, target)
@@ -55,7 +59,7 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 				t.Fatal("a refused request was stored")
 			}
 		}
-		created := func(p httpapi.Principal, target int64, status gen.UserRequestStatus) {
+		created := func(p access.Principal, target int64, status gen.UserRequestStatus) {
 			t.Helper()
 			res, err := h.create(p, target)
 			if err != nil || res.Body.Status != status || (res.Body.FulfilledAt != nil) != (status == gen.UserRequestStatusApproved) {
@@ -66,7 +70,7 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 		// The slot's lists replace the defaults, also when they are empty.
 		placed, unplaced := h.ingest(), h.ingest()
 		slot(func(u *ent.SlotDefinitionUpdateOne) { u.SetRequestableBy([]string{}) })
-		for _, p := range []httpapi.Principal{h.alice, h.mod} {
+		for _, p := range []access.Principal{h.alice, h.mod} {
 			if _, err := h.create(p, placed[1]); requestProblemCode(t, err) != "slot_not_requestable" {
 				t.Fatalf("closed slot: %v", err)
 			}

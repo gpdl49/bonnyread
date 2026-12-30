@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
@@ -103,13 +105,13 @@ func (app *App) TestNotificationTarget(ctx context.Context, id string, post http
 	if err != nil || replayed {
 		return out, replayed, app.recordScopeDenied(ctx, err)
 	}
-	var audit *auditLog
+	var audit *identity.AuditSink
 	_, err = app.notifications.TestSend(ctx, id, requestPrincipal(ctx).UserID, func(tx *store.Tx, row *ent.NotificationDelivery) error {
 		out = deliveryResource(row, true)
-		audit = &auditLog{ctx: ctx, client: tx.Catalog, tx: tx}
-		if err := audit.record(auditRecord{
-			action: "notification.test_sent", outcome: auditevent.OutcomeOk, targetType: "notification_target", targetID: id,
-			diff: map[string]any{"deliveryId": row.DeliveryID, "status": row.Status},
+		audit = identity.NewAuditSink(ctx, tx, httpapi.AuditMetadata(ctx))
+		if err := audit.Record(identity.AuditRecord{
+			Action: "notification.test_sent", Outcome: auditevent.OutcomeOk, TargetType: "notification_target", TargetID: id,
+			Diff: map[string]any{"deliveryId": row.DeliveryID, "status": row.Status},
 		}); err != nil {
 			return err
 		}
@@ -121,7 +123,7 @@ func (app *App) TestNotificationTarget(ctx context.Context, id string, post http
 		return saveNotificationReplay(ctx, tx, operationID, post.Hash, 200, out)
 	})
 	if err == nil {
-		audit.flush()
+		audit.Committed()
 	}
 	return out, false, notFound(err, "Notification connection not found.")
 }

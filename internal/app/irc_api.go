@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -313,8 +315,8 @@ func applyIrcSecret(target *string, value interface {
 	}
 }
 
-func publishIrcChange(ctx context.Context, tx *store.Tx, audit *auditLog, id, action string) error {
-	if err := audit.record(auditRecord{action: "irc_network." + action, targetType: "irc_network", targetID: id, outcome: auditevent.OutcomeOk}); err != nil {
+func publishIrcChange(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, id, action string) error {
+	if err := audit.Record(identity.AuditRecord{Action: "irc_network." + action, TargetType: "irc_network", TargetID: id, Outcome: auditevent.OutcomeOk}); err != nil {
 		return err
 	}
 	return tx.Publish(ctx, "health", "irc.changed", map[string]string{"id": id, "action": action})
@@ -365,7 +367,7 @@ func (app *App) CreateIrcNetwork(ctx context.Context, input gen.IrcNetworkCreate
 	if err != nil {
 		return gen.IrcNetwork{}, "", err
 	}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if err := saveIrcNetwork(ctx, tx, row, true); err != nil {
 			return err
 		}
@@ -382,7 +384,7 @@ func (app *App) CreateIrcNetwork(ctx context.Context, input gen.IrcNetworkCreate
 }
 
 func (app *App) UpdateIrcNetwork(ctx context.Context, id, tag string, input gen.IrcNetworkUpdate) (gen.IrcNetwork, string, error) {
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := readIrcNetwork(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
@@ -424,7 +426,7 @@ func (app *App) UpdateIrcNetwork(ctx context.Context, id, tag string, input gen.
 }
 
 func (app *App) DeleteIrcNetwork(ctx context.Context, id, tag string) error {
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := readIrcNetwork(ctx, tx.Catalog, id)
 		if err != nil {
 			return err

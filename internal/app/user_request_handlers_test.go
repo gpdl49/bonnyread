@@ -7,7 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/request"
@@ -25,7 +30,7 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	app := &App{store: db}
+	app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, httpapi.AuditMetadata)}
 	c := db.Catalog
 	for _, id := range []string{"alice", "bob"} {
 		c.User.Create().SetID(id).SetKind("human").SetRole("member").SetUsername(id).SetUsernameFolded(id).SaveX(ctx)
@@ -60,13 +65,13 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 	hidden := create("bob", "B")
 	third := create("bob", "A")
 	unplaced := create("alice", "")
-	principal := func(role roleassignment.Role, group string) httpapi.Principal {
+	principal := func(role roleassignment.Role, group string) access.Principal {
 		a := &ent.RoleAssignment{Role: role}
 		if group != "" {
 			a.LibraryGroups = []string{group}
 		}
 		p := draftRequestPrincipal(a)
-		p.CredentialKind = httpapi.CredentialSession
+		p.CredentialKind = access.CredentialSession
 		p.CredentialID = "test"
 		return p
 	}

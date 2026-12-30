@@ -9,7 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/app"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
@@ -69,7 +71,7 @@ func serverConfig(cfg bootstrapConfig, adoptionRoots []string) (app.Config, erro
 		PluginsAllow:            cfg.value("BONNYREAD_PLUGINS_ALLOW"),
 		PluginMaxMemoryMiB:      uint32(cfg.integer("BONNYREAD_PLUGINS_MAX_MEMORY_MIB")),
 		AuditRetentionDays:      int(cfg.integer("BONNYREAD_AUDIT_RETENTION_DAYS")),
-		PasswordHash: app.PasswordHashConfig{
+		PasswordHash: identity.PasswordHashConfig{
 			MemoryKiB:   uint32(cfg.integer("BONNYREAD_ARGON2_MEMORY_KIB")),
 			Iterations:  uint32(cfg.integer("BONNYREAD_ARGON2_TIME")),
 			Parallelism: uint8(cfg.integer("BONNYREAD_ARGON2_PARALLELISM")),
@@ -81,11 +83,11 @@ func serverConfig(cfg bootstrapConfig, adoptionRoots []string) (app.Config, erro
 	if config.Roles, err = node.ParseRoles(cfg.value("BONNYREAD_ROLES")); err != nil {
 		return app.Config{}, fmt.Errorf("BONNYREAD_ROLES: %w", err)
 	}
-	if config.TrustedProxies, err = app.ParseTrustedProxies(cfg.value("BONNYREAD_TRUSTED_PROXIES")); err != nil {
+	if config.TrustedProxies, err = identity.ParseTrustedProxies(cfg.value("BONNYREAD_TRUSTED_PROXIES")); err != nil {
 		return app.Config{}, err
 	}
 	if value := cfg.value("BONNYREAD_OIDC_SEED"); value != "" {
-		if config.OIDCSeed, err = app.ParseOIDCSeed(value, os.ReadFile); err != nil {
+		if config.OIDCSeed, err = httpapi.ParseOIDCSeed(value, os.ReadFile); err != nil {
 			return app.Config{}, err
 		}
 	}

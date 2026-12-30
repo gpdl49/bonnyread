@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
 
@@ -42,7 +44,7 @@ func tvSeasonSearchArgs(ctx context.Context, catalog *ent.Client, call httpapi.C
 	placement, err := catalog.TitleSlot.Query().Where(titleslot.SlotDefinitionIDEQ(tvMonitoringSlotID),
 		titleslot.HasTitleWith(title.KindEQ(title.KindSeries), title.MediaKindEQ(title.MediaKindTv), title.EntityIDEQ(seriesID))).Only(ctx)
 	if ent.IsNotFound(err) {
-		if err := authorizeTarget(ctx, tvSearchPermission, httpapi.Target{Kind: httpapi.KindTV}); err != nil {
+		if err := authorizeTarget(ctx, tvSearchPermission, access.Target{Kind: access.KindTV}); err != nil {
 			return workArgs{}, err
 		}
 		return workArgs{}, tvSeasonSearchConflict()

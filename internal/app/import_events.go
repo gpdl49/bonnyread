@@ -6,8 +6,9 @@ import (
 	"path/filepath"
 	"strconv"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
@@ -47,7 +48,7 @@ func downloadNotice(ctx context.Context, catalog *ent.Client, row *ent.Download)
 		if i == 0 {
 			subject = contract.Subject{Kind: "movie", ID: itemID, Slot: t.SlotDefinitionID}
 			if t.Edges.Item != nil && t.Edges.Item.Kind == item.KindEpisode {
-				subject.Kind = httpapi.KindTV
+				subject.Kind = access.KindTV
 			}
 		}
 		entry := map[string]string{"itemId": itemID, "slot": t.SlotDefinitionID, "result": string(t.Outcome)}
@@ -163,7 +164,7 @@ func fileSubject(ctx context.Context, catalog *ent.Client, fileID int64) (contra
 	slot := link.Edges.ItemSlot
 	subject := contract.Subject{Kind: "movie", ID: strconv.FormatInt(slot.ItemID, 10), Slot: slot.SlotDefinitionID}
 	if slot.Edges.Item != nil && slot.Edges.Item.Kind == item.KindEpisode {
-		subject.Kind = httpapi.KindTV
+		subject.Kind = access.KindTV
 	}
 	return subject, nil
 }

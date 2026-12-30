@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -45,8 +47,8 @@ func TestDeployConfig(t *testing.T) {
 
 type deniedBackend struct{ httpapi.Backend }
 
-func (deniedBackend) Authenticate(context.Context, httpapi.CredentialKind, string) (httpapi.Principal, error) {
-	return httpapi.Principal{}, nil
+func (deniedBackend) Authenticate(context.Context, access.CredentialKind, string) (access.Principal, error) {
+	return access.Principal{}, nil
 }
 
 func TestAdminHandler(t *testing.T) {

@@ -161,7 +161,8 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 | `BONNYREAD_LOG_LEVEL`, `BONNYREAD_LOG_FORMAT`, `BONNYREAD_LOG_FILE` | `info`, `json` in containers / `text` on a TTY, none | |
 | `BONNYREAD_NODE_ID`, `BONNYREAD_ROLES` | derived, `api,worker` | `12-platform.md` |
 | `BONNYREAD_MIGRATE` | `auto` | `auto` migrates at startup; `off` never migrates (Helm) |
-| `BONNYREAD_READINESS_DRAIN` | `0s` | Helm: `5s` |
+| `BONNYREAD_READINESS_DRAIN` | `0s` | Helm sets `5s`. |
+| `BONNYREAD_SHUTDOWN_GRACE` | `25s` standalone, `20s` Windows service | Time for running jobs after the drain. Zero skips the wait. Helm sets `17s`. Closing has a separate fixed budget. |
 | `BONNYREAD_PPROF` | `false` | |
 | `BONNYREAD_ARGON2_MEMORY_KIB`, `BONNYREAD_ARGON2_TIME`, `BONNYREAD_ARGON2_PARALLELISM` | 65536, 3, 2 | floor 19456, 2 (IAM-020) |
 | `BONNYREAD_LOCAL_ENDPOINT` | empty | Set to `default` for `<state>/run/bonnyread.sock` or `\\.\pipe\bonnyread` (API-091). |

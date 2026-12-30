@@ -703,6 +703,7 @@ func TestPlatformStoreConformance(t *testing.T) {
 		{"pending_dedupe", checkPendingDedupe},
 		{"cancellation_fence", checkCancellationFence},
 		{"subject_fence", checkSubjectFence},
+		{"shutdown_fence", checkShutdownFence},
 		{"periodic_schedule", checkPeriodicSchedule},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

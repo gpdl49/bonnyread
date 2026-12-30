@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -264,7 +266,7 @@ func TestAutograbHoldsThenReleasesOnSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := h.app.Authenticate(h.ctx, httpapi.CredentialSession, login.Token)
+	principal, err := h.app.Authenticate(h.ctx, access.CredentialSession, login.Token)
 	if err != nil {
 		t.Fatal(err)
 	}

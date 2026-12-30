@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -78,19 +79,43 @@ func (s *Service) Start(ctx context.Context) {
 	s.done = make(chan struct{})
 	go func() {
 		defer close(s.done)
-		if err := s.registry.Run(ctx, HeartbeatInterval); err != nil && ctx.Err() == nil {
-			slog.Warn("Node heartbeat stopped", "node", s.registry.ID, "error", err)
-		}
+		s.registry.runHeartbeats(ctx, HeartbeatInterval)
 	}()
 }
 
 // Stop marks the node stopped (PLT-026 step 5).
 func (s *Service) Stop() {
-	if s != nil && s.stop != nil {
-		s.stop()
-		<-s.done
-		s.stop, s.done = nil, nil
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.StopContext(ctx); err != nil {
+		slog.Warn("Could not mark node stopped", "error", err)
 	}
+}
+
+// StopContext stops heartbeats and records the stop within the caller's budget.
+func (s *Service) StopContext(ctx context.Context) error {
+	if !s.Started() {
+		return nil
+	}
+	s.stop()
+	select {
+	case <-s.done:
+		if err := s.registry.Stop(ctx); err != nil {
+			return err
+		}
+		s.stop, s.done = nil, nil
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// CancelPendingJobs cancels jobs on this node's private queue.
+func (s *Service) CancelPendingJobs(ctx context.Context, db *store.Store) error {
+	if !s.Started() {
+		return nil
+	}
+	return db.CancelPendingQueue(ctx, NodeQueue(s.registry.ID))
 }
 
 // nodeSuffixFile keeps the random part of the default node ID.

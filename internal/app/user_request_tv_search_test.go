@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -25,7 +27,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 )
 
-func submitSearchRequest(h *fulfilHarness, p httpapi.Principal, key string, target int64, seasons ...gen.LocalID) (RequestResult, error) {
+func submitSearchRequest(h *fulfilHarness, p access.Principal, key string, target int64, seasons ...gen.LocalID) (RequestResult, error) {
 	h.t.Helper()
 	search, all := true, gen.RequestPresetAll
 	body := gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &search}
@@ -106,7 +108,7 @@ func TestRequestTVSearchImmediate(t *testing.T) {
 		// Auto-approval for a second requester reuses the same active search
 		// and has a separate receipt. The first request can then be withdrawn.
 		member := h.mod
-		member.Assignments, member.Grants = scopedAssignments(&ent.User{ID: member.UserID}, []*ent.RoleAssignment{{Role: "member"}})
+		member.Assignments, member.Grants = access.ScopedAssignments(&ent.User{ID: member.UserID}, []*ent.RoleAssignment{{Role: "member"}})
 		auto, err := submitSearchRequest(h, member, "auto-search", series[1])
 		h.must(err)
 		if auto.Body.FulfilledAt == nil || valueOf(auto.Body.DecidedBy) != member.UserID {

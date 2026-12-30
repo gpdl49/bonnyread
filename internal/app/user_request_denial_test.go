@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 
@@ -30,16 +32,16 @@ func TestStagedRequestDenials(t *testing.T) {
 			SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
 		id, tag := strconv.FormatInt(pending.ID, 10), requestTag(c.Intent.GetX(ctx, pending.ID))
 
-		as := func(role roleassignment.Role, limit ...string) httpapi.Principal {
+		as := func(role roleassignment.Role, limit ...string) access.Principal {
 			p := draftRequestPrincipal(&ent.RoleAssignment{Role: role})
-			p.CredentialKind, p.CredentialID = httpapi.CredentialSession, "test"
+			p.CredentialKind, p.CredentialID = access.CredentialSession, "test"
 			if limit != nil {
-				p.CredentialKind, p.Cap = httpapi.CredentialAPIKey, limit
+				p.CredentialKind, p.Cap = access.CredentialAPIKey, limit
 			}
 			return p
 		}
-		create := func(slot string, bypass bool) func(httpapi.Principal) error {
-			return func(p httpapi.Principal) error {
+		create := func(slot string, bypass bool) func(access.Principal) error {
+			return func(p access.Principal) error {
 				no, all := false, gen.RequestPresetAll
 				body := gen.CreateUserRequest{SlotId: slot, Preset: &all, SearchOnFulfil: &no, BypassQuota: &bypass}
 				if err := body.Target.FromRequestEntityTarget(gen.RequestEntityTarget{EntityId: strconv.FormatInt(f.info.SeasonID, 10)}); err != nil {
@@ -49,19 +51,19 @@ func TestStagedRequestDenials(t *testing.T) {
 				return errorOf(app.CreateUserRequest(httpapi.WithPrincipal(ctx, p), gen.CreateUserRequestParams{}, body))
 			}
 		}
-		approve := func(p httpapi.Principal) error {
+		approve := func(p access.Principal) error {
 			return errorOf(app.ApproveUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.ApproveUserRequestParams{IfMatch: tag}, nil))
 		}
-		decline := func(p httpapi.Principal) error {
+		decline := func(p access.Principal) error {
 			return errorOf(app.DeclineUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.DeclineUserRequestParams{IfMatch: tag}, nil))
 		}
-		withdraw := func(p httpapi.Principal) error {
+		withdraw := func(p access.Principal) error {
 			return errorOf(app.WithdrawUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.WithdrawUserRequestParams{IfMatch: tag}))
 		}
-		get := func(p httpapi.Principal) error {
+		get := func(p access.Principal) error {
 			return errorOf(app.GetUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.GetUserRequestParams{}))
 		}
-		list := func(p httpapi.Principal) error {
+		list := func(p access.Principal) error {
 			_, err := app.ListUserRequests(httpapi.WithPrincipal(ctx, p), gen.ListUserRequestsParams{})
 			return err
 		}
@@ -70,8 +72,8 @@ func TestStagedRequestDenials(t *testing.T) {
 		const passed = "validation_failed" // Authorized, then stopped by the missing key.
 		for _, tc := range []struct {
 			name                 string
-			p                    httpapi.Principal
-			call                 func(httpapi.Principal) error
+			p                    access.Principal
+			call                 func(access.Principal) error
 			code, op, permission string
 		}{
 			{"viewer creates", as("viewer"), create(tvMonitoringSlotID, false), "forbidden", "createUserRequest", "request:create"},
@@ -97,7 +99,7 @@ func TestStagedRequestDenials(t *testing.T) {
 			{"owner masked to nothing", as("owner", []string{}...), list, "forbidden", "listUserRequests", "request:read"},
 			{"requester with a full mask", as("requester", "*"), approve, "forbidden", "approveUserRequest", "request:approve"},
 
-			{"signed out", httpapi.Principal{}, list, "unauthenticated", "", ""},
+			{"signed out", access.Principal{}, list, "unauthenticated", "", ""},
 			{"not enrolled", unenrolled, list, "totp_enrolment_required", "", ""},
 			{"requester reads another's", as("requester"), get, "not_found", "", ""},
 		} {

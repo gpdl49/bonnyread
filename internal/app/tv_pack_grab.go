@@ -10,6 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -184,11 +188,11 @@ func authorizeTVPackGrab(ctx context.Context, catalog *ent.Client, placementID i
 	if placement.RootFolderID != rootID {
 		return ctx, errTVPackStale
 	}
-	groups, err := rootLibraryGroups(ctx, catalog, []string{rootID})
+	groups, err := identity.RootLibraryGroups(ctx, catalog, []string{rootID})
 	if err != nil {
 		return ctx, err
 	}
-	target := httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups}
+	target := access.Target{Kind: access.KindTV, LibraryGroups: groups}
 	// The supplied principal may have narrower credential scopes. Also load
 	// the actual user and assignments inside the writer transaction.
 	if err := authorizeTarget(ctx, tvGrabPermission, target); err != nil {
@@ -197,7 +201,7 @@ func authorizeTVPackGrab(ctx context.Context, catalog *ent.Client, placementID i
 	return currentTVPackPrincipal(ctx, catalog, requestPrincipal(ctx).UserID, target)
 }
 
-func currentTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester string, target httpapi.Target) (context.Context, error) {
+func currentTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester string, target access.Target) (context.Context, error) {
 	current, err := reloadTVPackPrincipal(ctx, catalog, requester)
 	if err != nil {
 		return ctx, err
@@ -208,7 +212,7 @@ func currentTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester 
 // tvPackAuthority is the authority a pack's workers act under: its
 // requester's current grant for an interactive grab, or the server's own TV
 // grab transaction for an automatic one, which has no principal (EVL-093).
-func tvPackAuthority(ctx context.Context, catalog *ent.Client, pack *ent.TVPackDownload, target httpapi.Target) (context.Context, error) {
+func tvPackAuthority(ctx context.Context, catalog *ent.Client, pack *ent.TVPackDownload, target access.Target) (context.Context, error) {
 	if pack.RequesterID == nil {
 		return withAutomaticTVEvaluation(ctx), nil
 	}
@@ -223,12 +227,12 @@ func reloadTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester s
 	if err != nil {
 		return ctx, err
 	}
-	rows, err := loadAssignments(ctx, catalog, user.ID)
+	rows, err := identity.LoadAssignments(ctx, catalog, user.ID)
 	if err != nil {
 		return ctx, err
 	}
-	assignments, grants := scopedAssignments(user, rows)
-	return httpapi.WithPrincipal(ctx, httpapi.Principal{UserID: user.ID, Grants: grants, Assignments: assignments}), nil
+	assignments, grants := access.ScopedAssignments(user, rows)
+	return httpapi.WithPrincipal(ctx, access.Principal{UserID: user.ID, Grants: grants, Assignments: assignments}), nil
 }
 
 func (app *App) revalidateTVPackOffer(ctx context.Context, tx *store.Tx, placement, season int64, row *ent.Indexer, release model.Release, ownGrabID string) error {

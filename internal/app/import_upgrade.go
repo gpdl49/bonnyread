@@ -10,17 +10,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/recycle"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -500,7 +501,7 @@ func (work attempt) restoreUpgrade(plan *upgradePlan) error {
 func upgradeSubject(tv bool, itemID int64, slot string) contract.Subject {
 	kind := "movie"
 	if tv {
-		kind = httpapi.KindTV
+		kind = access.KindTV
 	}
 	return contract.Subject{Kind: kind, ID: strconv.FormatInt(itemID, 10), Slot: slot}
 }

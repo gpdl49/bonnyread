@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
 )
@@ -76,6 +77,7 @@ func (app *App) cardigannIndexer(ctx context.Context, row *ent.Indexer, proxy *h
 			secrets = append(secrets, row.Settings[s.Name])
 		}
 	}
+	metrics.Secrets.Add(secrets...)
 	return &cardigannIndexer{client: engineClient, http: client, solver: solver, session: session,
 		redact: httpx.Redactor(secrets...)}, nil
 }

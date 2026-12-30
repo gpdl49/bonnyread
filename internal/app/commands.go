@@ -12,6 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -142,7 +145,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		}
 		movie, metadataErr = app.lookupMovie(ctx, call.MetadataID)
 	}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		var tvSlot *ent.ItemSlot
 		var tvSearch *ent.TVSearch
 		var seasonArgs workArgs
@@ -257,7 +260,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 
 func authorizeMovieMonitor(ctx context.Context, catalog *ent.Client) error {
 	// The monitored movie imports into the default movie root (IAM-064).
-	target := httpapi.Target{Kind: httpapi.KindMovie}
+	target := access.Target{Kind: access.KindMovie}
 	if root, err := defaultMovieRoot(ctx, catalog); err == nil {
 		if target, err = rootTarget(ctx, catalog, root.ID); err != nil {
 			return err
@@ -793,7 +796,7 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 // listItems lists the movies in the caller's library:read scope; the
 // cursor pages that filtered list (IAM-060).
 func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
-	filter, none, err := movieScopeFilter(ctx, app.store.Catalog, httpapi.ScopeFilter(requestPrincipal(ctx), "library:read"))
+	filter, none, err := movieScopeFilter(ctx, app.store.Catalog, access.ScopeFilter(requestPrincipal(ctx), "library:read"))
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -844,7 +847,7 @@ func itemBody(movie *store.Movie, files []store.MovieFile) map[string]any {
 func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
 	var rows []*ent.Download
 	var err error
-	if all, _ := httpapi.ScopeFilter(requestPrincipal(ctx), "activity:read").LibraryGroups(httpapi.KindMovie); all {
+	if all, _ := access.ScopeFilter(requestPrincipal(ctx), "activity:read").LibraryGroups(access.KindMovie); all {
 		// TV episode downloads are listed by listTVDownloads.
 		rows, err = app.store.Catalog.Download.Query().Where(store.NotTVDownload()).WithTargets().Order(ent.Asc("id")).All(ctx)
 	}

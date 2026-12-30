@@ -7,48 +7,29 @@ import (
 	"net/netip"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
-
-// CredentialForwardAuth is a request authenticated per request by trusted
-// reverse-proxy headers (IAM-049). Nothing is stored.
-const CredentialForwardAuth CredentialKind = "forward_auth"
-
-// ForwardAuthPolicy is the deployment's trusted proxies (BONNYREAD_TRUSTED_PROXIES,
-// DEP-061) and the Owner's forward-auth settings (IAM-045–IAM-047).
-type ForwardAuthPolicy struct {
-	TrustedProxies []netip.Prefix
-	Enabled        bool
-	UserHeader     string
-	GroupsHeader   string
-	EmailHeader    string
-	NameHeader     string
-}
-
-// ForwardAuthAssertion is what a trusted proxy said about the user.
-type ForwardAuthAssertion struct {
-	User   string
-	Groups []string
-	Email  string
-	Name   string
-}
 
 // ForwardAuthBackend serves trusted proxies and forward-auth sign-in. A
 // backend without it trusts no proxy and has no forward-auth.
 type ForwardAuthBackend interface {
-	// ForwardAuthPolicy is read on every request and must be cheap.
-	ForwardAuthPolicy() ForwardAuthPolicy
+	// identity.ForwardAuthPolicy is read on every request and must be cheap.
+	ForwardAuthPolicy() identity.ForwardAuthPolicy
 	// AuthenticateForwardAuth resolves the asserted user. A refused
 	// assertion returns an unauthenticated Principal and no error.
-	AuthenticateForwardAuth(ctx context.Context, assertion ForwardAuthAssertion) (Principal, error)
+	AuthenticateForwardAuth(ctx context.Context, assertion identity.ForwardAuthAssertion) (access.Principal, error)
 	GetForwardAuthSettings(ctx context.Context) (gen.ForwardAuthSettings, error)
 	ReplaceForwardAuthSettings(ctx context.Context, input gen.ForwardAuthSettingsInput) (gen.ForwardAuthSettings, error)
 }
 
-func (s *server) forwardAuth() (ForwardAuthBackend, ForwardAuthPolicy) {
+func (s *server) forwardAuth() (ForwardAuthBackend, identity.ForwardAuthPolicy) {
 	backend, ok := s.backend.(ForwardAuthBackend)
 	if !ok {
-		return nil, ForwardAuthPolicy{}
+		return nil, identity.ForwardAuthPolicy{}
 	}
 	return backend, backend.ForwardAuthPolicy()
 }
@@ -104,22 +85,22 @@ func clientIP(r *http.Request, proxies []netip.Prefix) string {
 // forwardAssertion reads the trusted headers. ok is false when forward-auth
 // is off, the peer is not a trusted proxy or no user header is present; the
 // headers are then ignored (IAM-046). A repeated user header is ambiguous.
-func forwardAssertion(r *http.Request, policy ForwardAuthPolicy) (ForwardAuthAssertion, bool, error) {
+func forwardAssertion(r *http.Request, policy identity.ForwardAuthPolicy) (identity.ForwardAuthAssertion, bool, error) {
 	if !policy.Enabled || policy.UserHeader == "" {
-		return ForwardAuthAssertion{}, false, nil
+		return identity.ForwardAuthAssertion{}, false, nil
 	}
 	peer, ok := remoteAddr(r)
 	if !ok || !trusted(policy.TrustedProxies, peer) {
-		return ForwardAuthAssertion{}, false, nil
+		return identity.ForwardAuthAssertion{}, false, nil
 	}
 	users := r.Header.Values(policy.UserHeader)
 	if len(users) == 0 {
-		return ForwardAuthAssertion{}, false, nil
+		return identity.ForwardAuthAssertion{}, false, nil
 	}
 	if len(users) != 1 || strings.TrimSpace(users[0]) == "" {
-		return ForwardAuthAssertion{}, false, ambiguousCredentials()
+		return identity.ForwardAuthAssertion{}, false, ambiguousCredentials()
 	}
-	assertion := ForwardAuthAssertion{User: strings.TrimSpace(users[0])}
+	assertion := identity.ForwardAuthAssertion{User: strings.TrimSpace(users[0])}
 	if policy.GroupsHeader != "" {
 		for _, value := range r.Header.Values(policy.GroupsHeader) {
 			for _, group := range strings.Split(value, ",") {
@@ -146,11 +127,11 @@ func ambiguousCredentials() error {
 // session cookie or, from a trusted proxy with forward-auth enabled, the
 // trusted user header. A trusted user header together with a credential
 // for a different user is refused (IAM-048).
-func (s *server) authenticate(r *http.Request) (Principal, string, error) {
+func (s *server) authenticate(r *http.Request) (access.Principal, string, error) {
 	backend, policy := s.forwardAuth()
 	assertion, asserted, err := forwardAssertion(r, policy)
 	if err != nil {
-		return Principal{}, "", err
+		return access.Principal{}, "", err
 	}
 	if !asserted {
 		return s.authenticateCredential(r)
@@ -159,23 +140,23 @@ func (s *server) authenticate(r *http.Request) (Principal, string, error) {
 	hasCredential := headerCredential(r) || len(cookies) > 1 || (len(cookies) == 1 && cookies[0].Value != "")
 	forwarded, err := backend.AuthenticateForwardAuth(r.Context(), assertion)
 	if err != nil {
-		return Principal{}, "", err
+		return access.Principal{}, "", err
 	}
-	if forwarded.Authenticated() && forwarded.CredentialKind != CredentialForwardAuth {
-		forwarded = Principal{}
+	if forwarded.Authenticated() && forwarded.CredentialKind != access.CredentialForwardAuth {
+		forwarded = access.Principal{}
 	}
 	if hasCredential {
 		principal, token, err := s.authenticateCredential(r)
 		if err != nil {
-			return Principal{}, "", err
+			return access.Principal{}, "", err
 		}
 		if !forwarded.Authenticated() || forwarded.UserID != principal.UserID {
-			return Principal{}, "", ambiguousCredentials()
+			return access.Principal{}, "", ambiguousCredentials()
 		}
 		return principal, token, nil
 	}
 	if !forwarded.Authenticated() {
-		return Principal{}, "", &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session or API key is required."}
+		return access.Principal{}, "", &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session or API key is required."}
 	}
 	return forwarded, "", nil
 }

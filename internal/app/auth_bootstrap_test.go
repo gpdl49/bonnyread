@@ -40,7 +40,7 @@ func setupSecret(t *testing.T, out *bytes.Buffer) string {
 	last := lines[len(lines)-1]
 	prefix := identityOrigin + "/setup#t="
 	if !strings.HasPrefix(last, prefix) || len(last) != len(prefix)+43 {
-		t.Fatalf("setup URL line %q", last)
+		t.Fatal("unexpected setup URL format")
 	}
 	return strings.TrimPrefix(last, prefix)
 }
@@ -118,7 +118,7 @@ func testSetupURLCreatesFirstOwner(t *testing.T, database store.DatabaseConfig) 
 		}
 	}
 	if session == nil || !cleared {
-		t.Fatalf("completion cookies %v", w.Result().Header.Values("Set-Cookie"))
+		t.Fatal("completion did not issue a session and clear the setup cookie")
 	}
 	owner, err := h.core.store.Catalog.User.Query().Only(ctx)
 	if err != nil || owner.Username != "first-owner" || owner.Role != user.RoleOwner || owner.Kind != user.KindHuman {
@@ -161,7 +161,7 @@ func TestSetupURLExpiryAndReplacement(t *testing.T) {
 	ctx := t.Context()
 	first := setupSecret(t, out)
 	// A live secret is not replaced.
-	if _, err := h.core.replaceSetupURL(ctx); err != nil || setupSecret(t, out) != first {
+	if _, err := h.core.replaceSetupURL(ctx); err != nil || setupSecret(t, out) != first || bytes.Count(out.Bytes(), []byte("\n")) != 1 {
 		t.Fatalf("live secret replaced: %v", err)
 	}
 	h.advance(bootstrapSecretLifetime)
@@ -170,8 +170,8 @@ func TestSetupURLExpiryAndReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := setupSecret(t, out)
-	if second == first {
-		t.Fatal("expired secret was not replaced")
+	if second == first || bytes.Count(out.Bytes(), []byte("\n")) != 2 {
+		t.Fatal("expected one operator line per issued startup secret")
 	}
 	// A claim expires after 10 minutes.
 	w := h.send("POST", "/api/v1/setup/claim", setupClaimBody(second), credential{})
@@ -184,7 +184,7 @@ func TestSetupURLExpiryAndReplacement(t *testing.T) {
 	// `bonnyread setup-url` mints a fresh URL on demand; older ones stay valid.
 	cli, err := h.core.SetupURL(ctx)
 	if err != nil || !strings.HasPrefix(cli, identityOrigin+"/setup#t=") {
-		t.Fatalf("SetupURL %q %v", cli, err)
+		t.Fatal("setup-url did not return a fresh setup URL")
 	}
 	third := strings.TrimPrefix(cli, identityOrigin+"/setup#t=")
 	h.expect(h.send("POST", "/api/v1/setup/claim", setupClaimBody(third), credential{}), http.StatusNoContent, "")
@@ -234,7 +234,7 @@ func TestSetupURLDisabledByBootstrapOwner(t *testing.T) {
 	out := &bytes.Buffer{}
 	h.core.setupURLs.out = out
 	if err := h.core.startSetupURL(t.Context()); err != nil || out.Len() != 0 {
-		t.Fatalf("bootstrap owner printed a setup URL: %v %q", err, out)
+		t.Fatalf("bootstrap owner setup startup: error=%v, output bytes=%d", err, out.Len())
 	}
 	h.expect(h.send("POST", "/api/v1/setup/claim", setupClaimBody("anything"), credential{}), http.StatusNotFound, "not_found")
 	if _, err := h.core.SetupURL(t.Context()); err == nil {
@@ -250,7 +250,7 @@ func TestSetupURLDisabledByBootstrapOwner(t *testing.T) {
 func TestSetupURLWithoutLogging(t *testing.T) {
 	h, out := openSetupApp(t, func(c *Config) { c.SetupURLLog = false })
 	if out.Len() != 0 {
-		t.Fatalf("printed %q with BONNYREAD_SETUP_URL_LOG=false", out)
+		t.Fatal("printed a setup URL with BONNYREAD_SETUP_URL_LOG=false")
 	}
 	cli, err := h.core.SetupURL(t.Context())
 	if err != nil {

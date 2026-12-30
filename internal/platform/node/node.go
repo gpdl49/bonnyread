@@ -144,6 +144,13 @@ func (r *Registry) Stop(ctx context.Context) error {
 // Run heartbeats the node every interval until ctx ends, then marks it
 // stopped. A heartbeat registers the row when it is missing.
 func (r *Registry) Run(ctx context.Context, interval time.Duration) error {
+	r.runHeartbeats(ctx, interval)
+	stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	return r.Stop(stop)
+}
+
+func (r *Registry) runHeartbeats(ctx context.Context, interval time.Duration) {
 	if interval <= 0 {
 		interval = HeartbeatInterval
 	}
@@ -152,9 +159,7 @@ func (r *Registry) Run(ctx context.Context, interval time.Duration) error {
 	for {
 		select {
 		case <-ctx.Done():
-			stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			defer cancel()
-			return r.Stop(stop)
+			return
 		case <-ticker.C:
 			call, cancel := context.WithTimeout(ctx, interval)
 			if err := r.Heartbeat(call); err != nil && ctx.Err() == nil {

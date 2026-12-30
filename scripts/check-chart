@@ -78,6 +78,8 @@ LOCATIONS
 	has "$name" 'type: RuntimeDefault'
 	has "$name" 'terminationGracePeriodSeconds: 30'
 	has "$name" 'name: BONNYREAD_READINESS_DRAIN'
+	has "$name" 'name: BONNYREAD_SHUTDOWN_GRACE'
+	has "$name" 'value: "17s"'
 	# DEP-058.
 	lacks "$name" 'sessionAffinity: ClientIP'
 	lacks "$name" 'affinity.*cookie'
@@ -184,6 +186,17 @@ expect_failure() {
 		fail "rendering failed without: $message"
 	fi
 }
+expect_failure 'terminationGracePeriodSeconds must be at least 30 seconds' -f "$chart/ci/sqlite-values.yaml" --set terminationGracePeriodSeconds=29
+expect_failure 'terminationGracePeriodSeconds must be at least 39 seconds' -f "$chart/ci/sqlite-values.yaml" --set-string shutdownGrace=25s,readinessDrain=5s250ms
+expect_failure 'overriding the shutdown environment in extraEnv' -f "$chart/ci/sqlite-values.yaml" --set 'extraEnv[0].name=BONNYREAD_SHUTDOWN_GRACE' --set-string 'extraEnv[0].value=90s'
+render extended-grace -f "$chart/ci/sqlite-values.yaml" --set terminationGracePeriodSeconds=38 --set-string shutdownGrace=25s
+has extended-grace 'terminationGracePeriodSeconds: 38'
+has extended-grace 'value: "25s"'
+# Simulate legacy --reuse-values, where this key is absent from the chart values.
+render reused-grace -f "$chart/ci/sqlite-values.yaml" --set shutdownGrace=null
+has reused-grace 'terminationGracePeriodSeconds: 30'
+has reused-grace 'value: "17s"'
+
 expect_failure 'replicaCount > 1 requires database.driver=postgres' -f "$chart/ci/sqlite-values.yaml" --set replicaCount=2
 expect_failure 'replicaCount > 1 requires database.driver=postgres' -f "$chart/ci/postgres-ha-values.yaml" --set database.driver=sqlite
 expect_failure 'database.driver must be sqlite or postgres' -f "$chart/ci/sqlite-values.yaml" --set database.driver=mysql

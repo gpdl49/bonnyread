@@ -9,6 +9,8 @@ import (
 	"time"
 
 	kservice "github.com/kardianos/service"
+
+	"github.com/gpdl49/bonnyread/internal/platform/logging"
 )
 
 // CurrentPlatform describes the running host.
@@ -126,7 +128,7 @@ func Run(serve func(context.Context) error, exit func(error)) error {
 
 func (h *hosted) logError(err error) {
 	if h.logger != nil {
-		_ = h.logger.Error("Bonnyread stopped: " + err.Error())
+		_ = h.logger.Error(logging.Scrub("Bonnyread stopped: " + err.Error()))
 	}
 }
 

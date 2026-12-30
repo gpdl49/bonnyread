@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
@@ -105,7 +107,7 @@ func (app *App) CreateProfileEntity(ctx context.Context, databaseID int64, input
 	}
 	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
 	var body gen.ProfileEntityWrite
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		database, err := tx.Catalog.PcdDatabase.Get(ctx, databaseID)
 		if err != nil {
 			return err
@@ -130,8 +132,8 @@ func (app *App) CreateProfileEntity(ctx context.Context, databaseID int64, input
 			return err
 		}
 		body = gen.ProfileEntityWrite{Entity: entity, Changed: true, Shadowed: []string{}}
-		return audit.record(auditRecord{action: profileEntityTarget + ".created", targetType: profileEntityTarget, targetID: fmt.Sprint(id),
-			targetName: after.Name, outcome: auditevent.OutcomeOk, diff: map[string]any{"kind": string(input.Kind), "layer": string(layer)}})
+		return audit.Record(identity.AuditRecord{Action: profileEntityTarget + ".created", TargetType: profileEntityTarget, TargetID: fmt.Sprint(id),
+			TargetName: after.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"kind": string(input.Kind), "layer": string(layer)}})
 	})
 	if err != nil {
 		return gen.ProfileEntityWrite{}, profileEntityProblem(err, "/doc/")
@@ -151,7 +153,7 @@ func (app *App) DeleteProfileEntity(ctx context.Context, id int64, ifMatch strin
 		return err
 	}
 	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		before, err := tx.LoadPcdEntity(ctx, id)
 		if err != nil {
 			return err
@@ -159,8 +161,8 @@ func (app *App) DeleteProfileEntity(ctx context.Context, id int64, ifMatch strin
 		if _, err := tx.DeletePcdEntity(ctx, store.PcdDelete{EntityID: id, ExpectedRevision: revision, Layer: target, AuthorID: author}); err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: profileEntityTarget + ".deleted", targetType: profileEntityTarget, targetID: fmt.Sprint(id),
-			targetName: before.Name, outcome: auditevent.OutcomeOk, diff: map[string]any{"origin": string(before.Origin), "layer": string(target)}})
+		return audit.Record(identity.AuditRecord{Action: profileEntityTarget + ".deleted", TargetType: profileEntityTarget, TargetID: fmt.Sprint(id),
+			TargetName: before.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"origin": string(before.Origin), "layer": string(target)}})
 	})
 	if err != nil {
 		return profileEntityProblem(err, "")
@@ -200,7 +202,7 @@ func (app *App) writeProfileEntity(ctx context.Context, id int64, ifMatch, actio
 	}
 	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
 	var body gen.ProfileEntityWrite
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		before, err := tx.LoadPcdEntity(ctx, id)
 		if err != nil {
 			return err
@@ -218,9 +220,9 @@ func (app *App) writeProfileEntity(ctx context.Context, id int64, ifMatch, actio
 			return err
 		}
 		body = gen.ProfileEntityWrite{Entity: entity, Changed: result.Changed, Shadowed: append([]string{}, result.Shadowed...)}
-		return audit.record(auditRecord{
-			action: profileEntityTarget + "." + action, targetType: profileEntityTarget, targetID: fmt.Sprint(id),
-			targetName: before.Name, outcome: auditevent.OutcomeOk, diff: patchDiff(before, after),
+		return audit.Record(identity.AuditRecord{
+			Action: profileEntityTarget + "." + action, TargetType: profileEntityTarget, TargetID: fmt.Sprint(id),
+			TargetName: before.Name, Outcome: auditevent.OutcomeOk, Diff: patchDiff(before, after),
 		})
 	})
 	if err != nil {

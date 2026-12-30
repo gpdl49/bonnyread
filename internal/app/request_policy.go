@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -18,7 +20,7 @@ import (
 // A missing row inherits. A present row with a nil Limit explicitly grants unlimited.
 type quotaOverrides = store.RequestQuotaOverrides
 
-func resolveRequestQuota(p httpapi.Principal, kind slotdefinition.MediaKind, overrides quotaOverrides) (request.Quota, error) {
+func resolveRequestQuota(p access.Principal, kind slotdefinition.MediaKind, overrides quotaOverrides) (request.Quota, error) {
 	if err := slotdefinition.MediaKindValidator(kind); err != nil {
 		return request.Quota{}, err
 	}

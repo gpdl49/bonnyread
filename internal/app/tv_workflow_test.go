@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -344,8 +346,8 @@ func checkTVFlowVisibility(t *testing.T, f *scopeFixture, id string) {
 	ctx := t.Context()
 	_, tv := f.scopedUser("tv-flow-manager", `{"role":"manager","kinds":["tv"]}`)
 	_, movies := f.scopedUser("movie-flow-manager", `{"role":"manager","kinds":["movie"]}`)
-	principal := func(cookie *http.Cookie) httpapi.Principal {
-		p, err := f.core.Authenticate(ctx, httpapi.CredentialSession, cookie.Value)
+	principal := func(cookie *http.Cookie) access.Principal {
+		p, err := f.core.Authenticate(ctx, access.CredentialSession, cookie.Value)
 		if err != nil {
 			t.Fatal(err)
 		}

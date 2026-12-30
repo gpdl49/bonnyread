@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 )
 
 type bootstrapKey struct {
@@ -83,7 +86,7 @@ var bootstrapKeys = map[string]bootstrapKey{
 	"BONNYREAD_READINESS_DRAIN":            {"0s", false, noFile, "Time spent unready before shutdown. Helm sets 5s.", validateDuration(0)},
 	"BONNYREAD_ROLES":                      {"api,worker", false, noFile, "Comma-separated node roles.", nil},
 	"BONNYREAD_SETUP_URL_LOG":              {"false", false, noFile, "Log the setup URL before the first Owner exists. The image enables this.", validateBool},
-	"BONNYREAD_SHUTDOWN_GRACE":             {"25s", false, noFile, "Shutdown time budget, including the readiness drain.", validateDuration(time.Nanosecond)},
+	"BONNYREAD_SHUTDOWN_GRACE":             {"", false, noFile, "Time for running jobs after the readiness drain, followed by a fixed closing budget. Defaults to 25s (20s for the Windows service). Helm sets 17s. Zero skips the wait.", validateDuration(0)},
 	"BONNYREAD_SONARR_PREVIEW_KEY":         {"", true, optionalFile, "Sonarr settings preview API key.", nil},
 	"BONNYREAD_SONARR_PREVIEW_ORIGIN":      {"", false, noFile, "Sonarr settings preview origin.", nil},
 	"BONNYREAD_STATE_DIR":                  {"", false, noFile, "Node-local state directory. Empty uses state under the data directory.", nil},
@@ -115,6 +118,7 @@ var renamedBootstrapKeys = map[string]string{
 	"PLUGINS_MAX_MEMORY_MIB":        "BONNYREAD_PLUGINS_MAX_MEMORY_MIB",
 	"PPROF":                         "BONNYREAD_PPROF",
 	"READINESS_DRAIN":               "BONNYREAD_READINESS_DRAIN",
+	"SHUTDOWN_GRACE":                "BONNYREAD_SHUTDOWN_GRACE",
 	"SETUP_URL_LOG":                 "BONNYREAD_SETUP_URL_LOG",
 	"TLS_CERT_FILE":                 "BONNYREAD_TLS_CERT_FILE",
 	"TLS_KEY_FILE":                  "BONNYREAD_TLS_KEY_FILE",
@@ -134,6 +138,7 @@ BONNYREAD_FUZZ_TIME BONNYREAD_IMAGE_DIGEST BONNYREAD_IMPORT_TEST_CHILD_CONFIG
 BONNYREAD_PAIRING_FIXTURE BONNYREAD_PCD_LIVE BONNYREAD_RADARR_EXPORT
 BONNYREAD_REQUIRE_PROJECT_KEYS BONNYREAD_RESTRUCTURE_SNAPSHOT BONNYREAD_SCRIPT_TEST_PRIVATE
 BONNYREAD_SERVICE_BINARY BONNYREAD_SMOKE_KEPT BONNYREAD_SONARR_EXPORT BONNYREAD_SONARR_NAMING_CASES
+BONNYREAD_TEST_ADMIN_STDOUT_HELPER BONNYREAD_TEST_STDOUT_HELPER BONNYREAD_TEST_SHUTDOWN_CHILD
 BONNYREAD_TEST_CROSS_DEVICE_DIR BONNYREAD_TEST_POSTGRES_DSN BONNYREAD_TEST_PROCESS_REPLAY
 BONNYREAD_TEST_TRANSMISSION_DIR BONNYREAD_TEST_TRANSMISSION_SECRET BONNYREAD_TEST_TRANSMISSION_SEED_HOST
 BONNYREAD_TEST_TRANSMISSION_URL BONNYREAD_TEST_TRANSMISSION_USER BONNYREAD_TEST_WINDOWS_STATE_LOCK_DIR
@@ -171,11 +176,13 @@ func reportBootstrapNames(environ []string, log *slog.Logger) error {
 				best, limit = candidate, distance
 			}
 		}
+		// A configured log level must not hide a startup diagnostic.
+		warning := slog.NewRecord(time.Now(), slog.LevelWarn, "Unknown bootstrap variable", 0)
+		warning.AddAttrs(slog.String("name", name))
 		if best != "" {
-			log.Warn("Unknown bootstrap variable", "name", name, "suggestion", best)
-		} else {
-			log.Warn("Unknown bootstrap variable", "name", name)
+			warning.AddAttrs(slog.String("suggestion", best))
 		}
+		_ = log.Handler().Handle(context.Background(), warning)
 	}
 	return errors.Join(errs...)
 }
@@ -218,6 +225,7 @@ func readBootstrap(name string, lookup func(string) (string, bool)) (bootstrapSe
 				return bootstrapSetting{}, fmt.Errorf("set only one of %s and %s", name, fileName)
 			}
 			value, err := readSecretFile(fileName, file)
+			metrics.Secrets.Add(value)
 			return bootstrapSetting{value: value, file: file}, err
 		}
 	}
@@ -231,6 +239,9 @@ func readBootstrap(name string, lookup func(string) (string, bool)) (bootstrapSe
 		if err := key.validate(value); err != nil {
 			return bootstrapSetting{}, fmt.Errorf("%s %w", name, err)
 		}
+	}
+	if key.secret && key.file != noFile {
+		metrics.Secrets.Add(value)
 	}
 	return bootstrapSetting{value: value}, nil
 }

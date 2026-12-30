@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/lan"
 	"github.com/gpdl49/bonnyread/internal/platform/service"
@@ -132,13 +133,21 @@ func runAsService() error {
 					// and io.MultiWriter stops at the first failing writer.
 					// Whatever the core prints, such as the setup URL, goes
 					// to the log file too.
-					slog.SetDefault(slog.New(slog.NewTextHandler(file, nil)))
 					os.Stdout, os.Stderr = file, file
 				}
 			}
 		}
 	}
-	return service.Run(func(ctx context.Context) error { return run(ctx, nil) }, func(err error) {
+	closeLogging, err := configureLogging([]string{"service", "run"})
+	if err != nil {
+		return err
+	}
+	defer closeLogging()
+
+	// The service host waits 25 seconds for Stop, including resource close.
+	return service.Run(func(ctx context.Context) error {
+		return runWithShutdownGrace(ctx, nil, 20*time.Second)
+	}, func(err error) {
 		slog.Error("Bonnyread stopped", "error", err)
 		os.Exit(1)
 	})

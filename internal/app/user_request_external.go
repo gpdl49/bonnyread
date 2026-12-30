@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -48,14 +50,14 @@ type resolvedExternalTarget struct {
 // series nothing is stored, and 409 metadata_selection_required lists them so
 // that the requester can send the chosen tvdb id (DOM-072: an unresolved
 // mapping never reaches approval).
-func (app *App) resolveExternalRequest(ctx context.Context, p httpapi.Principal, target externalRequestTarget) (*resolvedExternalTarget, error) {
+func (app *App) resolveExternalRequest(ctx context.Context, p access.Principal, target externalRequestTarget) (*resolvedExternalTarget, error) {
 	if err := httpapi.AuthorizeRequestHandoff(p, target.MediaKind); err != nil {
 		return nil, err
 	}
 	// TMDb ids use TMDb's type names; TVDB series use "series".
 	namespace := "series"
 	switch {
-	case target.MediaKind == httpapi.KindMovie:
+	case target.MediaKind == access.KindMovie:
 		namespace = "movie"
 	case target.Provider == "tmdb":
 		namespace = "tv"
@@ -63,7 +65,7 @@ func (app *App) resolveExternalRequest(ctx context.Context, p httpapi.Principal,
 	if err := app.refuseExcludedRef(ctx, target.Provider, namespace, target.ID); err != nil {
 		return nil, err
 	}
-	if target.MediaKind == httpapi.KindMovie {
+	if target.MediaKind == access.KindMovie {
 		if target.Provider != "tmdb" || len(target.SeasonNumbers) != 0 {
 			return nil, problem(http.StatusUnprocessableEntity, "validation_failed", "Choose a TMDb movie.")
 		}

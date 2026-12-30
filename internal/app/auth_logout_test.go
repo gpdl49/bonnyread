@@ -10,6 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/session"
 )
@@ -113,7 +117,7 @@ func TestLogoutRevokesOnlyItsSession(t *testing.T) {
 		cookies[0].Path != first.Path || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].SameSite != http.SameSiteLaxMode {
 		t.Fatalf("logout cookie %q", w.Header().Values("Set-Cookie"))
 	}
-	if exists, err := core.store.Catalog.Session.Query().Where(session.IDEQ(tokenHash(first.Value))).Exist(ctx); err != nil || exists {
+	if exists, err := core.store.Catalog.Session.Query().Where(session.IDEQ(identity.TokenHash(first.Value))).Exist(ctx); err != nil || exists {
 		t.Fatalf("revoked session row remains: %t %v", exists, err)
 	}
 	if sessions() != 1 {
@@ -124,7 +128,7 @@ func TestLogoutRevokesOnlyItsSession(t *testing.T) {
 	expectStatus(send("GET", "items", "", first, ""), 401, "unauthenticated")
 	expectStatus(send("GET", "events", "", first, ""), 401, "unauthenticated")
 	expectStatus(send("POST", "auth/logout", "", first, origin), 401, "unauthenticated")
-	if principal, err := core.Authenticate(ctx, httpapi.CredentialSession, first.Value); err != nil || principal.Authenticated() {
+	if principal, err := core.Authenticate(ctx, access.CredentialSession, first.Value); err != nil || principal.Authenticated() {
 		t.Fatalf("revoked cookie authenticated: %+v %v", principal, err)
 	}
 	if err := core.Logout(ctx, first.Value); err != nil {
@@ -141,7 +145,7 @@ func TestLogoutRevokesOnlyItsSession(t *testing.T) {
 	if _, newest, err := core.EventBounds(ctx); err != nil || newest != 0 {
 		t.Fatalf("logout published events up to %d (%v)", newest, err)
 	}
-	for _, secret := range []string{first.Value, second.Value, tokenHash(first.Value), password} {
+	for _, secret := range []string{first.Value, second.Value, identity.TokenHash(first.Value), password} {
 		if strings.Contains(logs.String(), secret) {
 			t.Fatal("logs contain a session secret or the Owner password")
 		}

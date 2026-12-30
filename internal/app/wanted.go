@@ -7,10 +7,13 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
@@ -81,11 +84,11 @@ func (app *App) newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 // wantedRoots resolves the caller's library-group scope for kind to root
 // folders: nil when every root is visible (IAM-060).
 func wantedRoots(ctx context.Context, client *ent.Client, kind string) ([]string, error) {
-	all, groups := httpapi.ScopeFilter(requestPrincipal(ctx), "library:read").LibraryGroups(kind)
+	all, groups := access.ScopeFilter(requestPrincipal(ctx), "library:read").LibraryGroups(kind)
 	if all {
 		return nil, nil
 	}
-	roots, err := groupRootFolders(ctx, client, groups)
+	roots, err := identity.GroupRootFolders(ctx, client, groups)
 	if roots == nil {
 		roots = []string{}
 	}
@@ -93,7 +96,7 @@ func wantedRoots(ctx context.Context, client *ent.Client, kind string) ([]string
 }
 
 func (app *App) wantedFilter(ctx context.Context, kind, slot string, titleID *string, limit *int, cursor *string) (wanted.Filter, error) {
-	if err := authorizeTarget(ctx, "library:read", httpapi.Target{Kind: kind}); err != nil {
+	if err := authorizeTarget(ctx, "library:read", access.Target{Kind: kind}); err != nil {
 		return wanted.Filter{}, app.recordScopeDenied(ctx, err)
 	}
 	f := wanted.Filter{MediaKind: kind, SlotDefinitionID: slot}
@@ -191,7 +194,7 @@ func (app *App) GetLibraryAvailability(ctx context.Context, params gen.GetLibrar
 	}
 	client := app.store.Catalog
 	target := wanted.Target{SlotDefinitionID: params.Slot, IncludeSpecials: params.IncludeSpecials}
-	kind := httpapi.KindTV
+	kind := access.KindTV
 	notFound := problem(http.StatusNotFound, "not_found", "Target not found.")
 	var owner *ent.Title
 	var err error
@@ -218,7 +221,7 @@ func (app *App) GetLibraryAvailability(ctx context.Context, params gen.GetLibrar
 		}
 		owner, err = client.Title.Query().Where(title.EntityIDEQ(target.EntityID), title.MediaKindEQ(title.MediaKindTv)).Only(ctx)
 	} else {
-		kind = httpapi.KindMovie
+		kind = access.KindMovie
 		if target.ItemID, err = strconv.ParseInt(*params.ItemId, 10, 64); err != nil {
 			return invalid("itemId must be a catalog ID.")
 		}
@@ -230,7 +233,7 @@ func (app *App) GetLibraryAvailability(ctx context.Context, params gen.GetLibrar
 	if err != nil {
 		return gen.Availability{}, err
 	}
-	if err := authorizeTarget(ctx, "library:read", httpapi.Target{Kind: kind}); err != nil {
+	if err := authorizeTarget(ctx, "library:read", access.Target{Kind: kind}); err != nil {
 		return gen.Availability{}, app.recordScopeDenied(ctx, err)
 	}
 	roots, err := wantedRoots(ctx, client, kind)
@@ -253,4 +256,11 @@ func (app *App) GetLibraryAvailability(ctx context.Context, params gen.GetLibrar
 	}
 	return gen.Availability{Total: result.Total, Released: result.Released, Covered: result.Covered,
 		Status: gen.AvailabilityStatus(result.Status)}, nil
+}
+
+func deref(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }

@@ -7,6 +7,10 @@ import (
 	"strconv"
 	"strings"
 
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
@@ -25,8 +29,8 @@ import (
 // library status, so they are the same for every library scope. The call uses
 // the shared TMDb client, with its credential resolution and rate limit.
 func (app *App) SearchRequestableTV(ctx context.Context, q string) (gen.TVDiscoveryResults, error) {
-	if err := httpapi.AuthorizeDiscover(requestPrincipal(ctx), httpapi.KindTV); err != nil {
-		return gen.TVDiscoveryResults{}, app.recordRequestDenied(ctx, "searchRequestableTV", err)
+	if err := httpapi.AuthorizeDiscover(requestPrincipal(ctx), access.KindTV); err != nil {
+		return gen.TVDiscoveryResults{}, requestapi.RecordDenied(ctx, app.AuditDenied, "searchRequestableTV", err)
 	}
 	q = strings.TrimSpace(q)
 	if q == "" {
@@ -64,11 +68,11 @@ func (app *App) SearchRequestableTV(ctx context.Context, q string) (gen.TVDiscov
 func (app *App) GetTVRequestTarget(ctx context.Context, tmdbID, slotID string) (gen.TVRequestTarget, error) {
 	const op = "getTVRequestTarget"
 	p := requestPrincipal(ctx)
-	if err := httpapi.AuthorizeDiscover(p, httpapi.KindTV); err != nil {
-		return gen.TVRequestTarget{}, app.recordRequestDenied(ctx, op, err)
+	if err := httpapi.AuthorizeDiscover(p, access.KindTV); err != nil {
+		return gen.TVRequestTarget{}, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
 	}
-	if err := httpapi.AuthorizeRequestHandoff(p, httpapi.KindTV); err != nil {
-		return gen.TVRequestTarget{}, app.recordRequestDenied(ctx, op, err)
+	if err := httpapi.AuthorizeRequestHandoff(p, access.KindTV); err != nil {
+		return gen.TVRequestTarget{}, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
 	}
 	id, err := strconv.ParseInt(tmdbID, 10, 64)
 	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != tmdbID {

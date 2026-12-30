@@ -181,7 +181,7 @@ the replacement names. Rollback requires the corresponding chart and image.
 | `BONNYREAD_READINESS_DRAIN` | `0s` | false | — | Time spent unready before shutdown. Helm sets 5s. |
 | `BONNYREAD_ROLES` | `api,worker` | false | — | Comma-separated node roles. |
 | `BONNYREAD_SETUP_URL_LOG` | `false` | false | — | Log the setup URL before the first Owner exists. The image enables this. |
-| `BONNYREAD_SHUTDOWN_GRACE` | `25s` | false | — | Shutdown time budget, including the readiness drain. |
+| `BONNYREAD_SHUTDOWN_GRACE` | Empty | false | — | Time for running jobs after the readiness drain, followed by a fixed closing budget. Defaults to 25s (20s for the Windows service). Helm sets 17s. Zero skips the wait. |
 | `BONNYREAD_SONARR_PREVIEW_KEY` | Empty | true | `BONNYREAD_SONARR_PREVIEW_KEY_FILE` | Sonarr settings preview API key. |
 | `BONNYREAD_SONARR_PREVIEW_ORIGIN` | Empty | false | — | Sonarr settings preview origin. |
 | `BONNYREAD_STATE_DIR` | Empty | false | — | Node-local state directory. Empty uses state under the data directory. |

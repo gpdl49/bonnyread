@@ -234,6 +234,9 @@ terminationGracePeriodSeconds: 30
 # /readyz for readinessDrain (BONNYREAD_READINESS_DRAIN) before it closes connections.
 preStopSleepSeconds: 5
 readinessDrain: 5s
+# Budget for running jobs after the readiness drain. Allow 3s for closing
+# when adjusting these values under terminationGracePeriodSeconds.
+shutdownGrace: 17s
 
 # Default when replicaCount > 1 and empty: spread pods across nodes.
 topologySpreadConstraints: []

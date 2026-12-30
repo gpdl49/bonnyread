@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -19,7 +21,7 @@ type NativeSignInBackend interface {
 	NativeDevice(ctx context.Context, sessionToken, device, method string) (string, error)
 	// StartNativeOIDC is StartOIDC for a native app: the redirect URI and
 	// the app's S256 code challenge travel in the signed state cookie.
-	StartNativeOIDC(ctx context.Context, slug, redirect, codeChallenge string) (OIDCStart, error)
+	StartNativeOIDC(ctx context.Context, slug, redirect, codeChallenge string) (identity.OIDCStart, error)
 	// NativeOIDCRedirect returns the native redirect URI recorded in a
 	// valid state cookie, or "" for a web sign-in.
 	NativeOIDCRedirect(ctx context.Context, cookie string) (redirect, codeChallenge string)

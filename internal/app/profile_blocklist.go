@@ -9,9 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -189,7 +191,7 @@ func releaseBlocked(ctx context.Context, client *ent.Client, release model.Relea
 }
 
 func blocklistVisible(ctx context.Context, permission string) bool {
-	all, _ := httpapi.ScopeFilter(requestPrincipal(ctx), permission).LibraryGroups(httpapi.KindMovie)
+	all, _ := access.ScopeFilter(requestPrincipal(ctx), permission).LibraryGroups(access.KindMovie)
 	return all
 }
 
@@ -267,7 +269,7 @@ func (app *App) UpdateBlocklistEntry(ctx context.Context, id int64, input gen.Bl
 		expires = &value
 	}
 	var saved *ent.Blocklist
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		update := tx.Catalog.Blocklist.UpdateOneID(id)
 		if expires == nil {
 			update.ClearExpiresAt()
@@ -329,7 +331,7 @@ func (app *App) ReplaceBlocklistExpiryRules(ctx context.Context, input gen.Block
 		}
 		rules = append(rules, r)
 	}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if _, err := tx.Catalog.BlocklistExpiry.Delete().Exec(ctx); err != nil {
 			return err
 		}
@@ -368,7 +370,7 @@ func (app *App) DeleteBlocklistEntry(ctx context.Context, id int64) error {
 	if !blocklistVisible(ctx, "activity:delete") {
 		return problem(http.StatusNotFound, "not_found", "Blocklist entry not found")
 	}
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.Blocklist.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Blocklist entry not found")

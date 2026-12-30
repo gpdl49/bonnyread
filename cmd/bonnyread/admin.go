@@ -9,7 +9,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/app"
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
@@ -50,7 +52,7 @@ func runAdminCommand(ctx context.Context, args []string, stdout, stderr io.Write
 		return err
 	}
 	defer db.Close()
-	key, err := app.ProvisionServiceAccountKey(ctx, db, *name, *preset, supplied)
+	key, err := identity.ProvisionServiceAccountKey(ctx, identity.NewAuditTransaction(db, httpapi.AuditMetadata), *name, *preset, supplied)
 	if err != nil {
 		return err
 	}

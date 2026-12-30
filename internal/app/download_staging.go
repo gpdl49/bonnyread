@@ -12,9 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/extract"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/processing"
@@ -569,7 +570,7 @@ func publishStagingEventTx(ctx context.Context, tx *store.Tx, kind string, row *
 	}
 	subject := contract.Subject{Kind: "movie", ID: strconv.FormatInt(target.ItemID, 10), Slot: Slot}
 	if target.Edges.Item != nil && target.Edges.Item.Kind == item.KindEpisode {
-		subject = contract.Subject{Kind: httpapi.KindTV, ID: strconv.FormatInt(target.ItemID, 10), Slot: target.SlotDefinitionID}
+		subject = contract.Subject{Kind: access.KindTV, ID: strconv.FormatInt(target.ItemID, 10), Slot: target.SlotDefinitionID}
 	}
 	data := map[string]any{
 		"downloadId": row.ID, "releaseTitle": row.ReleaseTitle,

@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -200,7 +202,7 @@ func (app *App) ListMappingDatasets(ctx context.Context) ([]gen.MappingDataset, 
 }
 
 func (app *App) UpdateMappingDataset(ctx context.Context, id, tag string, input gen.MappingDatasetUpdate) (out gen.MappingDataset, err error) {
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.MappingDataset.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Mapping dataset not found.")
@@ -273,8 +275,8 @@ func (app *App) UpdateMappingDataset(ctx context.Context, id, tag string, input 
 			return err
 		}
 		out = mappingDatasetResource(saved, time.Now())
-		return audit.record(auditRecord{action: "mapping_dataset.updated", outcome: auditevent.OutcomeOk,
-			targetType: "mapping_dataset", targetID: id})
+		return audit.Record(identity.AuditRecord{Action: "mapping_dataset.updated", Outcome: auditevent.OutcomeOk,
+			TargetType: "mapping_dataset", TargetID: id})
 	})
 	return out, err
 }
@@ -344,7 +346,7 @@ func (app *App) CreateSceneMapping(ctx context.Context, input gen.SceneMappingCr
 	if input.SearchMode != nil {
 		record.SearchMode = string(*input.SearchMode)
 	}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := mappings.CreateLocal(ctx, tx.Catalog, record)
 		if errors.Is(err, mappings.ErrInvalid) {
 			return problem(422, "validation_failed", "Enter a TVDB id and a title with letters or digits.")
@@ -357,14 +359,14 @@ func (app *App) CreateSceneMapping(ctx context.Context, input gen.SceneMappingCr
 			return err
 		}
 		out = sceneMappingResource(row, scene)
-		return audit.record(auditRecord{action: "scene_mapping.created", outcome: auditevent.OutcomeOk,
-			targetType: "scene_mapping", targetID: strconv.FormatInt(row.ID, 10)})
+		return audit.Record(identity.AuditRecord{Action: "scene_mapping.created", Outcome: auditevent.OutcomeOk,
+			TargetType: "scene_mapping", TargetID: strconv.FormatInt(row.ID, 10)})
 	})
 	return out, err
 }
 
 func (app *App) DeleteSceneMapping(ctx context.Context, id int64) error {
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		err := mappings.DeleteLocal(ctx, tx.Catalog, id)
 		switch {
 		case ent.IsNotFound(err):
@@ -374,8 +376,8 @@ func (app *App) DeleteSceneMapping(ctx context.Context, id int64) error {
 		case err != nil:
 			return err
 		}
-		return audit.record(auditRecord{action: "scene_mapping.deleted", outcome: auditevent.OutcomeOk,
-			targetType: "scene_mapping", targetID: strconv.FormatInt(id, 10)})
+		return audit.Record(identity.AuditRecord{Action: "scene_mapping.deleted", Outcome: auditevent.OutcomeOk,
+			TargetType: "scene_mapping", TargetID: strconv.FormatInt(id, 10)})
 	})
 }
 

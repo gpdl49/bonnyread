@@ -58,17 +58,33 @@ func (s *Scheduler) Start(ctx context.Context) {
 // Stop stops the loop and removes this node's per-node schedules
 // on a clean shutdown (PLT-026 step 5, PLT-054).
 func (s *Scheduler) Stop(ctx context.Context, clean bool) {
-	if s == nil || s.stop == nil {
+	if !s.Started() {
 		return
 	}
-	s.stop()
-	<-s.done
-	s.stop, s.done = nil, nil
+	if err := s.Quiesce(ctx); err != nil {
+		slog.Warn("Could not stop the scheduler", "error", err)
+		return
+	}
 	if !clean {
 		return
 	}
 	if err := s.DeleteNodeSchedules(ctx); err != nil {
 		slog.Warn("Could not delete per-node schedules", "error", err)
+	}
+}
+
+// Quiesce stops dispatch and waits for the last scheduler transaction.
+func (s *Scheduler) Quiesce(ctx context.Context) error {
+	if !s.Started() {
+		return nil
+	}
+	s.stop()
+	select {
+	case <-s.done:
+		s.stop, s.done = nil, nil
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 

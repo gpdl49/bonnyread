@@ -7,7 +7,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
+
+	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -17,7 +22,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
-	"github.com/oapi-codegen/nullable"
 )
 
 var _ httpapi.NotificationBackend = (*App)(nil)
@@ -131,7 +135,7 @@ func (app *App) GetNotificationTarget(ctx context.Context, id string) (gen.Notif
 }
 
 func (app *App) getNotificationTarget(ctx context.Context, id string, stagedTemplates bool) (out gen.NotificationTarget, err error) {
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := readNotificationTarget(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
@@ -148,7 +152,7 @@ func (app *App) ListNotificationTargets(ctx context.Context, params gen.ListNoti
 
 func (app *App) listNotificationTargets(ctx context.Context, params gen.ListNotificationTargetsParams, stagedTemplates bool) (gen.NotificationTargetList, error) {
 	out := gen.NotificationTargetList{Items: []gen.NotificationTarget{}, NextCursor: nullable.NewNullNullable[string]()}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		query := notify.TargetQuery(tx.Catalog)
 		if params.Include != nil {
 			count, err := query.Clone().Count(ctx)
@@ -189,7 +193,7 @@ func (app *App) createNotificationTarget(ctx context.Context, input gen.Notifica
 	if err := authorizeScriptTarget(ctx, notificationtarget.Impl(input.Driver), "notification:create"); err != nil {
 		return out, false, app.recordScopeDenied(ctx, err)
 	}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		idempotencyID, prior, err := notificationReplay(ctx, tx, post, &out)
 		if err != nil {
 			return err
@@ -241,7 +245,7 @@ func (app *App) updateNotificationTarget(ctx context.Context, id, tag string, fi
 		return out, err
 	}
 	defer unlock()
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := readNotificationTarget(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
@@ -275,7 +279,7 @@ func (app *App) DeleteNotificationTarget(ctx context.Context, id, tag string) er
 		return err
 	}
 	defer unlock()
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := readNotificationTarget(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
@@ -298,7 +302,7 @@ func authorizeScriptTarget(ctx context.Context, implementation notificationtarge
 	if implementation != notificationtarget.ImplScript {
 		return nil
 	}
-	return authorizeTarget(ctx, permission, httpapi.Target{RequiresUnscopedOwner: true})
+	return authorizeTarget(ctx, permission, access.Target{RequiresUnscopedOwner: true})
 }
 
 func checkNotificationTag(row *ent.NotificationTarget, tag string) error {
@@ -432,12 +436,12 @@ func notificationSettingsProblem(err error) error {
 	return &httpapi.Problem{Status: 422, Code: "template_invalid", Detail: failure.Detail, Errors: fields}
 }
 
-func auditNotificationRead(audit *auditLog, id string) error {
-	return audit.record(auditRecord{action: "notification.settings_read", outcome: auditevent.OutcomeOk, targetType: "notification_target", targetID: id})
+func auditNotificationRead(audit *identity.AuditSink, id string) error {
+	return audit.Record(identity.AuditRecord{Action: "notification.settings_read", Outcome: auditevent.OutcomeOk, TargetType: "notification_target", TargetID: id})
 }
 
-func notificationChange(ctx context.Context, tx *store.Tx, audit *auditLog, id, change string) error {
-	if err := audit.record(auditRecord{action: "notification." + change, outcome: auditevent.OutcomeOk, targetType: "notification_target", targetID: id}); err != nil {
+func notificationChange(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, id, change string) error {
+	if err := audit.Record(identity.AuditRecord{Action: "notification." + change, Outcome: auditevent.OutcomeOk, TargetType: "notification_target", TargetID: id}); err != nil {
 		return err
 	}
 	return notify.PublishTargetChange(ctx, tx, id, change)
