@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/base64"
 	"fmt"
@@ -223,8 +225,8 @@ func (app *App) RedownloadDownloadTarget(ctx context.Context, id int64) (gen.Dow
 		if user != "" {
 			createdBy = &user
 		}
-		queued, err := enqueueSearchIntent(ctx, tx, searchIntentSpec{itemID: target.ItemID, slot: target.SlotDefinitionID,
-			lane: searchintent.LaneRedownload, reason: "user_redownload", createdBy: createdBy})
+		queued, err := managed.EnqueueSearchIntent(ctx, tx, managed.SearchIntentInput{ItemID: target.ItemID, Slot: target.SlotDefinitionID,
+			Lane: searchintent.LaneRedownload, Reason: "user_redownload", CreatedBy: createdBy})
 		if err != nil {
 			return err
 		}
@@ -232,7 +234,7 @@ func (app *App) RedownloadDownloadTarget(ctx context.Context, id int64) (gen.Dow
 		if !queued {
 			return nil
 		}
-		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, searchQueueDispatchArgs{}, nil)
+		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, managed.SearchQueueDispatchArgs{}, nil)
 		return err
 	})
 	return out, err

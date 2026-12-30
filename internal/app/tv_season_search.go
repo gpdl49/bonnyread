@@ -96,7 +96,7 @@ func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sna
 	}
 	caps, err := app.managed.IndexerCaps(ctx, row, purpose, false)
 	if err != nil {
-		result.Outcome = indexerOutcome(err, 0)
+		result.Outcome = managed.IndexerOutcome(err, 0)
 		return result
 	}
 	categories := acquisition.ExpandCategories([]int{tvNewznabCategory}, caps)
@@ -107,7 +107,7 @@ func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sna
 	}
 	client, err := app.managed.OutboundIndexer(ctx, row, purpose)
 	if err != nil {
-		result.Outcome = indexerOutcome(err, 0)
+		result.Outcome = managed.IndexerOutcome(err, 0)
 		return result
 	}
 	defer client.CloseIdleConnections()
@@ -141,7 +141,7 @@ func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sna
 			}
 			result.Candidates = append(result.Candidates, candidate)
 		}
-		result.Outcome = indexerOutcome(err, len(result.Candidates))
+		result.Outcome = managed.IndexerOutcome(err, len(result.Candidates))
 		if err != nil || matched || len(result.Candidates) == managed.MaxIndexerResults {
 			break
 		}
@@ -273,7 +273,7 @@ func (snapshot *tvSeasonEvaluation) packOffer(decision evaluate.Decision) *model
 
 func (work attempt) searchTVSeason(ctx context.Context) error {
 	args := work.job.Args
-	if time.Since(work.job.CreatedAt) > indexerSearchTTL {
+	if time.Since(work.job.CreatedAt) > managed.IndexerSearchTTL {
 		return river.JobCancel(errors.New("TV season search expired"))
 	}
 	catalog := work.app.store.Catalog

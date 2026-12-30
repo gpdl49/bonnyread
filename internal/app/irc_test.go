@@ -107,7 +107,7 @@ func TestIRCIndexerSettingsAndInject(t *testing.T) {
 	}
 	stored, _ := json.Marshal(saved.Release)
 	if saved.Release.Download != "" || strings.Contains(string(stored), ircTestPasskey) ||
-		saved.Release.Attributes[irc.AttrOrigin] != irc.OriginIRC || managedResultIndexer(saved.ReleaseKey) != row.Id.String() {
+		saved.Release.Attributes[irc.AttrOrigin] != irc.OriginIRC || managed.ManagedResultIndexer(saved.ReleaseKey) != row.Id.String() {
 		t.Fatalf("stored release %s", stored)
 	}
 }

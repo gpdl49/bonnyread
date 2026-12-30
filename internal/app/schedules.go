@@ -23,8 +23,6 @@ import (
 // Schedule keys of the platform scheduler (PLT-046).
 const (
 	housekeepingScheduleKey = "system:housekeeping"
-	// retiredAutomaticScheduleKey was the 15-minute automatic movie search.
-	retiredAutomaticScheduleKey = "system:indexer.automatic"
 )
 
 // newScheduler registers the job kinds this build schedules, with their
@@ -59,8 +57,8 @@ func scheduledJobKinds() []schedule.Kind {
 		managed.DefinitionFollowKind(),
 		{Name: mappingUpdateArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: managed.IndexerPendingUnique()},
 		{Name: mappingsFollowArgs{}.Kind(), Priority: schedule.PriorityBackground},
-		{Name: backlogRuleArgs{}.Kind(), MinInterval: time.Minute, UniqueOpts: managed.IndexerPendingUnique()},
-		{Name: searchQueueDispatchArgs{}.Kind(), UniqueOpts: managed.IndexerPendingUnique()},
+		managed.BacklogRuleKind(),
+		managed.SearchQueueDispatchKind(),
 		{Name: downloadClientPollArgs{}.Kind(), Priority: schedule.PriorityHigh, MinInterval: time.Second},
 		{Name: metadataRefreshPlanArgs{}.Kind(), Priority: schedule.PriorityBackground},
 		{Name: downloadOrphanArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: managed.IndexerPendingUnique()},
@@ -106,7 +104,7 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 		identity.AuditSchedule(),
 		identity.LoginThrottleSchedule(),
 		interval("system:pcd.schedule", pcdScheduleArgs{}.Kind(), nil, time.Minute, true),
-		interval(searchQueueDispatchKey, searchQueueDispatchArgs{}.Kind(), nil, time.Minute, true),
+		managed.SearchQueueDispatchSchedule(),
 		interval("system:import_lists.sync", importListSyncArgs{}.Kind(), nil, importListSyncInterval, false),
 		managed.IRCFeedSchedule(),
 		managed.DefinitionsFollowSchedule,
@@ -140,22 +138,4 @@ func (app *App) schedules() *schedule.Scheduler {
 // setupSchedules binds the ordered app contributions to the platform scheduler.
 func (app *App) setupSchedules(ctx context.Context) error {
 	return app.schedules().EnsureStartup(ctx, app.systemSchedules(), app.registrar.ReconcileBootSchedules, app.registrar.ReconcileSchedules)
-}
-
-func (app *App) reconcileBacklogSchedules(ctx context.Context, tx *store.Tx) error {
-	// The backlog rules replace the 15-minute automatic movie search
-	// (DLD-113); its schedule is removed and each enabled rule has one.
-	if err := app.schedules().Delete(ctx, tx, retiredAutomaticScheduleKey); err != nil {
-		return err
-	}
-	rules, err := tx.Catalog.BacklogRule.Query().All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, rule := range rules {
-		if err := app.backlogRuleChanged(ctx, tx, rule); err != nil {
-			return err
-		}
-	}
-	return nil
 }

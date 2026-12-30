@@ -163,7 +163,7 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client 
 		return work.validationFailure(ctx, row, err)
 	}
 	fetchCtx, cancel := context.WithTimeout(ctx, tvFetchTimeout)
-	payload, err := work.app.fetchIndexerPayload(fetchCtx, source, row.NzbURL, false)
+	payload, err := work.app.managed.FetchIndexerPayload(fetchCtx, source, row.NzbURL, false)
 	cancel()
 	if permanentTVFetchFailure(err) != "" {
 		return work.record(ctx, row, download.PhaseFailed, nzbfast.Observation{Detail: "nzb_fetch_unavailable"}, false, 0)

@@ -134,3 +134,68 @@ func (app *App) InjectIndexerAnnounce(ctx context.Context, id string, in gen.Irc
 	result, err := app.managed.InjectIndexerAnnounce(ctx, id, managed.IRCAnnounceInput{Channel: in.Channel, Lines: in.Lines, DryRun: in.DryRun})
 	return httpapi.IRCAnnounceResult(result), httpapi.ManagedProblem(err)
 }
+
+var _ httpapi.BacklogBackend = (*App)(nil)
+
+func (app *App) ListBacklogRules(ctx context.Context) (gen.BacklogRuleList, error) {
+	rows, err := app.managed.ListBacklogRules(ctx)
+	body := gen.BacklogRuleList{Items: make([]gen.BacklogRule, 0, len(rows))}
+	for _, row := range rows {
+		body.Items = append(body.Items, httpapi.BacklogRuleResource(row))
+	}
+	return body, httpapi.ManagedBacklogProblem(err)
+}
+
+func (app *App) GetBacklogRule(ctx context.Context, id int64) (gen.BacklogRule, error) {
+	row, err := app.managed.GetBacklogRule(ctx, id)
+	return httpapi.BacklogRuleResource(row), httpapi.ManagedBacklogProblem(err)
+}
+
+func (app *App) CreateBacklogRule(ctx context.Context, input gen.BacklogRuleInput) (gen.BacklogRule, error) {
+	in, err := httpapi.ManagedBacklogInput(input)
+	if err != nil {
+		return gen.BacklogRule{}, err
+	}
+	row, err := app.managed.CreateBacklogRule(ctx, in)
+	return httpapi.BacklogRuleResource(row), httpapi.ManagedBacklogProblem(err)
+}
+
+func (app *App) ReplaceBacklogRule(ctx context.Context, id int64, ifMatch string, input gen.BacklogRuleInput) (gen.BacklogRule, error) {
+	in, err := httpapi.ManagedBacklogInput(input)
+	if err != nil {
+		return gen.BacklogRule{}, err
+	}
+	row, err := app.managed.ReplaceBacklogRule(ctx, id, ifMatch, in)
+	return httpapi.BacklogRuleResource(row), httpapi.ManagedBacklogProblem(err)
+}
+
+func (app *App) DeleteBacklogRule(ctx context.Context, id int64, ifMatch string) error {
+	return httpapi.ManagedBacklogProblem(app.managed.DeleteBacklogRule(ctx, id, ifMatch))
+}
+
+func (app *App) PreviewBacklogRule(ctx context.Context, input gen.BacklogRuleInput, limit int) (gen.BacklogPreview, error) {
+	in, err := httpapi.ManagedBacklogInput(input)
+	if err != nil {
+		return gen.BacklogPreview{}, err
+	}
+	result, err := app.managed.PreviewBacklogRule(ctx, in, limit)
+	if err != nil {
+		return gen.BacklogPreview{}, httpapi.ManagedBacklogProblem(err)
+	}
+	body := gen.BacklogPreview{Candidates: []gen.BacklogCandidate{}, Total: result.Total, Eligible: result.Eligible}
+	ex := result.Excluded
+	body.Excluded.Wanted, body.Excluded.Reason, body.Excluded.InFlight = ex.TotalWanted, ex.Reason, ex.InFlight
+	body.Excluded.Grace, body.Excluded.Recurrence, body.Excluded.Filter = ex.Grace, ex.Recurrence, ex.Filter
+	for _, c := range result.Candidates {
+		body.Candidates = append(body.Candidates, gen.BacklogCandidate{Item: wantedItemBody(c.Row), LastSearchedAt: c.LastSearchedAt, Eligible: c.Eligible})
+	}
+	return body, nil
+}
+
+func (app *App) ListSearchQueue(ctx context.Context, params gen.ListSearchQueueParams) (gen.SearchIntentPage, error) {
+	return httpapi.SearchQueuePage(ctx, app.managed, params)
+}
+
+func (app *App) AcknowledgeSearchRecurrence(ctx context.Context, itemID, slot string) error {
+	return httpapi.ManagedProblem(app.managed.AcknowledgeSearchRecurrence(ctx, itemID, slot))
+}

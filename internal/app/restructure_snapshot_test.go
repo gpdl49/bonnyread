@@ -105,14 +105,14 @@ func TestRestructureSnapshot(t *testing.T) {
 		record("schedule.fixed", def)
 	}
 	for _, def := range []schedule.Def{
-		backlogRuleSchedule(&ent.BacklogRule{ID: 42, IntervalS: 600}),
+		managed.BacklogRuleSchedule(&ent.BacklogRule{ID: 42, IntervalS: 600}),
 		downloadClientPollSchedule("fixture"),
 		managed.RSSSchedule(&ent.Indexer{ID: "fixture", RssIntervalMinutes: 15}, false),
 		managed.RSSSchedule(&ent.Indexer{ID: "fixture", RssIntervalMinutes: 15}, true),
 	} {
 		record("schedule.example", def)
 	}
-	record("schedule.retired", retiredAutomaticScheduleKey)
+	record("schedule.retired", managed.RetiredAutomaticScheduleKey)
 	// Health definitions are persisted at Open. Keep stable configuration
 	// and encoded args. Exclude run times, last job ID and node identity.
 	healthRows, err := app.store.Catalog.Schedule.Query().Order(ent.Asc(entschedule.FieldID)).All(t.Context())

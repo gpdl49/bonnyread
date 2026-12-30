@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 
@@ -54,7 +56,7 @@ func (app *App) queueRequestTVSearch(ctx context.Context, tx *store.Tx, id int64
 		return nil
 	}
 	scope := requestTVSearchScope(slot)
-	active, err := requestpolicy.HasActiveTVSearch(ctx, tx, id, indexerSearchTTL, func(searchID string) (bool, error) {
+	active, err := requestpolicy.HasActiveTVSearch(ctx, tx, id, managed.IndexerSearchTTL, func(searchID string) (bool, error) {
 		return app.matchesActiveTVRequestSearch(ctx, tx, searchID, scope)
 	})
 	if err != nil || active {

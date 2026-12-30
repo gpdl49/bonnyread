@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -122,7 +124,7 @@ func (app *App) getTVSeasonSearch(ctx context.Context, jobID string) (httpapi.Re
 	if err := authorizeTVSeasonSearchJob(ctx, app.store.Catalog, args); err != nil {
 		return httpapi.Reply{}, err
 	}
-	if time.Since(job.CreatedAt) > indexerSearchTTL {
+	if time.Since(job.CreatedAt) > managed.IndexerSearchTTL {
 		return httpapi.Reply{}, problem(http.StatusUnprocessableEntity, "search_expired", "Season search results have expired.")
 	}
 	body := tvSeasonSearchJobBody(job)

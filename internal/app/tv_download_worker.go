@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"errors"
 	"net/http"
@@ -114,7 +116,7 @@ func (work attempt) submitTV(ctx context.Context, row *ent.Download, client tvDo
 	// health apply. The payload fetch reads only these two fields.
 	fetchCtx, cancel := context.WithTimeout(ctx, tvFetchTimeout)
 	defer cancel()
-	nzb, err := work.app.fetchManagedPayload(fetchCtx, &ent.Download{ReleaseID: row.ReleaseID, NzbURL: row.NzbURL}, false)
+	nzb, err := work.app.managed.FetchManagedPayload(fetchCtx, &ent.Download{ReleaseID: row.ReleaseID, NzbURL: row.NzbURL}, false)
 	if err != nil {
 		// River retries a fetch that ran out of time, as for other jobs.
 		if fetchCtx.Err() != nil {
@@ -159,7 +161,7 @@ func (work attempt) submitTV(ctx context.Context, row *ent.Download, client tvDo
 // permanentTVFetchFailure returns the failure detail for an error that no
 // retry can clear, or "".
 func permanentTVFetchFailure(err error) string {
-	if errors.Is(err, errTorrentClientUnavailable) {
+	if errors.Is(err, managed.ErrTorrentClientUnavailable) {
 		return "protocol_unsupported"
 	}
 	var upstream *acquisition.RequestError
@@ -168,7 +170,7 @@ func permanentTVFetchFailure(err error) string {
 	}
 	// The indexer was deleted. Its ID is never reused.
 	var missing *httpapi.Problem
-	if errors.As(err, &missing) && missing.Status == http.StatusNotFound {
+	if errors.As(httpapi.ManagedProblem(err), &missing) && missing.Status == http.StatusNotFound {
 		return "nzb_fetch_unavailable"
 	}
 	return ""

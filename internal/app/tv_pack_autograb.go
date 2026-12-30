@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"time"
 
@@ -16,7 +18,7 @@ import (
 // Usenet only. A refusal returns a code so selection can fall back.
 func (app *App) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *tvSeasonEvaluation, row *ent.Indexer, j *tvJudged) (*ent.Download, string, error) {
 	// The pack's workers revalidate it by its managed result ID.
-	if j.release.Protocol != "" && j.release.Protocol != model.ProtocolUsenet || managedResultIndexer(j.key) != row.ID {
+	if j.release.Protocol != "" && j.release.Protocol != model.ProtocolUsenet || managed.ManagedResultIndexer(j.key) != row.ID {
 		return nil, TVCommitUnsupported, nil
 	}
 	offer := snapshot.packOffer(j.decision)

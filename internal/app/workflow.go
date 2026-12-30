@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -211,7 +213,7 @@ func (work attempt) search(ctx context.Context) error {
 		if err := writeReleaseDecisions(ctx, tx, movie, releasedecision.SourceSearch, IndexerID, releases); err != nil {
 			return err
 		}
-		if err := searchCompleted(ctx, tx, work.job.Args.Target, "searched"); err != nil {
+		if err := managed.SearchCompleted(ctx, tx, work.job.Args.Target, "searched"); err != nil {
 			return err
 		}
 		return tx.Publish(ctx, "searches", "search.indexer_completed", map[string]any{
@@ -255,8 +257,8 @@ func (work attempt) submit(ctx context.Context, row *ent.Download) error {
 		}
 		return work.recordObservation(ctx, row, found)
 	}
-	nzb, err := work.app.fetchIndexerNZB(ctx, row)
-	if errors.Is(err, errTorrentClientUnavailable) {
+	nzb, err := work.app.managed.FetchIndexerNZB(ctx, row)
+	if errors.Is(err, managed.ErrTorrentClientUnavailable) {
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "protocol_unsupported"}, nil, "", 0)
 	}
 	if err != nil {

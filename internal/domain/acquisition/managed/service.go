@@ -29,6 +29,11 @@ type Service struct {
 	legacy            *acquisition.Client
 	drivers           map[indexer.Driver]driverFactory
 	driverError       error
+	budgetOverride    BudgetFunc
+	backlogCandidates BacklogCandidates
+	backlogChanged    BacklogChange
+	routeSearch       RouteSearch
+	dispatchRoutes    []DispatchRoute
 }
 
 func New(db *store.Store, clock func() time.Time, audit identity.AuditTransaction,

@@ -236,7 +236,7 @@ func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int
 		return err
 	}
 	// The redownload lane of the search queue throttles it (DLD-092, DLD-111).
-	_, err = app.queueItemSearch(ctx, tx, movieID, searchintent.LaneRedownload, "redownload", nil)
+	_, err = app.managed.QueueItemSearch(ctx, tx, movieID, searchintent.LaneRedownload, "redownload", nil)
 	return err
 }
 

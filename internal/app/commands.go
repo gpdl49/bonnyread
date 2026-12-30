@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -326,7 +328,7 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 	// Search-on-add is opt-in (DOM-073); the search runs in the added lane
 	// (DLD-111).
 	if searchOnAdd {
-		if _, err := app.queueItemSearch(ctx, tx, view.ID, searchintent.LaneAdded, "added", nil); err != nil {
+		if _, err := app.managed.QueueItemSearch(ctx, tx, view.ID, searchintent.LaneAdded, "added", nil); err != nil {
 			return httpapi.Reply{}, err
 		}
 	}
@@ -359,11 +361,11 @@ func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (
 	if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: item.ID, Target: searchID.String(), Owner: app.server.OwnerName, Requester: requester}, 0); err != nil {
 		return httpapi.Reply{}, err
 	}
-	slots, err := itemSlotDefinitions(ctx, tx, item.ID)
+	slots, err := managed.ItemSlotDefinitions(ctx, tx, item.ID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	if err := recordUserSearch(ctx, tx, item.ID, slots, searchID.String(), requester, app.clock()); err != nil {
+	if err := managed.RecordUserSearch(ctx, tx, item.ID, slots, searchID.String(), requester, app.clock()); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return response(202, map[string]string{"searchId": searchID.String()})
@@ -392,8 +394,8 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 		return httpapi.Reply{}, err
 	}
 	releases := search.Releases
-	if id := managedResultIndexer(resultID); id != "" {
-		releases, err = managedSearchResults(ctx, tx.Catalog, search.ID, id, torrentEnabled)
+	if id := managed.ManagedResultIndexer(resultID); id != "" {
+		releases, err = managed.ManagedSearchResults(ctx, tx.Catalog, search.ID, id, torrentEnabled)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
@@ -922,7 +924,7 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
-		releases, err = managedSearchResults(ctx, app.store.Catalog, call.SearchID, call.IndexerID, enabled)
+		releases, err = managed.ManagedSearchResults(ctx, app.store.Catalog, call.SearchID, call.IndexerID, enabled)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
