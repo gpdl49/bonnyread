@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/riverqueue/river"
@@ -96,7 +98,7 @@ func (work attempt) importTV(ctx context.Context) error {
 	if issue, _ := inspectRoot(root); issue != "" || root.ReadOnly {
 		return work.retryTVImport(ctx, row, tvPlanRefusal(errTVImportRoot))
 	}
-	reserve, err := minimumFreeBytes(ctx, catalog)
+	reserve, err := downloads.MinimumFreeBytes(ctx, catalog)
 	if err != nil {
 		return err
 	}
@@ -108,7 +110,7 @@ func (work attempt) importTV(ctx context.Context) error {
 	effect := placement.Effect{
 		ID: row.ID, Source: filepath.FromSlash(row.SourcePath), Destination: filepath.FromSlash(row.LibraryPath),
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
-		BeforeCopy:  importSpaceCheck(availableDirectoryBytes, row.SizeBytes, reserve),
+		BeforeCopy:  downloads.ImportSpaceCheck(availableDirectoryBytes, row.SizeBytes, reserve),
 		Mode:        mode,
 	}
 	upgrade.apply(root.ID, &effect)
@@ -119,8 +121,8 @@ func (work attempt) importTV(ctx context.Context) error {
 		}
 	}
 	switch {
-	case errors.Is(err, errMinimumFreeSpace):
-		return work.retryTVImport(ctx, row, errMinimumFreeSpace.Error())
+	case errors.Is(err, downloads.ErrMinimumFreeSpace):
+		return work.retryTVImport(ctx, row, downloads.ErrMinimumFreeSpace.Error())
 	case errors.Is(err, placement.ErrRootMarkerMissing), errors.Is(err, placement.ErrRootMarkerMismatch):
 		return work.retryTVImport(ctx, row, tvPlanRefusal(errTVImportRoot))
 	case errors.Is(err, placement.ErrConflict):

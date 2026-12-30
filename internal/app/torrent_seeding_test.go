@@ -50,7 +50,14 @@ func boolPointer(v bool) *bool { return &v }
 
 func newSeedingHarness(t *testing.T, attributes map[string]string, private *bool, configure func(*ent.TorrentClientUpdateOne)) *seedingHarness {
 	t.Helper()
-	h := newAutograbHarness(t)
+	return newSeedingHarnessOn(t, store.DatabaseConfig{}, attributes, private, configure)
+}
+
+func newSeedingHarnessOn(t *testing.T, db store.DatabaseConfig, attributes map[string]string, private *bool, configure func(*ent.TorrentClientUpdateOne)) *seedingHarness {
+	t.Helper()
+	config := indexerTestConfig(t)
+	config.Database = db
+	h := newAutograbHarnessFor(t, openTestApp(t, config))
 	linkImports(h.app)
 	fake := qbtest.New(h.app.downloadDir, qbittorrent.Cookie)
 	t.Cleanup(fake.Close)
@@ -388,11 +395,11 @@ func TestTorrentFailuresBlocklistAndSearchAgain(t *testing.T) {
 		{name: "public stall", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("stalledDL", 0.4, 600) },
 			reason: "no_progress", expiring: true, removal: ptr(download.RemovalRemoveData), detail: downloads.RetentionRemovedData},
 		{name: "private stall", private: boolPointer(true), fail: func(s *seedingHarness) { s.fake.SetState("stalledDL", 0.4, 600) },
-			reason: "no_progress", detail: retentionKeptFailure},
+			reason: "no_progress", detail: downloads.RetentionKeptFailure},
 		{name: "public errored torrent", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("error", 0.4, 600) },
 			reason: "torrent_error", removal: ptr(download.RemovalRemoveData), detail: downloads.RetentionRemovedData},
 		{name: "unknown privacy errored torrent", fail: func(s *seedingHarness) { s.fake.SetState("error", 0.4, 600) },
-			reason: "torrent_error", detail: retentionKeptFailure},
+			reason: "torrent_error", detail: downloads.RetentionKeptFailure},
 		{name: "missing files", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("missingFiles", 0.4, 600) },
 			reason: "missing_files", removal: ptr(download.RemovalRemove), detail: downloads.RetentionRemoved},
 	} {
@@ -455,7 +462,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := range redownloadLimit {
+	for i := range downloads.RedownloadLimit {
 		id := uuid.NewString()
 		if err := h.app.store.Catalog.Download.Create().SetID(id).SetReleaseID(uuid.NewString()).
 			SetReleaseTitle(webAlpha).SetNzbURL("magnet:?xt=urn:btih:x").SetPhase(download.PhaseFailed).
@@ -485,7 +492,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 	}
 	// Outside the window the failures no longer count.
 	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-		return h.app.requestRedownload(h.ctx, tx, h.movie, now.Add(redownloadWindow+time.Hour))
+		return h.app.requestRedownload(h.ctx, tx, h.movie, now.Add(downloads.RedownloadWindow+time.Hour))
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -553,7 +560,7 @@ func TestTorrentSeedingSettings(t *testing.T) {
 
 func TestTorrentActivityBody(t *testing.T) {
 	settings := policy.Defaults()
-	if torrentBody(&ent.Download{Phase: download.PhaseImported}, settings) != nil {
+	if downloads.TorrentBody(&ent.Download{Phase: download.PhaseImported}, settings) != nil {
 		t.Fatal("a Usenet download has torrent state")
 	}
 	observed := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
@@ -561,7 +568,7 @@ func TestTorrentActivityBody(t *testing.T) {
 		SeedObligation:     &model.SeedObligation{Mode: model.SeedRatioOrTime, MinRatio: 1, MinSeconds: 7200, Source: "indexer"},
 		TorrentObservation: &model.TorrentObservation{State: "uploading", Progress: 1, Ratio: 0.25, SeedingSeconds: 1800, Seeds: 3, Peers: 2},
 		Private:            boolPointer(true), ObservedAt: &observed}
-	body := torrentBody(seeding, settings)
+	body := downloads.TorrentBody(seeding, settings)
 	if body["retention"] != download.RetentionSeeding || body["ratio"] != 0.25 || body["seedingSeconds"] != int64(1800) ||
 		body["remainingRatio"] != 0.75 || body["remainingSeconds"] != int64(5400) || body["obligationMet"] != false || body["private"] != true {
 		t.Fatalf("seeding body = %+v", body)
@@ -571,12 +578,12 @@ func TestTorrentActivityBody(t *testing.T) {
 	}
 	downloading := &ent.Download{Phase: download.PhaseDownloading, TorrentTarget: "x", Retention: download.RetentionActive,
 		NoProgressSeconds: 600, Private: boolPointer(false)}
-	body = torrentBody(downloading, settings)
+	body = downloads.TorrentBody(downloading, settings)
 	if body["noProgressSeconds"] != int64(600) || body["stallAfterSeconds"] != int64(21600) {
 		t.Fatalf("downloading body = %+v", body)
 	}
 	downloading.Private = nil
-	if body = torrentBody(downloading, settings); body["stallAfterSeconds"] != int64(86400) {
+	if body = downloads.TorrentBody(downloading, settings); body["stallAfterSeconds"] != int64(86400) {
 		t.Fatalf("unknown privacy threshold = %v", body["stallAfterSeconds"])
 	}
 }

@@ -342,7 +342,7 @@ func (app *App) tvGrabEnded(ctx context.Context, tx *store.Tx, after *ent.Downlo
 	if after.Phase != download.PhaseFailed && after.Phase != download.PhaseAbandoned {
 		return nil
 	}
-	if after.Phase == download.PhaseFailed && !slices.Contains(tvConfigurationFailures, after.Detail) && !slices.Contains(releaseNeutralFailures, after.Detail) {
+	if after.Phase == download.PhaseFailed && !slices.Contains(tvConfigurationFailures, after.Detail) && !slices.Contains(downloads.ReleaseNeutralFailures, after.Detail) {
 		// A policy failure follows its own action parameters (DLD-057).
 		_, fromPolicy, err := downloads.PolicyFailOptions(ctx, tx, after.ID, after.Detail)
 		if err != nil {

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
@@ -111,11 +113,11 @@ func (work attempt) placeExtraTarget(ctx context.Context, row *ent.Download, tar
 	p.transfer, err = work.placeImport(ctx, root, adoption, placement.Effect{
 		ID: targetEffectID(row.ID, target.ID), Source: filepath.FromSlash(row.SourcePath), Destination: filepath.FromSlash(*target.LibraryPath),
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
-		BeforeCopy:  importSpaceCheck(availableDirectoryBytes, row.SizeBytes, reserve),
+		BeforeCopy:  downloads.ImportSpaceCheck(availableDirectoryBytes, row.SizeBytes, reserve),
 		Mode:        placement.ModeRetain,
 	})
 	switch {
-	case errors.Is(err, errMinimumFreeSpace):
+	case errors.Is(err, downloads.ErrMinimumFreeSpace):
 		p.code = importpipeline.MinimumFreeSpace
 	case errors.Is(err, placement.ErrRootMarkerMissing), errors.Is(err, placement.ErrRootMarkerMismatch):
 		p.code = importpipeline.RootFolderMissing
