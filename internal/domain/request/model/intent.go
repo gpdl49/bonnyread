@@ -1,7 +1,7 @@
 // Package request models the lifecycle of a user_request Intent (DOM-066–067).
 // Callers resolve catalog membership and slot compatibility and authorize each
 // operation against the current kind, library groups, and original requester.
-package request
+package model
 
 import (
 	"errors"

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,7 +45,7 @@ const requestFrom = " FROM intents r JOIN slot_definitions s ON s.id = r.slot_de
 const requestGroups = "SELECT g.library_group_id FROM library_group_members g WHERE g.root_folder_id IN (" + requestRoots + ")"
 
 func requestRecordQuery(client *ent.Client) *ent.IntentQuery {
-	return client.Intent.Query().Where(store.IsRequest).WithSlotDefinition().WithScope(func(q *ent.IntentScopeQuery) {
+	return client.Intent.Query().Where(repo.IsRequest).WithSlotDefinition().WithScope(func(q *ent.IntentScopeQuery) {
 		q.Order(intentscope.ByEntityID())
 	})
 }

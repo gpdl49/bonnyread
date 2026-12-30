@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"slices"
 
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
@@ -35,11 +37,11 @@ func (app *App) ListMyRequestSlots(ctx context.Context, kind string) (gen.Reques
 			return err
 		}
 		for _, slot := range slots {
-			policy, err := tx.LoadRequestSlotPolicy(ctx, slot.ID, mediaKind)
+			policy, err := repo.LoadRequestSlotPolicy(ctx, tx, slot.ID, mediaKind)
 			if err != nil {
 				return err
 			}
-			rights := resolveRequestSlotRights(policy.DefaultForRequests, httpapi.RequestSlotRights{RequestableBy: policy.RequestableBy, AutoApproveFor: policy.AutoApproveFor})
+			rights := requestpolicy.ResolveRequestSlotRights(policy.DefaultForRequests, httpapi.RequestSlotRights{RequestableBy: policy.RequestableBy, AutoApproveFor: policy.AutoApproveFor})
 			if holds(rights.RequestableBy) {
 				out.Items = append(out.Items, gen.RequestSlot{Id: slot.ID, Name: slot.Name, Default: policy.DefaultForRequests, AutoApprove: holds(rights.AutoApproveFor)})
 			}

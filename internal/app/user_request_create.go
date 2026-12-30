@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"net/http"
 	"strconv"
 	"time"
@@ -18,7 +20,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -101,7 +103,7 @@ func (app *App) CreateUserRequest(ctx context.Context, params gen.CreateUserRequ
 				// Only movies reach here without it.
 				searchOnFulfil = new(true)
 			}
-			created, err := tx.CreateUserRequest(ctx, store.UserRequestInput{Requester: p.UserID, Scope: scope, Quota: quota,
+			created, err := repo.CreateUserRequest(ctx, tx, repo.UserRequestInput{Requester: p.UserID, Scope: scope, Quota: quota,
 				BypassQuota: bypass, Preset: preset, SearchOnFulfil: searchOnFulfil, Now: app.clock()})
 			if err != nil {
 				return requestRefusal(ctx, tx, p, err)
@@ -157,11 +159,11 @@ func requestCreateWrite(ctx context.Context, tx *store.Tx, scope *request.Scope,
 	}
 	write := httpapi.RequestWrite{Operation: "createUserRequest", Target: target, BypassQuota: bypass}
 	if slot != nil {
-		policy, err := tx.LoadRequestSlotPolicy(ctx, slot.ID, slot.MediaKind)
+		policy, err := repo.LoadRequestSlotPolicy(ctx, tx, slot.ID, slot.MediaKind)
 		if err != nil {
 			return httpapi.RequestWrite{}, err
 		}
-		write.SlotRights = resolveRequestSlotRights(policy.DefaultForRequests, httpapi.RequestSlotRights{RequestableBy: policy.RequestableBy, AutoApproveFor: policy.AutoApproveFor})
+		write.SlotRights = requestpolicy.ResolveRequestSlotRights(policy.DefaultForRequests, httpapi.RequestSlotRights{RequestableBy: policy.RequestableBy, AutoApproveFor: policy.AutoApproveFor})
 	}
 	return write, nil
 }
@@ -250,7 +252,7 @@ func resolveRequestTarget(ctx context.Context, tx *store.Tx, scope *request.Scop
 		if err != nil {
 			return absent(err)
 		}
-		kind, known = store.RequestEntityMedia(node.Kind)
+		kind, known = repo.RequestEntityMedia(node.Kind)
 		seriesID = node.ID
 		if node.Kind == entity.KindSeason {
 			if node.ParentID == nil {
@@ -263,7 +265,7 @@ func resolveRequestTarget(ctx context.Context, tx *store.Tx, scope *request.Scop
 		if err != nil {
 			return absent(err)
 		}
-		kind, known = store.RequestItemMedia(node.Kind)
+		kind, known = repo.RequestItemMedia(node.Kind)
 		if kind == slotdefinition.MediaKindTv {
 			episode, err := tx.Catalog.EpisodeInfo.Query().Where(episodeinfo.IDEQ(node.ID)).WithSeason().Only(ctx)
 			if err != nil {
@@ -310,7 +312,7 @@ func requestSeriesRoot(ctx context.Context, tx *store.Tx, seriesID int64, slotID
 // checkRequestSupport refuses anything that approval could not fulfil, or
 // that an exclusion covers, so that no units are charged for it.
 func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, scope request.Scope, body gen.CreateUserRequest) error {
-	excluded, err := tx.RequestExcluded(ctx, scope.EntityID, scope.ItemID)
+	excluded, err := repo.RequestExcluded(ctx, tx, scope.EntityID, scope.ItemID)
 	if err != nil {
 		return err
 	}
@@ -366,11 +368,11 @@ func checkMovieRequestSupport(ctx context.Context, tx *store.Tx, scope request.S
 // requestQuota resolves the configured quota of a user (IAM-081). The quota
 // reads use it too, so that they report what creation enforces.
 func requestQuota(ctx context.Context, tx *store.Tx, p access.Principal, kind slotdefinition.MediaKind) (request.Quota, error) {
-	overrides, err := tx.LoadRequestQuotas(ctx, p.UserID, kind, httpapi.RequestCreateRoles(p, string(kind)))
+	overrides, err := repo.LoadRequestQuotas(ctx, tx, p.UserID, kind, httpapi.RequestCreateRoles(p, string(kind)))
 	if err != nil {
 		return request.Quota{}, err
 	}
-	return resolveRequestQuota(p, kind, overrides)
+	return requestpolicy.ResolveRequestQuota(p, kind, overrides)
 }
 
 // requestProblem adds the draft contract's fields to a refusal.

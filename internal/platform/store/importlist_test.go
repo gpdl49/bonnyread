@@ -341,7 +341,7 @@ func TestRemoveTitle(t *testing.T) {
 			t.Fatal(err)
 		}
 		if c.Title.Query().ExistX(ctx) || c.TitleSlot.Query().ExistX(ctx) || c.ItemSlot.Query().Where(itemslot.IDEQ(slot.ID)).ExistX(ctx) ||
-			c.Intent.Query().Where(intent.Not(IsRequest)).ExistX(ctx) {
+			c.Intent.Query().Where(intent.OriginNEQ(intent.OriginUserRequest)).ExistX(ctx) {
 			t.Error("library rows survived removal")
 		}
 		if got := c.Intent.GetX(ctx, request.ID); got.Status != intent.StatusWithdrawn || got.WithdrawnBy == nil || got.WithdrawnAt == nil {

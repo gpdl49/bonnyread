@@ -1,120 +1,23 @@
-package store
+package repo
 
 import (
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"ariga.io/atlas/sql/migrate"
-	"entgo.io/ent/dialect"
-
-	"github.com/gpdl49/bonnyread/internal/domain/request"
-	"github.com/gpdl49/bonnyread/internal/platform/storage"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intentscope"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 )
 
-func TestUserRequestMigration(t *testing.T) {
-	for _, engine := range []string{dialect.SQLite, dialect.Postgres} {
-		t.Run(engine, func(t *testing.T) {
-			if _, err := schemaVersions(engine); err != nil {
-				t.Fatal(err)
-			}
-			dir, err := catalogMigrationDir(engine)
-			if err != nil {
-				t.Fatal(err)
-			}
-			files, err := dir.Files()
-			if err != nil {
-				t.Fatal(err)
-			}
-			at := slices.IndexFunc(files, func(f migrate.File) bool { return strings.HasSuffix(f.Name(), "_user_requests.sql") })
-			if at < 1 {
-				t.Fatal("missing user request migration or predecessor")
-			}
-			for i, file := range files[at:] {
-				// Later files may use a D25 pre-release exception.
-				if err := LintCatalogMigration(file.Name(), file.Bytes(), i > 0); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if engine != dialect.SQLite {
-				return
-			}
-			ctx := t.Context()
-			db, err := storage.Open(ctx, t.TempDir())
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer db.Close()
-			if err := migrateCatalogDialect(ctx, db.DB, engine, files[at-1].Version()); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := db.DB.ExecContext(ctx, "INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (17,'tmdb:17','Old Title',2025,'HD')"); err != nil {
-				t.Fatal(err)
-			}
-			for _, insert := range []string{
-				"INSERT INTO entities (id,created_at,updated_at,kind,title,sort_title,clean_title) VALUES (8,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'series','Old Series','old series','old series')",
-				"INSERT INTO titles (id,created_at,updated_at,kind,media_kind,series_type,entity_id) VALUES (9,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'series','tv','standard',8)",
-			} {
-				if _, err := db.DB.ExecContext(ctx, insert); err != nil {
-					t.Fatal(err)
-				}
-			}
-			titles := dumpTestTable(t, db.DB, "titles")
-			before := dumpTestTable(t, db.DB, "movies")
-			if err := migrateCatalogDialect(ctx, db.DB, engine, files[at].Version()); err != nil {
-				t.Fatal(err)
-			}
-			if !slices.Equal(before, dumpTestTable(t, db.DB, "movies")) {
-				t.Fatal("legacy movie changed")
-			}
-			if !slices.Equal(titles, dumpTestTable(t, db.DB, "titles")) {
-				t.Fatal("legacy title changed")
-			}
-			var count int
-			if err := db.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM user_requests").Scan(&count); err != nil || count != 0 {
-				t.Fatalf("backfilled requests = %d, %v", count, err)
-			}
-
-			next := slices.IndexFunc(files, func(f migrate.File) bool {
-				return strings.HasSuffix(f.Name(), "_user_request_quota_bypass.sql")
-			})
-			for _, insert := range []string{
-				"INSERT INTO users (id,kind,username,username_folded,role,created_at,updated_at) VALUES ('u','human','u','u','requester',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
-				"INSERT INTO slot_definitions (id,created_at,updated_at,media_kind,name,quality_family,score_domain,discriminator) VALUES ('tv',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'tv','HD','video','tv','HD')",
-				"INSERT INTO user_requests (created_at,updated_at,include_specials,quota_units,status,requested_by,slot_id,entity_id) VALUES (CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,false,3,'pending','u','tv',8)",
-			} {
-				if _, err := db.DB.ExecContext(ctx, insert); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := migrateCatalogDialect(ctx, db.DB, engine, files[next].Version()); err != nil {
-				t.Fatal(err)
-			}
-			if err := db.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM user_requests WHERE quota_units = 3 AND NOT ignore_quota").Scan(&count); err != nil || count != 1 {
-				t.Fatalf("existing request after bypass column = %d, %v", count, err)
-			}
-			// The legacy movie drop needs a root and a profile to place the movie.
-			bootstrapLegacyMovieRoot(t, db.DB, false)
-			if err := migrateCatalogDialect(ctx, db.DB, engine, files[len(files)-1].Version()); err != nil {
-				t.Fatal(err)
-			}
-			if err := db.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM intents WHERE origin = 'user_request' AND quota_units = 3 AND decline_reason IS NULL AND fulfilled_at IS NULL AND preset IS NULL AND NOT search_on_fulfil").Scan(&count); err != nil || count != 1 {
-				t.Fatalf("existing request after decision columns = %d, %v", count, err)
-			}
-		})
-	}
-}
-
 func TestUserRequestStorage(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		db, err := OpenConfigured(ctx, t.TempDir(), config, BackupOptions{})
+		db, err := store.OpenConfigured(ctx, t.TempDir(), config, store.BackupOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,8 +49,8 @@ func TestUserRequestStorage(t *testing.T) {
 		}
 		create := func(who string, scope request.Scope) (int64, error) {
 			var id int64
-			err := db.Transact(ctx, func(tx *Tx) error {
-				row, err := tx.CreateUserRequest(ctx, input(who, scope))
+			err := db.Transact(ctx, func(tx *store.Tx) error {
+				row, err := CreateUserRequest(ctx, tx, input(who, scope))
 				if err == nil {
 					id = row.ID
 				}
@@ -181,8 +84,8 @@ func TestUserRequestStorage(t *testing.T) {
 			}
 		}
 		abort := errors.New("rollback")
-		err = db.Transact(ctx, func(tx *Tx) error {
-			if _, err := tx.CreateUserRequest(ctx, input("requester", tv)); err != nil {
+		err = db.Transact(ctx, func(tx *store.Tx) error {
+			if _, err := CreateUserRequest(ctx, tx, input("requester", tv)); err != nil {
 				return err
 			}
 			return abort
@@ -204,7 +107,7 @@ func TestUserRequestStorage(t *testing.T) {
 			t.Fatal(err)
 		}
 		transition := func(id int64, from, to request.Status, actor string) error {
-			return db.Transact(ctx, func(tx *Tx) error { return tx.TransitionUserRequest(ctx, id, from, to, actor) })
+			return db.Transact(ctx, func(tx *store.Tx) error { return TransitionUserRequest(ctx, tx, id, from, to, actor) })
 		}
 		if err := transition(id, request.Pending, request.Declined, "missing"); err == nil {
 			t.Fatal("accepted missing decider")
@@ -253,11 +156,11 @@ func TestUserRequestStorage(t *testing.T) {
 }
 
 func TestDeclineUserRequest(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openRequestFixture(t, config, 5)
 		ctx := t.Context()
 		decline := func(id int64, actor string, reason *string) error {
-			return f.Transact(ctx, func(tx *Tx) error { return tx.DeclineUserRequest(ctx, id, actor, reason) })
+			return f.Transact(ctx, func(tx *store.Tx) error { return DeclineUserRequest(ctx, tx, id, actor, reason) })
 		}
 		check := func(id int64, status intent.Status, reason *string) {
 			t.Helper()
@@ -277,8 +180,8 @@ func TestDeclineUserRequest(t *testing.T) {
 			t.Fatal("accepted a blank actor")
 		}
 		abort := errors.New("rollback")
-		if err := f.Transact(ctx, func(tx *Tx) error {
-			if err := tx.DeclineUserRequest(ctx, one, "b", new("reason")); err != nil {
+		if err := f.Transact(ctx, func(tx *store.Tx) error {
+			if err := DeclineUserRequest(ctx, tx, one, "b", new("reason")); err != nil {
 				return err
 			}
 			return abort

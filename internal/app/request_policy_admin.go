@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -12,7 +13,7 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -95,7 +96,7 @@ func (app *App) WriteRequestQuotaSetting(ctx context.Context, target requestapi.
 			if limitErr == nil {
 				q.Limit = &limit
 			}
-			if _, err := checkedRequestQuota(*q); err != nil {
+			if _, err := requestpolicy.CheckRequestQuota(*q); err != nil {
 				return problem(422, "validation_failed", err.Error())
 			}
 		}
@@ -183,7 +184,7 @@ func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t requestQuotaT
 	} else {
 		configured[t.Subject] = *q
 	}
-	current, applicable, err := roleRequestQuota(t.Kind, t.Subject, configured)
+	current, applicable, err := requestpolicy.RoleRequestQuota(t.Kind, t.Subject, configured)
 	if err != nil || !applicable {
 		return err
 	}
@@ -194,12 +195,12 @@ func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t requestQuotaT
 		if string(role) == t.Subject || !roleCanCreateRequests(role) {
 			continue
 		}
-		other, applicable, err := roleRequestQuota(t.Kind, string(role), configured)
+		other, applicable, err := requestpolicy.RoleRequestQuota(t.Kind, string(role), configured)
 		if err != nil {
 			return err
 		}
 		if applicable {
-			if _, err := mostGenerousRoleQuota([]request.Quota{current, other}); err != nil {
+			if _, err := requestpolicy.MostGenerousRoleQuota([]request.Quota{current, other}); err != nil {
 				return problem(409, "conflict", fmt.Sprintf("Quota defaults for roles %q and %q cannot be combined: %v.", t.Subject, role, err))
 			}
 		}
@@ -269,7 +270,7 @@ func authorizedRequestSlot(ctx context.Context, c *ent.Client, permission, id st
 }
 
 func slotRequestRightsBody(slot *ent.SlotDefinition) gen.SlotRequestRights {
-	rights := resolveRequestSlotRights(slot.DefaultForRequests, httpapi.RequestSlotRights{
+	rights := requestpolicy.ResolveRequestSlotRights(slot.DefaultForRequests, httpapi.RequestSlotRights{
 		RequestableBy: slot.RequestableBy, AutoApproveFor: slot.AutoApproveFor,
 	})
 	return gen.SlotRequestRights{

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"net/http"
 	"strings"
 	"time"
@@ -15,7 +16,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -86,12 +87,12 @@ func (app *App) finishUserRequest(ctx context.Context, id, key, ifMatch, operati
 				if body != nil {
 					reason = body.DeclineReason
 				}
-				err = tx.DeclineUserRequest(ctx, row.ID, p.UserID, reason)
+				err = repo.DeclineUserRequest(ctx, tx, row.ID, p.UserID, reason)
 			} else {
-				err = tx.TransitionUserRequest(ctx, row.ID, from, next, p.UserID)
+				err = repo.TransitionUserRequest(ctx, tx, row.ID, from, next, p.UserID)
 			}
 			if err != nil {
-				if errors.Is(err, store.ErrRequestStateConflict) {
+				if errors.Is(err, repo.ErrRequestStateConflict) {
 					return problem(409, "conflict", "Request state has changed.")
 				}
 				return err

@@ -1,4 +1,4 @@
-package store
+package repo
 
 import (
 	"context"
@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
@@ -17,7 +18,7 @@ import (
 )
 
 type requestFixture struct {
-	*Store
+	*store.Store
 	t       *testing.T
 	series  *ent.Entity
 	seasons []int64 // Indexed by season number; 0 holds the specials.
@@ -26,10 +27,10 @@ type requestFixture struct {
 
 // openRequestFixture has a series with specials and the given number of regular
 // seasons, users a and b, and slots tv, tv2, movie and movie2.
-func openRequestFixture(t *testing.T, config DatabaseConfig, regular int) *requestFixture {
+func openRequestFixture(t *testing.T, config store.DatabaseConfig, regular int) *requestFixture {
 	t.Helper()
 	ctx := t.Context()
-	db, err := OpenConfigured(ctx, t.TempDir(), config, BackupOptions{})
+	db, err := store.OpenConfigured(ctx, t.TempDir(), config, store.BackupOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,8 +88,8 @@ func (f *requestFixture) input(who string, scope request.Scope) UserRequestInput
 }
 
 func (f *requestFixture) create(input UserRequestInput) (row *ent.Intent, err error) {
-	err = f.Transact(f.t.Context(), func(tx *Tx) error {
-		row, err = tx.CreateUserRequest(f.t.Context(), input)
+	err = f.Transact(f.t.Context(), func(tx *store.Tx) error {
+		row, err = CreateUserRequest(f.t.Context(), tx, input)
 		return err
 	})
 	return row, err
@@ -106,7 +107,7 @@ func (f *requestFixture) mustCreate(input UserRequestInput, units int64) int64 {
 
 func (f *requestFixture) move(id int64, from, to request.Status) {
 	f.t.Helper()
-	f.must(f.Transact(f.t.Context(), func(tx *Tx) error { return tx.TransitionUserRequest(f.t.Context(), id, from, to, "b") }))
+	f.must(f.Transact(f.t.Context(), func(tx *store.Tx) error { return TransitionUserRequest(f.t.Context(), tx, id, from, to, "b") }))
 }
 
 func (f *requestFixture) used(who string, kind slotdefinition.MediaKind) request.QuotaUsage {
@@ -114,8 +115,8 @@ func (f *requestFixture) used(who string, kind slotdefinition.MediaKind) request
 	quota, err := request.BuiltInQuota(kind, []user.Role{user.RoleRequester})
 	f.must(err)
 	var usage request.QuotaUsage
-	f.must(f.Transact(f.t.Context(), func(tx *Tx) error {
-		usage, err = tx.UserRequestQuota(f.t.Context(), who, kind, quota, f.now)
+	f.must(f.Transact(f.t.Context(), func(tx *store.Tx) error {
+		usage, err = UserRequestQuota(f.t.Context(), tx, who, kind, quota, f.now)
 		return err
 	}))
 	return usage
@@ -130,7 +131,7 @@ func wantOverlap(t *testing.T, err error, ids ...int64) {
 }
 
 func TestUserRequestQuota(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openRequestFixture(t, config, 12)
 		start := f.now
 
@@ -185,7 +186,7 @@ func TestUserRequestQuota(t *testing.T) {
 }
 
 func TestUserRequestQuotaWindow(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openRequestFixture(t, config, 1)
 		start := f.now
 		for i := range 10 {
@@ -218,7 +219,7 @@ func TestUserRequestQuotaWindow(t *testing.T) {
 }
 
 func TestUserRequestOverlap(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openRequestFixture(t, config, 5)
 		ctx := t.Context()
 		one := f.mustCreate(f.input("a", f.tv(1, 2)), 2)
@@ -296,7 +297,7 @@ func contend(n int, attempt func(int) error) []error {
 }
 
 func TestUserRequestContention(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openRequestFixture(t, config, 5)
 		ctx := t.Context()
 
@@ -347,12 +348,12 @@ func TestUserRequestContention(t *testing.T) {
 		// command layer does, so they replay instead of overlapping.
 		retry := f.input("b", f.tv(2))
 		submit := func(ctx context.Context, key string, input UserRequestInput) (replayed bool, err error) {
-			err = f.Transact(ctx, func(tx *Tx) error {
+			err = f.Transact(ctx, func(tx *store.Tx) error {
 				if _, err := tx.Catalog.Operation.Get(ctx, key); !ent.IsNotFound(err) {
 					replayed = err == nil
 					return err
 				}
-				row, err := tx.CreateUserRequest(ctx, input)
+				row, err := CreateUserRequest(ctx, tx, input)
 				if err != nil {
 					return err
 				}

@@ -1,4 +1,4 @@
-package store
+package repo
 
 import (
 	"context"
@@ -7,7 +7,8 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/library"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
@@ -51,7 +52,7 @@ type UserRequestInput struct {
 // same transaction: a repeated request would otherwise overlap its own first
 // attempt. Propagate any error to Transact, so that a refusal stores neither a
 // request nor an idempotency record.
-func (tx *Tx) CreateUserRequest(ctx context.Context, input UserRequestInput) (*ent.Intent, error) {
+func CreateUserRequest(ctx context.Context, tx *store.Tx, input UserRequestInput) (*ent.Intent, error) {
 	req, err := request.New(input.Requester, input.Scope)
 	if err != nil {
 		return nil, err
@@ -99,17 +100,17 @@ func (tx *Tx) CreateUserRequest(ctx context.Context, input UserRequestInput) (*e
 		}
 		create.SetItemID(row.ID).SetTargetKey(library.ItemTargetKey(row.ID))
 	} else {
-		target, err := tx.requestEntity(ctx, scope)
+		target, err := requestEntity(ctx, tx, scope)
 		if err != nil {
 			return nil, err
 		}
-		if units, err = tx.admitTVScope(ctx, req, target); err != nil {
+		if units, err = admitTVScope(ctx, tx, req, target); err != nil {
 			return nil, err
 		}
 		create.SetEntityID(target.ID).SetTargetKey(library.EntityTargetKey(target.ID))
 	}
 	if !input.BypassQuota {
-		usage, err := tx.UserRequestQuota(ctx, req.RequestedBy(), scope.Kind, input.Quota, now)
+		usage, err := UserRequestQuota(ctx, tx, req.RequestedBy(), scope.Kind, input.Quota, now)
 		if err != nil {
 			return nil, err
 		}
@@ -130,7 +131,7 @@ func (tx *Tx) CreateUserRequest(ctx context.Context, input UserRequestInput) (*e
 }
 
 // requestEntity loads an entity target and checks its kind and child scope.
-func (tx *Tx) requestEntity(ctx context.Context, scope request.Scope) (*ent.Entity, error) {
+func requestEntity(ctx context.Context, tx *store.Tx, scope request.Scope) (*ent.Entity, error) {
 	target, err := tx.Catalog.Entity.Get(ctx, scope.EntityID)
 	if err != nil {
 		return nil, err
@@ -162,7 +163,7 @@ var IsRequest = intent.OriginEQ(intent.OriginUserRequest)
 
 // admitTVScope returns the units of a TV request, or a *request.OverlapError if
 // the requester already has an active request for one of its seasons and slot.
-func (tx *Tx) admitTVScope(ctx context.Context, req request.Intent, target *ent.Entity) (int64, error) {
+func admitTVScope(ctx context.Context, tx *store.Tx, req request.Intent, target *ent.Entity) (int64, error) {
 	scope := req.Scope()
 	seriesID := target.ID
 	switch target.Kind {
@@ -224,7 +225,7 @@ func (tx *Tx) admitTVScope(ctx context.Context, req request.Intent, target *ent.
 // UserRequestQuota measures a user's quota for one media kind (IAM-082) over
 // the pending and approved requests created after now minus the window. It
 // excludes bypassed requests.
-func (tx *Tx) UserRequestQuota(ctx context.Context, requester string, kind slotdefinition.MediaKind, quota request.Quota, now time.Time) (request.QuotaUsage, error) {
+func UserRequestQuota(ctx context.Context, tx *store.Tx, requester string, kind slotdefinition.MediaKind, quota request.Quota, now time.Time) (request.QuotaUsage, error) {
 	if err := quota.Validate(); err != nil {
 		return request.QuotaUsage{}, err
 	}
@@ -245,7 +246,7 @@ func (tx *Tx) UserRequestQuota(ctx context.Context, requester string, kind slotd
 
 // BypassUserRequestQuota excludes a pending request from quota accounting. The
 // caller authorizes and audits it as for UserRequestInput.BypassQuota.
-func (tx *Tx) BypassUserRequestQuota(ctx context.Context, id int64) error {
+func BypassUserRequestQuota(ctx context.Context, tx *store.Tx, id int64) error {
 	n, err := tx.Catalog.Intent.Update().Where(intent.IDEQ(id), IsRequest, intent.StatusEQ(intent.StatusPending)).
 		SetIgnoreQuota(true).Save(ctx)
 	if err != nil {
@@ -299,23 +300,23 @@ var requestItemMedia = map[item.Kind]slotdefinition.MediaKind{
 // TransitionUserRequest updates exactly the expected state. The CAS predicate
 // is sufficient because no legal transition can return to an earlier state.
 // To decline with a reason, use DeclineUserRequest.
-func (tx *Tx) TransitionUserRequest(ctx context.Context, id int64, expected, next request.Status, actor string) error {
-	return tx.transitionUserRequest(ctx, id, expected, next, actor, nil)
+func TransitionUserRequest(ctx context.Context, tx *store.Tx, id int64, expected, next request.Status, actor string) error {
+	return transitionUserRequest(ctx, tx, id, expected, next, actor, nil)
 }
 
 // DeclineUserRequest declines a pending request and records the optional reason
 // in the same compare-and-set update. It trims the reason and stores a blank one
 // as absent. An invalid reason returns request.ErrInvalidDeclineReason before any
 // write, and a request that is no longer pending returns ErrRequestStateConflict.
-func (tx *Tx) DeclineUserRequest(ctx context.Context, id int64, actor string, reason *string) error {
+func DeclineUserRequest(ctx context.Context, tx *store.Tx, id int64, actor string, reason *string) error {
 	reason, err := request.NormalizeDeclineReason(reason)
 	if err != nil {
 		return err
 	}
-	return tx.transitionUserRequest(ctx, id, request.Pending, request.Declined, actor, reason)
+	return transitionUserRequest(ctx, tx, id, request.Pending, request.Declined, actor, reason)
 }
 
-func (tx *Tx) transitionUserRequest(ctx context.Context, id int64, expected, next request.Status, actor string, declineReason *string) error {
+func transitionUserRequest(ctx context.Context, tx *store.Tx, id int64, expected, next request.Status, actor string, declineReason *string) error {
 	if err := request.ValidateTransition(expected, next, actor); err != nil {
 		return err
 	}
