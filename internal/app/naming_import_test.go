@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -125,7 +127,7 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 				}}
 			}
 			err = app.store.Transact(ctx, func(tx *store.Tx) error {
-				movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: title, Year: 2024, Slot: Slot})
+				movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: title, Year: 2024, Slot: Slot})
 				if err != nil {
 					return err
 				}

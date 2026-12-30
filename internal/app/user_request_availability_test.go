@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
 	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
@@ -157,9 +160,9 @@ func TestRequestedMovieAvailability(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
 		ctx := t.Context()
 		h := newFulfilHarness(t, db)
-		var movie *store.Movie
+		var movie *catalogrow.Movie
 		h.must(h.core.store.Transact(ctx, func(tx *store.Tx) (err error) {
-			movie, err = store.CreateMovie(ctx, tx, store.MovieInput{Title: "Fixture", Year: 2020, Slot: "1080p"})
+			movie, err = moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: "Fixture", Year: 2020, Slot: "1080p"})
 			return err
 		}))
 		catalog := h.catalog()
@@ -177,7 +180,7 @@ func TestRequestedMovieAvailability(t *testing.T) {
 					}
 				}
 				if add {
-					file, err := store.AddMovieFile(ctx, tx, movie.ID, store.MovieFileInput{
+					file, err := moviecatalog.AddMovieFile(ctx, tx, movie.ID, moviecatalog.MovieFileInput{
 						RootID: placement.RootFolderID, Path: path, SizeBytes: 100, Source: catalogfile.SourceImport,
 					})
 					if err != nil {
@@ -185,7 +188,7 @@ func TestRequestedMovieAvailability(t *testing.T) {
 					}
 					fileID = file.ID
 				}
-				_, err := store.MovieFilesChanged(ctx, tx, movie.ID)
+				_, err := moviecatalog.MovieFilesChanged(ctx, tx, movie.ID)
 				return err
 			}))
 		}

@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 
@@ -62,7 +64,7 @@ import (
 )
 
 const (
-	Slot                = "1080p"
+	Slot                = movie.Slot
 	IndexerID           = downloads.FixtureIndexerID
 	BuildVersion        = "0.2.0"
 	MinClientAPIVersion = "0.1.0"

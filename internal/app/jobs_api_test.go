@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -348,7 +350,7 @@ func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
 				downloadID := uuid.NewString()
 				var movieID int64
 				f.must(db.Transact(ctx, func(tx *store.Tx) error {
-					movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Movie", Year: 2024, Slot: Slot})
+					movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: "Movie", Year: 2024, Slot: Slot})
 					if err != nil {
 						return err
 					}

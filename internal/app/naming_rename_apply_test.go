@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -67,7 +69,7 @@ func TestRenamePlanApplyMovie(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	movie := newTestMovie(t, core.store, store.MovieInput{Title: "Harbor Light", Year: 2024})
+	movie := newTestMovie(t, core.store, moviecatalog.MovieInput{Title: "Harbor Light", Year: 2024})
 	file := addTestMovieFile(t, core.store, movie.ID, library.ID, "old/Loose.mkv", 1, catalogfile.SourceImport)
 	writeLibraryFiles(t, config.LibraryDir, "old/Loose.mkv", "old/Loose.en.srt", "old/poster.jpg")
 	addTestExtra(t, core.store.Catalog, file.ID, "old/Loose.en.srt", catalogfileextra.KindSubtitle)

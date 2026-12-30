@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"context"
 	"strconv"
@@ -24,7 +25,7 @@ func (app *App) prepareMovieFeedEvaluation(ctx context.Context) (context.Context
 	clientSpace := app.downloadSpace(ctx)
 	ctx = app.withTorrentSpace(ctx)
 	return ctx, func(ctx context.Context, tx *store.Tx, load managed.LoadDiscovered, links map[string]string) error {
-		movies, err := store.MonitoredMovies(ctx, tx.Catalog)
+		movies, err := catalogrow.MonitoredMovies(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}

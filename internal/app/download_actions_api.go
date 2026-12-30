@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -43,7 +45,7 @@ func authorizeDownloadAction(ctx context.Context, catalog *ent.Client, id string
 	for _, target := range row.Edges.Targets {
 		slot := target.Edges.ItemSlot
 		if slot.Edges.Item.Kind != item.KindEpisode {
-			movie, err := store.MovieByID(ctx, catalog, target.ItemID)
+			movie, err := catalogrow.MovieByID(ctx, catalog, target.ItemID)
 			if err != nil {
 				return notFound(err, "Download not found.")
 			}

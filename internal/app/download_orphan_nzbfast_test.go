@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -118,7 +120,7 @@ func newOrphanNZBApp(t *testing.T, keepFailed bool) (*App, *orphanNZBFixture, st
 
 func addOrphanNZB(t *testing.T, app *App, marker string, phase download.Phase, acknowledged bool, edit func(*ent.DownloadCreate)) {
 	t.Helper()
-	movie := newTestMovie(t, app.store, store.MovieInput{Title: marker, Year: 2020})
+	movie := newTestMovie(t, app.store, moviecatalog.MovieInput{Title: marker, Year: 2020})
 	err := app.store.Transact(t.Context(), func(tx *store.Tx) error {
 		create := tx.Catalog.Download.Create().SetID(marker).SetNzbURL("fixture").SetReleaseTitle(marker).SetReleaseID(marker).
 			SetAddIntent(true).SetUsenetTarget(app.nzbfastTarget).SetPhase(phase).SetRetention(download.RetentionRemoved).
@@ -397,7 +399,7 @@ func TestNZBFastAndTorrentOrphanCleanupBothHaveAVeto(t *testing.T) {
 		t.Fatal(err)
 	}
 	torrentMarker := uuid.NewString()
-	movie := newTestMovie(t, app.store, store.MovieInput{Title: "Orphan test", Year: 2020})
+	movie := newTestMovie(t, app.store, moviecatalog.MovieInput{Title: "Orphan test", Year: 2020})
 	err = app.store.Transact(t.Context(), func(tx *store.Tx) error {
 		if err := tx.Catalog.Download.Create().SetID(torrentMarker).SetNzbURL("fixture").SetReleaseTitle("Torrent fixture").
 			SetReleaseID("fixture:torrent").SetClientID(qbtest.Hash).SetTorrentTarget(connection.Target).

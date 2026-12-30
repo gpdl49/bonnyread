@@ -4,13 +4,14 @@ import (
 	"context"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
@@ -19,8 +20,8 @@ import (
 
 // movieRootFolders are the RootFolders a movie belongs to: those holding its
 // files and, for the monitored movie, the default import root it imports to.
-func movieRootFolders(ctx context.Context, client *ent.Client, m *store.Movie) ([]string, error) {
-	files, err := store.MovieFilesOf(ctx, client, m.ID)
+func movieRootFolders(ctx context.Context, client *ent.Client, m *catalogrow.Movie) ([]string, error) {
+	files, err := catalogrow.MovieFilesOf(ctx, client, m.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +42,7 @@ func movieRootFolders(ctx context.Context, client *ent.Client, m *store.Movie) (
 	return slices.Compact(roots), nil
 }
 
-func movieTarget(ctx context.Context, client *ent.Client, m *store.Movie) (access.Target, error) {
+func Target(ctx context.Context, client *ent.Client, m *catalogrow.Movie) (access.Target, error) {
 	roots, err := movieRootFolders(ctx, client, m)
 	if err != nil {
 		return access.Target{}, err
@@ -50,20 +51,20 @@ func movieTarget(ctx context.Context, client *ent.Client, m *store.Movie) (acces
 	return access.Target{Kind: access.KindMovie, LibraryGroups: groups}, err
 }
 
-// authorizeMovie checks permission on one movie (IAM-060).
-func authorizeMovie(ctx context.Context, client *ent.Client, permission string, m *store.Movie) error {
-	if all, _ := access.ScopeFilter(requestPrincipal(ctx), permission).LibraryGroups(access.KindMovie); all {
+// Authorize checks permission on one movie (IAM-060).
+func Authorize(ctx context.Context, client *ent.Client, principal access.Principal, permission string, m *catalogrow.Movie) error {
+	if all, _ := access.ScopeFilter(principal, permission).LibraryGroups(access.KindMovie); all {
 		return nil
 	}
-	target, err := movieTarget(ctx, client, m)
+	target, err := Target(ctx, client, m)
 	if err != nil {
 		return err
 	}
-	return authorizeTarget(ctx, permission, target)
+	return access.AuthorizeMutation(principal, permission, target)
 }
 
-// rootTarget is the target of a row that will be placed in root.
-func rootTarget(ctx context.Context, client *ent.Client, root string) (access.Target, error) {
+// RootTarget is the target of a row that will be placed in root.
+func RootTarget(ctx context.Context, client *ent.Client, root string) (access.Target, error) {
 	groups, err := identity.RootLibraryGroups(ctx, client, []string{root})
 	return access.Target{Kind: access.KindMovie, LibraryGroups: groups}, err
 }
@@ -79,9 +80,9 @@ func rootsInScope(ctx context.Context, client *ent.Client, scope access.Scope) (
 	return false, roots, err
 }
 
-// movieScopeFilter is ScopeFilter as a movie query predicate (IAM-060). It
+// ScopeFilter is ScopeFilter as a movie query predicate (IAM-060). It
 // returns nil when every movie is in scope and none=true when no movie is.
-func movieScopeFilter(ctx context.Context, client *ent.Client, scope access.Scope) (filter predicate.Item, none bool, err error) {
+func ScopeFilter(ctx context.Context, client *ent.Client, scope access.Scope) (filter predicate.Item, none bool, err error) {
 	all, roots, err := rootsInScope(ctx, client, scope)
 	if err != nil || all {
 		return nil, false, err
@@ -89,7 +90,7 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope access.Scop
 	if len(roots) == 0 {
 		return nil, true, nil
 	}
-	files, err := store.MovieFiles(ctx, client, catalogfile.RootFolderIDIn(roots...))
+	files, err := catalogrow.MovieFiles(ctx, client, catalogfile.RootFolderIDIn(roots...))
 	if err != nil {
 		return nil, false, err
 	}
@@ -103,7 +104,7 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope access.Scop
 		return nil, false, err
 	}
 	if root != nil && slices.Contains(roots, root.ID) {
-		monitored, err := store.MonitoredMovies(ctx, client)
+		monitored, err := catalogrow.MonitoredMovies(ctx, client)
 		if err != nil {
 			return nil, false, err
 		}
@@ -114,10 +115,10 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope access.Scop
 	return item.Or(filters...), false, nil
 }
 
-// moviesInScope returns the ids of movies in the request principal's scope
+// InScope returns the ids of movies in the request principal's scope
 // for permission, or all=true.
-func moviesInScope(ctx context.Context, client *ent.Client, permission string) (all bool, ids map[int64]bool, err error) {
-	filter, none, err := movieScopeFilter(ctx, client, access.ScopeFilter(requestPrincipal(ctx), permission))
+func InScope(ctx context.Context, client *ent.Client, principal access.Principal, permission string) (all bool, ids map[int64]bool, err error) {
+	filter, none, err := ScopeFilter(ctx, client, access.ScopeFilter(principal, permission))
 	if err != nil || (filter == nil && !none) {
 		return !none && err == nil, nil, err
 	}
@@ -125,7 +126,7 @@ func moviesInScope(ctx context.Context, client *ent.Client, permission string) (
 	if none {
 		return false, ids, nil
 	}
-	list, err := store.Movies(ctx, client, filter)
+	list, err := catalogrow.Movies(ctx, client, filter)
 	for _, row := range list {
 		ids[row.ID] = true
 	}

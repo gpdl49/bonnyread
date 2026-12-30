@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
 
@@ -97,7 +99,7 @@ func TestEvaluationUpgradeFrom6a2d30e(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	movie, err := MonitoredMovie(ctx, upgraded.Catalog)
+	movie, err := catalogrow.MonitoredMovie(ctx, upgraded.Catalog)
 	if err != nil || movie.RuntimeMinutes != nil || movie.MetadataID != "tmdb:7" {
 		t.Fatalf("existing movie changed: %+v", movie)
 	}

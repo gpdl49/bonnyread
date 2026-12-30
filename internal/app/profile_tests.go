@@ -6,6 +6,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"context"
 	"errors"
@@ -22,7 +23,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/simulate"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
@@ -194,11 +194,11 @@ func (app *App) simulationReleases(ctx context.Context, domain string, source *s
 		return nil, nil, invalidTest("The source must be item:<movieId>[/<slot>].")
 	}
 	client := app.store.Catalog
-	movies, err := store.Movies(ctx, client, item.IDEQ(id))
+	movies, err := catalogrow.Movies(ctx, client, item.IDEQ(id))
 	if err != nil {
 		return nil, nil, err
 	}
-	var movie *store.Movie
+	var movie *catalogrow.Movie
 	for _, m := range movies {
 		if slot == "" && (movie == nil || m.Monitored && !movie.Monitored) || slot != "" && m.Slot == slot {
 			movie = m
@@ -217,7 +217,7 @@ func (app *App) simulationReleases(ctx context.Context, domain string, source *s
 
 // itemReleases lists a movie slot's latest search results and its grab
 // history, de-duplicated by title, all local (PRF-092).
-func itemReleases(ctx context.Context, client *ent.Client, movie *store.Movie) ([]evaluate.Release, error) {
+func itemReleases(ctx context.Context, client *ent.Client, movie *catalogrow.Movie) ([]evaluate.Release, error) {
 	var releases []evaluate.Release
 	seen := map[string]bool{}
 	add := func(r evaluate.Release) {

@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
@@ -216,7 +218,7 @@ func testMovieMetadata(t *testing.T, database store.DatabaseConfig, enabled bool
 		enableMetadataWriters(t, ctx, app)
 	}
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Harbor Light", Year: 2024, Slot: Slot,
+		movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: "Harbor Light", Year: 2024, Slot: Slot,
 			ExternalIDs: []string{"tmdb:11", "imdb:tt0000011"}})
 		if err != nil {
 			return err

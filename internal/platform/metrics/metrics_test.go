@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
@@ -216,12 +218,7 @@ func TestLoadSnapshot(t *testing.T) {
 	now := time.Now().UTC()
 	db.Catalog.RootFolder.Create().SetID("movies").SetPath(t.TempDir()).SetMediaKind(rootfolder.MediaKindMovie).SetMarker(uuid.New()).
 		SetDefaultImport(true).ExecX(ctx)
-	if err := db.Transact(ctx, func(tx *store.Tx) (err error) {
-		_, err = store.CreateMovie(ctx, tx, store.MovieInput{Title: "M", Year: 2024, Slot: "1080p"})
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
+	storetest.SeedMovieSlot(t, db.Catalog, "M", "movies", "1080p")
 	if err := db.Catalog.CatalogFile.Create().SetRootFolderID("movies").SetPath("m.mkv").SetSizeBytes(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}

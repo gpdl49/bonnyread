@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -320,7 +322,7 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 		}
 		assertFile(t, payload, false)
 		assertFile(t, library, true)
-		if files, err := store.MovieFilesOf(s.ctx, s.app.store.Catalog, s.movie); err != nil || len(files) == 0 {
+		if files, err := catalogrow.MovieFilesOf(s.ctx, s.app.store.Catalog, s.movie); err != nil || len(files) == 0 {
 			t.Fatalf("library record changed: %v", err)
 		}
 	})

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"entgo.io/ent/dialect"
@@ -164,11 +166,11 @@ func testTVAcquisitionUpgrade(t *testing.T, config DatabaseConfig) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	fixture, err := MonitoredMovie(ctx, upgraded.Catalog)
+	fixture, err := catalogrow.MonitoredMovie(ctx, upgraded.Catalog)
 	if err != nil || fixture.Title != "Synthetic Movie" {
 		t.Fatalf("movie after the upgrade = %+v, %v", fixture, err)
 	}
-	if files, err := MovieFilesOf(ctx, upgraded.Catalog, fixture.ID); err != nil || len(files) != 1 || files[0].Path != "Synthetic Movie (2024)/movie.mkv" {
+	if files, err := catalogrow.MovieFilesOf(ctx, upgraded.Catalog, fixture.ID); err != nil || len(files) != 1 || files[0].Path != "Synthetic Movie (2024)/movie.mkv" {
 		t.Errorf("movie files after the upgrade = %+v, %v", files, err)
 	}
 	for _, table := range tables {

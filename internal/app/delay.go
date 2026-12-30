@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"github.com/oapi-codegen/nullable"
@@ -110,7 +112,7 @@ func (app *App) ListGrabDecisions(ctx context.Context, itemID string) (gen.GrabD
 	if err != nil {
 		return body, problem(http.StatusNotFound, "not_found", "Movie not found")
 	}
-	movie, err := store.MovieByID(ctx, app.store.Catalog, id)
+	movie, err := catalogrow.MovieByID(ctx, app.store.Catalog, id)
 	if err != nil {
 		return body, notFound(err, "Movie not found")
 	}

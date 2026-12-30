@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"testing"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
@@ -130,7 +131,7 @@ func TestProfileTestEndpointsHTTP(t *testing.T) {
 
 	// An item source: the movie's latest search and grab history, against
 	// the movie's own target.
-	m := newTestMovie(t, core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024})
+	m := newTestMovie(t, core.store, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2024})
 	core.store.Catalog.Search.Create().SetID("search-1").SetItemID(m.ID).SetState(search.StateSucceeded).SetReleases([]model.Release{
 		{ID: "r1", Title: "Lantern.Harbor.2024.1080p.WEB-DL.DDP5.1-GRP", SizeBytes: 4 << 30},
 		{ID: "r2", Title: "Other.Ferry.2023.1080p.WEB-DL.DDP5.1-GRP", SizeBytes: 4 << 30},

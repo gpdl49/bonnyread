@@ -3,6 +3,8 @@ package app
 import (
 	librarylists "github.com/gpdl49/bonnyread/internal/domain/library/lists"
 	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"context"
 	"errors"
@@ -34,7 +36,7 @@ func (app *App) importListClient(ctx context.Context) (library.HTTPDoer, error) 
 
 func (app *App) fulfilListMovie(ctx context.Context, tx *store.Tx, in *ent.Intent) error {
 	slot := in.Edges.SlotDefinition
-	if slot.MediaKind != slotdefinition.MediaKindMovie || store.MovieSlotDefinitionID(slot.Name) != slot.ID {
+	if slot.MediaKind != slotdefinition.MediaKindMovie || catalogrow.MovieSlotDefinitionID(slot.Name) != slot.ID {
 		return librarylists.WaitFulfilment("slot %s is not a movie slot the movie model can place", slot.ID)
 	}
 	row, err := tx.Catalog.Item.Get(ctx, *in.ItemID)
@@ -52,9 +54,9 @@ func (app *App) fulfilListMovie(ctx context.Context, tx *store.Tx, in *ent.Inten
 	for _, id := range ids {
 		external = append(external, id.Provider+":"+id.Value)
 	}
-	movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: row.Title, Year: row.ReleaseAt.Year(), Slot: slot.Name,
+	movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: row.Title, Year: row.ReleaseAt.Year(), Slot: slot.Name,
 		ExternalIDs: external, IntentRecorded: true})
-	if errors.Is(err, store.ErrMovieExists) || errors.Is(err, store.ErrMovieHasNoSlot) {
+	if errors.Is(err, moviecatalog.ErrMovieExists) || errors.Is(err, moviecatalog.ErrMovieHasNoSlot) {
 		return librarylists.WaitFulfilment("%v", err)
 	}
 	if err != nil {

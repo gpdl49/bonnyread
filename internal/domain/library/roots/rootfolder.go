@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
@@ -268,7 +270,7 @@ func RootReferenced(ctx context.Context, tx *store.Tx, row *ent.RootFolder) (boo
 	}
 	// Monitored movie slots and their import journals resolve through the
 	// default import root.
-	if _, err := store.MonitoredMovie(ctx, tx.Catalog); err == nil || !ent.IsNotFound(err) {
+	if _, err := catalogrow.MonitoredMovie(ctx, tx.Catalog); err == nil || !ent.IsNotFound(err) {
 		return err == nil, err
 	}
 	return tx.Catalog.Download.Query().Where(download.PhaseEQ(download.PhaseImporting), download.LibraryPathNEQ("")).Exist(ctx)

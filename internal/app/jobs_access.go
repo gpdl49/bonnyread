@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/request"
@@ -72,7 +74,7 @@ func (app *App) jobAccess(ctx context.Context, catalog *ent.Client, p access.Pri
 			continue
 		}
 		scope := access.ScopeFilter(p, permission)
-		movieFilter, none, scopeErr := movieScopeFilter(ctx, catalog, scope)
+		movieFilter, none, scopeErr := moviecatalog.ScopeFilter(ctx, catalog, scope)
 		if scopeErr != nil {
 			return visible, cancel, scopeErr
 		}

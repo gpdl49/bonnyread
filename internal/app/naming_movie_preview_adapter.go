@@ -6,18 +6,19 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 )
 
 // R8b owns the movie rendering inputs and catalog lookup.
-func (app *App) moviePreviewInputs(ctx context.Context, client *ent.Client, catalog []*store.Movie) ([]namingsvc.MoviePreviewInput, error) {
+func (app *App) moviePreviewInputs(ctx context.Context, client *ent.Client, catalog []*catalogrow.Movie) ([]namingsvc.MoviePreviewInput, error) {
 	ids := make([]int64, 0, len(catalog))
 	for _, row := range catalog {
 		ids = append(ids, row.ID)
@@ -37,7 +38,7 @@ func (app *App) moviePreviewInputs(ctx context.Context, client *ent.Client, cata
 	}
 	firstFile := make(map[int64]string, len(catalog))
 	for _, row := range catalog {
-		files, err := store.MovieFilesOf(ctx, client, row.ID)
+		files, err := catalogrow.MovieFilesOf(ctx, client, row.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -59,7 +60,7 @@ func (app *App) moviePreviewInputs(ctx context.Context, client *ent.Client, cata
 	return inputs, nil
 }
 
-func namingMovie(engine releaseparser.Engine, row *store.Movie, releaseTitle string) naming.Movie {
+func namingMovie(engine releaseparser.Engine, row *catalogrow.Movie, releaseTitle string) naming.Movie {
 	movie := naming.Movie{Title: row.Title, Year: row.Year, OriginalReleaseTitle: releaseTitle}
 	setID := func(id string) {
 		switch {

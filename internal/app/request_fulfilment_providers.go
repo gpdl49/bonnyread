@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -25,7 +27,7 @@ import (
 // externalRequestTarget is a discovery result named by provider id
 // (RequestExternalTarget). Creation turns it into a catalog target first.
 type resolvedExternalTarget struct {
-	movie    *store.MovieInput
+	movie    *moviecatalog.MovieInput
 	seriesID int64
 	seasons  []int
 }
@@ -58,7 +60,7 @@ func (app *App) lookupRequestTarget(ctx context.Context, target request.External
 		if err != nil {
 			return nil, err
 		}
-		return &resolvedExternalTarget{movie: &store.MovieInput{Title: movie.Title, Year: movie.Year, RuntimeMinutes: movie.RuntimeMinutes,
+		return &resolvedExternalTarget{movie: &moviecatalog.MovieInput{Title: movie.Title, Year: movie.Year, RuntimeMinutes: movie.RuntimeMinutes,
 			ExternalIDs: append([]string{"tmdb:" + target.ID}, movie.ExternalIDs...)}}, nil
 	}
 	ref := metadata.Ref{Source: tvdb.SourceID, Kind: metadata.Series, ID: target.ID}
@@ -108,7 +110,7 @@ func (app *App) lookupRequestTarget(ctx context.Context, target request.External
 
 func (r *resolvedExternalTarget) apply(ctx context.Context, tx *store.Tx, scope *request.Scope) error {
 	if r.movie != nil {
-		id, err := store.EnsureRequestedMovieItem(ctx, tx, *r.movie)
+		id, err := moviecatalog.EnsureRequestedMovieItem(ctx, tx, *r.movie)
 		scope.ItemID = id
 		return err
 	}
@@ -127,7 +129,7 @@ func (r *resolvedExternalTarget) apply(ctx context.Context, tx *store.Tx, scope 
 // approvedMovieRoot is the root that fulfilment of a movie request may use:
 // the movie's TitleSlot root in the slot, else the default movie root.
 func approvedMovieRoot(ctx context.Context, tx *store.Tx, row *ent.Intent) (string, error) {
-	plan, err := store.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
+	plan, err := moviecatalog.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
 	if err != nil {
 		return "", movieFulfilmentProblem(err)
 	}
@@ -136,9 +138,9 @@ func approvedMovieRoot(ctx context.Context, tx *store.Tx, row *ent.Intent) (stri
 
 func movieFulfilmentProblem(err error) error {
 	switch {
-	case errors.Is(err, store.ErrRequestedMovieNotComplete):
+	case errors.Is(err, moviecatalog.ErrRequestedMovieNotComplete):
 		return request.Problem(409, "conflict", "The movie is not complete in the catalog.")
-	case errors.Is(err, store.ErrMovieHasNoSlot):
+	case errors.Is(err, moviecatalog.ErrMovieHasNoSlot):
 		return request.BlockFulfilment(request.RequestFulfilmentReasonPlacementInvalid, "The movie placement needs a default movie root folder and a movie quality profile.")
 	}
 	return err
@@ -148,7 +150,7 @@ func movieFulfilmentProblem(err error) error {
 // queues its search when the request asks for one (DOM-068). A deferred error
 // means that nothing was written.
 func (app *App) fulfilRequestedMovie(ctx context.Context, tx *store.Tx, row *ent.Intent, root string) error {
-	plan, err := store.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
+	plan, err := moviecatalog.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
 	if err != nil {
 		return movieFulfilmentProblem(err)
 	}
@@ -165,7 +167,7 @@ func (app *App) fulfilRequestedMovie(ctx context.Context, tx *store.Tx, row *ent
 	if issue, _ := inspectRoot(folder); issue != "" {
 		return request.DeferFulfilment(request.RequestFulfilmentReasonStorageUnavailable, "The movie root is unavailable.")
 	}
-	slot, changed, err := store.EnsureRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID, plan)
+	slot, changed, err := moviecatalog.EnsureRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID, plan)
 	if err != nil {
 		return err
 	}

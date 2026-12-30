@@ -5,6 +5,8 @@ import (
 	"errors"
 	"path/filepath"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
@@ -97,7 +99,7 @@ func (work attempt) recordTVTargets(ctx context.Context, tx *store.Tx, row, upda
 // importing.SettleRefusedTargets records each refused extra target as not_wanted or
 // rejected(code), per the reason policy's action for its code (DLD-086
 // step 3). Settling frees the slot, so a later grab can fill it.
-func planMovieSlot(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, movie *store.Movie, releaseTitle, source string, itemSlotID int64) (string, string, error) {
+func planMovieSlot(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, movie *catalogrow.Movie, releaseTitle, source string, itemSlotID int64) (string, string, error) {
 	slot, err := catalog.ItemSlot.Query().Where(itemslot.IDEQ(itemSlotID)).
 		WithTitleSlot(func(query *ent.TitleSlotQuery) { query.WithRootFolder() }).Only(ctx)
 	if err != nil {
@@ -122,7 +124,7 @@ var errMovieTargetRoot = errors.New("the movie slot has no writable movie root")
 
 // placeMovieTargets plans and places every pending extra target of a movie
 // Download whose first file is placed.
-func (work attempt) placeMovieTargets(ctx context.Context, row *ent.Download, movie *store.Movie, rootID string, reserve int64) ([]importing.TargetPlacement, error) {
+func (work attempt) placeMovieTargets(ctx context.Context, row *ent.Download, movie *catalogrow.Movie, rootID string, reserve int64) ([]importing.TargetPlacement, error) {
 	claims := importing.DestinationClaims{}
 	claims.Take(rootID, filepath.ToSlash(row.LibraryPath))
 	catalog := work.app.store.Catalog

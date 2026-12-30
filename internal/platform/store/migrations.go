@@ -120,9 +120,9 @@ func migrateCatalog(ctx context.Context, db *sql.DB) error {
 	return migrateCatalogDialect(ctx, db, dialect.SQLite, "")
 }
 
-// migrateCatalogTo applies the embedded SQLite catalog migrations up to and
+// MigrateCatalogTo applies the embedded SQLite catalog migrations up to and
 // including version, or every pending migration when version is empty.
-func migrateCatalogTo(ctx context.Context, db *sql.DB, version string) error {
+func MigrateCatalogTo(ctx context.Context, db *sql.DB, version string) error {
 	return migrateCatalogDialect(ctx, db, dialect.SQLite, version)
 }
 

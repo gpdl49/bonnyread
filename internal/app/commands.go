@@ -6,13 +6,14 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
-	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+	"github.com/gpdl49/bonnyread/internal/kinds/movie"
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -40,7 +41,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/releasedecision"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -228,79 +228,17 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	return httpapi.Reply(reply), err
 }
 
+// R8d moves this HTTP principal and reply binding to the API edge.
 func authorizeMovieMonitor(ctx context.Context, catalog *ent.Client) error {
-	// The monitored movie imports into the default movie root (IAM-064).
-	target := access.Target{Kind: access.KindMovie}
-	if root, err := libraryroots.DefaultMovieRoot(ctx, catalog); err == nil {
-		if target, err = rootTarget(ctx, catalog, root.ID); err != nil {
-			return err
-		}
-	} else if !ent.IsNotFound(err) {
-		return err
-	}
-	return authorizeTarget(ctx, "library:create", target)
+	return httpapi.AccessProblem(movie.AuthorizeMonitor(ctx, catalog, requestPrincipal(ctx)))
 }
 
 func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisition.Movie, searchOnAdd bool, providerErr error) (httpapi.Reply, error) {
-	if providerErr != nil {
-		return httpapi.Reply{}, providerErr
-	}
-	if err := authorizeMovieMonitor(ctx, tx.Catalog); err != nil {
-		return httpapi.Reply{}, err
-	}
-	// Adding a monitored movie again is idempotent; another movie is added
-	// beside it (multi-movie library).
-	monitored, err := store.MonitoredMovies(ctx, tx.Catalog)
+	row, err := app.movieCatalogue().Monitor(ctx, tx, requestPrincipal(ctx), input, searchOnAdd, providerErr)
 	if err != nil {
-		return httpapi.Reply{}, err
+		return httpapi.Reply{}, movieProblem(err)
 	}
-	if i := slices.IndexFunc(monitored, func(m *store.Movie) bool { return m.MetadataID == input.ID }); i >= 0 {
-		prior := monitored[i]
-		if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
-			if err := store.SetMovieRuntime(ctx, tx, prior.ID, *input.RuntimeMinutes); err != nil {
-				return httpapi.Reply{}, err
-			}
-			if prior, err = store.MovieByID(ctx, tx.Catalog, prior.ID); err != nil {
-				return httpapi.Reply{}, err
-			}
-		}
-		return response(201, itemBody(prior, nil))
-	}
-	if strings.HasPrefix(input.ID, "tmdb:") {
-		adoptedIDs := make([]string, 0, len(input.ExternalIDs))
-		for _, id := range input.ExternalIDs {
-			adoptedIDs = append(adoptedIDs, "library:"+id)
-		}
-		movies, err := store.AllMovies(ctx, tx.Catalog)
-		if err != nil {
-			return httpapi.Reply{}, err
-		}
-		if slices.ContainsFunc(movies, func(m *store.Movie) bool { return slices.Contains(adoptedIDs, m.MetadataID) }) {
-			return httpapi.Reply{}, problem(409, "title_exists", "This movie already exists in the library")
-		}
-	}
-	view, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: input.Title, Year: input.Year,
-		RuntimeMinutes: input.RuntimeMinutes, Slot: Slot, ExternalIDs: append([]string{input.ID}, input.ExternalIDs...)})
-	if errors.Is(err, store.ErrMovieHasNoSlot) {
-		return httpapi.Reply{}, problem(409, "conflict", "Configure a default movie root folder and a movie quality profile before monitoring a movie")
-	}
-	if errors.Is(err, store.ErrMovieExists) {
-		return httpapi.Reply{}, problem(409, "title_exists", "This movie already exists in the library")
-	}
-	if err != nil {
-		return httpapi.Reply{}, err
-	}
-	if err := publishChange(ctx, tx, "items", "item", view.APIID(), "created", 1); err != nil {
-		return httpapi.Reply{}, err
-	}
-	// Search-on-add is opt-in (DOM-073); the search runs in the added lane
-	// (DLD-111).
-	if searchOnAdd {
-		if _, err := app.managed.QueueItemSearch(ctx, tx, view.ID, searchintent.LaneAdded, "added", nil); err != nil {
-			return httpapi.Reply{}, err
-		}
-	}
-	return response(201, itemBody(view, nil))
+	return response(201, itemBody(row, nil))
 }
 
 func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (httpapi.Reply, error) {
@@ -308,7 +246,7 @@ func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (
 	if err != nil {
 		return httpapi.Reply{}, problem(404, "not_found", "Movie not found")
 	}
-	item, err := store.MovieByID(ctx, tx.Catalog, id)
+	item, err := catalogrow.MovieByID(ctx, tx.Catalog, id)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Movie not found")
 	}
@@ -344,7 +282,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
 	}
-	item, err := store.MovieByID(ctx, tx.Catalog, search.ItemID)
+	item, err := catalogrow.MovieByID(ctx, tx.Catalog, search.ItemID)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Movie not found")
 	}
@@ -442,12 +380,12 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	if blocked {
 		return nil, nil, errReleaseBlocked
 	}
-	projection, err := store.RefreshMovie(ctx, tx, movieID)
+	projection, err := moviecatalog.RefreshMovie(ctx, tx, movieID)
 	if err != nil {
 		return nil, nil, err
 	}
 	if projection.ItemSlotID == 0 {
-		return nil, nil, store.ErrMovieHasNoSlot
+		return nil, nil, moviecatalog.ErrMovieHasNoSlot
 	}
 	// A Download of the same release for this movie that is still fetching
 	// takes the slot as a new target instead of a second grab (EVL-091).
@@ -525,7 +463,7 @@ func (app *App) movieTargetAttached(ctx context.Context, tx *store.Tx, row *ent.
 }
 
 func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error) {
-	movie, err := store.MonitoredMovie(ctx, tx.Catalog)
+	movie, err := catalogrow.MonitoredMovie(ctx, tx.Catalog)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Monitor the movie before reindexing")
 	}
@@ -582,7 +520,7 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 // listItems lists the movies in the caller's library:read scope; the
 // cursor pages that filtered list (IAM-060).
 func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
-	filter, none, err := movieScopeFilter(ctx, app.store.Catalog, access.ScopeFilter(requestPrincipal(ctx), "library:read"))
+	filter, none, err := moviecatalog.ScopeFilter(ctx, app.store.Catalog, access.ScopeFilter(requestPrincipal(ctx), "library:read"))
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -590,16 +528,16 @@ func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply
 	if filter != nil {
 		preds = append(preds, filter)
 	}
-	var movies []*store.Movie
+	var movies []*catalogrow.Movie
 	if !none {
-		movies, err = store.Movies(ctx, app.store.Catalog, preds...)
+		movies, err = catalogrow.Movies(ctx, app.store.Catalog, preds...)
 	}
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
 	bodies := make([]map[string]any, 0, len(movies))
 	for _, movie := range movies {
-		files, err := store.MovieFilesOf(ctx, app.store.Catalog, movie.ID)
+		files, err := catalogrow.MovieFilesOf(ctx, app.store.Catalog, movie.ID)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
@@ -612,7 +550,7 @@ func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply
 	return page(call, "items", bodies)
 }
 
-func itemBody(movie *store.Movie, files []store.MovieFile) map[string]any {
+func itemBody(movie *catalogrow.Movie, files []catalogrow.MovieFile) map[string]any {
 	paths := make([]map[string]any, 0, len(files))
 	for _, file := range files {
 		source := catalogfile.SourceImport
@@ -692,7 +630,7 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
 	}
-	item, err := store.MovieByID(ctx, app.store.Catalog, search.ItemID)
+	item, err := catalogrow.MovieByID(ctx, app.store.Catalog, search.ItemID)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
 	}

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
@@ -116,7 +118,7 @@ func TestUpgradeNamingSchemaToHealthIssues(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	movie, err := MonitoredMovie(ctx, upgraded.Catalog)
+	movie, err := catalogrow.MonitoredMovie(ctx, upgraded.Catalog)
 	if err != nil || movie.MetadataID != "tmdb:5" {
 		t.Fatalf("movie changed: %v (%v)", movie, err)
 	}

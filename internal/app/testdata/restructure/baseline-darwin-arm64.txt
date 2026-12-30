@@ -1392,6 +1392,11 @@
   TestRetireStepsReplay
   TestScanAndPathBoundaries
   TestTorrentPlacementRetainsSource
+[internal/kinds/movie/catalog]
+  TestCreateMovie
+  TestCreateMovieWithoutRoot
+  TestUpgradeOldCatalogForAdoption
+[internal/kinds/movie]
 [internal/platform/backup]
   TestApplyPendingRestoreRefusesInvalidPending
   TestArchiveMemberOrder
@@ -2059,8 +2064,6 @@
   TestCompleteTVImport
   TestCompleteTVImportRefusals
   TestCopyUpgradesAnOlderSQLiteSnapshot
-  TestCreateMovie
-  TestCreateMovieWithoutRoot
   TestCredentialUpgradeFromPreviousSchema
   TestDatabaseConfigHidesCredentials
   TestDownloadTargetsMigrationBackfillsMovieDownloads
@@ -2166,7 +2169,6 @@
   TestUpgradeCurrentSchemaToNotifications
   TestUpgradeNamingCatalogForIdentity
   TestUpgradeNamingSchemaToHealthIssues
-  TestUpgradeOldCatalogForAdoption
   TestUpgradeToIdentityScopes
   TestUpgradeToLoginThrottles
   TestUserRequestMigration

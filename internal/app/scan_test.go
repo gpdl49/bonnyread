@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -153,8 +155,8 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 		path  string
 		size  int64
 	}{{"Alpha", 2001, "Alpha (2001)/Alpha (2001).mkv", 11}, {"Beta", 2002, "Beta (2002)/Beta (2002).mkv", 10}} {
-		row := newTestMovie(t, core.store, store.MovieInput{Title: m.title, Year: m.year, ExternalIDs: []string{"tmdb:" + m.title},
-			Placement: &store.MoviePlacement{RootID: root.ID, Folder: filepath.ToSlash(filepath.Dir(m.path))}})
+		row := newTestMovie(t, core.store, moviecatalog.MovieInput{Title: m.title, Year: m.year, ExternalIDs: []string{"tmdb:" + m.title},
+			Placement: &moviecatalog.MoviePlacement{RootID: root.ID, Folder: filepath.ToSlash(filepath.Dir(m.path))}})
 		movies[m.title] = row.ID
 		addTestMovieFile(t, core.store, row.ID, root.ID, m.path, m.size, catalogfile.SourceImport)
 	}

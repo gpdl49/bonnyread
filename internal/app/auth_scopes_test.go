@@ -13,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -63,12 +66,12 @@ func openScopeFixture(t *testing.T) *scopeFixture {
 		if strings.HasPrefix(title, "Bravo") {
 			root = "root-b"
 		}
-		m := newTestMovie(t, h.core.store, store.MovieInput{Title: title, Year: 2001 + i, ExternalIDs: []string{fmt.Sprintf("tmdb:%d", 100+i)},
-			Placement: &store.MoviePlacement{RootID: root, Folder: title}})
+		m := newTestMovie(t, h.core.store, moviecatalog.MovieInput{Title: title, Year: 2001 + i, ExternalIDs: []string{fmt.Sprintf("tmdb:%d", 100+i)},
+			Placement: &moviecatalog.MoviePlacement{RootID: root, Folder: title}})
 		addTestMovieFile(t, h.core.store, m.ID, root, title+"/movie.mkv", 1, catalogfile.SourceLibraryImport)
 		f.movies[title] = m.APIID()
 	}
-	monitored := newTestMovie(t, h.core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2010})
+	monitored := newTestMovie(t, h.core.store, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2010})
 	f.movies["Lantern Harbor"] = monitored.APIID()
 	library, err := libraryroots.DefaultMovieRoot(ctx, catalog)
 	if err != nil {
@@ -219,7 +222,7 @@ func TestScopedListsAndCursors(t *testing.T) {
 	// Activity is scoped by kind only (IAM-062).
 	movieID, _ := strconv.ParseInt(f.movies["Bravo One"], 10, 64)
 	if err := f.core.store.Transact(t.Context(), func(tx *store.Tx) error {
-		movie, err := store.MovieByID(t.Context(), tx.Catalog, movieID)
+		movie, err := catalogrow.MovieByID(t.Context(), tx.Catalog, movieID)
 		if err != nil {
 			return err
 		}

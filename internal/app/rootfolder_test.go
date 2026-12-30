@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/google/uuid"
@@ -147,7 +149,7 @@ func TestRootFolderRemapPreservesReferencedPathsAndSurvivesRestart(t *testing.T)
 	}
 	defer func() { _ = core.Close() }()
 	send := namingRequest(t, core, config)
-	movie := newTestMovie(t, core.store, store.MovieInput{Title: "Harbor", Year: 2024})
+	movie := newTestMovie(t, core.store, moviecatalog.MovieInput{Title: "Harbor", Year: 2024})
 	root, err := libraryroots.DefaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
@@ -279,7 +281,7 @@ func TestRootFolderAssignedImportAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := core.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Movie", Year: 2024, Slot: Slot})
+		movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: "Movie", Year: 2024, Slot: Slot})
 		if err != nil {
 			return err
 		}

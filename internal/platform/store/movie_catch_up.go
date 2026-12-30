@@ -9,6 +9,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 )
 
 // legacyMovie is one row of the legacy movies table, read by the catch-up
@@ -321,7 +323,7 @@ func (c catchUp) projectItem(ctx context.Context, m legacyMovie) error {
 }
 
 func (c catchUp) slotDefinition(ctx context.Context, slot string) (string, error) {
-	id := MovieSlotDefinitionID(slot)
+	id := catalogrow.MovieSlotDefinitionID(slot)
 	found, err := c.exists(ctx, "SELECT 1 FROM slot_definitions WHERE id = ?", id)
 	if err != nil || found {
 		return id, err

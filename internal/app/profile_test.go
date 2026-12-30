@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
@@ -177,7 +179,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime := 120
-	movie := newTestMovie(t, core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "1080p", RuntimeMinutes: &runtime})
+	movie := newTestMovie(t, core.store, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "1080p", RuntimeMinutes: &runtime})
 	eval, err := loadMovieEvaluation(ctx, arr.Engine{}, core.store.Catalog, testMovie(t, core.store.Catalog, movie.ID), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
@@ -293,7 +295,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 func TestMissingSlotProfileRejectsEveryRelease(t *testing.T) {
 	h := openIdentityApp(t, nil)
 	ctx := t.Context()
-	movie := newTestMovie(t, h.core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "2160p"})
+	movie := newTestMovie(t, h.core.store, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "2160p"})
 	// A movie always has a TitleSlot profile; bind it to one that does not exist.
 	h.core.store.Catalog.TitleSlot.UpdateOneID(movie.TitleSlotID).SetQualityProfileID(999999).ExecX(ctx)
 	eval, err := loadMovieEvaluation(ctx, arr.Engine{}, h.core.store.Catalog, movie, evaluate.Interactive)

@@ -8,6 +8,9 @@ import (
 	"strings"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -96,7 +99,7 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 	err := app.rootService().ConfirmAdoption(ctx, confirmation, libraryroots.AdoptionHooks{
 		Authorize: authorizeAdoption,
 		Replay: func(ctx context.Context, tx *store.Tx, id int64, candidate libraryadoption.Candidate, title, metadataID string) error {
-			file, err := store.MovieFileByID(ctx, tx.Catalog, id)
+			file, err := catalogrow.MovieFileByID(ctx, tx.Catalog, id)
 			if ent.IsNotFound(err) {
 				return problem(409, "conflict", "This path or file already belongs to another placement")
 			}
@@ -137,7 +140,7 @@ func authorizeAdoption(ctx context.Context, catalog *ent.Client, rootID string) 
 }
 
 func createAdoptedMovie(ctx context.Context, tx *store.Tx, candidate libraryadoption.Candidate, input *libraryroots.AdoptionConfirmation, title, metadataID string, aliases []string) (int64, int64, error) {
-	movies, err := store.AllMovies(ctx, tx.Catalog)
+	movies, err := catalogrow.AllMovies(ctx, tx.Catalog)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -151,20 +154,20 @@ func createAdoptedMovie(ctx context.Context, tx *store.Tx, candidate libraryadop
 			return 0, 0, problem(409, "title_exists", "This movie already exists in the library")
 		}
 	}
-	created, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: title, Year: input.Year, Slot: input.Slot,
+	created, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: title, Year: input.Year, Slot: input.Slot,
 		ExternalIDs: append([]string{metadataID}, aliases...),
-		Placement:   &store.MoviePlacement{RootID: candidate.RootID, Folder: store.MovieFolderOf(candidate.Path)}})
-	if errors.Is(err, store.ErrMovieHasNoSlot) {
+		Placement:   &moviecatalog.MoviePlacement{RootID: candidate.RootID, Folder: catalogrow.MovieFolderOf(candidate.Path)}})
+	if errors.Is(err, moviecatalog.ErrMovieHasNoSlot) {
 		return 0, 0, problem(409, "conflict", "Configure a movie quality profile before adopting files")
 	}
 	if err != nil {
 		return 0, 0, err
 	}
 	itemID := created.ID
-	file, err := store.AddMovieFile(ctx, tx, itemID, store.MovieFileInput{RootID: candidate.RootID, Path: candidate.Path,
+	file, err := moviecatalog.AddMovieFile(ctx, tx, itemID, moviecatalog.MovieFileInput{RootID: candidate.RootID, Path: candidate.Path,
 		SizeBytes: candidate.Size, FileKey: candidate.FileKey, CandidateID: candidate.ID,
 		Source: catalogfile.SourceLibraryImport, Transfer: catalogfile.TransferInPlace})
-	if errors.Is(err, store.ErrMovieHasNoSlot) {
+	if errors.Is(err, moviecatalog.ErrMovieHasNoSlot) {
 		return 0, 0, problem(409, "conflict", "Configure a movie quality profile before adopting files")
 	}
 	if err != nil {
@@ -174,28 +177,28 @@ func createAdoptedMovie(ctx context.Context, tx *store.Tx, candidate libraryadop
 }
 
 func finishAdoptedMovie(ctx context.Context, tx *store.Tx, itemID int64) (httpapi.Reply, error) {
-	if _, err := store.MovieFilesChanged(ctx, tx, itemID); err != nil {
+	if _, err := moviecatalog.MovieFilesChanged(ctx, tx, itemID); err != nil {
 		return httpapi.Reply{}, err
 	}
-	view, err := store.MovieByID(ctx, tx.Catalog, itemID)
+	view, err := catalogrow.MovieByID(ctx, tx.Catalog, itemID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
 	if err := publishChange(ctx, tx, "items", "item", view.APIID(), "created", 1); err != nil {
 		return httpapi.Reply{}, err
 	}
-	files, err := store.MovieFilesOf(ctx, tx.Catalog, itemID)
+	files, err := catalogrow.MovieFilesOf(ctx, tx.Catalog, itemID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
 	return itemResponse(ctx, tx.Catalog, view, files)
 }
 
-func repeatedAdoption(ctx context.Context, tx *store.Tx, file store.MovieFile, candidate libraryadoption.Candidate, input *libraryroots.AdoptionConfirmation, title, metadataID string) (httpapi.Reply, error) {
+func repeatedAdoption(ctx context.Context, tx *store.Tx, file catalogrow.MovieFile, candidate libraryadoption.Candidate, input *libraryroots.AdoptionConfirmation, title, metadataID string) (httpapi.Reply, error) {
 	if file.RootFolderID != candidate.RootID || file.Path != candidate.Path || valueOf(file.FileKey) != candidate.FileKey {
 		return httpapi.Reply{}, problem(409, "conflict", "This path or file already belongs to another placement")
 	}
-	item, err := store.MovieByID(ctx, tx.Catalog, file.ItemID)
+	item, err := catalogrow.MovieByID(ctx, tx.Catalog, file.ItemID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -203,10 +206,10 @@ func repeatedAdoption(ctx context.Context, tx *store.Tx, file store.MovieFile, c
 	if !matchesID || item.Title != title || item.Year != input.Year || item.Slot != input.Slot || valueOf(file.CandidateID) != candidate.ID {
 		return httpapi.Reply{}, problem(409, "conflict", "This file already has a different placement")
 	}
-	return itemResponse(ctx, tx.Catalog, item, []store.MovieFile{file})
+	return itemResponse(ctx, tx.Catalog, item, []catalogrow.MovieFile{file})
 }
 
-func itemResponse(ctx context.Context, catalog *ent.Client, item *store.Movie, files []store.MovieFile) (httpapi.Reply, error) {
+func itemResponse(ctx context.Context, catalog *ent.Client, item *catalogrow.Movie, files []catalogrow.MovieFile) (httpapi.Reply, error) {
 	body, err := catalogItemBody(ctx, catalog, item, files)
 	if err != nil {
 		return httpapi.Reply{}, err
@@ -214,7 +217,7 @@ func itemResponse(ctx context.Context, catalog *ent.Client, item *store.Movie, f
 	return response(200, body)
 }
 
-func catalogItemBody(ctx context.Context, catalog *ent.Client, item *store.Movie, files []store.MovieFile) (map[string]any, error) {
+func catalogItemBody(ctx context.Context, catalog *ent.Client, item *catalogrow.Movie, files []catalogrow.MovieFile) (map[string]any, error) {
 	body := itemBody(item, files)
 	paths := body["files"].([]map[string]any)
 	if item.Monitored {
