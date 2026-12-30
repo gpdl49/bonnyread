@@ -374,7 +374,7 @@ func RevokeCredentials(ctx context.Context, client *ent.Client, userID, keep str
 	if err != nil {
 		return nil, 0, err
 	}
-	if _, err := client.Session.Delete().Where(session.UserIDEQ(u.ID), session.IDNEQ(keepSession)).Exec(ctx); err != nil {
+	if _, err := client.Session.Delete().Where(session.IDIn(sessions...)).Exec(ctx); err != nil {
 		return nil, 0, err
 	}
 	if _, err := client.LoginChallenge.Delete().Where(loginchallenge.UserIDEQ(userID)).Exec(ctx); err != nil {
