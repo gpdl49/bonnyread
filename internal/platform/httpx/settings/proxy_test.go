@@ -124,7 +124,7 @@ func testDefaultProxyRequestKinds(t *testing.T, db *store.Store) {
 	updateKinds(t, []string{})
 	for i, kind := range kinds {
 		call(t, clients[i], false)
-		proxy, _, err := settings.New(db, "node").Resolve(ctx, kind.kind, new(proxyID), nil)
+		proxy, _, _, err := settings.New(db, "node").Resolve(ctx, kind.kind, new(proxyID), nil)
 		if err != nil || proxy == nil || proxy.URL != proxyURL {
 			t.Fatalf("explicit proxy did not apply to %s: %v", kind.name, err)
 		}
