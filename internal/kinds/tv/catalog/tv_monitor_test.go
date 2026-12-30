@@ -1,6 +1,8 @@
 package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+
 	"errors"
 	"testing"
 
@@ -18,7 +20,7 @@ import (
 func TestSetTVEpisodeMonitoring(t *testing.T) {
 	t.Run("sqlite", func(t *testing.T) { testTVMonitoring(t, openTVTestStore(t)) })
 	t.Run("postgres", func(t *testing.T) {
-		db, err := OpenConfigured(t.Context(), t.TempDir(), PostgreSQL(storetest.PostgresDSN(t)), BackupOptions{})
+		db, err := store.OpenConfigured(t.Context(), t.TempDir(), store.PostgreSQL(storetest.PostgresDSN(t)), store.BackupOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -27,7 +29,7 @@ func TestSetTVEpisodeMonitoring(t *testing.T) {
 	})
 }
 
-func testTVMonitoring(t *testing.T, db *Store) {
+func testTVMonitoring(t *testing.T, db *store.Store) {
 	ctx := t.Context()
 	series := mustIngest(t, db, ingestFixture(), true)
 	first, err := db.TVEpisodeByTVDBID(ctx, 930)
@@ -53,11 +55,11 @@ func testTVMonitoring(t *testing.T, db *Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := TVMonitoringInput{SeriesID: series.ID, EpisodeID: first.ID, QualityProfileID: profile.ID,
+	input := store.TVMonitoringInput{SeriesID: series.ID, EpisodeID: first.ID, QualityProfileID: profile.ID,
 		RootFolderID: rootID, SlotDefinitionID: slotID, Path: "The Paper Lighthouse"}
-	set := func(input TVMonitoringInput) (row *ent.ItemSlot, changed bool, err error) {
-		err = db.Transact(ctx, func(tx *Tx) error {
-			row, changed, err = tx.SetTVEpisodeMonitoring(ctx, input)
+	set := func(input store.TVMonitoringInput) (row *ent.ItemSlot, changed bool, err error) {
+		err = db.Transact(ctx, func(tx *store.Tx) error {
+			row, changed, err = SetTVEpisodeMonitoring(ctx, tx, input)
 			return err
 		})
 		return row, changed, err
@@ -67,14 +69,14 @@ func testTVMonitoring(t *testing.T, db *Store) {
 	}
 	input.Monitored = true
 	for _, tc := range []struct {
-		mutate func(*TVMonitoringInput)
+		mutate func(*store.TVMonitoringInput)
 		want   error
 	}{
-		{func(in *TVMonitoringInput) { in.SeriesID++ }, ErrTVEpisodeNotInSeries},
-		{func(in *TVMonitoringInput) { in.Path = "../Outside" }, ErrTVMonitoringPathInvalid},
-		{func(in *TVMonitoringInput) { in.RootFolderID = "unknown" }, ErrTVMonitoringRootUnavailable},
-		{func(in *TVMonitoringInput) { in.QualityProfileID++ }, ErrTVMonitoringProfileUnavailable},
-		{func(in *TVMonitoringInput) { in.SlotDefinitionID = "wrong" }, ErrTVRootSlotMismatch},
+		{func(in *store.TVMonitoringInput) { in.SeriesID++ }, store.ErrTVEpisodeNotInSeries},
+		{func(in *store.TVMonitoringInput) { in.Path = "../Outside" }, store.ErrTVMonitoringPathInvalid},
+		{func(in *store.TVMonitoringInput) { in.RootFolderID = "unknown" }, store.ErrTVMonitoringRootUnavailable},
+		{func(in *store.TVMonitoringInput) { in.QualityProfileID++ }, store.ErrTVMonitoringProfileUnavailable},
+		{func(in *store.TVMonitoringInput) { in.SlotDefinitionID = "wrong" }, store.ErrTVRootSlotMismatch},
 	} {
 		invalid := input
 		tc.mutate(&invalid)
@@ -86,8 +88,8 @@ func testTVMonitoring(t *testing.T, db *Store) {
 		t.Fatalf("unexpected library titles after invalid input: %d (%v)", count, err)
 	}
 	rollback := errors.New("reject transaction")
-	if err := db.Transact(ctx, func(tx *Tx) error {
-		if _, _, err := tx.SetTVEpisodeMonitoring(ctx, input); err != nil {
+	if err := db.Transact(ctx, func(tx *store.Tx) error {
+		if _, _, err := SetTVEpisodeMonitoring(ctx, tx, input); err != nil {
 			return err
 		}
 		return rollback
@@ -112,7 +114,7 @@ func testTVMonitoring(t *testing.T, db *Store) {
 	}
 	setReadOnly := func(readOnly bool) {
 		t.Helper()
-		if _, err := db.State.DB.ExecContext(ctx, Bind(db.IsPostgres(), "UPDATE root_folders SET read_only = ? WHERE id = ?"), readOnly, rootID); err != nil {
+		if _, err := db.State.DB.ExecContext(ctx, store.Bind(db.IsPostgres(), "UPDATE root_folders SET read_only = ? WHERE id = ?"), readOnly, rootID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -122,7 +124,7 @@ func testTVMonitoring(t *testing.T, db *Store) {
 		t.Fatalf("unmonitoring: %v, changed %t, %v", off, changed, err)
 	}
 	input.Monitored = true
-	if _, _, err := set(input); !errors.Is(err, ErrTVMonitoringRootUnavailable) {
+	if _, _, err := set(input); !errors.Is(err, store.ErrTVMonitoringRootUnavailable) {
 		t.Fatalf("allowed monitoring with read-only placement: %v", err)
 	}
 	setReadOnly(false)

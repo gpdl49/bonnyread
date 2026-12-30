@@ -1,6 +1,9 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"reflect"
 	"testing"
 
@@ -19,11 +22,11 @@ func testTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 	f := newTVImportFixture(t, config)
 	db := f.app.store
 	c := db.Catalog
-	series, _, err := db.IngestTVSeries(ctx, store.TVCatalogSeries{TVDBID: 902, Title: "Synthetic",
-		Seasons: []store.TVCatalogSeason{
+	series, _, err := tvcatalog.IngestTVSeries(ctx, db, model.TVCatalogSeries{TVDBID: 902, Title: "Synthetic",
+		Seasons: []model.TVCatalogSeason{
 			{TVDBID: 42, Number: 2},
-			{TVDBID: 40, Number: 0, Episodes: []store.TVCatalogEpisode{{TVDBID: 930, Number: 1}}},
-			{TVDBID: 41, Number: 1, Episodes: []store.TVCatalogEpisode{{TVDBID: 932, Number: 2}, {TVDBID: 931, Number: 1}}},
+			{TVDBID: 40, Number: 0, Episodes: []model.TVCatalogEpisode{{TVDBID: 930, Number: 1}}},
+			{TVDBID: 41, Number: 1, Episodes: []model.TVCatalogEpisode{{TVDBID: 932, Number: 2}, {TVDBID: 931, Number: 1}}},
 		}})
 	if err != nil {
 		t.Fatal(err)

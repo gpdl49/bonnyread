@@ -1,6 +1,8 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
@@ -92,9 +94,9 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	operator := principal(allowed)
 
 	aired := "2020-02-01"
-	series, _, err := app.store.IngestTVSeries(ctx, store.TVCatalogSeries{
+	series, _, err := tvcatalog.IngestTVSeries(ctx, app.store, model.TVCatalogSeries{
 		TVDBID: 101, Title: "Quiet Harbor", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
-		Seasons: []store.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: []store.TVCatalogEpisode{
+		Seasons: []model.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: []model.TVCatalogEpisode{
 			{TVDBID: 301, Title: "Pilot", Number: 1, AirDate: &aired},
 			{TVDBID: 302, Title: "Second", Number: 2, AirDate: &aired},
 		}}},

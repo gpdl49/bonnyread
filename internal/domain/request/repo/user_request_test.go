@@ -28,7 +28,7 @@ func TestUserRequestStorage(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		series := mustIngest(t, db, ingestFixture(), true)
+		series := seedRequestSeries(t, db)
 		child, err := db.Catalog.Entity.Query().Where(entity.ParentIDEQ(series.ID)).First(ctx)
 		if err != nil {
 			t.Fatal(err)

@@ -1,6 +1,9 @@
 package app_test
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"bytes"
 	"context"
 	"database/sql"
@@ -87,13 +90,13 @@ func newRequestServer(t *testing.T, database store.DatabaseConfig, configure ...
 	aired := "2020-01-01"
 	for n, seasons := range []int{2, 2, 2, 11, 2, 2, 2} {
 		id := int64(900 + n)
-		input := store.TVCatalogSeries{TVDBID: id, Title: fmt.Sprintf("Series %d", n), Airing: metadatarepo.TVDBAiring{OriginalCountry: "usa"}}
+		input := model.TVCatalogSeries{TVDBID: id, Title: fmt.Sprintf("Series %d", n), Airing: metadatarepo.TVDBAiring{OriginalCountry: "usa"}}
 		for number := 1; number <= seasons; number++ {
 			season := id*1000 + int64(number)*10
-			input.Seasons = append(input.Seasons, store.TVCatalogSeason{TVDBID: season, Number: number,
-				Episodes: []store.TVCatalogEpisode{{TVDBID: season + 1, Number: 1, AirDate: &aired}, {TVDBID: season + 2, Number: 2, AirDate: &aired}}})
+			input.Seasons = append(input.Seasons, model.TVCatalogSeason{TVDBID: season, Number: number,
+				Episodes: []model.TVCatalogEpisode{{TVDBID: season + 1, Number: 1, AirDate: &aired}, {TVDBID: season + 2, Number: 2, AirDate: &aired}}})
 		}
-		row, _, err := seed.IngestTVSeries(ctx, input)
+		row, _, err := tvcatalog.IngestTVSeries(ctx, seed, input)
 		s.must(err)
 		ids := []string{strconv.FormatInt(row.ID, 10)}
 		for _, season := range seed.Catalog.Entity.Query().Where(entity.ParentIDEQ(row.ID)).Order(entity.ByNumber()).IDsX(ctx) {

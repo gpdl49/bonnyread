@@ -5,6 +5,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
 	"errors"
@@ -110,7 +111,7 @@ func eligibleTVSearch(slot *ent.ItemSlot, now time.Time) bool {
 	}
 	return numbering && info.SeasonNumber > 0 && info.EpisodeNumber > 0 &&
 		!valueOf(placement.Edges.Title.UseSceneNumbering) && !info.UnverifiedScene &&
-		row.CatalogState == item.CatalogStateComplete && tvEpisodeBody(now, row, info, slot).Wanted
+		row.CatalogState == item.CatalogStateComplete && tv.EpisodeView(now, row, info, slot).Wanted
 }
 
 func tvDailyAmbiguousProblem() error {

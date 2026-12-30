@@ -5,6 +5,10 @@ import (
 	"errors"
 	"reflect"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -41,7 +45,7 @@ func executeTVRequestPlan(ctx context.Context, tx *store.Tx, intent request.Inte
 	}
 	// The request is the Title's Intent (DOM-052).
 	input.IntentRecorded = true
-	placement, err := tx.EnsureTVMonitoringTitleSlot(ctx, input)
+	placement, err := tvcatalog.EnsureTVMonitoringTitleSlot(ctx, tx, input)
 	if err != nil {
 		return nil, err
 	}
@@ -77,9 +81,9 @@ func executeTVRequestPlan(ctx context.Context, tx *store.Tx, intent request.Inte
 // An existing Follow owns its search-on-add setting. The all preset requires
 // its admission and monitoring policies to admit and monitor new members.
 func ensurePlannedFollow(ctx context.Context, tx *store.Tx, id int64, plan *tvRequestPlan, searchOnAdd bool) error {
-	policy := store.TVFollowPolicy{Admission: follow.AdmissionAll, Monitor: follow.MonitorAll, SearchOnAdd: searchOnAdd}
-	_, _, err := tx.EnsureTVFollow(ctx, id, plan.SlotID, policy, plan.IncludeSpecials)
-	if !errors.Is(err, store.ErrTVFollowConflict) {
+	policy := tvcatalog.TVFollowPolicy{Admission: follow.AdmissionAll, Monitor: follow.MonitorAll, SearchOnAdd: searchOnAdd}
+	_, _, err := tvcatalog.EnsureTVFollow(ctx, tx, id, plan.SlotID, policy, plan.IncludeSpecials)
+	if !errors.Is(err, catalogrow.ErrTVFollowConflict) {
 		return err
 	}
 	compatible, readErr := tx.Catalog.Follow.Query().Where(follow.EntityIDEQ(id), follow.SlotDefinitionIDEQ(plan.SlotID), follow.AdmissionEQ(policy.Admission), follow.MonitorEQ(policy.Monitor)).Exist(ctx)

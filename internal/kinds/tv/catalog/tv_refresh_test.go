@@ -1,6 +1,9 @@
 package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,11 +27,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
-// eachTVEngine runs a test on SQLite, and on PostgreSQL when it is configured.
-func eachTVEngine(t *testing.T, test func(*testing.T, *Store)) {
+// eachTVEngine runs a test on SQLite, and on store.PostgreSQL when it is configured.
+func eachTVEngine(t *testing.T, test func(*testing.T, *store.Store)) {
 	t.Run("sqlite", func(t *testing.T) { test(t, openTVTestStore(t)) })
 	t.Run("postgres", func(t *testing.T) {
-		db, err := OpenConfigured(t.Context(), t.TempDir(), PostgreSQL(storetest.PostgresDSN(t)), BackupOptions{})
+		db, err := store.OpenConfigured(t.Context(), t.TempDir(), store.PostgreSQL(storetest.PostgresDSN(t)), store.BackupOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -37,12 +40,12 @@ func eachTVEngine(t *testing.T, test func(*testing.T, *Store)) {
 	})
 }
 
-func mustRefresh(t *testing.T, db *Store, input TVCatalogSeries) *ent.Entity {
+func mustRefresh(t *testing.T, db *store.Store, input model.TVCatalogSeries) *ent.Entity {
 	t.Helper()
 	if input.FetchStartedAt.IsZero() {
 		input.FetchStartedAt = time.Now()
 	}
-	series, err := db.RefreshTVSeries(t.Context(), input)
+	series, err := RefreshTVSeries(t.Context(), db, input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +55,7 @@ func mustRefresh(t *testing.T, db *Store, input TVCatalogSeries) *ent.Entity {
 	return series
 }
 
-func tvEpisode(t *testing.T, db *Store, id int64) *ent.EpisodeInfo {
+func tvEpisode(t *testing.T, db *store.Store, id int64) *ent.EpisodeInfo {
 	t.Helper()
 	episode, err := db.TVEpisodeByTVDBID(t.Context(), id)
 	if err != nil {
@@ -61,7 +64,7 @@ func tvEpisode(t *testing.T, db *Store, id int64) *ent.EpisodeInfo {
 	return episode
 }
 
-func tvSeasonRow(t *testing.T, db *Store, id string) *ent.Entity {
+func tvSeasonRow(t *testing.T, db *store.Store, id string) *ent.Entity {
 	t.Helper()
 	row, err := db.Catalog.ExternalID.Query().Where(externalid.NamespaceEQ("season"), externalid.ValueEQ(id)).QueryEntity().Only(t.Context())
 	if err != nil {
@@ -71,7 +74,7 @@ func tvSeasonRow(t *testing.T, db *Store, id string) *ent.Entity {
 }
 
 // checkTVPlace checks an episode's number and every mirror of its season.
-func checkTVPlace(t *testing.T, db *Store, id int64, season *ent.Entity, number int) {
+func checkTVPlace(t *testing.T, db *store.Store, id int64, season *ent.Entity, number int) {
 	t.Helper()
 	got := tvEpisode(t, db, id)
 	node := got.Edges.Item
@@ -82,7 +85,7 @@ func checkTVPlace(t *testing.T, db *Store, id int64, season *ent.Entity, number 
 }
 
 func TestRefreshTVSeriesUpdatesAndAdds(t *testing.T) {
-	eachTVEngine(t, func(t *testing.T, db *Store) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		created := mustIngest(t, db, ingestFixture(), true)
 		first := tvEpisode(t, db, 930)
@@ -95,8 +98,8 @@ func TestRefreshTVSeriesUpdatesAndAdds(t *testing.T) {
 		input.Seasons[1].Episodes[0].AbsoluteNumber = nil
 		input.Seasons[1].Episodes[1].AirDate = nil
 		runtimeMin := 39
-		input.Seasons[1].Episodes = append(input.Seasons[1].Episodes, TVCatalogEpisode{TVDBID: 932, Title: "Third Lamp", Number: 3, RuntimeMin: &runtimeMin})
-		input.Seasons = append(input.Seasons, TVCatalogSeason{TVDBID: 913, Number: 3, Episodes: []TVCatalogEpisode{{TVDBID: 950, Number: 1}}})
+		input.Seasons[1].Episodes = append(input.Seasons[1].Episodes, model.TVCatalogEpisode{TVDBID: 932, Title: "Third Lamp", Number: 3, RuntimeMin: &runtimeMin})
+		input.Seasons = append(input.Seasons, model.TVCatalogSeason{TVDBID: 913, Number: 3, Episodes: []model.TVCatalogEpisode{{TVDBID: 950, Number: 1}}})
 
 		series := mustRefresh(t, db, input)
 		info, err := db.Catalog.SeriesInfo.Get(ctx, series.ID)
@@ -129,9 +132,9 @@ func TestRefreshTVSeriesUpdatesAndAdds(t *testing.T) {
 }
 
 func TestRefreshTVSeriesUnchanged(t *testing.T) {
-	eachTVEngine(t, func(t *testing.T, db *Store) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
 		mustIngest(t, db, ingestFixture(), true)
-		// Compare persisted timestamps, which have microsecond precision in PostgreSQL.
+		// Compare persisted timestamps, which have microsecond precision in store.PostgreSQL.
 		created := tvSeriesRow(t, db)
 		before := catalogRowsIgnoringRefreshTime(t, db, created.ID)
 		refreshed := mustRefresh(t, db, ingestFixture())
@@ -150,17 +153,17 @@ func TestRefreshTVSeriesUnchanged(t *testing.T) {
 func TestRefreshTVSeriesRenumbers(t *testing.T) {
 	for _, test := range []struct {
 		name   string
-		change func(*TVCatalogSeries)
+		change func(*model.TVCatalogSeries)
 	}{
-		{"episode swap", func(s *TVCatalogSeries) {
+		{"episode swap", func(s *model.TVCatalogSeries) {
 			s.Seasons[1].Episodes[0].Number, s.Seasons[1].Episodes[1].Number = 2, 1
 		}},
-		{"insertion shifts later episodes", func(s *TVCatalogSeries) {
+		{"insertion shifts later episodes", func(s *model.TVCatalogSeries) {
 			s.Seasons[1].Episodes[0].Number, s.Seasons[1].Episodes[1].Number = 2, 3
-			s.Seasons[1].Episodes = append(s.Seasons[1].Episodes, TVCatalogEpisode{TVDBID: 929, Number: 1})
+			s.Seasons[1].Episodes = append(s.Seasons[1].Episodes, model.TVCatalogEpisode{TVDBID: 929, Number: 1})
 		}},
-		{"season swap", func(s *TVCatalogSeries) { s.Seasons[1].Number, s.Seasons[2].Number = 2, 1 }},
-		{"specials become a regular season", func(s *TVCatalogSeries) {
+		{"season swap", func(s *model.TVCatalogSeries) { s.Seasons[1].Number, s.Seasons[2].Number = 2, 1 }},
+		{"specials become a regular season", func(s *model.TVCatalogSeries) {
 			s.Seasons[0].Number, s.Seasons[1].Number = 1, 0
 			for i := range s.Seasons[0].Episodes {
 				episode := &s.Seasons[0].Episodes[i]
@@ -168,29 +171,29 @@ func TestRefreshTVSeriesRenumbers(t *testing.T) {
 			}
 			s.Seasons[1].Episodes[0].AiredAfterSeason = new(1)
 		}},
-		{"episodes trade seasons at one number", func(s *TVCatalogSeries) {
+		{"episodes trade seasons at one number", func(s *model.TVCatalogSeries) {
 			a, b := &s.Seasons[1].Episodes[0], &s.Seasons[2].Episodes[0]
 			*a, *b = *b, *a
 		}},
-		{"placed special trades with an episode", func(s *TVCatalogSeries) {
+		{"placed special trades with an episode", func(s *model.TVCatalogSeries) {
 			a, b := &s.Seasons[0].Episodes[0], &s.Seasons[1].Episodes[0]
 			*a, *b = *b, *a
 			a.AiredAfterSeason, b.AiredBeforeSeason, b.AiredBeforeEpisode = new(1), nil, nil
 		}},
-		{"split into a new season", func(s *TVCatalogSeries) {
+		{"split into a new season", func(s *model.TVCatalogSeries) {
 			moved := s.Seasons[1].Episodes[1]
 			moved.Number = 1
 			s.Seasons[1].Episodes = s.Seasons[1].Episodes[:1]
 			s.Seasons[2].Number = 3
-			s.Seasons = append(s.Seasons, TVCatalogSeason{TVDBID: 913, Number: 2, Episodes: []TVCatalogEpisode{moved}})
+			s.Seasons = append(s.Seasons, model.TVCatalogSeason{TVDBID: 913, Number: 2, Episodes: []model.TVCatalogEpisode{moved}})
 		}},
-		{"season swap with episodes trading rows", func(s *TVCatalogSeries) {
+		{"season swap with episodes trading rows", func(s *model.TVCatalogSeries) {
 			s.Seasons[1].Number, s.Seasons[2].Number = 2, 1
 			s.Seasons[1].Episodes, s.Seasons[2].Episodes = s.Seasons[2].Episodes, s.Seasons[1].Episodes
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			eachTVEngine(t, func(t *testing.T, db *Store) {
+			eachTVEngine(t, func(t *testing.T, db *store.Store) {
 				mustIngest(t, db, ingestFixture(), true)
 				seasonIDs, episodeIDs := map[string]int64{}, map[int64]int64{}
 				for _, id := range []string{"910", "911", "912"} {
@@ -212,7 +215,7 @@ func TestRefreshTVSeriesRenumbers(t *testing.T) {
 						t.Errorf("episode %d moved from row %d to %d", id, row, got)
 					}
 				}
-				seasons, err := input.resolve()
+				seasons, err := resolveSeries(input)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -236,7 +239,7 @@ func TestRefreshTVSeriesRenumbers(t *testing.T) {
 	}
 }
 
-func tvSeriesRow(t *testing.T, db *Store) *ent.Entity {
+func tvSeriesRow(t *testing.T, db *store.Store) *ent.Entity {
 	t.Helper()
 	series, err := db.TVSeriesByTVDBID(t.Context(), 900)
 	if err != nil {
@@ -246,7 +249,7 @@ func tvSeriesRow(t *testing.T, db *Store) *ent.Entity {
 }
 
 func TestRefreshTVSeriesPreservesOtherData(t *testing.T) {
-	eachTVEngine(t, func(t *testing.T, db *Store) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		must := func(err error) {
 			t.Helper()
@@ -255,15 +258,15 @@ func TestRefreshTVSeriesPreservesOtherData(t *testing.T) {
 			}
 		}
 		series := mustIngest(t, db, ingestFixture(), true)
-		show, err := db.CreateTVTitle(ctx, TVTitleInput{SeriesID: series.ID, UseSceneNumbering: new(true), IncludeSpecials: true})
+		show, err := db.CreateTVTitle(ctx, store.TVTitleInput{SeriesID: series.ID, UseSceneNumbering: new(true), IncludeSpecials: true})
 		must(err)
 		must(db.Catalog.RootFolder.Create().SetID("tv").SetPath("/fixtures/tv").SetMarker(uuid.New()).SetMediaKind(rootfolder.MediaKindTv).Exec(ctx))
 		must(db.Catalog.SlotDefinition.Create().SetID("tv-hd").SetName("HD").SetMediaKind(slotdefinition.MediaKindTv).
 			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("HD").Exec(ctx))
-		slot, err := db.CreateTVTitleSlot(ctx, TVTitleSlotInput{TitleID: show.ID, SlotDefinitionID: "tv-hd", RootFolderID: "tv",
+		slot, err := db.CreateTVTitleSlot(ctx, store.TVTitleSlotInput{TitleID: show.ID, SlotDefinitionID: "tv-hd", RootFolderID: "tv",
 			Path: "Paper Lighthouse", QualityProfileID: 1, Monitored: new(false), SeasonFolder: new(false)})
 		must(err)
-		alias, err := db.CreateTVSceneTitle(ctx, TVSceneTitleInput{SeriesID: series.ID, Title: "Lighthouse S2",
+		alias, err := db.CreateTVSceneTitle(ctx, store.TVSceneTitleInput{SeriesID: series.ID, Title: "Lighthouse S2",
 			Source: alttitle.SourceXem, Usage: alttitle.UsageParse, SeasonScope: 2})
 		must(err)
 		userAlias, err := db.Catalog.AltTitle.Create().SetEntityID(series.ID).SetTitle("Lamp Show").SetCleanTitle("lamp show").
@@ -325,7 +328,7 @@ func TestRefreshTVSeriesPreservesOtherData(t *testing.T) {
 }
 
 func TestRefreshTVSeriesKeepsOmittedRows(t *testing.T) {
-	eachTVEngine(t, func(t *testing.T, db *Store) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
 		mustIngest(t, db, ingestFixture(), true)
 		fog, omitted, last := tvSeasonRow(t, db, "911"), tvEpisode(t, db, 931), tvEpisode(t, db, 940)
 		input := ingestFixture()
@@ -369,47 +372,47 @@ func TestRefreshTVSeriesRestoresListedStates(t *testing.T) {
 }
 
 func TestRefreshTVSeriesRejects(t *testing.T) {
-	conflict := func(err error) bool { return errors.Is(err, ErrTVRefreshConflict) }
+	conflict := func(err error) bool { return errors.Is(err, model.ErrTVRefreshConflict) }
 	invalid := func(err error) bool { return !conflict(err) && !ent.IsConstraintError(err) }
-	last := func(s *TVCatalogSeries) *TVCatalogEpisode { return &s.Seasons[2].Episodes[0] }
+	last := func(s *model.TVCatalogSeries) *model.TVCatalogEpisode { return &s.Seasons[2].Episodes[0] }
 	tests := []struct {
 		name, mention string
 		check         func(error) bool
-		change        func(*TVCatalogSeries)
+		change        func(*model.TVCatalogSeries)
 	}{
-		{"unknown series", "series 901", ent.IsNotFound, func(s *TVCatalogSeries) { s.TVDBID = 901 }},
-		{"merged series ID", "series 899", conflict, func(s *TVCatalogSeries) { s.TVDBID = 899 }},
-		{"omitted episode holds the number", "episode 939", conflict, func(s *TVCatalogSeries) { last(s).TVDBID = 939 }},
-		{"omitted season holds the number", "season 919", conflict, func(s *TVCatalogSeries) { s.Seasons[2].TVDBID = 919 }},
-		{"omitted placed special in a regular season", "season 910", conflict, func(s *TVCatalogSeries) {
+		{"unknown series", "series 901", ent.IsNotFound, func(s *model.TVCatalogSeries) { s.TVDBID = 901 }},
+		{"merged series ID", "series 899", conflict, func(s *model.TVCatalogSeries) { s.TVDBID = 899 }},
+		{"omitted episode holds the number", "episode 939", conflict, func(s *model.TVCatalogSeries) { last(s).TVDBID = 939 }},
+		{"omitted season holds the number", "season 919", conflict, func(s *model.TVCatalogSeries) { s.Seasons[2].TVDBID = 919 }},
+		{"omitted placed special in a regular season", "season 910", conflict, func(s *model.TVCatalogSeries) {
 			s.Seasons[0].Number, s.Seasons[0].Episodes = 4, nil
 		}},
-		{"episode of another series", "episode 700", conflict, func(s *TVCatalogSeries) { last(s).TVDBID, last(s).Number = 700, 9 }},
-		{"season of another series", "season 600", conflict, func(s *TVCatalogSeries) { s.Seasons[2].TVDBID, s.Seasons[2].Number = 600, 9 }},
-		{"retired episode ID", "episode 941", conflict, func(s *TVCatalogSeries) { last(s).TVDBID, last(s).Number = 941, 9 }},
-		{"no fetch time", "fetch time", invalid, func(s *TVCatalogSeries) { s.FetchStartedAt = time.Time{} }},
-		{"future fetch time", "fetch time", invalid, func(s *TVCatalogSeries) { s.FetchStartedAt = time.Now().Add(time.Hour) }},
-		{"no series ID", "series ID", invalid, func(s *TVCatalogSeries) { s.TVDBID = 0 }},
-		{"nameless series", "series 900", invalid, func(s *TVCatalogSeries) { s.Title = " " }},
-		{"invalid year", "series 900", invalid, func(s *TVCatalogSeries) { s.Year = new(0) }},
-		{"missing season ID", "season 0", invalid, func(s *TVCatalogSeries) { s.Seasons[2].TVDBID = 0 }},
-		{"negative season number", "season 912", invalid, func(s *TVCatalogSeries) { s.Seasons[2].Number = -1 }},
-		{"repeated season ID", "season 911", invalid, func(s *TVCatalogSeries) { s.Seasons[2].TVDBID = 911 }},
-		{"repeated season number", "season 912", invalid, func(s *TVCatalogSeries) { s.Seasons[2].Number = 1 }},
-		{"negative episode number", "episode 940", invalid, func(s *TVCatalogSeries) { last(s).Number = -1 }},
-		{"negative absolute number", "episode 940", invalid, func(s *TVCatalogSeries) { last(s).AbsoluteNumber = new(-1) }},
-		{"repeated episode ID", "episode 930", invalid, func(s *TVCatalogSeries) { last(s).TVDBID = 930 }},
-		{"repeated episode number", "episode 931", invalid, func(s *TVCatalogSeries) { s.Seasons[1].Episodes[1].Number = 1 }},
-		{"placement outside specials", "episode 940", invalid, func(s *TVCatalogSeries) { last(s).AiredAfterSeason = new(1) }},
-		{"negative placement", "episode 920", invalid, func(s *TVCatalogSeries) { s.Seasons[0].Episodes[0].AiredBeforeSeason = new(-1) }},
-		{"invalid date", "episode 940", invalid, func(s *TVCatalogSeries) { last(s).AirDate = new("2024-02-30") }},
-		{"unknown country", "episode 930", invalid, func(s *TVCatalogSeries) { s.Airing.(*testEpisodeAiring).OriginalCountry = "zzz" }},
+		{"episode of another series", "episode 700", conflict, func(s *model.TVCatalogSeries) { last(s).TVDBID, last(s).Number = 700, 9 }},
+		{"season of another series", "season 600", conflict, func(s *model.TVCatalogSeries) { s.Seasons[2].TVDBID, s.Seasons[2].Number = 600, 9 }},
+		{"retired episode ID", "episode 941", conflict, func(s *model.TVCatalogSeries) { last(s).TVDBID, last(s).Number = 941, 9 }},
+		{"no fetch time", "fetch time", invalid, func(s *model.TVCatalogSeries) { s.FetchStartedAt = time.Time{} }},
+		{"future fetch time", "fetch time", invalid, func(s *model.TVCatalogSeries) { s.FetchStartedAt = time.Now().Add(time.Hour) }},
+		{"no series ID", "series ID", invalid, func(s *model.TVCatalogSeries) { s.TVDBID = 0 }},
+		{"nameless series", "series 900", invalid, func(s *model.TVCatalogSeries) { s.Title = " " }},
+		{"invalid year", "series 900", invalid, func(s *model.TVCatalogSeries) { s.Year = new(0) }},
+		{"missing season ID", "season 0", invalid, func(s *model.TVCatalogSeries) { s.Seasons[2].TVDBID = 0 }},
+		{"negative season number", "season 912", invalid, func(s *model.TVCatalogSeries) { s.Seasons[2].Number = -1 }},
+		{"repeated season ID", "season 911", invalid, func(s *model.TVCatalogSeries) { s.Seasons[2].TVDBID = 911 }},
+		{"repeated season number", "season 912", invalid, func(s *model.TVCatalogSeries) { s.Seasons[2].Number = 1 }},
+		{"negative episode number", "episode 940", invalid, func(s *model.TVCatalogSeries) { last(s).Number = -1 }},
+		{"negative absolute number", "episode 940", invalid, func(s *model.TVCatalogSeries) { last(s).AbsoluteNumber = new(-1) }},
+		{"repeated episode ID", "episode 930", invalid, func(s *model.TVCatalogSeries) { last(s).TVDBID = 930 }},
+		{"repeated episode number", "episode 931", invalid, func(s *model.TVCatalogSeries) { s.Seasons[1].Episodes[1].Number = 1 }},
+		{"placement outside specials", "episode 940", invalid, func(s *model.TVCatalogSeries) { last(s).AiredAfterSeason = new(1) }},
+		{"negative placement", "episode 920", invalid, func(s *model.TVCatalogSeries) { s.Seasons[0].Episodes[0].AiredBeforeSeason = new(-1) }},
+		{"invalid date", "episode 940", invalid, func(s *model.TVCatalogSeries) { last(s).AirDate = new("2024-02-30") }},
+		{"unknown country", "episode 930", invalid, func(s *model.TVCatalogSeries) { s.Airing.(*testEpisodeAiring).OriginalCountry = "zzz" }},
 	}
-	eachTVEngine(t, func(t *testing.T, db *Store) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		series := mustIngest(t, db, ingestFixture(), true)
-		mustIngest(t, db, TVCatalogSeries{TVDBID: 500, Title: "Neighbour", Seasons: []TVCatalogSeason{
-			{TVDBID: 600, Number: 1, Episodes: []TVCatalogEpisode{{TVDBID: 700, Number: 1}}},
+		mustIngest(t, db, model.TVCatalogSeries{TVDBID: 500, Title: "Neighbour", Seasons: []model.TVCatalogSeason{
+			{TVDBID: 600, Number: 1, Episodes: []model.TVCatalogEpisode{{TVDBID: 700, Number: 1}}},
 		}}, true)
 		for _, retired := range []*ent.ExternalIDCreate{
 			db.Catalog.ExternalID.Create().SetNamespace("series").SetValue("899").SetEntityID(series.ID).SetMergedIntoValue("900"),
@@ -425,7 +428,7 @@ func TestRefreshTVSeriesRejects(t *testing.T) {
 				input := ingestFixture()
 				input.Seasons[1].Title, input.FetchStartedAt = "Must not be stored", time.Now()
 				test.change(&input)
-				got, err := db.RefreshTVSeries(ctx, input)
+				got, err := RefreshTVSeries(ctx, db, input)
 				if err == nil || got != nil || !test.check(err) || !strings.Contains(err.Error(), test.mention) {
 					t.Fatalf("got %v, %v, want an error about %s", got, err, test.mention)
 				}
@@ -452,8 +455,8 @@ func TestRefreshTVSeriesRollsBack(t *testing.T) {
 	input := ingestFixture()
 	input.Title, input.FetchStartedAt = "Doomed", time.Now()
 	input.Seasons[1].Number, input.Seasons[2].Number = 2, 1
-	input.Seasons[2].Episodes = append(input.Seasons[2].Episodes, TVCatalogEpisode{TVDBID: 941, Number: 2})
-	if series, err := db.RefreshTVSeries(t.Context(), input); err == nil || series != nil || !strings.Contains(err.Error(), "forced failure") {
+	input.Seasons[2].Episodes = append(input.Seasons[2].Episodes, model.TVCatalogEpisode{TVDBID: 941, Number: 2})
+	if series, err := RefreshTVSeries(t.Context(), db, input); err == nil || series != nil || !strings.Contains(err.Error(), "forced failure") {
 		t.Fatalf("got %v, %v, want the forced failure", series, err)
 	}
 	if after := catalogRows(t, db); !slices.Equal(after, before) {
@@ -461,7 +464,7 @@ func TestRefreshTVSeriesRollsBack(t *testing.T) {
 	}
 }
 
-func tvDeltas(t *testing.T, db *Store) []TVRefreshDelta {
+func tvDeltas(t *testing.T, db *store.Store) []TVRefreshDelta {
 	t.Helper()
 	rows, err := db.Catalog.Event.Query().Where(event.TypeEQ(TVRefreshedEvent), event.TopicEQ("tv")).Order(ent.Asc(event.FieldID)).All(t.Context())
 	if err != nil {
@@ -477,7 +480,7 @@ func tvDeltas(t *testing.T, db *Store) []TVRefreshDelta {
 }
 
 func TestRefreshTVSeriesRefusesStaleSnapshots(t *testing.T) {
-	eachTVEngine(t, func(t *testing.T, db *Store) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
 		created := mustIngest(t, db, ingestFixture(), true)
 		refuse := func(at time.Time) {
 			t.Helper()
@@ -485,7 +488,7 @@ func TestRefreshTVSeriesRefusesStaleSnapshots(t *testing.T) {
 			input := ingestFixture()
 			input.Title, input.FetchStartedAt = "Stale", at
 			input.Seasons[1].Number, input.Seasons[2].Number = 2, 1
-			if series, err := db.RefreshTVSeries(t.Context(), input); !errors.Is(err, ErrTVRefreshStale) || series != nil {
+			if series, err := RefreshTVSeries(t.Context(), db, input); !errors.Is(err, model.ErrTVRefreshStale) || series != nil {
 				t.Fatalf("snapshot from %v: got %v, %v", at, series, err)
 			}
 			if after := catalogRows(t, db); !slices.Equal(after, before) || len(tvDeltas(t, db)) != deltas {
@@ -507,8 +510,8 @@ func TestRefreshTVSeriesRefusesStaleSnapshots(t *testing.T) {
 		other := ingestFixture()
 		other.Title, other.FetchStartedAt = "Same time", input.FetchStartedAt
 		other.Seasons[1].Number, other.Seasons[2].Number = 2, 1
-		other.Seasons[2].Episodes = append(other.Seasons[2].Episodes, TVCatalogEpisode{TVDBID: 941, Number: 2})
-		for _, same := range []TVCatalogSeries{input, other} {
+		other.Seasons[2].Episodes = append(other.Seasons[2].Episodes, model.TVCatalogEpisode{TVDBID: 941, Number: 2})
+		for _, same := range []model.TVCatalogSeries{input, other} {
 			if got := mustRefresh(t, db, same); got.ID != first.ID || got.Title != "Newer" || !got.UpdatedAt.Equal(first.UpdatedAt) {
 				t.Fatalf("refresh at the stored time returned %v, want %v", got, first)
 			}
@@ -532,7 +535,7 @@ func TestRefreshTVSeriesRefusesStaleSnapshots(t *testing.T) {
 
 // Whatever order the writers run in, the latest fetch decides the final state.
 func TestRefreshTVSeriesConcurrently(t *testing.T) {
-	eachTVEngine(t, func(t *testing.T, db *Store) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
 		mustIngest(t, db, ingestFixture(), true)
 		time.Sleep(20 * time.Millisecond)
 		base := time.Now().Add(-10 * time.Millisecond)
@@ -545,7 +548,7 @@ func TestRefreshTVSeriesConcurrently(t *testing.T) {
 				if i%2 == 0 {
 					input.Seasons[1].Number, input.Seasons[2].Number = 2, 1
 				}
-				_, err := db.RefreshTVSeries(context.WithoutCancel(t.Context()), input)
+				_, err := RefreshTVSeries(context.WithoutCancel(t.Context()), db, input)
 				results <- err
 			}()
 		}
@@ -553,7 +556,7 @@ func TestRefreshTVSeriesConcurrently(t *testing.T) {
 		for range callers {
 			if err := <-results; err == nil {
 				applied++
-			} else if !errors.Is(err, ErrTVRefreshStale) {
+			} else if !errors.Is(err, model.ErrTVRefreshStale) {
 				t.Error(err)
 			}
 		}
@@ -567,7 +570,7 @@ func TestRefreshTVSeriesConcurrently(t *testing.T) {
 }
 
 func TestRefreshTVSeriesPublishesDelta(t *testing.T) {
-	eachTVEngine(t, func(t *testing.T, db *Store) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
 		series := mustIngest(t, db, ingestFixture(), true)
 		season := func(id string) string { return strconv.FormatInt(tvSeasonRow(t, db, id).ID, 10) }
 		episode := func(id int64) string { return strconv.FormatInt(tvEpisode(t, db, id).ID, 10) }
@@ -576,8 +579,8 @@ func TestRefreshTVSeriesPublishesDelta(t *testing.T) {
 		input.Seasons[1].Number = 4                               // 911, 930 and 931 are renumbered.
 		input.Seasons[1].Episodes = input.Seasons[1].Episodes[:1] // 931 is omitted.
 		input.Seasons[1].Episodes[0].Title = "Lamp One"           // 930 is also updated.
-		input.Seasons[2].Episodes = append(input.Seasons[2].Episodes, TVCatalogEpisode{TVDBID: 941, Number: 2})
-		input.Seasons = append(input.Seasons, TVCatalogSeason{TVDBID: 913, Number: 3})
+		input.Seasons[2].Episodes = append(input.Seasons[2].Episodes, model.TVCatalogEpisode{TVDBID: 941, Number: 2})
+		input.Seasons = append(input.Seasons, model.TVCatalogSeason{TVDBID: 913, Number: 3})
 		mustRefresh(t, db, input)
 		want := TVRefreshDelta{
 			Type: TVRefreshedEvent, SeriesID: series.ID,
@@ -603,10 +606,10 @@ func TestRefreshTVSeriesRollsBackWithDelta(t *testing.T) {
 	mustIngest(t, db, ingestFixture(), true)
 	before := catalogRows(t, db)
 	failure := errors.New("forced publish failure")
-	db.OnPublish = func(context.Context, *Tx, *ent.Event) error { return failure }
+	db.OnPublish = func(context.Context, *store.Tx, *ent.Event) error { return failure }
 	input := ingestFixture()
 	input.Title, input.FetchStartedAt = "Doomed", time.Now()
-	if series, err := db.RefreshTVSeries(t.Context(), input); !errors.Is(err, failure) || series != nil {
+	if series, err := RefreshTVSeries(t.Context(), db, input); !errors.Is(err, failure) || series != nil {
 		t.Fatalf("got %v, %v, want the publish failure", series, err)
 	}
 	if after := catalogRows(t, db); !slices.Equal(after, before) || len(tvDeltas(t, db)) != 0 {

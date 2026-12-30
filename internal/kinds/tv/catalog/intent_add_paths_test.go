@@ -1,11 +1,11 @@
 package catalog
 
 import (
+	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
+
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
 
 	"github.com/google/uuid"
 
@@ -22,7 +22,7 @@ func titleIntents(t *testing.T, db *store.Store, owner *ent.Title) []*ent.Intent
 	t.Helper()
 	var rows []*ent.Intent
 	if err := db.Transact(t.Context(), func(tx *store.Tx) (err error) {
-		rows, err = TitleIntents(t.Context(), tx, owner)
+		rows, err = libraryrepo.TitleIntents(t.Context(), tx, owner)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -35,19 +35,14 @@ func titleIntents(t *testing.T, db *store.Store, owner *ent.Title) []*ent.Intent
 // Title in the default TV slot. A placement made for a user request leaves the
 // Intent to the request.
 func TestTVAddPathsRecordIntents(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
-		db, err := store.OpenConfigured(ctx, t.TempDir(), config, store.BackupOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer db.Close()
 		c := db.Catalog
 
 		// No TV slot yet: a series type choice still creates its Title.
 		early := createTVTestSeries(t, db, 860)
 		if err := db.Transact(ctx, func(tx *store.Tx) error {
-			_, err := tx.SetTVSeriesType(ctx, early.ID, title.SeriesTypeDaily)
+			_, err := SetTVSeriesType(ctx, tx, early.ID, title.SeriesTypeDaily)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -66,7 +61,7 @@ func TestTVAddPathsRecordIntents(t *testing.T) {
 			t.Helper()
 			var ts *ent.TitleSlot
 			if err := db.Transact(ctx, func(tx *store.Tx) (err error) {
-				ts, err = tx.EnsureTVMonitoringTitleSlot(ctx, store.TVMonitoringInput{SeriesID: seriesID, SlotDefinitionID: slotID,
+				ts, err = EnsureTVMonitoringTitleSlot(ctx, tx, store.TVMonitoringInput{SeriesID: seriesID, SlotDefinitionID: slotID,
 					RootFolderID: rootID, QualityProfileID: profile.ID, Path: "Show", IntentRecorded: recorded, RequestedBy: ""})
 				return err
 			}); err != nil {
@@ -84,7 +79,7 @@ func TestTVAddPathsRecordIntents(t *testing.T) {
 			t.Errorf("request placement intents = %+v", rows)
 		}
 		if err := db.Transact(ctx, func(tx *store.Tx) error {
-			_, err := tx.SetTVSeriesType(ctx, typed.ID, title.SeriesTypeAnime)
+			_, err := SetTVSeriesType(ctx, tx, typed.ID, title.SeriesTypeAnime)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -103,21 +98,9 @@ func TestTVAddPathsRecordIntents(t *testing.T) {
 
 		earlyTitle := c.Title.Query().Where(title.EntityIDEQ(early.ID)).OnlyX(ctx)
 		requestedTitle := c.Title.Query().Where(title.EntityIDEQ(requested.ID)).OnlyX(ctx)
-		ids, err := TitlesWithoutActiveIntent(ctx, db)
+		ids, err := libraryrepo.TitlesWithoutActiveIntent(ctx, db)
 		if err != nil || len(ids) != 2 || ids[0] != earlyTitle.ID || ids[1] != requestedTitle.ID {
 			t.Errorf("titles without an active intent = %v %v, want [%d %d]", ids, err, earlyTitle.ID, requestedTitle.ID)
 		}
 	})
-}
-
-func createTVTestSeries(t *testing.T, db *store.Store, tvdbID int64) *ent.Entity {
-	t.Helper()
-	row, err := db.CreateTVSeries(t.Context(), store.TVSeriesInput{
-		TVDBID: tvdbID, Title: "Signal Station", SuggestedSeriesType: seriesinfo.SuggestedSeriesTypeDaily,
-		OriginalLanguage: "en", Status: entity.StatusContinuing,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return row
 }

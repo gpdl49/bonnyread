@@ -5,6 +5,10 @@ import (
 	"errors"
 	"strconv"
 
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
 
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
@@ -166,7 +170,7 @@ func fulfilRequestedEpisode(ctx context.Context, tx *store.Tx, row *ent.Intent) 
 
 // monitorRequestedEpisode uses a placement validated in the same transaction.
 func monitorRequestedEpisode(ctx context.Context, tx *store.Tx, input store.TVMonitoringInput, placementID int64) (*ent.ItemSlot, error) {
-	slot, changed, err := tx.SetTVEpisodeMonitoring(ctx, input)
+	slot, changed, err := tvcatalog.SetTVEpisodeMonitoring(ctx, tx, input)
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +231,7 @@ func checkRequestRetry(ctx context.Context, tx *store.Tx, scope request.Fulfilme
 		return "", err
 	}
 	if conflict {
-		return "", request.FulfilmentProblem(store.ErrTVFollowConflict)
+		return "", request.FulfilmentProblem(catalogrow.ErrTVFollowConflict)
 	}
 	return reason, nil
 }

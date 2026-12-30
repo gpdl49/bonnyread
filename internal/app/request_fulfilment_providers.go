@@ -1,11 +1,16 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"context"
 	"errors"
 	"net/http"
 	"strconv"
 	"strings"
+
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 
@@ -88,8 +93,10 @@ func (app *App) lookupRequestTarget(ctx context.Context, target request.External
 		return nil, tvProviderProblem(err)
 	}
 	snapshot.Series.IMDbID = imdbID
-	series, _, err := tvassemble.Ingest(ctx, app.store, snapshot)
-	if errors.Is(err, store.ErrTVCatalogDiffers) {
+	series, _, err := tvassemble.Ingest(ctx, snapshot, func(ctx context.Context, input model.TVCatalogSeries) (*ent.Entity, bool, error) {
+		return tvcatalog.IngestTVSeries(ctx, app.store, input)
+	})
+	if errors.Is(err, tvcatalog.ErrTVCatalogDiffers) {
 		return nil, problem(http.StatusConflict, "conflict", "This series already exists with different catalog metadata.")
 	}
 	if err != nil {

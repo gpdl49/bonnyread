@@ -1,6 +1,8 @@
 package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
+
 	"cmp"
 	"context"
 	"errors"
@@ -60,13 +62,13 @@ func fixtures() map[string]string {
 
 // assemble runs the real TVDB client against a local server. Paths without a
 // fixture return 404; a numeric fixture is returned as that HTTP status.
-func assemble(t *testing.T, replies map[string]string) (Snapshot, error) {
+func assemble(t *testing.T, replies map[string]string) (tvassemble.Snapshot, error) {
 	t.Helper()
 	return assembleSeries(t, replies, 101)
 }
 
 // assembleSeries is assemble for any TVDB series ID.
-func assembleSeries(t *testing.T, replies map[string]string, seriesID int64) (Snapshot, error) {
+func assembleSeries(t *testing.T, replies map[string]string, seriesID int64) (tvassemble.Snapshot, error) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v4/login" {
@@ -100,15 +102,15 @@ func assembleSeries(t *testing.T, replies map[string]string, seriesID int64) (Sn
 		t.Fatal(err)
 	}
 	t.Cleanup(client.CloseIdleConnections)
-	structure, err := NewTVDB(client)
+	structure, err := tvassemble.NewTVDB(client)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assembler, err := New(structure)
+	assembler, err := tvassemble.New(structure)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return assembler.Assemble(t.Context(), tvdbRef(metadata.Series, seriesID))
+	return assembler.Assemble(t.Context(), ref(metadata.Series, seriesID))
 }
 
 func ptr[T any](value T) *T { return &value }
@@ -118,27 +120,27 @@ func TestAssembleTVDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Snapshot{
-		Series: Series{
+	want := tvassemble.Snapshot{
+		Series: tvassemble.Series{
 			Ref: metadata.Ref{Source: "tvdb", Kind: metadata.Series, ID: "101"}, Name: "The Lantern Cartographers",
 			Year: ptr(2024), FirstAired: ptr("2024-07-15"), OriginalCountry: "usa", OriginalLanguage: "eng",
-			Aliases:   []Text{{"eng", "Lantern Maps"}, {"", "LC"}},
-			Names:     []Text{{"fra", "Cartes de lanternes"}},
-			Overviews: []Text{{"eng", "Invented mapmakers chart a coast."}},
+			Aliases:   []tvassemble.Text{{Language: "eng", Value: "Lantern Maps"}, {Language: "", Value: "LC"}},
+			Names:     []tvassemble.Text{{Language: "fra", Value: "Cartes de lanternes"}},
+			Overviews: []tvassemble.Text{{Language: "eng", Value: "Invented mapmakers chart a coast."}},
 			Airing:    &metadatarepo.TVDBAiring{OriginalCountry: "usa", AirsTime: "23:30"},
 		},
-		Seasons: []Season{
-			{Ref: tvdbRef(metadata.Season, 210), Number: 0, Name: "Specials", Episodes: []Episode{
-				{Ref: tvdbRef(metadata.Episode, 511), Name: "Recap", EpisodeNumber: 1, Placement: &Placement{BeforeSeason: ptr(1), BeforeEpisode: ptr(2)}},
-				{Ref: tvdbRef(metadata.Episode, 512), Name: "Epilogue", EpisodeNumber: 2, AbsoluteNumber: ptr(3), Placement: &Placement{AfterSeason: ptr(1)}},
-				{Ref: tvdbRef(metadata.Episode, 513), Name: "Interview", EpisodeNumber: 3},
+		Seasons: []tvassemble.Season{
+			{Ref: ref(metadata.Season, 210), Number: 0, Name: "Specials", Episodes: []tvassemble.Episode{
+				{Ref: ref(metadata.Episode, 511), Name: "Recap", EpisodeNumber: 1, Placement: &tvassemble.Placement{BeforeSeason: ptr(1), BeforeEpisode: ptr(2)}},
+				{Ref: ref(metadata.Episode, 512), Name: "Epilogue", EpisodeNumber: 2, AbsoluteNumber: ptr(3), Placement: &tvassemble.Placement{AfterSeason: ptr(1)}},
+				{Ref: ref(metadata.Episode, 513), Name: "Interview", EpisodeNumber: 3},
 			}},
-			{Ref: tvdbRef(metadata.Season, 211), Number: 1, Name: "Harbour", Episodes: []Episode{
-				{Ref: tvdbRef(metadata.Episode, 501), Name: "First Light", SeasonNumber: 1, EpisodeNumber: 1, AbsoluteNumber: ptr(1), AirDate: ptr("2024-07-15"), TranslationLanguages: []string{"eng", "fra"}},
-				{Ref: tvdbRef(metadata.Episode, 502), Name: "Low Tide", SeasonNumber: 1, EpisodeNumber: 2, AbsoluteNumber: ptr(2), AirDate: ptr("2024-11-04"), RuntimeMin: ptr(42)},
+			{Ref: ref(metadata.Season, 211), Number: 1, Name: "Harbour", Episodes: []tvassemble.Episode{
+				{Ref: ref(metadata.Episode, 501), Name: "First Light", SeasonNumber: 1, EpisodeNumber: 1, AbsoluteNumber: ptr(1), AirDate: ptr("2024-07-15"), TranslationLanguages: []string{"eng", "fra"}},
+				{Ref: ref(metadata.Episode, 502), Name: "Low Tide", SeasonNumber: 1, EpisodeNumber: 2, AbsoluteNumber: ptr(2), AirDate: ptr("2024-11-04"), RuntimeMin: ptr(42)},
 			}},
-			{Ref: tvdbRef(metadata.Season, 212), Number: 2, Episodes: []Episode{
-				{Ref: tvdbRef(metadata.Episode, 504), Name: "New Shore", SeasonNumber: 2, EpisodeNumber: 1, AbsoluteNumber: ptr(4)},
+			{Ref: ref(metadata.Season, 212), Number: 2, Episodes: []tvassemble.Episode{
+				{Ref: ref(metadata.Episode, 504), Name: "New Shore", SeasonNumber: 2, EpisodeNumber: 1, AbsoluteNumber: ptr(4)},
 			}},
 		},
 	}
@@ -239,7 +241,7 @@ func TestAssembleRejectsInconsistentStructure(t *testing.T) {
 				t.Fatal("fixture was not changed")
 			}
 			replies[test.key] = changed
-			if got, err := assemble(t, replies); err == nil || !reflect.DeepEqual(got, Snapshot{}) {
+			if got, err := assemble(t, replies); err == nil || !reflect.DeepEqual(got, tvassemble.Snapshot{}) {
 				t.Fatalf("got %+v, %v, want an error and no snapshot", got, err)
 			}
 		})
@@ -265,15 +267,15 @@ func TestAssembleErrors(t *testing.T) {
 	}
 }
 
-type fakeAuthority struct{ snapshot Snapshot }
+type fakeAuthority struct{ snapshot tvassemble.Snapshot }
 
-func (f fakeAuthority) Structure(context.Context, metadata.Ref) (Snapshot, error) {
+func (f fakeAuthority) Structure(context.Context, metadata.Ref) (tvassemble.Snapshot, error) {
 	return f.snapshot, nil
 }
 
 func TestAssemblerUsesAnyAuthority(t *testing.T) {
 	ref := metadata.Ref{Source: "other", Kind: metadata.Series, ID: "abc"}
-	assembler, err := New(fakeAuthority{Snapshot{Series: Series{Ref: ref}}})
+	assembler, err := tvassemble.New(fakeAuthority{tvassemble.Snapshot{Series: tvassemble.Series{Ref: ref}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +287,7 @@ func TestAssemblerUsesAnyAuthority(t *testing.T) {
 			t.Errorf("%+v was accepted", invalid)
 		}
 	}
-	if _, err := New(nil); err == nil {
+	if _, err := tvassemble.New(nil); err == nil {
 		t.Error("nil authority was accepted")
 	}
 }

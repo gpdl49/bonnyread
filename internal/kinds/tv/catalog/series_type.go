@@ -1,6 +1,8 @@
 package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+
 	"context"
 	"strconv"
 
@@ -38,7 +40,7 @@ const (
 // episodes. A season is numbered by year when its number is a plausible year
 // and, if any of its episodes is dated, equals the year of its first dated
 // episode. Specials are ignored. Anything else is standard.
-func SuggestTVSeriesType(seasons []TVCatalogSeason) TVSeriesTypeSuggestion {
+func SuggestTVSeriesType(seasons []model.TVCatalogSeason) TVSeriesTypeSuggestion {
 	standard := TVSeriesTypeSuggestion{Type: seriesinfo.SuggestedSeriesTypeStandard}
 	regular, large := 0, false
 	for _, season := range seasons {
@@ -62,7 +64,7 @@ func SuggestTVSeriesType(seasons []TVCatalogSeason) TVSeriesTypeSuggestion {
 }
 
 // firstAiredYear returns the year of the earliest valid air date.
-func firstAiredYear(episodes []TVCatalogEpisode) (int, bool) {
+func firstAiredYear(episodes []model.TVCatalogEpisode) (int, bool) {
 	first := ""
 	for _, episode := range episodes {
 		if episode.AirDate == nil || len(*episode.AirDate) != len("2006-01-02") {
@@ -93,21 +95,12 @@ func (suggestion TVSeriesTypeSuggestion) stored(info *ent.SeriesInfo) bool {
 	return info.SuggestedSeriesType == suggestion.Type && equalPtr(info.SuggestedSeriesTypeOrigin, suggestion.Origin)
 }
 
-// newTVTitleSeriesType is the series type of a new Title: the user's explicit
-// choice, else standard. A suggestion alone never selects daily or anime.
-func newTVTitleSeriesType(choice *title.SeriesType) title.SeriesType {
-	if choice != nil {
-		return *choice
-	}
-	return title.SeriesTypeStandard
-}
-
 // SetTVSeriesType stores the user's series type choice on the series' TV
 // Title, creating the Title if the series has none (DOM-016, MET-021). It
 // only writes the Title: no file is moved or renamed, so published files keep
 // their names and only later imports render with the new type (IMP-097).
 // changed reports whether the stored type differs from before.
-func (tx *Tx) SetTVSeriesType(ctx context.Context, seriesID int64, choice title.SeriesType) (changed bool, err error) {
+func SetTVSeriesType(ctx context.Context, tx *store.Tx, seriesID int64, choice title.SeriesType) (changed bool, err error) {
 	catalog := tx.Catalog
 	if _, err := catalog.SeriesInfo.Query().Where(seriesinfo.IDEQ(seriesID),
 		seriesinfo.HasEntityWith(entity.KindEQ(entity.KindSeries))).OnlyID(ctx); err != nil {
@@ -118,7 +111,7 @@ func (tx *Tx) SetTVSeriesType(ctx context.Context, seriesID int64, choice title.
 		// Choosing a series type adds the series by hand, without a slot yet:
 		// its Intent uses the default TV request slot (DOM-052).
 		created, err := catalog.Title.Create().SetKind(title.KindSeries).SetMediaKind(title.MediaKindTv).
-			SetEntityID(seriesID).SetSeriesType(newTVTitleSeriesType(&choice)).Save(ctx)
+			SetEntityID(seriesID).SetSeriesType(catalogrow.NewTVTitleSeriesType(&choice)).Save(ctx)
 		if err == nil {
 			_, err = catalogrow.EnsureTitleIntent(ctx, tx.Catalog, created, model.OriginManual, "", "")
 		}

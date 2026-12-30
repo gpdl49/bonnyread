@@ -1,6 +1,8 @@
 package refresh
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -191,7 +193,7 @@ func (t *TV) Refresh(ctx context.Context, root *ent.MetadataRefresh, apply func(
 	} else {
 		_, err = apply(ctx, snapshot, started)
 		switch {
-		case errors.Is(err, store.ErrTVRefreshStale):
+		case errors.Is(err, model.ErrTVRefreshStale):
 			result.Outcome, err = OutcomeStale, nil
 		case err == nil:
 			err = metadatarepo.New(t.Store).PutMetadataDoc(ctx, metadatarepo.MetadataDocInput{Source: string(tvdb.SourceID), Kind: "series",
@@ -242,7 +244,7 @@ func Classify(err error) Outcome {
 	switch {
 	case errors.Is(err, metadata.ErrNotFound):
 		return OutcomeNotFound
-	case errors.Is(err, store.ErrTVRefreshConflict):
+	case errors.Is(err, model.ErrTVRefreshConflict):
 		return OutcomeConflict
 	}
 	return OutcomeError

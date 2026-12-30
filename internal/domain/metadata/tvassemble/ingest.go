@@ -1,29 +1,30 @@
 package tvassemble
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"context"
 	"errors"
 	"fmt"
 	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
-// Ingest adds a TVDB snapshot to the catalog; see store.IngestTVSeries. The
+// Ingest adds a TVDB snapshot to the catalog; using the caller's catalogue writer. The
 // catalog has no column for FirstAired, OriginalCountry, Overviews or
 // TranslationLanguages. Aliases and Names are not stored yet.
-func Ingest(ctx context.Context, db *store.Store, snapshot Snapshot) (series *ent.Entity, created bool, err error) {
+func Ingest(ctx context.Context, snapshot Snapshot, apply func(context.Context, model.TVCatalogSeries) (*ent.Entity, bool, error)) (series *ent.Entity, created bool, err error) {
 	input, err := catalogSeries(snapshot)
 	if err != nil {
 		return nil, false, err
 	}
-	return db.IngestTVSeries(ctx, input)
+	return apply(ctx, input)
 }
 
-func catalogSeries(snapshot Snapshot) (store.TVCatalogSeries, error) {
-	fail := func(err error) (store.TVCatalogSeries, error) { return store.TVCatalogSeries{}, err }
+func catalogSeries(snapshot Snapshot) (model.TVCatalogSeries, error) {
+	fail := func(err error) (model.TVCatalogSeries, error) { return model.TVCatalogSeries{}, err }
 	id, err := tvdbID(snapshot.Series.Ref, metadata.Series)
 	if err != nil {
 		return fail(err)
@@ -31,7 +32,7 @@ func catalogSeries(snapshot Snapshot) (store.TVCatalogSeries, error) {
 	if snapshot.Series.Airing == nil {
 		return fail(errors.New("TVDB snapshot has no airing schedule"))
 	}
-	series := store.TVCatalogSeries{
+	series := model.TVCatalogSeries{
 		TVDBID: id, IMDbID: snapshot.Series.IMDbID, Title: snapshot.Series.Name, Year: snapshot.Series.Year,
 		OriginalLanguage: snapshot.Series.OriginalLanguage, Airing: *snapshot.Series.Airing,
 	}
@@ -40,7 +41,7 @@ func catalogSeries(snapshot Snapshot) (store.TVCatalogSeries, error) {
 		if err != nil {
 			return fail(err)
 		}
-		row := store.TVCatalogSeason{TVDBID: id, Number: season.Number, Title: season.Name}
+		row := model.TVCatalogSeason{TVDBID: id, Number: season.Number, Title: season.Name}
 		for _, episode := range season.Episodes {
 			id, err := tvdbID(episode.Ref, metadata.Episode)
 			if err != nil {
@@ -49,7 +50,7 @@ func catalogSeries(snapshot Snapshot) (store.TVCatalogSeries, error) {
 			if episode.SeasonNumber != season.Number {
 				return fail(fmt.Errorf("TVDB episode %d is listed under the wrong season", id))
 			}
-			input := store.TVCatalogEpisode{
+			input := model.TVCatalogEpisode{
 				TVDBID: id, Title: episode.Name, Number: episode.EpisodeNumber,
 				AbsoluteNumber: episode.AbsoluteNumber, AirDate: episode.AirDate, RuntimeMin: episode.RuntimeMin,
 			}

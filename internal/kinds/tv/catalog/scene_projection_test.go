@@ -1,6 +1,8 @@
 package catalog
 
 import (
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"context"
 	"errors"
 	"fmt"
@@ -53,7 +55,7 @@ func TestApplyXEMMappings(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.CloseIdleConnections()
-	ambiguous, err := New(db).ApplyXEMMappings(ctx, 900, client)
+	ambiguous, err := metadatarepo.New(db).ApplyXEMMappings(ctx, 900, client)
 	if err != nil || len(ambiguous) != 2 || ambiguous[0].Scene.Episode != 1 || ambiguous[1].Scene.Episode != 2 {
 		t.Fatalf("ambiguous links = %+v (%v)", ambiguous, err)
 	}
@@ -100,7 +102,7 @@ func TestXEMPreservesPriorMappings(t *testing.T) {
 		{name: "shared absolute", links: xem.Mappings{a, c}, ambiguous: xem.Mappings{a, c}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) { return tc.links, tc.err }))
+			got, err := metadatarepo.New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) { return tc.links, tc.err }))
 			if !errors.Is(err, tc.want) || !reflect.DeepEqual(got, tc.ambiguous) {
 				t.Fatalf("links %v (%v)", got, err)
 			}
@@ -117,16 +119,16 @@ func TestXEMRejectsMappingAcrossRenumber(t *testing.T) {
 	input := ingestFixture()
 	mustIngest(t, db, input, true)
 	link := xem.Mapping{Canonical: xem.Numbering{Season: 1, Episode: 1}, Scene: xem.Numbering{Season: 3, Episode: 7}}
-	_, err := New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
+	_, err := metadatarepo.New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
 		input.FetchStartedAt = time.Now()
 		input.Seasons[1].Episodes[0].Number = 2
 		input.Seasons[1].Episodes[1].Number = 1
-		if _, err := db.RefreshTVSeries(ctx, input); err != nil {
+		if _, err := RefreshTVSeries(ctx, db, input); err != nil {
 			t.Fatal(err)
 		}
 		return xem.Mappings{link}, nil
 	}))
-	if !errors.Is(err, ErrStaleSceneMapping) {
+	if !errors.Is(err, metadatarepo.ErrStaleSceneMapping) {
 		t.Fatalf("expected stale lookup, got %v", err)
 	}
 	for _, id := range []int64{930, 931} {
@@ -134,7 +136,7 @@ func TestXEMRejectsMappingAcrossRenumber(t *testing.T) {
 			t.Fatalf("stale link applied to %d", id)
 		}
 	}
-	_, err = New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) { return xem.Mappings{link}, nil }))
+	_, err = metadatarepo.New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) { return xem.Mappings{link}, nil }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,8 +153,8 @@ func TestXEMRejectsMappingAcrossSceneUpdate(t *testing.T) {
 	old := xem.Mapping{Canonical: xem.Numbering{Season: 1, Episode: 1}, Scene: xem.Numbering{Season: 3, Episode: 7}}
 	newer := old
 	newer.Scene.Episode = 8
-	_, err := New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
-		_, err := New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
+	_, err := metadatarepo.New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
+		_, err := metadatarepo.New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
 			return xem.Mappings{newer}, nil
 		}))
 		if err != nil {
@@ -160,7 +162,7 @@ func TestXEMRejectsMappingAcrossSceneUpdate(t *testing.T) {
 		}
 		return xem.Mappings{old}, nil
 	}))
-	if !errors.Is(err, ErrStaleSceneMapping) {
+	if !errors.Is(err, metadatarepo.ErrStaleSceneMapping) {
 		t.Fatalf("expected stale lookup, got %v", err)
 	}
 	if got := mustEpisode(t, db, 930); !equalPtr(got.SceneEpisode, new(8)) {

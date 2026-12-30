@@ -5,6 +5,10 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/follow"
@@ -14,7 +18,6 @@ import (
 var (
 	ErrTVFollowTarget   = errors.New("follow requires a TV series or season and a TV slot")
 	ErrTVFollowSpecials = errors.New("monitoring a specials season requires explicit inclusion")
-	ErrTVFollowConflict = errors.New("existing follow has a different policy")
 )
 
 // TVFollowPolicy applies to future members. SearchOnAdd is independent of
@@ -29,7 +32,7 @@ type TVFollowPolicy struct {
 // A different existing policy requires a separate explicit policy edit.
 // includeSpecials is the caller's resolved permission to monitor season zero.
 // Store.Transact serializes read-then-write commands on both dialects.
-func (tx *Tx) EnsureTVFollow(ctx context.Context, entityID int64, slotID string, policy TVFollowPolicy, includeSpecials bool) (*ent.Follow, bool, error) {
+func EnsureTVFollow(ctx context.Context, tx *store.Tx, entityID int64, slotID string, policy TVFollowPolicy, includeSpecials bool) (*ent.Follow, bool, error) {
 	if err := follow.AdmissionValidator(policy.Admission); err != nil {
 		return nil, false, err
 	}
@@ -57,7 +60,7 @@ func (tx *Tx) EnsureTVFollow(ctx context.Context, entityID int64, slotID string,
 	row, err := tx.Catalog.Follow.Query().Where(follow.EntityIDEQ(entityID), follow.SlotDefinitionIDEQ(slotID)).Only(ctx)
 	if err == nil {
 		if row.Admission != policy.Admission || row.Monitor != policy.Monitor || row.SearchOnAdd != policy.SearchOnAdd {
-			return nil, false, ErrTVFollowConflict
+			return nil, false, catalogrow.ErrTVFollowConflict
 		}
 		return row, false, nil
 	}

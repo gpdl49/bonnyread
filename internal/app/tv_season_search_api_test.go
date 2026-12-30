@@ -1,6 +1,8 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	"context"
 	"encoding/json"
 	"fmt"
@@ -109,14 +111,14 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig, fullSe
 	}
 
 	aired := "2021-01-03"
-	episode := func(id int64, number int) store.TVCatalogEpisode {
-		return store.TVCatalogEpisode{TVDBID: id, Title: "Episode", Number: number, AirDate: &aired}
+	episode := func(id int64, number int) model.TVCatalogEpisode {
+		return model.TVCatalogEpisode{TVDBID: id, Title: "Episode", Number: number, AirDate: &aired}
 	}
-	series, _, err := app.store.IngestTVSeries(ctx, store.TVCatalogSeries{
+	series, _, err := tvcatalog.IngestTVSeries(ctx, app.store, model.TVCatalogSeries{
 		TVDBID: 101, Title: "Quiet Harbor", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
-		Seasons: []store.TVCatalogSeason{
-			{TVDBID: 201, Number: 1, Episodes: []store.TVCatalogEpisode{episode(301, 1), episode(302, 2)}},
-			{TVDBID: 202, Number: 2, Episodes: []store.TVCatalogEpisode{episode(303, 1)}},
+		Seasons: []model.TVCatalogSeason{
+			{TVDBID: 201, Number: 1, Episodes: []model.TVCatalogEpisode{episode(301, 1), episode(302, 2)}},
+			{TVDBID: 202, Number: 2, Episodes: []model.TVCatalogEpisode{episode(303, 1)}},
 		},
 	})
 	if err != nil {

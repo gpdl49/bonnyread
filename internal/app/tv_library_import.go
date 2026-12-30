@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
@@ -340,7 +342,7 @@ func (app *App) placeAdoptedTVSeries(ctx context.Context, tx *store.Tx, root *en
 	if err != nil {
 		return nil, err
 	}
-	placement, err := tx.EnsureTVMonitoringTitleSlot(ctx, store.TVMonitoringInput{SeriesID: series.ID, QualityProfileID: profile.ID,
+	placement, err := tvcatalog.EnsureTVMonitoringTitleSlot(ctx, tx, store.TVMonitoringInput{SeriesID: series.ID, QualityProfileID: profile.ID,
 		RootFolderID: root.ID, SlotDefinitionID: tvMonitoringSlotID, Path: folder, IntentRecorded: true})
 	if err != nil {
 		return nil, tvAdoptionProblem(err)

@@ -5,23 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
-	"golang.org/x/text/cases"
-	"golang.org/x/text/unicode/norm"
-
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
@@ -34,22 +26,12 @@ var (
 	ErrTVRootSlotMismatch = errors.New("root_slot_mismatch")
 )
 
-type TVSeriesInput struct {
-	TVDBID              int64
-	Title               string
-	SortTitle           string
-	Status              entity.Status
-	Year                *int
-	OriginalLanguage    string
-	SuggestedSeriesType seriesinfo.SuggestedSeriesType
-	// SuggestedSeriesTypeOrigin marks a seeded suggestion (MET-031).
-	SuggestedSeriesTypeOrigin *seriesinfo.SuggestedSeriesTypeOrigin
-}
+type TVSeriesInput = catalogrow.TVSeriesInput
 
 func (store *Store) CreateTVSeries(ctx context.Context, input TVSeriesInput) (*ent.Entity, error) {
 	var series *ent.Entity
 	err := store.Transact(ctx, func(tx *Tx) (err error) {
-		series, err = createTVSeries(ctx, tx, input)
+		series, err = catalogrow.CreateTVSeries(ctx, tx.Catalog, input)
 		return err
 	})
 	if err != nil {
@@ -58,39 +40,7 @@ func (store *Store) CreateTVSeries(ctx context.Context, input TVSeriesInput) (*e
 	return series, nil
 }
 
-func createTVSeries(ctx context.Context, tx *Tx, input TVSeriesInput) (*ent.Entity, error) {
-	sortTitle := input.SortTitle
-	if sortTitle == "" {
-		sortTitle = input.Title
-	}
-	row := tx.Catalog.Entity.Create().SetKind(entity.KindSeries).SetTitle(input.Title).
-		SetSortTitle(sortTitle).SetCleanTitle(cleanTVTitle(input.Title)).
-		SetCatalogState(entity.CatalogStateComplete).SetNillableYear(input.Year)
-	if input.Status != "" {
-		row.SetStatus(input.Status)
-	}
-	series, err := row.Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := createTVExternalID(ctx, tx.Catalog.ExternalID.Create().SetEntityID(series.ID), entity.KindSeries.String(), input.TVDBID); err != nil {
-		return nil, err
-	}
-	// The entity edge sets the shared id. PostgreSQL rejects a second SetID.
-	info := tx.Catalog.SeriesInfo.Create().SetEntity(series).SetOriginalLanguage(input.OriginalLanguage)
-	if input.SuggestedSeriesType != "" {
-		info.SetSuggestedSeriesType(input.SuggestedSeriesType)
-	}
-	info.SetNillableSuggestedSeriesTypeOrigin(input.SuggestedSeriesTypeOrigin)
-	return series, info.Exec(ctx)
-}
-
-type TVSeasonInput struct {
-	SeriesID int64
-	TVDBID   int64
-	Number   int
-	Title    string
-}
+type TVSeasonInput = catalogrow.TVSeasonInput
 
 func (store *Store) CreateTVSeason(ctx context.Context, input TVSeasonInput) (*ent.Entity, error) {
 	var season *ent.Entity
@@ -99,7 +49,7 @@ func (store *Store) CreateTVSeason(ctx context.Context, input TVSeasonInput) (*e
 		if err != nil {
 			return err
 		}
-		season, err = createTVSeason(ctx, tx, series, input)
+		season, err = catalogrow.CreateTVSeason(ctx, tx.Catalog, series, input)
 		return err
 	})
 	if err != nil {
@@ -108,41 +58,7 @@ func (store *Store) CreateTVSeason(ctx context.Context, input TVSeasonInput) (*e
 	return season, nil
 }
 
-// createTVSeason requires a series row read or created in tx.
-func createTVSeason(ctx context.Context, tx *Tx, series *ent.Entity, input TVSeasonInput) (*ent.Entity, error) {
-	season, err := tx.Catalog.Entity.Create().SetKind(entity.KindSeason).SetParent(series).
-		SetNumber(input.Number).SetTitle(input.Title).SetSortTitle(input.Title).
-		SetCleanTitle(cleanTVTitle(input.Title)).SetCatalogState(entity.CatalogStateComplete).Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return season, createTVExternalID(ctx, tx.Catalog.ExternalID.Create().SetEntityID(season.ID), entity.KindSeason.String(), input.TVDBID)
-}
-
-// EpisodeAiring resolves a local episode date using the source's airing rules.
-type EpisodeAiring interface {
-	ReleaseAt(*string) (*time.Time, error)
-}
-
-type TVEpisodeInput struct {
-	SeasonID           int64
-	TVDBID             int64
-	Title              string
-	EpisodeNumber      int
-	AbsoluteNumber     *int
-	AirDate            *string
-	ReleaseAt          *time.Time
-	TVDBAiring         EpisodeAiring
-	RuntimeMin         *int
-	SceneSeason        *int
-	SceneEpisode       *int
-	SceneAbsolute      *int
-	UnverifiedScene    bool
-	AiredBeforeSeason  *int
-	AiredBeforeEpisode *int
-	AiredAfterSeason   *int
-	Finale             *episodeinfo.Finale
-}
+type TVEpisodeInput = catalogrow.TVEpisodeInput
 
 func (store *Store) CreateTVEpisode(ctx context.Context, input TVEpisodeInput) (*ent.EpisodeInfo, error) {
 	if input.TVDBAiring != nil {
@@ -166,7 +82,7 @@ func (store *Store) CreateTVEpisode(ctx context.Context, input TVEpisodeInput) (
 		if err := tx.BeforeAvailabilityChange(ctx, impact); err != nil {
 			return err
 		}
-		episode, err = createTVEpisode(ctx, tx, season, input)
+		episode, err = catalogrow.CreateTVEpisode(ctx, tx.Catalog, season, input)
 		return err
 	})
 	if err != nil {
@@ -175,59 +91,19 @@ func (store *Store) CreateTVEpisode(ctx context.Context, input TVEpisodeInput) (
 	return episode, nil
 }
 
-// createTVEpisode requires a season row read or created in tx and an input whose
-// TVDBAiring, if any, is already resolved to ReleaseAt.
-func createTVEpisode(ctx context.Context, tx *Tx, season *ent.Entity, input TVEpisodeInput) (*ent.EpisodeInfo, error) {
-	row := tx.Catalog.Item.Create().SetKind(item.KindEpisode).SetContainer(season).
-		SetTitle(input.Title).SetCleanTitle(cleanTVTitle(input.Title)).SetSortKey(float64(input.EpisodeNumber)).
-		SetCatalogState(item.CatalogStateComplete).SetNillableRuntimeMin(input.RuntimeMin)
-	switch {
-	case input.ReleaseAt != nil:
-		row.SetReleaseAt(input.ReleaseAt.UTC()).SetReleasePrecision(item.ReleasePrecisionInstant)
-	case input.AirDate != nil:
-		row.SetReleasePrecision(item.ReleasePrecisionDay)
-	}
-	node, err := row.Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := createTVExternalID(ctx, tx.Catalog.ExternalID.Create().SetItemID(node.ID), item.KindEpisode.String(), input.TVDBID); err != nil {
-		return nil, err
-	}
-	// The item edge sets the shared id. PostgreSQL rejects a second SetID.
-	return tx.Catalog.EpisodeInfo.Create().SetItem(node).SetSeason(season).
-		SetSeasonNumber(*season.Number).SetEpisodeNumber(input.EpisodeNumber).SetNillableAbsoluteNumber(input.AbsoluteNumber).
-		SetNillableAirDate(input.AirDate).SetNillableSceneSeason(input.SceneSeason).
-		SetNillableSceneEpisode(input.SceneEpisode).SetNillableSceneAbsolute(input.SceneAbsolute).
-		SetUnverifiedScene(input.UnverifiedScene).SetNillableAiredBeforeSeason(input.AiredBeforeSeason).
-		SetNillableAiredBeforeEpisode(input.AiredBeforeEpisode).SetNillableAiredAfterSeason(input.AiredAfterSeason).
-		SetNillableFinale(input.Finale).Save(ctx)
-}
-
 func (store *Store) TVSeriesByTVDBID(ctx context.Context, tvdbID int64) (*ent.Entity, error) {
-	return store.Catalog.ExternalID.Query().Where(tvdbIdentity(entity.KindSeries.String(), tvdbID)).
+	return store.Catalog.ExternalID.Query().Where(catalogrow.TVDBIdentity(entity.KindSeries.String(), tvdbID)).
 		QueryEntity().Where(entity.KindEQ(entity.KindSeries)).Only(ctx)
 }
 
 func (store *Store) TVEpisodeByTVDBID(ctx context.Context, tvdbID int64) (*ent.EpisodeInfo, error) {
-	return store.Catalog.ExternalID.Query().Where(tvdbIdentity(item.KindEpisode.String(), tvdbID)).
+	return store.Catalog.ExternalID.Query().Where(catalogrow.TVDBIdentity(item.KindEpisode.String(), tvdbID)).
 		QueryItem().Where(item.KindEQ(item.KindEpisode)).QueryEpisodeInfo().WithItem().Only(ctx)
 }
 
 func (store *Store) TVSeason(ctx context.Context, seriesID int64, number int) (*ent.Entity, error) {
 	return store.Catalog.Entity.Query().Where(entity.KindEQ(entity.KindSeason), entity.ParentIDEQ(seriesID), entity.NumberEQ(number),
 		entity.HasParentWith(entity.KindEQ(entity.KindSeries))).Only(ctx)
-}
-
-func createTVExternalID(ctx context.Context, builder *ent.ExternalIDCreate, namespace string, tvdbID int64) error {
-	if tvdbID <= 0 {
-		return fmt.Errorf("TVDB %s ID must be positive", namespace)
-	}
-	return builder.SetProvider("tvdb").SetNamespace(namespace).SetValue(strconv.FormatInt(tvdbID, 10)).Exec(ctx)
-}
-
-func tvdbIdentity(namespace string, tvdbID int64) predicate.ExternalID {
-	return externalid.And(externalid.ProviderEQ("tvdb"), externalid.NamespaceEQ(namespace), externalid.ValueEQ(strconv.FormatInt(tvdbID, 10)))
 }
 
 type TVTitleInput struct {
@@ -248,7 +124,7 @@ func (store *Store) CreateTVTitle(ctx context.Context, input TVTitleInput) (*ent
 		}
 		var err error
 		libraryTitle, err = tx.Catalog.Title.Create().SetKind(title.KindSeries).SetMediaKind(title.MediaKindTv).
-			SetEntityID(input.SeriesID).SetSeriesType(newTVTitleSeriesType(input.SeriesType)).SetNillableUseSceneNumbering(input.UseSceneNumbering).
+			SetEntityID(input.SeriesID).SetSeriesType(catalogrow.NewTVTitleSeriesType(input.SeriesType)).SetNillableUseSceneNumbering(input.UseSceneNumbering).
 			SetIncludeSpecials(input.IncludeSpecials).Save(ctx)
 		if err != nil {
 			return err
@@ -345,7 +221,7 @@ func (store *Store) CreateTVSceneTitle(ctx context.Context, input TVSceneTitleIn
 		if err != nil {
 			return err
 		}
-		alt, err = tx.Catalog.AltTitle.Create().SetEntity(series).SetTitle(input.Title).SetCleanTitle(cleanTVTitle(input.Title)).
+		alt, err = tx.Catalog.AltTitle.Create().SetEntity(series).SetTitle(input.Title).SetCleanTitle(catalogrow.CleanTitle(input.Title)).
 			SetSource(input.Source).SetUsage(input.Usage).SetNillableLanguage(input.Language).SetSeasonScope(input.SeasonScope).Save(ctx)
 		return err
 	})
@@ -353,8 +229,4 @@ func (store *Store) CreateTVSceneTitle(ctx context.Context, input TVSceneTitleIn
 		return nil, err
 	}
 	return alt, nil
-}
-
-func cleanTVTitle(value string) string {
-	return strings.Join(strings.Fields(norm.NFKC.String(cases.Fold().String(value))), " ")
 }

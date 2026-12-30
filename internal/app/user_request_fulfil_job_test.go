@@ -1,6 +1,8 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -78,12 +80,12 @@ func (h *fulfilHarness) must(err error) {
 func (h *fulfilHarness) ingest() []int64 {
 	h.t.Helper()
 	h.tvdb++
-	input := store.TVCatalogSeries{TVDBID: h.tvdb, Title: fmt.Sprintf("Series %d", h.tvdb)}
+	input := model.TVCatalogSeries{TVDBID: h.tvdb, Title: fmt.Sprintf("Series %d", h.tvdb)}
 	for n := 1; n <= 2; n++ {
 		id := h.tvdb*1000 + int64(n)*10
-		input.Seasons = append(input.Seasons, store.TVCatalogSeason{TVDBID: id, Number: n, Episodes: []store.TVCatalogEpisode{{TVDBID: id + 1, Number: 1}, {TVDBID: id + 2, Number: 2}}})
+		input.Seasons = append(input.Seasons, model.TVCatalogSeason{TVDBID: id, Number: n, Episodes: []model.TVCatalogEpisode{{TVDBID: id + 1, Number: 1}, {TVDBID: id + 2, Number: 2}}})
 	}
-	series, _, err := h.core.store.IngestTVSeries(h.t.Context(), input)
+	series, _, err := tvcatalog.IngestTVSeries(h.t.Context(), h.core.store, input)
 	h.must(err)
 	return append([]int64{series.ID}, h.catalog().Entity.Query().Where(entity.ParentIDEQ(series.ID)).Order(entity.ByNumber()).IDsX(h.t.Context())...)
 }

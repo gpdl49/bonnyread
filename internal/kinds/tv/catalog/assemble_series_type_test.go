@@ -1,6 +1,8 @@
 package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
+
 	"fmt"
 	"strings"
 	"testing"
@@ -36,7 +38,7 @@ func dailyFixtures(full int) map[string]string {
 	}
 }
 
-func assembleDaily(t *testing.T, full int) Snapshot {
+func assembleDaily(t *testing.T, full int) tvassemble.Snapshot {
 	t.Helper()
 	snapshot, err := assembleSeries(t, dailyFixtures(full), 202)
 	if err != nil {
@@ -58,7 +60,7 @@ func suggestionOf(t *testing.T, db *store.Store, seriesID int64) (seriesinfo.Sug
 func choose(t *testing.T, db *store.Store, seriesID int64, choice title.SeriesType) {
 	t.Helper()
 	if err := db.Transact(t.Context(), func(tx *store.Tx) error {
-		_, err := tx.SetTVSeriesType(t.Context(), seriesID, choice)
+		_, err := SetTVSeriesType(t.Context(), tx, seriesID, choice)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -77,7 +79,7 @@ func TestDailySeriesTypeSuggestion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lantern, _, err := Ingest(ctx, db, standard)
+	lantern, _, err := ingestAssembled(ctx, db, standard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +87,7 @@ func TestDailySeriesTypeSuggestion(t *testing.T) {
 		t.Fatalf("numbered seasons suggested %s (%v)", kind, origin)
 	}
 
-	series, created, err := Ingest(ctx, db, assembleDaily(t, 101))
+	series, created, err := ingestAssembled(ctx, db, assembleDaily(t, 101))
 	if err != nil || !created {
 		t.Fatalf("ingest: created %v (%v)", created, err)
 	}
@@ -105,7 +107,7 @@ func TestDailySeriesTypeSuggestion(t *testing.T) {
 
 	// Upstream drops to 100 episodes: the suggestion falls back to standard and
 	// the Title, still standard, is untouched.
-	if _, err := Refresh(ctx, db, assembleDaily(t, 100), time.Now()); err != nil {
+	if _, err := refreshAssembled(ctx, db, assembleDaily(t, 100), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if kind, origin := suggestionOf(t, db, series.ID); kind != seriesinfo.SuggestedSeriesTypeStandard || origin != nil {
@@ -119,7 +121,7 @@ func TestDailySeriesTypeSuggestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, full := range []int{120, 100, 120} {
-		if _, err := Refresh(ctx, db, assembleDaily(t, full), time.Now()); err != nil {
+		if _, err := refreshAssembled(ctx, db, assembleDaily(t, full), time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		after, err := db.Catalog.Title.Get(ctx, implicit.ID)
@@ -133,7 +135,7 @@ func TestDailySeriesTypeSuggestion(t *testing.T) {
 
 	// A user's standard choice also survives a daily suggestion.
 	choose(t, db, series.ID, title.SeriesTypeStandard)
-	if _, err := Refresh(ctx, db, assembleDaily(t, 130), time.Now()); err != nil {
+	if _, err := refreshAssembled(ctx, db, assembleDaily(t, 130), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if after := db.Catalog.Title.GetX(ctx, implicit.ID); *after.SeriesType != title.SeriesTypeStandard {
@@ -146,7 +148,7 @@ func TestDailySeriesTypeSuggestion(t *testing.T) {
 func TestRefreshKeepsForeignSuggestion(t *testing.T) {
 	ctx := t.Context()
 	db := openStore(t)
-	series, _, err := Ingest(ctx, db, assembleDaily(t, 101))
+	series, _, err := ingestAssembled(ctx, db, assembleDaily(t, 101))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +158,7 @@ func TestRefreshKeepsForeignSuggestion(t *testing.T) {
 		ClearSuggestedSeriesTypeOrigin().Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Refresh(ctx, db, assembleDaily(t, 101), time.Now()); err != nil {
+	if _, err := refreshAssembled(ctx, db, assembleDaily(t, 101), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if kind, origin := suggestionOf(t, db, series.ID); kind != seriesinfo.SuggestedSeriesTypeAnime || origin != nil {
