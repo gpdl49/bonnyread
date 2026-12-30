@@ -1,4 +1,4 @@
-package app
+package movie
 
 import (
 	"context"

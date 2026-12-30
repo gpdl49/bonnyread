@@ -1,4 +1,4 @@
-package app
+package movie
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
