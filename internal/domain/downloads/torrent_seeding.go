@@ -388,7 +388,7 @@ func (work *SeedingAttempt) recordRemoval(ctx context.Context, row *ent.Download
 }
 
 func RegisterSeeding(db *store.Store, enqueue func(context.Context, *store.Tx, *ent.Download, time.Duration) error, register func(string, time.Duration, func(context.Context) (housekeeping.Result, error)) error) error {
-	return register("torrent_seeding", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+	return register("downloads.torrent_seeding", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 		err := db.Transact(ctx, func(tx *store.Tx) error {
 			rows, err := tx.Catalog.Download.Query().Where(download.RetentionEQ(download.RetentionSeeding),
 				download.PhaseIn(downloadrow.DownloadTerminalPhases...)).All(ctx)
