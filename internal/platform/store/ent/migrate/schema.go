@@ -826,6 +826,7 @@ var (
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 		{Name: "retention", Type: field.TypeEnum, Enums: []string{"none", "active", "seeding", "stopped", "removed", "vanished"}, Default: "none"},
 		{Name: "torrent_target", Type: field.TypeString, Nullable: true},
+		{Name: "usenet_target", Type: field.TypeString, Nullable: true},
 		{Name: "seed_obligation", Type: field.TypeJSON, Nullable: true},
 		{Name: "private", Type: field.TypeBool, Nullable: true},
 		{Name: "torrent_observation", Type: field.TypeJSON, Nullable: true},

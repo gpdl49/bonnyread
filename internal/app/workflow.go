@@ -234,8 +234,21 @@ func (work attempt) download(ctx context.Context) error {
 		row.Phase == download.PhaseExtracting || row.Phase == download.PhaseProcessing {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
-	if work.job.Args.TorrentTarget != "" {
+	if row.TorrentTarget != "" || work.job.Args.TorrentTarget != "" {
+		row, err = work.restoreTorrentTarget(ctx, row)
+		if err != nil {
+			return err
+		}
+		if work.job.Args.TorrentTarget != "" && work.job.Args.TorrentTarget != row.TorrentTarget {
+			return work.blockClientSubmission(ctx, row)
+		}
+		// Jobs without a captured target use the one stored with the grab.
+		work.job.Args.TorrentTarget = row.TorrentTarget
 		return work.torrentDownload(ctx, row)
+	}
+	if (row.UsenetTarget != "" && row.UsenetTarget != work.app.nzbfastTarget) ||
+		(work.job.Args.UsenetTarget != "" && row.UsenetTarget != work.job.Args.UsenetTarget) {
+		return work.blockClientSubmission(ctx, row)
 	}
 	if row.AddIntent {
 		return work.observe(ctx, row, work.app.downloader)
@@ -285,9 +298,23 @@ func (work attempt) submit(ctx context.Context, row *ent.Download) error {
 }
 
 func (work attempt) sendDownload(ctx context.Context, row *ent.Download, client downloader, payload []byte) error {
+	if row.TorrentTarget != "" {
+		if err := downloads.VerifyTorrentTarget(ctx, work.app.store.Catalog, row.TorrentTarget); errors.Is(err, downloads.ErrClientTargetChanged) {
+			return work.blockClientSubmission(ctx, row)
+		} else if err != nil {
+			return err
+		}
+	}
 	row, err := work.consumeIntent(ctx, row)
 	if err != nil {
 		return err
+	}
+	if row.TorrentTarget != "" {
+		if err := downloads.VerifyTorrentTarget(ctx, work.app.store.Catalog, row.TorrentTarget); errors.Is(err, downloads.ErrClientTargetChanged) {
+			return work.deferClientSubmission(ctx, row, true)
+		} else if err != nil {
+			return err
+		}
 	}
 	receipt, err := client.Add(ctx, row.ID, payload)
 	switch {
@@ -313,6 +340,9 @@ func (work attempt) consumeIntent(ctx context.Context, row *ent.Download) (*ent.
 		var err error
 		updated, err = downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
 			update.Where(download.AddIntentEQ(false)).SetAddIntent(true).SetDetail("add_intent_persisted")
+			if row.TorrentTarget == "" && row.UsenetTarget == "" && work.app.nzbfastTarget != "" {
+				update.SetUsenetTarget(work.app.nzbfastTarget)
+			}
 		})
 		if err != nil {
 			return err
@@ -336,6 +366,10 @@ func (work attempt) observe(ctx context.Context, row *ent.Download, client downl
 			phase = "submission_unknown"
 		}
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: phase, Detail: "client_observation_unavailable"}, nil, "observe", observationDelay)
+	}
+	row, err = work.rememberObservedUsenetTarget(ctx, row, observation)
+	if err != nil {
+		return err
 	}
 	if row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked {
 		updated, failure, err := work.applyDownloadPolicy(ctx, row, downloads.NZBFastPolicySubject("movie"), nil)

@@ -20,7 +20,7 @@ func (work *Submission) Run(ctx context.Context, row *ent.Download) error {
 		return err
 	}
 	if connection == nil || connection.Target != work.target {
-		return work.retry(ctx, row, "torrent_client_configuration_changed", work.poll)
+		return work.blockTarget(ctx, row)
 	}
 	if connection.Blackhole != nil {
 		return work.blackholeDownload(ctx, row, connection)
@@ -52,6 +52,11 @@ func (work *Submission) Run(ctx context.Context, row *ent.Download) error {
 		if reason != "" {
 			return work.record(ctx, row, nzbfast.Observation{Phase: "failed", Detail: reason}, "", 0)
 		}
+	}
+	if err := VerifyTorrentTarget(ctx, work.store.Catalog, row.TorrentTarget); errors.Is(err, ErrClientTargetChanged) {
+		return work.blockTarget(ctx, row)
+	} else if err != nil {
+		return err
 	}
 	if err := client.Verify(ctx, work.root); err != nil {
 		return work.retry(ctx, row, "downloader_settings_unverified", work.poll)

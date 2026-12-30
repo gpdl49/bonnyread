@@ -177,6 +177,9 @@ func (app *App) prepareTVPackGrabTx(ctx context.Context, tx *store.Tx, ref tvPac
 	if err != nil {
 		return nil, false, err
 	}
+	if err := app.captureNZBFastTarget(ctx, tx, row); err != nil {
+		return nil, false, err
+	}
 	return row, true, nil
 }
 

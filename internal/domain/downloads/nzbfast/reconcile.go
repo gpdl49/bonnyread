@@ -10,6 +10,20 @@ type Observation struct {
 	Storage  string
 }
 
+// HasExactMarker reports a unique observed original with matching marker and
+// known ID, if one was supplied. An unresolved hold is not the original.
+func (o Observation) HasExactMarker() bool {
+	if o.ClientID == "" {
+		return false
+	}
+	switch o.Phase {
+	case "downloading", "failed", "import_blocked", "importing":
+		return true
+	default:
+		return false
+	}
+}
+
 func Reconcile(marker, knownID string, queue, history []Row) Observation {
 	unknown := Observation{Phase: "submission_unknown", Detail: "marker_absent", ClientID: knownID}
 	exact := make(map[string]Row)

@@ -13,6 +13,7 @@ import (
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklist"
@@ -170,6 +171,12 @@ func (work attempt) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Down
 }
 
 func (app *App) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay time.Duration) error {
+	if row.RetentionDetail == downloads.DetailClientTargetChanged {
+		current, err := torrenttransport.CurrentTarget(ctx, tx.Catalog)
+		if err != nil || current == "" || current != row.TorrentTarget {
+			return err
+		}
+	}
 	movieID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return err
@@ -213,7 +220,7 @@ func (app *App) libraryShares(ctx context.Context, row *ent.Download) (bool, err
 // R8 owns dispatch, publication and the original workflow completion fence.
 // The library supplies the evidence used for delete-data decisions.
 func (work attempt) seed(ctx context.Context) error {
-	service := downloads.NewSeedingAttempt(work.app.store, work.app.downloadDir, work.job.Args.Target, work.complete,
+	service := downloads.NewSeedingAttempt(work.app.store, work.app.downloadDir, work.job.Args.Target, work.job.Args.TorrentTarget, work.complete,
 		work.app.torrentClient, work.app.clock, work.app.libraryShares, work.overlapsLibrary, work.enqueueSeed,
 		func(ctx context.Context, tx *store.Tx, id string, version int64) error {
 			return publishChange(ctx, tx, "activity", "download", id, "updated", version)

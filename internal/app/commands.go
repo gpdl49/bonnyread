@@ -55,6 +55,7 @@ type workArgs struct {
 	// the backlog budget class.
 	Backlog           bool                  `json:"backlog,omitempty"`
 	AfterJobID        int64                 `json:"afterJobId,omitempty"`
+	UsenetTarget      string                `json:"usenetTarget,omitempty"`
 	TorrentTarget     string                `json:"torrentTarget,omitempty"`
 	TVRequestScope    *tvRequestSearchScope `json:"tvRequestScope,omitempty"`
 	TVSeasonPlacement string                `json:"tvSeasonPlacement,omitempty"`
@@ -513,6 +514,8 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL)
 	if obligation != nil {
 		create.SetTorrentTarget(clientTarget).SetSeedObligation(obligation)
+	} else if app.nzbfastTarget != "" {
+		create.SetUsenetTarget(app.nzbfastTarget)
 	}
 	row, err := create.Save(ctx)
 	if err != nil {
@@ -532,7 +535,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	if err := downloads.PublishDownload(ctx, tx, contract.Grabbed, row, requester, "", Slot, nil, ""); err != nil {
 		return nil, nil, err
 	}
-	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", ItemID: movieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester, TorrentTarget: clientTarget}, 0)
+	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", ItemID: movieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester, TorrentTarget: clientTarget, UsenetTarget: row.UsenetTarget}, 0)
 	if err != nil {
 		return nil, nil, err
 	}
