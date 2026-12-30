@@ -13,15 +13,14 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 )
 
-// R8d composes the search queue routes. R8c owns the remaining TV implementation.
+// R8d composes the kind search queue routes.
 func (app *App) setupSearchQueue() {
 	automatic := managed.DispatchRoute{ID: "movie:automatic", BudgetClass: "automatic", Start: app.movieSearch().Dispatch(false)}
 	backlogRoute := managed.DispatchRoute{ID: "movie:backlog", BudgetClass: "backlog", Start: app.movieSearch().Dispatch(true)}
-	interactive := managed.DispatchRoute{ID: "tv:interactive", BudgetClass: "interactive", Interactive: true, Start: app.startQueuedTVSearch}
+	interactive := managed.DispatchRoute{ID: "tv:interactive", BudgetClass: "interactive", Interactive: true, Start: app.tvSearch().StartQueuedSearch}
 	app.managed.ConfigureSearchQueue(
 		func(ctx context.Context, catalog *ent.Client, rule backlog.Rule, now time.Time) (backlog.Set, error) {
 			return backlog.Candidates(ctx, app.releaseParser, catalog, app.wantedQueries(catalog), rule, now)
@@ -40,23 +39,4 @@ func (app *App) setupSearchQueue() {
 		},
 		automatic, backlogRoute, interactive,
 	)
-}
-
-func (app *App) startQueuedTVSearch(ctx context.Context, tx *store.Tx, _ *ent.SearchIntent, slot *ent.ItemSlot, now time.Time) (string, string, error) {
-	q := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(slot.ID))
-	withTVSearchSlot(q)
-	loaded, err := q.Only(ctx)
-	if err != nil {
-		return "", "", err
-	}
-	if !eligibleTVSearch(loaded, now) {
-		return "", "not_eligible", nil
-	}
-	search, err := tx.QueueTVSearch(ctx, slot.ID)
-	if err != nil {
-		return "", "not_acquirable", nil
-	}
-	// Queue-dispatched TV searches grab on their own (EVL-093).
-	_, err = app.enqueue(ctx, tx, workArgs{Action: tvSearchAction, Target: search.ID, Owner: app.server.OwnerName, Automatic: true}, 0)
-	return search.ID, "", err
 }

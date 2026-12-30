@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -102,23 +104,23 @@ func TestTVDelaySlotsAndEvaluationOptions(t *testing.T) {
 	placement := &ent.TitleSlot{SlotDefinitionID: tvMonitoringSlotID,
 		Edges: ent.TitleSlotEdges{Title: &ent.Title{SeriesType: new(title.SeriesTypeAnime)}}}
 	now := time.Now()
-	options, err := tvEvaluationOptions(ctx, catalog, placement, now)
+	options, err := tv.EpisodeEvaluationOptions(ctx, catalog, placement, now)
 	if err != nil || options.Propers != evaluate.DoNotUpgrade || !options.Anime || options.PreferTorrent {
 		t.Fatalf("slot options %+v %v", options, err)
 	}
-	policy, err := loadTVDelayPolicy(ctx, catalog, placement)
+	policy, err := tv.LoadDelayPolicy(ctx, catalog, placement)
 	if err != nil || policy == nil || policy.UsenetDelay != 10*time.Minute || policy.TorrentDelay != 20*time.Minute {
 		t.Fatalf("slot policy %+v %v", policy, err)
 	}
 	placement.DelayProfileOverrideID = &override.Id
 	placement.Edges.Title.SeriesType = new(title.SeriesTypeStandard)
-	if options, err = tvEvaluationOptions(ctx, catalog, placement, now); err != nil || options.Anime || !options.PreferTorrent {
+	if options, err = tv.EpisodeEvaluationOptions(ctx, catalog, placement, now); err != nil || options.Anime || !options.PreferTorrent {
 		t.Fatalf("override options %+v %v", options, err)
 	}
 
 	h.expect(h.send("PUT", route, `{"delayProfileId":null}`, owner), 200, "")
 	placement.DelayProfileOverrideID = nil
-	if policy, err := loadTVDelayPolicy(ctx, catalog, placement); err != nil || policy != nil {
+	if policy, err := tv.LoadDelayPolicy(ctx, catalog, placement); err != nil || policy != nil {
 		t.Fatalf("cleared policy %+v %v", policy, err)
 	}
 	if events := h.audit("delay_slot.updated"); len(events) != 2 {

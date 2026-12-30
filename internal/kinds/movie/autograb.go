@@ -45,20 +45,10 @@ import (
 // racing on the same slot sees the first job's Download as an InFlight
 // holder and cannot grab again (04-evaluation §5.4).
 
-// FallbackTTL expires Fallback holds (EVL-079). GrabDecision rows are
-// kept for decisionRetention and pruned by the evaluation.history
-// housekeeper (EVL-099).
-const FallbackTTL = 24 * time.Hour
-
-// Bonnyread reason codes recorded on automatic grab decisions, additive
-// under EVL-111.
 const (
-	// DownloadExists: a Download for the same release already exists for
-	// the movie (a terminal Download that was not blocklisted).
-	DownloadExists = "DownloadExists"
-	// UntrustedNZBOrigin mirrors the search verdict reason: the release has
-	// no NZB link on the indexer's origin.
-	UntrustedNZBOrigin = "untrusted_nzb_origin"
+	FallbackTTL        = evaluation.FallbackTTL
+	DownloadExists     = evaluation.DownloadExists
+	UntrustedNZBOrigin = evaluation.UntrustedNZBOrigin
 )
 
 // Candidate is one release offered to automatic grabbing.
@@ -245,7 +235,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 	for _, j := range judgedAll {
 		if !j.matched {
 			// Unmatched releases keep no hold and no decision (EVL-099).
-			if err := deleteHold(ctx, tx, j.hold); err != nil {
+			if err := evaluation.DeleteHold(ctx, tx, j.hold); err != nil {
 				return result, err
 			}
 			continue
@@ -257,7 +247,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 		switch verdict {
 		case grabdecision.VerdictHeld:
 			result.Held, result.DueAt = j.key, j.decision.Until
-			err = saveHold(ctx, tx, movie.ID, slot, j, pendinggrab.ReasonDelay, delayParams(j.decision), window, j.decision.Until, nil)
+			err = saveHold(ctx, tx, movie.ID, slot, j, pendinggrab.ReasonDelay, evaluation.DelayParams(j.decision), window, j.decision.Until, nil)
 		case grabdecision.VerdictFallback:
 			expires := now.Add(FallbackTTL)
 			if j.hold != nil && j.hold.Reason == pendinggrab.ReasonFallback && j.hold.ExpiresAt != nil {
@@ -265,7 +255,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 			}
 			err = saveHold(ctx, tx, movie.ID, slot, j, pendinggrab.ReasonFallback, params[j], window, expires, &expires)
 		default:
-			err = deleteHold(ctx, tx, j.hold)
+			err = evaluation.DeleteHold(ctx, tx, j.hold)
 		}
 		if err != nil {
 			return result, err
@@ -340,16 +330,6 @@ func candidatePool(ctx context.Context, client *ent.Client, movieID int64, slot 
 	return pool, nil
 }
 
-func delayParams(d evaluate.Decision) map[string]any {
-	for _, f := range d.Findings {
-		if f.Code == evaluate.Delay && f.Outcome == evaluate.Defer {
-			return map[string]any{"code": string(evaluate.Delay), "until": f.Params["until"],
-				"protocol": f.Params["protocol"], "delaySeconds": f.Params["delaySeconds"]}
-		}
-	}
-	return nil
-}
-
 func saveHold(ctx context.Context, tx *store.Tx, movieID int64, slot string, j *judged, reason pendinggrab.Reason,
 	params map[string]any, window, due time.Time, expires *time.Time) error {
 	if j.hold != nil {
@@ -365,17 +345,6 @@ func saveHold(ctx context.Context, tx *store.Tx, movieID int64, slot string, j *
 	return tx.Catalog.PendingGrab.Create().SetItemID(movieID).SetSlot(slot).SetReleaseKey(j.key).SetIndexerID(j.indexerID).
 		SetTitle(j.Release.Title).SetRelease(j.Release).SetSource(j.source).SetReason(reason).SetReasonParams(params).
 		SetFirstSeenAt(j.FirstSeen).SetWindowStart(window).SetDueAt(due).SetNillableExpiresAt(expires).Exec(ctx)
-}
-
-func deleteHold(ctx context.Context, tx *store.Tx, hold *ent.PendingGrab) error {
-	if hold == nil {
-		return nil
-	}
-	err := tx.Catalog.PendingGrab.DeleteOneID(hold.ID).Exec(ctx)
-	if ent.IsNotFound(err) {
-		return nil
-	}
-	return err
 }
 
 func recordDecision(ctx context.Context, tx *store.Tx, eval *Evaluation, movieID int64, slot string, version int64,

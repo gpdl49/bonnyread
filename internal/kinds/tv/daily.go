@@ -23,10 +23,10 @@ import (
 // cannot tell them apart (EVL-022). Parts and multi-episode releases are not
 // supported.
 
-var errTVDailyAmbiguous = errors.New("another episode of this series has the same air date")
+var ErrDailyAmbiguous = errors.New("another episode of this series has the same air date")
 
-// tvDailyAirDate returns the episode's valid local air date.
-func tvDailyAirDate(info *ent.EpisodeInfo) (string, bool) {
+// dailyAirDate returns the episode's valid local air date.
+func dailyAirDate(info *ent.EpisodeInfo) (string, bool) {
 	if info == nil || info.AirDate == nil {
 		return "", false
 	}
@@ -36,34 +36,34 @@ func tvDailyAirDate(info *ent.EpisodeInfo) (string, bool) {
 	return *info.AirDate, true
 }
 
-func tvSlotDaily(slot *ent.ItemSlot) bool {
+func slotDaily(slot *ent.ItemSlot) bool {
 	return valueOf(slot.Edges.TitleSlot.Edges.Title.SeriesType) == title.SeriesTypeDaily
 }
 
-// tvEpisodeCriteria describes the slot's episode for search and evaluation.
-func tvEpisodeCriteria(slot *ent.ItemSlot, seriesTitle string, tvdbID int64) acquisition.TVEpisode {
+// episodeCriteria describes the slot's episode for search and evaluation.
+func episodeCriteria(slot *ent.ItemSlot, seriesTitle string, tvdbID int64) acquisition.TVEpisode {
 	info := slot.Edges.Item.Edges.EpisodeInfo
 	criteria := acquisition.TVEpisode{Title: seriesTitle, TVDBID: tvdbID, Season: info.SeasonNumber, Episode: info.EpisodeNumber}
-	if tvSlotDaily(slot) {
+	if slotDaily(slot) {
 		criteria.Daily = true
-		criteria.AirDate, _ = tvDailyAirDate(info)
+		criteria.AirDate, _ = dailyAirDate(info)
 	}
 	return criteria
 }
 
-// checkTVDailyIdentity refuses a daily episode whose air date does not
+// checkDailyIdentity refuses a daily episode whose air date does not
 // identify it uniquely within its series. Standard episodes always pass.
-func checkTVDailyIdentity(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot) error {
-	if !tvSlotDaily(slot) {
+func checkDailyIdentity(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot) error {
+	if !slotDaily(slot) {
 		return nil
 	}
-	return checkTVAirDateUnique(ctx, catalog, valueOf(slot.Edges.TitleSlot.Edges.Title.EntityID), slot.Edges.Item.Edges.EpisodeInfo)
+	return CheckAirDateUnique(ctx, catalog, valueOf(slot.Edges.TitleSlot.Edges.Title.EntityID), slot.Edges.Item.Edges.EpisodeInfo)
 }
 
-func checkTVAirDateUnique(ctx context.Context, catalog *ent.Client, seriesID int64, info *ent.EpisodeInfo) error {
-	airDate, ok := tvDailyAirDate(info)
+func CheckAirDateUnique(ctx context.Context, catalog *ent.Client, seriesID int64, info *ent.EpisodeInfo) error {
+	airDate, ok := dailyAirDate(info)
 	if !ok {
-		return errTVDailyAmbiguous
+		return ErrDailyAmbiguous
 	}
 	others, err := catalog.EpisodeInfo.Query().Where(episodeinfo.AirDateEQ(airDate), episodeinfo.IDNEQ(info.ID),
 		episodeinfo.HasSeasonWith(entity.ParentIDEQ(seriesID))).Exist(ctx)
@@ -71,7 +71,7 @@ func checkTVAirDateUnique(ctx context.Context, catalog *ent.Client, seriesID int
 		return err
 	}
 	if others {
-		return errTVDailyAmbiguous
+		return ErrDailyAmbiguous
 	}
 	return nil
 }

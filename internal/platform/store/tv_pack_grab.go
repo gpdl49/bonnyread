@@ -31,7 +31,7 @@ import (
 // (EVL-093) passes none of them. The returned Download has its TVPack and
 // targets loaded.
 func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCreatedAt time.Time, requester string, release model.Release) (*ent.Download, error) {
-	indexerID, ok := tvReleaseIndexer(release)
+	indexerID, ok := downloadrow.TVReleaseIndexer(release)
 	offer := release.TVPack
 	automatic := searchJobID == 0 && searchCreatedAt.IsZero() && requester == ""
 	interactive := searchJobID > 0 && !searchCreatedAt.IsZero() && requester != ""

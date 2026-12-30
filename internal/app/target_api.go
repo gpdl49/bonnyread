@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
@@ -194,7 +195,7 @@ func (app *App) RedownloadDownloadTarget(ctx context.Context, id int64) (gen.Dow
 func authorizeRedownload(ctx context.Context, catalog *ent.Client, target *ent.DownloadTarget) error {
 	var err error
 	if target.Edges.Item != nil && target.Edges.Item.Kind == item.KindEpisode {
-		err = authorizeTVAcquisitionSlot(ctx, catalog, redownloadPermission, target.Edges.ItemSlot)
+		err = tv.AuthorizeAcquisitionSlot(ctx, catalog, redownloadPermission, target.Edges.ItemSlot, authorizeTarget)
 	} else {
 		var movie *catalogrow.Movie
 		if movie, err = catalogrow.MovieByID(ctx, catalog, target.ItemID); err != nil {

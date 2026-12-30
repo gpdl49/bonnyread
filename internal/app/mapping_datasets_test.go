@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"errors"
 	"net/http"
 	"slices"
@@ -84,11 +86,11 @@ func checkMappingDatasetsAPIAndHealth(t *testing.T, database store.DatabaseConfi
 		created.ContributionRecord == nil || !strings.Contains(*created.ContributionRecord, `"title":"Kaiju Gakuen 2"`) {
 		t.Fatalf("created = %+v, %v", created, err)
 	}
-	parse, search, err := tvSceneTitles(ctx, app.store.Catalog, series.ID, 2)
+	parse, search, err := tv.SceneTitles(ctx, app.store.Catalog, series.ID, 2)
 	if err != nil || !slices.Equal(parse, []string{"Kaiju Gakuen 2"}) || !slices.Equal(search, []string{"Kaiju Gakuen 2"}) {
 		t.Fatalf("season 2 titles = %v %v, %v", parse, search, err)
 	}
-	if parse, _, _ := tvSceneTitles(ctx, app.store.Catalog, series.ID, 1); len(parse) != 0 {
+	if parse, _, _ := tv.SceneTitles(ctx, app.store.Catalog, series.ID, 1); len(parse) != 0 {
 		t.Fatalf("season 1 titles = %v", parse)
 	}
 	listed, err := app.ListSceneMappings(ctx, 900001)
@@ -119,7 +121,7 @@ func checkMappingDatasetsAPIAndHealth(t *testing.T, database store.DatabaseConfi
 	if err := app.mappingService().Follow(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if parse, _, _ := tvSceneTitles(ctx, app.store.Catalog, series.ID, 1); !slices.Equal(parse, []string{"Upstream"}) {
+	if parse, _, _ := tv.SceneTitles(ctx, app.store.Catalog, series.ID, 1); !slices.Equal(parse, []string{"Upstream"}) {
 		t.Fatalf("followed projection = %v", parse)
 	}
 

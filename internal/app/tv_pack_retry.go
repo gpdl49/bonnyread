@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 	"errors"
 	"net/http"
@@ -21,7 +23,7 @@ import (
 )
 
 // Scope is checked before looking up idempotency records, including on replay.
-func authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.Download, error) {
+func (app *App) authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.Download, error) {
 	row, err := store.ReadTVPack(ctx, tx.Catalog, id)
 	if err != nil {
 		return nil, notFound(err, "TV pack reservation not found.")
@@ -31,8 +33,8 @@ func authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.Do
 	if err != nil {
 		return nil, err
 	}
-	operator, err := reloadTVPackPrincipal(ctx, tx.Catalog, requestPrincipal(ctx).UserID)
-	if errors.Is(err, errTVPackUnavailable) {
+	operator, err := app.tvSearch().ReloadPackPrincipal(ctx, tx.Catalog, requestPrincipal(ctx).UserID)
+	if errors.Is(err, tv.ErrPackUnavailable) {
 		return nil, &access.ScopeDenied{Permission: tvImportPermission, Detail: "TV pack recovery requires an active operator."}
 	}
 	if err != nil {
@@ -66,10 +68,10 @@ func authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.Do
 	if slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath {
 		return nil, packPlacementChanged()
 	}
-	if _, err := tvPackAuthority(ctx, tx.Catalog, pack, target); err != nil {
+	if _, err := app.tvSearch().PackAuthority(ctx, tx.Catalog, pack, target); err != nil {
 		var denied *access.ScopeDenied
-		var p *httpapi.Problem
-		if errors.Is(err, errTVPackUnavailable) || errors.As(err, &denied) || errors.As(err, &p) && p.Status == http.StatusNotFound {
+		var p *tv.Problem
+		if errors.Is(err, tv.ErrPackUnavailable) || errors.As(err, &denied) || errors.As(err, &p) && p.Status == http.StatusNotFound {
 			return nil, problem(http.StatusConflict, "conflict", "The original requester no longer has access to this TV pack.")
 		}
 		return nil, err
@@ -148,13 +150,13 @@ func (work tvPackAttempt) checkRecoveryObservation(ctx context.Context, row *ent
 			return err
 		}
 		if slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath {
-			return river.JobCancel(errTVPackStale)
+			return river.JobCancel(tv.ErrPackStale)
 		}
 		target, err := tvPackRootTarget(ctx, tx.Catalog, pack.RootFolderID)
 		if err != nil {
 			return err
 		}
-		_, err = tvPackAuthority(ctx, tx.Catalog, pack, target)
+		_, err = work.app.tvSearch().PackAuthority(ctx, tx.Catalog, pack, target)
 		return err
 	})
 }

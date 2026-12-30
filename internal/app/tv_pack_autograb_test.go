@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
@@ -100,12 +102,12 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 		name := "Quiet.Harbor.S01.1080p.WEB-DL.H264-Test"
 		sum := sha256.Sum256([]byte(name))
 		key := hex.EncodeToString(sum[:])
-		pack := newGrabCandidate(managed.ManagedResultID(indexerID, key), indexerID, acquisition.Release{
+		pack := tv.NewCandidate(managed.ManagedResultID(indexerID, key), indexerID, acquisition.Release{
 			Key: key, Title: name, Size: 4_500_000_000, Download: server.URL + "/getnzb/" + key + ".nzb", PublishedAt: now,
 		}, pendinggrab.SourceAutomatic, now)
-		var result tvAutograbResult
+		var result tv.AutograbResult
 		if err := app.store.Transact(ctx, func(tx *store.Tx) error {
-			result, err = app.autograbTVEpisode(ctx, tx, slots[0], grabdecision.SourceAutomatic, []grabCandidate{pack}, now)
+			result, err = app.tvSearch().AutograbEpisode(ctx, tx, slots[0], grabdecision.SourceAutomatic, []tv.Candidate{pack}, now)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -125,12 +127,12 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 		for _, target := range row.Edges.Targets {
 			targets = append(targets, target.ItemSlotID)
 		}
-		if row.Phase != download.PhaseSubmitting || row.ReleaseID != pack.key || !meta.FullSeason ||
+		if row.Phase != download.PhaseSubmitting || row.ReleaseID != pack.Key || !meta.FullSeason ||
 			meta.RequesterID != nil || meta.SearchJobID != nil || meta.SearchCreatedAt != nil ||
 			meta.TitleSlotID != placement.ID || !slices.Equal(targets, slots) {
 			t.Fatalf("automatic pack Download %+v, provenance %+v, targets %v", row, meta, targets)
 		}
-		decision := db.GrabDecision.Query().Where(grabdecision.ReleaseKeyEQ(pack.key)).Order(ent.Desc(grabdecision.FieldID)).FirstX(ctx)
+		decision := db.GrabDecision.Query().Where(grabdecision.ReleaseKeyEQ(pack.Key)).Order(ent.Desc(grabdecision.FieldID)).FirstX(ctx)
 		if decision.Verdict != grabdecision.VerdictGrabbed || decision.DownloadID == nil || *decision.DownloadID != row.ID {
 			t.Fatalf("pack decision %+v", decision)
 		}
@@ -150,12 +152,12 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 		// Its gain slots are InFlight: the next automatic run grabs nothing
 		// else for them.
 		other := strings.Repeat("a", 64)
-		single := newGrabCandidate(managed.ManagedResultID(indexerID, other), indexerID, acquisition.Release{
+		single := tv.NewCandidate(managed.ManagedResultID(indexerID, other), indexerID, acquisition.Release{
 			Key: other, Title: "Quiet.Harbor.S01E02.1080p.WEB-DL.H264-Test", Size: 1_500_000_000,
 			Download: server.URL + "/getnzb/" + other + ".nzb", PublishedAt: now,
 		}, pendinggrab.SourceAutomatic, now)
 		if err := app.store.Transact(ctx, func(tx *store.Tx) error {
-			result, err = app.autograbTVEpisode(ctx, tx, slots[1], grabdecision.SourceAutomatic, []grabCandidate{single}, now)
+			result, err = app.tvSearch().AutograbEpisode(ctx, tx, slots[1], grabdecision.SourceAutomatic, []tv.Candidate{single}, now)
 			return err
 		}); err != nil {
 			t.Fatal(err)

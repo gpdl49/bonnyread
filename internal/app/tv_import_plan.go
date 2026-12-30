@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 	"errors"
 	"fmt"
@@ -131,7 +133,7 @@ func planTVSlot(ctx context.Context, catalog *ent.Client, row *ent.Download, slo
 	}
 	if *library.SeriesType == title.SeriesTypeDaily {
 		// The air date must still name exactly this episode (IMP-098).
-		if err := checkTVAirDateUnique(ctx, catalog, series.ID, info); errors.Is(err, errTVDailyAmbiguous) {
+		if err := tv.CheckAirDateUnique(ctx, catalog, series.ID, info); errors.Is(err, tv.ErrDailyAmbiguous) {
 			return none, fmt.Errorf("%w: %w", errTVImportMismatch, err)
 		} else if err != nil {
 			return none, err

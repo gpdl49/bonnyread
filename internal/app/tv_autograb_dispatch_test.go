@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
@@ -107,19 +109,19 @@ func newTVGrabFixture(t *testing.T, database store.DatabaseConfig, upstream stri
 	return f
 }
 
-func (f *tvGrabFixture) offer(name string, protocol model.ReleaseProtocol, link string, now time.Time) grabCandidate {
+func (f *tvGrabFixture) offer(name string, protocol model.ReleaseProtocol, link string, now time.Time) tv.Candidate {
 	key := hex.EncodeToString([]byte(name))
-	return newGrabCandidate(managed.ManagedResultID(f.indexerID, key), f.indexerID, acquisition.Release{
+	return tv.NewCandidate(managed.ManagedResultID(f.indexerID, key), f.indexerID, acquisition.Release{
 		Key: key, Title: name, Size: 1_500_000_000, Download: link, Protocol: protocol, PublishedAt: now,
 	}, pendinggrab.SourceAutomatic, now)
 }
 
-func (f *tvGrabFixture) grab(t *testing.T, episode int, source grabdecision.Source, at time.Time, offered ...grabCandidate) tvAutograbResult {
+func (f *tvGrabFixture) grab(t *testing.T, episode int, source grabdecision.Source, at time.Time, offered ...tv.Candidate) tv.AutograbResult {
 	t.Helper()
-	var result tvAutograbResult
+	var result tv.AutograbResult
 	if err := f.app.store.Transact(f.ctx, func(tx *store.Tx) error {
 		var err error
-		result, err = f.app.autograbTVEpisode(f.ctx, tx, f.slots[episode], source, offered, at)
+		result, err = f.app.tvSearch().AutograbEpisode(f.ctx, tx, f.slots[episode], source, offered, at)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -127,11 +129,11 @@ func (f *tvGrabFixture) grab(t *testing.T, episode int, source grabdecision.Sour
 	return result
 }
 
-func (f *tvGrabFixture) decision(t *testing.T, c grabCandidate) *ent.GrabDecision {
+func (f *tvGrabFixture) decision(t *testing.T, c tv.Candidate) *ent.GrabDecision {
 	t.Helper()
-	row, err := f.app.store.Catalog.GrabDecision.Query().Where(grabdecision.ReleaseKeyEQ(c.key)).Order(ent.Desc(grabdecision.FieldID)).First(f.ctx)
+	row, err := f.app.store.Catalog.GrabDecision.Query().Where(grabdecision.ReleaseKeyEQ(c.Key)).Order(ent.Desc(grabdecision.FieldID)).First(f.ctx)
 	if err != nil {
-		t.Fatalf("decision for %s: %v", c.release.Title, err)
+		t.Fatalf("decision for %s: %v", c.Release.Title, err)
 	}
 	return row
 }
@@ -164,7 +166,7 @@ func TestTVAutograbTorrentCommit(t *testing.T) {
 			t.Fatalf("torrent grab = %+v", result)
 		}
 		row := result.Grabbed[0]
-		if row.TorrentTarget == "" || row.SeedObligation == nil || row.NzbURL != magnet || row.ReleaseID != torrent.key {
+		if row.TorrentTarget == "" || row.SeedObligation == nil || row.NzbURL != magnet || row.ReleaseID != torrent.Key {
 			t.Fatalf("torrent download = %+v", row)
 		}
 		if n := f.app.store.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID),
@@ -195,11 +197,11 @@ func TestTVFailedGrabPromotesFallback(t *testing.T) {
 		web := f.offer(webName, model.ProtocolUsenet, link(webName), now)
 		bluray := f.offer(blurayName, model.ProtocolUsenet, link(blurayName), now)
 		result := f.grab(t, 3, grabdecision.SourceAutomatic, now, web, bluray)
-		if len(result.Grabbed) != 1 || result.Grabbed[0].ReleaseID != bluray.key {
+		if len(result.Grabbed) != 1 || result.Grabbed[0].ReleaseID != bluray.Key {
 			t.Fatalf("first grab = %+v", result)
 		}
 		holds := f.app.store.Catalog.PendingGrab.Query().AllX(f.ctx)
-		if len(holds) != 1 || holds[0].ReleaseKey != web.key || holds[0].Reason != pendinggrab.ReasonFallback {
+		if len(holds) != 1 || holds[0].ReleaseKey != web.Key || holds[0].Reason != pendinggrab.ReasonFallback {
 			t.Fatalf("holds = %+v", holds)
 		}
 		failed := result.Grabbed[0]
@@ -236,7 +238,7 @@ func TestTVFailedGrabPromotesFallback(t *testing.T) {
 		}
 		// The resolve job grabs the Fallback hold.
 		result = f.grab(t, 3, grabdecision.SourceResolve, now.Add(time.Minute))
-		if len(result.Grabbed) != 1 || result.Grabbed[0].ReleaseID != web.key {
+		if len(result.Grabbed) != 1 || result.Grabbed[0].ReleaseID != web.Key {
 			t.Fatalf("resolve = %+v", result)
 		}
 

@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -204,9 +207,8 @@ func TestTorrentSeedObligationCapturedAtGrab(t *testing.T) {
 	}
 
 	// A search verdict carries the policy to an interactive grab.
-	eval := &movieEvaluation{engine: h.app.releaseParser, torrentConfigured: true}
-	verdict := eval.verdict(h.ctx, "id", "indexer", acquisition.Release{Protocol: model.ProtocolTorrent, Title: webAlpha,
-		Attributes: map[string]string{"minimumratio": "1", "minimumseedtime": "3600"}})
+	verdict := evaluation.ReleaseVerdict(h.ctx, "id", "indexer", acquisition.Release{Protocol: model.ProtocolTorrent, Title: webAlpha,
+		Attributes: map[string]string{"minimumratio": "1", "minimumseedtime": "3600"}}, h.app.releaseParser, nil, nil, evaluate.Target{}, evaluate.Options{}, 0, 0, true, downloads.TorrentEvaluationTarget)
 	if verdict.Seed == nil || *verdict.Seed.MinRatio != 1 || *verdict.Seed.MinSeconds != 3600 {
 		t.Fatalf("search verdict seed policy = %+v", verdict.Seed)
 	}

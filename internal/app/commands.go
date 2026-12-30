@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/kinds/movie"
@@ -39,7 +41,7 @@ func (app *App) Execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 	defer cancel()
 	reply, err := app.execute(ctx, call)
 	if err != nil {
-		return httpapi.Reply{}, app.recordScopeDenied(ctx, err)
+		return httpapi.Reply{}, app.recordScopeDenied(ctx, tvProblem(err))
 	}
 	return reply, nil
 }
@@ -128,14 +130,14 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		var seasonJob *rivertype.JobRow
 		if call.Operation == "createTVEpisodeSearch" {
 			var err error
-			tvSlot, err = tvEpisodeSearchSlot(ctx, tx.Catalog, call.SeriesID, call.EpisodeID)
+			tvSlot, err = app.tvSearch().EpisodeSearchSlot(ctx, tx.Catalog, call.SeriesID, call.EpisodeID)
 			if err != nil {
 				return workflow.Command{}, err
 			}
 		}
 		if call.Operation == "createTVSeasonSearch" {
 			var err error
-			seasonArgs, err = tvSeasonSearchArgs(ctx, tx.Catalog, call)
+			seasonArgs, err = app.tvSearch().SeasonSearchArgs(ctx, tx.Catalog, call.SeriesID, call.SeasonID, requestPrincipal(ctx).UserID)
 			if err != nil {
 				return workflow.Command{}, err
 			}
@@ -143,7 +145,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		}
 		if call.Operation == "grabTVRelease" {
 			var err error
-			tvSearch, err = authorizedTVSearch(ctx, tx.Catalog, tvGrabPermission, call.SearchID)
+			tvSearch, err = app.tvSearch().AuthorizedSearch(ctx, tx.Catalog, tv.GrabPermission, call.SearchID)
 			if err != nil {
 				return workflow.Command{}, err
 			}
@@ -167,7 +169,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		}
 		if call.Operation == "retryTVPackReservation" {
 			var err error
-			pack, err = authorizeTVPackRetry(ctx, tx, call.ReservationID)
+			pack, err = app.authorizeTVPackRetry(ctx, tx, call.ReservationID)
 			if err != nil {
 				return workflow.Command{}, err
 			}

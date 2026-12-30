@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"errors"
@@ -147,9 +149,9 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 	bestID := configure(structured, "Synthetic structured TV", 1)
 	textID := configure(text, "Synthetic text TV", 2)
 
-	search := func() tvSeasonSearchResult {
+	search := func() tv.SeasonSearchResult {
 		t.Helper()
-		result, err := app.searchTVSeason(ctx, placement.ID, season.ID, placement.RootFolderID)
+		result, err := app.tvSearch().SearchSeason(ctx, placement.ID, season.ID, placement.RootFolderID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,7 +165,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 		}
 		return result
 	}
-	candidate := func(result tvSeasonSearchResult, indexerID, name string) evaluate.Decision {
+	candidate := func(result tv.SeasonSearchResult, indexerID, name string) evaluate.Decision {
 		t.Helper()
 		for _, source := range result.Indexers {
 			if source.IndexerID != indexerID {
@@ -184,7 +186,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 			t.Fatalf("expected %s/%s for %s, got %+v", code, outcome, decision.ReleaseID, decision.Findings)
 		}
 	}
-	requireSelection := func(result tvSeasonSearchResult, releaseID string, gain []int) {
+	requireSelection := func(result tv.SeasonSearchResult, releaseID string, gain []int) {
 		t.Helper()
 		var selected []evaluate.Decision
 		for _, choice := range result.Selection {
@@ -286,21 +288,21 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 	}
 
 	before := requests.Load()
-	wrongScope := httpapi.WithPrincipal(ctx, access.Principal{UserID: "other", Grants: []string{tvSearchPermission},
-		Assignments: []access.Assignment{{Grants: []string{tvSearchPermission}, Kinds: []string{access.KindTV}, LibraryGroups: []string{"other"}}}})
-	requireNotFound := func(_ tvSeasonSearchResult, err error) {
+	wrongScope := httpapi.WithPrincipal(ctx, access.Principal{UserID: "other", Grants: []string{tv.SearchPermission},
+		Assignments: []access.Assignment{{Grants: []string{tv.SearchPermission}, Kinds: []string{access.KindTV}, LibraryGroups: []string{"other"}}}})
+	requireNotFound := func(_ tv.SeasonSearchResult, err error) {
 		t.Helper()
 		var p *httpapi.Problem
-		if !errors.As(err, &p) || p.Status != http.StatusNotFound {
+		if !errors.As(tvProblem(err), &p) || p.Status != http.StatusNotFound {
 			t.Fatalf("expected a hidden or unrelated season to return 404, got %v", err)
 		}
 	}
-	requireNotFound(app.searchTVSeason(wrongScope, placement.ID, season.ID, placement.RootFolderID))
-	requireNotFound(app.searchTVSeason(ctx, placement.ID, series.ID, placement.RootFolderID))
+	requireNotFound(app.tvSearch().SearchSeason(wrongScope, placement.ID, season.ID, placement.RootFolderID))
+	requireNotFound(app.tvSearch().SearchSeason(ctx, placement.ID, series.ID, placement.RootFolderID))
 	db.Title.UpdateOneID(placement.TitleID).SetSeriesType(title.SeriesTypeDaily).SaveX(ctx)
 	var conflict *httpapi.Problem
-	_, err = app.searchTVSeason(ctx, placement.ID, season.ID, placement.RootFolderID)
-	if !errors.As(err, &conflict) || conflict.Status != http.StatusConflict || requests.Load() != before {
+	_, err = app.tvSearch().SearchSeason(ctx, placement.ID, season.ID, placement.RootFolderID)
+	if !errors.As(tvProblem(err), &conflict) || conflict.Status != http.StatusConflict || requests.Load() != before {
 		t.Fatalf("invalid scope or numbering must stop before indexer access: %v", err)
 	}
 }

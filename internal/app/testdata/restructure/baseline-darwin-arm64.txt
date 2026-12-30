@@ -1383,8 +1383,14 @@
   TestAssembleTVDB
   TestAssembleWithoutAbsoluteOrder
   TestAssemblerUsesAnyAuthority
+  TestAttachDownloadTargets
+  TestAttachTVGrab
   TestBackfill
   TestClaimRespectsBudgetAndPriority
+  TestClaimTVAddIntentOnce
+  TestClaimTVGrab
+  TestCompleteTVImport
+  TestCompleteTVImportRefusals
   TestDailySeriesTypeSuggestion
   TestEnsureTVFollow
   TestIngestAssembledSnapshot
@@ -1397,6 +1403,8 @@
   TestIngestTVSeriesRefusesMergedID
   TestNewTVTitleNeedsExplicitType
   TestPlannerChangeFeeds
+  TestQueueTVSearch
+  TestRecordTVObservation
   TestRefreshAssembledEpisodeRuntime
   TestRefreshAssembledSnapshot
   TestRefreshKeepsForeignSuggestion
@@ -1413,11 +1421,17 @@
   TestRefreshTVSeriesRollsBackWithDelta
   TestRefreshTVSeriesUnchanged
   TestRefreshTVSeriesUpdatesAndAdds
+  TestRestoredTVDownloadIsFrozen
   TestSetTVEpisodeMonitoring
   TestSetTVSeriesType
   TestSnapshotReleaseInstants
   TestSuggestTVSeriesType
+  TestTVAcquisitionEligibility
   TestTVAddPathsRecordIntents
+  TestTVImportJournalIsWrittenOnce
+  TestTVObservationSharesFenceAndQueue
+  TestTVPackGrabExclusionAndRollback
+  TestTVPackGrabLogicalBackup
   TestTrackAndRefresh
   TestXEMPreservesPriorMappings
   TestXEMRejectsMappingAcrossRenumber
@@ -2073,8 +2087,6 @@
 [internal/platform/store/storetest]
 [internal/platform/store/catalogrow]
 [internal/platform/store]
-  TestAttachDownloadTargets
-  TestAttachTVGrab
   TestAutograbMigrationFromQualityProfiles
   TestBackupSettingsMigrationFromPreviousSchema
   TestBlackholeUpgradeOldDownload
@@ -2084,10 +2096,6 @@
   TestCatalogSubtitleUpgrade
   TestChangeCursorRoundTrip
   TestChangeLogSQLiteOrderAuditAndBounds
-  TestClaimTVAddIntentOnce
-  TestClaimTVGrab
-  TestCompleteTVImport
-  TestCompleteTVImportRefusals
   TestCopyUpgradesAnOlderSQLiteSnapshot
   TestCredentialUpgradeFromPreviousSchema
   TestDatabaseConfigHidesCredentials
@@ -2137,10 +2145,7 @@
   TestPruneChangeLogKeepsRecentAndNewest
   TestPruneJobRecordsDropsOrphanSubjects
   TestQualityProfileMigrationFromSharedBase
-  TestQueueTVSearch
-  TestRecordTVObservation
   TestRemoveAdultCatalogUpgrade
-  TestRestoredTVDownloadIsFrozen
   TestSQLiteConformanceBackupWhileRunning
   TestSQLiteConformanceHardRestart
   TestSQLiteConformanceSchemaVersions
@@ -2149,7 +2154,6 @@
   TestSQLiteStartupWithNewerMigration
   TestScanFollowupsMigrationFromPreviousSchema
   TestStartupPreMigrationSnapshotRiverOnly
-  TestTVAcquisitionEligibility
   TestTVAcquisitionMigrationIsExpandOnly
   TestTVAcquisitionUpgradeKeepsMovieRowsAndJobs
   TestTVConstraints
@@ -2158,12 +2162,8 @@
   TestTVEpisodeCatalog
   TestTVFileLinksSeveralEpisodes
   TestTVFollowMigration
-  TestTVImportJournalIsWrittenOnce
   TestTVLibraryAndScopedTitles
-  TestTVObservationSharesFenceAndQueue
   TestTVPackDownloadsMigration
-  TestTVPackGrabExclusionAndRollback
-  TestTVPackGrabLogicalBackup
   TestTVPackGrabMigrationUpgrade
   TestTVUpgradeFromD8D47D0
   TestTorrentClientUpgradeFromPreviousSchema

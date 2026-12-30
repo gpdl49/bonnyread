@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -269,7 +271,7 @@ func (app *App) jobCancellation(ctx context.Context, tx *store.Tx, job jobs.Row)
 	switch {
 	case job.Kind == "first_live":
 		switch job.Type {
-		case "search", tvSearchAction, tvSeasonSearchAction:
+		case "search", workflow.TVSearchAction, tvSeasonSearchAction:
 			return "Stop this search without publishing new results.", "", nil
 		case "reindex":
 			return "Stop this reindex run.", "", nil
@@ -348,7 +350,7 @@ func (app *App) cancelJobDomain(ctx context.Context, tx *store.Tx, job jobs.Row)
 	switch job.Type {
 	case "search":
 		return tx.Catalog.Search.Update().Where(search.IDEQ(job.TargetID), search.StateEQ(search.StateQueued)).SetState(search.StateFailed).Exec(ctx)
-	case tvSearchAction:
+	case workflow.TVSearchAction:
 		return tx.Catalog.TVSearch.Update().Where(tvsearch.IDEQ(job.TargetID), tvsearch.StateEQ(tvsearch.StateQueued)).SetState(tvsearch.StateFailed).Exec(ctx)
 	case "submit", tvSubmitAction, "tv_pack_submission":
 		return app.cancelJobGrab(ctx, tx, job)

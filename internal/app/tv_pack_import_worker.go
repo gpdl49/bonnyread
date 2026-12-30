@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 	"errors"
 	"os"
@@ -53,7 +55,7 @@ func (app *App) enqueueTVPackImport(ctx context.Context, id string) error {
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
 		row, err := store.ReadTVPack(ctx, tx.Catalog, id)
 		if ent.IsNotFound(err) {
-			return errTVPackUnavailable
+			return tv.ErrPackUnavailable
 		}
 		if err != nil {
 			return err
@@ -62,9 +64,9 @@ func (app *App) enqueueTVPackImport(ctx context.Context, id string) error {
 		principal := requestPrincipal(ctx)
 		// An automatic pack has no requester; grab authority alone suffices.
 		if pack.RequesterID != nil && *pack.RequesterID != principal.UserID || principal.TOTPEnrolmentRequired {
-			return errTVPackUnavailable
+			return tv.ErrPackUnavailable
 		}
-		if _, err := authorizeTVPackGrab(ctx, tx.Catalog, pack.TitleSlotID, pack.RootFolderID); err != nil {
+		if _, err := app.tvSearch().AuthorizePackGrab(ctx, tx.Catalog, pack.TitleSlotID, pack.RootFolderID, requestPrincipal(ctx).UserID); err != nil {
 			return err
 		}
 		if row.Phase == download.PhaseImported {
@@ -82,7 +84,7 @@ func (app *App) enqueueTVPackImport(ctx context.Context, id string) error {
 // whose payload is settled for import under its own client identity.
 func checkTVPackPayload(row *ent.Download) error {
 	if row.NzbURL == "" {
-		return errTVPackRestored
+		return tv.ErrPackRestored
 	}
 	marker, err := uuid.Parse(row.ID)
 	if err != nil || marker == uuid.Nil || marker.String() != row.ID || row.Phase != download.PhaseImporting ||
@@ -114,7 +116,7 @@ func (worker *tvPackImportWorker) Work(ctx context.Context, job *river.Job[tvPac
 	app := worker.app
 	row, err := store.ReadTVPack(ctx, app.store.Catalog, job.Args.GrabID)
 	if ent.IsNotFound(err) {
-		return river.JobCancel(errTVPackUnavailable)
+		return river.JobCancel(tv.ErrPackUnavailable)
 	}
 	if err != nil {
 		return err
@@ -302,7 +304,7 @@ func (work tvPackImportAttempt) plan(ctx context.Context, row *ent.Download) ([]
 			source := filepath.Join(directory, filepath.FromSlash(op.Source))
 			fingerprint, inspected := fingerprints[op.Source]
 			if !inspected {
-				return errTVPackStale
+				return tv.ErrPackStale
 			}
 			creates = append(creates, tx.Catalog.TVPackPlacement.Create().SetID(uuid.New()).SetDownloadID(row.ID).SetOrdinal(i).
 				SetRootMarker(snapshot.root.Marker).SetSourcePath(filepath.ToSlash(source)).SetLibraryPath(op.Destination).
@@ -336,7 +338,7 @@ func (work tvPackImportAttempt) apply(ctx context.Context, id uuid.UUID, clean b
 			return err
 		}
 		if op.FileID == nil {
-			return errTVPackStale
+			return tv.ErrPackStale
 		}
 		if op.Cleaned {
 			return nil
@@ -364,7 +366,7 @@ func packOperation(ctx context.Context, tx *store.Tx, row *ent.Download, snapsho
 	sourcePrefix := nzbfast.TVCategory + "/" + row.ID + "/"
 	if op.DownloadID != row.ID || op.RootMarker != snapshot.root.Marker ||
 		!strings.HasPrefix(op.SourcePath, sourcePrefix) || !strings.HasPrefix(op.LibraryPath, row.Edges.TvPack.PlacementPath+"/") {
-		return nil, errTVPackStale
+		return nil, tv.ErrPackStale
 	}
 	return op, nil
 }
@@ -453,11 +455,11 @@ func (work tvPackImportAttempt) checkDestination(ctx context.Context, snapshot *
 
 func (work tvPackImportAttempt) checkPackRecord(ctx context.Context, tx *store.Tx, snapshot *tvPackImportSnapshot, op *ent.TVPackPlacement) error {
 	if len(op.ItemSlotIds) == 0 {
-		return errTVPackStale
+		return tv.ErrPackStale
 	}
 	for _, id := range op.ItemSlotIds {
 		if !slices.ContainsFunc(snapshot.auth.Gain, func(itemID int64) bool { return snapshot.gains[itemID].ID == id }) {
-			return errTVPackStale
+			return tv.ErrPackStale
 		}
 	}
 	if err := snapshot.missing(ctx, tx.Catalog, op.ItemSlotIds); err != nil {
@@ -479,7 +481,7 @@ func (work tvPackImportAttempt) record(ctx context.Context, tx *store.Tx, row *e
 	if snapshot.root.Path != attempt.rootPath || op.RootMarker != planned.RootMarker ||
 		op.SourcePath != planned.SourcePath || op.LibraryPath != planned.LibraryPath ||
 		op.SizeBytes != planned.SizeBytes || op.Sha256 != planned.Sha256 || !slices.Equal(op.ItemSlotIds, planned.ItemSlotIds) {
-		return errTVPackStale
+		return tv.ErrPackStale
 	}
 	if err := work.checkPackRecord(ctx, tx, snapshot, op); err != nil {
 		return err

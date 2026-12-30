@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"slices"
 	"strings"
@@ -243,4 +244,12 @@ func addLaterItemSlotColumns(t *testing.T, db *sql.DB) (drop func()) {
 		t.Helper()
 		alter("DROP COLUMN target_edition_id", "DROP COLUMN edition_locked")
 	}
+}
+
+func (db tvAcquisitionFixture) completeImport(ctx context.Context, id string, version int64) (row *ent.Download, file *ent.CatalogFile, err error) {
+	err = db.Transact(ctx, func(tx *Tx) error {
+		row, file, err = tx.CompleteTVImport(ctx, id, version, FileTransfer{})
+		return err
+	})
+	return row, file, err
 }

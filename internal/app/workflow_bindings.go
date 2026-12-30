@@ -52,9 +52,13 @@ func (app *App) workflowWorker() *workflow.Worker {
 		Reindex:            bindMovie((*movie.DownloadAttempt).Reindex),
 		ReleaseMovieSource: bindMovie((*movie.DownloadAttempt).ReleaseMovieSource),
 
-		// R8c replaces the episode and season actions and the TV side of shared actions.
-		SearchEpisode:        bind(attempt.searchTVEpisode),
-		SearchSeason:         bind(attempt.searchTVSeason),
+		// R8d composes the TV search actions with the shared dispatcher.
+		SearchEpisode: func(ctx context.Context, shared workflow.Attempt) error {
+			return app.tvSearch().WorkEpisode(ctx, shared)
+		},
+		SearchSeason: func(ctx context.Context, shared workflow.Attempt) error {
+			return app.tvSearch().WorkSeason(ctx, shared)
+		},
 		DownloadEpisode:      bind(attempt.downloadTV),
 		ImportEpisode:        bind(attempt.importTV),
 		ReleaseEpisodeSource: bind(attempt.releaseTVSource),

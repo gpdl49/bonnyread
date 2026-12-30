@@ -20,11 +20,8 @@ import (
 )
 
 func tvCatalogID(value string) (int64, error) {
-	id, err := strconv.ParseInt(value, 10, 64)
-	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != value {
-		return 0, problem(http.StatusBadRequest, "validation_failed", "Choose a valid TV catalog ID.")
-	}
-	return id, nil
+	id, err := tv.ParseCatalogID(value)
+	return id, tvProblem(err)
 }
 
 func (app *App) getTVSeriesDetails(ctx context.Context, value string) (httpapi.Reply, error) {
@@ -78,7 +75,7 @@ func (app *App) setTVEpisodeMonitoring(ctx context.Context, series, episode stri
 	result, err := app.tvCatalogue().SetEpisodeMonitoring(ctx, seriesID, episodeID, monitored, func(root *ent.RootFolder) string {
 		issue, _ := inspectRoot(root)
 		return string(issue)
-	}, app.resolveTVItemSlotHolds)
+	}, app.tvSearch().ResolveItemSlotHolds)
 	if err != nil {
 		return httpapi.Reply{}, tvProblem(err)
 	}

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -52,7 +54,7 @@ func (app *App) enqueueTVPackSubmission(ctx context.Context, id string) error {
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
 		row, err := store.ReadTVPack(ctx, tx.Catalog, id)
 		if ent.IsNotFound(err) {
-			return errTVPackUnavailable
+			return tv.ErrPackUnavailable
 		}
 		if err != nil {
 			return err
@@ -61,19 +63,19 @@ func (app *App) enqueueTVPackSubmission(ctx context.Context, id string) error {
 		principal := requestPrincipal(ctx)
 		// An automatic pack has no requester; grab authority alone suffices.
 		if pack.RequesterID != nil && *pack.RequesterID != principal.UserID || principal.TOTPEnrolmentRequired {
-			return errTVPackUnavailable
+			return tv.ErrPackUnavailable
 		}
-		if _, err := authorizeTVPackGrab(ctx, tx.Catalog, pack.TitleSlotID, pack.RootFolderID); err != nil {
+		if _, err := app.tvSearch().AuthorizePackGrab(ctx, tx.Catalog, pack.TitleSlotID, pack.RootFolderID, requestPrincipal(ctx).UserID); err != nil {
 			return err
 		}
 		if row.NzbURL == "" {
-			return errTVPackRestored
+			return tv.ErrPackRestored
 		}
 		if packSubmissionDone(row.Phase) {
 			return nil
 		}
 		if pack.OfferSnapshot == nil && !row.AddIntent {
-			return errTVPackStale
+			return tv.ErrPackStale
 		}
 		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, tvPackArgs{GrabID: id}, nil)
 		return err
@@ -100,13 +102,13 @@ func (worker *tvPackWorker) Work(ctx context.Context, job *river.Job[tvPackArgs]
 	work := tvPackAttempt{app: app, job: job, fence: fence}
 	row, err := store.ReadTVPack(ctx, app.store.Catalog, job.Args.GrabID)
 	if ent.IsNotFound(err) {
-		return river.JobCancel(errTVPackUnavailable)
+		return river.JobCancel(tv.ErrPackUnavailable)
 	}
 	if err != nil {
 		return err
 	}
 	if row.NzbURL == "" {
-		return river.JobCancel(errTVPackRestored)
+		return river.JobCancel(tv.ErrPackRestored)
 	}
 	if packSubmissionDone(row.Phase) {
 		return store.Complete(ctx, app.store, fence, job, func(*store.Tx) error { return nil })
@@ -137,7 +139,7 @@ func (worker *tvPackWorker) Work(ctx context.Context, job *river.Job[tvPackArgs]
 		return work.recordClient(ctx, row, found)
 	}
 	if job.Args.ObserveOnly {
-		return river.JobCancel(errTVPackStale)
+		return river.JobCancel(tv.ErrPackStale)
 	}
 	return work.submit(ctx, row, client)
 }
@@ -254,18 +256,18 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client 
 
 func (work tvPackAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.Download, source *ent.Indexer) error {
 	if !matchesPackReservation(row) {
-		return errTVPackStale
+		return tv.ErrPackStale
 	}
 	pack := row.Edges.TvPack
 	groups, err := identity.RootLibraryGroups(ctx, tx.Catalog, []string{pack.RootFolderID})
 	if err != nil {
 		return err
 	}
-	ctx, err = tvPackAuthority(ctx, tx.Catalog, pack, access.Target{Kind: access.KindTV, LibraryGroups: groups})
+	ctx, err = work.app.tvSearch().PackAuthority(ctx, tx.Catalog, pack, access.Target{Kind: access.KindTV, LibraryGroups: groups})
 	if err != nil {
 		return err
 	}
-	return work.app.revalidateTVPackOffer(ctx, tx, pack.TitleSlotID, pack.SeasonID, source, model.Release{
+	return work.app.tvSearch().RevalidatePackOffer(ctx, tx, pack.TitleSlotID, pack.SeasonID, source, model.Release{
 		ID: row.ReleaseID, Title: row.ReleaseTitle, SizeBytes: valueOf(row.ReleaseSizeBytes), Protocol: model.ProtocolUsenet,
 		NZBURL: row.NzbURL, TVPack: pack.OfferSnapshot,
 	}, row.ID)
@@ -278,11 +280,11 @@ func (work tvPackAttempt) validationFailure(ctx context.Context, row *ent.Downlo
 		return work.retrySubmit(ctx, row, "indexer_settings_changed", observationDelay)
 	case errors.Is(err, downloads.ErrMinimumFreeSpace):
 		return work.retrySubmit(ctx, row, "download_space_insufficient", time.Minute)
-	case errors.Is(err, errTVPackStale), errors.Is(err, errTVPackUnavailable),
+	case errors.Is(err, tv.ErrPackStale), errors.Is(err, tv.ErrPackUnavailable),
 		errors.Is(err, store.ErrTVMonitoringPathInvalid), errors.Is(err, store.ErrTVMonitoringRootUnavailable),
 		errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch),
 		errors.Is(err, store.ErrTVMonitoringProfileUnavailable), errors.Is(err, store.ErrTVMonitoringSlotUnavailable),
-		errors.As(err, &refusal) && refusal.Status >= http.StatusBadRequest && refusal.Status < http.StatusInternalServerError:
+		errors.As(tvProblem(err), &refusal) && refusal.Status >= http.StatusBadRequest && refusal.Status < http.StatusInternalServerError:
 		return work.record(ctx, row, download.PhaseFailed, nzbfast.Observation{Detail: "submission_revalidation_refused"}, false, 0)
 	default:
 		return err

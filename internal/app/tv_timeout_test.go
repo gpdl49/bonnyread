@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/riverqueue/river"
@@ -175,7 +177,7 @@ func TestRescueHonorsTVFileTimeout(t *testing.T) {
 		{tvSubmitAction, 31 * time.Minute, true},
 		{tvObserveAction, 31 * time.Minute, true},
 		{tvImportAction, 31 * time.Minute, true},
-		{tvSearchAction, time.Minute, true},
+		{workflow.TVSearchAction, time.Minute, true},
 		{"search", time.Minute, true},
 		{"submit", time.Minute, true},
 		{"observe", time.Minute, true},
@@ -249,8 +251,8 @@ func TestAbandonedJobHonorsActionTimeout(t *testing.T) {
 			{tvSubmitAction, tvFileTimeout + time.Minute, true},
 			{tvObserveAction, tvFileTimeout + time.Minute, true},
 			{tvImportAction, tvFileTimeout + time.Minute, true},
-			{tvSearchAction, 40 * time.Second, false},
-			{tvSearchAction, 90 * time.Second, true},
+			{workflow.TVSearchAction, 40 * time.Second, false},
+			{workflow.TVSearchAction, 90 * time.Second, true},
 			{"import", 40 * time.Second, false},
 			{"import", 90 * time.Second, true},
 			{"search", 90 * time.Second, true},

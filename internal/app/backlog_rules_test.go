@@ -232,7 +232,7 @@ func checkBacklogScheduler(t *testing.T, database store.DatabaseConfig) {
 			status = tvsearch.StateFailed
 		}
 		if err := h.core.store.Transact(ctx, func(tx *store.Tx) error {
-			return (attempt{app: h.core}).finishTVSearch(ctx, tx, *intent.SearchID, h.core.clock().Add(time.Hour), status, nil)
+			return h.core.tvSearch().FinishEpisodeSearch(ctx, tx, *intent.SearchID, h.core.clock().Add(time.Hour), status, nil)
 		}); err != nil {
 			t.Fatal(err)
 		}

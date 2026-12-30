@@ -21,7 +21,7 @@ func (app *App) newProfileService(seedDefaults bool) *profiles.Service {
 		LoadSnapshot: func() (*bundled.Snapshot, bool, error) { return loadBundledSnapshot() },
 		SchemaURL:    func() string { return pcdSchemaURL },
 		ExtensionURL: func() string { return pcdExtensionURL },
-	}, profiles.HoldResolvers{Movie: movieSearch.ResolveHolds, TV: app.resolveTVHolds, Slots: movieSearch.ResolveSlotHolds}, seedDefaults)
+	}, profiles.HoldResolvers{Movie: movieSearch.ResolveHolds, TV: app.tvSearch().ResolveHolds, Slots: movieSearch.ResolveSlotHolds}, seedDefaults)
 }
 
 // Worker and adapter fixtures may supply only a store and a parser.
@@ -40,6 +40,6 @@ func (app *App) projectTVProfile(ctx context.Context, tx *store.Tx, slotDefiniti
 		return err
 	}
 	// Holds of the slot are re-evaluated under the new profile (EVL-079).
-	return app.resolveTVHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.SlotEQ(slotDefinitionID)))
+	return app.tvSearch().ResolveHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.SlotEQ(slotDefinitionID)))
 
 }

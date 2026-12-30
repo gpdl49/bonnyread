@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -69,7 +70,7 @@ func newTVWorkerFixture(t *testing.T, database store.DatabaseConfig) *tvWorkerFi
 	f := newTVWorkerServices(newTVImportFixture(t, database))
 	var err error
 	f.must(f.app.store.Transact(f.Context(), func(tx *store.Tx) error {
-		f.row, _, err = tx.ClaimTVGrab(f.Context(), f.slot.ID, model.Release{Protocol: model.ProtocolUsenet,
+		f.row, _, err = tvcatalog.ClaimTVGrab(f.Context(), tx, f.slot.ID, model.Release{Protocol: model.ProtocolUsenet,
 			ID: managed.ManagedResultID(f.indexerID, strings.Repeat("a", 64)), Title: tvImportRelease, NZBURL: f.indexerURL + "/api?t=get&id=fixture"})
 		if err != nil {
 			return err

@@ -19,7 +19,6 @@ import (
 
 	"github.com/riverqueue/river"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -28,52 +27,52 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-type tvSeasonCandidate struct {
+type SeasonCandidate struct {
 	Title       string
 	Decision    evaluate.Decision
 	packRelease *model.Release
 }
 
-type tvSeasonIndexerResult struct {
+type SeasonIndexerResult struct {
 	IndexerID  string
 	Outcome    acquisition.Outcome
-	Candidates []tvSeasonCandidate
+	Candidates []SeasonCandidate
 }
 
-type tvSeasonSearchResult struct {
-	Indexers  []tvSeasonIndexerResult
+type SeasonSearchResult struct {
+	Indexers  []SeasonIndexerResult
 	Selection []evaluate.TVSelection
 }
 
-// searchTVSeason previews recommendations for one catalog season in one
+// SearchSeason previews recommendations for one catalog season in one
 // TitleSlot. It uses normal indexer quota and capability accounting. Candidates
 // and selection findings are returned in memory, without download URLs.
-func (app *App) searchTVSeason(ctx context.Context, titleSlotID, seasonID int64, rootID string) (tvSeasonSearchResult, error) {
-	catalog := app.store.Catalog
-	snapshot, err := loadTVSeasonEvaluation(ctx, app.releaseParser, catalog, titleSlotID, seasonID, app.clock())
+func (s *Search) SearchSeason(ctx context.Context, titleSlotID, seasonID int64, rootID string) (SeasonSearchResult, error) {
+	catalog := s.db.Catalog
+	snapshot, err := s.loadSeasonEvaluation(ctx, catalog, titleSlotID, seasonID, s.clock())
 	if err != nil {
-		return tvSeasonSearchResult{}, err
+		return SeasonSearchResult{}, err
 	}
 	if snapshot.rootID != rootID {
-		return tvSeasonSearchResult{}, tvSeasonSearchNotFound()
+		return SeasonSearchResult{}, SeasonSearchNotFound()
 	}
 	indexers, err := catalog.Indexer.Query().Where(indexer.DriverEQ(indexer.DriverNewznab),
 		indexer.EnableInteractiveSearchEQ(true)).WithState().Order(indexer.ByID()).All(ctx)
 	if err != nil {
-		return tvSeasonSearchResult{}, err
+		return SeasonSearchResult{}, err
 	}
-	result := tvSeasonSearchResult{Indexers: make([]tvSeasonIndexerResult, len(indexers))}
+	result := SeasonSearchResult{Indexers: make([]SeasonIndexerResult, len(indexers))}
 	var workers sync.WaitGroup
 	for i, row := range indexers {
 		workers.Go(func() {
 			probe, cancel := context.WithTimeout(ctx, 24*time.Second)
 			defer cancel()
-			result.Indexers[i] = app.searchTVSeasonIndexer(probe, row, snapshot)
+			result.Indexers[i] = s.searchTVSeasonIndexer(probe, row, snapshot)
 		})
 	}
 	workers.Wait()
 	if err := ctx.Err(); err != nil {
-		return tvSeasonSearchResult{}, err
+		return SeasonSearchResult{}, err
 	}
 	var batch []evaluate.Decision
 	for _, upstream := range result.Indexers {
@@ -87,26 +86,26 @@ func (app *App) searchTVSeason(ctx context.Context, titleSlotID, seasonID int64,
 	return result, nil
 }
 
-func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, snapshot *tvSeasonEvaluation) tvSeasonIndexerResult {
+func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, snapshot *SeasonEvaluation) SeasonIndexerResult {
 	const purpose = "interactive"
-	result := tvSeasonIndexerResult{IndexerID: row.ID}
+	result := SeasonIndexerResult{IndexerID: row.ID}
 	if state := row.Edges.State; state != nil && managed.IndexerFacetBlocked(state.Facets["search"], time.Now()) {
 		facet := state.Facets["search"]
 		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_unavailable", Class: facet.Class, RetryAt: facet.Until}
 		return result
 	}
-	caps, err := app.managed.IndexerCaps(ctx, row, purpose, false)
+	caps, err := s.managed.IndexerCaps(ctx, row, purpose, false)
 	if err != nil {
 		result.Outcome = managed.IndexerOutcome(err, 0)
 		return result
 	}
 	categories := acquisition.ExpandCategories([]int{tvNewznabCategory}, caps)
-	queries := tvSeasonQueries(snapshot.target.Season, snapshot.tvdbID, caps, row.SearchParameters)
+	queries := SeasonQueries(snapshot.Target.Season, snapshot.tvdbID, caps, row.SearchParameters)
 	if len(queries) == 0 {
 		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "unsupported_tv_search"}
 		return result
 	}
-	client, err := app.managed.OutboundIndexer(ctx, row, purpose)
+	client, err := s.managed.OutboundIndexer(ctx, row, purpose)
 	if err != nil {
 		result.Outcome = managed.IndexerOutcome(err, 0)
 		return result
@@ -120,7 +119,7 @@ func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sna
 	}
 	for _, query := range queries {
 		query.Set("cat", strings.Join(categoryIDs, ","))
-		releases, _, err := app.managed.IndexerPages(ctx, row, client, purpose, caps, query, categories, nil)
+		releases, _, err := s.managed.IndexerPages(ctx, row, client, purpose, caps, query, categories, nil)
 		matched := false
 		for _, release := range releases {
 			if len(result.Candidates) == managed.MaxIndexerResults {
@@ -130,10 +129,10 @@ func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sna
 				continue
 			}
 			seen[release.Key] = true
-			decision := snapshot.evaluate(ctx, row, release)
+			decision := snapshot.Evaluate(ctx, row, release)
 			matched = matched || decision.Matched
-			candidate := tvSeasonCandidate{Title: release.Title, Decision: decision}
-			if offer := snapshot.packOffer(decision); offer != nil {
+			candidate := SeasonCandidate{Title: release.Title, Decision: decision}
+			if offer := snapshot.PackOffer(decision); offer != nil {
 				offer.PublishedAt = release.PublishedAt
 				offer.Seeders = release.Attributes["seeders"]
 				offer.Peers = release.Attributes["peers"]
@@ -150,9 +149,9 @@ func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sna
 	return result
 }
 
-// tvSeasonQueries tries the supported TVDB/season pair before a scoped title
+// SeasonQueries tries the supported TVDB/season pair before a scoped title
 // query. A season request omits ep entirely, including in the text fallback.
-func tvSeasonQueries(season *evaluate.SeasonTarget, tvdbID int64, caps acquisition.Caps, overrides map[string][]string) []url.Values {
+func SeasonQueries(season *evaluate.SeasonTarget, tvdbID int64, caps acquisition.Caps, overrides map[string][]string) []url.Values {
 	params := func(mode string) []string {
 		if values, ok := overrides[mode]; ok {
 			return values
@@ -179,7 +178,7 @@ func tvSeasonQueries(season *evaluate.SeasonTarget, tvdbID int64, caps acquisiti
 	return queries
 }
 
-func (snapshot *tvSeasonEvaluation) evaluate(ctx context.Context, row *ent.Indexer, release acquisition.Release) evaluate.Decision {
+func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer, release acquisition.Release) evaluate.Decision {
 	id := managed.ManagedResultID(row.ID, release.Key)
 	if rawID := release.Attributes["tvdbid"]; rawID != "" {
 		if providerID, err := strconv.ParseInt(rawID, 10, 64); err != nil || providerID != snapshot.tvdbID {
@@ -189,7 +188,7 @@ func (snapshot *tvSeasonEvaluation) evaluate(ctx context.Context, row *ent.Index
 			}}}
 		}
 	}
-	season := snapshot.target.Season
+	season := snapshot.Target.Season
 	target := snapshot.releaseTarget(release.Title)
 	decision := snapshot.compiled.Evaluate(ctx, evaluation.EvaluateRelease(id, row.ID, release), target, snapshot.options)
 	if decision.Verdict != evaluate.Accept {
@@ -197,7 +196,7 @@ func (snapshot *tvSeasonEvaluation) evaluate(ctx context.Context, row *ent.Index
 	}
 	var outside, unaired []int
 	for _, number := range decision.Episodes {
-		episode := season.Episodes[snapshot.byNumber[number]]
+		episode := season.Episodes[snapshot.ByNumber[number]]
 		if !episode.Monitored {
 			outside = append(outside, number)
 		}
@@ -213,9 +212,9 @@ func (snapshot *tvSeasonEvaluation) evaluate(ctx context.Context, row *ent.Index
 	}
 	// A torrent's link is a magnet or the indexer's own URL; the torrent
 	// client's availability is checked when the grab commits.
-	check := safeTVNZBURL
+	check := SafeNZBURL
 	if release.Protocol == model.ProtocolTorrent {
-		check = safeTVTorrentURL
+		check = SafeTorrentURL
 	}
 	if _, err := check(row, release.Download); err != nil {
 		rejectTVSeasonCandidate(&decision, "untrusted_nzb_origin", nil)
@@ -226,8 +225,8 @@ func (snapshot *tvSeasonEvaluation) evaluate(ctx context.Context, row *ent.Index
 // releaseTarget is the evaluation target of one release title. The season
 // evaluator handles packs and ranges. An exact single is routed through the
 // strict episode evaluator with the same profile and holders.
-func (snapshot *tvSeasonEvaluation) releaseTarget(releaseTitle string) evaluate.Target {
-	target := snapshot.target
+func (snapshot *SeasonEvaluation) releaseTarget(releaseTitle string) evaluate.Target {
+	target := snapshot.Target
 	season := target.Season
 	for _, episode := range season.Episodes {
 		if !snapshot.engine.MatchTVSingleEpisode(releaseTitle, season.SeriesTitle, season.Season, episode.Episode) {
@@ -252,15 +251,15 @@ func rejectTVSeasonCandidate(decision *evaluate.Decision, code evaluate.Code, pa
 }
 
 // packOffer translates numbers into the exact slots used by the evaluation.
-func (snapshot *tvSeasonEvaluation) packOffer(decision evaluate.Decision) *model.TVPackOffer {
+func (snapshot *SeasonEvaluation) PackOffer(decision evaluate.Decision) *model.TVPackOffer {
 	if decision.Verdict != evaluate.Accept || len(decision.Gain) == 0 ||
 		(!decision.FullSeason && len(decision.Episodes) < 2) {
 		return nil
 	}
-	offer := snapshot.offer
+	offer := snapshot.Offer
 	offer.FullSeason = decision.FullSeason
 	for _, episode := range decision.Episodes {
-		slot := snapshot.slotByNumber[episode]
+		slot := snapshot.SlotByNumber[episode]
 		if slot == 0 {
 			return nil
 		}
@@ -272,12 +271,12 @@ func (snapshot *tvSeasonEvaluation) packOffer(decision evaluate.Decision) *model
 	return &offer
 }
 
-func (work attempt) searchTVSeason(ctx context.Context) error {
-	args := work.job.Args
-	if time.Since(work.job.CreatedAt) > managed.IndexerSearchTTL {
+func (work searchAttempt) season(ctx context.Context) error {
+	args := work.Job.Args
+	if time.Since(work.Job.CreatedAt) > managed.IndexerSearchTTL {
 		return river.JobCancel(errors.New("TV season search expired"))
 	}
-	catalog := work.app.store.Catalog
+	catalog := work.service.db.Catalog
 	requester, err := catalog.User.Get(ctx, args.Requester)
 	if ent.IsNotFound(err) || (err == nil && requester.Disabled) {
 		return river.JobCancel(errors.New("TV season search requester unavailable"))
@@ -285,28 +284,28 @@ func (work attempt) searchTVSeason(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	principal, err := work.app.credentials.PrincipalFor(ctx, requester, "", "")
+	principal, err := work.service.bindRequester(ctx, requester)
 	if err != nil {
 		return err
 	}
-	ctx = httpapi.WithPrincipal(ctx, principal)
-	placement, season, err := tvSeasonSearchIDs(args)
+	ctx = principal
+	placement, season, err := SeasonSearchIDs(args)
 	if err != nil {
 		return river.JobCancel(err)
 	}
-	result, err := work.app.searchTVSeason(ctx, placement, season, args.TVSeasonRoot)
+	result, err := work.service.SearchSeason(ctx, placement, season, args.TVSeasonRoot)
 	if err != nil {
-		var refusal *httpapi.Problem
+		var refusal *Problem
 		var denied *access.ScopeDenied
 		if errors.As(err, &refusal) || errors.As(err, &denied) {
 			return river.JobCancel(errors.New("TV season search no longer eligible"))
 		}
 		return err
 	}
-	if err := river.RecordOutput(ctx, tvSeasonRecommendations(result)); err != nil {
+	if err := work.service.recordSeasonOutput(ctx, result); err != nil {
 		return river.JobCancel(errors.New("TV season search results could not be stored"))
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		return saveTVPackOffers(ctx, tx, work.job.ID, work.job.CreatedAt, result)
+		return saveTVPackOffers(ctx, tx, work.Job.ID, work.Job.CreatedAt, result)
 	})
 }

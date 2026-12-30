@@ -61,7 +61,7 @@ func (app *App) fulfilListSeries(ctx context.Context, tx *store.Tx, in *ent.Inte
 		return librarylists.WaitFulfilment("%v", err)
 	}
 	for _, target := range searches {
-		if err := app.queueRequestTVSearch(ctx, tx, target.ItemSlotID); err != nil {
+		if err := app.tvSearch().QueueRequestSearch(ctx, tx, target.ItemSlotID); err != nil {
 			return err
 		}
 	}

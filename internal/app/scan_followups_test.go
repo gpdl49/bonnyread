@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -617,7 +619,7 @@ func TestPromoteFallbackNeedsAnUnexpiredHold(t *testing.T) {
 	if n := resolveJobs(); n != 0 {
 		t.Fatalf("resolve jobs with an expired hold = %d", n)
 	}
-	if err := h.app.store.Catalog.PendingGrab.Update().SetExpiresAt(h.now.Add(fallbackTTL)).Exec(h.ctx); err != nil {
+	if err := h.app.store.Catalog.PendingGrab.Update().SetExpiresAt(h.now.Add(evaluation.FallbackTTL)).Exec(h.ctx); err != nil {
 		t.Fatal(err)
 	}
 	promote()

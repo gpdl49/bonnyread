@@ -34,7 +34,7 @@ func TestTVVanishedGrabResolvesHolds(t *testing.T) {
 		bluray := f.offer("Quiet.Harbor.S01E02.1080p.BluRay.H264-Test", model.ProtocolTorrent,
 			"magnet:?xt=urn:btih:2222222222222222222222222222222222222222", now)
 		result := f.grab(t, 2, grabdecision.SourceAutomatic, now, web, bluray)
-		if len(result.Grabbed) != 1 || result.Grabbed[0].ReleaseID != bluray.key {
+		if len(result.Grabbed) != 1 || result.Grabbed[0].ReleaseID != bluray.Key {
 			t.Fatalf("first grab = %+v", result)
 		}
 		if holds := f.app.store.Catalog.PendingGrab.Query().AllX(f.ctx); len(holds) != 1 || holds[0].Reason != pendinggrab.ReasonFallback {
@@ -63,7 +63,7 @@ func TestTVVanishedGrabResolvesHolds(t *testing.T) {
 			t.Fatalf("no resolve scheduled: %+v", jobs)
 		}
 		result = f.grab(t, 2, grabdecision.SourceResolve, now.Add(time.Minute))
-		if len(result.Grabbed) != 1 || result.Grabbed[0].ReleaseID != web.key {
+		if len(result.Grabbed) != 1 || result.Grabbed[0].ReleaseID != web.Key {
 			t.Fatalf("resolve = %+v; web decision %+v", result, f.decision(t, web))
 		}
 	})

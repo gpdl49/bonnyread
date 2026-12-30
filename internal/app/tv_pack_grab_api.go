@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
 	"encoding/json"
@@ -28,17 +29,17 @@ func (app *App) authorizeTVPackGrabJob(ctx context.Context, tx *store.Tx, jobID 
 	}
 	job, err := app.store.Queue.JobGetTx(ctx, tx.SQL, id)
 	if errors.Is(err, rivertype.ErrNotFound) {
-		return nil, tvSeasonSearchNotFound()
+		return nil, tv.SeasonSearchNotFound()
 	}
 	if err != nil {
 		return nil, err
 	}
 	var args workArgs
 	if job.Kind != args.Kind() || json.Unmarshal(job.EncodedArgs, &args) != nil || args.Action != tvSeasonSearchAction {
-		return nil, tvSeasonSearchNotFound()
+		return nil, tv.SeasonSearchNotFound()
 	}
-	if err := authorizeTVSeasonSearchJob(ctx, tx.Catalog, args); err != nil {
-		return nil, err
+	if err := app.tvSearch().AuthorizeSeasonSearchJob(ctx, tx.Catalog, args, requestPrincipal(ctx).UserID); err != nil {
+		return nil, tvProblem(err)
 	}
 	return job, nil
 }
@@ -54,11 +55,11 @@ func (app *App) grabTVSeasonPack(ctx context.Context, tx *store.Tx, job *riverty
 	if job.State != rivertype.JobStateCompleted {
 		return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "Season search results are unavailable.")
 	}
-	row, created, err := app.prepareTVPackGrabTx(ctx, tx, tvPackRecommendationRef{
+	row, created, err := app.tvSearch().PreparePackGrabTx(ctx, tx, tv.PackRecommendationRef{
 		JobID: job.ID, SearchCreatedAt: job.CreatedAt, ReleaseID: candidateID,
-	})
+	}, requestPrincipal(ctx))
 	if err != nil {
-		return httpapi.Reply{}, tvPackGrabProblem(err)
+		return httpapi.Reply{}, tvProblem(tvPackGrabProblem(err))
 	}
 	if created {
 		if err := publishTVDownload(ctx, tx, row, "created"); err != nil {
@@ -68,7 +69,7 @@ func (app *App) grabTVSeasonPack(ctx context.Context, tx *store.Tx, job *riverty
 	// A new pack, or one whose add was never committed, needs its submission
 	// job. The job is unique by Download while it is active.
 	if !row.AddIntent && !packSubmissionDone(row.Phase) {
-		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, tvPackArgs{GrabID: row.ID}, &river.InsertOpts{Metadata: jobOriginMetadata(ctx, tvGrabPermission, row.ID)}); err != nil {
+		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, tvPackArgs{GrabID: row.ID}, &river.InsertOpts{Metadata: jobOriginMetadata(ctx, tv.GrabPermission, row.ID)}); err != nil {
 			return httpapi.Reply{}, err
 		}
 	}
@@ -85,15 +86,15 @@ func (app *App) grabTVSeasonPack(ctx context.Context, tx *store.Tx, job *riverty
 
 func tvPackGrabProblem(err error) error {
 	switch {
-	case errors.Is(err, errTVPackUnavailable):
+	case errors.Is(err, tv.ErrPackUnavailable):
 		return problem(http.StatusNotFound, "not_found", "Season pack candidate not found.")
-	case errors.Is(err, errTVPackStale):
+	case errors.Is(err, tv.ErrPackStale):
 		return problem(http.StatusConflict, "conflict", "The season pack offer changed. Search the season again.")
-	case errors.Is(err, errTVPackRestored):
+	case errors.Is(err, tv.ErrPackRestored):
 		return problem(http.StatusConflict, "conflict", "This season pack was restored without its release link.")
 	case errors.Is(err, store.ErrTVSlotBusy):
 		return problem(http.StatusConflict, "conflict", "Another download is active for an episode this pack would gain.")
 	default:
-		return tvGrabClaimProblem(err)
+		return tv.GrabClaimProblem(err)
 	}
 }

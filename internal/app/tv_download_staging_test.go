@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"os"
 	"path/filepath"
@@ -31,13 +32,13 @@ func tvTorrentCompleted(t *testing.T, database store.DatabaseConfig, files map[s
 	ctx := f.Context()
 	release := model.Release{Protocol: model.ProtocolTorrent, ID: managed.ManagedResultID(f.indexerID, strings.Repeat("c", 64)),
 		Title: tvImportRelease, NZBURL: "magnet:?xt=urn:btih:" + qbtest.Hash}
-	var claim store.TVTorrentClaim
+	var claim tvcatalog.TVTorrentClaim
 	f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
 		var err error
-		if claim, err = tvTorrentClaim(ctx, tx.Catalog, release); err != nil {
+		if claim, err = f.app.tvSearch().TorrentClaim(ctx, tx.Catalog, release); err != nil {
 			return err
 		}
-		f.row, _, err = tx.ClaimTVTorrentGrab(ctx, f.slot.ID, release, claim)
+		f.row, _, err = tvcatalog.ClaimTVTorrentGrab(ctx, tx, f.slot.ID, release, claim)
 		return err
 	}))
 	f.must(f.work(f.startTorrent(tvSubmitAction, claim.Target)))

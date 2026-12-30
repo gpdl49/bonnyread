@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 
 	"github.com/google/uuid"
@@ -40,7 +42,7 @@ func TestJobsListScopeAndPagination(t *testing.T) {
 			id := uuid.NewString()
 			f.must(db.Catalog.TVSearch.Create().SetID(id).SetItemSlotID(f.slot.ID).Exec(ctx))
 			opts := &river.InsertOpts{Metadata: []byte(fmt.Sprintf(`{"job_creator":%q,"job_permission":"library:execute:search"}`, creator))}
-			result, err := db.Queue.Insert(ctx, workArgs{Action: tvSearchAction, Target: id, TorrentTarget: "https://tracker.invalid/?apikey=hidden-fixture-key"}, opts)
+			result, err := db.Queue.Insert(ctx, workArgs{Action: workflow.TVSearchAction, Target: id, TorrentTarget: "https://tracker.invalid/?apikey=hidden-fixture-key"}, opts)
 			f.must(err)
 			sets := "state=?"
 			switch snapshotState {
@@ -308,7 +310,7 @@ func TestJobsCancelTVSearchTerminatesSearch(t *testing.T) {
 				id := uuid.NewString()
 				db := f.app.store
 				f.must(db.Catalog.TVSearch.Create().SetID(id).SetItemSlotID(f.slot.ID).Exec(ctx))
-				inserted, err := db.Queue.Insert(ctx, workArgs{Action: tvSearchAction, Target: id}, nil)
+				inserted, err := db.Queue.Insert(ctx, workArgs{Action: workflow.TVSearchAction, Target: id}, nil)
 				f.must(err)
 				jobID := inserted.Job.ID
 				var fence store.Fence

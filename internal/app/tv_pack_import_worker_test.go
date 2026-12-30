@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,7 +21,7 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -177,7 +179,7 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 				replay := &App{releaseParser: f.app.releaseParser, store: target, files: f.app.files, downloader: f.app.downloader,
 					stateDir: t.TempDir(), downloadDir: f.app.downloadDir, keepCompleted: true}
 				if sanitised {
-					if err := replay.enqueueTVPackImport(ctx, f.pack.ID); !errors.Is(err, errTVPackRestored) {
+					if err := replay.enqueueTVPackImport(ctx, f.pack.ID); !errors.Is(err, tv.ErrPackRestored) {
 						t.Fatalf("sanitised restore resumed: %v", err)
 					}
 					return
@@ -318,8 +320,8 @@ func TestTVPackImportRefusals(t *testing.T) {
 		{"partial payload", nil, importpipeline.PartialSeason, ""},
 		{"mixed gain", nil, importpipeline.AmbiguousMatch, ""},
 		{"invalid library marker", nil, "", importpipeline.RootFolderMissing},
-		{"disabled requester after planning", errTVPackUnavailable, "", ""},
-		{"relocated placement after planning", errTVPackStale, "", ""},
+		{"disabled requester after planning", tv.ErrPackUnavailable, "", ""},
+		{"relocated placement after planning", tv.ErrPackStale, "", ""},
 		{"foreign file with matching bytes after planning", nil, importpipeline.DestinationOccupied, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {

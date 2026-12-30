@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
@@ -373,7 +375,7 @@ func TestAutograbNeverGrabsTorrents(t *testing.T) {
 	if d := h.latest(webAlpha); d.Verdict != grabdecision.VerdictRejected || !slices.Contains(d.Codes, acquisition.TorrentClientUnavailable) {
 		t.Fatalf("torrent decision: %s %v", d.Verdict, d.Codes)
 	}
-	if d := h.latest(webBeta); !slices.Contains(d.Codes, UntrustedNZBOrigin) {
+	if d := h.latest(webBeta); !slices.Contains(d.Codes, evaluation.UntrustedNZBOrigin) {
 		t.Fatalf("link-less decision: %v", d.Codes)
 	}
 	// Unmatched releases keep no decision (EVL-099).

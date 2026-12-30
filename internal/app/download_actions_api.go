@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -54,7 +55,7 @@ func authorizeDownloadAction(ctx context.Context, catalog *ent.Client, id string
 			}
 			continue
 		}
-		if err := authorizeTVAcquisitionSlot(ctx, catalog, downloadActionPermission, slot); err != nil {
+		if err := tv.AuthorizeAcquisitionSlot(ctx, catalog, downloadActionPermission, slot, authorizeTarget); err != nil {
 			return err
 		}
 		if row.RootFolderID == nil || *row.RootFolderID == slot.Edges.TitleSlot.RootFolderID {

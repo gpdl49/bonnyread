@@ -418,7 +418,7 @@ func (app *App) resolveDownloadHolds(ctx context.Context, tx *store.Tx, id strin
 	for _, target := range targets {
 		slots = append(slots, target.ItemSlotID)
 	}
-	return app.resolveTVItemSlotHolds(ctx, tx, slots...)
+	return app.tvSearch().ResolveItemSlotHolds(ctx, tx, slots...)
 }
 
 func publishTVDownload(ctx context.Context, tx *store.Tx, row *ent.Download, action string) error {

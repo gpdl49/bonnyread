@@ -1,6 +1,8 @@
 package app
 
 import (
+	tvkind "github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -181,7 +183,7 @@ func checkLockedNZBFastRedownload(t *testing.T, database store.DatabaseConfig, t
 	now := time.Now().UTC()
 	guid := "fixture-0"
 	key := fmt.Sprintf("%x", sha256.Sum256([]byte(guid)))
-	candidate := newGrabCandidate(managed.ManagedResultID(f.indexerID, key), f.indexerID, acquisition.Release{
+	candidate := tvkind.NewCandidate(managed.ManagedResultID(f.indexerID, key), f.indexerID, acquisition.Release{
 		Key: key, Title: titles[0], Size: releaseSize, Protocol: model.ProtocolUsenet, PublishedAt: now,
 		Download: primary.URL + "/api?t=get&id=" + guid,
 	}, pendinggrab.SourceAutomatic, now)
@@ -199,7 +201,7 @@ func checkLockedNZBFastRedownload(t *testing.T, database store.DatabaseConfig, t
 		h := newAutograbHarnessFor(t, app)
 		h.useUpgradeProfile()
 		itemID = h.movie
-		movieCandidate := moviework.NewCandidate(candidate.key, candidate.indexerID, candidate.release, candidate.source, candidate.firstSeen)
+		movieCandidate := moviework.NewCandidate(candidate.Key, candidate.IndexerID, candidate.Release, pendinggrab.SourceAutomatic, now.UTC())
 		result := h.run(grabdecision.SourceAutomatic, now, movieCandidate)
 		if result.Grabbed == nil {
 			t.Fatalf("initial movie grab = %+v", result)
