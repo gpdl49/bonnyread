@@ -123,8 +123,11 @@ func (checks orphanChecks) released(row *ent.Download) bool {
 	if row.Removal != nil && *row.Removal != download.RemovalRemoveData {
 		return false
 	}
+	if row.Detail == DetailUserIgnored {
+		return false
+	}
 	switch row.RetentionDetail {
-	case RetentionKeptOutside, RetentionKeptUnverified, RetentionKeptLinked, RetentionRemoved:
+	case DetailUserIgnored, RetentionKeptFailure, RetentionKeptOutside, RetentionKeptUnverified, RetentionKeptLinked, retentionKeptCrossSeed, RetentionRemoved:
 		return false
 	}
 	if row.TorrentTarget == "" {

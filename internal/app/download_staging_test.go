@@ -174,13 +174,28 @@ func TestTorrentArchiveIsExtractedIntoStagingAndImported(t *testing.T) {
 		if data, err := os.ReadFile(filepath.Join(entry, "movie.zip")); err != nil || string(data) != string(archive) {
 			t.Fatalf("client archive changed: %v", err)
 		}
-		// Housekeeping removes the staging directory of a terminal download.
+		// The first hour protects recent staging even after import finishes.
 		if err := s.app.downloadStaging().Sweep(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := os.Stat(row.StagingPath); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("staging directory survived the sweep: %v", err)
+		source, err := os.Stat(filepath.Join(s.app.downloadDir, filepath.FromSlash(row.SourcePath)))
+		if err != nil {
+			t.Fatal(err)
 		}
+		root, err := defaultMovieRoot(t.Context(), s.app.store.Catalog)
+		if err != nil {
+			t.Fatal(err)
+		}
+		libraryPath := filepath.Join(root.Path, filepath.FromSlash(row.LibraryPath))
+		library, err := os.Stat(libraryPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.app.downloadStaging().SweepAt(t.Context(), time.Now().Add(2*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		assertFile(t, row.StagingPath, os.SameFile(source, library))
+		assertFile(t, libraryPath, true)
 	})
 }
 

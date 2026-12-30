@@ -199,7 +199,7 @@ func TestNZBFastOrphanCleanupKeepsProtectedPayloads(t *testing.T) {
 	for _, capture := range []string{
 		"submitting", "submission_unknown", "downloading", "duplicate_held", "extracting",
 		"processing", "import_blocked", "importing", "lost reply", "client queue", "client history",
-		"hidden history", "removed without data", "kept retention", "removal turned off",
+		"hidden history", "removed without data", "kept retention", "removal turned off", "ignored",
 		"wrong category", "changed client", "library hardlink", "library symlink", "source symlink",
 		"library overlap", "other staging claim", "import evidence missing", "symlink in payload", "running temporary directory",
 	} {
@@ -213,6 +213,9 @@ func TestNZBFastOrphanCleanupKeepsProtectedPayloads(t *testing.T) {
 			}
 			if capture == "import evidence missing" {
 				phase = download.PhaseImported
+			}
+			if capture == "ignored" {
+				phase = download.PhaseAbandoned
 			}
 			for _, live := range []download.Phase{download.PhaseSubmitting, download.PhaseSubmissionUnknown,
 				download.PhaseDownloading, download.PhaseDuplicateHeld, download.PhaseExtracting,
@@ -233,6 +236,8 @@ func TestNZBFastOrphanCleanupKeepsProtectedPayloads(t *testing.T) {
 					create.SetRemoval(download.RemovalRemove)
 				case "kept retention":
 					create.SetRetention(download.RetentionStopped)
+				case "ignored":
+					create.SetDetail("user_ignored")
 				case "changed client":
 					create.SetClientID("SABnzbd_nzo_nzbfast124")
 				}
