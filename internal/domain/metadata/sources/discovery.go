@@ -7,8 +7,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
@@ -72,12 +72,11 @@ func LibraryStatus(ctx context.Context, client *ent.Client, kind metadata.Entity
 	if kind == metadata.Series {
 		namespaces = []string{"tv", "series"}
 	}
-	rows, err := client.ExternalID.Query().Where(externalid.ProviderEQ(string(tmdb.SourceID)),
-		externalid.NamespaceIn(namespaces...), externalid.ValueIn(ids...), externalid.StateEQ(externalid.StateActive)).All(ctx)
+	rows, err := client.ExternalID.Query().Where(catalogrow.ExternalIdentities(string(tmdb.SourceID), namespaces, ids)).All(ctx)
 	if err != nil || len(rows) == 0 {
 		return out, err
 	}
-	byOwner := map[int64]string{}
+	byOwner := map[int64][]string{}
 	owners := make([]int64, 0, len(rows))
 	for _, row := range rows {
 		owner := row.ItemID
@@ -85,7 +84,7 @@ func LibraryStatus(ctx context.Context, client *ent.Client, kind metadata.Entity
 			owner = row.EntityID
 		}
 		if owner != nil {
-			byOwner[*owner] = row.Value
+			byOwner[*owner] = append(byOwner[*owner], row.Value)
 			owners = append(owners, *owner)
 		}
 	}
@@ -99,7 +98,7 @@ func LibraryStatus(ctx context.Context, client *ent.Client, kind metadata.Entity
 	if err != nil || len(found) == 0 {
 		return out, err
 	}
-	byTitle := map[int64]string{}
+	byTitle := map[int64][]string{}
 	titleIDs := make([]int64, 0, len(found))
 	for _, row := range found {
 		owner := row.ItemID
@@ -141,8 +140,9 @@ func LibraryStatus(ctx context.Context, client *ent.Client, kind metadata.Entity
 		case covered == len(items):
 			status = "complete"
 		}
-		tmdbID := byTitle[slot.TitleID]
-		out[tmdbID] = append(out[tmdbID], SlotStatus{SlotID: slot.SlotDefinitionID, Monitored: monitored, Status: status})
+		for _, tmdbID := range byTitle[slot.TitleID] {
+			out[tmdbID] = append(out[tmdbID], SlotStatus{SlotID: slot.SlotDefinitionID, Monitored: monitored, Status: status})
+		}
 	}
 	return out, nil
 }

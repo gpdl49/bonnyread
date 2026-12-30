@@ -163,21 +163,34 @@ func TestApplyImportListEntries(t *testing.T) {
 			return counts, pending
 		}
 		counts, pending := apply(manual)
-		if counts != (ListSyncCounts{Entries: 3, Intents: 1, Unresolved: 1, Excluded: 1}) || len(pending) != 0 {
+		if counts != (ListSyncCounts{Entries: 3, Intents: 2, Excluded: 1}) || len(pending) != 0 {
 			t.Fatalf("manual list = %+v %v", counts, pending)
 		}
-		row := f.store.Catalog.Intent.Query().Where(intent.ImportListIDEQ(manual.ID)).OnlyX(ctx)
+		row := f.store.Catalog.Intent.Query().Where(intent.ImportListIDEQ(manual.ID), intent.ListEntryRefEQ("tmdb:movie:1")).OnlyX(ctx)
 		if row.Status != intent.StatusPending || row.TitleID == nil || *row.TitleID != owned.ID || *row.ListEntryRef != "tmdb:movie:1" ||
 			row.Preset == nil || *row.Preset != intent.PresetAll {
 			t.Errorf("manual list intent = %+v", row)
 		}
+		stub := f.store.Catalog.Intent.Query().Where(intent.ImportListIDEQ(manual.ID), intent.ListEntryRefEQ("tmdb:movie:999")).OnlyX(ctx)
+		if stub.Status != intent.StatusPending || stub.TitleID != nil || f.store.Catalog.Item.GetX(ctx, *stub.ItemID).CatalogState != item.CatalogStateStub {
+			t.Fatalf("unresolved movie stub intent = %+v", stub)
+		}
 		counts, pending = apply(auto)
-		if counts.Intents != 1 || len(pending) != 1 || pending[0].Status != intent.StatusApproved {
+		if counts.Intents != 2 || len(pending) != 2 {
 			t.Fatalf("auto list = %+v %+v", counts, pending)
 		}
-		f.tx(t, func(tx *store.Tx) error { return MarkIntentFulfilled(ctx, tx, pending[0].ID, owned.ID, time.Now()) })
-		if _, pending = apply(auto); len(pending) != 0 {
-			t.Errorf("fulfilled intent pending again: %+v", pending)
+		for _, in := range pending {
+			if in.Status != intent.StatusApproved {
+				t.Fatalf("auto list intent = %+v", in)
+			}
+			if *in.ItemID == f.movie.ID {
+				f.tx(t, func(tx *store.Tx) error { return MarkIntentFulfilled(ctx, tx, in.ID, owned.ID, time.Now()) })
+			} else if *in.ItemID != *stub.ItemID {
+				t.Fatalf("ref %s did not reuse its stub", *in.ListEntryRef)
+			}
+		}
+		if _, pending = apply(auto); len(pending) != 1 || *pending[0].ItemID != *stub.ItemID {
+			t.Errorf("only the stub should remain pending: %+v", pending)
 		}
 		// An entity exclusion on the series blocks its episodes too, and a
 		// manual add is never blocked (only auto_adds/both are checked).

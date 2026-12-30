@@ -1,20 +1,19 @@
 package movie
 
 import (
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
-	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
-	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
-	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
-	"time"
-
 	"context"
+	"time"
 
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/releasedecision"
@@ -22,10 +21,21 @@ import (
 )
 
 func (work searchAttempt) search(ctx context.Context) error {
-	movie, err := catalogrow.MovieByID(ctx, work.service.store.Catalog, work.job.Args.ItemID)
+	search, err := work.service.store.Catalog.Search.Get(ctx, work.job.Args.Target)
+	if ent.IsNotFound(err) {
+		return river.JobCancel(err)
+	}
 	if err != nil {
 		return err
 	}
+	movie, err := catalogrow.MovieByID(ctx, work.service.store.Catalog, search.ItemID)
+	if ent.IsNotFound(err) {
+		return river.JobSnooze(time.Second)
+	}
+	if err != nil {
+		return err
+	}
+	work.itemID = movie.ID
 	if !movie.Monitored {
 		return river.JobCancel(work.service.refusals.AdoptedReadOnly())
 	}
@@ -83,6 +93,7 @@ type searchAttempt struct {
 	job     *river.Job[workflow.Args]
 	fence   store.Fence
 	shared  workflow.Attempt
+	itemID  int64
 }
 
 func (s *Search) Work(ctx context.Context, shared workflow.Attempt) error {
@@ -90,5 +101,17 @@ func (s *Search) Work(ctx context.Context, shared workflow.Attempt) error {
 }
 
 func (work searchAttempt) complete(ctx context.Context, fn func(*store.Tx) error) error {
-	return work.shared.Complete(ctx, work.service.store, fn)
+	return work.shared.Complete(ctx, work.service.store, func(tx *store.Tx) error {
+		search, err := tx.Catalog.Search.Get(ctx, work.job.Args.Target)
+		if ent.IsNotFound(err) {
+			return river.JobCancel(err)
+		}
+		if err != nil {
+			return err
+		}
+		if search.ItemID != work.itemID {
+			return river.JobSnooze(time.Second)
+		}
+		return fn(tx)
+	})
 }

@@ -446,7 +446,7 @@ func (work *DownloadAttempt) ImportFile(ctx context.Context) error {
 	}
 	upgrade.Apply(ctx, root.ID, &effect)
 	effect.BeforeCopy = downloads.ImportSpaceCheck(work.ports.AvailableBytes, effect.Fingerprint.Size, reserve)
-	transfer, err := work.placeImport(ctx, root, work.roots.Adoption(), effect, upgrade)
+	transfer, err := work.placeImport(ctx, row, root, work.roots.Adoption(), effect, upgrade)
 	if errors.Is(err, downloads.ErrMinimumFreeSpace) {
 		return work.refuseMovieImport(ctx, row, downloads.ErrMinimumFreeSpace.Error(), true)
 	}
@@ -560,6 +560,9 @@ func (work *DownloadAttempt) Reindex(ctx context.Context) error {
 	work.roots.RLock()
 	defer work.roots.RUnlock()
 	movie, err := catalogrow.MovieByID(ctx, work.db.Catalog, work.Job.Args.ItemID)
+	if ent.IsNotFound(err) {
+		return river.JobCancel(err)
+	}
 	if err != nil {
 		return err
 	}

@@ -4,7 +4,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
@@ -132,7 +131,7 @@ func createTVExternalID(ctx context.Context, builder *ent.ExternalIDCreate, name
 }
 
 func TVDBIdentity(namespace string, tvdbID int64) predicate.ExternalID {
-	return externalid.And(externalid.ProviderEQ("tvdb"), externalid.NamespaceEQ(namespace), externalid.ValueEQ(strconv.FormatInt(tvdbID, 10)))
+	return ExternalIdentity("tvdb", namespace, strconv.FormatInt(tvdbID, 10))
 }
 
 // TVSeasonFolders returns the effective season folder setting for a TV TitleSlot.

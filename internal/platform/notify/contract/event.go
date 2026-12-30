@@ -176,6 +176,7 @@ type Source struct {
 	Tags           []string        `json:"tags,omitempty"`
 	Severity       string          `json:"severity,omitempty"`
 	SuppressTarget string          `json:"suppressTarget,omitempty"`
+	RefreshOnly    bool            `json:"refreshOnly,omitempty"`
 }
 
 var crockford = base32.NewEncoding("0123456789ABCDEFGHJKMNPQRSTVWXYZ").WithPadding(base32.NoPadding)
@@ -263,11 +264,12 @@ type PathMapping struct {
 	To   string `json:"to"`
 }
 
-// RefreshPath is one changed file of a media-server refresh: its absolute
+// RefreshPath is one changed file or folder of a media-server refresh: its absolute
 // Bonnyread path and whether it was deleted.
 type RefreshPath struct {
 	Path    string `json:"path"`
 	Deleted bool   `json:"deleted,omitempty"`
+	Folder  bool   `json:"folder,omitempty"`
 }
 
 // SMTP connection security. Plaintext is accepted only for a loopback host.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -29,8 +31,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 )
 
 func TestSupersessionTVUsenet(t *testing.T) {
@@ -397,4 +401,137 @@ func monitorSupersessionEpisode(f *tvWorkerFixture) {
 		})
 		return err
 	}))
+}
+
+func TestSupersessionSurvivesProviderFold(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f := newTVWorkerServices(newTVImportFixture(t, database))
+		ctx, db := t.Context(), f.app.store
+		setEpisodeUpgradeProfile(f.tvImportFixture, "WEBDL-1080p", 0)
+		db.Catalog.Indexer.UpdateOneID(f.indexerID).SetEnableRss(true).SetLimits(model.Limits{}).ExecX(ctx)
+		now := time.Now()
+		offer := func(title string) *ent.Download {
+			t.Helper()
+			result, err := offerEpisodeUpgrade(f, ctx, grabdecision.SourceRss, now, tvUpgradeOffer(f, pendinggrab.SourceRss, title, now))
+			f.must(err)
+			if len(result.Grabbed) != 1 {
+				t.Fatalf("grab %s: %+v", title, result)
+			}
+			return result.Grabbed[0]
+		}
+		f.row = offer(tvUpgradeBaseline)
+		f.run(workflow.TVSubmitAction)
+		replacement := offer(tvImportRelease)
+		fold, slots := foldedTVTarget(f, nil, true)
+		// A duplicate tracked target of the same old download is legal on
+		// separate slots before the provider identifies them as one.
+		f.must(db.Transact(ctx, func(tx *store.Tx) error {
+			targets, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, f.row.ID, slots[2].ID)
+			if err != nil {
+				return err
+			}
+			return targets[0].Update().SetOutcome(downloadtarget.OutcomeSuperseded).SetReplacementTitle(replacement.ReleaseTitle).Exec(ctx)
+		}))
+		f.must(fold())
+		target := db.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(replacement.ID)).OnlyX(ctx)
+		assertReplacedTarget(t, db.Catalog, f.row.ID, target.ItemSlotID, replacement)
+		if db.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(f.row.ID)).CountX(ctx) != 1 {
+			t.Fatal("fold kept duplicate superseded targets")
+		}
+		if f.cleanups() != 1 {
+			t.Fatal("fold changed the scheduled cleanup")
+		}
+		f.run(downloads.ClientCleanupAction)
+		f.wantDeletes("delete:queue:NZB-tv:1")
+		if old := f.want(download.PhaseAbandoned, downloads.DetailSuperseded); old.Retention != download.RetentionRemoved {
+			t.Fatalf("cleanup after fold = %s", old.Retention)
+		}
+	})
+}
+
+func TestSupersessionPackNotificationsAndFailure(t *testing.T) {
+	for _, disposition := range []string{"unavailable", "encrypted", "imported"} {
+		t.Run(disposition, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+				f, ctx := newTVPackWorkerFixture(t, database)
+				db := f.app.store
+				db.Catalog.Indexer.UpdateOneID(f.indexerID).SetEnableRss(true).SetLimits(model.Limits{}).ExecX(ctx)
+				db.Catalog.QualityProfile.UpdateOneID(f.place.QualityProfileID).SetUpgradesAllowed(true).ExecX(ctx)
+				old := f.pack
+				now := time.Now()
+				offer := tvUpgradeOffer(f, pendinggrab.SourceRss, "Harbor.Signal.S01.1080p.BluRay.H264-QUAY", now)
+				result, err := offerEpisodeUpgrade(f, ctx, grabdecision.SourceRss, now, offer)
+				f.must(err)
+				if len(result.Grabbed) != 1 {
+					t.Fatalf("pack replacement = %+v, decisions %v", result, db.Catalog.GrabDecision.Query().AllX(ctx))
+				}
+				f.pack = result.Grabbed[0]
+				assertReplacedTarget(t, db.Catalog, old.ID, f.slot.ID, f.pack)
+				wantDownloadNotice(t, db.Catalog, f.pack.ID, contract.Grabbed, "Episode 2: Grabbed")
+
+				// Start the wholly replaced pack's old submission worker.
+				// It must emit neither a failure nor an import refresh.
+				oldJob, err := db.Queue.Insert(ctx, tv.PackArgs{GrabID: old.ID}, nil)
+				f.must(err)
+				worker := tv.NewPackWorker(f.app.tvPacks)
+				previous := f.startPack(oldJob.Job.ID)
+				previous.Args.GrabID = old.ID
+				f.must(worker.Work(f.workCtx, previous))
+				for _, kind := range []string{contract.DownloadFailed, contract.FileImported} {
+					if len(downloadNotices(t, db.Catalog, old.ID, kind)) != 0 {
+						t.Fatalf("superseded pack published %s", kind)
+					}
+				}
+
+				jobs, err := db.Queue.JobList(ctx, river.NewJobListParams().Kinds(tv.PackArgs{}.Kind()).States(rivertype.JobStateAvailable))
+				f.must(err)
+				if len(jobs.Jobs) != 1 {
+					t.Fatalf("wanted the replacement pack job, got %d", len(jobs.Jobs))
+				}
+				jobID := jobs.Jobs[0].ID
+				switch disposition {
+				case "unavailable":
+					f.nzbStatus = http.StatusNotFound
+				case "encrypted":
+					requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
+					f.mu.Lock()
+					f.locked, f.historyStatus = true, "Failed"
+					f.mu.Unlock()
+					f.finish("")
+				case "imported":
+					requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
+					f.finish(packFirst)
+					f.finish("Harbor.Signal.S01E02.mkv")
+				}
+				f.must(worker.Work(f.workCtx, f.startPack(jobID)))
+				if disposition == "imported" {
+					importer := tv.NewPackImportWorker(f.app.tvPacks)
+					importID := queueImportPack(t, f.app, ctx, f.pack.ID)
+					f.must(importer.Work(f.workCtx, startPackImport(t, db, importID, f.pack.ID)))
+					if row := f.currentPack(); row.Phase != download.PhaseImported {
+						t.Fatalf("replacement pack did not import: %s (%s)", row.Phase, row.Detail)
+					}
+					source := wantDownloadNotice(t, db.Catalog, f.pack.ID, contract.FileImported, "Episode 2: Imported")
+					wantSeriesRefresh(t, db.Catalog, source, filepath.Join(f.library, f.place.Path))
+					if got := db.Catalog.DownloadEvent.Query().Where(downloadevent.DownloadIDEQ(f.pack.ID),
+						downloadevent.TypeEQ("pack_refresh_queued")).CountX(ctx); got != 1 {
+						t.Fatalf("replacement claimed %d refreshes, want one", got)
+					}
+					return
+				}
+				wantDownloadNotice(t, db.Catalog, f.pack.ID, contract.DownloadFailed)
+				count := db.Catalog.SearchIntent.Query().Where(searchintent.ItemIDEQ(f.slot.ItemID), searchintent.LaneEQ(searchintent.LaneRedownload)).CountX(ctx)
+				if count != 1 {
+					t.Fatalf("failure queued %d redownload intents, want one", count)
+				}
+				replay, err := db.Queue.Insert(ctx, tv.PackArgs{GrabID: f.pack.ID}, nil)
+				f.must(err)
+				f.must(worker.Work(f.workCtx, f.startPack(replay.Job.ID)))
+				wantDownloadNotice(t, db.Catalog, f.pack.ID, contract.DownloadFailed)
+				if got := db.Catalog.SearchIntent.Query().Where(searchintent.ItemIDEQ(f.slot.ItemID), searchintent.LaneEQ(searchintent.LaneRedownload)).CountX(ctx); got != 1 {
+					t.Fatalf("failure replay queued %d redownload intents, want one", got)
+				}
+			})
+		})
+	}
 }

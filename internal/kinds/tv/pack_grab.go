@@ -275,6 +275,11 @@ func (s *Search) readPackOffer(ctx context.Context, tx *store.Tx, placement, sea
 		}
 		return nil, err
 	}
+	if ownGrabID != "" {
+		if err := s.rebaseReservedPack(ctx, tx.Catalog, snapshot, release.TVPack, ownGrabID, s.clock()); err != nil {
+			return nil, err
+		}
+	}
 	offer := snapshot.Offer
 	if err := tvcatalog.ValidateTVMonitoringBindings(ctx, tx, model.TVMonitoringInput{RootFolderID: offer.RootID,
 		SlotDefinitionID: offer.SlotDefinitionID, QualityProfileID: offer.QualityProfileID, Path: offer.Path}); err != nil {

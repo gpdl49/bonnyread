@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 
 	"context"
 	"encoding/json"
@@ -136,6 +137,10 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	f.expect(f.call(http.MethodPost, grab, "", member), http.StatusAccepted, "")
 	if db.Download.Query().CountX(ctx) != 1 {
 		t.Fatal("a repeated pack grab created another Download")
+	}
+	sourceNotice := wantDownloadNotice(t, db, row.ID, contract.Grabbed, "Season 1", "Episode 1")
+	if sourceNotice.Actor.Type != "user" || sourceNotice.OwnerID != memberID {
+		t.Fatal("interactive pack grab lost its requester")
 	}
 	pack := row.Edges.TvPack
 	if row.ReleaseID != original.ID || row.ReleaseTitle != original.Title || valueOf(row.ReleaseSizeBytes) != original.SizeBytes ||

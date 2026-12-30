@@ -20,6 +20,8 @@ import (
 )
 
 var liveTVOpenAPIRoutes = map[string][]string{
+	// Re-linking is an administrator action for both catalogue kinds (MET-062).
+	"/api/v1/metadata/relink":                                  {"POST"},
 	"/api/v1/tv/series/{seriesId}/seasons/{seasonId}/searches": {"POST"},
 	"/api/v1/tv/season-searches/{jobId}":                       {"GET"},
 	// Season pack grab from season recommendations (D30, EVL-090).
@@ -62,6 +64,8 @@ var tvCatalogOpenAPIFields = map[string]string{
 	"#/components/schemas/TVSeriesDetails":         "series",
 	"#/components/schemas/TVSeason":                "episodes",
 	"#/components/schemas/TVWantedEpisode":         "episode",
+	// Re-link previews explain how the live TV action maps individual episodes.
+	"#/components/schemas/MetadataRelinkImpact": "episodes",
 	// A missing TV file names the episodes it held (IMP-080).
 	"#/components/schemas/MissingFile": "episodes",
 	// An adopted or unmatched file names the episodes it holds (IMP-084).
@@ -100,7 +104,8 @@ func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {
 // the same TV rows as a live TV route (the cross-kind wanted list mirrors
 // GET /api/v1/tv/wanted).
 var tvEnumValueLocations = map[string]bool{
-	"#/components/schemas/ScopeKind/enum": true,
+	"#/components/schemas/ScopeKind/enum":                             true,
+	"#/components/schemas/MetadataRelinkRequest/properties/kind/enum": true,
 	// The indexer catalogue filters trackers that carry TV (D38, ACQ-162).
 	"#/paths//api/v1/indexer-catalogue/get/parameters/schema/enum": true,
 	// Profile tests score the tv domain of TV slot profiles, which are live

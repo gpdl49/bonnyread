@@ -54,7 +54,7 @@ func episodeCriteria(slot *ent.ItemSlot, seriesTitle string, tvdbID int64) acqui
 type dailyDates map[string][]*ent.EpisodeInfo
 
 func loadDailyDates(ctx context.Context, catalog *ent.Client, seriesID int64, dates ...string) (dailyDates, error) {
-	rows, err := catalog.EpisodeInfo.Query().Where(episodeinfo.AirDateIn(dates...),
+	rows, err := catalog.EpisodeInfo.Query().Where(episodeinfo.AirDateIn(dates...), episodeinfo.ProviderDeletedEQ(false),
 		episodeinfo.HasSeasonWith(entity.ParentIDEQ(seriesID))).
 		Order(episodeinfo.BySeasonNumber(), episodeinfo.ByEpisodeNumber(), episodeinfo.ByID()).All(ctx)
 	if err != nil {

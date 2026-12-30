@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
@@ -22,12 +23,14 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -669,6 +672,21 @@ func (s *Search) ScheduleResolve(ctx context.Context, tx *store.Tx, titleSlotID,
 		return err
 	}
 	_, err = s.db.Queue.InsertTx(ctx, tx.SQL, args, &river.InsertOpts{ScheduledAt: time.Unix(args.Due, 0).UTC()})
+	return err
+}
+
+// WakeFold rechecks holds under their surviving season and title slot.
+func (s *Search) WakeFold(ctx context.Context, tx *store.Tx, seriesID int64) error {
+	seasons := item.HasContainerWith(entity.ParentIDEQ(seriesID))
+	if err := s.ResolveHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.HasItemWith(seasons))); err != nil {
+		return err
+	}
+	queued, err := tx.Catalog.SearchIntent.Query().Where(searchintent.HasItemWith(seasons),
+		searchintent.StateEQ(searchintent.StateQueued)).Exist(ctx)
+	if err != nil || !queued {
+		return err
+	}
+	_, err = s.db.Queue.InsertTx(ctx, tx.SQL, managed.SearchQueueDispatchArgs{}, nil)
 	return err
 }
 

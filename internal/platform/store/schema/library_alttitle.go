@@ -18,7 +18,7 @@ func (AltTitle) Fields() []ent.Field {
 		field.String("title").NotEmpty(),
 		field.String("clean_title").NotEmpty(),
 		field.String("language").Optional().NotEmpty().Nillable(),
-		field.Enum("source").Values("metadata", "scene_mapping", "xem", "user"),
+		field.Enum("source").Values("metadata", "scene_mapping", "xem", "user", "merged"),
 		field.Enum("usage").Values("display", "search", "parse", "all"),
 		field.Int("season_scope").NonNegative().Optional().Nillable(),
 		field.Int64("entity_id").Optional().Nillable(),

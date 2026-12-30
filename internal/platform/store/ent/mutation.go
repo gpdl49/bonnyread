@@ -35036,6 +35036,7 @@ type EpisodeInfoMutation struct {
 	addseason_number        *int
 	episode_number          *int
 	addepisode_number       *int
+	provider_deleted        *bool
 	absolute_number         *int
 	addabsolute_number      *int
 	scene_season            *int
@@ -35385,6 +35386,42 @@ func (m *EpisodeInfoMutation) AddedEpisodeNumber() (r int, exists bool) {
 func (m *EpisodeInfoMutation) ResetEpisodeNumber() {
 	m.episode_number = nil
 	m.addepisode_number = nil
+}
+
+// SetProviderDeleted sets the "provider_deleted" field.
+func (m *EpisodeInfoMutation) SetProviderDeleted(b bool) {
+	m.provider_deleted = &b
+}
+
+// ProviderDeleted returns the value of the "provider_deleted" field in the mutation.
+func (m *EpisodeInfoMutation) ProviderDeleted() (r bool, exists bool) {
+	v := m.provider_deleted
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProviderDeleted returns the old "provider_deleted" field's value of the EpisodeInfo entity.
+// If the EpisodeInfo object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EpisodeInfoMutation) OldProviderDeleted(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProviderDeleted is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProviderDeleted requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProviderDeleted: %w", err)
+	}
+	return oldValue.ProviderDeleted, nil
+}
+
+// ResetProviderDeleted resets all changes to the "provider_deleted" field.
+func (m *EpisodeInfoMutation) ResetProviderDeleted() {
+	m.provider_deleted = nil
 }
 
 // SetAbsoluteNumber sets the "absolute_number" field.
@@ -36111,7 +36148,7 @@ func (m *EpisodeInfoMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *EpisodeInfoMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.created_at != nil {
 		fields = append(fields, episodeinfo.FieldCreatedAt)
 	}
@@ -36126,6 +36163,9 @@ func (m *EpisodeInfoMutation) Fields() []string {
 	}
 	if m.episode_number != nil {
 		fields = append(fields, episodeinfo.FieldEpisodeNumber)
+	}
+	if m.provider_deleted != nil {
+		fields = append(fields, episodeinfo.FieldProviderDeleted)
 	}
 	if m.absolute_number != nil {
 		fields = append(fields, episodeinfo.FieldAbsoluteNumber)
@@ -36175,6 +36215,8 @@ func (m *EpisodeInfoMutation) Field(name string) (ent.Value, bool) {
 		return m.SeasonNumber()
 	case episodeinfo.FieldEpisodeNumber:
 		return m.EpisodeNumber()
+	case episodeinfo.FieldProviderDeleted:
+		return m.ProviderDeleted()
 	case episodeinfo.FieldAbsoluteNumber:
 		return m.AbsoluteNumber()
 	case episodeinfo.FieldSceneSeason:
@@ -36214,6 +36256,8 @@ func (m *EpisodeInfoMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldSeasonNumber(ctx)
 	case episodeinfo.FieldEpisodeNumber:
 		return m.OldEpisodeNumber(ctx)
+	case episodeinfo.FieldProviderDeleted:
+		return m.OldProviderDeleted(ctx)
 	case episodeinfo.FieldAbsoluteNumber:
 		return m.OldAbsoluteNumber(ctx)
 	case episodeinfo.FieldSceneSeason:
@@ -36277,6 +36321,13 @@ func (m *EpisodeInfoMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetEpisodeNumber(v)
+		return nil
+	case episodeinfo.FieldProviderDeleted:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProviderDeleted(v)
 		return nil
 	case episodeinfo.FieldAbsoluteNumber:
 		v, ok := value.(int)
@@ -36579,6 +36630,9 @@ func (m *EpisodeInfoMutation) ResetField(name string) error {
 		return nil
 	case episodeinfo.FieldEpisodeNumber:
 		m.ResetEpisodeNumber()
+		return nil
+	case episodeinfo.FieldProviderDeleted:
+		m.ResetProviderDeleted()
 		return nil
 	case episodeinfo.FieldAbsoluteNumber:
 		m.ResetAbsoluteNumber()
@@ -76333,6 +76387,7 @@ type MetadataRefreshMutation struct {
 	root_source     *string
 	root_kind       *string
 	root_id         *string
+	merge_target    *string
 	policy          *metadatarefresh.Policy
 	priority        *metadatarefresh.Priority
 	next_due_at     *time.Time
@@ -76634,6 +76689,55 @@ func (m *MetadataRefreshMutation) OldRootID(ctx context.Context) (v string, err 
 // ResetRootID resets all changes to the "root_id" field.
 func (m *MetadataRefreshMutation) ResetRootID() {
 	m.root_id = nil
+}
+
+// SetMergeTarget sets the "merge_target" field.
+func (m *MetadataRefreshMutation) SetMergeTarget(s string) {
+	m.merge_target = &s
+}
+
+// MergeTarget returns the value of the "merge_target" field in the mutation.
+func (m *MetadataRefreshMutation) MergeTarget() (r string, exists bool) {
+	v := m.merge_target
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMergeTarget returns the old "merge_target" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldMergeTarget(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMergeTarget is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMergeTarget requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMergeTarget: %w", err)
+	}
+	return oldValue.MergeTarget, nil
+}
+
+// ClearMergeTarget clears the value of the "merge_target" field.
+func (m *MetadataRefreshMutation) ClearMergeTarget() {
+	m.merge_target = nil
+	m.clearedFields[metadatarefresh.FieldMergeTarget] = struct{}{}
+}
+
+// MergeTargetCleared returns if the "merge_target" field was cleared in this mutation.
+func (m *MetadataRefreshMutation) MergeTargetCleared() bool {
+	_, ok := m.clearedFields[metadatarefresh.FieldMergeTarget]
+	return ok
+}
+
+// ResetMergeTarget resets all changes to the "merge_target" field.
+func (m *MetadataRefreshMutation) ResetMergeTarget() {
+	m.merge_target = nil
+	delete(m.clearedFields, metadatarefresh.FieldMergeTarget)
 }
 
 // SetEntityID sets the "entity_id" field.
@@ -77195,7 +77299,7 @@ func (m *MetadataRefreshMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MetadataRefreshMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.created_at != nil {
 		fields = append(fields, metadatarefresh.FieldCreatedAt)
 	}
@@ -77210,6 +77314,9 @@ func (m *MetadataRefreshMutation) Fields() []string {
 	}
 	if m.root_id != nil {
 		fields = append(fields, metadatarefresh.FieldRootID)
+	}
+	if m.merge_target != nil {
+		fields = append(fields, metadatarefresh.FieldMergeTarget)
 	}
 	if m.entity != nil {
 		fields = append(fields, metadatarefresh.FieldEntityID)
@@ -77259,6 +77366,8 @@ func (m *MetadataRefreshMutation) Field(name string) (ent.Value, bool) {
 		return m.RootKind()
 	case metadatarefresh.FieldRootID:
 		return m.RootID()
+	case metadatarefresh.FieldMergeTarget:
+		return m.MergeTarget()
 	case metadatarefresh.FieldEntityID:
 		return m.EntityID()
 	case metadatarefresh.FieldItemID:
@@ -77298,6 +77407,8 @@ func (m *MetadataRefreshMutation) OldField(ctx context.Context, name string) (en
 		return m.OldRootKind(ctx)
 	case metadatarefresh.FieldRootID:
 		return m.OldRootID(ctx)
+	case metadatarefresh.FieldMergeTarget:
+		return m.OldMergeTarget(ctx)
 	case metadatarefresh.FieldEntityID:
 		return m.OldEntityID(ctx)
 	case metadatarefresh.FieldItemID:
@@ -77361,6 +77472,13 @@ func (m *MetadataRefreshMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRootID(v)
+		return nil
+	case metadatarefresh.FieldMergeTarget:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMergeTarget(v)
 		return nil
 	case metadatarefresh.FieldEntityID:
 		v, ok := value.(int64)
@@ -77477,6 +77595,9 @@ func (m *MetadataRefreshMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *MetadataRefreshMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(metadatarefresh.FieldMergeTarget) {
+		fields = append(fields, metadatarefresh.FieldMergeTarget)
+	}
 	if m.FieldCleared(metadatarefresh.FieldEntityID) {
 		fields = append(fields, metadatarefresh.FieldEntityID)
 	}
@@ -77512,6 +77633,9 @@ func (m *MetadataRefreshMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *MetadataRefreshMutation) ClearField(name string) error {
 	switch name {
+	case metadatarefresh.FieldMergeTarget:
+		m.ClearMergeTarget()
+		return nil
 	case metadatarefresh.FieldEntityID:
 		m.ClearEntityID()
 		return nil
@@ -77555,6 +77679,9 @@ func (m *MetadataRefreshMutation) ResetField(name string) error {
 		return nil
 	case metadatarefresh.FieldRootID:
 		m.ResetRootID()
+		return nil
+	case metadatarefresh.FieldMergeTarget:
+		m.ResetMergeTarget()
 		return nil
 	case metadatarefresh.FieldEntityID:
 		m.ResetEntityID()

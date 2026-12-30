@@ -31,6 +31,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/fixture"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -338,6 +339,41 @@ func testMovieImportRestart(t *testing.T, checkpoint string, method placement.Me
 	}
 	defer restored.Close()
 	restored.files = methodRoots{mediaRoots: restored.files, methods: []placement.Method{method}}
+	var fold func() error
+	var foldTarget int64
+	if checkpoint == "committed" {
+		if !restored.store.Catalog.ImportOp.Query().Where(importop.OwnerEQ(marker), importop.StateEQ(importop.StateCommitted)).ExistX(ctx) {
+			t.Fatal("expected placement to be published but catalogue recording to be incomplete")
+		}
+		if err := restored.store.Transact(ctx, func(tx *store.Tx) error {
+			if err := tx.Catalog.ExternalID.Create().SetProvider("tmdb").SetNamespace("movie").SetValue("987654321").SetItemID(movieID).Exec(ctx); err != nil {
+				return err
+			}
+			survivor, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: "Surviving Movie", Year: fixture.MovieYear, Slot: Slot,
+				ExternalIDs: []string{"tmdb:987654322"}})
+			if err == nil {
+				foldTarget = survivor.ID
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		fold = func() error {
+			return restored.store.Transact(ctx, func(tx *store.Tx) error {
+				source, err := metadatarepo.FindIdentity(ctx, tx.Catalog, "tmdb", "movie", "987654321")
+				if err != nil {
+					return err
+				}
+				return moviecatalog.MergeMovie(ctx, tx, source, "987654322", time.Now().UTC())
+			})
+		}
+		if err := fold(); !errors.Is(err, importing.ErrCatalogueFoldBusy) {
+			t.Fatalf("fold while recovery owns a published file: %v", err)
+		}
+		if target, err := downloadrow.DownloadItemID(ctx, restored.store.Catalog, marker); err != nil || target != movieID {
+			t.Fatalf("blocked fold changed the recovery target: %d, %v", target, err)
+		}
+	}
 	wantFiles := 0
 	if afterRecord {
 		wantFiles = 1
@@ -381,10 +417,18 @@ func testMovieImportRestart(t *testing.T, checkpoint string, method placement.Me
 		row, err := restored.store.Catalog.Download.Get(ctx, marker)
 		return err == nil && row.Phase == download.PhaseImported
 	})
-	if afterRecord {
+	if afterRecord || fold != nil {
 		waitUntil(t, ctx, func() bool {
 			return restored.store.Catalog.ImportOp.Query().Where(importop.OwnerEQ(marker), importop.StateEQ(importop.StateDone)).ExistX(ctx)
 		})
+	}
+	if fold != nil {
+		if err := fold(); err != nil {
+			t.Fatalf("fold after replay completed: %v", err)
+		}
+		if target, err := downloadrow.DownloadItemID(ctx, restored.store.Catalog, marker); err != nil || target != foldTarget {
+			t.Fatalf("finished operation did not follow survivor: %d, %v", target, err)
+		}
 	}
 	replayed, err := os.Stat(target)
 	if err != nil || published != nil && !os.SameFile(published, replayed) {

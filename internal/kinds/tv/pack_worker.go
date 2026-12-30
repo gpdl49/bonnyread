@@ -361,6 +361,11 @@ func (work packAttempt) record(ctx context.Context, row *ent.Download, phase dow
 		if err := PublishDownload(ctx, tx, updated, "updated"); err != nil {
 			return err
 		}
+		if (updated.Phase == download.PhaseImportBlocked && row.Detail != updated.Detail) || row.Phase != updated.Phase {
+			if err := NotifyObservation(ctx, tx, updated, ""); err != nil {
+				return err
+			}
+		}
 		return work.packEnded(ctx, tx, row, updated)
 	}
 	if delay == 0 || PackSubmissionDone(phase) {
@@ -421,13 +426,7 @@ func (work packAttempt) packEnded(ctx context.Context, tx *store.Tx, before, aft
 	}
 	if after.Phase == download.PhaseFailed {
 		requester := valueOf(before.Edges.TvPack.RequesterID)
-		if after.Detail == downloads.DetailReleaseUnavailable {
-			if err := NotifyObservation(ctx, tx, after, requester); err != nil {
-				return err
-			}
-			return app.search.Redownload(ctx, tx, after, requester)
-		}
-		return app.redownloadReplacement(ctx, tx, after, requester)
+		return app.redownloadReplacement(ctx, tx, after, requester, false)
 	}
 	return nil
 }
@@ -440,21 +439,24 @@ func (app *Packs) failLockedTVPack(ctx context.Context, tx *store.Tx, row *ent.D
 	if err := app.ports.PlanFailedUsenetCleanup(ctx, tx, row.ID, row.Detail); err != nil {
 		return err
 	}
-	if err := NotifyObservation(ctx, tx, row, requester); err != nil {
-		return err
-	}
 	if err := app.search.GrabEnded(ctx, tx, row); err != nil {
 		return err
 	}
-	return app.redownloadReplacement(ctx, tx, row, requester)
+	return app.redownloadReplacement(ctx, tx, row, requester, true)
 }
 
-// V10 owns redownloads for packs generally. Replacement packs already took
-// over pending slots, so re-enter the existing per-episode redownload lane.
-func (app *Packs) redownloadReplacement(ctx context.Context, tx *store.Tx, row *ent.Download, requester string) error {
-	replacement, err := downloads.IsReplacement(ctx, tx, row.ID)
-	if err != nil || !replacement {
-		return err
+// Ordinary pack submission failures follow TV's redownload policy. An
+// encrypted pack follows that path only if it replaced pending targets.
+func (app *Packs) redownloadReplacement(ctx context.Context, tx *store.Tx, row *ent.Download, requester string, replacementOnly bool) error {
+	if replacementOnly {
+		replacement, err := downloads.IsReplacement(ctx, tx, row.ID)
+		if err != nil || !replacement {
+			return err
+		}
+		// The locked-pack path already applied its failure policy with
+		// Search disabled. Replace the slots it took over through the
+		// ordinary recurrence and redownload guards.
+		return downloads.RequestTargetRedownloads(ctx, app.store, tx, row.ID, time.Now().UTC())
 	}
 	return app.search.Redownload(ctx, tx, row, requester)
 }
@@ -478,7 +480,7 @@ func (work packAttempt) checkRecoveryObservation(ctx context.Context, row *ent.D
 		if err != nil {
 			return err
 		}
-		if slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath {
+		if !foldedPackPlacement(pack) && (slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath) {
 			return river.JobCancel(ErrPackStale)
 		}
 		target, err := PackRootTarget(ctx, tx.Catalog, pack.RootFolderID)

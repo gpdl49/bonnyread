@@ -119,7 +119,7 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 		Mode:        mode,
 	}
 	upgrade.Apply(ctx, root.ID, &effect)
-	transfer, err := work.placeImport(ctx, root, adoption, effect, upgrade)
+	transfer, err := work.placeImport(ctx, row, root, adoption, effect, upgrade)
 	switch {
 	case errors.Is(err, downloads.ErrMinimumFreeSpace):
 		return work.retryTVImport(ctx, row, downloads.ErrMinimumFreeSpace.Error())

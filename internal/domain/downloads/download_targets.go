@@ -64,7 +64,8 @@ func RedownloadRefusal(target *ent.DownloadTarget, state TargetState) error {
 	phase := target.Edges.Download.Phase
 	switch {
 	case phase != download.PhaseFailed && phase != download.PhaseAbandoned,
-		target.Outcome == downloadtarget.OutcomeImported, target.Outcome == downloadtarget.OutcomeNotWanted:
+		target.Outcome == downloadtarget.OutcomeImported, target.Outcome == downloadtarget.OutcomeNotWanted,
+		target.Outcome == downloadtarget.OutcomeSuperseded:
 		return ErrTargetSettled
 	case state.InFlight:
 		return ErrTargetInFlight

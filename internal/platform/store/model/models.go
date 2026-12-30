@@ -212,6 +212,9 @@ type TVPackOffer struct {
 	// Some originally selected gains became unavailable at reservation.
 	// Revalidation still checks the footprint and every retained gain.
 	DroppedAtGrab bool `json:",omitempty"`
+	// IdentityFolded means the catalogue rewired a reservation after its grab.
+	IdentityFolded bool   `json:",omitempty"`
+	IdentityTitle  string `json:",omitempty"`
 
 	// Advertised facts used by the evaluator. Keep the rest of the provider payload out of the offer.
 	PublishedAt time.Time

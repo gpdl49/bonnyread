@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 )
@@ -183,6 +184,15 @@ func checkDownloadTargetViews(t *testing.T, database store.DatabaseConfig) {
 	if past = list(gen.DownloadTargetsViewHistory, first.SlotDefinitionID, 0, ""); past.Items[0].RecentFailures != 0 || !past.Items[0].Redownloadable {
 		t.Fatalf("history after acknowledgement = %+v", past.Items)
 	}
+	// Once a replacement is terminal, only its own failed row offers Redownload.
+	catalog.DownloadTarget.UpdateOneID(past.Items[1].Id).SetOutcome(downloadtarget.OutcomeSuperseded).ExecX(ctx)
+	supersededID := past.Items[1].Id
+	past = list(gen.DownloadTargetsViewHistory, first.SlotDefinitionID, 0, "")
+	if past.Items[1].Id != supersededID || past.Items[1].Redownloadable || !past.Items[0].Redownloadable {
+		t.Fatalf("redownload after supersession = %+v", past.Items)
+	}
+	_, err = core.RedownloadDownloadTarget(ctx, supersededID)
+	wantProblem(err, "not_redownloadable")
 	if _, err := core.RedownloadDownloadTarget(ctx, 1<<40); err == nil {
 		t.Fatal("an unknown target was accepted")
 	} else {
