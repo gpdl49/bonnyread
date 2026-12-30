@@ -234,9 +234,9 @@ Any transition not in the table **MUST** be rejected. _Source: design/downloads.
 
 **DLD-046** (MUST) Housekeeping **MUST** raise an alert (not change state) for any download whose phase has not changed for longer than a ceiling: `submitting` > 30 min, `extracting` > 12 h, `importing` > 24 h, `processing` beyond its rule's timeout plus 1 h. An unresolved NZBFast submission or completion **MUST** also raise an alert after the configured time and clear it on resolution (D41). DLD-014 prohibits repeating an uncertain add. [OPN-012] _Source: design/downloads.md §3.11 step 4._
 
-_Status (2026-12-29):_ The unresolved NZBFast alert is decided, not built yet.
+Implementation (DLD-046; [#486](https://github.com/gpdl49/bonnyread/pull/486)): a health check runs every minute and only reads stored state; it never calls a client or starts work. `downloads.unresolved` covers the phase ceilings and unresolved NZBFast work. `downloads.cleanup_blocked` covers removals from a download client that stay pending. Each issue shows a count and up to three Download IDs, and clears when the condition ends.
 
-_Status (2026-12-27), DLD-046:_ not implemented. No housekeeping task compares a Download's time in phase with these ceilings.
+The time for unresolved NZBFast work and pending removals is `BONNYREAD_DOWNLOAD_UNRESOLVED_AFTER` (default `1h`, at least `1m`). Downloads from before this version start their clock when the check first sees them. During an outage of the affected route or client (DLD-053), new alerts for the work it blocks wait; a changed download client still alerts.
 
 ### 7. Multiple slots per download (D20)
 
