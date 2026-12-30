@@ -70,7 +70,7 @@ func (app *Service) CreateIndexer(ctx context.Context, input IndexerInput) (*ent
 			SetIrcDefinitionID(row.IrcDefinitionID).SetEnableIrc(row.EnableIrc).SetIrcSettings(row.IrcSettings).Exec(ctx); err != nil {
 			return err
 		}
-		if err := checkIndexerDefinition(ctx, tx.Catalog, row); err != nil {
+		if err := checkIndexerDefinition(ctx, tx.Catalog, row, true); err != nil {
 			return err
 		}
 		if err := app.checkIndexerIRCDefinition(ctx, tx.Catalog, row); err != nil {
@@ -136,7 +136,7 @@ func (app *Service) UpdateIndexer(ctx context.Context, id, tag string, input Ind
 		if err := validateIndexer(row); err != nil {
 			return err
 		}
-		if err := checkIndexerDefinition(ctx, tx.Catalog, row); err != nil {
+		if err := checkIndexerDefinition(ctx, tx.Catalog, row, false); err != nil {
 			return err
 		}
 		if err := app.checkIndexerIRCDefinition(ctx, tx.Catalog, row); err != nil {
@@ -425,7 +425,7 @@ func valueOr[T any](value *T, fallback T) T {
 
 // checkIndexerDefinition requires a valid stored body for a Cardigann
 // indexer's definition id when it is saved.
-func checkIndexerDefinition(ctx context.Context, catalog *ent.Client, row *ent.Indexer) error {
+func checkIndexerDefinition(ctx context.Context, catalog *ent.Client, row *ent.Indexer, creating bool) error {
 	if row.Driver != indexer.DriverCardigann {
 		return nil
 	}
@@ -442,6 +442,11 @@ func checkIndexerDefinition(ctx context.Context, catalog *ent.Client, row *ent.I
 	def, err := engine.Parse(row.DefinitionID+".yml", resolved.Body)
 	if err != nil {
 		return problem(400, "validation_failed", "That Cardigann definition cannot run.")
+	}
+	if creating {
+		if reason := def.UnsupportedReason(); reason != "" {
+			return problem(422, "validation_failed", "This tracker "+reason+".")
+		}
 	}
 	known := map[string]bool{}
 	for _, s := range def.Settings {

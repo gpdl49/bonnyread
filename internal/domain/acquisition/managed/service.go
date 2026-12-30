@@ -27,6 +27,7 @@ type Service struct {
 	ircNodeID         string
 	limits            indexerLimiter
 	queryMemo         indexerQueryMemo
+	catalogue         definitionCatalogue
 	legacy            *acquisition.Client
 	drivers           map[indexer.Driver]driverFactory
 	driverError       error

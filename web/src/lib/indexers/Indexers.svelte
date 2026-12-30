@@ -1,6 +1,7 @@
 <script lang="ts">
   import { base } from '$app/paths';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import TrackerCatalogue from './TrackerCatalogue.svelte';
   import { APIError, createAPI, describe, read, readPages, request, type Schema } from '$lib/api';
   import { can } from '$lib/security/permissions';
 
@@ -14,6 +15,8 @@
   let rows = $state<Schema['Indexer'][]>([]);
   let selected = $state<Schema['Indexer']>();
   let editing = $state(false);
+  let browsing = $state(false);
+  let browseButton = $state<HTMLButtonElement>();
   let confirming = $state(false);
   let tag = $state('');
   let error = $state('');
@@ -87,6 +90,7 @@
   }
 
   function open(row?: Schema['Indexer'], etag = '') {
+    browsing = false;
     selected = row;
     tag = etag;
     name = row?.name ?? '';
@@ -232,14 +236,23 @@
   <header class="panel-head">
     <h2 id="indexers-title">Indexers</h2>
     {#if can(principal, 'indexer:create')}
-      <button class="button secondary" type="button" disabled={busy || editing || confirming} onclick={() => open()}>
-        Add indexer
-      </button>
+      <div class="button-row">
+        <button class="button secondary" type="button" bind:this={browseButton} disabled={busy || editing || confirming || browsing}
+          onclick={() => { browsing = true; }}>Browse public trackers</button>
+        <button class="button secondary" type="button" disabled={busy || editing || confirming || browsing} onclick={() => open()}>
+          Add indexer
+        </button>
+      </div>
     {/if}
   </header>
 
   {#if error}<p class="banner error" role="alert">{error}</p>{/if}
   {#if notice}<p class="banner" role="status">{notice}</p>{/if}
+
+  {#if browsing && can(principal, 'indexer:create')}
+    <TrackerCatalogue added={refresh} canRefresh={can(principal, 'settings:manage')}
+      closed={async () => { browsing = false; await tick(); browseButton?.focus(); }} />
+  {/if}
 
   {#if editing}
     <form class="indexer-form" onsubmit={(event) => { event.preventDefault(); void run(save); }}>
@@ -455,6 +468,7 @@
 </section>
 
 <style>
+  .button-row { display: flex; flex-wrap: wrap; gap: .5rem; }
   .indexer-form, label { display: grid; gap: 0.4rem; }
   .indexer-form { gap: 0.8rem; margin-bottom: 1rem; }
   label.check { display: flex; align-items: center; }

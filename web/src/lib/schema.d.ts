@@ -2967,6 +2967,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/indexer-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the active Prowlarr tracker catalogue
+         * @description Lists definitions in the enabled Prowlarr feed, including unsupported definitions and their reasons.
+         */
+        get: operations["listIndexerCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/indexers": {
         parameters: {
             query?: never;
@@ -7464,6 +7484,30 @@ export interface components {
             /** @enum {string} */
             grabWindow: "hour" | "day";
             minIntervalSeconds: number;
+        };
+        IndexerCataloguePage: {
+            /** @description Whether the enabled Prowlarr feed has an active set. */
+            feedAvailable: boolean;
+            feedEnabled: boolean;
+            items: components["schemas"]["IndexerCatalogueEntry"][];
+            totalCount: number;
+        };
+        IndexerCatalogueEntry: {
+            id: string;
+            name: string;
+            language: string;
+            type: string;
+            categories: number[];
+            supported: boolean;
+            unsupportedReason?: string;
+            /** Format: uri */
+            baseUrl?: string;
+            requiredSettings: components["schemas"]["IndexerCatalogueSetting"][];
+        };
+        IndexerCatalogueSetting: {
+            name: string;
+            label: string;
+            secret: boolean;
         };
         IndexerCreate: components["schemas"]["IndexerFields"] & {
             apiKey?: string | null;
@@ -15674,6 +15718,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NativeIndexerDriver"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listIndexerCatalogue: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive substring of the tracker name. */
+                q?: string;
+                /** @description A language tag or its primary language, such as en. */
+                language?: string;
+                type?: "public" | "semi-private" | "private";
+                kind?: "movie" | "tv";
+                /** @description A parent or leaf Torznab category ID. */
+                category?: number;
+                supported?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A name-ordered page of definitions. Feed availability is independent of the filters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexerCataloguePage"];
                 };
             };
             default: components["responses"]["Problem"];
