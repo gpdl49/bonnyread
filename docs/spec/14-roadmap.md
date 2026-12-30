@@ -100,6 +100,7 @@ _Status (2026-12-27), E1.5 (partly met):_ `TestPostgresRollingUpgradeKeepsPopula
 | Music evaluation | Audio quality axes and music CF conditions via the PCD extension schema or upstream schema changes; project starter database for music | 04, 07 |
 | High availability | Several replicas, configurable worker pools, rolling upgrades, failover tests, node-safe IRC grabs and several NZBFast instances (D36) | 05, 12, 13 |
 | Clients | Live updates for Requesters (D41) | 10, 11 |
+| Clients | Requesters set up their own notifications (D41) | 10, 12 |
 | Indexers | Redacted, Orpheus and the Gazelle family as natives, with API enrichment for IRC | 03 |
 
 _Source: D2; design/metadata-and-subtitles.md §3.B11; design/acquisition.md §3.13; D20._
