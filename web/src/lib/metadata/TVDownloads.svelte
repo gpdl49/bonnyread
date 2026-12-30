@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { APIError, createAPI, read, readPages, type Schema } from '$lib/api';
-  import { downloadPhases } from '$lib/workflow-labels';
+  import { downloadPhases, releaseUnavailableLabel } from '$lib/workflow-labels';
   import { acquisitionError, episodeLabel, supportsTVCommand, tvCommand, tvRetryImportPath } from './tv-acquisition';
 
   let { details, queuedId, canRetryImport, unauthenticated }: {
@@ -156,7 +156,9 @@
           </div>
           <strong>{download.releaseTitle}</strong>
           <p class="detail">{episodeNames.get(download.episodeId) ?? `Episode ID ${download.episodeId}`}</p>
-          {#if download.detail}<p class="detail"><code>{download.detail}</code></p>{/if}
+          {#if download.detail === 'release_unavailable'}
+            <p class="detail">{releaseUnavailableLabel}</p>
+          {:else if download.detail}<p class="detail"><code>{download.detail}</code></p>{/if}
           {#if retry?.state === 'error' || retry?.state === 'unavailable'}
             <p class="detail" role="alert">{retry.message}</p>
           {:else if retry?.state === 'stale'}

@@ -148,6 +148,9 @@ func (work *Submission) blackholeSubmit(ctx context.Context, row *ent.Download, 
 	}
 	data, err := work.fetch(ctx, row)
 	if err != nil {
+		if ReleaseUnavailable(err) {
+			return work.record(ctx, row, nzbfast.Observation{Phase: "failed", Detail: DetailReleaseUnavailable}, "", 0)
+		}
 		return work.retry(ctx, row, "torrent_fetch_unavailable", work.poll)
 	}
 	if _, err := metainfo.Identify(bytes.NewReader(data)); err != nil {

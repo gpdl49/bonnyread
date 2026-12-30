@@ -94,7 +94,7 @@ func (client *Client) CatalogMovie(ctx context.Context) (Movie, error) {
 	if client == nil {
 		return Movie{}, ErrNotConfigured
 	}
-	data, err := client.get(ctx, client.metadata, client.base.JoinPath("metadata", "movie"))
+	data, err := client.get(ctx, client.metadata, client.base.JoinPath("metadata", "movie"), false)
 	if err != nil {
 		return Movie{}, err
 	}
@@ -124,7 +124,7 @@ func (client *Client) Search(ctx context.Context, movie Movie) ([]Release, error
 	}
 	path := client.base.JoinPath("api")
 	path.RawQuery = url.Values{"t": {"movie"}, "q": {titlekey.SearchText(movie.Title)}, "year": {strconv.Itoa(movie.Year)}, "apikey": {client.key}}.Encode()
-	data, err := client.get(ctx, client.http, path)
+	data, err := client.get(ctx, client.http, path, false)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +206,7 @@ func (client *Client) Fetch(ctx context.Context, raw string) ([]byte, error) {
 	query := path.Query()
 	query.Set("apikey", client.key)
 	path.RawQuery = query.Encode()
-	data, err := client.get(ctx, client.http, path)
+	data, err := client.get(ctx, client.http, path, true)
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +234,7 @@ func validateNZB(data []byte) error {
 	return nil
 }
 
-func (client *Client) get(ctx context.Context, outbound *httpx.EgressClient, path *url.URL) ([]byte, error) {
+func (client *Client) get(ctx context.Context, outbound *httpx.EgressClient, path *url.URL, payload bool) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, path.String(), nil)
 	if err != nil {
 		return nil, errors.New("invalid fixture HTTP request")
@@ -247,6 +247,9 @@ func (client *Client) get(ctx context.Context, outbound *httpx.EgressClient, pat
 		return nil, errors.New("fixture provider could not be reached")
 	}
 	defer response.Body.Close()
+	if payload && (response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusGone) {
+		return nil, &RequestError{Class: "release_unavailable"}
+	}
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("fixture provider HTTP status %d", response.StatusCode)
 	}

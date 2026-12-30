@@ -53,6 +53,7 @@
     adoptionMatchTone,
     downloadPhases,
     extraKindLabels,
+    releaseUnavailableLabel,
     settingsSourceLabels,
     settingsStatusLabels
   } from '$lib/workflow-labels';
@@ -526,7 +527,9 @@
                       <span class="subtle">Revision {download.version}</span>
                     </div>
                     <strong>{download.releaseTitle}</strong>
-                    {#if download.detail}<p class="detail"><code>{download.detail}</code></p>{/if}
+                    {#if download.detail === 'release_unavailable'}
+                      <p class="detail">{releaseUnavailableLabel}</p>
+                    {:else if download.detail}<p class="detail"><code>{download.detail}</code></p>{/if}
                     <TorrentState {download} />
                     {#if can(security.principal, 'activity:delete') && !['imported', 'failed', 'abandoned'].includes(download.phase)}
                       <DownloadActions {download} {busy}
