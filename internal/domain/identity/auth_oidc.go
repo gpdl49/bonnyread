@@ -23,6 +23,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/oidc"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -44,8 +45,8 @@ var defaultOIDCScopes = []string{"openid", "profile", "email"}
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`)
 
-// oidcRegistry caches one relying-party client per provider row version, so
-// discovery state, backoff and the JWKS cache survive between sign-ins.
+// oidcRegistry keeps discovery state, backoff and the JWKS cache between
+// sign-ins while the provider and egress revisions are current.
 type oidcRegistry struct {
 	mu        sync.Mutex
 	providers map[string]oidcEntry
@@ -57,6 +58,7 @@ type oidcRegistry struct {
 
 type oidcEntry struct {
 	version  int
+	egress   string
 	provider *oidc.Provider
 }
 
@@ -70,13 +72,19 @@ func oidcConfig(row *ent.OIDCProvider, redirect string) oidc.Config {
 		Scopes: row.Scopes, RedirectURL: redirect, CACertificates: row.CaCertificates}
 }
 
-func (app *Federation) oidcClient(row *ent.OIDCProvider) (*oidc.Provider, error) {
+func (app *Federation) oidcClient(ctx context.Context, catalog *ent.Client, row *ent.OIDCProvider) (*oidc.Provider, error) {
+	proxy, egress, err := settings.Proxy(ctx, catalog, nil)
+	if err != nil {
+		return nil, fmt.Errorf("%w: egress unavailable", oidc.ErrUnavailable)
+	}
 	app.oidc.mu.Lock()
 	defer app.oidc.mu.Unlock()
-	if entry, ok := app.oidc.providers[row.ID]; ok && entry.version == row.Version {
+	if entry, ok := app.oidc.providers[row.ID]; ok && entry.version == row.Version && entry.egress == egress {
 		return entry.provider, nil
 	}
-	provider, err := oidc.New(oidcConfig(row, app.oidcRedirectURL(row.Slug)), app.credentials.Clock())
+	config := oidcConfig(row, app.oidcRedirectURL(row.Slug))
+	config.Proxy = proxy
+	provider, err := oidc.New(config, app.credentials.Clock())
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +97,7 @@ func (app *Federation) oidcClient(row *ent.OIDCProvider) (*oidc.Provider, error)
 	if old, ok := app.oidc.providers[row.ID]; ok {
 		old.provider.CloseIdleConnections()
 	}
-	app.oidc.providers[row.ID] = oidcEntry{version: row.Version, provider: provider}
+	app.oidc.providers[row.ID] = oidcEntry{version: row.Version, egress: egress, provider: provider}
 	return provider, nil
 }
 
@@ -215,7 +223,7 @@ func (app *Federation) startOIDC(ctx context.Context, slug, redirect, challenge 
 	if err != nil {
 		return OIDCStart{}, err
 	}
-	provider, err := app.oidcClient(row)
+	provider, err := app.oidcClient(ctx, app.store.Catalog, row)
 	if err != nil {
 		return OIDCStart{}, err
 	}
@@ -289,7 +297,7 @@ func (app *Federation) CompleteOIDC(ctx context.Context, slug, cookie string, pa
 	if params.Code == nil || *params.Code == "" {
 		return LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "code")
 	}
-	provider, err := app.oidcClient(row)
+	provider, err := app.oidcClient(ctx, app.store.Catalog, row)
 	if err != nil {
 		return LoginSession{}, err
 	}
@@ -739,7 +747,7 @@ func (app *Federation) oidcProviderBody(ctx context.Context, client *ent.Client,
 		body.GroupRules = append(body.GroupRules, GroupRule{ClaimValue: rule.ClaimValue, Role: AssignableRole(rule.Role), Scope: &scope})
 	}
 	body.Healthy = true
-	if provider, err := app.oidcClient(row); err != nil {
+	if provider, err := app.oidcClient(ctx, client, row); err != nil {
 		body.Healthy, body.HealthDetail = false, new(err.Error())
 	} else if err := provider.Health(); err != nil && !errors.Is(err, oidc.ErrUnavailable) {
 		// ErrUnavailable alone means discovery has not run yet.
@@ -1206,7 +1214,7 @@ func (check oidcHealthCheck) Run(ctx context.Context) ([]health.Issue, error) {
 	}
 	var issues []health.Issue
 	for _, row := range rows {
-		provider, err := check.app.oidcClient(row)
+		provider, err := check.app.oidcClient(ctx, check.app.store.Catalog, row)
 		if err == nil {
 			_, err = provider.Discover(ctx)
 		}
@@ -1238,7 +1246,7 @@ func (app *Federation) EndSessionURL(ctx context.Context, token string) string {
 	if err != nil {
 		return ""
 	}
-	provider, err := app.oidcClient(providerRow)
+	provider, err := app.oidcClient(ctx, app.store.Catalog, providerRow)
 	if err != nil {
 		slog.WarnContext(ctx, "OIDC logout skipped", "provider", providerRow.Slug, "error", err)
 		return ""

@@ -10,6 +10,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 )
 
 // A fresh install starts without an indexer, a download client or a library
@@ -64,7 +66,9 @@ func (app *App) setupUpstreams(config Config) error {
 		app.downloader = unconfiguredDownloader{}
 		return nil
 	}
-	nzb, err := nzbfast.New(config.NZBFastOrigin, config.NZBFastKey)
+	nzb, err := nzbfast.NewWithEgress(config.NZBFastOrigin, config.NZBFastKey, func(ctx context.Context) (*httpx.Proxy, string, error) {
+		return settings.Proxy(ctx, app.store.Catalog, nil)
+	})
 	if err != nil {
 		return err
 	}

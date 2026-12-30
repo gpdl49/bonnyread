@@ -114,10 +114,12 @@
           review; nothing is downloaded automatically.
         </p>
       </div>
-      <p class="detail" role="status">
-        {units} season{units === 1 ? '' : 's'} counted against your quota.
-        {#if book.quota}{quotaSummary(book.quota)}.{/if}
-      </p>
+      {#if book.quota && book.quota.limit !== null}
+        <p class="detail" role="status">
+          {units} season{units === 1 ? '' : 's'} counted against your quota.
+          {quotaSummary(book.quota)}.
+        </p>
+      {/if}
       {#if overQuota && book.quota}
         <p class="empty" role="alert">This request needs {units} seasons, but only {book.quota.remaining} are left in your quota.</p>
       {/if}

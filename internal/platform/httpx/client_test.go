@@ -6,22 +6,21 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/x509"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/testproxy"
 )
 
 func testClient(t *testing.T, policy Policy) *Client {
@@ -268,20 +267,9 @@ func TestSOCKS5Proxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	port, err := strconv.Atoi(target.Port())
-	if err != nil {
-		t.Fatal(err)
-	}
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer listener.Close()
-	done := make(chan error, 1)
-	go func() {
-		done <- serveSOCKSFixture(listener, target.Host, port)
-	}()
-	client := testClient(t, Policy{Class: AdminConfigured, Proxy: &Proxy{Kind: "socks5", URL: "socks5://" + listener.Addr().String()}})
+	client := testClient(t, Policy{Class: AdminConfigured, Proxy: &Proxy{
+		Kind: "socks5", URL: testproxy.New(t, "socks5", target.Host, target.Host),
+	}})
 	resp, err := testGet(t, client, upstream.URL)
 	if err != nil {
 		t.Fatal(err)
@@ -292,49 +280,6 @@ func TestSOCKS5Proxy(t *testing.T) {
 	}
 	resp.Body.Close()
 	client.CloseIdleConnections()
-	if err := <-done; err != nil {
-		t.Fatal(err)
-	}
-}
-
-func serveSOCKSFixture(listener net.Listener, address string, port int) error {
-	conn, err := listener.Accept()
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
-	var greeting [3]byte
-	if _, err := io.ReadFull(conn, greeting[:]); err != nil || greeting != [3]byte{5, 1, 0} {
-		return fmt.Errorf("unexpected SOCKS5 greeting: %v (%v)", greeting, err)
-	}
-	if _, err := conn.Write([]byte{5, 0}); err != nil {
-		return err
-	}
-	var command [10]byte
-	expected := [10]byte{5, 1, 0, 1, 127, 0, 0, 1}
-	binary.BigEndian.PutUint16(expected[8:], uint16(port))
-	if _, err := io.ReadFull(conn, command[:]); err != nil || command != expected {
-		return fmt.Errorf("unexpected SOCKS5 destination: %v (%v)", command, err)
-	}
-	peer, err := net.DialTimeout("tcp4", address, time.Second)
-	if err != nil {
-		return err
-	}
-	defer peer.Close()
-	if _, err := conn.Write([]byte{5, 0, 0, 1, 127, 0, 0, 1, 0, 0}); err != nil {
-		return err
-	}
-	copied := make(chan struct{})
-	go func() {
-		_, _ = io.Copy(peer, conn)
-		_ = peer.Close()
-		close(copied)
-	}()
-	_, _ = io.Copy(conn, peer)
-	_ = conn.Close()
-	<-copied
-	return nil
 }
 
 func TestRetryReservesEveryAttemptAndLeavesPOSTAlone(t *testing.T) {

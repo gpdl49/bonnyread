@@ -47,6 +47,9 @@ type Policy struct {
 	Timeout                  time.Duration
 	MaxResponseBytes         int64
 	ResponseHeaderTimeout    time.Duration
+	DialTimeout              time.Duration
+	TLSHandshakeTimeout      time.Duration
+	IdleConnTimeout          time.Duration
 	MaxRedirects             int // zero returns 3xx responses, positive follows same-origin hops
 	DisableRetries           bool
 	UserAgent                string
@@ -88,6 +91,15 @@ func New(policy Policy) (*Client, error) {
 	if policy.MaxResponseBytes <= 0 {
 		policy.MaxResponseBytes = 8 << 20
 	}
+	if policy.DialTimeout <= 0 {
+		policy.DialTimeout = 5 * time.Second
+	}
+	if policy.TLSHandshakeTimeout <= 0 {
+		policy.TLSHandshakeTimeout = 5 * time.Second
+	}
+	if policy.IdleConnTimeout <= 0 {
+		policy.IdleConnTimeout = 30 * time.Second
+	}
 	if policy.UserAgent == "" {
 		policy.UserAgent = DefaultUserAgent
 	}
@@ -109,13 +121,13 @@ func New(policy Policy) (*Client, error) {
 		}
 	}
 	t := &http.Transport{
-		DialContext:            (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		DialContext:            (&net.Dialer{Timeout: policy.DialTimeout, KeepAlive: 30 * time.Second}).DialContext,
 		TLSClientConfig:        tlsConfig,
 		ForceAttemptHTTP2:      true,
 		MaxIdleConns:           32,
-		IdleConnTimeout:        30 * time.Second,
+		IdleConnTimeout:        policy.IdleConnTimeout,
 		ResponseHeaderTimeout:  policy.ResponseHeaderTimeout,
-		TLSHandshakeTimeout:    5 * time.Second,
+		TLSHandshakeTimeout:    policy.TLSHandshakeTimeout,
 		ExpectContinueTimeout:  time.Second,
 		MaxResponseHeaderBytes: 256 << 10,
 	}

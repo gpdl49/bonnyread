@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/requestquota"
 )
 
 func TestDraftRequestQuotaRead(t *testing.T) {
@@ -48,6 +49,18 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 		return q
 	}
 	q := read()
+	if len(q) != 5 {
+		t.Fatalf("unconfigured quotas: %+v", q)
+	}
+	for kind, usage := range q {
+		if !usage.Limit.IsNull() || !usage.Remaining.IsNull() {
+			t.Fatalf("%s has an unconfigured limit: %+v", kind, usage)
+		}
+	}
+	for _, kind := range []requestquota.MediaKind{"movie", "tv"} {
+		c.RequestQuota.Create().SetMediaKind(kind).SetDefaultSubject("requester").SetDays(7).SetUnitLimit(10).ExecX(ctx)
+	}
+	q = read()
 	readOnly := alice
 	readOnly.CredentialKind = access.CredentialAPIKey
 	readOnly.Cap = []string{"request:read"}
@@ -56,7 +69,7 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 		t.Fatalf("authenticated self quota: %+v %v", own, err)
 	}
 	if len(q) != 5 || q["movie"].Limit.MustGet() != 10 || q["tv"].Limit.MustGet() != 10 || q["tv"].Days != 7 || q["tv"].Used != 3 || q["tv"].Remaining.MustGet() != 7 || !q["tv"].ResetsAt.MustGet().Equal(now.Add(6*24*time.Hour)) || !q["movie"].ResetsAt.IsNull() {
-		t.Fatalf("built-in quota and window: %+v", q)
+		t.Fatalf("explicit quota and window: %+v", q)
 	}
 	if _, ok := q["adult"]; ok {
 		t.Fatal("removed kind in quota response")
@@ -67,7 +80,8 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 			t.Fatal(err)
 		}
 	}
-	exec("INSERT INTO request_quota (default_subject,user_id,media_kind,days,unit_limit) VALUES ('global',NULL,'book',28,8), ('requester',NULL,'tv',2,4), (NULL,'alice','movie',31,0), (NULL,'alice','tv',5,NULL)")
+	exec("UPDATE request_quota SET days=2, unit_limit=4 WHERE default_subject='requester' AND media_kind='tv'")
+	exec("INSERT INTO request_quota (default_subject,user_id,media_kind,days,unit_limit) VALUES ('global',NULL,'book',28,8), (NULL,'alice','movie',31,0), (NULL,'alice','tv',5,NULL)")
 	q = read()
 	if q["movie"].Limit.MustGet() != 0 || q["movie"].Remaining.MustGet() != 0 || q["book"].Limit.MustGet() != 8 || q["book"].Days != 28 || !q["tv"].Limit.IsNull() || !q["tv"].Remaining.IsNull() || q["tv"].Used != 3 || !q["tv"].ResetsAt.MustGet().Equal(now.Add(4*24*time.Hour)) {
 		t.Fatalf("configured quota: %+v", q)

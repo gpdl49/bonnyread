@@ -11,12 +11,10 @@ import (
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
-// repo.RequestQuotaOverrides contains backend-selected settings for one user and media kind.
+// ResolveRequestQuota applies the user, role and global settings in order.
 // A missing row inherits. A present row with a nil Limit explicitly grants unlimited.
-
 func ResolveRequestQuota(p access.Principal, kind slotdefinition.MediaKind, overrides repo.RequestQuotaOverrides) (request.Quota, error) {
 	if err := slotdefinition.MediaKindValidator(kind); err != nil {
 		return request.Quota{}, err
@@ -31,10 +29,7 @@ func ResolveRequestQuota(p access.Principal, kind slotdefinition.MediaKind, over
 
 	var candidates []request.Quota
 	for _, role := range roles {
-		q, ok, err := RoleRequestQuota(kind, role, overrides.Roles)
-		if err != nil {
-			return request.Quota{}, err
-		}
+		q, ok := overrides.Roles[role]
 		if !ok {
 			continue
 		}
@@ -47,26 +42,11 @@ func ResolveRequestQuota(p access.Principal, kind slotdefinition.MediaKind, over
 		if overrides.Global != nil {
 			return CheckRequestQuota(*overrides.Global)
 		}
-		// Built-in global fallback is unlimited, measured over seven days.
+		// Preserve the seven-day reporting window when no limit is set.
 		return request.Quota{Days: 7}, nil
 	}
 
 	return MostGenerousRoleQuota(candidates)
-}
-
-// RoleRequestQuota returns the configured policy or the built-in role fallback.
-// A Requester's other kinds and custom roles without defaults inherit global.
-func RoleRequestQuota(kind slotdefinition.MediaKind, role string, configured map[string]request.Quota) (request.Quota, bool, error) {
-	if q, ok := configured[role]; ok {
-		return q, true, nil
-	}
-	r := user.Role(role)
-	if user.RoleValidator(r) != nil || r == user.RoleViewer ||
-		(r == user.RoleRequester && kind != slotdefinition.MediaKindMovie && kind != slotdefinition.MediaKindTv) {
-		return request.Quota{}, false, nil
-	}
-	q, err := request.BuiltInQuota(kind, []user.Role{r})
-	return q, true, err
 }
 
 func MostGenerousRoleQuota(candidates []request.Quota) (request.Quota, error) {
