@@ -2,14 +2,12 @@ package app
 
 import (
 	"context"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
@@ -34,21 +32,6 @@ func (app *App) ListMediaSettings(ctx context.Context) (gen.MediaSettingsList, e
 		body.Items = append(body.Items, httpapi.MediaSettingsBody(kind, saved[kind]))
 	}
 	return body, nil
-}
-
-// resolveMovieHolds schedules the movie resolve job of each matching hold.
-func (app *App) resolveMovieHolds(ctx context.Context, tx *store.Tx, query *ent.PendingGrabQuery) error {
-	holds, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	now := time.Now()
-	for _, hold := range holds {
-		if err := app.movieSearch().ScheduleResolve(ctx, tx, hold.ItemID, hold.Slot, now); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // loadTVDelayPolicy resolves the delay of a TV placement (PRF-073): the

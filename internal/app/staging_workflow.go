@@ -13,7 +13,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/extract"
-	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/fileclass"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -64,7 +63,7 @@ func (work attempt) leaveHold(ctx context.Context, row *ent.Download, phase down
 	if jobKind(work.job.Args) == extract.KindTV {
 		return work.recordTV(ctx, row, store.TVObservation{Phase: phase, Detail: detail, ClientID: row.ClientID, HeldClientID: row.HeldClientID}, next, delay)
 	}
-	return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: string(phase), Detail: detail}, nil, next, delay)
+	return work.movieAttempt().LeaveHold(ctx, row, phase, detail, next, delay)
 }
 
 // continueImport enters the existing movie or TV import hand-off with
@@ -74,7 +73,7 @@ func (work attempt) continueImport(ctx context.Context, row *ent.Download, stora
 		return work.recordTVPayload(ctx, row, store.TVObservation{Phase: download.PhaseImporting, Detail: detail,
 			ClientID: row.ClientID, HeldClientID: row.HeldClientID}, storage)
 	}
-	return work.recordObservation(ctx, row, nzbfast.Observation{Phase: "importing", Detail: detail, Storage: storage})
+	return work.movieAttempt().ContinueImport(ctx, row, storage, detail)
 }
 
 func (app *App) inspectStaged(ctx context.Context, id, storage string) (placement.Effect, error) {
@@ -101,8 +100,11 @@ func (app *App) downloadStaging() *downloads.Staging {
 func (app *App) staging() extract.Staging { return app.downloadStaging().Layout() }
 func (app *App) staged(path string) bool  { return app.downloadStaging().Contains(path) }
 
-// R8b and R8c supply the kind-specific import handoff.
+// R8d composes the shared staging attempt with the kind handoffs.
 func (work attempt) stagingAttempt() *downloads.StagingAttempt {
+	if work.job != nil && jobKind(work.job.Args) == extract.KindMovie {
+		return work.movieAttempt().Staging()
+	}
 	var row *rivertype.JobRow
 	var args workArgs
 	if work.job != nil {

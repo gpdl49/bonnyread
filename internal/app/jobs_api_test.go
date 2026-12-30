@@ -402,7 +402,7 @@ func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
 				work := enqueue("submit", downloadID, state != "queued")
 				consumed := state == "add-intent" || state == "client-accepted"
 				if consumed {
-					_, err := work.consumeIntent(ctx, db.Catalog.Download.GetX(ctx, downloadID))
+					_, err := work.movieAttempt().ConsumeIntent(ctx, db.Catalog.Download.GetX(ctx, downloadID))
 					f.must(err)
 				}
 				if state == "client-accepted" {
@@ -424,7 +424,7 @@ func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
 					"UPDATE river_job SET state='cancelled', finalized_at=CURRENT_TIMESTAMP WHERE id=?"), work.job.ID)
 				f.must(err)
 				adds := daemon.adds.Load()
-				f.must(enqueue("observe", downloadID, true).download(f.workCtx))
+				f.must(enqueue("observe", downloadID, true).movieAttempt().Download(f.workCtx))
 				if daemon.adds.Load() != adds {
 					t.Fatal("observation repeated the movie client's add")
 				}

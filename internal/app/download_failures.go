@@ -31,7 +31,7 @@ func (work attempt) policyFailed(ctx context.Context, tx *store.Tx, row *ent.Dow
 	}, reason, options)
 }
 
-// R8 supplies queue dispatch and any kind-specific fallback.
+// R8d composes queue dispatch and the shared failure operation.
 func (app *App) failDownload(ctx context.Context, tx *store.Tx, row *ent.Download, client downloads.FailureClient, reason string, options policy.ActionParams) error {
 	return downloads.FailDownload(ctx, tx, row, client, reason, options, app.enqueueSeed, app.requestTargetRedownloads)
 }

@@ -488,7 +488,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 		}
 		return count
 	}
-	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error { return h.app.requestRedownload(h.ctx, tx, h.movie, now) }); err != nil {
+	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error { return h.app.movieSearch().RequestRedownload(h.ctx, tx, h.movie, now) }); err != nil {
 		t.Fatal(err)
 	}
 	if got := searches(); got != 0 {
@@ -496,7 +496,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 	}
 	// Outside the window the failures no longer count.
 	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-		return h.app.requestRedownload(h.ctx, tx, h.movie, now.Add(downloads.RedownloadWindow+time.Hour))
+		return h.app.movieSearch().RequestRedownload(h.ctx, tx, h.movie, now.Add(downloads.RedownloadWindow+time.Hour))
 	}); err != nil {
 		t.Fatal(err)
 	}

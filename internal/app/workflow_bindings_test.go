@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
@@ -46,3 +48,5 @@ func (work attempt) releaseKeys(ctx context.Context) {
 
 func workSubject(args workArgs) string { return workflow.Subject(args) }
 func workQueue(args workArgs) string   { return workflow.Queue(args) }
+
+var reindexTitle = moviecatalog.ReindexTitle

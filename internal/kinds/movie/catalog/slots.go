@@ -3,6 +3,10 @@ package catalog
 import (
 	"context"
 
+	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -31,7 +35,7 @@ func Slot(ctx context.Context, client *ent.Client, m *catalogrow.Movie) (*ent.It
 // ProjectSlot refreshes every movie of a first-live slot string, so
 // their TitleSlots follow a changed slot profile link (PRF-084).
 func ProjectSlot(ctx context.Context, tx *store.Tx, slot string) error {
-	ids, err := catalogrow.MoviesOfSlot(ctx, tx.Catalog, slot)
+	ids, err := libraryrepo.MoviesOfSlot(ctx, tx.Catalog, slot)
 	if err != nil {
 		return err
 	}
@@ -41,7 +45,7 @@ func ProjectSlot(ctx context.Context, tx *store.Tx, slot string) error {
 // ProjectUsingProfile refreshes the movies whose TitleSlot uses a
 // quality profile, so a slot without a link moves off a deleted fallback.
 func ProjectUsingProfile(ctx context.Context, tx *store.Tx, profileID int64) error {
-	ids, err := catalogrow.MoviesUsingProfile(ctx, tx.Catalog, profileID)
+	ids, err := libraryrepo.MoviesUsingProfile(ctx, tx.Catalog, profileID)
 	if err != nil {
 		return err
 	}
@@ -55,4 +59,11 @@ func refreshMovies(ctx context.Context, tx *store.Tx, ids []int64) error {
 		}
 	}
 	return nil
+}
+func ReindexTitle(ctx context.Context, catalog *ent.Client, itemID int64) (int64, bool, error) {
+	id, err := catalog.Title.Query().Where(title.ItemIDEQ(itemID)).OnlyID(ctx)
+	if ent.IsNotFound(err) {
+		return 0, false, nil
+	}
+	return id, err == nil, err
 }

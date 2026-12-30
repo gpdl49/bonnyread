@@ -23,25 +23,6 @@ const (
 	tvReleaseSourceAction = workflow.TVReleaseSourceAction
 )
 
-// releaseMovieSource unlinks a movie import's released source.
-func (work attempt) releaseMovieSource(ctx context.Context) error {
-	work.app.rootMu.RLock()
-	defer work.app.rootMu.RUnlock()
-	row, err := work.app.store.Catalog.Download.Get(ctx, work.job.Args.Target)
-	if ent.IsNotFound(err) {
-		return work.complete(ctx, func(*store.Tx) error { return nil })
-	}
-	if err != nil {
-		return err
-	}
-	if row.Phase != download.PhaseImported || row.SourcePath == "" || row.LibraryPath == "" {
-		return work.complete(ctx, func(*store.Tx) error { return nil })
-	}
-	effect := placement.Effect{ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
-		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256}}
-	return importing.ReleaseSource(ctx, work.app.store.Catalog, work.app.files, work.complete, work.job.Args.RootID, effect)
-}
-
 // releaseTVSource unlinks a TV episode import's released source.
 func (work attempt) releaseTVSource(ctx context.Context) error {
 	row, err := work.app.store.Catalog.Download.Get(ctx, work.job.Args.Target)

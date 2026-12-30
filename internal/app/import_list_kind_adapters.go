@@ -3,11 +3,8 @@ package app
 import (
 	librarylists "github.com/gpdl49/bonnyread/internal/domain/library/lists"
 	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
-	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
-	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
@@ -16,7 +13,6 @@ import (
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
@@ -32,41 +28,6 @@ func (app *App) importListClient(ctx context.Context) (library.HTTPDoer, error) 
 		return importListHTTP, nil
 	}
 	return librarylists.HTTPClient(ctx, app.store.Catalog)
-}
-
-func (app *App) fulfilListMovie(ctx context.Context, tx *store.Tx, in *ent.Intent) error {
-	slot := in.Edges.SlotDefinition
-	if slot.MediaKind != slotdefinition.MediaKindMovie || catalogrow.MovieSlotDefinitionID(slot.Name) != slot.ID {
-		return librarylists.WaitFulfilment("slot %s is not a movie slot the movie model can place", slot.ID)
-	}
-	row, err := tx.Catalog.Item.Get(ctx, *in.ItemID)
-	if err != nil {
-		return err
-	}
-	if row.ReleaseAt == nil {
-		return librarylists.WaitFulfilment("movie %d has no release year yet", row.ID)
-	}
-	ids, err := tx.Catalog.ExternalID.Query().Where(externalid.ItemIDEQ(row.ID), externalid.StateEQ(externalid.StateActive)).All(ctx)
-	if err != nil {
-		return err
-	}
-	var external []string
-	for _, id := range ids {
-		external = append(external, id.Provider+":"+id.Value)
-	}
-	movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: row.Title, Year: row.ReleaseAt.Year(), Slot: slot.Name,
-		ExternalIDs: external, IntentRecorded: true})
-	if errors.Is(err, moviecatalog.ErrMovieExists) || errors.Is(err, moviecatalog.ErrMovieHasNoSlot) {
-		return librarylists.WaitFulfilment("%v", err)
-	}
-	if err != nil {
-		return err
-	}
-	owner, err := tx.Catalog.Title.Query().Where(title.ItemIDEQ(movie.ID)).Only(ctx)
-	if err != nil {
-		return err
-	}
-	return libraryrepo.MarkIntentFulfilled(ctx, tx, in.ID, owner.ID, app.clock())
 }
 
 func (app *App) fulfilListSeries(ctx context.Context, tx *store.Tx, in *ent.Intent) error {
@@ -111,9 +72,9 @@ func (app *App) fulfilListSeries(ctx context.Context, tx *store.Tx, in *ent.Inte
 	return libraryrepo.MarkIntentFulfilled(ctx, tx, in.ID, owner.ID, app.clock())
 }
 
-// R8b and R8c supply movie and TV fulfilment in the caller's transaction.
+// R8d composes list fulfilment in the caller's transaction.
 func (app *App) importListService() *librarylists.Service {
-	return librarylists.New(app.store, app.clock, app.importListClient, app.fulfilListMovie, app.fulfilListSeries)
+	return librarylists.New(app.store, app.clock, app.importListClient, app.movieSearch().FulfilListMovie, app.fulfilListSeries)
 }
 
 func (app *App) SyncImportLists(ctx context.Context, force bool) (librarylists.ImportListSyncReport, error) {

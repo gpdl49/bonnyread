@@ -142,6 +142,7 @@ func (app *App) jobAccess(ctx context.Context, catalog *ent.Client, p access.Pri
 
 // Job attribution comes from the creating request, never the configured owner
 // or the user who started an earlier workflow step.
+// R8d composes job metadata at the API boundary.
 func workflowJobMetadata(ctx context.Context, args workArgs) []byte {
 	operation := httpapi.RequestMetaFrom(ctx).Operation
 	var permission string

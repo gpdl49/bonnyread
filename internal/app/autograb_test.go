@@ -151,7 +151,7 @@ func (h *autograbHarness) latest(title string) *ent.GrabDecision {
 func (h *autograbHarness) file(name string) {
 	h.t.Helper()
 	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-		return writeFile(h.ctx, tx, h.movie, "Lantern Harbor (2024)/"+name+".mkv", 6<<30, catalogfile.SourceImport)
+		return moviework.WriteFile(h.ctx, tx, h.movie, "Lantern Harbor (2024)/"+name+".mkv", 6<<30, catalogfile.SourceImport)
 	}); err != nil {
 		h.t.Fatal(err)
 	}
