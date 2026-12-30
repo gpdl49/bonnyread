@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -43,6 +44,65 @@ func TestImportJournalCheckpointMatrix(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestImportRestoresUpgradeAfterStageDamageOnReplay(t *testing.T) {
+	f, _, row := journaledTVFixture(t, store.DatabaseConfig{})
+	old := f.seedEpisodeFile(row.LibraryPath, "HDTV-1080p")
+	original := f.destination(row)
+	oldBytes, err := os.ReadFile(original)
+	f.must(err)
+	if old.Path != row.LibraryPath {
+		t.Fatal("the fixture must replace the file at its original name")
+	}
+	files := f.app.files
+	crashed := errors.New("test crashed after retirement")
+	f.app.files = interruptedPlacement{mediaRoots: files, method: placement.MethodCopy, checkpoint: "retired",
+		interrupt: func() error { panic(crashed) }}
+	working := f.start(workflow.TVImportAction)
+	func() {
+		defer func() {
+			if got := recover(); got != crashed {
+				t.Fatalf("expected crash after retirement, got %v", got)
+			}
+		}()
+		_ = f.work(working)
+	}()
+	expectImportCheckpoint(t, f, row.ID, "retired")
+	retired := filepath.Join(f.library, placement.RetiredName(old.Path, row.ID))
+	if _, err := os.Stat(original); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("old file was not retired: %v", err)
+	}
+	_, err = os.Stat(retired)
+	f.must(err)
+	stages, err := filepath.Glob(filepath.Join(filepath.Dir(original), ".bonnyread-import-*.part"))
+	if err != nil || len(stages) != 1 {
+		t.Fatalf("stages after crash = %v: %v", stages, err)
+	}
+	f.must(os.WriteFile(stages[0], []byte("damaged stage"), 0600))
+
+	f.app.files = methodRoots{mediaRoots: files, methods: []placement.Method{placement.MethodCopy}}
+	makeInterruptedJobAvailable(t, f, working)
+	f.run(workflow.TVImportAction)
+	blocked := f.want(download.PhaseImportBlocked, "library_path_conflict")
+	expectImportCheckpoint(t, f, row.ID, "failed")
+	if restored, err := os.ReadFile(original); err != nil || string(restored) != string(oldBytes) {
+		t.Fatalf("original after replay = %q: %v", restored, err)
+	}
+	if _, err := os.Stat(retired); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("retired copy after restoration: %v", err)
+	}
+
+	f.must(os.WriteFile(stages[0], []byte(tvImportContent), 0600))
+	web := f.http()
+	web.expect(f.retry(web, blocked.Version, web.owner), http.StatusAccepted, "")
+	f.run(workflow.TVImportAction)
+	f.want(download.PhaseImported, "library_file_recorded")
+	if imported, err := os.ReadFile(original); err != nil || string(imported) != tvImportContent {
+		t.Fatalf("published after retry = %q: %v", imported, err)
+	}
+	f.run(importing.RetireCleanAction)
+	expectImportCheckpoint(t, f, row.ID, "done")
 }
 
 func runImportCheckpointMatrix(t *testing.T, kind string, method placement.Method, slot, checkpoint string) {

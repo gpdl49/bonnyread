@@ -156,21 +156,28 @@ func PlaceImport(ctx context.Context, db *store.Store, stateDir, owner string, f
 	}
 	before := effect.BeforePublish
 	var unlock func()
+	lock := func() error {
+		if unlock == nil {
+			var err error
+			unlock, err = placement.HoldMutationLock(ctx, opened)
+			if err != nil {
+				return err
+			}
+		}
+		return db.Transact(ctx, func(tx *store.Tx) error { return fence(ctx, tx) })
+	}
 	defer func() {
 		if unlock != nil {
 			unlock()
 		}
 	}()
-	effect.BeforePublish = func(published bool) error {
-		var err error
-		unlock, err = placement.HoldMutationLock(ctx, opened)
-		if err != nil {
+	var published bool
+	effect.BeforePublish = func(alreadyPublished bool) error {
+		published = alreadyPublished
+		if err := lock(); err != nil {
 			return err
 		}
-		if err := db.Transact(ctx, func(tx *store.Tx) error { return fence(ctx, tx) }); err != nil {
-			return err
-		}
-		return before(published)
+		return before(alreadyPublished)
 	}
 	if op.row.State == importop.StatePlanned && upgrade != nil && effect.Replaces {
 		retired := placement.RetiredName(effect.Destination, effect.ID)
@@ -187,12 +194,26 @@ func PlaceImport(ctx context.Context, db *store.Store, stateDir, owner string, f
 	if placeErr == nil || errors.Is(placeErr, store.ErrStaleClaim) {
 		return transfer, placeErr
 	}
-	if upgrade != nil && unlock != nil {
-		if err := db.Transact(ctx, func(tx *store.Tx) error { return fence(ctx, tx) }); err != nil {
+	if upgrade != nil && !published && op.row.State != importop.StateCommitted {
+		if err := lock(); err != nil {
 			return placement.Transfer{}, errors.Join(placeErr, err)
 		}
-		if err := RestoreUpgrade(upgrade); err != nil {
-			return placement.Transfer{}, errors.Join(placeErr, err)
+		if op.row.State == importop.StateRetired {
+			// Publication may have linked the new name before returning an
+			// error from sync or advancing the journal.
+			seen := op.evidence.Stage.Transfer.PublishedWitness
+			err := placement.VerifyWitness(ctx, opened, effect.Destination, effect.Fingerprint, &seen, false)
+			switch {
+			case err == nil:
+				published = true
+			case !errors.Is(err, placement.ErrConflict):
+				return placement.Transfer{}, errors.Join(placeErr, err)
+			}
+		}
+		if !published {
+			if err := RestoreUpgrade(upgrade); err != nil {
+				return placement.Transfer{}, errors.Join(placeErr, err)
+			}
 		}
 	}
 	if errors.Is(placeErr, placement.ErrConflict) {

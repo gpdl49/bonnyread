@@ -3,6 +3,7 @@ package placement
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -58,22 +59,24 @@ func VerifyLibraryMoveSource(ctx context.Context, root *os.Root, id, from, to st
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	err := VerifyWitness(ctx, root, from, want, &saved, false)
+	return verifyLiveLibraryMoveSource(ctx, root, id, from, to, want, &saved)
+}
+
+func verifyLiveLibraryMoveSource(ctx context.Context, root *os.Root, id, from, to string, want Fingerprint, saved *model.FileWitness) error {
+	err := VerifyWitness(ctx, root, from, want, saved, false)
 	if err == nil || !errors.Is(err, ErrConflict) || to == "" {
 		return err
 	}
 	stage := libraryMoveStage(id, to)
-	if err := VerifyWitness(ctx, root, stage, want, &saved, true); err != nil {
+	selected := *saved
+	if err := VerifyWitness(ctx, root, stage, want, &selected, true); err != nil {
 		return err
 	}
-	before, err := root.Lstat(from)
-	if err != nil {
-		return err
-	}
-	selected, err := root.Lstat(stage)
-	if err != nil || !os.SameFile(before, selected) {
+	before, err := ReadWitness(root, from)
+	if err != nil || selected.Key == "" || before != selected {
 		return errors.Join(ErrConflict, err)
 	}
+	*saved = before
 	return nil
 }
 
@@ -151,8 +154,8 @@ func removeLibraryMoveFile(ctx context.Context, dir *os.Root, name string, want 
 }
 
 // UndoLibraryMove restores the retired name without replacing another
-// file. It removes visible and staging names only when they still have
-// the original identity, or when a verified owned name pins their inode.
+// file. It removes extra names only while the restored original names
+// the same file.
 func UndoLibraryMove(ctx context.Context, root *os.Root, id, from, to string, want Fingerprint, saved model.FileWitness) error {
 	from, to = filepath.FromSlash(from), filepath.FromSlash(to)
 	if !effectID(id) || !safeRelative(from) || to != "" && !safeRelative(to) {
@@ -167,13 +170,6 @@ func UndoLibraryMove(ctx context.Context, root *os.Root, id, from, to string, wa
 		if err := VerifyWitness(ctx, root, retired, want, &saved, true); err != nil {
 			return err
 		}
-	}
-	if to != "" && info != nil && LibraryPathKey(from) == LibraryPathKey(to) {
-		if err := removeRenameLink(root, to, saved); err != nil {
-			return err
-		}
-	}
-	if info != nil {
 		marker, err := ReadMarker(root)
 		if err != nil {
 			return err
@@ -185,18 +181,34 @@ func UndoLibraryMove(ctx context.Context, root *os.Root, id, from, to string, wa
 			return errors.Join(ErrConflict, err)
 		}
 	}
-	if to != "" {
-		if info != nil && LibraryPathKey(from) != LibraryPathKey(to) {
-			if err := removeRenameLink(root, to, saved); err != nil {
-				return err
-			}
-		}
-		return removeRenameLink(root, libraryMoveStage(id, to), saved)
+	original := saved
+	if err := verifyLiveLibraryMoveSource(ctx, root, id, from, to, want, &original); err != nil {
+		return fmt.Errorf("cannot confirm restored rename source %q: %w", from, err)
 	}
-	return nil
+	if to == "" || to == from {
+		return nil
+	}
+	if LibraryPathKey(from) == LibraryPathKey(to) {
+		// On a case-insensitive filesystem both spellings can resolve to
+		// one entry. Only remove the private stage after checking the
+		// original spelling is present.
+		dir, err := openDirectory(root, filepath.Dir(from), false)
+		if err != nil {
+			return err
+		}
+		err = errors.Join(checkLibraryEntry(dir, filepath.Base(from), false), dir.Close())
+		if err != nil {
+			return err
+		}
+		return removeRenameLink(root, from, libraryMoveStage(id, to), original, false)
+	}
+	if err := removeRenameLink(root, from, to, original, true); err != nil {
+		return err
+	}
+	return removeRenameLink(root, from, libraryMoveStage(id, to), original, false)
 }
 
-func removeRenameLink(root *os.Root, name string, saved model.FileWitness) error {
+func removeRenameLink(root *os.Root, from, name string, original model.FileWitness, destination bool) error {
 	dir, err := openDirectory(root, filepath.Dir(name), false)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -213,8 +225,18 @@ func removeRenameLink(root *os.Root, name string, saved model.FileWitness) error
 	if err != nil {
 		return err
 	}
-	if saved.Key == "" || current != saved {
-		return nil
+	restored, err := ReadWitness(root, from)
+	if err != nil || restored != original {
+		return fmt.Errorf("cannot recheck restored rename source %q: %w", from, errors.Join(ErrConflict, err))
+	}
+	if original.Key == "" || current != original {
+		// An unrelated file may have blocked publication. Keep it.
+		// A plausible publication with an unverified identity needs review.
+		if destination && current.Key != original.Key &&
+			(current.Size != original.Size || current.ModifiedNS != original.ModifiedNS) {
+			return nil
+		}
+		return fmt.Errorf("%w: rename path %q does not match restored source %q", ErrConflict, name, from)
 	}
 	return errors.Join(ignoreMissing(dir.Remove(name)), syncDirectory(dir))
 }

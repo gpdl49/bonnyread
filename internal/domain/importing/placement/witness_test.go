@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
@@ -71,6 +72,74 @@ func TestRenameSourceUsesOwnedStageAfterIdentityChanges(t *testing.T) {
 	}
 	if err := VerifyLibraryMoveSource(ctx, root, "test", "original.mkv", "new.mkv", want, witness); !errors.Is(err, ErrConflict) {
 		t.Fatalf("unrelated original verified: %v", err)
+	}
+}
+
+func TestUndoRenameKeepsLastCopiesAndReportsUnverifiedPublication(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		noOriginal bool
+		remounted  bool
+		duplicate  bool
+	}{
+		{name: "lost original and retired names", noOriginal: true},
+		{name: "lost original and retired names after remount", noOriginal: true, remounted: true},
+		{name: "restored after remount", remounted: true},
+		{name: "separate publication after remount", remounted: true, duplicate: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const from, to, id, payload = "before.mkv", "after.mkv", "rename", "movie"
+			path, marker := markedLibrary(t)
+			root, err := OpenLibrary(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer root.Close()
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			must(root.WriteFile(from, []byte(payload), 0600))
+			modified := time.Unix(1700000000, 0)
+			must(root.Chtimes(from, modified, modified))
+			saved, err := ReadWitness(root, from)
+			must(err)
+			want := Fingerprint{Size: saved.Size}
+			ctx := t.Context()
+			must(StageLibraryMove(ctx, root, id, from, to, want, saved))
+			must(Retire(path, marker, from, id))
+			must(PublishLibraryMove(ctx, root, id, to, want, saved))
+			if tc.noOriginal {
+				must(root.Remove(RetiredName(from, id)))
+			}
+			if tc.remounted {
+				saved.Key = "prior mount"
+			}
+			if tc.duplicate {
+				must(root.Remove(to))
+				must(root.WriteFile(to, []byte(payload), 0600))
+				must(root.Chtimes(to, modified, modified))
+			}
+
+			err = UndoLibraryMove(ctx, root, id, from, to, want, saved)
+			conflict := tc.noOriginal || tc.duplicate
+			if conflict && !errors.Is(err, ErrConflict) || !conflict && err != nil {
+				t.Fatalf("undo returned %v, want conflict = %v", err, conflict)
+			}
+			check := func(name string, present bool) {
+				t.Helper()
+				bytes, err := root.ReadFile(name)
+				if present && (err != nil || string(bytes) != payload) || !present && !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("%s = %q, %v, want present = %v", name, bytes, err, present)
+				}
+			}
+			check(from, !tc.noOriginal)
+			check(to, conflict)
+			check(libraryMoveStage(id, to), conflict)
+			check(RetiredName(from, id), false)
+		})
 	}
 }
 
