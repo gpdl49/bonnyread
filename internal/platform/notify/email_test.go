@@ -6,6 +6,8 @@ import (
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
+	"net"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -13,9 +15,11 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/testproxy"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
 )
@@ -156,7 +160,7 @@ func TestEmailRefusesPlaintextAndMissingSTARTTLS(t *testing.T) {
 	service := testService(t, plain)
 	target := emailTarget(plain, contract.SecurityNone)
 	target.Email.Host = "192.0.2.1"
-	result, err := service.smtpSend(t.Context(), target.Email, "", "", []byte("x"))
+	result, err := service.smtpSend(t.Context(), target, []byte("x"))
 	requireOK(t, err)
 	if result.status != notificationdelivery.StatusFailed || result.failure != "smtp_plaintext_refused" {
 		t.Fatalf("result = %+v", result)
@@ -312,5 +316,41 @@ func TestEmailHeadersStayWithinLineLimits(t *testing.T) {
 		if got := service.heloName(); got != instance.helo {
 			t.Fatalf("heloName(%q) = %q, want %q", instance.url, got, instance.helo)
 		}
+	}
+}
+
+func TestEmailUsesNotificationProxy(t *testing.T) {
+	server := newFakeSMTP(t, func(s *fakeSMTP) { s.starttls = true })
+	service := testService(t, server)
+	target := emailTarget(server, contract.SecuritySTARTTLS)
+	blocked := testproxy.BlockedTarget(t)
+	proxyURL := testproxy.New(t, "http", blocked, server.listener.Addr().String())
+	_, port, err := net.SplitHostPort(blocked)
+	requireOK(t, err)
+	target.Email.Port, err = strconv.Atoi(port)
+	requireOK(t, err)
+
+	const proxyID = "smtp-proxy"
+	proxies := service.db.Catalog.EgressProxy
+	requireOK(t, proxies.Create().SetID(proxyID).SetName("SMTP proxy").SetKind(egressproxy.KindHTTP).
+		SetURL(proxyURL).SetIsDefault(true).SetDefaultKinds([]string{"notifications"}).Exec(t.Context()))
+
+	if got := sendTestEmail(t, service, target); got.status != notificationdelivery.StatusSent {
+		t.Fatalf("SMTP through default proxy: %+v", got)
+	}
+	requireOK(t, proxies.UpdateOneID(proxyID).SetDefaultKinds([]string{}).AddVersion(1).Exec(t.Context()))
+	if got := sendTestEmail(t, service, target); got.failure != "smtp_unreachable" {
+		t.Fatalf("SMTP without default proxy: %+v", got)
+	}
+	target.ProxyID = new(proxyID)
+	if got := sendTestEmail(t, service, target); got.status != notificationdelivery.StatusSent {
+		t.Fatalf("SMTP through explicit proxy: %+v", got)
+	}
+	target.Email.Security = contract.SecurityNone
+	if got := sendTestEmail(t, service, target); got.failure != "smtp_plaintext_refused" {
+		t.Fatalf("plaintext SMTP through proxy: %+v", got)
+	}
+	if messages := server.received(); len(messages) != 2 || !messages[0].TLS || !messages[1].TLS {
+		t.Fatal("expected two SMTP messages over TLS through the proxy")
 	}
 }

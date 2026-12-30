@@ -285,7 +285,7 @@ func (app *App) UpdateNotificationOutboundAssignment(ctx context.Context, id, ta
 			return err
 		}
 		if row.Impl == notificationtarget.ImplScript {
-			return problem(422, "validation_failed", "Only HTTP notification connections can use an outbound proxy.")
+			return problem(422, "validation_failed", "Only network notification targets can use an outbound proxy.")
 		}
 		if err := checkOutboundVersion(tag, row.Version); err != nil {
 			return err

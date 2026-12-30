@@ -23,6 +23,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationdelivery"
@@ -129,10 +131,10 @@ func (s *Service) sendEmail(ctx context.Context, target *ent.NotificationTarget,
 	if err != nil {
 		return outcome{status: notificationdelivery.StatusFailed, failure: "email_settings_invalid"}, nil
 	}
-	return s.smtpSend(ctx, settings, target.SMTPUsername, target.SMTPPassword, message)
+	return s.smtpSend(ctx, target, message)
 }
 
-var errPlaintextRefused = errors.New("plaintext SMTP to a non-loopback address")
+var errPlaintextRefused = errors.New("plaintext SMTP requires a direct loopback connection")
 
 type smtpStage int
 
@@ -148,8 +150,12 @@ type smtpFailure struct {
 	err   error
 }
 
-func (s *Service) smtpSend(ctx context.Context, settings contract.Email, username, password string, message []byte) (outcome, error) {
-	err := s.smtpDeliver(ctx, settings, username, password, message)
+func (s *Service) smtpSend(ctx context.Context, target *ent.NotificationTarget, message []byte) (outcome, error) {
+	proxy, _, err := settings.Proxy(ctx, s.db.Catalog, settings.Notifications(), target.ProxyID)
+	if err != nil {
+		return outcome{}, err
+	}
+	err = s.smtpDeliver(ctx, target.Email, target.SMTPUsername, target.SMTPPassword, message, proxy)
 	if err == nil {
 		return outcome{status: notificationdelivery.StatusSent, attempted: true}, nil
 	}
@@ -209,11 +215,11 @@ var (
 	errAuthUnsupported     = errors.New("server offers no supported authentication mechanism")
 )
 
-func (s *Service) smtpDeliver(ctx context.Context, settings contract.Email, username, password string, message []byte) error {
+func (s *Service) smtpDeliver(ctx context.Context, settings contract.Email, username, password string, message []byte, proxy *httpx.Proxy) error {
 	host := strings.Trim(settings.Host, "[]")
 	dialer := &net.Dialer{Timeout: smtpDialTimeout}
 	if settings.Security == contract.SecurityNone {
-		if !loopbackHost(host) {
+		if proxy != nil || !loopbackHost(host) {
 			return errPlaintextRefused
 		}
 		dialer.Control = func(_, address string, _ syscall.RawConn) error {
@@ -224,13 +230,21 @@ func (s *Service) smtpDeliver(ctx context.Context, settings contract.Email, user
 			return nil
 		}
 	}
+	dial := dialer.DialContext
+	if proxy != nil {
+		var err error
+		dial, err = httpx.Dialer(proxy, nil)
+		if err != nil {
+			return at(stageConnect, err)
+		}
+	}
 	deadline := time.Now().Add(smtpTimeout)
 	if limit, ok := ctx.Deadline(); ok && limit.Before(deadline) {
 		deadline = limit
 	}
 	ctx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
-	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(settings.Port)))
+	conn, err := dial(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(settings.Port)))
 	if err != nil {
 		return at(stageConnect, err)
 	}
