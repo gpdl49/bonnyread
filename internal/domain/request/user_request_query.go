@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"slices"
 	"strconv"
 	"strings"

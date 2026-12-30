@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"strconv"
 
 	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"

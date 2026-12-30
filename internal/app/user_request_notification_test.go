@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"slices"
 	"strconv"
 	"strings"
@@ -47,7 +48,7 @@ func (h *fulfilHarness) failures(id int64) []string {
 		}
 		var data map[string]string
 		h.must(json.Unmarshal(source.Data, &data))
-		reason := gen.RequestFulfilmentReason(data["reason"])
+		reason := requestpolicy.RequestFulfilmentReason(data["reason"])
 		if len(data) != 3 || data["requestId"] != source.Subject.ID || data["state"] != string(reasonState(reason)) || source.Subject.Kind != "request" ||
 			source.Subject.Slot != tvMonitoringSlotID || source.OwnerID != "alice" || source.Actor != (contract.Actor{Type: "system", ID: "request_fulfil"}) {
 			h.t.Fatalf("event: %s", row.Data)
