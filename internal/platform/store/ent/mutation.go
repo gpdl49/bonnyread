@@ -62715,6 +62715,8 @@ type ItemMutation struct {
 	release_precision   *item.ReleasePrecision
 	runtime_min         *int
 	addruntime_min      *int
+	tmdb_metadata       *jsontext.Value
+	appendtmdb_metadata jsontext.Value
 	sort_key            *float64
 	addsort_key         *float64
 	catalog_state       *item.CatalogState
@@ -63167,6 +63169,71 @@ func (m *ItemMutation) ResetRuntimeMin() {
 	delete(m.clearedFields, item.FieldRuntimeMin)
 }
 
+// SetTmdbMetadata sets the "tmdb_metadata" field.
+func (m *ItemMutation) SetTmdbMetadata(j jsontext.Value) {
+	m.tmdb_metadata = &j
+	m.appendtmdb_metadata = nil
+}
+
+// TmdbMetadata returns the value of the "tmdb_metadata" field in the mutation.
+func (m *ItemMutation) TmdbMetadata() (r jsontext.Value, exists bool) {
+	v := m.tmdb_metadata
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTmdbMetadata returns the old "tmdb_metadata" field's value of the Item entity.
+// If the Item object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemMutation) OldTmdbMetadata(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTmdbMetadata is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTmdbMetadata requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTmdbMetadata: %w", err)
+	}
+	return oldValue.TmdbMetadata, nil
+}
+
+// AppendTmdbMetadata adds j to the "tmdb_metadata" field.
+func (m *ItemMutation) AppendTmdbMetadata(j jsontext.Value) {
+	m.appendtmdb_metadata = append(m.appendtmdb_metadata, j...)
+}
+
+// AppendedTmdbMetadata returns the list of values that were appended to the "tmdb_metadata" field in this mutation.
+func (m *ItemMutation) AppendedTmdbMetadata() (jsontext.Value, bool) {
+	if len(m.appendtmdb_metadata) == 0 {
+		return nil, false
+	}
+	return m.appendtmdb_metadata, true
+}
+
+// ClearTmdbMetadata clears the value of the "tmdb_metadata" field.
+func (m *ItemMutation) ClearTmdbMetadata() {
+	m.tmdb_metadata = nil
+	m.appendtmdb_metadata = nil
+	m.clearedFields[item.FieldTmdbMetadata] = struct{}{}
+}
+
+// TmdbMetadataCleared returns if the "tmdb_metadata" field was cleared in this mutation.
+func (m *ItemMutation) TmdbMetadataCleared() bool {
+	_, ok := m.clearedFields[item.FieldTmdbMetadata]
+	return ok
+}
+
+// ResetTmdbMetadata resets all changes to the "tmdb_metadata" field.
+func (m *ItemMutation) ResetTmdbMetadata() {
+	m.tmdb_metadata = nil
+	m.appendtmdb_metadata = nil
+	delete(m.clearedFields, item.FieldTmdbMetadata)
+}
+
 // SetSortKey sets the "sort_key" field.
 func (m *ItemMutation) SetSortKey(f float64) {
 	m.sort_key = &f
@@ -63408,7 +63475,7 @@ func (m *ItemMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ItemMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.created_at != nil {
 		fields = append(fields, item.FieldCreatedAt)
 	}
@@ -63432,6 +63499,9 @@ func (m *ItemMutation) Fields() []string {
 	}
 	if m.runtime_min != nil {
 		fields = append(fields, item.FieldRuntimeMin)
+	}
+	if m.tmdb_metadata != nil {
+		fields = append(fields, item.FieldTmdbMetadata)
 	}
 	if m.sort_key != nil {
 		fields = append(fields, item.FieldSortKey)
@@ -63466,6 +63536,8 @@ func (m *ItemMutation) Field(name string) (ent.Value, bool) {
 		return m.ReleasePrecision()
 	case item.FieldRuntimeMin:
 		return m.RuntimeMin()
+	case item.FieldTmdbMetadata:
+		return m.TmdbMetadata()
 	case item.FieldSortKey:
 		return m.SortKey()
 	case item.FieldCatalogState:
@@ -63497,6 +63569,8 @@ func (m *ItemMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldReleasePrecision(ctx)
 	case item.FieldRuntimeMin:
 		return m.OldRuntimeMin(ctx)
+	case item.FieldTmdbMetadata:
+		return m.OldTmdbMetadata(ctx)
 	case item.FieldSortKey:
 		return m.OldSortKey(ctx)
 	case item.FieldCatalogState:
@@ -63567,6 +63641,13 @@ func (m *ItemMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRuntimeMin(v)
+		return nil
+	case item.FieldTmdbMetadata:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTmdbMetadata(v)
 		return nil
 	case item.FieldSortKey:
 		v, ok := value.(float64)
@@ -63652,6 +63733,9 @@ func (m *ItemMutation) ClearedFields() []string {
 	if m.FieldCleared(item.FieldRuntimeMin) {
 		fields = append(fields, item.FieldRuntimeMin)
 	}
+	if m.FieldCleared(item.FieldTmdbMetadata) {
+		fields = append(fields, item.FieldTmdbMetadata)
+	}
 	if m.FieldCleared(item.FieldContainerID) {
 		fields = append(fields, item.FieldContainerID)
 	}
@@ -63674,6 +63758,9 @@ func (m *ItemMutation) ClearField(name string) error {
 		return nil
 	case item.FieldRuntimeMin:
 		m.ClearRuntimeMin()
+		return nil
+	case item.FieldTmdbMetadata:
+		m.ClearTmdbMetadata()
 		return nil
 	case item.FieldContainerID:
 		m.ClearContainerID()
@@ -63709,6 +63796,9 @@ func (m *ItemMutation) ResetField(name string) error {
 		return nil
 	case item.FieldRuntimeMin:
 		m.ResetRuntimeMin()
+		return nil
+	case item.FieldTmdbMetadata:
+		m.ResetTmdbMetadata()
 		return nil
 	case item.FieldSortKey:
 		m.ResetSortKey()
@@ -73826,30 +73916,32 @@ func (m *MediaSettingsPresetMutation) ResetEdge(name string) error {
 // MetadataDocMutation represents an operation that mutates the MetadataDoc nodes in the graph.
 type MetadataDocMutation struct {
 	config
-	op              Op
-	typ             string
-	id              *int64
-	created_at      *time.Time
-	updated_at      *time.Time
-	source          *metadatadoc.Source
-	kind            *metadatadoc.Kind
-	source_id       *string
-	doc             *jsontext.Value
-	appenddoc       jsontext.Value
-	doc_hash        *[]byte
-	fetched_at      *time.Time
-	hard_expires_at *time.Time
-	etag            *string
-	last_modified   *string
-	status          *metadatadoc.Status
-	redirect_source *string
-	redirect_kind   *string
-	redirect_id     *string
-	purged_at       *time.Time
-	clearedFields   map[string]struct{}
-	done            bool
-	oldValue        func(context.Context) (*MetadataDoc, error)
-	predicates      []predicate.MetadataDoc
+	op                            Op
+	typ                           string
+	id                            *int64
+	created_at                    *time.Time
+	updated_at                    *time.Time
+	source                        *metadatadoc.Source
+	kind                          *metadatadoc.Kind
+	source_id                     *string
+	doc                           *jsontext.Value
+	appenddoc                     jsontext.Value
+	doc_hash                      *[]byte
+	fetched_at                    *time.Time
+	hard_expires_at               *time.Time
+	etag                          *string
+	last_modified                 *string
+	status                        *metadatadoc.Status
+	redirect_source               *string
+	redirect_kind                 *string
+	redirect_id                   *string
+	purged_at                     *time.Time
+	pending_image_evictions       *[]string
+	appendpending_image_evictions []string
+	clearedFields                 map[string]struct{}
+	done                          bool
+	oldValue                      func(context.Context) (*MetadataDoc, error)
+	predicates                    []predicate.MetadataDoc
 }
 
 var _ ent.Mutation = (*MetadataDocMutation)(nil)
@@ -74651,6 +74743,71 @@ func (m *MetadataDocMutation) ResetPurgedAt() {
 	delete(m.clearedFields, metadatadoc.FieldPurgedAt)
 }
 
+// SetPendingImageEvictions sets the "pending_image_evictions" field.
+func (m *MetadataDocMutation) SetPendingImageEvictions(s []string) {
+	m.pending_image_evictions = &s
+	m.appendpending_image_evictions = nil
+}
+
+// PendingImageEvictions returns the value of the "pending_image_evictions" field in the mutation.
+func (m *MetadataDocMutation) PendingImageEvictions() (r []string, exists bool) {
+	v := m.pending_image_evictions
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPendingImageEvictions returns the old "pending_image_evictions" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldPendingImageEvictions(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPendingImageEvictions is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPendingImageEvictions requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPendingImageEvictions: %w", err)
+	}
+	return oldValue.PendingImageEvictions, nil
+}
+
+// AppendPendingImageEvictions adds s to the "pending_image_evictions" field.
+func (m *MetadataDocMutation) AppendPendingImageEvictions(s []string) {
+	m.appendpending_image_evictions = append(m.appendpending_image_evictions, s...)
+}
+
+// AppendedPendingImageEvictions returns the list of values that were appended to the "pending_image_evictions" field in this mutation.
+func (m *MetadataDocMutation) AppendedPendingImageEvictions() ([]string, bool) {
+	if len(m.appendpending_image_evictions) == 0 {
+		return nil, false
+	}
+	return m.appendpending_image_evictions, true
+}
+
+// ClearPendingImageEvictions clears the value of the "pending_image_evictions" field.
+func (m *MetadataDocMutation) ClearPendingImageEvictions() {
+	m.pending_image_evictions = nil
+	m.appendpending_image_evictions = nil
+	m.clearedFields[metadatadoc.FieldPendingImageEvictions] = struct{}{}
+}
+
+// PendingImageEvictionsCleared returns if the "pending_image_evictions" field was cleared in this mutation.
+func (m *MetadataDocMutation) PendingImageEvictionsCleared() bool {
+	_, ok := m.clearedFields[metadatadoc.FieldPendingImageEvictions]
+	return ok
+}
+
+// ResetPendingImageEvictions resets all changes to the "pending_image_evictions" field.
+func (m *MetadataDocMutation) ResetPendingImageEvictions() {
+	m.pending_image_evictions = nil
+	m.appendpending_image_evictions = nil
+	delete(m.clearedFields, metadatadoc.FieldPendingImageEvictions)
+}
+
 // Where appends a list predicates to the MetadataDocMutation builder.
 func (m *MetadataDocMutation) Where(ps ...predicate.MetadataDoc) {
 	m.predicates = append(m.predicates, ps...)
@@ -74685,7 +74842,7 @@ func (m *MetadataDocMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MetadataDocMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 17)
 	if m.created_at != nil {
 		fields = append(fields, metadatadoc.FieldCreatedAt)
 	}
@@ -74734,6 +74891,9 @@ func (m *MetadataDocMutation) Fields() []string {
 	if m.purged_at != nil {
 		fields = append(fields, metadatadoc.FieldPurgedAt)
 	}
+	if m.pending_image_evictions != nil {
+		fields = append(fields, metadatadoc.FieldPendingImageEvictions)
+	}
 	return fields
 }
 
@@ -74774,6 +74934,8 @@ func (m *MetadataDocMutation) Field(name string) (ent.Value, bool) {
 		return m.RedirectID()
 	case metadatadoc.FieldPurgedAt:
 		return m.PurgedAt()
+	case metadatadoc.FieldPendingImageEvictions:
+		return m.PendingImageEvictions()
 	}
 	return nil, false
 }
@@ -74815,6 +74977,8 @@ func (m *MetadataDocMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldRedirectID(ctx)
 	case metadatadoc.FieldPurgedAt:
 		return m.OldPurgedAt(ctx)
+	case metadatadoc.FieldPendingImageEvictions:
+		return m.OldPendingImageEvictions(ctx)
 	}
 	return nil, fmt.Errorf("unknown MetadataDoc field %s", name)
 }
@@ -74936,6 +75100,13 @@ func (m *MetadataDocMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPurgedAt(v)
 		return nil
+	case metadatadoc.FieldPendingImageEvictions:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPendingImageEvictions(v)
+		return nil
 	}
 	return fmt.Errorf("unknown MetadataDoc field %s", name)
 }
@@ -74990,6 +75161,9 @@ func (m *MetadataDocMutation) ClearedFields() []string {
 	if m.FieldCleared(metadatadoc.FieldPurgedAt) {
 		fields = append(fields, metadatadoc.FieldPurgedAt)
 	}
+	if m.FieldCleared(metadatadoc.FieldPendingImageEvictions) {
+		fields = append(fields, metadatadoc.FieldPendingImageEvictions)
+	}
 	return fields
 }
 
@@ -75027,6 +75201,9 @@ func (m *MetadataDocMutation) ClearField(name string) error {
 		return nil
 	case metadatadoc.FieldPurgedAt:
 		m.ClearPurgedAt()
+		return nil
+	case metadatadoc.FieldPendingImageEvictions:
+		m.ClearPendingImageEvictions()
 		return nil
 	}
 	return fmt.Errorf("unknown MetadataDoc nullable field %s", name)
@@ -75083,6 +75260,9 @@ func (m *MetadataDocMutation) ResetField(name string) error {
 		return nil
 	case metadatadoc.FieldPurgedAt:
 		m.ResetPurgedAt()
+		return nil
+	case metadatadoc.FieldPendingImageEvictions:
+		m.ResetPendingImageEvictions()
 		return nil
 	}
 	return fmt.Errorf("unknown MetadataDoc field %s", name)

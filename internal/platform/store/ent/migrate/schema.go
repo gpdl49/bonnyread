@@ -2276,6 +2276,7 @@ var (
 		{Name: "release_at", Type: field.TypeTime, Nullable: true},
 		{Name: "release_precision", Type: field.TypeEnum, Enums: []string{"instant", "day", "month", "year", "unknown"}, Default: "unknown"},
 		{Name: "runtime_min", Type: field.TypeInt, Nullable: true},
+		{Name: "tmdb_metadata", Type: field.TypeJSON, Nullable: true},
 		{Name: "sort_key", Type: field.TypeFloat64},
 		{Name: "catalog_state", Type: field.TypeEnum, Enums: []string{"stub", "complete", "tombstoned"}, Default: "stub"},
 		{Name: "container_id", Type: field.TypeInt64, Nullable: true},
@@ -2288,7 +2289,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "items_entities_container",
-				Columns:    []*schema.Column{ItemsColumns[11]},
+				Columns:    []*schema.Column{ItemsColumns[12]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -2297,7 +2298,7 @@ var (
 			{
 				Name:    "item_container_id_sort_key",
 				Unique:  false,
-				Columns: []*schema.Column{ItemsColumns[11], ItemsColumns[9]},
+				Columns: []*schema.Column{ItemsColumns[12], ItemsColumns[10]},
 			},
 			{
 				Name:    "item_kind_release_at",
@@ -2650,6 +2651,7 @@ var (
 		{Name: "redirect_kind", Type: field.TypeString, Nullable: true},
 		{Name: "redirect_id", Type: field.TypeString, Nullable: true},
 		{Name: "purged_at", Type: field.TypeTime, Nullable: true},
+		{Name: "pending_image_evictions", Type: field.TypeJSON, Nullable: true},
 	}
 	// MetadataDocsTable holds the schema information for the "metadata_docs" table.
 	MetadataDocsTable = &schema.Table{

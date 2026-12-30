@@ -3,6 +3,8 @@
 package ent
 
 import (
+	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -35,6 +37,8 @@ type Item struct {
 	ReleasePrecision item.ReleasePrecision `json:"release_precision,omitempty"`
 	// RuntimeMin holds the value of the "runtime_min" field.
 	RuntimeMin *int `json:"runtime_min,omitempty"`
+	// TmdbMetadata holds the value of the "tmdb_metadata" field.
+	TmdbMetadata jsontext.Value `json:"tmdb_metadata,omitempty"`
 	// SortKey holds the value of the "sort_key" field.
 	SortKey float64 `json:"sort_key,omitempty"`
 	// CatalogState holds the value of the "catalog_state" field.
@@ -85,6 +89,8 @@ func (*Item) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case item.FieldTmdbMetadata:
+			values[i] = new([]byte)
 		case item.FieldSortKey:
 			values[i] = new(sql.NullFloat64)
 		case item.FieldID, item.FieldRuntimeMin, item.FieldContainerID:
@@ -163,6 +169,14 @@ func (_m *Item) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.RuntimeMin = new(int)
 				*_m.RuntimeMin = int(value.Int64)
+			}
+		case item.FieldTmdbMetadata:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field tmdb_metadata", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.TmdbMetadata); err != nil {
+					return fmt.Errorf("unmarshal field tmdb_metadata: %w", err)
+				}
 			}
 		case item.FieldSortKey:
 			if value, ok := values[i].(*sql.NullFloat64); !ok {
@@ -256,6 +270,9 @@ func (_m *Item) String() string {
 		builder.WriteString("runtime_min=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("tmdb_metadata=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TmdbMetadata))
 	builder.WriteString(", ")
 	builder.WriteString("sort_key=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SortKey))

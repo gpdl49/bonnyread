@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // Metadata source clients and their credential tests (MET-016, MET-085,
@@ -56,6 +57,9 @@ type Origins struct {
 
 // Sources owns the configured metadata clients, shared cooldown gates and node-local discovery cache.
 type Sources struct {
+	resolver   *credentials.Resolver
+	store      func() *store.Store
+	now        func() time.Time
 	tvdb       *tvdb.Client
 	tmdb       *tmdb.Client
 	assembler  *tvassemble.Assembler
@@ -103,8 +107,8 @@ func (sources *Sources) CloseIdleConnections() {
 
 // New builds the metadata source clients over the catalog's
 // credential store and registers their credential tests.
-func New(ctx context.Context, resolver *credentials.Resolver, proxy httpx.ProxyResolver, limiter func() *ratelimit.Limiter, now func() time.Time, origins Origins) (*Sources, error) {
-	sources := &Sources{gates: map[metadata.SourceID]*cooldown.Gate{}}
+func New(ctx context.Context, resolver *credentials.Resolver, proxy httpx.ProxyResolver, limiter func() *ratelimit.Limiter, now func() time.Time, origins Origins, db func() *store.Store) (*Sources, error) {
+	sources := &Sources{resolver: resolver, store: db, now: now, gates: map[metadata.SourceID]*cooldown.Gate{}}
 	for _, source := range []metadata.SourceID{tvdb.SourceID, tmdb.SourceID} {
 		sources.gates[source] = &cooldown.Gate{Limiter: limiter, Source: source, Now: now,
 			OnCooldown: func(source metadata.SourceID, _ time.Duration) { metrics.ObserveMetadataCooldown(string(source)) }}
@@ -117,7 +121,13 @@ func New(ctx context.Context, resolver *credentials.Resolver, proxy httpx.ProxyR
 		Origin:       origins.TVDB,
 		Credentials:  tvdbCredentials(resolver),
 		Tokens:       resolver.TVDBTokens(),
-		Gate:         sources.gates[tvdb.SourceID],
+		Gate:         credentialGate{Gate: sources.gates[tvdb.SourceID], sources: sources, source: tvdb.SourceID},
+		Rejected: func(ctx context.Context, rejected tvdb.Credentials) {
+			active, err := resolver.TVDB(ctx)
+			if err == nil && rejected.APIKey == active.APIKey && rejected.PIN == active.PIN {
+				sources.recordRejection(ctx, projectkeys.TVDB, active.Origin, active.APIKey)
+			}
+		},
 	})
 	if err != nil {
 		return sources, err
@@ -132,7 +142,13 @@ func New(ctx context.Context, resolver *credentials.Resolver, proxy httpx.ProxyR
 		return sources, err
 	}
 	movies, err := tmdb.New(tmdb.Config{Origin: origins.TMDb, Credentials: tmdbCredentials(resolver),
-		Gate: sources.gates[tmdb.SourceID], ResolveProxy: proxy})
+		Gate: credentialGate{Gate: sources.gates[tmdb.SourceID], sources: sources, source: tmdb.SourceID}, ResolveProxy: proxy, Now: now,
+		Rejected: func(ctx context.Context, token string) {
+			active, err := resolver.APIKey(ctx, projectkeys.TMDb)
+			if err == nil && token == active.Key {
+				sources.recordRejection(ctx, projectkeys.TMDb, active.Origin, active.Key)
+			}
+		}})
 	if err != nil {
 		return sources, err
 	}

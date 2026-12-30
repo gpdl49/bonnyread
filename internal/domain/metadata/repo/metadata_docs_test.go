@@ -97,7 +97,7 @@ func TestTMDbTermsDeadlineAndPurge(t *testing.T) {
 		purge := func(doc json.RawMessage) (json.RawMessage, []string, error) {
 			return json.RawMessage(`{"id":1,"name":"Invented"}`), []string{"/p.jpg"}, nil
 		}
-		purged, err := repo.PurgeExpiredMetadataDocs(ctx, "tmdb", sweep, purge)
+		purged, err := repo.PurgeExpiredMetadataDocs(ctx, "tmdb", sweep, purge, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -115,7 +115,7 @@ func TestTMDbTermsDeadlineAndPurge(t *testing.T) {
 		if n, err := repo.CountPurgedMetadataDocs(ctx, "tmdb"); err != nil || n != 2 {
 			t.Errorf("purged count = %d, %v", n, err)
 		}
-		if again, err := repo.PurgeExpiredMetadataDocs(ctx, "tmdb", sweep, purge); err != nil || len(again) != 0 {
+		if again, err := repo.PurgeExpiredMetadataDocs(ctx, "tmdb", sweep, purge, false); err != nil || len(again) != 0 {
 			t.Errorf("second sweep = %+v, %v", again, err)
 		}
 		// A purged document cannot be revalidated by a 304.

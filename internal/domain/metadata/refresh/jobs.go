@@ -33,9 +33,10 @@ import (
 const (
 	// refreshPollEvery is the least time between two polls of one feed.
 	refreshPollEvery = 15 * time.Minute
+	refreshQueue     = "metadata"
 	// refreshLease frees a claimed root whose job never finished.
 	refreshLease = 30 * time.Minute
-	// refreshBackfillSpread spreads the first refresh of series that
+	// refreshBackfillSpread spreads the first refresh of library titles that
 	// predate the planner over a day.
 	refreshBackfillSpread = 24 * time.Hour
 )
@@ -45,7 +46,9 @@ const (
 // for background work, about three requests per series (the extended record
 // and two episode orders), and leaves a quarter for interactive use
 // (MET-082): 300 s × 2 / 3 × 0.75 = 150. A source that cools down gets none.
-var refreshBudget = map[metadata.SourceID]int{tvdb.SourceID: 150}
+// TMDb claims one bounded batch at a time. Per-request admission is handled
+// by the client across movies, TV enrichment and change-feed pages.
+var refreshBudget = map[metadata.SourceID]int{tvdb.SourceID: 150, tmdb.SourceID: 60}
 
 // metadataRefreshPlanArgs runs one planner tick.
 type metadataRefreshPlanArgs struct{}
@@ -60,6 +63,10 @@ type Args struct {
 }
 
 func (Args) Kind() string { return "metadata_refresh" }
+
+func (Args) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: refreshQueue, Priority: schedule.PriorityBackground, UniqueOpts: managed.IndexerPendingUnique()}
+}
 
 func refreshKey(root *ent.MetadataRefresh) string {
 	return "metadata:refresh:" + root.RootSource + ":" + root.RootKind + ":" + root.RootID
@@ -82,14 +89,26 @@ type Jobs struct {
 	gate func(metadata.SourceID) *cooldown.Gate
 	now  func() time.Time
 	kind Kind
+
+	Movie       Kind
+	Credentials CredentialLifecycle
+}
+
+// CredentialLifecycle handles validation and background eligibility.
+type CredentialLifecycle interface {
+	ValidateDue(context.Context, *store.Store) error
+	BackgroundReady(context.Context, metadata.SourceID) (bool, error)
 }
 
 func NewJobs(db *store.Store, tvdb, tmdb metadata.ChangeFeed, gate func(metadata.SourceID) *cooldown.Gate, now func() time.Time, kind Kind) *Jobs {
+	if gate == nil {
+		gate = func(metadata.SourceID) *cooldown.Gate { return nil }
+	}
 	return &Jobs{db: db, tvdb: tvdb, tmdb: tmdb, gate: gate, now: now, kind: kind}
 }
 
 func PlanKind() schedule.Kind {
-	return schedule.Kind{Name: (metadataRefreshPlanArgs{}).Kind(), Priority: schedule.PriorityBackground}
+	return schedule.Kind{Name: (metadataRefreshPlanArgs{}).Kind(), Queue: refreshQueue, Priority: schedule.PriorityBackground}
 }
 
 func (jobs *Jobs) RegisterJobs(r *registry.Registrar) error {
@@ -109,6 +128,10 @@ func (jobs *Jobs) planner() *Planner {
 		Namespaces: []string{TMDbNamespace, string(metadata.Series)}, Window: 14 * 24 * time.Hour,
 		WindowError: tmdb.ErrChangeWindow, Spread: true,
 	}}
+	if jobs.Movie != nil {
+		feeds = append(feeds, Feed{Source: tmdb.SourceID, CursorKey: "tmdb:movie", Feed: jobs.tmdb,
+			Kinds: []metadata.EntityKind{metadata.Movie}, Window: 14 * 24 * time.Hour, WindowError: tmdb.ErrChangeWindow})
+	}
 	return &Planner{Store: jobs.db, Feeds: feeds, PollEvery: refreshPollEvery, Now: jobs.now}
 }
 
@@ -117,18 +140,36 @@ type metadataRefreshPlanWorker struct {
 	jobs *Jobs
 }
 
+func (w *metadataRefreshPlanWorker) Timeout(*river.Job[metadataRefreshPlanArgs]) time.Duration {
+	return 5 * time.Minute
+}
+
 func (w *metadataRefreshPlanWorker) Work(ctx context.Context, _ *river.Job[metadataRefreshPlanArgs]) error {
 	return w.jobs.Plan(ctx)
 }
 
 func (jobs *Jobs) Plan(ctx context.Context) error {
 	now := jobs.now().UTC()
+	if jobs.Credentials != nil {
+		if err := jobs.Credentials.ValidateDue(ctx, jobs.db); err != nil {
+			slog.WarnContext(ctx, "metadata credential validation failed", "error", err)
+		}
+	}
+	if jobs.Movie != nil {
+		if _, err := metadatarepo.New(jobs.db).EnsureMovieRefreshRoots(ctx, now, refreshBackfillSpread); err != nil {
+			return err
+		}
+	}
 	if created, err := metadatarepo.New(jobs.db).EnsureTVRefreshRoots(ctx, now, refreshBackfillSpread); err != nil {
 		return err
 	} else if created > 0 {
 		slog.InfoContext(ctx, "created metadata refresh roots", "count", created)
 	}
-	for _, result := range jobs.planner().Poll(ctx) {
+	planner := jobs.planner()
+	if jobs.Credentials != nil {
+		planner.Ready = jobs.Credentials.BackgroundReady
+	}
+	for _, result := range planner.Poll(ctx) {
 		metrics.ObserveMetadataFeedPoll(string(result.Source), result.Outcome)
 		if result.Err != nil && Classify(result.Err) == OutcomeError {
 			slog.WarnContext(ctx, "metadata change feed poll failed", "source", result.Source, "error", result.Err)
@@ -139,6 +180,18 @@ func (jobs *Jobs) Plan(ctx context.Context) error {
 		priorities[i] = string(priority)
 	}
 	for source, budget := range refreshBudget {
+		if source == tmdb.SourceID && jobs.Movie == nil {
+			continue
+		}
+		if jobs.Credentials != nil {
+			ready, err := jobs.Credentials.BackgroundReady(ctx, source)
+			if err != nil {
+				return err
+			}
+			if !ready {
+				continue
+			}
+		}
 		if gate := jobs.gate(source); gate != nil {
 			left, _, err := gate.CoolingDown(ctx)
 			if err != nil {
@@ -150,8 +203,7 @@ func (jobs *Jobs) Plan(ctx context.Context) error {
 		}
 		_, err := metadatarepo.New(jobs.db).ClaimRefreshRoots(ctx, string(source), priorities, now, budget, refreshLease,
 			func(tx *store.Tx, root *ent.MetadataRefresh) error {
-				_, err := jobs.db.Queue.InsertTx(ctx, tx.SQL, Args{Key: refreshKey(root), Root: root.ID},
-					&river.InsertOpts{UniqueOpts: managed.IndexerPendingUnique()})
+				_, err := jobs.db.Queue.InsertTx(ctx, tx.SQL, Args{Key: refreshKey(root), Root: root.ID}, nil)
 				return err
 			})
 		if err != nil {
@@ -189,10 +241,16 @@ func (w *metadataRefreshWorker) Work(ctx context.Context, job *river.Job[Args]) 
 // Run refreshes a root and records metrics. Only a failure to record
 // the outcome is returned; the refresh's own error is in the result.
 func (jobs *Jobs) Run(ctx context.Context, root *ent.MetadataRefresh) (Result, error) {
-	if root.RootSource != string(tvdb.SourceID) {
+	kind := jobs.kind
+	if root.RootSource == string(tmdb.SourceID) && root.RootKind == string(metadata.Movie) {
+		kind = jobs.Movie
+	} else if root.RootSource != string(tvdb.SourceID) {
+		kind = nil
+	}
+	if kind == nil {
 		return Result{}, fmt.Errorf("no refresh worker for source %q", root.RootSource)
 	}
-	result, err := jobs.kind.ApplyMetadataRoot(ctx, root)
+	result, err := kind.ApplyMetadataRoot(ctx, root)
 	metrics.ObserveMetadataRefresh(root.RootSource, string(result.Outcome))
 	if result.Err != nil {
 		slog.WarnContext(ctx, "metadata refresh failed", "root", refreshKey(root), "outcome", result.Outcome, "error", result.Err)

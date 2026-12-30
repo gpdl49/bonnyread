@@ -39,6 +39,8 @@ type Config struct {
 	ConfigurationTTL time.Duration
 	// Now supplies the clock for change windows and cached configuration.
 	Now func() time.Time
+	// Rejected observes an upstream rejection of the credential used by a normal request.
+	Rejected func(context.Context, string)
 	// Gate, when set, holds requests while TMDb cools down and records the
 	// cooldowns its responses ask for (MET-083).
 	Gate metadata.Gate
@@ -48,6 +50,7 @@ type Client struct {
 	origin      string
 	http        *httpx.EgressClient
 	credentials CredentialFunc
+	rejected    func(context.Context, string)
 	gate        metadata.Gate
 	now         func() time.Time
 
@@ -99,6 +102,7 @@ func New(config Config) (*Client, error) {
 		origin:      u.Scheme + "://" + u.Host,
 		http:        client,
 		credentials: config.Credentials,
+		rejected:    config.Rejected,
 		gate:        config.Gate,
 		now:         config.Now,
 		configTTL:   min(ttl, hardMaxAge),
@@ -188,7 +192,11 @@ func (c *Client) send(ctx context.Context, token, path string, query url.Values,
 		return result, nil
 	}
 	if res.StatusCode != http.StatusOK {
-		return metadata.FetchResult{}, c.statusError(res.StatusCode, res.Header.Get("Retry-After"))
+		err := c.statusError(res.StatusCode, res.Header.Get("Retry-After"))
+		if _, ok := errors.AsType[*metadata.AuthError](err); ok && path != "/authentication" && c.rejected != nil {
+			c.rejected(ctx, token)
+		}
+		return metadata.FetchResult{}, err
 	}
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
