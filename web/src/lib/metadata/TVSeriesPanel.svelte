@@ -587,7 +587,8 @@
           <li class="record release">
             <div>
               <strong>{episode.title}</strong>
-              <p class="detail">{seriesTitle} · S{seasonNumber} E{episode.number}</p>
+              <p class="detail">{seriesTitle} · S{seasonNumber} E{episode.number}{#if episode.airDate}
+                · <time datetime={episode.airDate}>{episode.airDate}</time>{/if}</p>
             </div>
             <button type="button" class="button secondary" disabled={busy !== ''}
               aria-label={`Open ${seriesTitle} for ${episode.title}`}

@@ -139,6 +139,8 @@ type Target struct {
 	Item             facts.Item
 	Monitored        bool
 	Incumbents       []Incumbent
+	// PartialFileCoverage means a single-item release covers only part of an incumbent file (EVL-066).
+	PartialFileCoverage bool
 	// Blocklisted looks up the release identity; nil means no blocklist.
 	Blocklisted func(Release) (Block, bool)
 	// Imported reports whether the same release identity was already
@@ -382,6 +384,9 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	r.spaceGate(target.FreeSpace, release.Size, target.MinimumFreeBytes)
 
 	// Stage 5b: the candidate must beat every holder (EVL-063).
+	if target.PartialFileCoverage {
+		r.add(StageIncumbent, SameItems, Fail, nil)
+	}
 	if target.Season != nil {
 		if gain := c.seasonIncumbents(ctx, r, d, *target.Season, season, opt); !r.rejected {
 			d.Gain = gain

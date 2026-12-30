@@ -1,6 +1,7 @@
 package libraryscan
 
 import (
+	"cmp"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"path"
 	"slices"
@@ -104,10 +105,22 @@ func IdentifyEpisodes(engine releaseparser.Engine, s *Series, relative string) [
 	}
 	switch {
 	case s.Type == "daily" && release.AirDate != "":
-		if release.AirDatePart != 0 {
-			return nil
+		var aired []Episode
+		for _, episode := range s.Episodes {
+			if episode.AirDate == release.AirDate {
+				aired = append(aired, episode)
+			}
 		}
-		collect(func(e Episode) bool { return e.AirDate == release.AirDate })
+		slices.SortFunc(aired, func(a, b Episode) int {
+			return cmp.Or(cmp.Compare(a.Season, b.Season), cmp.Compare(a.Number, b.Number))
+		})
+		numbers := make([]releaseparser.TVEpisodeNumber, len(aired))
+		for i, episode := range aired {
+			numbers[i] = releaseparser.TVEpisodeNumber{Season: episode.Season, Episode: episode.Number}
+		}
+		if part, err := releaseparser.ResolveTVAirDatePart(numbers, release.AirDatePart); err == nil {
+			out = []Episode{aired[part]}
+		}
 	case s.Type == "anime" && len(release.AbsoluteNumbers) != 0 && release.SpecialAbsoluteNumber == "":
 		for _, number := range release.AbsoluteNumbers {
 			if !collect(func(e Episode) bool { return e.Absolute == number }) {

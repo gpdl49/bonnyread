@@ -296,8 +296,10 @@ func (plan *TVFoldPlan) Apply(ctx context.Context, tx *store.Tx, at time.Time) e
 	if err := metadatarepo.FenceTVFoldDownloads(ctx, tx, from, to); err != nil {
 		return err
 	}
-	if err := metadatarepo.PreserveTVPackTitle(ctx, tx, from, plan.old.series.Title); err != nil {
-		return err
+	for _, side := range []*localSeries{plan.old, plan.target} {
+		if err := metadatarepo.PreserveTVPackTitle(ctx, tx, side.series.ID, side.series.Title); err != nil {
+			return err
+		}
 	}
 	if err := metadatarepo.FoldTitles(ctx, tx, "tv", from, to); err != nil {
 		return err

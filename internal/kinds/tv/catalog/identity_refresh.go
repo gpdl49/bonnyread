@@ -104,6 +104,11 @@ func (verdicts TVChildVerdicts) apply(ctx context.Context, tx *store.Tx, retired
 		return err
 	}
 	var items, entities []int64
+	if slices.ContainsFunc(verdicts.changes, func(change childVerdict) bool { return change.redirect != "" }) {
+		// A pack snapshot can include an episode without holding a gain target
+		// for it. Protect its journal even when that episode alone folds.
+		entities = append(entities, verdicts.prior.series.ID)
+	}
 	for _, change := range verdicts.changes {
 		add := func(id *ent.ExternalID) {
 			if id.ItemID != nil {

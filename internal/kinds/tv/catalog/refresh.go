@@ -137,7 +137,14 @@ func RefreshTVSeriesWithVerdicts(ctx context.Context, db *store.Store, input mod
 		if series, err = refresh.applySeries(ctx, input, fetchedAt); err != nil {
 			return err
 		}
-		if slices.ContainsFunc(verdicts.changes, func(change childVerdict) bool { return change.redirect != "" }) {
+		redirected := slices.ContainsFunc(verdicts.changes, func(change childVerdict) bool { return change.redirect != "" })
+		if redirected || len(refresh.delta.Seasons.Renumbered) != 0 || len(refresh.delta.Episodes.Renumbered) != 0 {
+			if err := metadatarepo.PreserveTVPackTitle(ctx, tx, series.ID, row.Title); err != nil {
+				return err
+			}
+			if err := metadatarepo.FenceTVFoldDownloads(ctx, tx, series.ID, series.ID); err != nil {
+				return err
+			}
 			if err := metadatarepo.ReanchorTVHolds(ctx, tx, series.ID); err != nil {
 				return err
 			}
@@ -146,6 +153,8 @@ func RefreshTVSeriesWithVerdicts(ctx context.Context, db *store.Store, input mod
 					return err
 				}
 			}
+		}
+		if redirected {
 			if err := metadatarepo.PublishRekey(ctx, tx, "tv", series.ID); err != nil {
 				return err
 			}

@@ -25,6 +25,7 @@ import (
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/recycle"
+	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
@@ -164,6 +165,50 @@ func (plan *UpgradePlan) restore() error {
 	return errors.Join(errs...)
 }
 
+// RestoreSharedUpgrade uses G3's verified undo when a new slot link makes
+// a pending retirement unsafe. Legacy entries retain the no-overwrite undo.
+func RestoreSharedUpgrade(ctx context.Context, plan *UpgradePlan) error {
+	ctx = context.WithoutCancel(ctx)
+	var errs []error
+	for _, f := range plan.files {
+		root := plan.roots[f.RootID]
+		if root == nil {
+			continue
+		}
+		rel := filepath.FromSlash(f.RelPath)
+		if f.Witness != nil || f.SHA256 != "" {
+			errs = append(errs, undoWitnessedRetirement(ctx, root, plan.opID, rel, f))
+		} else {
+			errs = append(errs, placement.Unretire(root.Path, root.Marker, rel, plan.opID))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return river.JobCancel(errors.Join(errors.New("a shared file could not be restored"), err))
+	}
+	return nil
+}
+
+func undoWitnessedRetirement(ctx context.Context, root *ent.RootFolder, opID, rel string, f model.RetiredFile) error {
+	library, err := placement.OpenLibrary(root.Path)
+	if err != nil {
+		return err
+	}
+	defer library.Close()
+	if err := placement.VerifyMarker(library, root.Marker); err != nil {
+		return err
+	}
+	var witness model.FileWitness
+	if f.Witness != nil {
+		witness = *f.Witness
+	}
+	if _, err := library.Lstat(placement.RetiredName(rel, opID)); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	return placement.UndoLibraryMove(ctx, library, opID, rel, "", placement.Fingerprint{Size: f.SizeBytes, SHA256: f.SHA256}, witness)
+}
+
 // apply sets the effect's retire hook.
 func (plan *UpgradePlan) Apply(ctx context.Context, rootID string, effect *placement.Effect) {
 	if plan == nil {
@@ -223,6 +268,13 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 			}
 			set = append(set, extras...)
 		}
+		shared, err := hasOtherFileLinks(ctx, catalog, itemSlotID, set)
+		if err != nil {
+			return nil, "", err
+		}
+		if shared {
+			return nil, importpipeline.AlreadyImported, nil
+		}
 		err = db.Transact(ctx, func(tx *store.Tx) error {
 			if err := FenceDownloadVersion(checkFence, row.ID, row.Version)(ctx, tx); err != nil {
 				return err
@@ -248,6 +300,16 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 			return nil, "", err
 		}
 		plan.roots[f.RootID] = root
+	}
+	shared, err := hasOtherFileLinks(ctx, catalog, itemSlotID, plan.files)
+	if err != nil {
+		return nil, "", err
+	}
+	if shared {
+		if err := RestoreSharedUpgrade(ctx, plan); err != nil {
+			return nil, "", err
+		}
+		return nil, importpipeline.AlreadyImported, nil
 	}
 	return plan, "", nil
 }
@@ -331,26 +393,15 @@ func TVFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, f
 
 // FileHolder uses the same release-name and probe evidence as a TV rescan.
 func FileHolder(ctx context.Context, engine releaseparser.Engine, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
-	id := strconv.FormatInt(f.ID, 10)
+	var name string
 	if mediaKind == "tv" {
-		name, err := TVFileEvidenceName(ctx, client, f.ID, f.Path)
+		var err error
+		name, err = TVFileEvidenceName(ctx, client, f.ID, f.Path)
 		if err != nil {
 			return evaluate.Incumbent{}, err
 		}
-		holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, f.CreatedAt, facts.Item{})
-		info := evaluation.WithProbe(ctx, client, f, &holder)
-		ApplyTVFileQuality(&holder, f.Quality, info)
-		return holder, nil
 	}
-
-	name := strings.TrimSuffix(path.Base(filepath.ToSlash(f.Path)), path.Ext(f.Path))
-	holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, time.Time{}, facts.Item{})
-	if f.Quality != "" {
-		holder.Quality.Quality = f.Quality
-		holder.Facts.Quality = cond.Is(f.Quality)
-	}
-	evaluation.WithProbe(ctx, client, f, &holder)
-	return holder, nil
+	return makeFileHolder(engine, f, mediaKind, name, probe.Cached(ctx, client, f)), nil
 }
 
 // ApplyTVFileQuality uses the named release's source and modifier when
@@ -491,6 +542,13 @@ func RecordRetired(ctx context.Context, tx *store.Tx, plan *UpgradePlan, now tim
 	journal := plan.prepared
 	if len(journal) != len(plan.files) {
 		return nil, nil, errors.New("retirement was not verified before Record")
+	}
+	shared, err := hasOtherFileLinks(ctx, tx.Catalog, plan.target.ItemSlotID, journal)
+	if err != nil {
+		return nil, nil, err
+	}
+	if shared {
+		return nil, nil, ErrSharedRetirement
 	}
 	for _, f := range journal {
 		if f.Extra {

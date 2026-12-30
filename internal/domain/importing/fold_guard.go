@@ -6,8 +6,11 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/google/uuid"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
@@ -19,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackplacement"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -29,12 +33,23 @@ var ErrCatalogueFoldBusy = errors.New("an unfinished import or library mutation 
 // Keep its catalogue rows in place until the operation is settled.
 func CheckCatalogueFold(ctx context.Context, tx *store.Tx, items, entities []int64) error {
 	c := tx.Catalog
+	affectedItems := item.Or(item.IDIn(items...), item.HasContainerWith(entity.Or(entity.IDIn(entities...), entity.ParentIDIn(entities...))))
+	affectedTitles := titleslot.HasTitleWith(title.Or(title.ItemIDIn(items...), title.EntityIDIn(entities...)))
+	affectedDownload := download.Or(download.HasTargetsWith(downloadtarget.HasItemWith(affectedItems)),
+		download.HasTvPackWith(tvpackdownload.Or(tvpackdownload.SeasonIDIn(entities...),
+			tvpackdownload.HasSeasonWith(entity.ParentIDIn(entities...)), tvpackdownload.HasTitleSlotWith(affectedTitles))))
+	// A pack's whole-file mapping is a journal too. Even after the file
+	// effects are cleaned, an active pack still needs those links to Finish.
+	if busy, err := c.TVPackPlacement.Query().Where(tvpackplacement.HasDownloadWith(
+		downloadrow.DownloadNonTerminal(), affectedDownload)).Exist(ctx); err != nil {
+		return err
+	} else if busy {
+		return ErrCatalogueFoldBusy
+	}
 	ops, err := c.ImportOp.Query().Where(importop.StateNEQ(importop.StateDone)).All(ctx)
 	if err != nil || len(ops) == 0 {
 		return err
 	}
-	affectedItems := item.Or(item.IDIn(items...), item.HasContainerWith(entity.Or(entity.IDIn(entities...), entity.ParentIDIn(entities...))))
-	affectedTitles := titleslot.HasTitleWith(title.Or(title.ItemIDIn(items...), title.EntityIDIn(entities...)))
 	files, err := c.CatalogFile.Query().Where(catalogfile.Or(catalogfile.HasTitleSlotWith(affectedTitles),
 		catalogfile.HasLinksWith(catalogfilelink.HasItemSlotWith(itemslot.HasItemWith(affectedItems))))).IDs(ctx)
 	if err != nil {
@@ -45,17 +60,16 @@ func CheckCatalogueFold(ctx context.Context, tx *store.Tx, items, entities []int
 		owners = append(owners, op.Owner)
 	}
 	busyOwners := map[string]bool{}
+	terminalPacks := map[string]bool{}
 	for batch := range slices.Chunk(owners, 200) {
-		ids, err := c.Download.Query().Where(download.IDIn(batch...), download.Or(
-			download.HasTargetsWith(downloadtarget.HasItemWith(affectedItems)),
-			download.HasTvPackWith(tvpackdownload.Or(tvpackdownload.SeasonIDIn(entities...),
-				tvpackdownload.HasSeasonWith(entity.ParentIDIn(entities...)), tvpackdownload.HasTitleSlotWith(affectedTitles))),
-		)).IDs(ctx)
+		affected, err := c.Download.Query().Where(download.IDIn(batch...), affectedDownload).
+			WithTvPack(func(q *ent.TVPackDownloadQuery) { q.Select(tvpackdownload.FieldID) }).All(ctx)
 		if err != nil {
 			return err
 		}
-		for _, id := range ids {
-			busyOwners[id] = true
+		for _, row := range affected {
+			busyOwners[row.ID] = true
+			terminalPacks[row.ID] = row.Edges.TvPack != nil && downloadrow.DownloadTerminal(row.Phase)
 		}
 	}
 	byFile := make(map[int64]bool, len(files))
@@ -69,6 +83,17 @@ func CheckCatalogueFold(ctx context.Context, tx *store.Tx, items, entities []int
 		}
 		if op.State == importop.StateFailed && len(plan.Moves) > 0 {
 			continue // ExecuteLibraryMutation records Failed only after undo.
+		}
+		if terminalPacks[op.Owner] && (op.State == importop.StatePlanned || op.State == importop.StateFailed) {
+			var evidence importOpEvidence
+			if err := decodeImportEvidence(op, &evidence); err != nil {
+				return err
+			}
+			// A permanently failed pack may leave unstarted or compensated
+			// mappings. Those effects have no files left to publish or undo.
+			if evidence.Attempt == uuid.Nil && evidence.Stage.Name == "" && len(evidence.Incomplete) == 0 && !evidence.Compensating {
+				continue
+			}
 		}
 		matched := busyOwners[op.Owner] || slices.Contains(items, plan.MovieID) ||
 			slices.ContainsFunc(plan.Retire, func(row model.RetiredFile) bool { return byFile[row.FileID] }) ||

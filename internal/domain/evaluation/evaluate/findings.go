@@ -41,6 +41,7 @@ const (
 	Blocklisted     Code = "Blocklisted"
 	NotMonitored    Code = "NotMonitored"
 	AlreadyImported Code = "AlreadyImported"
+	SameItems       Code = "SameItems"
 
 	QualityFamilyMismatch Code = "QualityFamilyMismatch"
 	QualityNotAllowed     Code = "QualityNotAllowed"

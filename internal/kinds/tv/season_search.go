@@ -21,7 +21,9 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
@@ -182,10 +184,27 @@ func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer
 		}
 	}
 	season := snapshot.Target.Season
-	target := snapshot.releaseTarget(release.Title)
+	target, matchErr := snapshot.releaseTarget(release.Title)
+	if matchErr != nil {
+		return evaluate.Decision{ReleaseID: id, Verdict: evaluate.Reject, Matched: errors.Is(matchErr, ErrDailyAmbiguous),
+			Findings: []evaluate.Finding{{Stage: evaluate.StageMatch, Code: evaluate.SearchMismatch, Outcome: evaluate.Fail,
+				Params: map[string]any{"reason": matchErr.Error()}}}}
+	}
 	decision := snapshot.compiled.Evaluate(ctx, evaluation.EvaluateRelease(id, row.ID, release), target, snapshot.options)
 	if decision.Verdict != evaluate.Accept {
 		return decision
+	}
+	if decision.FullSeason || len(decision.Episodes) > 1 {
+		hasFile := func(number int) bool {
+			episode := season.Episodes[snapshot.ByNumber[number]]
+			return slices.ContainsFunc(episode.Incumbents, func(holder evaluate.Incumbent) bool {
+				return holder.Kind == evaluate.File
+			})
+		}
+		if tvcatalog.CheckTVPackGain(decision.Gain, hasFile) != nil {
+			rejectTVSeasonCandidate(&decision, tvcatalog.TVPackCoveredGain, nil)
+			return decision
+		}
 	}
 	var outside, unaired []int
 	for _, number := range decision.Episodes {
@@ -221,25 +240,59 @@ func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer
 // releaseTarget is the evaluation target of one release title. The season
 // evaluator handles packs and ranges. An exact single is routed through the
 // strict episode evaluator with the same profile and holders.
-func (snapshot *SeasonEvaluation) releaseTarget(releaseTitle string) evaluate.Target {
-	target := snapshot.Target
-	season := target.Season
+func (snapshot *SeasonEvaluation) releaseTarget(releaseTitle string) (evaluate.Target, error) {
+	season := snapshot.Target.Season
+	if snapshot.daily != nil {
+		parsed, err := snapshot.engine.ParseTV(releaseTitle)
+		if errors.Is(err, releaseparser.ErrAmbiguousTVDate) {
+			return evaluate.Target{}, err
+		}
+		if parsed.AirDate != "" {
+			info, err := snapshot.daily.resolve(parsed)
+			if err != nil {
+				if errors.Is(err, ErrDailyAmbiguous) && !matchesDailySeries(snapshot.engine, releaseTitle, season.SeriesTitle,
+					parsed.AirDate, season.Aliases, season.SeriesYear) {
+					return evaluate.Target{}, errDailyMismatch
+				}
+				return evaluate.Target{}, err
+			}
+			if info.SeasonID != snapshot.Offer.SeasonID || snapshot.itemByNumber[info.EpisodeNumber] != info.ID {
+				return evaluate.Target{}, errDailyMismatch
+			}
+			return snapshot.singleEpisodeTarget(season.Episodes[snapshot.ByNumber[info.EpisodeNumber]], parsed), nil
+		}
+		if len(parsed.Seasons) != 1 || parsed.Seasons[0] != season.Season || len(parsed.Episodes) != 1 {
+			return evaluate.Target{}, errDailyMismatch
+		}
+		number := parsed.Episodes[0]
+		if pos, ok := snapshot.ByNumber[number]; ok && snapshot.dailyAired[number] {
+			return snapshot.singleEpisodeTarget(season.Episodes[pos], releaseparser.TVRelease{}), nil
+		}
+		return evaluate.Target{}, errDailyMismatch
+	}
 	for _, episode := range season.Episodes {
 		matches := func(name string) bool {
 			return snapshot.engine.MatchTVSingleEpisode(releaseTitle, name, season.Season, episode.Episode, season.SeriesYear)
 		}
-		if !matches(season.SeriesTitle) && !slices.ContainsFunc(season.Aliases, matches) {
-			continue
+		if matches(season.SeriesTitle) || slices.ContainsFunc(season.Aliases, matches) {
+			return snapshot.singleEpisodeTarget(episode, releaseparser.TVRelease{}), nil
 		}
-		target.Season = nil
-		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, SeriesYear: season.SeriesYear, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode,
-			AllowSpecial: episode.Monitored && season.Season == 0}
-		target.RuntimeMinutes = snapshot.runtime[episode.Episode]
-		target.Incumbents = episode.Incumbents
-		// The NotMonitored gate (EVL-057) applies to automatic runs.
-		target.Monitored = episode.Monitored
-		break
 	}
+	return snapshot.Target, nil
+}
+
+func (snapshot *SeasonEvaluation) singleEpisodeTarget(episode evaluate.SeasonEpisode, parsed releaseparser.TVRelease) evaluate.Target {
+	target := snapshot.Target
+	season := target.Season
+	target.Season = nil
+	target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, SeriesYear: season.SeriesYear, Aliases: season.Aliases,
+		Season: season.Season, Episode: episode.Episode, AllowSpecial: episode.Monitored && season.Season == 0,
+		Daily: parsed.AirDate != "", AirDate: parsed.AirDate, AirDatePart: parsed.AirDatePart}
+	target.RuntimeMinutes = snapshot.runtime[episode.Episode]
+	target.Incumbents = episode.Incumbents
+	target.PartialFileCoverage = snapshot.sharedFiles[snapshot.SlotByNumber[episode.Episode]]
+	// The NotMonitored gate (EVL-057) applies to automatic runs.
+	target.Monitored = episode.Monitored
 	return target
 }
 
