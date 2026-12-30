@@ -80,7 +80,7 @@ func TestNetworkHealthIsLocalToTheRouteAndNode(t *testing.T) {
 	now = now.Add(NetworkRefresh)
 	dnsFailure = true
 	if got := check.observe(t.Context(), "direct", NetworkAction, fixture, probe); !got.Degraded() || got.Reason != "dns" {
-		t.Fatalf("both previously independent domains failed at DNS = %+v", got)
+		t.Fatalf("both independent domains failed at DNS = %+v", got)
 	}
 	now = now.Add(NetworkRefresh)
 	dnsFailure, useSameIP = false, true
@@ -201,5 +201,46 @@ func TestNetworkProbeRoundRunsAtMostFourHostsInParallel(t *testing.T) {
 	}
 	if got := count.Load(); got != networkHosts {
 		t.Fatalf("opened %d connections in one round, want %d", got, networkHosts)
+	}
+}
+
+func TestInitialDirectNetworkProbeWithDNSFailures(t *testing.T) {
+	targets := make([]httpx.ProbeTarget, 0, 2)
+	for _, host := range []string{"trackers.example", "metadata.example"} {
+		target, ok := httpx.NewProbeTarget("https://"+host, httpx.Policy{}, "direct")
+		if !ok {
+			t.Fatal("configured target excluded")
+		}
+		targets = append(targets, target)
+	}
+	for _, test := range []struct {
+		name       string
+		first      httpx.ProbeReason
+		second     httpx.ProbeReason
+		wantOutage bool
+	}{
+		{"two DNS timeouts", httpx.ProbeDNS, httpx.ProbeDNS, true},
+		{"two nonexistent names", httpx.ProbeDNSInconclusive, httpx.ProbeDNSInconclusive, false},
+		{"DNS timeout and connection failure", httpx.ProbeDNS, httpx.ProbeConnect, true},
+		{"DNS timeout and TLS failure", httpx.ProbeDNS, httpx.ProbeTLS, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			check := NewNetworkCheck(time.Now)
+			got := check.observe(t.Context(), "direct", NetworkAction, func(context.Context) []httpx.ProbeTarget {
+				return targets
+			}, func(_ context.Context, target httpx.ProbeTarget) httpx.ProbeResult {
+				if target.Host() == targets[0].Host() {
+					return httpx.ProbeResult{Reason: test.first}
+				}
+				result := httpx.ProbeResult{Reason: test.second}
+				if test.second == httpx.ProbeConnect || test.second == httpx.ProbeTLS {
+					result.Addresses = []netip.Addr{netip.MustParseAddr("192.0.2.10")}
+				}
+				return result
+			})
+			if got.Degraded() != test.wantOutage || (test.wantOutage && got.Reason != "dns") {
+				t.Fatalf("first round %+v, want degraded %t", got, test.wantOutage)
+			}
+		})
 	}
 }

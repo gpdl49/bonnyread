@@ -63,35 +63,41 @@ func (app *App) downloadNetwork(ctx context.Context, row *ent.Download, demand h
 }
 
 func (app *App) networkProbeTargets(ctx context.Context) []httpx.ProbeTarget {
-	var targets []httpx.ProbeTarget
+	var targets, deferred []httpx.ProbeTarget
 	add := func(target httpx.ProbeTarget, ok bool) {
 		if ok {
 			targets = append(targets, target)
 		}
 	}
+	addPrioritized := func(target httpx.ProbeTarget, ok, ready bool) {
+		if ok && !ready {
+			deferred = append(deferred, target)
+			return
+		}
+		add(target, ok)
+	}
+
 	db := app.store.Catalog
 	rows, _ := db.Indexer.Query().Where(indexer.Or(indexer.EnableInteractiveSearchEQ(true),
 		indexer.EnableAutoSearchEQ(true), indexer.EnableRssEQ(true))).WithState().Order(ent.Asc(indexer.FieldID)).All(ctx)
+	now := app.clock()
 	for _, row := range rows {
-		if !indexerAvailableForProbe(row, app.clock()) {
-			continue
-		}
 		target, _, ok := app.indexerProbeTarget(ctx, row)
-		add(target, ok)
+		addPrioritized(target, ok, indexerAvailableForProbe(row, now))
 	}
 	if app.managed != nil {
 		add(app.managed.LegacyIndexer().ProbeTarget(ctx))
 	}
 	if app.metadataSources != nil {
 		if client := app.metadataSources.TMDb(); client != nil {
-			if wait, _, err := app.metadataSources.Gate(tmdb.SourceID).CoolingDown(ctx); wait == 0 && err == nil {
-				add(client.ProbeTarget(ctx))
-			}
+			wait, _, _ := app.metadataSources.Gate(tmdb.SourceID).CoolingDown(ctx)
+			target, ok := client.ProbeTarget(ctx)
+			addPrioritized(target, ok, wait == 0)
 		}
 		if client := app.metadataSources.TVDB(); client != nil {
-			if wait, _, err := app.metadataSources.Gate(tvdb.SourceID).CoolingDown(ctx); wait == 0 && err == nil {
-				add(client.ProbeTarget(ctx))
-			}
+			wait, _, _ := app.metadataSources.Gate(tvdb.SourceID).CoolingDown(ctx)
+			target, ok := client.ProbeTarget(ctx)
+			addPrioritized(target, ok, wait == 0)
 		}
 	}
 	notifications, _ := db.NotificationTarget.Query().Where(notificationtarget.EnabledEQ(true),
@@ -125,7 +131,7 @@ func (app *App) networkProbeTargets(ctx context.Context) []httpx.ProbeTarget {
 			add(httpx.NewProbeTarget(provider.Issuer, policy, route))
 		}
 	}
-	return targets
+	return append(targets, deferred...)
 }
 
 func indexerAvailableForProbe(row *ent.Indexer, now time.Time) bool {

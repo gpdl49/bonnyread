@@ -223,3 +223,71 @@ func TestProbeWithPublicPolicyValidatesLocallyAndTunnelsTLS(t *testing.T) {
 		t.Fatalf("TLS handshake through checked tunnel = %+v", got)
 	}
 }
+
+func TestProbeClassifiesDNSFailure(t *testing.T) {
+	target, ok := NewProbeTarget("https://configured.example", Policy{}, "direct")
+	if !ok {
+		t.Fatal("configured target excluded")
+	}
+	for _, test := range []struct {
+		err  *net.DNSError
+		want ProbeReason
+	}{
+		{&net.DNSError{IsTimeout: true}, ProbeDNS},
+		{&net.DNSError{IsTemporary: true, Err: "server misbehaving"}, ProbeDNS},
+		{&net.DNSError{IsNotFound: true}, ProbeDNSInconclusive},
+	} {
+		got := target.probe(t.Context(), func(context.Context, string, string) ([]netip.Addr, error) {
+			return nil, test.err
+		})
+		if got.Reason != test.want || len(got.Addresses) != 0 {
+			t.Fatalf("DNS result %+v, want %s without addresses", got, test.want)
+		}
+	}
+}
+
+func TestProbeFallsBackFromHangingIPv6ToIPv4(t *testing.T) {
+	target, ok := NewProbeTarget("http://configured.example", Policy{}, "direct")
+	if !ok {
+		t.Fatal("configured target excluded")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	v6Started, v6Cancelled, v4Closed := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	dial := func(ctx context.Context, _ string, addr string) (net.Conn, error) {
+		switch addr {
+		case "[2001:db8::1]:80":
+			close(v6Started)
+			<-ctx.Done()
+			close(v6Cancelled)
+			return nil, ctx.Err()
+		case "192.0.2.1:80":
+			<-v6Started
+			conn, peer := net.Pipe()
+			go func() {
+				defer peer.Close()
+				var b [1]byte
+				if _, err := peer.Read(b[:]); err != io.EOF {
+					t.Error("IPv4 probe sent application data")
+				}
+				close(v4Closed)
+			}()
+			return conn, nil
+		default:
+			return nil, fmt.Errorf("unexpected family address %q", addr)
+		}
+	}
+	got := raceProbeAddresses(ctx, []string{"[2001:db8::1]:80", "192.0.2.1:80"}, func(ctx context.Context, addr string) ProbeReason {
+		return target.probeAddress(ctx, dial, addr, nil)
+	})
+	if got != ProbeOK {
+		t.Fatalf("probe returned %s with working IPv4", got)
+	}
+	for _, done := range []chan struct{}{v6Cancelled, v4Closed} {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			t.Fatal("probe failed to cancel or close a dial")
+		}
+	}
+}

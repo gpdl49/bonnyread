@@ -85,7 +85,7 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	series.DownloadClientPolled(torrentClientLabel(settings), time.Since(polled), err)
 	if err != nil || !found.OK || !found.Complete {
 		work.snapshots.mu.Lock()
-		work.snapshots.markUnusable(torrenttransport.MovieClientID, true)
+		work.snapshots.markUnusable(torrenttransport.MovieClientID, true, work.clock())
 		work.snapshots.mu.Unlock()
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(poll, time.Minute)) })
 	}

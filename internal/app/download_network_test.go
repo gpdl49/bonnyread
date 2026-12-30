@@ -2,6 +2,10 @@ package app
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -12,9 +16,14 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent/qbtest"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/egressproxy"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 func TestDownloadNetworkOutageWithTorrentClient(t *testing.T) {
@@ -171,4 +180,62 @@ func TestNativeFailureUsesPersistedNetworkOutage(t *testing.T) {
 		check("native_failed", false)
 		check("encrypted", true)
 	})
+}
+
+func TestNetworkProbeTargetsKeepsCoolingDownIndexers(t *testing.T) {
+	ctx := t.Context()
+	app := openTestApp(t, rootFolderTestConfig(t, false))
+	var connects atomic.Int64
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodConnect || (req.Host != "first-indexer.example:443" && req.Host != "second-indexer.example:443") {
+			t.Errorf("unexpected connection to %s %s", req.Method, req.Host)
+		}
+		connects.Add(1)
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	t.Cleanup(proxy.Close)
+	catalog := app.store.Catalog
+	if err := catalog.EgressProxy.Create().SetID("test-proxy").SetName("Test proxy").
+		SetKind(egressproxy.KindHTTP).SetURL(proxy.URL).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	now := app.clock()
+	for _, name := range []string{"first-indexer", "second-indexer"} {
+		if err := catalog.Indexer.Create().SetID(name).SetName(name).SetDriver(indexer.DriverNewznab).
+			SetBaseURL("https://" + name + ".example").SetProxyID("test-proxy").
+			SetMovieCategories([]int{2000}).SetTags([]string{}).SetSearchParameters(map[string][]string{}).
+			SetLimits(model.Limits{}).SetEnableInteractiveSearch(true).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := catalog.IndexerState.Create().SetIndexerID(name).SetCooldownMs(now.Add(time.Hour).UnixMilli()).
+			SetFacets(map[string]model.FacetState{"search": {State: "backoff", Until: now.Add(time.Hour)}}).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	proxyID := "test-proxy"
+	_, route, err := settings.Proxy(ctx, catalog, settings.Trackers(), &proxyID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := health.NewNetworkCheck(func() time.Time { return now })
+	for round := 1; round <= 3; round++ {
+		verdict := check.Observe(ctx, route, health.NetworkAction, app.networkProbeTargets)
+		if !verdict.Degraded() || verdict.Reason != "connect" || connects.Load() != int64(2*round) {
+			t.Fatalf("round %d: health %+v, proxy connections %d", round, verdict, connects.Load())
+		}
+		now = now.Add(health.NetworkRefresh)
+	}
+	if err := catalog.IndexerState.Update().Where(indexerstate.IndexerIDEQ("second-indexer")).
+		SetCooldownMs(0).SetFacets(map[string]model.FacetState{}).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var hosts []string
+	for _, target := range app.networkProbeTargets(ctx) {
+		if target.Route() == route {
+			hosts = append(hosts, target.Host())
+		}
+	}
+	if !slices.Equal(hosts, []string{"second-indexer.example", "first-indexer.example"}) {
+		t.Fatalf("probe order = %v", hosts)
+	}
 }

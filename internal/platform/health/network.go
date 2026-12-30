@@ -39,9 +39,8 @@ func (s NetworkStatus) Degraded() bool { return s.State == "degraded" }
 
 type routeStatus struct {
 	NetworkStatus
-	checked   time.Time
-	addresses map[string][]netip.Addr
-	mu        sync.Mutex
+	checked time.Time
+	mu      sync.Mutex
 }
 
 // NetworkCheck holds observations local to the worker node. Its scheduled
@@ -104,9 +103,6 @@ func (c *NetworkCheck) observe(ctx context.Context, route string, demand ProbeDe
 	if status.Resumed.IsZero() {
 		status.Resumed = started
 	}
-	if entry.addresses == nil {
-		entry.addresses = make(map[string][]netip.Addr)
-	}
 	type failure struct {
 		ips    []netip.Addr
 		reason httpx.ProbeReason
@@ -136,16 +132,9 @@ func (c *NetworkCheck) observe(ctx context.Context, route string, demand ProbeDe
 		probes.Go(func() { results[i] = probe(ctx, target) })
 	}
 	probes.Wait()
-	for i, result := range results {
-		target := candidates[i]
-		if result.Reason != httpx.ProbeExcluded {
+	for _, result := range results {
+		if result.Reason != httpx.ProbeExcluded && result.Reason != httpx.ProbeDNSInconclusive {
 			eligible++
-		}
-		addresses := result.Addresses
-		if len(addresses) != 0 {
-			entry.addresses[target.Host()] = addresses
-		} else if result.Reason == httpx.ProbeDNS {
-			addresses = entry.addresses[target.Host()]
 		}
 		switch result.Reason {
 		case httpx.ProbeOK:
@@ -158,13 +147,13 @@ func (c *NetworkCheck) observe(ctx context.Context, route string, demand ProbeDe
 			}
 		case httpx.ProbeDNS, httpx.ProbeConnect, httpx.ProbeTLS:
 			for _, prev := range failures {
-				if route != "direct" || disjointAddresses(prev.ips, addresses) {
+				if route != "direct" || prev.reason == httpx.ProbeDNS || result.Reason == httpx.ProbeDNS ||
+					disjointAddresses(prev.ips, result.Addresses) {
 					independent = true
 				}
 			}
-			failures = append(failures, failure{ips: addresses, reason: result.Reason})
+			failures = append(failures, failure{ips: result.Addresses, reason: result.Reason})
 		}
-
 	}
 	if ctx.Err() != nil && status.State != "healthy" {
 		return entry.NetworkStatus

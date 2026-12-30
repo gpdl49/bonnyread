@@ -15,13 +15,14 @@ import (
 type ProbeReason string
 
 const (
-	ProbeOK          ProbeReason = "healthy"
-	ProbeDNS         ProbeReason = "dns"
-	ProbeConnect     ProbeReason = "connect"
-	ProbeTLS         ProbeReason = "tls"
-	ProbeProxyAuth   ProbeReason = "proxy_auth"
-	ProbeProxyTarget ProbeReason = "proxy_target"
-	ProbeExcluded    ProbeReason = "excluded"
+	ProbeOK              ProbeReason = "healthy"
+	ProbeDNS             ProbeReason = "dns"
+	ProbeDNSInconclusive ProbeReason = "dns_inconclusive"
+	ProbeConnect         ProbeReason = "connect"
+	ProbeTLS             ProbeReason = "tls"
+	ProbeProxyAuth       ProbeReason = "proxy_auth"
+	ProbeProxyTarget     ProbeReason = "proxy_target"
+	ProbeExcluded        ProbeReason = "excluded"
 )
 
 type ProbeResult struct {
@@ -119,39 +120,114 @@ func (t ProbeTarget) probe(ctx context.Context, lookup func(context.Context, str
 	if t.policy.Proxy == nil || !private {
 		ips, err := lookup(ctx, "ip", host)
 		if err != nil {
-			return ProbeResult{Reason: ProbeDNS}
+			return ProbeResult{Reason: probeDNSReason(err)}
 		}
 		addresses = addresses[:0]
+		var haveV4, haveV6 bool
 		for _, addr := range ips {
 			ip := addr.Unmap()
-			if publicIP(ip) {
+			if !publicIP(ip) {
+				continue
+			}
+			result.Addresses = append(result.Addresses, ip)
+			switch {
+			case ip.Is4() && !haveV4:
+				haveV4 = true
 				addresses = append(addresses, ip.String())
-				result.Addresses = append(result.Addresses, ip)
+			case ip.Is6() && !haveV6:
+				haveV6 = true
+				addresses = append(addresses, ip.String())
 			}
 		}
 		if len(addresses) == 0 {
 			return ProbeResult{Reason: ProbeExcluded}
 		}
 	}
-	for _, address := range addresses {
-		conn, err := dial(ctx, "tcp", net.JoinHostPort(address, port))
-		if err != nil {
-			result.Reason = probeDialReason(err, t.policy.Proxy)
-			continue
-		}
-		if t.origin.Scheme == "https" {
-			config := client.transport.TLSClientConfig.Clone()
-			config.ServerName = host
-			err = tls.Client(conn, config).HandshakeContext(ctx)
-		}
-		_ = conn.Close()
-		if err == nil {
-			result.Reason = ProbeOK
-			return result
-		}
-		result.Reason = ProbeTLS
-	}
+	result.Reason = raceProbeAddresses(ctx, addresses, func(ctx context.Context, address string) ProbeReason {
+		return t.probeAddress(ctx, dial, net.JoinHostPort(address, port), client.transport.TLSClientConfig)
+	})
 	return result
+}
+
+func (t ProbeTarget) probeAddress(ctx context.Context, dial dialFunc, address string, config *tls.Config) ProbeReason {
+	conn, err := dial(ctx, "tcp", address)
+	if err != nil {
+		return probeDialReason(err, t.policy.Proxy)
+	}
+	defer conn.Close()
+	if t.origin.Scheme == "https" {
+		config := config.Clone()
+		config.ServerName = t.Host()
+		if err := tls.Client(conn, config).HandshakeContext(ctx); err != nil {
+			return ProbeTLS
+		}
+	}
+	return ProbeOK
+}
+
+// raceProbeAddresses tries the preferred address first and starts the other
+// family after a short head start. A fast refusal skips the remaining delay.
+func raceProbeAddresses(ctx context.Context, addresses []string, probe func(context.Context, string) ProbeReason) ProbeReason {
+	if len(addresses) == 1 {
+		return probe(ctx, addresses[0])
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	results := make(chan ProbeReason, 2)
+	start := func(address string) {
+		go func() { results <- probe(ctx, address) }()
+	}
+	start(addresses[0])
+	stagger := time.NewTimer(300 * time.Millisecond)
+	defer stagger.Stop()
+
+	var first ProbeReason
+	select {
+	case <-ctx.Done():
+		return ProbeConnect
+	case first = <-results:
+		if first == ProbeOK {
+			return first
+		}
+	case <-stagger.C:
+	}
+	start(addresses[1])
+	for {
+		select {
+		case <-ctx.Done():
+			if first != "" {
+				return first
+			}
+			return ProbeConnect
+		case next := <-results:
+			if next == ProbeOK {
+				return next
+			}
+			if first != "" {
+				switch first {
+				case ProbeProxyAuth, ProbeProxyTarget, ProbeDNSInconclusive:
+					return first
+				default:
+					return next
+				}
+			}
+			first = next
+		}
+	}
+}
+
+func probeDNSReason(err error) ProbeReason {
+	var dns *net.DNSError
+	if errors.As(err, &dns) {
+		if !dns.IsNotFound && (dns.IsTimeout || dns.IsTemporary) {
+			return ProbeDNS
+		}
+		return ProbeDNSInconclusive
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return ProbeDNS
+	}
+	return ProbeDNSInconclusive
 }
 
 func probeDialReason(err error, proxy *Proxy) ProbeReason {
@@ -166,7 +242,7 @@ func probeDialReason(err error, proxy *Proxy) ProbeReason {
 	case errors.Is(err, errProxyTLS):
 		return ProbeTLS
 	case errors.As(err, &dns):
-		return ProbeDNS
+		return probeDNSReason(err)
 	}
 	if proxy != nil && proxy.Kind == "socks5" {
 		var op *net.OpError

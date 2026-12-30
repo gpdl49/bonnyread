@@ -158,3 +158,14 @@ func TestNetworkDemandSkipsProgressingDownloadAndChecksAStall(t *testing.T) {
 		t.Fatalf("due stall failure demand = %v, want fresh action probe", demand)
 	}
 }
+
+func TestClientSnapshotRecoveryUsesObservationClock(t *testing.T) {
+	var snapshots ClientSnapshots
+	now := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	snapshots.markUnusable("fixture", true, now)
+	recovered := now.Add(2 * time.Second)
+	snapshots.markUnusable("fixture", false, recovered)
+	if got := snapshots.clientResumeAt("fixture"); !got.Equal(recovered) {
+		t.Fatalf("recovery timestamp = %s, want %s", got, recovered)
+	}
+}
