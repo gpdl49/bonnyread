@@ -8,8 +8,10 @@ on:
       - renovate.json
       - scripts/qualify-nzbfast.py
       - .github/workflows/nzbfast-qualification.yaml
+  # For changes to the NZBFast client itself.
+  workflow_dispatch:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
