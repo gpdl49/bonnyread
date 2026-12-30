@@ -351,8 +351,7 @@ func publicDialer(dial dialFunc) dialFunc {
 		lastErr := ErrDestination
 		for _, addr := range ips {
 			ip := addr.Unmap()
-			if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() ||
-				sharedIPv4.Contains(ip) || reservedIPv4.Contains(ip) || legacyIPv6.Contains(ip) {
+			if !publicIP(ip) {
 				continue
 			}
 			conn, err := dial(ctx, network, net.JoinHostPort(ip.String(), port))
@@ -363,6 +362,11 @@ func publicDialer(dial dialFunc) dialFunc {
 		}
 		return nil, lastErr
 	}
+}
+
+func publicIP(ip netip.Addr) bool {
+	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !ip.IsLoopback() &&
+		!sharedIPv4.Contains(ip) && !reservedIPv4.Contains(ip) && !legacyIPv6.Contains(ip)
 }
 
 var (

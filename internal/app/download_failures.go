@@ -141,7 +141,7 @@ func (work attempt) tvPolicyFailed(ctx context.Context, tx *store.Tx, row *ent.D
 // R7b supplies import reason classification through this typed callback.
 func (work attempt) downloadPolicy() *downloads.PolicyAttempt {
 	return downloads.NewPolicyAttempt(work.app.store, work.app.downloadWorkers(), &work.app.clientSnapshots,
-		work.fence, work.job.JobRow, work.job.Args.Requester, observationDelay, func(ctx context.Context, catalog *ent.Client) (func(string) string, error) {
+		work.fence, work.job.JobRow, work.job.Args.Requester, observationDelay, work.app.clock, work.app.downloadNetwork, func(ctx context.Context, catalog *ent.Client) (func(string) string, error) {
 			reasons, err := loadImportReasonPolicy(ctx, catalog)
 			if err != nil {
 				return nil, err

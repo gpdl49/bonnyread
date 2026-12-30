@@ -309,7 +309,11 @@ func (work tvPackAttempt) record(ctx context.Context, row *ent.Download, phase d
 	if phase != row.Phase && !downloadrow.DownloadPhaseAllowed(row.Phase, phase) {
 		phase = row.Phase
 	}
+	outage := work.app.usenetOutage(ctx, row, found.Detail)
 	update := func(tx *store.Tx) error {
+		if err := rememberUsenetOutage(ctx, tx, row, outage); err != nil {
+			return err
+		}
 		intent := row.AddIntent || consumeIntent
 		clientID, heldID := row.ClientID, row.HeldClientID
 		if found.ClientID != "" && found.ClientID != heldID {

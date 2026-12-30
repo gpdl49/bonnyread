@@ -49,7 +49,12 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 		}
 		return out, nil
 	}
+	if app.networkHealth == nil {
+		app.networkHealth = health.NewNetworkCheck(app.clock)
+		app.networkHealth.ClientDisconnected = app.clientSnapshots.TorrentDisconnected
+	}
 	checks := []health.Check{
+		app.networkHealth,
 		health.StateCheck{Dir: config.StateDir, DB: app.store.State.DB},
 		health.RootsCheck{Roots: roots, List: listRoots},
 		health.JobsCheck{DB: app.store.State.DB, Timeout: timeout},

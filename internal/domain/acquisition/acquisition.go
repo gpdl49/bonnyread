@@ -252,3 +252,11 @@ func (client *Client) get(ctx context.Context, outbound *httpx.EgressClient, pat
 	}
 	return data, nil
 }
+
+// ProbeTarget uses the legacy indexer's tracker route.
+func (client *Client) ProbeTarget(ctx context.Context) (httpx.ProbeTarget, bool) {
+	if client == nil {
+		return httpx.ProbeTarget{}, false
+	}
+	return client.http.ProbeTarget(ctx, client.base.String())
+}

@@ -45,6 +45,7 @@ func (c Clocks) Value(condition Condition) int64 {
 type Health struct {
 	NetworkDegraded bool
 	ClientDegraded  bool
+	ResumeAt        time.Time
 }
 
 // Degraded reports whether clocks must not advance.
@@ -91,6 +92,9 @@ func frozen(state dlclient.State) bool {
 // whether a clock runs.
 func Advance(c Clocks, step Step, sel Selection) Clocks {
 	obs := step.Obs
+	if step.Health.Degraded() {
+		return c
+	}
 	if obs.Downloaded < c.ProgressMark {
 		// A recheck or re-add lowered the counter. Re-base without credit.
 		c.ProgressMark = obs.Downloaded
@@ -213,4 +217,21 @@ func (w SpeedWindow) Mean() int64 {
 		return 0
 	}
 	return bytes / seconds
+}
+
+// ObservationElapsed starts no earlier than recovery. A gap longer than two
+// polls cannot be attributed to a continuous observation, even on the first
+// observation after waking up or moving to another worker.
+func (h Health) ObservationElapsed(now time.Time, observed *time.Time, poll time.Duration) time.Duration {
+	if h.Degraded() || observed == nil {
+		return 0
+	}
+	if now.Sub(*observed) > 2*poll {
+		return 0
+	}
+	start := *observed
+	if h.ResumeAt.After(start) {
+		start = h.ResumeAt
+	}
+	return max(now.Sub(start), 0)
 }

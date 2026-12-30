@@ -234,7 +234,11 @@ type ClientSnapshots struct {
 	last map[string]int
 	// unusable marks a client whose last listing failed or was incomplete:
 	// its per-client degraded health of DLD-053.
-	unusable map[string]bool
+	unusable           map[string]bool
+	recovered          map[string]time.Time
+	connectivityMu     sync.Mutex
+	connectivityTarget string
+	connectivity       clientConnectivity
 }
 
 // degraded reports DLD-053 per-client degradation: the last client-wide
@@ -246,9 +250,21 @@ func (c *ClientSnapshots) Degraded(id string) bool {
 	return c.unusable[id]
 }
 
+func (c *ClientSnapshots) clientResumeAt(id string) time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.recovered[id]
+}
+
 func (c *ClientSnapshots) markUnusable(id string, unusable bool) {
 	if c.unusable == nil {
 		c.unusable = map[string]bool{}
+	}
+	if c.unusable[id] && !unusable {
+		if c.recovered == nil {
+			c.recovered = make(map[string]time.Time)
+		}
+		c.recovered[id] = time.Now().UTC()
 	}
 	c.unusable[id] = unusable
 }

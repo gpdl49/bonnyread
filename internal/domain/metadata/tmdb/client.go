@@ -265,3 +265,12 @@ func (l *requestLimiter) wait(ctx context.Context) error {
 		}
 	}
 }
+
+// ProbeTarget is available only when this installation can query TMDb.
+func (c *Client) ProbeTarget(ctx context.Context) (httpx.ProbeTarget, bool) {
+	key, err := c.credentials(ctx)
+	if err != nil || key == "" {
+		return httpx.ProbeTarget{}, false
+	}
+	return c.http.ProbeTarget(ctx, c.origin)
+}

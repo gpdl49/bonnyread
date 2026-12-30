@@ -11,6 +11,7 @@ import (
 type Timing struct {
 	Now       time.Time
 	GrabbedAt time.Time
+	Health    Health
 	// Downloading is true while the download is in phase downloading:
 	// only then do the observed clocks fire.
 	Downloading bool
@@ -20,6 +21,20 @@ type Timing struct {
 	ReasonClass string
 	// ExtractReason is true when the block came from extraction (DLD-073).
 	ExtractReason bool
+}
+
+func (t Timing) frozen(condition Condition, action Action) bool {
+	if !t.Health.Degraded() {
+		return false
+	}
+	switch condition {
+	case MaxAge:
+		return action == Fail || action == Stop
+	case ImportBlocked, ExtractFailed:
+		return false
+	default:
+		return true
+	}
 }
 
 // Elapsed returns the seconds a condition has held, or -1 when it does not
@@ -66,6 +81,10 @@ func (e Episodes) Reset(c Clocks, t Timing) Episodes {
 	out := Episodes{}
 	for condition, fired := range e {
 		if !fired {
+			continue
+		}
+		if t.frozen(condition, Notify) {
+			out[condition] = true
 			continue
 		}
 		probe := Policy{Condition: condition}
@@ -128,7 +147,7 @@ func Evaluate(sel Selection, c Clocks, t Timing, episodes Episodes, stoppedByPol
 	failed := false
 	for _, condition := range Conditions {
 		p, ok := sel[condition]
-		if !ok {
+		if !ok || t.frozen(condition, p.Action) {
 			continue
 		}
 		elapsed := t.Elapsed(p, c)
