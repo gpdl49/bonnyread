@@ -368,12 +368,20 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 			case "category":
 				if category, err := strconv.Atoi(attr.Value); err == nil && category > 0 {
 					r.Categories = append(r.Categories, category)
+				} else if value := redact(attr.Value); value != "" {
+					r.Attributes[name] = value
+				}
+			case "language", "languages":
+				// Some indexers emit one language attribute per language.
+				if value := redact(attr.Value); value != "" {
+					r.Attributes["languages"] = strings.Trim(r.Attributes["languages"]+","+value, ",")
 				}
 			case "size":
 				if size, err := strconv.ParseInt(attr.Value, 10, 64); err == nil && size > 0 {
 					r.Size = size
 				}
-			case "seeders", "peers", "infohash", "downloadvolumefactor", "uploadvolumefactor",
+			case "seeders", "leechers", "peers", "infohash", "downloadvolumefactor", "uploadvolumefactor",
+				"uploader", "announcetype", "releaseorigin", "trackertags",
 				"minimumratio", "minimumseedtime", "private", "imdb", "imdbid", "tmdbid", "tvdbid",
 				"tvmazeid", "traktid", "doubanid", "mbid", "isbn", "poster", "group", "usenetdate", "magneturl":
 				r.Attributes[name] = redact(attr.Value)

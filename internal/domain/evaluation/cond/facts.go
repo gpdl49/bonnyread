@@ -20,6 +20,9 @@ type IndexerFlags struct {
 	Set            []string
 	DownloadFactor float64 // 1.0 is normal, 0 is freeleech
 	UploadFactor   float64 // 1.0 is normal
+	// An announce may supply just one factor or an unrelated flag.
+	DownloadFactorUnknown bool
+	SceneUnknown          bool
 }
 
 // Facts are the profile-independent observations about one release and its
@@ -53,6 +56,7 @@ type Facts struct {
 	Container       Known[string]
 	AnnounceType    Known[string]
 	Origin          Known[string]
+	Scene           Known[bool]
 	Media           Known[string]
 	AudioFormat     Known[string]
 	BitDepth        Known[string]
@@ -66,9 +70,10 @@ type Facts struct {
 	Languages        Known[[]string]
 	OriginalLanguage Known[string] // the Item's original language
 
-	IndexerFlags Known[IndexerFlags]
-	IndexerID    Known[string]
-	IndexerTags  Known[[]string]
+	IndexerFlags      Known[IndexerFlags]
+	IndexerID         Known[string]
+	IndexerTags       Known[[]string]
+	IndexerDefinition Known[string]
 
 	Size      Known[int64] // bytes of the whole release
 	Year      Known[int]

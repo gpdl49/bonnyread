@@ -715,6 +715,16 @@ func ReleaseSizeBytesNotNil() predicate.Download {
 	return predicate.Download(sql.FieldNotNull(FieldReleaseSizeBytes))
 }
 
+// ReleaseMetadataIsNil applies the IsNil predicate on the "release_metadata" field.
+func ReleaseMetadataIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldReleaseMetadata))
+}
+
+// ReleaseMetadataNotNil applies the NotNil predicate on the "release_metadata" field.
+func ReleaseMetadataNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldReleaseMetadata))
+}
+
 // RootFolderIDEQ applies the EQ predicate on the "root_folder_id" field.
 func RootFolderIDEQ(v string) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldRootFolderID, v))

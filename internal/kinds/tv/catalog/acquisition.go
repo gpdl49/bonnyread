@@ -111,7 +111,7 @@ func claimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release mo
 		return nil, false, err
 	}
 	create := tx.Catalog.Download.Create().SetID(id.String()).
-		SetReleaseID(release.ID).SetIndexerID(indexerID).SetReleaseTitle(release.Title).SetNzbURL(release.NZBURL)
+		SetReleaseID(release.ID).SetIndexerID(indexerID).SetReleaseTitle(release.Title).SetNzbURL(release.NZBURL).SetReleaseMetadata(release.Metadata)
 	if release.SizeBytes > 0 {
 		create.SetReleaseSizeBytes(release.SizeBytes)
 	}

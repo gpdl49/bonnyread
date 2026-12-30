@@ -546,6 +546,8 @@ func (c *Client) release(it item) (acquisition.Release, bool) {
 				peers = parseCount(text, peers)
 			case "leechers":
 				leechers = parseCount(text, leechers)
+			case "language", "languages":
+				r.Attributes["languages"] = strings.Trim(r.Attributes["languages"]+","+text, ",")
 			case "torrent":
 				walk(e.Children)
 			case "attr": // newznab:attr and torznab:attr on Newznab-style RSS.
@@ -559,6 +561,10 @@ func (c *Client) release(it item) (acquisition.Release, bool) {
 					seeders = parseCount(value, seeders)
 				case "peers":
 					peers = parseCount(value, peers)
+				case "leechers":
+					leechers = parseCount(value, leechers)
+				case "language", "languages":
+					r.Attributes["languages"] = strings.Trim(r.Attributes["languages"]+","+value, ",")
 				case "infohash":
 					r.Attributes["infohash"] = strings.ToLower(value)
 				case "magneturl":
@@ -566,6 +572,7 @@ func (c *Client) release(it item) (acquisition.Release, bool) {
 						magnet = value
 					}
 				case "downloadvolumefactor", "uploadvolumefactor", "minimumratio", "minimumseedtime",
+					"uploader", "announcetype", "releaseorigin", "trackertags",
 					"imdb", "imdbid", "tmdbid", "tvdbid", "tvmazeid", "poster", "group", "usenetdate":
 					r.Attributes[name] = value
 				}
@@ -582,8 +589,11 @@ func (c *Client) release(it item) (acquisition.Release, bool) {
 	if seeders >= 0 {
 		r.Attributes["seeders"] = strconv.FormatInt(seeders, 10)
 	}
-	if peers < 0 && leechers >= 0 {
-		peers = leechers + max(seeders, 0)
+	if leechers >= 0 {
+		r.Attributes["leechers"] = strconv.FormatInt(leechers, 10)
+		if peers < 0 {
+			peers = leechers + max(seeders, 0)
+		}
 	}
 	if peers >= 0 {
 		r.Attributes["peers"] = strconv.FormatInt(peers, 10)
@@ -599,6 +609,8 @@ func (c *Client) release(it item) (acquisition.Release, bool) {
 		// Only Newznab numeric categories filter; tracker category names do not.
 		if value, err := strconv.Atoi(strings.TrimSpace(category)); err == nil && value >= 1000 && value <= 99999 {
 			r.Categories = append(r.Categories, value)
+		} else if category != "" && r.Attributes["category"] == "" {
+			r.Attributes["category"] = c.redact(category)
 		}
 	}
 	switch {

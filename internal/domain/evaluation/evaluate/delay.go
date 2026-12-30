@@ -1,6 +1,9 @@
 package evaluate
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // DelayPolicy is the resolved delay profile of a slot (EVL-073, PRF-073).
 // The zero value has no delay.
@@ -112,7 +115,15 @@ func (c *Compiled) delayBypass(d Decision, release Release, target Target, polic
 		return ""
 	}
 	if opt.Propers == PreferAndUpgrade || opt.Propers == "" {
-		for _, holder := range target.Incumbents {
+		holders := slices.Clone(target.Incumbents)
+		if target.Season != nil {
+			for _, episode := range target.Season.Episodes {
+				if slices.Contains(d.Gain, episode.Episode) {
+					holders = append(holders, episode.Incumbents...)
+				}
+			}
+		}
+		for _, holder := range holders {
 			if holder.Kind == File && IsRevisionUpgrade(holder.Quality, d.Quality) {
 				return "revision_upgrade"
 			}

@@ -1,9 +1,13 @@
 package facts
 
 import (
+	"regexp"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 )
+
+var multiTag = regexp.MustCompile(`(?i)(^|[^\pL\pN])multi([^\pL\pN]|$)`)
 
 // TV fills base with the TV facts used by the custom-format tester.
 func TV(engine releaseparser.Engine, title string, base cond.Facts, item Item) (cond.Facts, error) {
@@ -18,6 +22,7 @@ func TV(engine releaseparser.Engine, title string, base cond.Facts, item Item) (
 // FromTV builds condition facts from an already parsed TV release.
 func FromTV(title string, parsed releaseparser.TVReleaseFacts, base cond.Facts, item Item) cond.Facts {
 	structure := parsed.Structure
+	parsed.Attributes.Multi = parsed.Attributes.Multi || multiTag.MatchString(title)
 	facts := FromMovie(title, releaseparser.MovieRelease{Title: structure.Title, Year: structure.Year, Attributes: parsed.Attributes}, base, item)
 	facts.Editions = cond.Known[[]string]{}
 	facts.ReleaseType = cond.Known[string]{}

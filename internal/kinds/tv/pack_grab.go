@@ -22,7 +22,7 @@ import (
 
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -233,11 +233,20 @@ func (s *Search) RevalidatePackOffer(ctx context.Context, tx *store.Tx, placemen
 			return err
 		}
 	}
-	decision := snapshot.Evaluate(ctx, row, acquisition.Release{
-		Key: strings.TrimPrefix(release.ID, "managed:"+row.ID+":"), Title: release.Title, Size: release.SizeBytes,
-		Protocol: release.Protocol, Download: link, Priority: row.Priority, PublishedAt: release.TVPack.PublishedAt,
-		Attributes: map[string]string{"seeders": release.TVPack.Seeders, "peers": release.TVPack.Peers},
-	})
+	if release.Metadata == nil {
+		release.Metadata = release.TVPack.Metadata
+	}
+	evidence, err := evaluation.RestoreRelease(ctx, tx.Catalog, release, row.ID)
+	if err != nil {
+		return err
+	}
+	evidence.Key = strings.TrimPrefix(release.ID, "managed:"+row.ID+":")
+	evidence.Priority = row.Priority
+	if release.Metadata == nil {
+		evidence.PublishedAt = release.TVPack.PublishedAt
+		evidence.Attributes = map[string]string{"seeders": release.TVPack.Seeders, "peers": release.TVPack.Peers}
+	}
+	decision := snapshot.Evaluate(ctx, row, evidence)
 	current := snapshot.PackOffer(decision)
 	if decision.ReleaseID != release.ID || current == nil || !SamePackOffer(*release.TVPack, *current) {
 		return ErrPackStale

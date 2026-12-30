@@ -135,6 +135,7 @@
   TestBlackholeMagnetFileAndMaxAgeNotify
   TestBlackholeRejectsMagnetsAndFailsAtMaxAge
   TestBlackholeSettings
+  TestBlackholeUnavailableRelease
   TestBlocklistExpiryAndDecisionPruning
   TestBlocklistIdentityAndExpiry
   TestBootstrapOwnerPasswordIsCheckedOffline
@@ -181,6 +182,8 @@
   TestDraftRequestQuotaRead
   TestDraftRequestRoleMatrix
   TestDraftRequestSlotScopeBeforeReplay
+  TestEpisodeAndPackJournalProcessReplay
+  TestEpisodeReplacementJournalProcessReplay
   TestEventStreamHidesOutOfScopeItems
   TestExecuteTVRequestPlan
   TestExternalBackupAcknowledgement
@@ -196,19 +199,28 @@
   TestForwardAuthNeedsTrustedProxies
   TestFreshInstallStartsWithoutUpstreams
   TestGrabSpaceAndDecisionHistory
+  TestHardRestartAfterCleaningMovieImport
   TestHardRestartAfterImportPublication
+  TestHardRestartAfterMovieRetirementCheckpoint
+  TestHardRestartAfterMovieTransformCheckpoint
+  TestHardRestartAfterRecordingMovieImport
+  TestHardRestartAfterSelectingMovieStage
   TestHardRestartAfterTVImportPublication
   TestHardRestartAfterTVSubmission
   TestHardRestartBeforeImportPublication
   TestHardRestartKeepsForeignTVFile
+  TestHardRestartMovieUpgradeAfterRetirement
   TestHardRestartOnLastTVImportAttempt
   TestHealthAndMetricsEndToEnd
   TestHousekeepingRecoversUnacknowledgedTorrentOnRestoredClient
   TestIRCIndexerSettingsAndInject
   TestIRCNetworkLifecycle
+  TestImportCheckpointProcess
+  TestImportJournalCheckpointMatrix
   TestImportListAPI
   TestImportListSync
   TestImportReasonPoliciesRoundTripAndValidate
+  TestImportRestoresUpgradeAfterStageDamageOnReplay
   TestImportRunningReturnsJobListError
   TestImportSpaceRefusalAndPublishedReplay
   TestImportSuppressesWatcherForItsWrites
@@ -253,6 +265,7 @@
   TestLoginTimingParity
   TestLogoutRevokesOnlyItsSession
   TestLoopbackOnly
+  TestManualUnavailableReleaseDoesNotRedownload
   TestMappingDatasetsAPIAndHealth
   TestMaterialisedProfileBindsTVSlot
   TestMaterialisedProfileIsEvaluated
@@ -281,6 +294,7 @@
   TestMovieGrabBudgetHoldResolvesFromStoredCandidate
   TestMovieImportNamingAndConflicts
   TestMovieImportRejectsSample
+  TestMovieImportRetryQueuesRecordedCleanup
   TestMovieRequestsOverHTTP
   TestMovieResumesAfterClientRestore
   TestMyRequestSlotsOverHTTP
@@ -492,6 +506,7 @@
   TestTVHeldDuplicate
   TestTVImportChecksTargetBeforePlacement
   TestTVImportConflictKeepsExistingFile
+  TestTVImportKeepCompletedPreservesSource
   TestTVImportKeepsFileThatAppearsDuringCopy
   TestTVImportKeepsRetryableFailures
   TestTVImportLastAttemptInRiver
@@ -534,10 +549,13 @@
   TestTVNamingSchemesHTTP
   TestTVOpenAPIExposureMatchesLiveRoutes
   TestTVPackCompletionFencesAndRollback
+  TestTVPackContentChecks
+  TestTVPackImportAdoptsLegacyPublishedStage
   TestTVPackImportLeavesCatalogWritable
   TestTVPackImportPartialRestoreReplay
   TestTVPackImportRefusalFails
   TestTVPackImportRefusals
+  TestTVPackRechecksContentBeforeResumingSavedPlan
   TestTVPackReservationStatusHTTP
   TestTVPackRetryImportCompetingHTTP
   TestTVPackRetryObservationHTTP
@@ -554,6 +572,7 @@
   TestTVRequestPlan
   TestTVRequestSlotBackfill
   TestTVRestartProcess
+  TestTVRetireCleanKeepsOnlyCopyWhenPublicationDisappears
   TestTVRootMarkerHealth
   TestTVRootStartsDegraded
   TestTVRootStartupRefusals
@@ -594,6 +613,7 @@
   TestTorrentTargetChangeAfterIntentBeforeAdd
   TestTorrentTargetKeepsClientsApart
   TestTorrentTargetsSeparateNewModes
+  TestTrackerEgress
   TestTransmissionDaemonAdapter
   TestTransmissionDaemonLifecycle
   TestTransmissionLifecycle
@@ -602,6 +622,7 @@
   TestTransmissionRestartAfterLostAddResponse
   TestTransmissionSettingsRoundTrip
   TestUnavailableFeedHoldsExpireFromFirstSeen
+  TestUnavailableReleaseRedownload
   TestUncleanShutdownMarker
   TestUpgradeFromAB28FB1WithoutRootFoldersIsRefused
   TestUpstreamNeedsURLAndKey
@@ -610,6 +631,11 @@
   TestUserFailTorrent
   TestUserIgnoreTorrentKeepsSeeding
   TestUserRemoveTorrent
+  TestVideoPolicyEditRefusesGrabFromOlderSnapshot
+  TestVideoPolicyEditResolvesMovieHold
+  TestVideoPolicyEditResolvesTVHolds
+  TestVideoPolicyEditTenThousandHolds
+  TestVideoPolicyFacts
   TestWorkerTimeoutByAction
 [internal/domain/acquisition]
   TestIndexerClassifiesErrorsWithoutCredentials
@@ -812,6 +838,7 @@
   TestSourceValidate
   TestValidate
 [internal/domain/acquisition/egress]
+  TestTrackerHTTPUsesEgress
 [internal/domain/acquisition/feedmatch]
 [internal/domain/acquisition/irc]
   TestBaselineDefinitionsValidate
@@ -1250,6 +1277,14 @@
   TestJWKSRefresh
 [internal/domain/identity/oidc/oidctest]
 [internal/domain/importing]
+  TestImportJournalDoesNotLockRootWhileCopying
+  TestImportJournalKeepsPolicyAfterRootMove
+  TestLibraryMutationCompensatesPermanentFailure
+  TestLibraryMutationResumesAfterRootReturns
+  TestLibraryMutationRetainsFilesBeforeRecord
+  TestPruneFinishedImportOpsPreservesDownloadEvidence
+  TestRenameCheckpointChild
+  TestRenameReplaysEachCheckpoint
 [internal/domain/importing/fileclass]
   TestOf
 [internal/domain/importing/metadatawriter]
@@ -1274,6 +1309,8 @@
   TestCommitRejectsLibraryAliases
   TestCopyFallbackIsCounted
   TestExplicitMethodsOverrideMode
+  TestJournalReadsOnlyNewPayloadAndChangedPublication
+  TestLibraryRenameReadsNoContent
   TestMutatingPlacementNeverLinks
   TestPackPrivateFileMethods
   TestPackPublishRechecksPreparedPlacement
@@ -1281,11 +1318,15 @@
   TestReleaseKeepsNonEmptySourceDirectory
   TestReleaseRenamesAndCleansSource
   TestRenameNoReplace
+  TestRenameSourceUsesOwnedStageAfterIdentityChanges
   TestReplayAfterInterruptedAndCompletedCopy
   TestRetainPrefersReflink
   TestRetireStepsReplay
   TestScanAndPathBoundaries
   TestTorrentPlacementRetainsSource
+  TestUndoCaseOnlyRenameAfterPublication
+  TestUndoRenameKeepsLastCopiesAndReportsUnverifiedPublication
+  TestWitnessReadsContentOnlyToRevalidateChangedIdentity
 [internal/domain/importing/recycle]
   TestPlanAndMoveToReplay
   TestRetireCopiesAcrossFilesystems
@@ -2145,6 +2186,7 @@
   TestEvaluationUpgradeFrom6a2d30e
   TestExpandOnlyMigration
   TestIdentitySettingsMigrationFromPreviousSchema
+  TestImportOpMigrationPreservesInFlightLegacyEvidence
   TestIndexerMigrationFromSharedBase
   TestIndexerNextSlotDropUpgrade
   TestIndexerTablesDropIsPrereleaseException
@@ -2266,6 +2308,7 @@
 [internal/platform/store/ent/identity]
 [internal/platform/store/ent/identitysettings]
 [internal/platform/store/ent/importlist]
+[internal/platform/store/ent/importop]
 [internal/platform/store/ent/importreasonpolicy]
 [internal/platform/store/ent/indexer]
 [internal/platform/store/ent/indexerdiscoveredrelease]
@@ -2321,6 +2364,7 @@
 [internal/platform/store/ent/predicate]
 [internal/platform/store/ent/proberesult]
 [internal/platform/store/ent/processingrule]
+[internal/platform/store/ent/profilegeneration]
 [internal/platform/store/ent/profilescore]
 [internal/platform/store/ent/qualityprofile]
 [internal/platform/store/ent/qualitysize]
@@ -2417,6 +2461,7 @@
 {"section":"river.kind","value":"pcd_schedule"}
 {"section":"river.kind","value":"pcd_sync"}
 {"section":"river.kind","value":"pending_resolve"}
+{"section":"river.kind","value":"profile_holds_changed"}
 {"section":"river.kind","value":"request_fulfil"}
 {"section":"river.kind","value":"search_queue_dispatch"}
 {"section":"river.kind","value":"tv_import_recovery"}

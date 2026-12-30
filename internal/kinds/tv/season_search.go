@@ -125,7 +125,7 @@ func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sn
 				offer.Seeders = release.Attributes["seeders"]
 				offer.Peers = release.Attributes["peers"]
 				candidate.PackRelease = &model.Release{ID: decision.ReleaseID, Title: release.Title, SizeBytes: release.Size,
-					Protocol: release.Protocol, NZBURL: release.Download, Accepted: true, TVPack: offer}
+					Protocol: release.Protocol, NZBURL: release.Download, Accepted: true, Metadata: evaluation.ReleaseMetadata(release, decision), ProfileGeneration: snapshot.profileGen, TVPack: offer}
 			}
 			result.Candidates = append(result.Candidates, candidate)
 		}
@@ -182,7 +182,11 @@ func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer
 	}
 	season := snapshot.Target.Season
 	target := snapshot.releaseTarget(release.Title)
-	decision := snapshot.compiled.Evaluate(ctx, evaluation.EvaluateRelease(id, row.ID, release), target, snapshot.options)
+	input := evaluation.EvaluateRelease(id, row.ID, managed.WithEvaluationIndexer(release, row))
+	decision := snapshot.compiled.Evaluate(ctx, input, target, snapshot.options)
+	if snapshot.options.Mode == evaluate.Interactive {
+		decision = snapshot.compiled.Timing(decision, input, target, target.Delay, snapshot.options.Now, snapshot.options)
+	}
 	if decision.Verdict != evaluate.Accept {
 		return decision
 	}
@@ -231,7 +235,7 @@ func (snapshot *SeasonEvaluation) releaseTarget(releaseTitle string) evaluate.Ta
 			continue
 		}
 		target.Season = nil
-		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, SeriesYear: season.SeriesYear, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode,
+		target.Episode = &evaluate.EpisodeTarget{Title: episode.Title, SeriesTitle: season.SeriesTitle, SeriesYear: season.SeriesYear, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode,
 			AllowSpecial: episode.Monitored && season.Season == 0}
 		target.RuntimeMinutes = snapshot.runtime[episode.Episode]
 		target.Incumbents = episode.Incumbents

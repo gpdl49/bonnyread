@@ -316,9 +316,7 @@ func slotFiles(ctx context.Context, catalog *ent.Client, itemSlotID int64) ([]*e
 // TVFileEvidenceName follows the imported file ID so a rename never hides
 // the original release name or associates it with a different file.
 func TVFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, filePath string) (string, error) {
-	imported, err := client.Download.Query().Where(download.PhaseEQ(download.PhaseImported),
-		download.ReleaseTitleNEQ(""), download.HasTargetsWith(downloadtarget.MediaFileIDEQ(fileID))).
-		Order(ent.Desc(download.FieldID)).First(ctx)
+	imported, err := importedFileRelease(ctx, client, fileID)
 	if err == nil {
 		return imported.ReleaseTitle, nil
 	}
@@ -329,15 +327,37 @@ func TVFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, f
 	return strings.TrimSuffix(name, path.Ext(name)), nil
 }
 
+func importedFileRelease(ctx context.Context, client *ent.Client, fileID int64) (*ent.Download, error) {
+	return client.Download.Query().Where(download.PhaseEQ(download.PhaseImported),
+		download.ReleaseTitleNEQ(""), download.HasTargetsWith(downloadtarget.MediaFileIDEQ(fileID))).
+		Order(ent.Desc(download.FieldID)).First(ctx)
+}
+
+// ApplyReleaseLanguages uses the acquisition verdict's language evidence.
+// A file rename and a later indexer configuration change cannot rewrite it.
+func ApplyReleaseLanguages(holder *evaluate.Incumbent, row *ent.Download) {
+	if row != nil && row.ReleaseMetadata != nil && len(row.ReleaseMetadata.Languages) > 0 {
+		holder.Facts.Languages = cond.Is(row.ReleaseMetadata.Languages)
+		if original := row.ReleaseMetadata.OriginalLanguage; original != "" {
+			holder.Facts.OriginalLanguage = cond.Is(original)
+		}
+	}
+}
+
 // FileHolder uses the same release-name and probe evidence as a TV rescan.
 func FileHolder(ctx context.Context, engine releaseparser.Engine, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
 	id := strconv.FormatInt(f.ID, 10)
 	if mediaKind == "tv" {
-		name, err := TVFileEvidenceName(ctx, client, f.ID, f.Path)
-		if err != nil {
+		row, err := importedFileRelease(ctx, client, f.ID)
+		if err != nil && !ent.IsNotFound(err) {
 			return evaluate.Incumbent{}, err
 		}
+		name := strings.TrimSuffix(path.Base(filepath.ToSlash(f.Path)), path.Ext(f.Path))
+		if row != nil {
+			name = row.ReleaseTitle
+		}
 		holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, f.CreatedAt, facts.Item{})
+		ApplyReleaseLanguages(&holder, row)
 		info := evaluation.WithProbe(ctx, client, f, &holder)
 		ApplyTVFileQuality(&holder, f.Quality, info)
 		return holder, nil

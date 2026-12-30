@@ -18,6 +18,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -177,7 +178,14 @@ func (work searchAttempt) episode(ctx context.Context) error {
 	}
 	criteria := episodeCriteria(slot, series.Edges.Entity.Title, tvdbID)
 	criteria.AllowSpecial = criteria.Season == 0
-	eval, err := loadEpisodeEvaluation(ctx, work.service.engine, catalog, slot, criteria, valueOf(series.Edges.Entity.Year))
+	ctx = evaluation.WithCompiledRules(ctx, &work.service.rules)
+	eval, err := evaluation.ReadSnapshot(ctx, catalog, func(snapshot *ent.Client) (*episodeEvaluation, error) {
+		current, err := LoadSearch(ctx, snapshot, search.ID)
+		if err != nil {
+			return nil, err
+		}
+		return loadEpisodeEvaluation(ctx, work.service.engine, snapshot, current.Edges.ItemSlot, criteria, valueOf(series.Edges.Entity.Year))
+	})
 	if err != nil {
 		return err
 	}
@@ -370,8 +378,13 @@ func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, cat
 	if err != nil {
 		return nil, err
 	}
+	original, err := originalSeriesLanguage(ctx, catalog, valueOf(slot.Edges.TitleSlot.Edges.Title.EntityID))
+	if err != nil {
+		return nil, err
+	}
 	target := evaluate.Target{
-		Episode: &evaluate.EpisodeTarget{SeriesTitle: episode.Title, SeriesYear: year, Aliases: aliases, Season: episode.Season, Episode: episode.Episode,
+		Item: facts.Item{OriginalLanguage: original},
+		Episode: &evaluate.EpisodeTarget{Title: slot.Edges.Item.Title, SeriesTitle: episode.Title, SeriesYear: year, Aliases: aliases, Season: episode.Season, Episode: episode.Episode,
 			Daily: episode.Daily, AirDate: episode.AirDate, AllowSpecial: slot.Monitored && episode.Season == 0},
 		Monitored: slot.Monitored, RuntimeMinutes: valueOf(slot.Edges.Item.RuntimeMin),
 	}
@@ -394,12 +407,20 @@ func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, cat
 	if err != nil {
 		return nil, err
 	}
+	target.Delay, err = LoadDelayPolicy(ctx, catalog, slot.Edges.TitleSlot)
+	if err != nil {
+		return nil, err
+	}
+	profileGen, err := evaluation.ProfileGeneration(ctx, catalog)
+	if err != nil {
+		return nil, err
+	}
 	settings, err := torrenttransport.ReadSettings(ctx, catalog)
 	if err != nil {
 		return nil, err
 	}
 	torrentConfigured := torrenttransport.HasCredentials(settings) && settings.Mode != torrentclient.Mode(torrenttransport.BlackholeMode)
-	return &episodeEvaluation{engine: engine, torrentConfigured: torrentConfigured, compiled: compiled, profile: profile, target: target, profileGen: profile.Version, options: options}, nil
+	return &episodeEvaluation{engine: engine, torrentConfigured: torrentConfigured, compiled: compiled, profile: profile, target: target, profileGen: profileGen, options: options}, nil
 }
 
 // EpisodeEvaluationOptions resolves the per-placement evaluation options of a

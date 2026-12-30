@@ -4,13 +4,13 @@ import (
 	"context"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayslot"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
@@ -51,7 +51,7 @@ func (app *Service) ReplaceSlotProfile(ctx context.Context, slot string, profile
 			TargetName: slot, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"after": map[string]any{"profileId": profile.ID}}}); err != nil {
 			return err
 		}
-		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "slot": slot, "profileIds": []int64{profile.ID}})
+		return evaluation.PublishProfileChange(ctx, tx, map[string]any{"type": "profiles.changed", "slot": slot, "profileIds": []int64{profile.ID}})
 	})
 	return body, err
 }
@@ -97,7 +97,7 @@ func (app *Service) ReplaceTVSlotProfile(ctx context.Context, slotDefinitionID s
 			TargetName: definition.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"after": map[string]any{"profileId": profile.ID}}}); err != nil {
 			return err
 		}
-		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "slotDefinitionId": slotDefinitionID, "profileIds": []int64{profile.ID}})
+		return evaluation.PublishProfileChange(ctx, tx, map[string]any{"type": "profiles.changed", "slotDefinitionId": slotDefinitionID, "profileIds": []int64{profile.ID}})
 	})
 	return body, err
 }
@@ -137,14 +137,11 @@ func (app *Service) ReplaceDelaySlot(ctx context.Context, slot string, profileID
 			body = profile
 			after = id
 		}
-		if err := app.holds.Slots(ctx, tx, slot); err != nil {
-			return err
-		}
 		if err := audit.Record(identity.AuditRecord{Action: "delay_slot.updated", TargetType: "delay_slot", TargetID: "movie:" + slot,
 			TargetName: slot, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"after": map[string]any{"delayProfileId": after}}}); err != nil {
 			return err
 		}
-		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "delay_slot", "slot": slot})
+		return evaluation.PublishProfileChange(ctx, tx, map[string]any{"type": "profiles.changed", "kind": "delay_slot", "slot": slot})
 	})
 	return body, err
 }
@@ -187,15 +184,11 @@ func (app *Service) ReplaceTVDelaySlot(ctx context.Context, slotDefinitionID str
 			after = id
 		}
 		body = TVDelaySlot{Definition: definition, Profile: profile}
-		if err := app.holds.TV(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.SlotEQ(slotDefinitionID),
-			pendinggrab.ReasonEQ(pendinggrab.ReasonDelay))); err != nil {
-			return err
-		}
 		if err := audit.Record(identity.AuditRecord{Action: "delay_slot.updated", TargetType: "delay_slot", TargetID: "tv:" + slotDefinitionID,
 			TargetName: definition.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"after": map[string]any{"delayProfileId": after}}}); err != nil {
 			return err
 		}
-		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "delay_slot", "slotDefinitionId": slotDefinitionID})
+		return evaluation.PublishProfileChange(ctx, tx, map[string]any{"type": "profiles.changed", "kind": "delay_slot", "slotDefinitionId": slotDefinitionID})
 	})
 	return body, err
 }

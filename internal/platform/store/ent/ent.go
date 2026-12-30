@@ -114,6 +114,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/plugintrustkey"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/proberesult"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/processingrule"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/profilegeneration"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualitysize"
@@ -316,6 +317,7 @@ func checkColumn(t, c string) error {
 			plugintrustkey.Table:           plugintrustkey.ValidColumn,
 			proberesult.Table:              proberesult.ValidColumn,
 			processingrule.Table:           processingrule.ValidColumn,
+			profilegeneration.Table:        profilegeneration.ValidColumn,
 			profilescore.Table:             profilescore.ValidColumn,
 			qualityprofile.Table:           qualityprofile.ValidColumn,
 			qualitysize.Table:              qualitysize.ValidColumn,

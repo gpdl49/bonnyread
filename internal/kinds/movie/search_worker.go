@@ -13,6 +13,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -22,6 +23,7 @@ import (
 )
 
 func (work searchAttempt) search(ctx context.Context) error {
+	ctx = evaluation.WithCompiledRules(ctx, &work.service.rules)
 	movie, err := catalogrow.MovieByID(ctx, work.service.store.Catalog, work.job.Args.ItemID)
 	if err != nil {
 		return err
@@ -50,7 +52,7 @@ func (work searchAttempt) search(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	eval, err := LoadEvaluation(ctx, work.service.engine, work.service.store.Catalog, movie, evaluate.Interactive)
+	eval, err := loadEvaluationSnapshot(ctx, work.service.engine, work.service.store.Catalog, movie, evaluate.Interactive)
 	if err != nil {
 		return err
 	}

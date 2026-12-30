@@ -50,6 +50,8 @@ type GrabDecision struct {
 	ProfileID *int64 `json:"profile_id,omitempty"`
 	// ProfileVersion holds the value of the "profile_version" field.
 	ProfileVersion *int64 `json:"profile_version,omitempty"`
+	// ProfileGeneration holds the value of the "profile_generation" field.
+	ProfileGeneration int64 `json:"profile_generation,omitempty"`
 	// SlotVersion holds the value of the "slot_version" field.
 	SlotVersion int64 `json:"slot_version,omitempty"`
 	// Until holds the value of the "until" field.
@@ -97,7 +99,7 @@ func (*GrabDecision) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case grabdecision.FieldCodes, grabdecision.FieldFindings, grabdecision.FieldRankKey, grabdecision.FieldItemSlotIds, grabdecision.FieldGainItemSlotIds:
 			values[i] = new([]byte)
-		case grabdecision.FieldID, grabdecision.FieldItemID, grabdecision.FieldScore, grabdecision.FieldProfileID, grabdecision.FieldProfileVersion, grabdecision.FieldSlotVersion, grabdecision.FieldTitleSlotID:
+		case grabdecision.FieldID, grabdecision.FieldItemID, grabdecision.FieldScore, grabdecision.FieldProfileID, grabdecision.FieldProfileVersion, grabdecision.FieldProfileGeneration, grabdecision.FieldSlotVersion, grabdecision.FieldTitleSlotID:
 			values[i] = new(sql.NullInt64)
 		case grabdecision.FieldSlot, grabdecision.FieldReleaseKey, grabdecision.FieldIndexerID, grabdecision.FieldTitle, grabdecision.FieldProtocol, grabdecision.FieldSource, grabdecision.FieldVerdict, grabdecision.FieldQuality, grabdecision.FieldDownloadID:
 			values[i] = new(sql.NullString)
@@ -221,6 +223,12 @@ func (_m *GrabDecision) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ProfileVersion = new(int64)
 				*_m.ProfileVersion = value.Int64
+			}
+		case grabdecision.FieldProfileGeneration:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field profile_generation", values[i])
+			} else if value.Valid {
+				_m.ProfileGeneration = value.Int64
 			}
 		case grabdecision.FieldSlotVersion:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -360,6 +368,9 @@ func (_m *GrabDecision) String() string {
 		builder.WriteString("profile_version=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("profile_generation=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ProfileGeneration))
 	builder.WriteString(", ")
 	builder.WriteString("slot_version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SlotVersion))

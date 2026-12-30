@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
@@ -194,7 +195,7 @@ func (repo *Repository) MaterialisePcd(ctx context.Context, tx *store.Tx, databa
 	if !out.Changed {
 		return out, nil
 	}
-	return out, tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{
+	return out, evaluation.PublishProfileChange(ctx, tx, map[string]any{
 		"type": "profiles.changed", "kind": "profile_database", "databaseId": databaseID, "profileIds": out.ProfileIDs,
 	})
 }
@@ -429,17 +430,6 @@ func (m *materialiser) conditions(e *pcdEffective) []pcdCondition {
 				if !ok {
 					usable = false
 					break
-				}
-				// Evaluation knows an indexer by tag or local id, not by
-				// definition id (PRF-070). The values are alternatives, so
-				// dropping some would change what the condition means.
-				if c.typ == "indexer" && slices.ContainsFunc(payload.Values, func(v string) bool {
-					return !strings.HasPrefix(v, pcdcodec.IndexerTagPrefix)
-				}) {
-					e.problem("indexer_not_portable", path, "only indexer tags can be evaluated; the condition never matches")
-					c.negate, c.payload = false, neverPayload(c.typ)
-					out = append(out, c)
-					continue
 				}
 				c.payload = payload
 			case pcdcodec.AnnounceFlag:

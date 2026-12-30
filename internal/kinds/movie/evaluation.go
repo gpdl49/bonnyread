@@ -1,6 +1,7 @@
 package movie
 
 import (
+	"encoding/json"
 	"os"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -21,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
@@ -57,7 +59,7 @@ func LoadEvaluation(ctx context.Context, engine releaseparser.Engine, client *en
 	if e.libraryGen, err = evaluation.Generation(ctx, client, "items", "activity"); err != nil {
 		return nil, err
 	}
-	if e.profileGen, err = evaluation.Generation(ctx, client, "profiles"); err != nil {
+	if e.profileGen, err = evaluation.ProfileGeneration(ctx, client); err != nil {
 		return nil, err
 	}
 	e.Target, err = movieEvaluationIdentity(ctx, client, movie, movie.Monitored)
@@ -72,7 +74,9 @@ func LoadEvaluation(ctx context.Context, engine releaseparser.Engine, client *en
 	}
 	monitored := movie.Monitored
 	var profileID int64
+	var placement *ent.TitleSlot
 	if slot != nil {
+		placement = slot.Edges.TitleSlot
 		profileID, monitored = slot.Edges.TitleSlot.QualityProfileID, slot.Monitored
 	} else {
 		link, err := client.SlotProfile.Query().Where(slotprofile.MediaKindEQ(slotprofile.MediaKindMovie), slotprofile.SlotEQ(movie.Slot)).Only(ctx)
@@ -91,7 +95,10 @@ func LoadEvaluation(ctx context.Context, engine releaseparser.Engine, client *en
 	if err != nil {
 		return nil, err
 	}
-	e.profileGen = max(e.profileGen, e.Profile.Version)
+	e.Target.Delay, err = LoadDelayPolicy(ctx, client, movie.Slot, e.Profile, placement)
+	if err != nil {
+		return nil, err
+	}
 	if e.options.Propers, err = profiles.LoadPropers(ctx, client, mediasettings.MediaKindMovie); err != nil {
 		return nil, err
 	}
@@ -103,6 +110,12 @@ func LoadEvaluation(ctx context.Context, engine releaseparser.Engine, client *en
 		return nil, err
 	}
 	return e, nil
+}
+
+func loadEvaluationSnapshot(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *catalogrow.Movie, mode evaluate.Mode) (*Evaluation, error) {
+	return evaluation.ReadSnapshot(ctx, client, func(snapshot *ent.Client) (*Evaluation, error) {
+		return LoadEvaluation(ctx, engine, snapshot, movie, mode)
+	})
 }
 
 // CompileProfile resolves the profile's scores for the movie domain through
@@ -125,7 +138,11 @@ func EvaluationTarget(ctx context.Context, engine releaseparser.Engine, client *
 func movieEvaluationIdentity(ctx context.Context, client *ent.Client, movie *catalogrow.Movie, monitored bool) (evaluate.Target, error) {
 	aliases, err := client.AltTitle.Query().Where(alttitle.ItemIDEQ(movie.ID),
 		alttitle.UsageIn(alttitle.UsageParse, alttitle.UsageAll)).Select(alttitle.FieldTitle).Strings(ctx)
-	return evaluate.Target{MovieTitle: movie.Title, MovieYear: movie.Year, Monitored: monitored,
+	var metadata struct {
+		OriginalLanguage string `json:"original_language"`
+	}
+	_ = json.Unmarshal(movie.TMDbMetadata, &metadata)
+	return evaluate.Target{Item: facts.Item{OriginalLanguage: metadata.OriginalLanguage}, MovieTitle: movie.Title, MovieYear: movie.Year, Monitored: monitored,
 		MovieAliases: aliases, MovieExternalIDs: movie.ExternalIds}, err
 }
 
@@ -138,20 +155,21 @@ func evaluationHolders(ctx context.Context, engine releaseparser.Engine, client 
 		return target, err
 	}
 	imported := map[downloads.BlockKey]bool{}
-	importedTitles := map[int64]string{} // library file → release title
+	importedReleases := map[int64]*ent.Download{} // library file → release
 	for _, t := range targets {
 		d := t.Edges.Download
 		switch {
 		case d.Phase == download.PhaseImported:
 			imported[downloads.BlockIdentity(d.ReleaseID, "")] = true
 			if t.MediaFileID != nil {
-				importedTitles[*t.MediaFileID] = d.ReleaseTitle
+				importedReleases[*t.MediaFileID] = d
 			}
 		case t.Outcome == downloadtarget.OutcomePending && !downloadrow.DownloadTerminal(d.Phase):
 			// InFlight: a pending target of a non-terminal Download;
 			// import_blocked counts (EVL-061).
-			target.Incumbents = append(target.Incumbents,
-				evaluate.NewIncumbent(engine, "movie", evaluate.InFlight, d.ID, d.ReleaseTitle, time.Time{}, facts.Item{}))
+			holder := evaluate.NewIncumbent(engine, "movie", evaluate.InFlight, d.ID, d.ReleaseTitle, time.Time{}, target.Item)
+			importing.ApplyReleaseLanguages(&holder, d)
+			target.Incumbents = append(target.Incumbents, holder)
 		}
 	}
 	files, err := catalogrow.MovieFilesOf(ctx, client, movie.ID)
@@ -159,16 +177,18 @@ func evaluationHolders(ctx context.Context, engine releaseparser.Engine, client 
 		return target, err
 	}
 	for _, f := range files {
-		name, ok := importedTitles[f.ID]
-		if !ok {
-			name = strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
+		row := importedReleases[f.ID]
+		name := strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
+		if row != nil {
+			name = row.ReleaseTitle
 		}
-		incumbent := evaluate.NewIncumbent(engine, "movie", evaluate.File, strconv.FormatInt(f.ID, 10), name, time.Time{}, facts.Item{})
+		incumbent := evaluate.NewIncumbent(engine, "movie", evaluate.File, strconv.FormatInt(f.ID, 10), name, time.Time{}, target.Item)
 		if f.Quality != "" {
 			// A rescan re-derived the quality of the changed file (IMP-079).
 			incumbent.Quality.Quality = f.Quality
 			incumbent.Facts.Quality = cond.Is(f.Quality)
 		}
+		importing.ApplyReleaseLanguages(&incumbent, row)
 		evaluation.WithProbe(ctx, client, f.CatalogFile, &incumbent)
 		target.Incumbents = append(target.Incumbents, incumbent)
 	}

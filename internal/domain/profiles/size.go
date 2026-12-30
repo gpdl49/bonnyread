@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 
@@ -58,7 +59,7 @@ func SaveQualitySize(ctx context.Context, tx *store.Tx, id string, def evaluate.
 	} else if err != nil {
 		return err
 	}
-	return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "quality_size", "qualityId": id})
+	return evaluation.PublishProfileChange(ctx, tx, map[string]any{"type": "profiles.changed", "kind": "quality_size", "qualityId": id})
 }
 
 func (app *Service) ReplaceQualitySize(ctx context.Context, id string, def evaluate.SizeDefinition) error {

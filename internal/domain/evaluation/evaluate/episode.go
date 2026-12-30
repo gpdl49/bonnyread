@@ -8,6 +8,7 @@ import (
 
 // EpisodeTarget identifies one episode in canonical season and episode order.
 type EpisodeTarget struct {
+	Title       string
 	SeriesTitle string
 	SeriesYear  int
 	// Aliases are explicitly approved alternate names for the same series.

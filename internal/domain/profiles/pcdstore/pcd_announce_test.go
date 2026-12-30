@@ -15,7 +15,7 @@ import (
 )
 
 // Announce-metadata conditions materialise into payloads the engine compiles
-// (PRF-069); an indexer scope it cannot evaluate never matches (PRF-070).
+// (PRF-069); portable indexer scopes match (PRF-070).
 func TestPcdMaterialiseAnnounceConditions(t *testing.T) {
 	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
@@ -43,7 +43,6 @@ func TestPcdMaterialiseAnnounceConditions(t *testing.T) {
 		})
 		unusable := refDoc(t, merge.AggregateCustomFormat, "Unusable", map[string]string{
 			"include_in_rename":      "false",
-			"conditions[definition]": `{"type":"indexer","domain":"*","negate":true,"required":true,"values":["definition:example","tag:private"]}`,
 			"conditions[no bounds]":  condition("seeders", ""),
 			"conditions[reversed]":   condition("age", `,"min":2,"max":1`),
 			"conditions[bad origin]": condition("origin", `,"values":["web"]`),
@@ -79,6 +78,10 @@ func TestPcdMaterialiseAnnounceConditions(t *testing.T) {
 				t.Errorf("%s = %+v: %s", name, c, matches(c))
 			}
 		}
+		facts.IndexerDefinition = cond.Is("example")
+		if def := (cond.Condition{Type: cond.Indexer, Values: []string{"definition:example"}}); matches(def) != cond.Pass {
+			t.Fatal("portable definition did not match")
+		}
 		// Free text matches whole values only, with no pattern syntax.
 		facts.TrackerTags = cond.Is([]string{"sciXfi", "sci.fiction"})
 		if matches(conditions["tracker_tags"]) != cond.Fail {
@@ -103,7 +106,6 @@ func TestPcdMaterialiseAnnounceConditions(t *testing.T) {
 			"materialise_condition_unusable conditions[no bounds]",
 			"materialise_condition_unusable conditions[no regex]",
 			"materialise_condition_unusable conditions[reversed]",
-			"materialise_indexer_not_portable conditions[definition]",
 		}; !slices.Equal(codes, want) {
 			t.Fatalf("problems = %v", codes)
 		}

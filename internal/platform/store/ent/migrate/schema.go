@@ -813,6 +813,7 @@ var (
 		{Name: "nzb_url", Type: field.TypeString},
 		{Name: "indexer_id", Type: field.TypeString, Nullable: true},
 		{Name: "release_size_bytes", Type: field.TypeInt64, Nullable: true},
+		{Name: "release_metadata", Type: field.TypeJSON, Nullable: true},
 		{Name: "root_folder_id", Type: field.TypeString, Nullable: true},
 		{Name: "phase", Type: field.TypeEnum, Enums: []string{"submitting", "submission_unknown", "downloading", "duplicate_held", "extracting", "processing", "import_blocked", "importing", "imported", "failed", "abandoned"}, Default: "submitting"},
 		{Name: "phase_entered_at", Type: field.TypeTime, Nullable: true},
@@ -875,17 +876,17 @@ var (
 			{
 				Name:    "download_retention",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[20]},
+				Columns: []*schema.Column{DownloadsColumns[21]},
 			},
 			{
 				Name:    "download_root_folder_id",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[8]},
+				Columns: []*schema.Column{DownloadsColumns[9]},
 			},
 			{
 				Name:    "download_phase",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[9]},
+				Columns: []*schema.Column{DownloadsColumns[10]},
 			},
 		},
 	}
@@ -1544,6 +1545,7 @@ var (
 		{Name: "rank_key", Type: field.TypeJSON, Nullable: true},
 		{Name: "profile_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "profile_version", Type: field.TypeInt64, Nullable: true},
+		{Name: "profile_generation", Type: field.TypeInt64, Default: 0},
 		{Name: "slot_version", Type: field.TypeInt64},
 		{Name: "until", Type: field.TypeTime, Nullable: true},
 		{Name: "download_id", Type: field.TypeString, Nullable: true},
@@ -1561,7 +1563,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "grab_decisions_items_item",
-				Columns:    []*schema.Column{GrabDecisionsColumns[22]},
+				Columns:    []*schema.Column{GrabDecisionsColumns[23]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1570,12 +1572,12 @@ var (
 			{
 				Name:    "grabdecision_item_id_slot_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{GrabDecisionsColumns[22], GrabDecisionsColumns[1], GrabDecisionsColumns[18]},
+				Columns: []*schema.Column{GrabDecisionsColumns[23], GrabDecisionsColumns[1], GrabDecisionsColumns[19]},
 			},
 			{
 				Name:    "grabdecision_title_slot_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{GrabDecisionsColumns[19], GrabDecisionsColumns[18]},
+				Columns: []*schema.Column{GrabDecisionsColumns[20], GrabDecisionsColumns[19]},
 			},
 			{
 				Name:    "grabdecision_release_key",
@@ -1585,7 +1587,7 @@ var (
 			{
 				Name:    "grabdecision_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{GrabDecisionsColumns[18]},
+				Columns: []*schema.Column{GrabDecisionsColumns[19]},
 			},
 		},
 	}
@@ -3558,6 +3560,17 @@ var (
 			},
 		},
 	}
+	// ProfileGenerationsColumns holds the columns for the "profile_generations" table.
+	ProfileGenerationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt},
+		{Name: "generation", Type: field.TypeInt64},
+	}
+	// ProfileGenerationsTable holds the schema information for the "profile_generations" table.
+	ProfileGenerationsTable = &schema.Table{
+		Name:       "profile_generations",
+		Columns:    ProfileGenerationsColumns,
+		PrimaryKey: []*schema.Column{ProfileGenerationsColumns[0]},
+	}
 	// ProfileScoresColumns holds the columns for the "profile_scores" table.
 	ProfileScoresColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -4930,6 +4943,7 @@ var (
 		PluginTrustKeysTable,
 		ProbeResultsTable,
 		ProcessingRulesTable,
+		ProfileGenerationsTable,
 		ProfileScoresTable,
 		QualityProfilesTable,
 		QualitySizesTable,

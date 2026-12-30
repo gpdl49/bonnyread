@@ -162,10 +162,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 	if len(pool) == 0 {
 		return result, nil
 	}
-	policy, err := LoadDelayPolicy(ctx, tx.Catalog, snapshot.placement)
-	if err != nil {
-		return result, err
-	}
+	policy := snapshot.Target.Delay
 	if root, err := tx.Catalog.RootFolder.Get(ctx, snapshot.rootID); err == nil {
 		if issue, free := s.inspectRoot(root); issue == "" {
 			snapshot.Target.FreeSpace = []evaluate.Space{{Location: "library", Available: free}}
@@ -488,7 +485,7 @@ func (s *Search) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *Seaso
 		return nil, evaluation.UntrustedNZBOrigin, nil
 	}
 	release := model.Release{ID: j.Key, Title: j.Release.Title, Protocol: model.ProtocolUsenet, NZBURL: link,
-		SizeBytes: j.Release.Size, Matched: true, Accepted: true, Reasons: d.Reasons()}
+		SizeBytes: j.Release.Size, Matched: true, Accepted: true, Reasons: d.Reasons(), Metadata: evaluation.ReleaseMetadata(j.Release, d)}
 	if torrent {
 		release.Protocol = model.ProtocolTorrent
 		release.Seed = seeding.PolicyFromAttributes(j.Release.Attributes)
@@ -611,7 +608,7 @@ func recordTVDecision(ctx context.Context, tx *store.Tx, snapshot *SeasonEvaluat
 		SetTitleSlotID(placement.ID).SetItemSlotIds(snapshot.payloadSlots(d.Episodes)).SetGainItemSlotIds(snapshot.payloadSlots(d.Gain)).
 		SetReleaseKey(j.Key).SetIndexerID(j.IndexerID).SetTitle(j.Release.Title).SetProtocol(string(protocol)).SetSource(source).
 		SetVerdict(verdict).SetCodes(codes).SetFindings(findings).SetQuality(d.Quality.Quality).SetScore(d.Score).
-		SetProfileID(placement.QualityProfileID).SetSlotVersion(version)
+		SetProfileID(placement.QualityProfileID).SetProfileGeneration(snapshot.profileGen).SetSlotVersion(version)
 	if j.selectable() || verdict == grabdecision.VerdictGrabbed {
 		create.SetRankKey(model.RankKey(d.Key))
 	}
@@ -627,9 +624,10 @@ func recordTVDecision(ctx context.Context, tx *store.Tx, snapshot *SeasonEvaluat
 // ResolveArgs is the TV resolve job of EVL-077 and §5.3, per
 // TitleSlot and season. Due is part of the arguments, as for movies.
 type ResolveArgs struct {
-	TitleSlotID int64 `json:"titleSlotId"`
-	SeasonID    int64 `json:"seasonId"`
-	Due         int64 `json:"due"`
+	TitleSlotID      int64 `json:"titleSlotId"`
+	SeasonID         int64 `json:"seasonId"`
+	Due              int64 `json:"due"`
+	PolicyGeneration int   `json:"policyGeneration,omitempty"`
 }
 
 func (ResolveArgs) Kind() string { return "tv_pending_resolve" }
@@ -637,7 +635,15 @@ func (ResolveArgs) Kind() string { return "tv_pending_resolve" }
 // ScheduleResolve enqueues the TV resolve job at due, rounded up to the
 // next second.
 func (s *Search) ScheduleResolve(ctx context.Context, tx *store.Tx, titleSlotID, seasonID int64, due time.Time) error {
-	args := ResolveArgs{TitleSlotID: titleSlotID, SeasonID: seasonID, Due: due.Unix() + 1}
+	generation, due := evaluation.HoldPolicySchedule(ctx, due)
+	args := ResolveArgs{PolicyGeneration: generation, TitleSlotID: titleSlotID, SeasonID: seasonID, Due: due.Unix() + 1}
+	if generation > 0 {
+		_, err := s.db.Queue.InsertTx(ctx, tx.SQL, args, &river.InsertOpts{
+			ScheduledAt: time.Unix(args.Due, 0).UTC(), UniqueOpts: river.UniqueOpts{ByArgs: true},
+		})
+		return err
+	}
+
 	var placement, season, dueSecond any = args.TitleSlotID, args.SeasonID, args.Due
 	if tx.IsPostgres() {
 		placement, season = strconv.FormatInt(args.TitleSlotID, 10), strconv.FormatInt(args.SeasonID, 10)
@@ -645,7 +651,7 @@ func (s *Search) ScheduleResolve(ctx context.Context, tx *store.Tx, titleSlotID,
 	}
 	match := river.NewJobListParams().Kinds(args.Kind()).First(1).States(
 		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled,
-	).Where(`args ->> 'titleSlotId' = @placement AND args ->> 'seasonId' = @season AND args ->> 'due' = @due`,
+	).Where(`args ->> 'titleSlotId' = @placement AND args ->> 'seasonId' = @season AND args ->> 'due' = @due AND args ->> 'policyGeneration' IS NULL`,
 		river.NamedArgs{"placement": placement, "season": season, "due": dueSecond})
 	existing, err := s.db.Queue.JobListTx(ctx, tx.SQL, match)
 	if err != nil || len(existing.Jobs) > 0 {

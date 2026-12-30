@@ -35,6 +35,7 @@ type SearchRefusals struct {
 }
 
 type Search struct {
+	rules                evaluation.CompiledRules
 	withPrincipal        func(context.Context, access.Principal) context.Context
 	db                   *store.Store
 	engine               releaseparser.Engine
