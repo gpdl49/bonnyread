@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"bytes"
 	"context"
 	"encoding/json"
@@ -220,9 +222,9 @@ func TestTVPackWorkerRevalidatesBeforeAdd(t *testing.T) {
 				case "indexer_origin":
 					s.Catalog.Indexer.UpdateOneID(f.indexerID).SetBaseURL("http://127.0.0.1:1").ExecX(ctx)
 				case "budget":
-					source, err := readIndexer(ctx, s.Catalog, f.indexerID)
+					source, err := managed.ReadIndexer(ctx, s.Catalog, f.indexerID)
 					f.must(err)
-					_, err = f.app.reserveIndexerRequest(ctx, source, "grab")
+					_, err = f.app.managed.ReserveIndexerRequest(ctx, source, "grab")
 					f.must(err)
 					phase, detail = download.PhaseSubmitting, "indexer_budget_denied"
 				case "placement_during_fetch":

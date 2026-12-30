@@ -29,7 +29,7 @@ export const slotRoles: readonly SlotRole[] = ['owner', 'admin', 'manager', 'mem
 export const maxQuotaDays = 106751;
 
 export function subjectLabel(subject: QuotaSubject) {
-  return subject === 'global' ? 'Global fallback' : roleLabels[subject];
+  return subject === 'global' ? 'Everyone' : roleLabels[subject];
 }
 
 function units(kind: PolicyKind, count: number) {
@@ -38,9 +38,9 @@ function units(kind: PolicyKind, count: number) {
 }
 
 export function describeQuota(kind: PolicyKind, configured: ConfiguredQuota) {
-  if (!configured) return 'Not configured; inherited';
+  if (!configured) return 'Inherits the limit for everyone';
   const window = `${configured.days} day${configured.days === 1 ? '' : 's'}`;
-  return configured.limit === null ? `Unlimited, reported over ${window}` : `${units(kind, configured.limit)} per ${window}`;
+  return configured.limit === null ? `No limit, reported over ${window}` : `${units(kind, configured.limit)} per ${window}`;
 }
 
 export function describeRoles(roles: readonly SlotRole[]) {
@@ -143,7 +143,7 @@ export class RequestPolicy {
   private readonly live;
   private readonly requests = new AbortController();
 
-  constructor(base: string, private readonly unauthenticated: () => void) {
+  constructor(base: string, private readonly unauthenticated: () => void, private readonly quotaChanged: () => void) {
     this.api = createClient<paths>({ baseUrl: base, credentials: 'same-origin', cache: 'no-store' });
     this.api.use(reachability);
     this.live = createAPI(base);
@@ -242,12 +242,17 @@ export class RequestPolicy {
           params: { path }, body: setting, signal: this.requests.signal
         }));
         this.defaults[subject] = body?.configured ?? null;
-        this.notices.defaults = `Saved the ${subjectLabel(subject)} ${policyKindLabels[kind]} quota.`;
+        this.notices.defaults = subject === 'global'
+          ? `Saved the ${policyKindLabels[kind]} quota for everyone.`
+          : `Saved the ${subjectLabel(subject)} ${policyKindLabels[kind]} quota.`;
       } else {
         await this.send(this.api.DELETE('/api/v1/request-quota-defaults/{subject}/{kind}', { params: { path }, signal: this.requests.signal }));
         this.defaults[subject] = null;
-        this.notices.defaults = `${subjectLabel(subject)} now inherits its ${policyKindLabels[kind]} quota.`;
+        this.notices.defaults = subject === 'global'
+          ? `Cleared the ${policyKindLabels[kind]} quota for everyone.`
+          : `${subjectLabel(subject)} now inherits its ${policyKindLabels[kind]} quota.`;
       }
+      this.quotaChanged();
       return true;
     } catch (cause) {
       this.fail('defaults', cause, 'Could not save the quota default.');
@@ -311,6 +316,7 @@ export class RequestPolicy {
         this.override = null;
         this.notices.overrides = `${target.username} now inherits their ${policyKindLabels[kind]} quota.`;
       }
+      this.quotaChanged();
       return true;
     } catch (cause) {
       this.fail('overrides', cause, 'Could not save the quota override.');

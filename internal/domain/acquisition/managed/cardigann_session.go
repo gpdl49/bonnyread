@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"context"
@@ -35,7 +35,7 @@ var errCaptchaPending = fmt.Errorf("cardigann: captcha pending: %w", engine.ErrN
 // cardigannSession binds one engine client to the indexer's shared
 // IndexerSession row (ACQ-118, ACQ-120, ACQ-122).
 type cardigannSession struct {
-	app         *App
+	app         *Service
 	indexerID   string
 	fingerprint string
 	// revision is the login this client's cookies came from.
@@ -142,7 +142,7 @@ func (s *cardigannSession) storeLogin(ctx context.Context, held claim.Claim, cli
 		return err
 	}
 	if n != 1 {
-		return errIndexerChanged
+		return ErrIndexerChanged
 	}
 	s.revision, s.saved = held.Holder, cookies
 	return nil

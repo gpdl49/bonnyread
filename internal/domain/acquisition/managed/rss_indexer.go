@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"time"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/rssfeed"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
@@ -80,19 +79,19 @@ func (r *rssIndexer) CloseIdleConnections() {
 }
 
 // testRSSIndexer reads the feed once, as its caps come from code.
-func (app *App) testRSSIndexer(ctx context.Context, row *ent.Indexer) error {
-	driver, err := app.outboundIndexer(ctx, row, "interactive")
+func (app *Service) testRSSIndexer(ctx context.Context, row *ent.Indexer) error {
+	driver, err := app.OutboundIndexer(ctx, row, "interactive")
 	if err != nil {
 		return rssTestProblem(err)
 	}
 	defer driver.CloseIdleConnections()
 	feed := driver.(*rssIndexer)
-	testErr := app.indexerRequest(ctx, row, "interactive", func() error { return feed.client.Test(ctx) })
+	testErr := app.IndexerRequest(ctx, row, "interactive", func() error { return feed.client.Test(ctx) })
 	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
 		if row.Edges.State == nil {
 			return nil
 		}
-		return app.recordIndexerOutcome(ctx, tx, row.Edges.State.ID, "api", testErr)
+		return app.RecordIndexerOutcome(ctx, tx, row.Edges.State.ID, "api", testErr)
 	}); err != nil {
 		return err
 	}
@@ -101,7 +100,7 @@ func (app *App) testRSSIndexer(ctx context.Context, row *ent.Indexer) error {
 
 func rssTestProblem(err error) error {
 	result := nativeTestProblem(err)
-	if p, ok := result.(*httpapi.Problem); ok && p.Code == "definition_error" {
+	if p, ok := result.(*Error); ok && p.Code == "definition_error" {
 		return problem(422, "definition_error", "The feed is not RSS or Atom, or its settings are invalid.")
 	}
 	return result
@@ -118,6 +117,6 @@ func validateRSSIndexer(row *ent.Indexer) error {
 }
 
 // indexerProtocol is the protocol of a stored indexer's releases.
-func indexerProtocol(row *ent.Indexer) model.ReleaseProtocol {
+func IndexerProtocol(row *ent.Indexer) model.ReleaseProtocol {
 	return acquisition.DriverProtocol(string(row.Driver), row.Settings)
 }

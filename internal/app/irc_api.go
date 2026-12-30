@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"regexp"
 	"slices"
@@ -462,7 +464,7 @@ func checkIrcTag(row *ent.IrcNetwork, tag string) error {
 // definition and the same store path as live announces (ACQ-145).
 func (app *App) InjectIndexerAnnounce(ctx context.Context, id string, input gen.IrcAnnounceInject) (gen.IrcAnnounceResult, error) {
 	out := gen.IrcAnnounceResult{Announces: []gen.IrcAnnounce{}}
-	row, err := readIndexer(ctx, app.store.Catalog, id)
+	row, err := managed.ReadIndexer(ctx, app.store.Catalog, id)
 	if err != nil {
 		return out, err
 	}

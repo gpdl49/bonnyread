@@ -249,7 +249,7 @@ export function unitsLabel(request: UserRequest) {
 }
 
 export function quotaSummary(quota: KindQuota, noun: 'season' | 'movie' = 'season') {
-  if (quota.limit === null) return `${quota.used} ${noun}${quota.used === 1 ? '' : 's'} requested in the last ${quota.days} days · no limit`;
+  if (quota.limit === null) return 'No limit';
   return `${quota.remaining ?? 0} of ${quota.limit} ${noun}${quota.limit === 1 ? '' : 's'} left in a ${quota.days}-day window`;
 }
 

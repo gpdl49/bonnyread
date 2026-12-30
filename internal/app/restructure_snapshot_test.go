@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -105,8 +107,8 @@ func TestRestructureSnapshot(t *testing.T) {
 	for _, def := range []schedule.Def{
 		backlogRuleSchedule(&ent.BacklogRule{ID: 42, IntervalS: 600}),
 		downloadClientPollSchedule("fixture"),
-		rssSchedule(&ent.Indexer{ID: "fixture", RssIntervalMinutes: 15}, false),
-		rssSchedule(&ent.Indexer{ID: "fixture", RssIntervalMinutes: 15}, true),
+		managed.RSSSchedule(&ent.Indexer{ID: "fixture", RssIntervalMinutes: 15}, false),
+		managed.RSSSchedule(&ent.Indexer{ID: "fixture", RssIntervalMinutes: 15}, true),
 	} {
 		record("schedule.example", def)
 	}

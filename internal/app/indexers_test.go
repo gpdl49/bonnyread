@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"bytes"
 	"context"
 	"encoding/json"
@@ -239,7 +241,7 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	dispatch := func(ids ...string) {
 		t.Helper()
 		for _, id := range ids {
-			if err := app.store.Catalog.Schedule.UpdateOneID(rssScheduleKey(id)).
+			if err := app.store.Catalog.Schedule.UpdateOneID(managed.RSSScheduleKey(id)).
 				SetNextRunAtMs(time.Now().Add(-time.Minute).UnixMilli()).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
@@ -286,7 +288,7 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	}
 	// The backlog lane's search repeats the interactive queries; forget the
 	// memo (ACQ-085) so that it fans out to the indexers again (DLD-110).
-	app.queryMemo = indexerQueryMemo{}
+	app.managed.ResetQueryMemoForTest()
 	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
 		slot, err := tx.Catalog.ItemSlot.Query().Only(ctx)
 		if err != nil {
@@ -372,7 +374,7 @@ func verifyTorrentGrabRejected(t *testing.T, ctx context.Context, app *App, sear
 	if _, err := app.fetchIndexerNZB(ctx, &ent.Download{ReleaseID: resultID}); !errors.Is(err, errTorrentClientUnavailable) {
 		t.Fatalf("older torrent download entered the NZB fetch path: %v", err)
 	}
-	state, err := indexerState(ctx, app.store.Catalog, indexerID)
+	state, err := managed.IndexerState(ctx, app.store.Catalog, indexerID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,6 +400,7 @@ func checkIndexerBudgetAcrossConnectionsAndRestart(t *testing.T, database store.
 		t.Fatal(err)
 	}
 	app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, httpapi.AuditMetadata)}
+	app.setupManagedIndexers()
 	t.Cleanup(func() { _ = app.Close() })
 	row, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "Limiter fixture", Driver: "newznab",
 		BaseUrl: "http://127.0.0.1:1", Limits: &gen.IndexerLimits{
@@ -410,7 +413,7 @@ func checkIndexerBudgetAcrossConnectionsAndRestart(t *testing.T, database store.
 	if err != nil {
 		t.Fatal(err)
 	}
-	peer := &App{store: openPlatformPeer(t, ctx, dir, database)}
+	peer := indexerCoordinationApp(openPlatformPeer(t, ctx, dir, database))
 	type attempt struct {
 		node *App
 		slot time.Time
@@ -422,7 +425,7 @@ func checkIndexerBudgetAcrossConnectionsAndRestart(t *testing.T, database store.
 	for _, instance := range []*App{app, peer} {
 		go func() {
 			<-start
-			slot, err := instance.reserveIndexerRequest(ctx, config, "interactive")
+			slot, err := instance.managed.ReserveIndexerRequest(ctx, config, "interactive")
 			results <- attempt{instance, slot, err}
 		}()
 	}
@@ -455,7 +458,7 @@ func checkIndexerBudgetAcrossConnectionsAndRestart(t *testing.T, database store.
 			spaced = app
 		}
 	}
-	slot, err := spaced.reserveIndexerRequest(ctx, config, "grab")
+	slot, err := spaced.managed.ReserveIndexerRequest(ctx, config, "grab")
 	if err != nil || slot.Sub(permitted[0].slot) < 2*time.Second {
 		t.Fatalf("spacing slot=%s after %s, err=%v", slot, permitted[0].slot, err)
 	}
@@ -467,8 +470,9 @@ func checkIndexerBudgetAcrossConnectionsAndRestart(t *testing.T, database store.
 		t.Fatal(err)
 	}
 	app.store = restarted
+	app.setupManagedIndexers()
 	for _, purpose := range []string{"interactive", "grab"} {
-		_, err := app.reserveIndexerRequest(ctx, config, purpose)
+		_, err := app.managed.ReserveIndexerRequest(ctx, config, purpose)
 		var limited *acquisition.RequestError
 		if !errors.As(err, &limited) || limited.Class != "budget_denied" {
 			t.Fatalf("%s budget reset after restart: %v", purpose, err)
@@ -478,7 +482,7 @@ func checkIndexerBudgetAcrossConnectionsAndRestart(t *testing.T, database store.
 	if _, err := restarted.State.DB.ExecContext(ctx, "UPDATE rate_limit_usage SET bucket_start = bucket_start - 7200"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.reserveIndexerRequest(ctx, config, "interactive"); err != nil {
+	if _, err := app.managed.ReserveIndexerRequest(ctx, config, "interactive"); err != nil {
 		t.Fatalf("query window did not reset: %v", err)
 	}
 }

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"errors"
 	"net/http"
@@ -151,9 +153,9 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client 
 		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 			return err
 		}
-		source, err = readIndexer(ctx, tx.Catalog, valueOf(row.IndexerID))
+		source, err = managed.ReadIndexer(ctx, tx.Catalog, valueOf(row.IndexerID))
 		if err != nil {
-			return err
+			return httpapi.ManagedProblem(err)
 		}
 		return work.validate(ctx, tx, row, source)
 	})
@@ -187,7 +189,7 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client 
 		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 			return err
 		}
-		if err := currentIndexer(ctx, tx.Catalog, source); err != nil {
+		if err := managed.CurrentIndexer(ctx, tx.Catalog, source); err != nil {
 			return err
 		}
 		current, err := store.ReadTVPack(ctx, tx.Catalog, row.ID)
@@ -259,7 +261,7 @@ func (work tvPackAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.D
 func (work tvPackAttempt) validationFailure(ctx context.Context, row *ent.Download, err error) error {
 	var refusal *httpapi.Problem
 	switch {
-	case errors.Is(err, errIndexerChanged):
+	case errors.Is(err, managed.ErrIndexerChanged):
 		return work.retrySubmit(ctx, row, "indexer_settings_changed", observationDelay)
 	case errors.Is(err, errMinimumFreeSpace):
 		return work.retrySubmit(ctx, row, "download_space_insufficient", time.Minute)

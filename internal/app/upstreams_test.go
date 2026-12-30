@@ -27,7 +27,7 @@ func TestFreshInstallStartsWithoutUpstreams(t *testing.T) {
 	if err := core.downloader.Verify(t.Context(), core.downloadDir); !errors.Is(err, errDownloaderNotConfigured) {
 		t.Fatalf("downloader without configuration: %v", err)
 	}
-	if _, err := core.acquisition.Search(t.Context(), acquisition.Movie{ID: "tt0000001"}); !errors.Is(err, acquisition.ErrNotConfigured) {
+	if _, err := core.managed.LegacyIndexer().Search(t.Context(), acquisition.Movie{ID: "tt0000001"}); !errors.Is(err, acquisition.ErrNotConfigured) {
 		t.Fatalf("indexer without configuration: %v", err)
 	}
 

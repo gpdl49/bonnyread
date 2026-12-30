@@ -49,7 +49,7 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 		health.RootsCheck{Roots: roots, List: listRoots},
 		health.JobsCheck{DB: app.store.State.DB, Timeout: timeout},
 		health.CredentialExpiryCheck{List: app.credentials.ExpiringServiceKeys},
-		indexerHealthCheck{app: app},
+		app.managed.IndexerHealth(),
 		ircHealthCheck{app: app},
 		upstreamsCheck{app: app},
 		definitionHealthCheck{app: app},

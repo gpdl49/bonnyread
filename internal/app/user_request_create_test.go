@@ -230,6 +230,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	fails(errorOf(create(mod, "mod-2", modFirst)), "request_overlap")
 
 	// Quota: a request larger than the whole limit has no reset time.
+	c.RequestQuota.Create().SetMediaKind("tv").SetUserID("bob").SetDays(7).SetUnitLimit(10).ExecX(ctx)
 	long, longSeasons := ingest(530, 12)
 	quota := fails(errorOf(create(bob, "long", request(long))), "quota_exceeded")
 	if body := quota.ProblemBody("req").(gen.QuotaExceededProblem); !body.ResetsAt.IsNull() || body.Used != 0 || body.Limit != 10 || body.Remaining != 10 {

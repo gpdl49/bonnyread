@@ -114,7 +114,7 @@ func TestTVSubmitReschedulesDistantIndexerSlot(t *testing.T) {
 	limits := source.Limits
 	limits.MinIntervalSeconds = 300
 	source = source.Update().SetLimits(limits).SaveX(t.Context())
-	first, err := f.app.reserveIndexerRequest(t.Context(), source, "grab")
+	first, err := f.app.managed.ReserveIndexerRequest(t.Context(), source, "grab")
 	f.must(err)
 	slot := first.Add(5 * time.Minute)
 	work := f.start(tvSubmitAction)

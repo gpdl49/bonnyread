@@ -15,7 +15,7 @@ import (
 func (app *App) lookupMovie(ctx context.Context, metadataID string) (acquisition.Movie, error) {
 	id, native := strings.CutPrefix(metadataID, "tmdb:")
 	if !native {
-		found, err := app.acquisition.Metadata(ctx, metadataID)
+		found, err := app.managed.LegacyIndexer().Metadata(ctx, metadataID)
 		if errors.Is(err, acquisition.ErrNotFound) {
 			return acquisition.Movie{}, problem(404, "not_found", "Fixture movie not found")
 		}

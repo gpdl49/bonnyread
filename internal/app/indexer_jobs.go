@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"errors"
 	"strconv"
@@ -26,19 +28,6 @@ type indexerDispatchArgs struct{}
 
 func (indexerDispatchArgs) Kind() string { return "indexer_dispatch" }
 
-type indexerRSSArgs struct {
-	ID string `json:"indexerId" river:"unique"`
-}
-
-func (indexerRSSArgs) Kind() string { return "indexer_rss" }
-
-type indexerCapsArgs struct {
-	ID      string `json:"indexerId"`
-	Version int    `json:"version"`
-}
-
-func (indexerCapsArgs) Kind() string { return "indexer_caps" }
-
 type indexerEvaluateArgs struct {
 	IDs []int `json:"ids"`
 	// Links carries each new Usenet release's NZB link, API key removed, by
@@ -56,7 +45,7 @@ func (indexerAutomaticArgs) Kind() string { return "indexer_automatic_search" }
 func (app *App) addIndexerWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &indexerDispatchWorker{app: app})
 	river.AddWorker(workers, &indexerRSSWorker{app: app})
-	river.AddWorker(workers, &indexerCapsWorker{app: app})
+	river.AddWorker(workers, app.managed.CapsWorker())
 	river.AddWorker(workers, &indexerEvaluateWorker{app: app})
 	river.AddWorker(workers, &indexerAutomaticWorker{app: app})
 	app.addAutograbWorkers(workers)
@@ -94,33 +83,12 @@ func (w *indexerDispatchWorker) Work(ctx context.Context, job *river.Job[indexer
 	})
 }
 
-type indexerCapsWorker struct {
-	river.WorkerDefaults[indexerCapsArgs]
-	app *App
-}
-
-func (w *indexerCapsWorker) Work(ctx context.Context, job *river.Job[indexerCapsArgs]) error {
-	row, err := w.app.store.Catalog.Indexer.Get(ctx, job.Args.ID)
-	if ent.IsNotFound(err) {
-		return nil
-	}
-	if err != nil || row.Version != job.Args.Version {
-		return err
-	}
-	_, err = w.app.indexerCaps(ctx, row, "automatic", false)
-	var upstream *acquisition.RequestError
-	if errors.As(err, &upstream) || errors.Is(err, errIndexerChanged) {
-		return nil
-	}
-	return err
-}
-
 type indexerRSSWorker struct {
-	river.WorkerDefaults[indexerRSSArgs]
+	river.WorkerDefaults[managed.IndexerRSSArgs]
 	app *App
 }
 
-func (w *indexerRSSWorker) Work(ctx context.Context, job *river.Job[indexerRSSArgs]) error {
+func (w *indexerRSSWorker) Work(ctx context.Context, job *river.Job[managed.IndexerRSSArgs]) error {
 	row, err := w.app.store.Catalog.Indexer.Query().Where(indexer.IDEQ(job.Args.ID)).WithState().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil
@@ -129,7 +97,7 @@ func (w *indexerRSSWorker) Work(ctx context.Context, job *river.Job[indexerRSSAr
 		return err
 	}
 	state := row.Edges.State
-	if indexerFacetBlocked(state.Facets["rss"], time.Now()) {
+	if managed.IndexerFacetBlocked(state.Facets["rss"], time.Now()) {
 		return nil
 	}
 	fence, err := w.app.store.Claim(ctx, "indexer:rss:"+row.ID, job.JobRow)
@@ -140,12 +108,12 @@ func (w *indexerRSSWorker) Work(ctx context.Context, job *river.Job[indexerRSSAr
 	defer cancel()
 	releases, gap, pollErr := w.app.pollIndexerRSS(probeCtx, row)
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		if err := currentIndexer(ctx, tx.Catalog, row); errors.Is(err, errIndexerChanged) {
+		if err := managed.CurrentIndexer(ctx, tx.Catalog, row); errors.Is(err, managed.ErrIndexerChanged) {
 			return nil
 		} else if err != nil {
 			return err
 		}
-		if err := w.app.recordIndexerOutcome(ctx, tx, state.ID, "rss", pollErr); err != nil {
+		if err := w.app.managed.RecordIndexerOutcome(ctx, tx, state.ID, "rss", pollErr); err != nil {
 			return err
 		}
 		if pollErr != nil {
@@ -156,11 +124,11 @@ func (w *indexerRSSWorker) Work(ctx context.Context, job *river.Job[indexerRSSAr
 }
 
 func (app *App) pollIndexerRSS(ctx context.Context, row *ent.Indexer) ([]acquisition.Release, bool, error) {
-	caps, err := app.indexerCaps(ctx, row, "rss", false)
+	caps, err := app.managed.IndexerCaps(ctx, row, "rss", false)
 	if err != nil {
 		return nil, false, err
 	}
-	client, err := app.outboundIndexer(ctx, row, "rss")
+	client, err := app.managed.OutboundIndexer(ctx, row, "rss")
 	if err != nil {
 		return nil, false, err
 	}
@@ -279,7 +247,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 		for _, row := range rows {
 			release := row.Release
 			if release.Protocol == "" {
-				release.Protocol = indexerProtocol(row.Edges.Indexer)
+				release.Protocol = managed.IndexerProtocol(row.Edges.Indexer)
 			}
 			// Keyed by movie item id (RDM-005); diagnostic only.
 			verdicts := map[int]model.Release{}

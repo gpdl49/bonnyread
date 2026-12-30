@@ -23,8 +23,8 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
@@ -146,7 +146,7 @@ type App struct {
 	backups         *backupservice.Service
 	nodeID          string // Config.NodeID, or "local"
 	store           *store.Store
-	acquisition     *acquisition.Client
+	managed         *managed.Service
 	adoption        *libraryadoption.Library
 	downloader      downloader
 	keepCompleted   bool
@@ -183,10 +183,8 @@ type App struct {
 	federation  *identity.Federation
 	localSignIn *identity.LocalSignIn
 
-	scans     *scanService     // library scan and watch (scan.go)
-	irc       *ircService      // IRC announce ingest (irc.go)
-	limits    appLimiter       // indexer_rate.go
-	queryMemo indexerQueryMemo // indexer_memo.go
+	scans *scanService // library scan and watch (scan.go)
+	irc   *ircService  // IRC announce ingest (irc.go)
 	// Metadata sources (metadata_sources.go).
 	tvdb               *tvdb.Client
 	tmdb               *tmdb.Client
@@ -264,6 +262,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	app := &App{releaseParser: arr.Engine{}, store: db, nodeID: cmp.Or(config.NodeID, "local")}
 	app.auditTransact = identity.NewAuditTransaction(db, httpapi.AuditMetadata)
 	app.outbound = settings.New(db, app.nodeID)
+	app.setupManagedIndexers()
 	app.backups = backupservice.New(backupConfig, db, func() string { return app.stateDir }, func(ctx context.Context, path string) error {
 		app.rootMu.RLock()
 		defer app.rootMu.RUnlock()
@@ -364,7 +363,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	tasks := housekeeping.NewRegistry()
 	app.housekeeping = housekeeping.NewService(app.store, tasks)
-	cluster := metrics.NewCluster(app.store, []string{river.QueueDefault, tvQueue, ioQueue}, app.indexerBudgets)
+	cluster := metrics.NewCluster(app.store, []string{river.QueueDefault, tvQueue, ioQueue}, app.managed.IndexerBudgets)
 	reg, err := registry.Collect(app.modules(config, cluster)...)
 	if err != nil {
 		return err

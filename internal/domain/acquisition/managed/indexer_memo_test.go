@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"context"

@@ -168,7 +168,7 @@ func permanentTVFetchFailure(err error) string {
 	}
 	// The indexer was deleted. Its ID is never reused.
 	var missing *httpapi.Problem
-	if errors.As(err, &missing) && missing.Status == http.StatusNotFound {
+	if errors.As(httpapi.ManagedProblem(err), &missing) && missing.Status == http.StatusNotFound {
 		return "nzb_fetch_unavailable"
 	}
 	return ""

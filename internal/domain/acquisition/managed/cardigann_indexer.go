@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"context"
@@ -26,7 +26,7 @@ type cardigannIndexer struct {
 	redact  func(string) string
 }
 
-func (app *App) cardigannIndexer(ctx context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, beforeReplay func(context.Context) error) (*cardigannIndexer, error) {
+func (app *Service) cardigannIndexer(ctx context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, beforeReplay func(context.Context) error) (*cardigannIndexer, error) {
 	resolved, err := definitions.ResolveFor(ctx, app.store.Catalog, row.DefinitionID, row.DefinitionPin)
 	if errors.Is(err, definitions.ErrDefinitionNotFound) {
 		return nil, &acquisition.RequestError{Class: "definition"}
@@ -164,7 +164,7 @@ func cardigannError(err error) error {
 // recordDefinitionUsed notes the body in use; a different one than before
 // raises the "definition changed" notice (ACQ-053).
 func recordDefinitionUsed(ctx context.Context, catalog *ent.Client, indexerID, sha string) error {
-	state, err := indexerState(ctx, catalog, indexerID)
+	state, err := IndexerState(ctx, catalog, indexerID)
 	if err != nil || state.DefinitionUsed == sha {
 		return err
 	}
