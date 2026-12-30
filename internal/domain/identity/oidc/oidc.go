@@ -13,7 +13,6 @@ package oidc
 import (
 	"context"
 	"crypto/sha256"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
@@ -28,6 +27,8 @@ import (
 	"time"
 
 	jose "github.com/go-jose/go-jose/v4"
+
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
 const (
@@ -61,6 +62,7 @@ type Config struct {
 	// CACertificates is an optional PEM bundle that replaces the system
 	// roots for this provider (IAM-004).
 	CACertificates string
+	Proxy          *httpx.Proxy
 }
 
 // Metadata is the subset of the discovery document the relying party uses.
@@ -73,11 +75,16 @@ type Metadata struct {
 	EndSessionEndpoint    string `json:"end_session_endpoint"`
 }
 
+type httpClient interface {
+	Do(*http.Request) (*http.Response, error)
+	CloseIdleConnections()
+}
+
 // Provider is a relying-party client for one provider. It is safe for
 // concurrent use.
 type Provider struct {
 	config Config
-	client *http.Client
+	client httpClient
 	now    func() time.Time
 
 	mu        sync.Mutex
@@ -95,20 +102,25 @@ func New(config Config, now func() time.Time) (*Provider, error) {
 		now = time.Now
 	}
 	issuer, err := url.Parse(config.Issuer)
-	if err != nil || issuer.Scheme != "https" && !(issuer.Scheme == "http" && loopback(issuer.Hostname())) || issuer.Host == "" {
+	if err != nil || issuer.Scheme != "https" && !(issuer.Scheme == "http" && loopback(issuer.Hostname())) || issuer.Hostname() == "" || issuer.User != nil {
 		return nil, errors.New("oidc: the issuer must be an https URL")
 	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	var roots *x509.CertPool
 	if config.CACertificates != "" {
-		pool := x509.NewCertPool()
-		if !pool.AppendCertsFromPEM([]byte(config.CACertificates)) {
+		roots = x509.NewCertPool()
+		if !roots.AppendCertsFromPEM([]byte(config.CACertificates)) {
 			return nil, errors.New("oidc: the CA bundle contains no PEM certificates")
 		}
-		transport.TLSClientConfig.RootCAs = pool
 	}
-	client := &http.Client{Transport: transport, Timeout: 15 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client, err := httpx.New(httpx.Policy{
+		Purpose: "oidc", Class: httpx.AdminConfigured, Host: issuer.Hostname(),
+		Proxy: config.Proxy, EnvironmentProxy: config.Proxy == nil, RootCAs: roots,
+		Timeout: 15 * time.Second, MaxResponseBytes: maxBody, DisableRetries: true, UserAgent: "Go-http-client/1.1",
+		DialTimeout: 30 * time.Second, TLSHandshakeTimeout: 10 * time.Second, IdleConnTimeout: 90 * time.Second,
+	})
+	if err != nil {
+		return nil, err
+	}
 	return &Provider{config: config, client: client, now: now}, nil
 }
 
@@ -173,12 +185,12 @@ func (p *Provider) fetchMetadata(ctx context.Context) (*Metadata, error) {
 		return nil, fmt.Errorf("discovery: %w", err)
 	}
 	if metadata.Issuer != p.config.Issuer {
-		return nil, fmt.Errorf("discovery: issuer %q does not match the configured %q", metadata.Issuer, p.config.Issuer)
+		return nil, errors.New("discovery: issuer does not match the configured issuer")
 	}
 	for name, endpoint := range map[string]string{"authorization_endpoint": metadata.AuthorizationEndpoint,
 		"token_endpoint": metadata.TokenEndpoint, "jwks_uri": metadata.JWKSURI} {
 		u, err := url.Parse(endpoint)
-		if err != nil || u.Host == "" || (u.Scheme != "https" && !(u.Scheme == "http" && loopback(u.Hostname()))) {
+		if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && !(u.Scheme == "http" && loopback(u.Hostname()))) {
 			return nil, fmt.Errorf("discovery: invalid %s", name)
 		}
 	}
@@ -188,7 +200,7 @@ func (p *Provider) fetchMetadata(ctx context.Context) (*Metadata, error) {
 func (p *Provider) getJSON(ctx context.Context, endpoint, bearer string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return endpointFailure{"invalid provider request", err}
+		return endpointError("invalid provider request", err)
 	}
 	req.Header.Set("Accept", "application/json")
 	if bearer != "" {
@@ -196,14 +208,14 @@ func (p *Provider) getJSON(ctx context.Context, endpoint, bearer string, out any
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return endpointFailure{"provider request failed", err}
+		return endpointError("provider request failed", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("provider returned HTTP %d", resp.StatusCode)
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(out); err != nil {
-		return endpointFailure{"invalid provider JSON response", err}
+		return endpointError("invalid provider JSON response", err)
 	}
 	return nil
 }
@@ -227,7 +239,7 @@ func (p *Provider) AuthorizationURL(ctx context.Context, login PKCE) (string, er
 	}
 	u, err := url.Parse(metadata.AuthorizationEndpoint)
 	if err != nil {
-		return "", err
+		return "", errors.New("invalid authorization endpoint")
 	}
 	query := u.Query()
 	query.Set("response_type", "code")
@@ -287,8 +299,9 @@ func (p *Provider) Exchange(ctx context.Context, code string, login PKCE, requir
 	form.Set("client_id", p.config.ClientID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, metadata.TokenEndpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		return nil, endpointFailure{"invalid token request", err}
+		return nil, endpointError("invalid token request", err)
 	}
+	req.GetBody = nil
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 	if p.config.ClientSecret != "" {
@@ -296,7 +309,7 @@ func (p *Provider) Exchange(ctx context.Context, code string, login PKCE, requir
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return nil, endpointFailure{"token request failed", err}
+		return nil, endpointError("token request failed", err)
 	}
 	defer resp.Body.Close()
 	var token struct {

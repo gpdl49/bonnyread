@@ -430,7 +430,9 @@ _D41 (P1):_ Structured logging with secret removal is decided, not built yet.
 
 The check **MUST** run on the resolved IP at dial time and on every redirect hop. _Source: design/runtime.md §3.12 (classes derived)._
 
-**PLT-121** (MUST) Egress **MUST** be configurable as named proxies (`http` CONNECT or `socks5`, with optional credentials), plus a default egress setting; each provider **MAY** select an egress. _Source: design/acquisition.md §3.10._
+**PLT-121** (MUST) Egress **MUST** be configurable as named proxies (`http` CONNECT or `socks5`, with optional credentials), plus a default egress setting; each provider **MAY** select an egress. [P1, D43] The default egress **MUST** apply only to the kinds of request selected for it: `trackers`, `download_clients`, `metadata`, `sign_in`, `notifications` and `feeds`. Only `trackers` is selected by default. A kind that is not selected connects directly. An egress selected on a provider always applies. A failing proxy **MUST NOT** fall back to a direct connection. _Source: design/acquisition.md §3.10; D43._
+
+_Status (2026-12-30):_ The choice by kind of request is not built yet (task G9). Until then the default proxy applies to every client that has no egress of its own.
 
 **PLT-122** (MUST) The default User-Agent **MUST** be `bonnyread/<version> (+<project URL>)`. Areas **MAY** override it per provider where a source requires a browser-like agent. _Source: design/metadata-and-subtitles.md §A9; design/acquisition.md §3.10._
 

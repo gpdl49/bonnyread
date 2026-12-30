@@ -14,7 +14,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
 type requestFixture struct {
@@ -82,8 +81,7 @@ func (f *requestFixture) tv(numbers ...int) request.Scope {
 
 func (f *requestFixture) input(who string, scope request.Scope) UserRequestInput {
 	f.t.Helper()
-	quota, err := request.BuiltInQuota(scope.Kind, []user.Role{user.RoleRequester})
-	f.must(err)
+	quota := request.Quota{Days: 7, Limit: new(int64(10))}
 	return UserRequestInput{Requester: who, Scope: scope, Quota: quota, Now: f.now}
 }
 
@@ -112,8 +110,8 @@ func (f *requestFixture) move(id int64, from, to request.Status) {
 
 func (f *requestFixture) used(who string, kind slotdefinition.MediaKind) request.QuotaUsage {
 	f.t.Helper()
-	quota, err := request.BuiltInQuota(kind, []user.Role{user.RoleRequester})
-	f.must(err)
+	quota := request.Quota{Days: 7, Limit: new(int64(10))}
+	var err error
 	var usage request.QuotaUsage
 	f.must(f.Transact(f.t.Context(), func(tx *store.Tx) error {
 		usage, err = UserRequestQuota(f.t.Context(), tx, who, kind, quota, f.now)

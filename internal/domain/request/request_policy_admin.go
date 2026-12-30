@@ -93,8 +93,8 @@ func (app *Service) WriteRequestQuotaSetting(ctx context.Context, p access.Princ
 				return problem(422, "validation_failed", err.Error())
 			}
 		}
-		if !t.ForUser && roleCanCreateRequests(user.Role(t.Subject)) && (q != nil || before != nil) {
-			if err := validateRoleQuotaChange(ctx, c, t, q); err != nil {
+		if !t.ForUser && roleCanCreateRequests(user.Role(t.Subject)) && q != nil {
+			if err := validateRoleQuotaChange(ctx, c, t, *q); err != nil {
 				return err
 			}
 		}
@@ -162,7 +162,7 @@ func roleCanCreateRequests(role user.Role) bool {
 	return role == user.RoleService || access.RoleAllows(role, "request:create")
 }
 
-func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t QuotaTarget, q *request.Quota) error {
+func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t QuotaTarget, quota request.Quota) error {
 	rows, err := c.RequestQuota.Query().Where(requestquota.MediaKindEQ(requestquota.MediaKind(t.Kind)),
 		requestquota.DefaultSubjectNotNil()).All(ctx)
 	if err != nil {
@@ -172,28 +172,14 @@ func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t QuotaTarget, 
 	for _, row := range rows {
 		configured[*row.DefaultSubject] = request.Quota{Days: row.Days, Limit: row.UnitLimit}
 	}
-	if q == nil {
-		delete(configured, t.Subject)
-	} else {
-		configured[t.Subject] = *q
-	}
-	current, applicable, err := RoleRequestQuota(t.Kind, t.Subject, configured)
-	if err != nil || !applicable {
-		return err
-	}
-	// Any two create-capable roles can be assigned together for this kind.
-	// Validate this pair even if a third role or an override currently masks
-	// the ambiguity, or the pair has yet to be assigned to an account.
+	// Any two configured create-capable roles can be assigned together.
+	// Validate the pair even when a third role or a user override masks it.
 	for _, role := range access.BuiltinRoles() {
 		if string(role) == t.Subject || !roleCanCreateRequests(role) {
 			continue
 		}
-		other, applicable, err := RoleRequestQuota(t.Kind, string(role), configured)
-		if err != nil {
-			return err
-		}
-		if applicable {
-			if _, err := MostGenerousRoleQuota([]request.Quota{current, other}); err != nil {
+		if other, ok := configured[string(role)]; ok {
+			if _, err := MostGenerousRoleQuota([]request.Quota{quota, other}); err != nil {
 				return problem(409, "conflict", fmt.Sprintf("Quota defaults for roles %q and %q cannot be combined: %v.", t.Subject, role, err))
 			}
 		}

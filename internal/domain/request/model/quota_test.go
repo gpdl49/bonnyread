@@ -4,38 +4,9 @@ import (
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
-func TestBuiltInQuota(t *testing.T) {
-	for _, tc := range []struct {
-		kind    slotdefinition.MediaKind
-		roles   []user.Role
-		limited bool
-	}{
-		{"movie", []user.Role{"requester"}, true},
-		{"tv", []user.Role{"requester", "requester"}, true},
-		{"music", []user.Role{"requester"}, false},
-		{"tv", []user.Role{"member"}, false},
-		{"tv", []user.Role{"requester", "member"}, false},
-		{"tv", []user.Role{"member", "requester"}, false},
-		{"movie", []user.Role{"service"}, false},
-	} {
-		quota, err := BuiltInQuota(tc.kind, tc.roles)
-		if err != nil || quota.Days != 7 || quota.Validate() != nil || (quota.Limit != nil) != tc.limited || (tc.limited && *quota.Limit != 10) {
-			t.Errorf("%s %v: %+v, %v", tc.kind, tc.roles, quota, err)
-		}
-	}
-	for _, roles := range [][]user.Role{nil, {"viewer"}, {"requester", "unknown"}} {
-		if _, err := BuiltInQuota("tv", roles); err == nil {
-			t.Errorf("accepted roles %v", roles)
-		}
-	}
-	if _, err := BuiltInQuota("radio", []user.Role{"requester"}); err == nil {
-		t.Error("accepted unknown kind")
-	}
+func TestQuotaValidation(t *testing.T) {
 	if (Quota{}).Validate() == nil || (Quota{Limit: new(int64(-1)), Days: 7}).Validate() == nil {
 		t.Error("accepted invalid quota")
 	}

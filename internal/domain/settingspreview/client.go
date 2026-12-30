@@ -8,18 +8,18 @@ package settingspreview
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
 // Pinned upstream versions represented by testdata/settings-preview.
@@ -59,7 +59,7 @@ var endpoints = []string{epStatus, epRootFolder, epNaming, epMedia, epQuality, e
 type Client struct {
 	origin *url.URL
 	key    string
-	http   *http.Client
+	http   *httpx.Client
 }
 
 // New accepts an exact origin (scheme and host, optional port, no path,
@@ -75,27 +75,20 @@ func New(origin, key string) (*Client, error) {
 	if port := base.Port(); port != "" && !validPort(port) {
 		return nil, errors.New("invalid settings source origin or credential")
 	}
-	transport := &http.Transport{
-		Proxy:                 nil,
-		DialContext:           (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
-		TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
-		TLSHandshakeTimeout:   5 * time.Second,
-		ResponseHeaderTimeout: 10 * time.Second,
-		MaxIdleConns:          4,
-		IdleConnTimeout:       30 * time.Second,
-		ForceAttemptHTTP2:     true,
+	h, err := httpx.New(previewPolicy(base.Hostname()))
+	if err != nil {
+		return nil, err
 	}
-	return &Client{
-		origin: &url.URL{Scheme: base.Scheme, Host: base.Host},
-		key:    key,
-		http: &http.Client{
-			Transport: transport,
-			Timeout:   15 * time.Second,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
-	}, nil
+	return &Client{origin: &url.URL{Scheme: base.Scheme, Host: base.Host}, key: key, http: h}, nil
+}
+
+func previewPolicy(host string) httpx.Policy {
+	return httpx.Policy{
+		Purpose: "settings-preview", Class: httpx.AdminConfigured, Host: host,
+		Timeout: 15 * time.Second, ResponseHeaderTimeout: 10 * time.Second,
+		MaxResponseBytes: maxResponse, DisableRetries: true, UserAgent: userAgent,
+		Logger: slog.New(slog.DiscardHandler), // Preview diagnostics are returned as endpoint issues.
+	}
 }
 
 func validKey(key string) bool {
@@ -162,14 +155,17 @@ func (client *Client) fetch(ctx context.Context, path string, dst any) (fetchFai
 	if media, _, err := mime.ParseMediaType(response.Header.Get("Content-Type")); err != nil || media != "application/json" {
 		return failInvalid, nil
 	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponse+1))
+	data, err := io.ReadAll(response.Body)
+	if errors.Is(err, httpx.ErrResponseTooLarge) {
+		return failInvalid, nil
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return failNone, ctx.Err()
 		}
 		return failUnavailable, nil
 	}
-	if len(data) > maxResponse || json.Unmarshal(data, dst) != nil {
+	if json.Unmarshal(data, dst) != nil {
 		return failInvalid, nil
 	}
 	return failNone, nil

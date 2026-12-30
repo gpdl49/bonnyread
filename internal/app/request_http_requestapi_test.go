@@ -522,6 +522,8 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		t.Fatal("a rejected submission left a request or an audit entry")
 	}
 
+	s.exec("INSERT INTO request_quota (default_subject, media_kind, days, unit_limit) VALUES ('requester', 'tv', 7, 10)")
+
 	// Creation, its replay and its representation.
 	res := s.send(alice, "POST", requests, one, "Idempotency-Key", "first")
 	first, tag := s.ok(res, 201), res.Header.Get("ETag")

@@ -262,7 +262,7 @@ A grant without a facet includes all facets.
 | `metrics:read` | ✓ | ✓ | – | – | – | – | opt |
 | `audit:read` | ✓ | ✓ | – | – | – | – | – |
 | Auto-approve (IAM-069 defaults) | all slots | all slots | all slots | default slot | – | – | – |
-| Quota applies (IAM-080) | no | no | no | configurable (off by default) | configurable (off by default) | n/a | no |
+| Quota applies (IAM-080) | configurable | configurable | configurable | configurable | configurable | n/a | configurable |
 | Default scope | all available kinds | all available kinds | all available kinds | all available kinds | all available kinds | all available kinds | none |
 
 _Source: id §3.4. `request:update` own/any is derived from the design's "requests (own vs all is a scope)"; the design's matrix had no row for it._
@@ -281,9 +281,9 @@ _Source: id §3.4. `request:update` own/any is derived from the design's "reques
 
 **IAM-080** (MUST) Quotas are per media kind: `limit` units per rolling `days`. The unit is the `Intent.quota_units` value stored at request creation by `02-domain-model.md` DOM-070 (TV: requested seasons, all seasons for a whole-series request; movie: 1; music: albums; book: books; comic: volumes); this file does not redefine it. [OPN-118] _Source: id §3.4 (Seerr `User.getQuota`)._
 
-**IAM-081** (MUST) [P1, D41] Request limits **MUST** be off by default. An administrator **MUST** be able to set a global limit or a per-user override. A user override takes precedence. Existing explicit limits are preserved when the default changes.
+**IAM-081** (MUST) [P1, D41] Request limits **MUST** be off by default. An administrator **MUST** be able to set a global limit or a per-user override. The effective limit is the per-user override, the most generous configured quota among the roles that grant request creation for the kind, the global setting, or no limit, in that order. An explicit unlimited setting takes precedence at its level. Existing explicit settings keep their values.
 
-_Status (2026-12-29):_ The off-by-default behaviour is decided, not built yet. The older Requester default is 10 movies and 10 seasons per 7 days.
+_Status (2026-12-30):_ Implemented for SQLite and PostgreSQL. The old built-in limit was computed at runtime. A stored `request_quota` row is explicit even if its values match the former default. A Requester role row has `default_subject = 'requester'` and `user_id IS NULL`. For movies or TV, `unit_limit = 10` and `days = 7` match the former default. Existing rows are preserved without a migration.
 
 **IAM-082** (MUST) Quota usage is the sum of `quota_units` over Intent rows (`origin = user_request`, `requested_by = user`, created within the window, status `pending` or `approved`), not a counter, so edits and declines are reflected at once. Declined and withdrawn requests do not count. Requests created with `ignore_quota = true` do not count.
 

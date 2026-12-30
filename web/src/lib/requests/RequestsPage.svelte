@@ -25,7 +25,7 @@
   const movies = new MovieDiscovery(base, () => unauthenticated());
   // A decision can change the approver's own list and quota as well.
   const queue = new ApprovalQueue(base, () => unauthenticated(), () => void book.refreshAll());
-  const policy = new RequestPolicy(base, () => unauthenticated());
+  const policy = new RequestPolicy(base, () => unauthenticated(), () => void book.loadQuota());
   const api = createAPI(base);
   let checked = $state(false);
   let loadError = $state('');
@@ -107,13 +107,13 @@
       <h2 id="my-requests-title">My requests</h2>
       <button type="button" class="button secondary" disabled={book.busy !== ''} onclick={() => book.refreshAll()}>Reload requests</button>
     </header>
-    {#if book.quota}
+    {#if book.quota && book.quota.limit !== null}
       <p class="empty">TV quota: {quotaSummary(book.quota)}{#if book.quota.resetsAt}; the oldest counted request leaves the window
         <time datetime={book.quota.resetsAt}>{new Date(book.quota.resetsAt).toLocaleString()}</time>{/if}.</p>
-    {:else if book.quotaLoaded}
+    {:else if book.quotaLoaded && !book.quota}
       <p class="empty">You cannot request TV series.</p>
     {/if}
-    {#if book.movieQuota && book.access.discoverMovies}
+    {#if book.movieQuota && book.movieQuota.limit !== null && book.access.discoverMovies}
       <p class="empty">Movie quota: {quotaSummary(book.movieQuota, 'movie')}.</p>
     {/if}
     <!-- An open request form shows the same feedback next to its controls. -->

@@ -514,7 +514,7 @@ _Source: O20; design/acquisition.md §3.9c._
 
 _Source: design/acquisition.md §3.10; O24._
 
-**ACQ-116** (MUST) Proxies **MUST** be explicit references on the indexer (and on IRC networks), falling back to a configured default egress. Tag-intersection proxy selection **MUST NOT** be used. SOCKS4 **MAY** be added later. _Source: design/acquisition.md §2.2, §3.3._
+**ACQ-116** (MUST) Proxies **MUST** be explicit references on the indexer (and on IRC networks), falling back to a configured default egress that is selected for `trackers` (PLT-121, D43). Tag-intersection proxy selection **MUST NOT** be used. SOCKS4 **MAY** be added later. _Source: design/acquisition.md §2.2, §3.3._
 
 _D38 (P1):_ Search, download and solver traffic **MUST** be tested end to end through HTTP and SOCKS5 proxies, with direct access blocked. This coverage is decided, not built yet.
 

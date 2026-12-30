@@ -16,7 +16,7 @@
   // svelte-ignore state_referenced_locally
   let unlimited = $state(initial ? initial.limit === null : false);
   // svelte-ignore state_referenced_locally
-  let limit = $state<number | null>(initial?.limit ?? 10);
+  let limit = $state<number | null>(initial?.limit ?? null);
   // svelte-ignore state_referenced_locally
   let days = $state<number | null>(initial?.days ?? 7);
 
@@ -28,7 +28,7 @@
 </script>
 
 <form class="lookup quota-form" aria-label={label} onsubmit={submit}>
-  <label class="check"><input type="checkbox" bind:checked={unlimited} /> Unlimited</label>
+  <label class="check"><input type="checkbox" bind:checked={unlimited} /> No limit</label>
   <div class="field-row">
     <label for="{id}-limit">Limit ({unit})</label>
     <input id="{id}-limit" type="number" min="0" step="1" required={!unlimited} disabled={unlimited} bind:value={limit} />

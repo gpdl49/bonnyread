@@ -19,7 +19,6 @@ package mediaserver
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
@@ -30,6 +29,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
 // Kind is the media-server product.
@@ -97,6 +98,7 @@ type Config struct {
 	// CACertificates is an optional PEM bundle that replaces the system
 	// roots for the server (IAM-004). plex.tv always uses system roots.
 	CACertificates string
+	Proxy          *httpx.Proxy
 	// ClientIdentifier names this bonnyread installation to the server.
 	ClientIdentifier string
 	// Version is the bonnyread version sent to the server.
@@ -105,11 +107,16 @@ type Config struct {
 	PlexTVOrigin string
 }
 
+type httpClient interface {
+	Do(*http.Request) (*http.Response, error)
+	CloseIdleConnections()
+}
+
 // Client verifies sign-ins against one server. It is safe for concurrent use.
 type Client struct {
 	config Config
-	server *http.Client
-	plex   *http.Client
+	server httpClient
+	plex   httpClient
 }
 
 // ValidateURL checks a server base URL: http or https with a host, and no
@@ -125,18 +132,24 @@ func ValidateURL(raw string) error {
 	return nil
 }
 
-func httpClient(caCertificates string) (*http.Client, error) {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+func newHTTPClient(origin, caCertificates string, proxy *httpx.Proxy) (*httpx.Client, error) {
+	target, err := url.Parse(origin)
+	if err != nil {
+		return nil, errors.New("invalid media server origin")
+	}
+	var roots *x509.CertPool
 	if caCertificates != "" {
-		pool := x509.NewCertPool()
-		if !pool.AppendCertsFromPEM([]byte(caCertificates)) {
+		roots = x509.NewCertPool()
+		if !roots.AppendCertsFromPEM([]byte(caCertificates)) {
 			return nil, errors.New("the CA bundle contains no PEM certificates")
 		}
-		transport.TLSClientConfig.RootCAs = pool
 	}
-	return &http.Client{Transport: transport, Timeout: requestTimeout,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, nil
+	return httpx.New(httpx.Policy{
+		Purpose: "media-server", Class: httpx.AdminConfigured, Host: target.Hostname(),
+		Proxy: proxy, EnvironmentProxy: proxy == nil, RootCAs: roots,
+		Timeout: requestTimeout, MaxResponseBytes: maxBody, DisableRetries: true, UserAgent: "Go-http-client/1.1",
+		DialTimeout: 30 * time.Second, TLSHandshakeTimeout: 10 * time.Second, IdleConnTimeout: 90 * time.Second,
+	})
 }
 
 // New returns a client for config.
@@ -160,11 +173,11 @@ func New(config Config) (*Client, error) {
 	if config.Version == "" {
 		config.Version = "dev"
 	}
-	server, err := httpClient(config.CACertificates)
+	server, err := newHTTPClient(config.URL, config.CACertificates, config.Proxy)
 	if err != nil {
 		return nil, err
 	}
-	plex, err := httpClient("")
+	plex, err := newHTTPClient(config.PlexTVOrigin, "", config.Proxy)
 	if err != nil {
 		return nil, err
 	}
@@ -195,10 +208,10 @@ func (c *Client) plexHeaders(req *http.Request, token string) {
 
 // do sends req and decodes a JSON body into out. A 401 or 403 is
 // ErrInvalidCredentials; other failures are ErrUnavailable.
-func do(client *http.Client, req *http.Request, out any) error {
+func do(client httpClient, req *http.Request, out any) error {
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: %s %s: %v", ErrUnavailable, req.Method, redact(req.URL), unwrapURLError(err))
+		return fmt.Errorf("%w: %s request failed", ErrUnavailable, req.Method)
 	}
 	defer resp.Body.Close()
 	switch {
@@ -209,30 +222,16 @@ func do(client *http.Client, req *http.Request, out any) error {
 		return nil
 	case resp.StatusCode < 200 || resp.StatusCode > 299:
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxBody))
-		return fmt.Errorf("%w: %s %s: HTTP %d", ErrUnavailable, req.Method, redact(req.URL), resp.StatusCode)
+		return fmt.Errorf("%w: %s returned HTTP %d", ErrUnavailable, req.Method, resp.StatusCode)
 	}
 	if out == nil {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxBody))
 		return nil
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(out); err != nil {
-		return fmt.Errorf("%w: %s %s: invalid JSON", ErrUnavailable, req.Method, redact(req.URL))
+		return fmt.Errorf("%w: %s returned invalid JSON", ErrUnavailable, req.Method)
 	}
 	return nil
-}
-
-func unwrapURLError(err error) error {
-	var urlErr *url.Error
-	if errors.As(err, &urlErr) {
-		return urlErr.Err
-	}
-	return err
-}
-
-func redact(u *url.URL) string {
-	clean := *u
-	clean.RawQuery, clean.User = "", nil
-	return clean.String()
 }
 
 type plexUser struct {
@@ -266,7 +265,7 @@ func (c *Client) VerifyPlex(ctx context.Context, token string) (Account, error) 
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.config.PlexTVOrigin+"/api/v2/user", nil)
 	if err != nil {
-		return Account{}, err
+		return Account{}, fmt.Errorf("%w: invalid Plex request", ErrUnavailable)
 	}
 	c.plexHeaders(req, token)
 	var who plexUser
@@ -283,7 +282,7 @@ func (c *Client) VerifyPlex(ctx context.Context, token string) (Account, error) 
 	}
 	req, err = http.NewRequestWithContext(ctx, http.MethodGet, c.config.PlexTVOrigin+"/api/v2/resources?includeHttps=1", nil)
 	if err != nil {
-		return Account{}, err
+		return Account{}, fmt.Errorf("%w: invalid Plex request", ErrUnavailable)
 	}
 	c.plexHeaders(req, token)
 	var resources []plexResource
@@ -328,7 +327,7 @@ func (c *Client) PlexMachineIdentifier(ctx context.Context) (string, error) {
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.config.URL+"/identity", nil)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: invalid Plex server request", ErrUnavailable)
 	}
 	c.plexHeaders(req, "")
 	var body struct {
@@ -387,8 +386,9 @@ func (c *Client) AuthenticateByName(ctx context.Context, username, password stri
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.config.URL+"/Users/AuthenticateByName", bytes.NewReader(payload))
 	if err != nil {
-		return Account{}, err
+		return Account{}, fmt.Errorf("%w: invalid sign-in request", ErrUnavailable)
 	}
+	req.GetBody = nil
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Emby-Authorization", c.authorization(""))

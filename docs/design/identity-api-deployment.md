@@ -175,7 +175,7 @@ A scope is attached to a *role assignment*, not to each permission: "Member, kin
 | `request:read` | any | any | any | any | own | own | opt |
 | `request:approve` | ✓ | ✓ | ✓ | – | – | – | – |
 | auto-approve (per slot setting) | ✓ | ✓ | ✓ | ✓ (default slot) | – | – | – |
-| quota applies | no | no | no | yes (default unlimited) | yes (default 10 movies + 10 seasons / 7 days) | n/a | no |
+| quota applies | configurable | configurable | configurable | configurable | configurable | n/a | configurable |
 | bypass quota on a request | ✓ | ✓ | ✓ | – | – | – | – |
 | `issue:create` / `issue:read` | ✓/any | ✓/any | ✓/any | ✓/any | ✓/own | –/own | – |
 | `issue:update` (resolve) | ✓ | ✓ | ✓ | – | – | – | – |
@@ -197,11 +197,11 @@ A scope is attached to a *role assignment*, not to each permission: "Member, kin
 - **Admin:** runs the server; everything except auth settings and Owner accounts.
 - **Manager:** curates the library and the request queue (the OIDC walkthrough maps a group here).
 - **Member:** trusted household user: browses the library, requests with auto-approval on the default slot, reports issues, sees activity.
-- **Requester:** the Seerr default user: discovers and requests under a quota, sees own requests and issues. This is the default for media-server sign-ins.
+- **Requester:** the Seerr default user: discovers, requests, and sees own requests and issues. This is the default for media-server sign-ins.
 - **Viewer:** read-only (library, calendar, activity); cannot request.
 - **Service:** a *template* for service accounts: it has no permissions until the creator ticks them (the "opt" column). Two presets are offered: **Metrics scraper** (`metrics:read`) and **Automation** (`library:read`, `library:execute`, `activity:read`, `request:create`).
 
-**Quotas** (Seerr semantics kept, O4): per media kind, `limit` per rolling `days`; TV counts seasons, music counts albums, books count books, comics count issues-or-volumes as the domain design decides. Resolution order: user override → role default → global default. A request that would exceed the quota fails with `quota_exceeded` and the reset time. Declined requests do not count. A Manager may approve with `bypassQuota`. Quota state is computed from the request table, not a counter, so it survives edits.
+**Quotas** (Seerr semantics kept, O4): per media kind, `limit` per rolling `days`; TV counts seasons, music counts albums, books count books, comics count issues-or-volumes as the domain design decides. Resolution order is user override → most generous configured role quota → global setting → no limit (D41). A request that would exceed the quota fails with `quota_exceeded` and the reset time. Declined requests do not count. A Manager may approve with `bypassQuota`. Quota state is computed from the request table, not a counter, so it survives edits.
 
 **Authoriser.** One Go function `Authorize(principal, permission, target)` where `target` carries `{kind, library, owner}`; list endpoints call `ScopeFilter(principal, permission)` that returns a SQL predicate (ent predicate) so lists and cursors stay correct. No other code checks roles.
 
@@ -469,7 +469,7 @@ Setup (Owner): *Settings → Authentication → OIDC → Add provider*: issuer `
 
 ### 4.3 A requester with a quota requests a series
 
-Context: Bob signed in with Plex (server policy "anyone with access", default role Requester, scope non-adult). Global TV quota for Requesters: 10 seasons per 7 days; Bob has used 7. Slots: `1080p` (requestable by Requester+, auto-approve for Member+), `4K` (requestable by Manager+).
+Context: Bob signed in with Plex (server policy "anyone with access", default role Requester, scope non-adult). Configured TV quota for the Requester role: 10 seasons per 7 days; Bob has used 7. Slots: `1080p` (requestable by Requester+, auto-approve for Member+), `4K` (requestable by Manager+).
 
 1. Bob searches discovery (`GET /api/v1/discover/search?q=severance&kind=tv`, permission `discover:read`, scope filter removes adult results).
 2. He opens the show; the UI calls `GET /api/v1/users/me/quota` → `tv: {limit: 10, days: 7, used: 7, remaining: 3, resetsAt: …}` and shows the available slots (only `1080p`).
@@ -529,7 +529,7 @@ Context: bonnyread runs on Kubernetes (3 replicas, Postgres, ingress `https://me
 ### Open questions
 
 - Passkeys (WebAuthn) as a first-class login and second factor in v1, or later?
-- Default quotas for Requester (proposed 10 movies + 10 seasons per 7 days) and whether music/books/comics count units the same way (domain designs).
+- Request limits are off by default (D41). Quota units per media kind are specified in DOM-070.
 - Should TOTP be mandatory for Owner/Admin whenever the server is not loopback-only (proposed yes)?
 - macOS default: per-user LaunchAgent (no admin, stops on logout) versus system LaunchDaemon via `.pkg` (always on). Proposed: agent by default, daemon for "server mode".
 - OIDC back-channel logout: needed for v1?

@@ -37,11 +37,11 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 			change(update)
 			update.ExecX(ctx)
 		}
-		quota := func(limit, used int64) {
+		quota := func(limit, used int64, days int) {
 			t.Helper()
 			got, err := h.core.GetMyRequestQuota(httpapi.WithPrincipal(ctx, scoped))
 			h.must(err)
-			if tv := got["tv"]; tv.Limit.MustGet() != limit || tv.Used != used || tv.Remaining.MustGet() != max(0, limit-used) {
+			if tv := got["tv"]; tv.Days != days || tv.Limit.MustGet() != limit || tv.Used != used || tv.Remaining.MustGet() != max(0, limit-used) {
 				t.Fatalf("quota = %+v, want %d of %d used", tv, used, limit)
 			}
 		}
@@ -88,22 +88,31 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 
 		// A user override comes before the role's. Usage is the whole library's,
 		// even for a requester who sees one library group.
-		quota(10, 2)
-		user := c.RequestQuota.Create().SetMediaKind("tv").SetUserID("alice").SetDays(7).SetUnitLimit(2).SaveX(ctx)
-		role := c.RequestQuota.Create().SetMediaKind("tv").SetDefaultSubject("requester").SetDays(7).SetUnitLimit(3).SaveX(ctx)
-		c.RequestQuota.Create().SetMediaKind("tv").SetDefaultSubject("global").SetDays(7).SetUnitLimit(0).ExecX(ctx)
+		got, err := h.core.GetMyRequestQuota(httpapi.WithPrincipal(ctx, scoped))
+		h.must(err)
+		if tv := got["tv"]; !tv.Limit.IsNull() || !tv.Remaining.IsNull() || tv.Used != 2 {
+			t.Fatalf("unconfigured quota = %+v", tv)
+		}
+		user := c.RequestQuota.Create().SetMediaKind("tv").SetUserID("alice").SetDays(11).SetUnitLimit(2).SaveX(ctx)
+		role := c.RequestQuota.Create().SetMediaKind("tv").SetDefaultSubject("requester").SetDays(17).SetUnitLimit(3).SaveX(ctx)
+		c.RequestQuota.Create().SetMediaKind("tv").SetDefaultSubject("global").SetDays(23).SetUnitLimit(0).ExecX(ctx)
 		c.RequestQuota.Create().SetMediaKind("movie").SetUserID("alice").SetDays(7).SetUnitLimit(0).ExecX(ctx)
-		quota(2, 2)
+		// Reopen a catalog populated using the existing schema and verify all
+		// three stored policies keep their values and are enforced in turn.
+		h.reopen()
+		c = h.catalog()
+		quota(2, 2, 11)
 		exceeded(scoped, placed[2], 2, 2)
 		exceeded(h.alice, unplaced[2], 2, 2)
 		c.RequestQuota.DeleteOne(user).ExecX(ctx)
-		quota(3, 2)
+		quota(3, 2, 17)
 		created(scoped, placed[2], gen.UserRequestStatusPending)
-		quota(3, 3)
+		quota(3, 3, 17)
 		exceeded(h.alice, unplaced[2], 3, 3)
-		// Without rows for the role, its built-in default precedes the global row.
+		// Removing the last role setting exposes the stored global limit.
 		c.RequestQuota.DeleteOne(role).ExecX(ctx)
-		quota(10, 3)
+		quota(0, 3, 23)
+		exceeded(h.alice, unplaced[2], 0, 3)
 		// A user override without a limit is unlimited.
 		c.RequestQuota.Create().SetMediaKind("tv").SetUserID("alice").SetDays(7).ExecX(ctx)
 		created(h.alice, unplaced[2], gen.UserRequestStatusPending)
