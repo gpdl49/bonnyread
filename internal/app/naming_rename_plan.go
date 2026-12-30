@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -124,7 +126,7 @@ func (app *App) renamePlan(ctx context.Context) (gen.RenamePlan, error) {
 // movieRenameEntries adds the movie files, rendered with the default movie
 // root's scheme, and returns that scheme's id.
 func movieRenameEntries(ctx context.Context, engine releaseparser.Engine, tx *store.Tx, plan *gen.RenamePlan) (string, error) {
-	library, err := defaultMovieRoot(ctx, tx.Catalog)
+	library, err := libraryroots.DefaultMovieRoot(ctx, tx.Catalog)
 	if err != nil && !ent.IsNotFound(err) {
 		return "", err
 	}

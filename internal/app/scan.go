@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -351,7 +353,7 @@ type scanOutcome struct {
 	// MediaFile ID (IMP-079 item 2).
 	qualities map[int]string
 	// subtitles are keyed by canonical CatalogFile ID.
-	subtitles map[int64]catalogSubtitleObservation
+	subtitles map[int64]libraryscan.SubtitleObservation
 }
 
 // runScan scans one root and applies the result to the catalog in one
@@ -372,7 +374,7 @@ func (app *App) runScan(ctx context.Context, args scanArgs) error {
 	}
 	started := time.Now().UnixMilli()
 	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		row, err := app.scanRow(ctx, tx, root.ID)
+		row, err := libraryroots.ScanRow(ctx, tx, root.ID)
 		if err != nil {
 			return err
 		}
@@ -391,7 +393,7 @@ func (app *App) runScan(ctx context.Context, args scanArgs) error {
 	input, err := app.scanInput(ctx, root, dir, args)
 	var files []*ent.CatalogFile
 	if err == nil {
-		files, err = app.catalogScanFiles(ctx, root, dir, &input)
+		files, err = libraryscan.CatalogScanFiles(ctx, app.store.Catalog, root, dir, &input)
 	}
 	if err != nil {
 		if ctx.Err() != nil {
@@ -401,21 +403,13 @@ func (app *App) runScan(ctx context.Context, args scanArgs) error {
 		_ = app.finishScan(ctx, root, args, outcome, nil, nil)
 		return err
 	}
-	outcome.subtitles = app.observeScannedSubtitles(ctx, root, input.Listing, files)
+	outcome.subtitles = app.subtitleObserver().ObserveScannedSubtitles(ctx, root, input.Listing, files)
 	outcome.result = libraryscan.Reconcile(app.releaseParser, input)
 	outcome.qualities = app.examineChanged(ctx, root, outcome.result)
 	if outcome.result.RootEmpty {
 		outcome.status = scanrow.StatusRootEmpty
 	}
 	return app.finishScan(ctx, root, args, outcome, dir, input.Known)
-}
-
-func (app *App) scanRow(ctx context.Context, tx *store.Tx, rootID string) (*ent.LibraryScan, error) {
-	row, err := tx.Catalog.LibraryScan.Get(ctx, rootID)
-	if ent.IsNotFound(err) {
-		return tx.Catalog.LibraryScan.Create().SetID(rootID).Save(ctx)
-	}
-	return row, err
 }
 
 // openScanRoot opens a root for reading and checks its marker, so an
@@ -554,7 +548,7 @@ func knownFile(file *ent.CatalogFile, owner int64) libraryscan.Known {
 func (app *App) finishScan(ctx context.Context, root *ent.RootFolder, args scanArgs, outcome scanOutcome, dir *os.Root, known []libraryscan.Known) error {
 	now := time.Now().UnixMilli()
 	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		row, err := app.scanRow(ctx, tx, root.ID)
+		row, err := libraryroots.ScanRow(ctx, tx, root.ID)
 		if err != nil {
 			return err
 		}
@@ -562,7 +556,7 @@ func (app *App) finishScan(ctx context.Context, root *ent.RootFolder, args scanA
 		counts := outcome.result.Counts
 		changed := false
 		if dir != nil {
-			if err := applyScannedSubtitles(ctx, tx, root.ID, dir, outcome.subtitles, args.Mode != string(libraryscan.ModeLight)); err != nil {
+			if err := libraryscan.ApplyScannedSubtitles(ctx, tx, root.ID, dir, outcome.subtitles, args.Mode != string(libraryscan.ModeLight)); err != nil {
 				return err
 			}
 		}

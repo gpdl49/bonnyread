@@ -1,4 +1,4 @@
-package app
+package libraryscan
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"os"
 	"path"
 
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogextrafile"
@@ -15,22 +14,28 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/subtitle"
 )
 
-type catalogSubtitleObservation struct {
-	video    libraryscan.Entry
-	info     *libraryscan.MediaInfo
-	sidecars []libraryscan.ExtraAdd
+// SubtitleObserver uses the scan prober and cache selected by composition.
+type SubtitleObserver struct {
+	HasProber func() bool
+	ProbeFile func(context.Context, *ent.RootFolder, Entry) (MediaInfo, error)
 }
 
-func subtitleProbeKey(entry libraryscan.Entry) string {
+type SubtitleObservation struct {
+	video    Entry
+	info     *MediaInfo
+	sidecars []ExtraAdd
+}
+
+func subtitleProbeKey(entry Entry) string {
 	return fmt.Sprintf("1:%d:%d:%s", entry.Size, entry.MtimeNs, entry.Key)
 }
 
-func (app *App) observeCatalogSubtitles(ctx context.Context, root *ent.RootFolder, entry libraryscan.Entry, previous *string) catalogSubtitleObservation {
-	observation := catalogSubtitleObservation{video: entry}
-	if app.scans == nil || app.scans.prober == nil || (previous != nil && *previous == subtitleProbeKey(entry)) {
+func (observer SubtitleObserver) observeCatalogSubtitles(ctx context.Context, root *ent.RootFolder, entry Entry, previous *string) SubtitleObservation {
+	observation := SubtitleObservation{video: entry}
+	if !observer.HasProber() || (previous != nil && *previous == subtitleProbeKey(entry)) {
 		return observation
 	}
-	info, err := app.probeFile(ctx, root, entry)
+	info, err := observer.ProbeFile(ctx, root, entry)
 	if err != nil {
 		slog.Warn("Could not probe library subtitles", "root", root.ID, "path", entry.Path, "error", err)
 	} else {
@@ -39,16 +44,16 @@ func (app *App) observeCatalogSubtitles(ctx context.Context, root *ent.RootFolde
 	return observation
 }
 
-func (app *App) observeImportedSubtitles(ctx context.Context, root *ent.RootFolder, dir *os.Root, video string, size int64) catalogSubtitleObservation {
-	entry, present, err := libraryscan.Stat(dir, video)
+func (observer SubtitleObserver) ObserveImportedSubtitles(ctx context.Context, root *ent.RootFolder, dir *os.Root, video string, size int64) SubtitleObservation {
+	entry, present, err := Stat(dir, video)
 	if err != nil || !present || entry.Size != size {
-		return catalogSubtitleObservation{}
+		return SubtitleObservation{}
 	}
-	observation := app.observeCatalogSubtitles(ctx, root, entry, nil)
-	listing, err := libraryscan.Walk(ctx, dir, libraryscan.WalkOptions{Scope: path.Dir(video)})
+	observation := observer.observeCatalogSubtitles(ctx, root, entry, nil)
+	listing, err := Walk(ctx, dir, WalkOptions{Scope: path.Dir(video)})
 	if err == nil {
-		for _, sidecar := range libraryscan.MatchExtras(listing.Entries) {
-			if sidecar.Kind == libraryscan.ExtraSubtitle && sidecar.OwnerPath == video {
+		for _, sidecar := range MatchExtras(listing.Entries) {
+			if sidecar.Kind == ExtraSubtitle && sidecar.OwnerPath == video {
 				observation.sidecars = append(observation.sidecars, sidecar)
 			}
 		}
@@ -56,17 +61,17 @@ func (app *App) observeImportedSubtitles(ctx context.Context, root *ent.RootFold
 	return observation
 }
 
-func applyCatalogSubtitles(ctx context.Context, tx *store.Tx, dir *os.Root, file *ent.CatalogFile, observation catalogSubtitleObservation, checkSidecars bool) error {
+func ApplyCatalogSubtitles(ctx context.Context, tx *store.Tx, dir *os.Root, file *ent.CatalogFile, observation SubtitleObservation, checkSidecars bool) error {
 	if file.Path != observation.video.Path || file.State != catalogfile.StatePresent {
 		return nil
 	}
-	actual, present, err := libraryscan.Stat(dir, file.Path)
+	actual, present, err := Stat(dir, file.Path)
 	if err != nil || !present || actual != observation.video {
 		return nil
 	}
 	key := subtitleProbeKey(actual)
 	if observation.info != nil && (file.SubtitleProbeKey == nil || *file.SubtitleProbeKey != key) {
-		if err := libraryscan.ReconcileEmbeddedSubtitles(ctx, tx, file, observation.info, nil); err != nil {
+		if err := ReconcileEmbeddedSubtitles(ctx, tx, file, observation.info, nil); err != nil {
 			return err
 		}
 		if err := file.Update().SetSubtitleProbeKey(key).Exec(ctx); err != nil {
@@ -89,8 +94,8 @@ func applyCatalogSubtitles(ctx context.Context, tx *store.Tx, dir *os.Root, file
 		}
 	}
 	for _, sidecar := range observation.sidecars {
-		if _, present, err := libraryscan.Stat(dir, sidecar.Path); err == nil && present {
-			if err := libraryscan.IndexSubtitleSidecar(ctx, tx, file, sidecar); err != nil {
+		if _, present, err := Stat(dir, sidecar.Path); err == nil && present {
+			if err := IndexSubtitleSidecar(ctx, tx, file, sidecar); err != nil {
 				return err
 			}
 		}
@@ -98,8 +103,8 @@ func applyCatalogSubtitles(ctx context.Context, tx *store.Tx, dir *os.Root, file
 	return nil
 }
 
-func (app *App) catalogScanFiles(ctx context.Context, root *ent.RootFolder, dir *os.Root, input *libraryscan.Input) ([]*ent.CatalogFile, error) {
-	files, err := app.store.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID)).WithLinks().All(ctx)
+func CatalogScanFiles(ctx context.Context, catalog *ent.Client, root *ent.RootFolder, dir *os.Root, input *Input) ([]*ent.CatalogFile, error) {
+	files, err := catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID)).WithLinks().All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -115,8 +120,8 @@ func (app *App) catalogScanFiles(ctx context.Context, root *ent.RootFolder, dir 
 			continue
 		}
 		input.ReservedVideoPaths[file.Path] = true
-		if input.Mode == libraryscan.ModeLight {
-			entry, present, err := libraryscan.Stat(dir, file.Path)
+		if input.Mode == ModeLight {
+			entry, present, err := Stat(dir, file.Path)
 			if err != nil {
 				return nil, err
 			}
@@ -128,37 +133,37 @@ func (app *App) catalogScanFiles(ctx context.Context, root *ent.RootFolder, dir 
 	return files, nil
 }
 
-func (app *App) observeScannedSubtitles(ctx context.Context, root *ent.RootFolder, listing libraryscan.Listing, files []*ent.CatalogFile) map[int64]catalogSubtitleObservation {
+func (observer SubtitleObserver) ObserveScannedSubtitles(ctx context.Context, root *ent.RootFolder, listing Listing, files []*ent.CatalogFile) map[int64]SubtitleObservation {
 	if len(files) == 0 {
 		return nil
 	}
-	entries := make(map[string]libraryscan.Entry, len(listing.Entries))
+	entries := make(map[string]Entry, len(listing.Entries))
 	for _, entry := range listing.Entries {
-		if entry.Class == libraryscan.ClassVideo {
+		if entry.Class == ClassVideo {
 			entries[entry.Path] = entry
 		}
 	}
-	sidecars := map[string][]libraryscan.ExtraAdd{}
-	for _, extra := range libraryscan.MatchExtras(listing.Entries) {
-		if extra.Kind == libraryscan.ExtraSubtitle {
+	sidecars := map[string][]ExtraAdd{}
+	for _, extra := range MatchExtras(listing.Entries) {
+		if extra.Kind == ExtraSubtitle {
 			sidecars[extra.OwnerPath] = append(sidecars[extra.OwnerPath], extra)
 		}
 	}
 
-	observations := map[int64]catalogSubtitleObservation{}
+	observations := map[int64]SubtitleObservation{}
 	for _, file := range files {
 		entry, present := entries[file.Path]
 		if !present || file.State != catalogfile.StatePresent || file.TitleSlotID == nil || len(file.Edges.Links) == 0 {
 			continue
 		}
-		observation := app.observeCatalogSubtitles(ctx, root, entry, file.SubtitleProbeKey)
+		observation := observer.observeCatalogSubtitles(ctx, root, entry, file.SubtitleProbeKey)
 		observation.sidecars = sidecars[file.Path]
 		observations[file.ID] = observation
 	}
 	return observations
 }
 
-func applyScannedSubtitles(ctx context.Context, tx *store.Tx, rootID string, dir *os.Root, observations map[int64]catalogSubtitleObservation, checkSidecars bool) error {
+func ApplyScannedSubtitles(ctx context.Context, tx *store.Tx, rootID string, dir *os.Root, observations map[int64]SubtitleObservation, checkSidecars bool) error {
 	for id, observation := range observations {
 		if observation.info == nil && !checkSidecars {
 			continue
@@ -171,7 +176,7 @@ func applyScannedSubtitles(ctx context.Context, tx *store.Tx, rootID string, dir
 		if err != nil {
 			return err
 		}
-		if err := applyCatalogSubtitles(ctx, tx, dir, file, observation, checkSidecars); err != nil {
+		if err := ApplyCatalogSubtitles(ctx, tx, dir, file, observation, checkSidecars); err != nil {
 			return err
 		}
 	}

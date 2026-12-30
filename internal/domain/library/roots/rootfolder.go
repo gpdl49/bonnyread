@@ -1,4 +1,4 @@
-package app
+package roots
 
 import (
 	"context"
@@ -10,10 +10,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"strconv"
+
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -23,13 +23,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
-var _ httpapi.RootFolderBackend = (*App)(nil)
-
 func movieRoots(catalog *ent.Client) *ent.RootFolderQuery {
 	return catalog.RootFolder.Query().Where(rootfolder.MediaKindEQ(rootfolder.MediaKindMovie))
 }
 
-func defaultMovieRoot(ctx context.Context, catalog *ent.Client) (*ent.RootFolder, error) {
+func DefaultMovieRoot(ctx context.Context, catalog *ent.Client) (*ent.RootFolder, error) {
 	return movieRoots(catalog).Where(rootfolder.DefaultImportEQ(true)).Only(ctx)
 }
 
@@ -41,39 +39,39 @@ func getMovieRoot(ctx context.Context, catalog *ent.Client, id string) (*ent.Roo
 	return row, err
 }
 
-func (app *App) ListRootFolders(ctx context.Context) (gen.RootFolders, error) {
-	app.rootMu.RLock()
-	defer app.rootMu.RUnlock()
-	rows, err := movieRoots(app.store.Catalog).Order(ent.Asc(rootfolder.FieldPath)).All(ctx)
-	result := gen.RootFolders{Roots: make([]gen.RootFolderResource, 0, len(rows))}
+func (service *Service) ListRootFolders(ctx context.Context) ([]View, error) {
+	service.state.RLock()
+	defer service.state.RUnlock()
+	rows, err := movieRoots(service.store.Catalog).Order(ent.Asc(rootfolder.FieldPath)).All(ctx)
+	result := make([]View, 0, len(rows))
 	for _, row := range rows {
-		resource := rootResource(row)
+		resource := service.rootResource(row)
 		if err == nil {
-			err = withScanSettings(ctx, app.store.Catalog, &resource)
+			err = withScanSettings(ctx, service.store.Catalog, &resource)
 		}
-		result.Roots = append(result.Roots, resource)
+		result = append(result, resource)
 	}
 	return result, err
 }
 
-func (app *App) GetRootFolder(ctx context.Context, id string) (gen.RootFolderResource, error) {
-	app.rootMu.RLock()
-	defer app.rootMu.RUnlock()
-	row, err := getMovieRoot(ctx, app.store.Catalog, id)
+func (service *Service) GetRootFolder(ctx context.Context, id string) (View, error) {
+	service.state.RLock()
+	defer service.state.RUnlock()
+	row, err := getMovieRoot(ctx, service.store.Catalog, id)
 	if err != nil {
-		return gen.RootFolderResource{}, err
+		return View{}, err
 	}
-	resource := rootResource(row)
-	return resource, withScanSettings(ctx, app.store.Catalog, &resource)
+	resource := service.rootResource(row)
+	return resource, withScanSettings(ctx, service.store.Catalog, &resource)
 }
 
-func (app *App) CreateRootFolder(ctx context.Context, input gen.RootFolderCreateInput) (gen.RootFolderResource, error) {
+func (service *Service) CreateRootFolder(ctx context.Context, input CreateInput) (View, error) {
 	// Runs after the unlock below: watchers follow the new settings now.
-	defer app.refreshWatchers(context.WithoutCancel(ctx))
-	app.rootMu.Lock()
-	defer app.rootMu.Unlock()
+	defer service.refreshWatchers(context.WithoutCancel(ctx))
+	service.state.Lock()
+	defer service.state.Unlock()
 	if string(input.Kind) != string(rootfolder.MediaKindMovie) {
-		return gen.RootFolderResource{}, problem(http.StatusUnprocessableEntity, "root_kind_mismatch", "Only movie roots are supported.")
+		return View{}, problem(http.StatusUnprocessableEntity, "root_kind_mismatch", "Only movie roots are supported.")
 	}
 	readOnly := input.ReadOnly != nil && *input.ReadOnly
 	marker := uuid.New()
@@ -81,28 +79,28 @@ func (app *App) CreateRootFolder(ctx context.Context, input gen.RootFolderCreate
 	var rows []*ent.RootFolder
 	var dir *os.Root
 	created := false
-	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+	err := service.store.Transact(ctx, func(tx *store.Tx) error {
 		var err error
 		rows, err = tx.Catalog.RootFolder.Query().All(ctx)
 		if err != nil {
 			return err
 		}
-		if err := app.validateRootLocation(ctx, input.Path, rows, ""); err != nil {
+		if err := service.ValidateRootLocation(ctx, input.Path, rows, ""); err != nil {
 			return err
 		}
 		dir, err = placement.OpenLibrary(input.Path)
 		if err != nil {
-			return invalidRootPath()
+			return InvalidRootPath()
 		}
 		var defaultImport bool
 		if !readOnly {
-			_, err := defaultMovieRoot(ctx, tx.Catalog)
+			_, err := DefaultMovieRoot(ctx, tx.Catalog)
 			if err != nil && !ent.IsNotFound(err) {
 				return err
 			}
 			defaultImport = ent.IsNotFound(err)
 		}
-		scheme, err := rootSchemeID(ctx, tx.Catalog, namingscheme.KindMovie, input.DefaultNamingSchemeId, nil)
+		scheme, err := RootSchemeID(ctx, tx.Catalog, namingscheme.KindMovie, input.DefaultNamingSchemeID, nil)
 		if err != nil {
 			return err
 		}
@@ -112,7 +110,7 @@ func (app *App) CreateRootFolder(ctx context.Context, input gen.RootFolderCreate
 		if err != nil {
 			return err
 		}
-		if err := publishRootFolder(ctx, tx, row, "created"); err != nil {
+		if err := PublishRootFolder(ctx, tx, row, "created"); err != nil {
 			return err
 		}
 		if err := placement.CreateMarker(dir, marker); errors.Is(err, fs.ErrExist) {
@@ -130,24 +128,24 @@ func (app *App) CreateRootFolder(ctx context.Context, input gen.RootFolderCreate
 		if created && placement.VerifyMarker(dir, marker) == nil {
 			err = errors.Join(err, dir.Remove(placement.RootMarker))
 		}
-		return gen.RootFolderResource{}, err
+		return View{}, err
 	}
-	app.setAdoptionRoots(append(rows, row))
-	resource := rootResource(row)
-	if err := withScanSettings(ctx, app.store.Catalog, &resource); err != nil {
-		return gen.RootFolderResource{}, err
+	service.setAdoptionRoots(append(rows, row))
+	resource := service.rootResource(row)
+	if err := withScanSettings(ctx, service.store.Catalog, &resource); err != nil {
+		return View{}, err
 	}
 	return resource, nil
 }
 
-func (app *App) ReplaceRootFolder(ctx context.Context, id, tag string, input gen.RootFolderUpdateInput) (gen.RootFolderResource, error) {
+func (service *Service) ReplaceRootFolder(ctx context.Context, id, tag string, input UpdateInput) (View, error) {
 	// Runs after the unlock below: watchers follow the new settings now.
-	defer app.refreshWatchers(context.WithoutCancel(ctx))
-	app.rootMu.Lock()
-	defer app.rootMu.Unlock()
+	defer service.refreshWatchers(context.WithoutCancel(ctx))
+	service.state.Lock()
+	defer service.state.Unlock()
 	var updated *ent.RootFolder
 	var rows []*ent.RootFolder
-	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+	err := service.store.Transact(ctx, func(tx *store.Tx) error {
 		row, err := getMovieRoot(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
@@ -161,12 +159,12 @@ func (app *App) ReplaceRootFolder(ctx context.Context, id, tag string, input gen
 		}
 		update := row.Update()
 		if input.Path != nil && (*input.Path != row.Path || row.LegacyUnmarked) {
-			if err := app.validateRootLocation(ctx, *input.Path, rows, id); err != nil {
+			if err := service.ValidateRootLocation(ctx, *input.Path, rows, id); err != nil {
 				return err
 			}
 			destination, err := placement.OpenLibrary(*input.Path)
 			if err != nil {
-				return invalidRootPath()
+				return InvalidRootPath()
 			}
 			defer destination.Close()
 			if err := placement.VerifyMarker(destination, row.Marker); err != nil {
@@ -174,7 +172,7 @@ func (app *App) ReplaceRootFolder(ctx context.Context, id, tag string, input gen
 			}
 			update.SetPath(*input.Path).SetLegacyUnmarked(false)
 		}
-		scheme, err := rootSchemeID(ctx, tx.Catalog, namingscheme.KindMovie, input.DefaultNamingSchemeId, row.DefaultNamingSchemeID)
+		scheme, err := RootSchemeID(ctx, tx.Catalog, namingscheme.KindMovie, input.DefaultNamingSchemeID, row.DefaultNamingSchemeID)
 		if err != nil {
 			return err
 		}
@@ -183,27 +181,23 @@ func (app *App) ReplaceRootFolder(ctx context.Context, id, tag string, input gen
 		} else {
 			update.SetDefaultNamingSchemeID(*scheme)
 		}
-		if _, err := app.applyRootScanSettings(ctx, tx, id, input.Scan); err != nil {
+		if _, err := applyRootScanSettings(ctx, tx, id, input.Scan); err != nil {
 			return err
 		}
 		updated, err = update.AddVersion(1).Save(ctx)
 		if err != nil {
 			return err
 		}
-		if err := publishRootFolder(ctx, tx, updated, "updated"); err != nil {
+		if err := PublishRootFolder(ctx, tx, updated, "updated"); err != nil {
 			return err
 		}
-		if row.DefaultImport && input.DefaultNamingSchemeId.IsSpecified() {
-			scheme, err := movieRootScheme(ctx, tx.Catalog, updated)
-			if err != nil {
-				return err
-			}
-			return publishNaming(ctx, tx, gen.AssignmentUpdated, scheme)
+		if row.DefaultImport && input.DefaultNamingSchemeID.IsSpecified() {
+			return service.namingChanged(ctx, tx, updated)
 		}
 		return nil
 	})
 	if err != nil {
-		return gen.RootFolderResource{}, err
+		return View{}, err
 	}
 	for i, row := range rows {
 		if row.ID == id {
@@ -211,21 +205,21 @@ func (app *App) ReplaceRootFolder(ctx context.Context, id, tag string, input gen
 			break
 		}
 	}
-	app.setAdoptionRoots(rows)
-	resource := rootResource(updated)
-	if err := withScanSettings(ctx, app.store.Catalog, &resource); err != nil {
-		return gen.RootFolderResource{}, err
+	service.setAdoptionRoots(rows)
+	resource := service.rootResource(updated)
+	if err := withScanSettings(ctx, service.store.Catalog, &resource); err != nil {
+		return View{}, err
 	}
 	return resource, nil
 }
 
-func (app *App) DeleteRootFolder(ctx context.Context, id, tag string) error {
+func (service *Service) DeleteRootFolder(ctx context.Context, id, tag string) error {
 	// Runs after the unlock below: watchers follow the new settings now.
-	defer app.refreshWatchers(context.WithoutCancel(ctx))
-	app.rootMu.Lock()
-	defer app.rootMu.Unlock()
+	defer service.refreshWatchers(context.WithoutCancel(ctx))
+	service.state.Lock()
+	defer service.state.Unlock()
 	var rows []*ent.RootFolder
-	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+	err := service.store.Transact(ctx, func(tx *store.Tx) error {
 		row, err := getMovieRoot(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
@@ -233,7 +227,7 @@ func (app *App) DeleteRootFolder(ctx context.Context, id, tag string) error {
 		if err := checkRootVersion(row, tag); err != nil {
 			return err
 		}
-		inUse, err := rootReferenced(ctx, tx, row)
+		inUse, err := RootReferenced(ctx, tx, row)
 		if err != nil {
 			return err
 		}
@@ -247,15 +241,15 @@ func (app *App) DeleteRootFolder(ctx context.Context, id, tag string) error {
 		if err != nil {
 			return err
 		}
-		return publishRootFolder(ctx, tx, row, "deleted")
+		return PublishRootFolder(ctx, tx, row, "deleted")
 	})
 	if err == nil {
-		app.setAdoptionRoots(rows)
+		service.setAdoptionRoots(rows)
 	}
 	return err
 }
 
-func rootReferenced(ctx context.Context, tx *store.Tx, row *ent.RootFolder) (bool, error) {
+func RootReferenced(ctx context.Context, tx *store.Tx, row *ent.RootFolder) (bool, error) {
 	inUse, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(row.ID)).Exist(ctx)
 	if inUse || err != nil {
 		return inUse, err
@@ -280,13 +274,13 @@ func rootReferenced(ctx context.Context, tx *store.Tx, row *ent.RootFolder) (boo
 }
 
 func checkRootVersion(row *ent.RootFolder, tag string) error {
-	if tag != httpapi.NamingETag(row.Version) {
+	if tag != strconv.Quote(strconv.Itoa(row.Version)) {
 		return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not match the current root folder version.")
 	}
 	return nil
 }
 
-func rootSchemeID(ctx context.Context, catalog *ent.Client, kind namingscheme.Kind, requested nullable.Nullable[string], current *string) (*string, error) {
+func RootSchemeID(ctx context.Context, catalog *ent.Client, kind namingscheme.Kind, requested nullable.Nullable[string], current *string) (*string, error) {
 	switch {
 	case !requested.IsSpecified():
 		return current, nil
@@ -308,11 +302,11 @@ func rootSchemeID(ctx context.Context, catalog *ent.Client, kind namingscheme.Ki
 	}
 }
 
-func (app *App) validateRootLocation(ctx context.Context, path string, roots []*ent.RootFolder, exclude string) error {
+func (service *Service) ValidateRootLocation(ctx context.Context, path string, roots []*ent.RootFolder, exclude string) error {
 	if !placement.CanonicalLibraryPath(path) {
-		return invalidRootPath()
+		return InvalidRootPath()
 	}
-	protected := []string{app.downloadDir, app.stateDir}
+	protected := []string{service.downloadDir, service.stateDir}
 	for _, root := range roots {
 		if root.ID != exclude {
 			if placement.OverlappingRoots(path, root.Path) {
@@ -323,7 +317,7 @@ func (app *App) validateRootLocation(ctx context.Context, path string, roots []*
 	}
 	for _, other := range protected[:2] {
 		if placement.OverlappingRoots(path, other) {
-			return invalidRootPath()
+			return InvalidRootPath()
 		}
 	}
 	// Check directory identities as well as path spelling, including aliases
@@ -332,17 +326,17 @@ func (app *App) validateRootLocation(ctx context.Context, path string, roots []*
 		if errors.Is(err, libraryadoption.ErrUnsupported) {
 			return problem(http.StatusServiceUnavailable, "source_unavailable", "Root separation could not be verified on this platform.")
 		}
-		return invalidRootPath()
+		return InvalidRootPath()
 	}
 	return nil
 }
 
-func invalidRootPath() error {
+func InvalidRootPath() error {
 	return problem(http.StatusUnprocessableEntity, "validation_failed", "Choose an existing absolute library directory separated from other roots, state and downloads.")
 }
 
-func (app *App) setAdoptionRoots(rows []*ent.RootFolder) {
-	protected := []string{app.stateDir, app.downloadDir}
+func (service *Service) setAdoptionRoots(rows []*ent.RootFolder) {
+	protected := []string{service.stateDir, service.downloadDir}
 	var registered []libraryadoption.RegisteredRoot
 	for _, row := range rows {
 		if row.ReadOnly && row.MediaKind == rootfolder.MediaKindMovie {
@@ -353,10 +347,10 @@ func (app *App) setAdoptionRoots(rows []*ent.RootFolder) {
 			protected = append(protected, row.Path)
 		}
 	}
-	app.adoption = app.adoption.WithRegisteredRoots(registered, protected)
+	service.state.adoption = service.state.adoption.WithRegisteredRoots(registered, protected)
 }
 
-func inspectRoot(row *ent.RootFolder) (gen.RootFolderIssueReason, *int64) {
+func InspectRoot(row *ent.RootFolder, availableDirectoryBytes func(*os.Root) (*int64, error)) (string, *int64) {
 	dir, err := placement.OpenLibrary(row.Path)
 	if err != nil {
 		return "root_unavailable", nil
@@ -369,36 +363,27 @@ func inspectRoot(row *ent.RootFolder) (gen.RootFolderIssueReason, *int64) {
 		return "marker_mismatch", nil
 	case err != nil:
 		return "root_unavailable", nil
-	case !row.ReadOnly && checkRootWritable(row.Path) != nil:
+	case !row.ReadOnly && placement.DirectoryWritable(row.Path) != nil:
 		return "root_not_writable", nil
 	}
 	free, _ := availableDirectoryBytes(dir)
 	return "", free
 }
 
-func rootResource(row *ent.RootFolder) gen.RootFolderResource {
-	body := gen.RootFolderResource{
-		Id: row.ID, Path: row.Path, Kind: gen.RootFolderResourceKind(row.MediaKind), Marker: row.Marker,
-		ReadOnly: row.ReadOnly, DefaultImport: row.DefaultImport, Version: row.Version,
-		SlotDefinitionId: nullable.NewNullNullable[any](), DefaultNamingSchemeId: nullable.NewNullNullable[string](),
-		Issues: []gen.RootFolderIssue{},
-	}
-	body.AddDefaults.AutoAdd = row.AutoAdd
-	body.ImportOptions.Method = gen.RootFolderResourceImportOptionsMethod(row.ImportMethod)
-	body.ImportOptions.VerifyHash = row.VerifyHash
-	if row.DefaultNamingSchemeID != nil {
-		body.DefaultNamingSchemeId.Set(*row.DefaultNamingSchemeID)
-	}
-	reason, free := inspectRoot(row)
-	body.FreeBytes = free
-	if reason != "" {
-		body.Issues = append(body.Issues, gen.RootFolderIssue{Code: "platform.root_unavailable", Reason: reason})
-	}
-	return body
+type View struct {
+	*ent.RootFolder
+	FreeBytes *int64
+	Issue     string
+	Scan      ScanSettings
 }
 
-func publishRootFolder(ctx context.Context, tx *store.Tx, row *ent.RootFolder, action gen.RootFolderEventAction) error {
-	return tx.Publish(ctx, "root_folders", "root_folder", gen.RootFolderEvent{
-		Type: "root_folder", Id: row.ID, Kind: gen.RootFolderEventKind(row.MediaKind), Action: action, Version: row.Version,
+func (service *Service) rootResource(row *ent.RootFolder) View {
+	reason, free := InspectRoot(row, service.availableBytes)
+	return View{RootFolder: row, FreeBytes: free, Issue: reason}
+}
+
+func PublishRootFolder(ctx context.Context, tx *store.Tx, row *ent.RootFolder, action string) error {
+	return tx.Publish(ctx, "root_folders", "root_folder", rootEvent{
+		Type: "root_folder", ID: row.ID, Kind: row.MediaKind, Action: action, Version: row.Version,
 	})
 }

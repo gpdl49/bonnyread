@@ -285,7 +285,7 @@ func (work attempt) placeMovieTargets(ctx context.Context, row *ent.Download, mo
 		case err != nil:
 			return nil, err
 		}
-		p, err := work.placeExtraTarget(ctx, row, journaled, work.app.adoption, reserve, claims)
+		p, err := work.placeExtraTarget(ctx, row, journaled, work.app.rootMu.Adoption(), reserve, claims)
 		if err != nil {
 			return nil, err
 		}

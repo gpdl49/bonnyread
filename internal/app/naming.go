@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
@@ -410,7 +412,7 @@ func resolveTVScheme(ctx context.Context, catalog *ent.Client, titleSlot *ent.Ti
 // ResolveMovieScheme reads the default movie root using the caller's
 // transaction. This catalog has only the root and built-in levels of DOM-044.
 func ResolveMovieScheme(ctx context.Context, tx *store.Tx) (gen.NamingScheme, error) {
-	root, err := defaultMovieRoot(ctx, tx.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, tx.Catalog)
 	if ent.IsNotFound(err) {
 		return builtinMovieScheme(), nil
 	}
@@ -447,7 +449,7 @@ func assignmentRoot(ctx context.Context, catalog *ent.Client, kind namingscheme.
 		}
 		return root, err
 	}
-	root, err := defaultMovieRoot(ctx, catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, catalog)
 	if ent.IsNotFound(err) {
 		return nil, problem(http.StatusNotFound, "not_found", "No default movie import root is configured.")
 	}
@@ -505,9 +507,9 @@ func (app *App) SetNamingAssignment(ctx context.Context, kind string, input gen.
 		if err != nil {
 			return err
 		}
-		id, err := rootSchemeID(ctx, tx.Catalog, stored, input.SchemeId, nil)
+		id, err := libraryroots.RootSchemeID(ctx, tx.Catalog, stored, input.SchemeId, nil)
 		if err != nil {
-			return err
+			return httpapi.RootProblem(err)
 		}
 		update := root.Update().AddVersion(1)
 		if id == nil {
@@ -527,7 +529,7 @@ func (app *App) SetNamingAssignment(ctx context.Context, kind string, input gen.
 		}
 		// Root folder events describe movie roots.
 		if stored == namingscheme.KindMovie {
-			if err := publishRootFolder(ctx, tx, updated, "updated"); err != nil {
+			if err := libraryroots.PublishRootFolder(ctx, tx, updated, "updated"); err != nil {
 				return err
 			}
 		}

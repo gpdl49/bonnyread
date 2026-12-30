@@ -6,8 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -60,11 +62,11 @@ func TestCachedProbeFeedsIncumbentsAndNaming(t *testing.T) {
 	s := h.core.store
 	m := newTestMovie(t, s, store.MovieInput{Title: "Lantern Harbor", Year: 2024})
 	file := addTestMovieFile(t, s, m.ID, m.RootID, "Lantern Harbor (2024)/Lantern.Harbor.2024.2160p.WEB-DL.HDR.x265-GRP.mkv", 8<<30, catalogfile.SourceImport)
-	if info := cachedProbe(ctx, s.Catalog, file); info != nil {
+	if info := probe.Cached(ctx, s.Catalog, file); info != nil {
 		t.Fatalf("probe without a file key = %+v", info)
 	}
 	file = s.Catalog.CatalogFile.UpdateOne(file).SetFileKey("2049:77").SetMtimeNs(1234).SaveX(ctx)
-	if info := cachedProbe(ctx, s.Catalog, file); info != nil {
+	if info := probe.Cached(ctx, s.Catalog, file); info != nil {
 		t.Fatalf("probe before caching = %+v", info)
 	}
 	data, err := json.Marshal(testProbe)
@@ -99,7 +101,7 @@ func TestCachedProbeFeedsIncumbentsAndNaming(t *testing.T) {
 
 	// A result from an older prober schema is stale and ignored.
 	s.Catalog.ProbeResult.Update().SetSchemaVersion(libraryscan.ProbeSchemaVersion - 1).ExecX(ctx)
-	if info := cachedProbe(ctx, s.Catalog, file); info != nil {
+	if info := probe.Cached(ctx, s.Catalog, file); info != nil {
 		t.Fatalf("stale probe = %+v", info)
 	}
 }

@@ -13,9 +13,10 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"sync"
 	"sync/atomic"
 	"time"
+
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
@@ -40,7 +41,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
@@ -148,12 +148,12 @@ type Config struct {
 }
 
 type App struct {
-	releaseParser   releaseparser.Engine
-	backups         *backupservice.Service
-	nodeID          string // Config.NodeID, or "local"
-	store           *store.Store
-	managed         *managed.Service
-	adoption        *libraryadoption.Library
+	releaseParser releaseparser.Engine
+	backups       *backupservice.Service
+	nodeID        string // Config.NodeID, or "local"
+	store         *store.Store
+	managed       *managed.Service
+
 	downloader      downloader
 	keepCompleted   bool
 	keepFailed      bool
@@ -164,7 +164,7 @@ type App struct {
 	downloadDir     string
 	blackholeOwner  model.BlackholeOwner
 	stateDir        string
-	rootMu          sync.RWMutex
+	rootMu          libraryroots.State
 	server          *ent.Server
 	settingsPreview map[gen.SettingsSource]*settingspreview.Client
 	observability   *observability
@@ -233,7 +233,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 		return nil, err
 	}
 	config.DownloadDir = downloads
-	if err := validateConfiguredAdoption(ctx, config); err != nil {
+	if err := libraryroots.ValidateConfiguredAdoption(ctx, rootBootstrapConfig(config)); err != nil {
 		return nil, err
 	}
 	backupConfig, err := prepareBackups(ctx, config)
@@ -264,7 +264,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	app.backups = backupservice.New(backupConfig, db, func() string { return app.stateDir }, func(ctx context.Context, path string) error {
 		app.rootMu.RLock()
 		defer app.rootMu.RUnlock()
-		return app.adoption.CheckWrite(ctx, path)
+		return app.rootMu.Adoption().CheckWrite(ctx, path)
 	})
 	app.pcdRepo = pcdstore.New(db, app.profileFormatFacts)
 	app.profiles = app.newProfileService(config.ProfileDatabaseDefaults)
@@ -522,7 +522,7 @@ func (app *App) Drain() { app.draining.Store(true) }
 func (app *App) Backup(ctx context.Context, path string) error {
 	app.rootMu.RLock()
 	defer app.rootMu.RUnlock()
-	if err := app.adoption.CheckWrite(ctx, path); err != nil {
+	if err := app.rootMu.Adoption().CheckWrite(ctx, path); err != nil {
 		return err
 	}
 	return app.store.State.Backup(ctx, path)

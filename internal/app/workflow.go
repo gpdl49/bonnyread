@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -505,7 +506,7 @@ func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *store.M
 	if !movie.Monitored {
 		return placement.Effect{}, errUnsafeImportName
 	}
-	root, err := defaultMovieRoot(ctx, tx.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, tx.Catalog)
 	if ent.IsNotFound(err) {
 		return placement.Effect{}, errUnsafeImportName
 	}
@@ -548,7 +549,7 @@ func (work attempt) importFile(ctx context.Context) error {
 	if row.SourcePath == "" || row.LibraryPath == "" || row.Sha256 == "" {
 		return errors.New("missing journaled import information")
 	}
-	root, err := defaultMovieRoot(ctx, work.app.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, work.app.store.Catalog)
 	if err != nil {
 		return err
 	}
@@ -592,7 +593,7 @@ func (work attempt) importFile(ctx context.Context) error {
 	}
 	upgrade.apply(root.ID, &effect)
 	effect.BeforeCopy = downloads.ImportSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
-	transfer, err := work.placeImport(ctx, root, work.app.adoption, effect)
+	transfer, err := work.placeImport(ctx, root, work.app.rootMu.Adoption(), effect)
 	if err != nil {
 		if err := work.restoreUpgrade(upgrade); err != nil {
 			return err
@@ -738,7 +739,7 @@ func (work attempt) reindex(ctx context.Context) error {
 	if !movie.Monitored {
 		return river.JobCancel(adoptedReadOnly())
 	}
-	root, err := defaultMovieRoot(ctx, work.app.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, work.app.store.Catalog)
 	if err != nil {
 		return err
 	}
@@ -775,7 +776,7 @@ func (work attempt) reindex(ctx context.Context) error {
 }
 
 func writeFile(ctx context.Context, tx *store.Tx, movieID int64, path string, size int64, source catalogfile.Source) error {
-	root, err := defaultMovieRoot(ctx, tx.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, tx.Catalog)
 	if err != nil {
 		return err
 	}

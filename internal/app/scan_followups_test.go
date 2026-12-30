@@ -13,13 +13,15 @@ import (
 	"testing"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -55,7 +57,7 @@ func newScanFixture(t *testing.T) *scanFixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = core.Close() })
-	root, err := defaultMovieRoot(ctx, core.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,7 +486,7 @@ func TestImportSuppressesWatcherForItsWrites(t *testing.T) {
 		row, err = core.store.Catalog.Download.Get(ctx, marker)
 		return err == nil && row.Phase == download.PhaseImported
 	})
-	root, err := defaultMovieRoot(ctx, core.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}

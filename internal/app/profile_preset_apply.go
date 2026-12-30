@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -204,7 +206,7 @@ func (app *App) ApplyNamingPreset(ctx context.Context, id int64) (gen.NamingPres
 				}
 				// Root folder events describe movie roots.
 				if kind == namingscheme.KindMovie {
-					if err := publishRootFolder(ctx, tx, updated, "updated"); err != nil {
+					if err := libraryroots.PublishRootFolder(ctx, tx, updated, "updated"); err != nil {
 						return err
 					}
 				}

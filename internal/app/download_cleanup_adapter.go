@@ -5,6 +5,8 @@ import (
 	"errors"
 	"path/filepath"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -69,7 +71,7 @@ func (work attempt) releaseImportedSource(ctx context.Context, row *ent.Download
 	} else {
 		work.app.rootMu.RLock()
 		defer work.app.rootMu.RUnlock()
-		root, err = defaultMovieRoot(ctx, work.app.store.Catalog)
+		root, err = libraryroots.DefaultMovieRoot(ctx, work.app.store.Catalog)
 	}
 	if ent.IsNotFound(err) {
 		return placement.ErrConflict

@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/proberesult"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
@@ -22,7 +24,7 @@ func TestProbeCache(t *testing.T) {
 		config := rootFolderTestConfig(t, false)
 		config.Database = store.PostgreSQL(storetest.PostgresDSN(t))
 		core := openTestApp(t, config)
-		root, err := defaultMovieRoot(t.Context(), core.store.Catalog)
+		root, err := libraryroots.DefaultMovieRoot(t.Context(), core.store.Catalog)
 		if err != nil {
 			t.Fatal(err)
 		}

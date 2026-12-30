@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -346,7 +348,7 @@ func TestNamingPreviewReadOnly(t *testing.T) {
 	core, config := openNamingTestApp(t, SettingsPreviewSource{}, false)
 	send := namingRequest(t, core, config)
 	ctx := t.Context()
-	library, err := defaultMovieRoot(ctx, core.store.Catalog)
+	library, err := libraryroots.DefaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -24,7 +26,7 @@ func TestRecycleBinRetireAndPurge(t *testing.T) {
 		config := indexerTestConfig(t)
 		config.Database = db
 		app := openTestApp(t, config)
-		root, err := defaultMovieRoot(ctx, app.store.Catalog)
+		root, err := libraryroots.DefaultMovieRoot(ctx, app.store.Catalog)
 		if err != nil {
 			t.Fatal(err)
 		}

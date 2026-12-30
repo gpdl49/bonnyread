@@ -12,13 +12,15 @@ import (
 	"testing"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -279,7 +281,7 @@ func testMovieMetadata(t *testing.T, database store.DatabaseConfig, enabled bool
 
 	// A scan keeps the writers' rows, including the hidden .plexmatch, and
 	// does not add duplicates.
-	movieRoot, err := defaultMovieRoot(ctx, app.store.Catalog)
+	movieRoot, err := libraryroots.DefaultMovieRoot(ctx, app.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}

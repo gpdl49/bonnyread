@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/riverqueue/river"
@@ -132,7 +134,7 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = core.Close() })
 	catalog := core.store.Catalog
-	root, err := defaultMovieRoot(ctx, catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, catalog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -488,7 +490,7 @@ func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig)
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = core.Close() })
-	root, err := defaultMovieRoot(ctx, core.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}
