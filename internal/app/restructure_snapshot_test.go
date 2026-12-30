@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -133,6 +134,13 @@ func TestRestructureSnapshot(t *testing.T) {
 	}
 	for _, id := range app.observability.health.CheckIDs() {
 		record("health.id", id)
+	}
+	tasks := housekeeping.NewRegistry()
+	if err := app.registrar.BindHousekeepers(tasks); err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range tasks.Tasks() {
+		record("housekeeping.task", task.Name)
 	}
 	for _, events := range []struct {
 		view  string

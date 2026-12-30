@@ -69,28 +69,30 @@ var stalledFast = policy.Policy{ID: "stall", Name: "Stall", Enabled: true, Prior
 // Global simulate mode records would_fail and leaves the download alone
 // (DLD-060): no phase change, no blocklist entry.
 func TestDownloadPolicySimulateRecordsWouldFail(t *testing.T) {
-	s := newSeedingHarness(t, nil, boolPointer(false), nil)
-	setPolicies(t, s, true, stalledFast)
-	firings := map[string]string{"condition": "no_progress", "action": "would_fail"}
-	before := seriestest.Value("bonnyread_download_policy_firings_total", firings)
-	s.fake.SetState("stalledDL", 0.4, 600)
-	got := s.waitEvent("would_fail")
-	if got.Reason == nil || *got.Reason != "no_progress" {
-		t.Fatalf("would_fail event = %+v", got)
-	}
-	time.Sleep(3 * observationDelay)
-	if row := s.row(); row.Phase != download.PhaseDownloading {
-		t.Fatalf("simulated policy changed the phase to %s", row.Phase)
-	}
-	if n, _ := s.app.store.Catalog.Blocklist.Query().Count(s.ctx); n != 0 {
-		t.Fatalf("simulated policy blocklisted %d releases", n)
-	}
-	if n := len(s.events("would_fail")); n != 1 {
-		t.Fatalf("would_fail recorded %d times in one episode", n)
-	}
-	if got := seriestest.Value("bonnyread_download_policy_firings_total", firings) - before; got != 1 {
-		t.Fatalf("would_fail firings metric = %v, want 1", got)
-	}
+	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+		s := newSeedingHarnessOn(t, db, nil, boolPointer(false), nil)
+		setPolicies(t, s, true, stalledFast)
+		firings := map[string]string{"condition": "no_progress", "action": "would_fail"}
+		before := seriestest.Value("bonnyread_download_policy_firings_total", firings)
+		s.fake.SetState("stalledDL", 0.4, 600)
+		got := s.waitEvent("would_fail")
+		if got.Reason == nil || *got.Reason != "no_progress" {
+			t.Fatalf("would_fail event = %+v", got)
+		}
+		time.Sleep(3 * observationDelay)
+		if row := s.row(); row.Phase != download.PhaseDownloading {
+			t.Fatalf("simulated policy changed the phase to %s", row.Phase)
+		}
+		if n, _ := s.app.store.Catalog.Blocklist.Query().Count(s.ctx); n != 0 {
+			t.Fatalf("simulated policy blocklisted %d releases", n)
+		}
+		if n := len(s.events("would_fail")); n != 1 {
+			t.Fatalf("would_fail recorded %d times in one episode", n)
+		}
+		if got := seriestest.Value("bonnyread_download_policy_firings_total", firings) - before; got != 1 {
+			t.Fatalf("would_fail firings metric = %v, want 1", got)
+		}
+	})
 }
 
 // notify publishes download.attention once per episode (DLD-057); stop
@@ -199,7 +201,7 @@ func TestDownloadPolicyFailAppliesActionParams(t *testing.T) {
 	setPolicies(t, s, false, fail)
 	s.fake.SetState("stalledDL", 0.4, 600)
 	row := s.waitFor(func(row *ent.Download) bool { return row.Phase == download.PhaseFailed })
-	if row.Detail != "no_progress" || row.Removal != nil || row.RetentionDetail != retentionKeptFailure {
+	if row.Detail != "no_progress" || row.Removal != nil || row.RetentionDetail != downloads.RetentionKeptFailure {
 		t.Fatalf("failed row = %s removal %v detail %s", row.Detail, row.Removal, row.RetentionDetail)
 	}
 	if n, _ := s.app.store.Catalog.Blocklist.Query().Where(blocklist.DownloadIDEQ(s.id)).Count(s.ctx); n != 0 {

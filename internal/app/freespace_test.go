@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 )
@@ -23,18 +25,18 @@ func (f *spaceTestDownloader) AvailableBytes(context.Context) (*int64, error) {
 func TestImportSpaceRefusalAndPublishedReplay(t *testing.T) {
 	ctx := t.Context()
 	base := t.TempDir()
-	downloads, library := filepath.Join(base, "downloads"), filepath.Join(base, "library")
-	for _, dir := range []string{downloads, library} {
+	downloadDir, library := filepath.Join(base, "downloads"), filepath.Join(base, "library")
+	for _, dir := range []string{downloadDir, library} {
 		if err := os.Mkdir(dir, 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	const source = "source.mkv"
 	const destination = "Movie (2024).mkv"
-	if err := os.WriteFile(filepath.Join(downloads, source), []byte("synthetic payload"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(downloadDir, source), []byte("synthetic payload"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	roots, err := placement.Open(downloads, library)
+	roots, err := placement.Open(downloadDir, library)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,8 +53,8 @@ func TestImportSpaceRefusalAndPublishedReplay(t *testing.T) {
 		return &free, nil
 	}
 	effect := placement.Effect{AttemptID: uuid.New(), ID: "test-space", Source: source, Destination: destination, Fingerprint: fingerprint,
-		BeforeCopy: importSpaceCheck(readSpace, fingerprint.Size, reserve), Methods: []placement.Method{placement.MethodCopy}}
-	if _, err := roots.Commit(ctx, effect); !errors.Is(err, errMinimumFreeSpace) {
+		BeforeCopy: downloads.ImportSpaceCheck(readSpace, fingerprint.Size, reserve), Methods: []placement.Method{placement.MethodCopy}}
+	if _, err := roots.Commit(ctx, effect); !errors.Is(err, downloads.ErrMinimumFreeSpace) {
 		t.Fatalf("space refusal=%v", err)
 	}
 	if files, err := os.ReadDir(library); err != nil || len(files) != 0 {

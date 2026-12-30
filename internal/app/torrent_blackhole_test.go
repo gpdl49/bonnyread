@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
@@ -167,7 +169,7 @@ func TestBlackholeSettings(t *testing.T) {
 			}(),
 			"max age over a year": func() gen.TorrentClientInput {
 				i := blackholeInput(watch, completed, 60)
-				i.Blackhole.MaxAgeSeconds = ptr(int64(maxBlackholeMaxAge + 1))
+				i.Blackhole.MaxAgeSeconds = ptr(int64(downloads.MaxBlackholeMaxAge + 1))
 				return i
 			}(),
 			"unknown max age action": func() gen.TorrentClientInput {
@@ -196,7 +198,7 @@ func TestBlackholeSettings(t *testing.T) {
 			t.Fatalf("saved blackhole = %+v, %v", got, err)
 		}
 		// The max_age policy defaults to notify after 7 days; magnets stay off.
-		if *got.Blackhole.MaxAgeSeconds != defaultBlackholeMaxAge || *got.Blackhole.MaxAgeAction != "notify" || *got.Blackhole.SaveMagnetFiles {
+		if *got.Blackhole.MaxAgeSeconds != downloads.DefaultBlackholeMaxAge || *got.Blackhole.MaxAgeAction != "notify" || *got.Blackhole.SaveMagnetFiles {
 			t.Fatalf("blackhole defaults = %+v", got.Blackhole)
 		}
 		custom := blackholeInput(watch, completed, 30)

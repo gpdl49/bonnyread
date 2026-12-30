@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
@@ -43,9 +45,7 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 		BeforeMaintenance: func(register housekeeping.RegisterTask) error {
 			db := app.store
 			// Staging directories of terminal downloads (05-downloads §10, §11).
-			if err := register("downloads.staging", 10*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
-				return housekeeping.Result{}, app.sweepStaging(ctx)
-			}); err != nil {
+			if err := app.downloadStaging().Register(register); err != nil {
 				return err
 			}
 			if err := app.profileService().RegisterGarbageCollection(register); err != nil {
@@ -77,7 +77,7 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 			return nil
 		},
 		AfterMaintenance: func(register housekeeping.RegisterTask) error {
-			if err := app.registerTorrentSeeding(register); err != nil {
+			if err := downloads.RegisterSeeding(app.store, app.enqueueSeed, register); err != nil {
 				return err
 			}
 			if err := app.downloadCleanup().Register(register); err != nil {

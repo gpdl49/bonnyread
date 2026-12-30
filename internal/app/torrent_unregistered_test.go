@@ -53,8 +53,10 @@ func TestTorrentReannounceLoopEndsThenUnregisteredFails(t *testing.T) {
 	s.fake.SetState("downloading", 0.2, 600)
 	s.fake.SetTracker(&qbtest.Tracker{Status: 4, Message: "Unregistered torrent"})
 	row := s.waitFor(func(row *ent.Download) bool { return row.Phase == download.PhaseFailed })
-	if row.Detail != "unregistered" || row.ReannounceAttempts != 3 || s.fake.Reannounces() != 3 {
-		t.Fatalf("failure = %s attempts=%d reannounces=%d", row.Detail, row.ReannounceAttempts, s.fake.Reannounces())
+	// The final reannounce runs in its own client action job.
+	waitUntil(t, s.ctx, func() bool { return s.fake.Reannounces() >= 3 })
+	if calls := s.fake.Reannounces(); row.Detail != "unregistered" || row.ReannounceAttempts != 3 || calls != 3 {
+		t.Fatalf("failure = %s attempts=%d reannounces=%d", row.Detail, row.ReannounceAttempts, calls)
 	}
 }
 
@@ -75,9 +77,9 @@ func TestTorrentPublicUnregisteredNotReannounced(t *testing.T) {
 // obligation; linked data is removed without its data even when the client
 // removes data by default (DLD-101).
 func TestTorrentSeedingUnregisteredVoidsObligation(t *testing.T) {
-	after := seedUnregisteredAfter
-	seedUnregisteredAfter = 2
-	t.Cleanup(func() { seedUnregisteredAfter = after })
+	after := downloads.SeedUnregisteredAfter
+	downloads.SeedUnregisteredAfter = 2
+	t.Cleanup(func() { downloads.SeedUnregisteredAfter = after })
 	s := newSeedingHarness(t, map[string]string{"minimumratio": "5", "minimumseedtime": "9999999"}, boolPointer(true),
 		func(update *ent.TorrentClientUpdateOne) { update.SetRemoval(torrentclient.RemovalRemoveData) })
 	payload, library := s.importAndSeed()

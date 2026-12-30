@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/riverqueue/river"
@@ -43,7 +45,7 @@ func packRefusalCode(err error) (importpipeline.Code, bool) {
 		return importpipeline.DestinationInvalid, true
 	case errors.Is(err, errTVImportRoot), errors.Is(err, placement.ErrRootMarkerMismatch), errors.Is(err, placement.ErrRootMarkerMissing):
 		return importpipeline.RootFolderMissing, true
-	case errors.Is(err, errMinimumFreeSpace):
+	case errors.Is(err, downloads.ErrMinimumFreeSpace):
 		return importpipeline.MinimumFreeSpace, true
 	case errors.Is(err, store.ErrTVImportSlotCovered):
 		return importpipeline.AlreadyImported, true

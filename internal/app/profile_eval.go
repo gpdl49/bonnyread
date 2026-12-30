@@ -170,7 +170,7 @@ func (e *movieEvaluation) verdict(ctx context.Context, id, indexerID string, rel
 		result.Reasons = []string{evaluation.ProfileMissing}
 		result.Matched = evaluate.MatchesMovie(e.engine, release.Title, e.target)
 	} else {
-		target := torrentEvaluationTarget(ctx, e.target, string(result.Protocol))
+		target := downloads.TorrentEvaluationTarget(ctx, e.target, string(result.Protocol))
 		d := e.compiled.Evaluate(ctx, evaluation.EvaluateRelease(id, indexerID, release), target, e.options)
 		evaluation.ApplyVerdict(&result, e.profile, d)
 	}

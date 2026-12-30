@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -108,14 +110,14 @@ func TestPlatformLibraryKeys(t *testing.T) {
 		}
 
 		// Extraction: one per node, independent across nodes.
-		extractOne := attemptOn(one, extractAction)
+		extractOne := attemptOn(one, downloads.ExtractAction)
 		if _, err := extractOne.holdLibraryKey(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := attemptOn(one, extractAction).holdLibraryKey(ctx); !isSnooze(err) {
+		if _, err := attemptOn(one, downloads.ExtractAction).holdLibraryKey(ctx); !isSnooze(err) {
 			t.Fatalf("second extraction on one node = %v, want a snooze", err)
 		}
-		if _, err := attemptOn(two, extractAction).holdLibraryKey(ctx); err != nil {
+		if _, err := attemptOn(two, downloads.ExtractAction).holdLibraryKey(ctx); err != nil {
 			t.Fatalf("extraction on the other node: %v", err)
 		}
 	})
