@@ -31,7 +31,7 @@ func (app *Service) CreateDelayProfile(ctx context.Context, input DelayProfileIn
 		if body, err = ReadDelayProfile(ctx, tx.Catalog, row); err != nil {
 			return err
 		}
-		return profileChanged(ctx, tx, audit, "delay_profile", row.ID, row.Name, "created")
+		return ProfileChanged(ctx, tx, audit, "delay_profile", row.ID, row.Name, "created")
 	})
 	return body, err
 }
@@ -71,7 +71,7 @@ func (app *Service) ReplaceDelayProfile(ctx context.Context, id int64, matchesVe
 		if err := app.holds.Slots(ctx, tx, body.Slots...); err != nil {
 			return err
 		}
-		return profileChanged(ctx, tx, audit, "delay_profile", row.ID, row.Name, "updated")
+		return ProfileChanged(ctx, tx, audit, "delay_profile", row.ID, row.Name, "updated")
 	})
 	return body, err
 }
@@ -98,7 +98,7 @@ func (app *Service) DeleteDelayProfile(ctx context.Context, id int64, matchesVer
 		if err := tx.Catalog.DelayProfile.DeleteOneID(id).Exec(ctx); err != nil {
 			return err
 		}
-		return profileChanged(ctx, tx, audit, "delay_profile", row.ID, row.Name, "deleted")
+		return ProfileChanged(ctx, tx, audit, "delay_profile", row.ID, row.Name, "deleted")
 	})
 }
 

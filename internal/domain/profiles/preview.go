@@ -58,7 +58,7 @@ func (app *Service) PreviewProfileDatabase(ctx context.Context, id int64, commit
 		}
 		return app.repo.StorePcdUpdatePreview(ctx, id, preview)
 	}
-	slots := &previewSlots{newCutoff: app.newCutoffFunc}
+	slots := &previewSlots{newCutoff: app.newCutoff}
 	preview, err := app.repo.PreviewPcdPull(ctx, pullApply(row, pcdpull.TriggerManual, prepared, ""), pcdstore.PcdPreviewHooks{
 		Before: func(ctx context.Context, tx *store.Tx) error { return slots.measure(ctx, tx, id, false) },
 		After:  func(ctx context.Context, tx *store.Tx) error { return slots.measure(ctx, tx, id, true) },

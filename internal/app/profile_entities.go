@@ -18,7 +18,7 @@ import (
 // (PRF-104), checks the If-Match revision and records one audit event.
 //
 // Each write re-materialises the database's effective rows in the same
-// transaction (store.MaterialisePcd), so evaluation reads the new state and
+// transaction (pcdstore materialisation), so evaluation reads the new state and
 // profiles.changed is published only when an effective row changed.
 //
 // Draft-layer writes need profile:execute:publish (OPN-205 proposed
