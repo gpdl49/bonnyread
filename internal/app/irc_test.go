@@ -101,7 +101,7 @@ func TestIRCIndexerSettingsAndInject(t *testing.T) {
 		}
 	}
 	saved, err := app.store.Catalog.IndexerDiscoveredRelease.Query().
-		Where(indexerdiscoveredrelease.ReleaseKeyEQ(managedResultID(row.Id.String(), irc.TorrentKey("987654")))).Only(ctx)
+		Where(indexerdiscoveredrelease.ReleaseKeyEQ(managed.ManagedResultID(row.Id.String(), irc.TorrentKey("987654")))).Only(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestIRCNetworkLifecycle(t *testing.T) {
 	defer srv.Close()
 	host, port := srv.Addr()
 	row := createIRCIndexer(t, app)
-	def, _, err := ircDefinition(ctx, app.store.Catalog, "torrentleech")
+	def, _, err := managed.IRCDefinitionByID(ctx, app.store.Catalog, "torrentleech")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,13 +161,13 @@ func TestIRCNetworkLifecycle(t *testing.T) {
 		t.Fatal("a stale ETag was accepted")
 	}
 
-	app.irc.supervisor.Reload = 200 * time.Millisecond
+	app.managed.IRCSupervisorForTest().Reload = 200 * time.Millisecond
 	// The default first reconnect delay, 15 s, is as long as waitForIRC waits.
-	app.irc.supervisor.Connect = func(ctx context.Context, cfg irc.Config, h irc.Handler) {
+	app.managed.IRCSupervisorForTest().Connect = func(ctx context.Context, cfg irc.Config, h irc.Handler) {
 		cfg.Backoff.Min = 200 * time.Millisecond
 		irc.Run(ctx, cfg, h)
 	}
-	app.startIRC(ctx)
+	app.managed.StartIRC(ctx)
 	if !srv.WaitJoined(channel.Name, 15*time.Second) {
 		t.Fatal("the network did not join the announce channel")
 	}
@@ -185,7 +185,7 @@ func TestIRCNetworkLifecycle(t *testing.T) {
 	srv.Say(channel.Name, channel.Announcers[0], ircAnnounceLine("555001", "Another Invented Show S01E01 720p WEB H264-GRP"))
 	waitForIRC(t, func() bool {
 		n, _ := app.store.Catalog.IndexerDiscoveredRelease.Query().
-			Where(indexerdiscoveredrelease.ReleaseKeyEQ(managedResultID(row.Id.String(), irc.TorrentKey("555001")))).Count(ctx)
+			Where(indexerdiscoveredrelease.ReleaseKeyEQ(managed.ManagedResultID(row.Id.String(), irc.TorrentKey("555001")))).Count(ctx)
 		return n == 1
 	})
 	got, _, err := app.GetIrcNetwork(ctx, network.Id.String())
@@ -214,7 +214,7 @@ func TestIRCNetworkLifecycle(t *testing.T) {
 		n, err := app.store.Catalog.IrcNetwork.Get(ctx, network.Id.String())
 		return err == nil && n.State == string(irc.StateConnected)
 	})
-	app.stopIRC()
+	app.managed.StopIRC()
 	n, err := app.store.Catalog.IrcNetwork.Get(ctx, network.Id.String())
 	if err != nil || n.State != string(irc.StateStopped) || n.HolderNode != "" {
 		t.Fatalf("network after stop %+v %v", n, err)
@@ -256,17 +256,17 @@ func waitForIRC(t *testing.T, ok func() bool) {
 
 func TestRSSReleaseKeyUsesTrackerTorrentID(t *testing.T) {
 	rss := acquisition.Release{GUID: "https://www.torrentleech.org/torrent/987654", Key: strings.Repeat("a", 64)}
-	if got := rssReleaseKey(&ent.Indexer{IrcDefinitionID: "torrentleech"}, rss); got != irc.TorrentKey("987654") {
+	if got := managed.RSSReleaseKey(&ent.Indexer{IrcDefinitionID: "torrentleech"}, rss); got != irc.TorrentKey("987654") {
 		t.Fatalf("IRC-linked key %q", got)
 	}
-	if got := rssReleaseKey(&ent.Indexer{DefinitionID: "torrentleech"}, rss); got != irc.TorrentKey("987654") {
+	if got := managed.RSSReleaseKey(&ent.Indexer{DefinitionID: "torrentleech"}, rss); got != irc.TorrentKey("987654") {
 		t.Fatalf("Cardigann-linked key %q", got)
 	}
-	if got := rssReleaseKey(&ent.Indexer{}, rss); got != rss.Key {
+	if got := managed.RSSReleaseKey(&ent.Indexer{}, rss); got != rss.Key {
 		t.Fatalf("unlinked key %q", got)
 	}
 	rss.GUID = "urn:other:1"
-	if got := rssReleaseKey(&ent.Indexer{IrcDefinitionID: "torrentleech"}, rss); got != rss.Key {
+	if got := managed.RSSReleaseKey(&ent.Indexer{IrcDefinitionID: "torrentleech"}, rss); got != rss.Key {
 		t.Fatalf("unmatched key %q", got)
 	}
 }

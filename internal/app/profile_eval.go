@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"path/filepath"
 	"slices"
@@ -279,7 +281,7 @@ func evaluateRelease(id, indexerID string, release acquisition.Release) evaluate
 	if peers := attributeInt(release.Attributes, "peers"); peers >= 0 && r.Seeders >= 0 {
 		r.Leechers = max(peers-r.Seeders, 0)
 	}
-	announceRelease(&r, release.Attributes)
+	managed.AnnounceRelease(&r, release.Attributes)
 	return r
 }
 

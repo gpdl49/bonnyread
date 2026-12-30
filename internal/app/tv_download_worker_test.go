@@ -61,7 +61,7 @@ func newTVWorkerFixture(t *testing.T, database store.DatabaseConfig) *tvWorkerFi
 	var err error
 	f.must(f.app.store.Transact(f.Context(), func(tx *store.Tx) error {
 		f.row, _, err = tx.ClaimTVGrab(f.Context(), f.slot.ID, model.Release{Protocol: model.ProtocolUsenet,
-			ID: managedResultID(f.indexerID, strings.Repeat("a", 64)), Title: tvImportRelease, NZBURL: f.indexerURL + "/api?t=get&id=fixture"})
+			ID: managed.ManagedResultID(f.indexerID, strings.Repeat("a", 64)), Title: tvImportRelease, NZBURL: f.indexerURL + "/api?t=get&id=fixture"})
 		return err
 	}))
 	return f

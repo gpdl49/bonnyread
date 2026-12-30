@@ -97,7 +97,7 @@ func TestRSSIndexerPollAndGrab(t *testing.T) {
 		t.Fatalf("movie queries = %v", queries)
 	}
 	before := feeds.Load()
-	rss, _, err := app.pollIndexerRSS(ctx, row)
+	rss, _, err := app.managed.PollIndexerRSS(ctx, row)
 	if err != nil || len(rss) != 1 || rss[0].Protocol != model.ProtocolTorrent || rss[0].Size != 1_500_000_000 || feeds.Load() != before+1 {
 		t.Fatalf("rss = %+v, %v", rss, err)
 	}

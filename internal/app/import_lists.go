@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"errors"
 	"fmt"
@@ -37,7 +39,7 @@ type importListSyncArgs struct {
 func (importListSyncArgs) Kind() string { return "import_list_sync" }
 
 func (importListSyncArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{UniqueOpts: indexerPendingUnique()}
+	return river.InsertOpts{UniqueOpts: managed.IndexerPendingUnique()}
 }
 
 type importListSyncWorker struct {

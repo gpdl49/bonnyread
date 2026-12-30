@@ -101,7 +101,7 @@ func TestNativeIndexerSearchRSSAndGrab(t *testing.T) {
 	if len(queries) == 0 {
 		t.Fatalf("no movie queries for caps %+v", caps)
 	}
-	releases, _, err := app.indexerPages(ctx, row, client, "interactive", caps, queries[0], categories, nil)
+	releases, _, err := app.managed.IndexerPages(ctx, row, client, "interactive", caps, queries[0], categories, nil)
 	if err != nil || len(releases) != 1 || releases[0].Protocol != model.ProtocolTorrent ||
 		releases[0].Attributes["downloadvolumefactor"] != "0" || releases[0].Download == "" {
 		t.Fatalf("search releases = %+v, %v", releases, err)
@@ -112,7 +112,7 @@ func TestNativeIndexerSearchRSSAndGrab(t *testing.T) {
 		}
 	}
 
-	rss, _, err := app.pollIndexerRSS(ctx, row)
+	rss, _, err := app.managed.PollIndexerRSS(ctx, row)
 	if err != nil || len(rss) != 1 || rss[0].Key != releases[0].Key {
 		t.Fatalf("rss = %+v, %v", rss, err)
 	}

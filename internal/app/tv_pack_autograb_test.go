@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -95,7 +97,7 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 		name := "Quiet.Harbor.S01.1080p.WEB-DL.H264-Test"
 		sum := sha256.Sum256([]byte(name))
 		key := hex.EncodeToString(sum[:])
-		pack := newGrabCandidate(managedResultID(indexerID, key), indexerID, acquisition.Release{
+		pack := newGrabCandidate(managed.ManagedResultID(indexerID, key), indexerID, acquisition.Release{
 			Key: key, Title: name, Size: 4_500_000_000, Download: server.URL + "/getnzb/" + key + ".nzb", PublishedAt: now,
 		}, pendinggrab.SourceAutomatic, now)
 		var result tvAutograbResult
@@ -145,7 +147,7 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 		// Its gain slots are InFlight: the next automatic run grabs nothing
 		// else for them.
 		other := strings.Repeat("a", 64)
-		single := newGrabCandidate(managedResultID(indexerID, other), indexerID, acquisition.Release{
+		single := newGrabCandidate(managed.ManagedResultID(indexerID, other), indexerID, acquisition.Release{
 			Key: other, Title: "Quiet.Harbor.S01E02.1080p.WEB-DL.H264-Test", Size: 1_500_000_000,
 			Download: server.URL + "/getnzb/" + other + ".nzb", PublishedAt: now,
 		}, pendinggrab.SourceAutomatic, now)

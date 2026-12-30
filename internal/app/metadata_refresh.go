@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"fmt"
 	"log/slog"
@@ -124,7 +126,7 @@ func (app *App) planMetadataRefresh(ctx context.Context) error {
 		_, err := app.store.ClaimRefreshRoots(ctx, string(source), priorities, now, budget, refreshLease,
 			func(tx *store.Tx, root *ent.MetadataRefresh) error {
 				_, err := app.store.Queue.InsertTx(ctx, tx.SQL, metadataRefreshArgs{Key: refreshKey(root), Root: root.ID},
-					&river.InsertOpts{UniqueOpts: indexerPendingUnique()})
+					&river.InsertOpts{UniqueOpts: managed.IndexerPendingUnique()})
 				return err
 			})
 		if err != nil {

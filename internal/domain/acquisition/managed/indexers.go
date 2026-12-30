@@ -255,7 +255,7 @@ func IndexerETag(row *ent.Indexer) string {
 	if state := row.Edges.State; state != nil && state.CapsFetchedAt != nil {
 		return fmt.Sprintf("\"%d-%d\"", row.Version, state.CapsFetchedAt.UnixNano())
 	}
-	return strconv.Quote(strconv.Itoa(row.Version))
+	return versionTag(row.Version)
 }
 
 func checkIndexerTag(row *ent.Indexer, tag string) error {
@@ -470,7 +470,7 @@ func (app *Service) checkIndexerIRCDefinition(ctx context.Context, catalog *ent.
 	if row.IrcDefinitionID == "" {
 		return nil
 	}
-	if err := app.resolveIRCDefinition(ctx, catalog, row.IrcDefinitionID); err != nil {
+	if _, _, err := IRCDefinitionByID(ctx, catalog, row.IrcDefinitionID); err != nil {
 		return problem(422, "validation_failed", "Choose an available IRC definition.")
 	}
 	return nil
@@ -536,3 +536,5 @@ func (app *Service) ListIndexers(ctx context.Context, position *IndexerPosition,
 	}
 	return query.Order(ent.Asc(indexer.FieldPriority, indexer.FieldID)).WithState().Limit(limit).All(ctx)
 }
+
+func versionTag(version int) string { return strconv.Quote(strconv.Itoa(version)) }

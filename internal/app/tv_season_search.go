@@ -119,10 +119,10 @@ func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sna
 	}
 	for _, query := range queries {
 		query.Set("cat", strings.Join(categoryIDs, ","))
-		releases, _, err := app.indexerPages(ctx, row, client, purpose, caps, query, categories, nil)
+		releases, _, err := app.managed.IndexerPages(ctx, row, client, purpose, caps, query, categories, nil)
 		matched := false
 		for _, release := range releases {
-			if len(result.Candidates) == maxIndexerResults {
+			if len(result.Candidates) == managed.MaxIndexerResults {
 				break
 			}
 			if seen[release.Key] {
@@ -142,7 +142,7 @@ func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sna
 			result.Candidates = append(result.Candidates, candidate)
 		}
 		result.Outcome = indexerOutcome(err, len(result.Candidates))
-		if err != nil || matched || len(result.Candidates) == maxIndexerResults {
+		if err != nil || matched || len(result.Candidates) == managed.MaxIndexerResults {
 			break
 		}
 	}
@@ -179,7 +179,7 @@ func tvSeasonQueries(season *evaluate.SeasonTarget, tvdbID int64, caps acquisiti
 }
 
 func (snapshot *tvSeasonEvaluation) evaluate(ctx context.Context, row *ent.Indexer, release acquisition.Release) evaluate.Decision {
-	id := managedResultID(row.ID, release.Key)
+	id := managed.ManagedResultID(row.ID, release.Key)
 	if rawID := release.Attributes["tvdbid"]; rawID != "" {
 		if providerID, err := strconv.ParseInt(rawID, 10, 64); err != nil || providerID != snapshot.tvdbID {
 			return evaluate.Decision{ReleaseID: id, Verdict: evaluate.Reject, Findings: []evaluate.Finding{{

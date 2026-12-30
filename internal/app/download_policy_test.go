@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"fmt"
 	stdmaps "maps"
 	"slices"
@@ -239,7 +241,7 @@ func TestDownloadContentCheckpoint(t *testing.T) {
 		t.Cleanup(fake.Close)
 		configureFakeTorrent(t, f.app, fake)
 		ctx := f.Context()
-		release := model.Release{Protocol: model.ProtocolTorrent, ID: managedResultID(f.indexerID, strings.Repeat("d", 64)),
+		release := model.Release{Protocol: model.ProtocolTorrent, ID: managed.ManagedResultID(f.indexerID, strings.Repeat("d", 64)),
 			Title: tvImportRelease, NZBURL: "magnet:?xt=urn:btih:" + strings.Repeat("d", 40)}
 		var claim store.TVTorrentClaim
 		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {

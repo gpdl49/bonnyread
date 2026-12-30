@@ -23,7 +23,7 @@ func (app *App) Shutdown(ctx context.Context, drainUntil, workUntil time.Time, c
 	go func() {
 		err := app.scheduler.Quiesce(ctx)
 		app.stopScans()
-		app.stopIRC()
+		app.managed.StopIRC()
 		dispatchDone <- errors.Join(err, app.node.ReleaseLeases(ctx))
 	}()
 

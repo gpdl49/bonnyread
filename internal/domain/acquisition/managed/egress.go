@@ -4,7 +4,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/egress"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"strconv"
 
 	"context"
 	"fmt"
@@ -68,7 +67,7 @@ func (app *Service) AssignOutbound(ctx context.Context, id, tag string, patch fu
 		if err != nil {
 			return err
 		}
-		if tag != strconv.Quote(strconv.Itoa(row.Version)) {
+		if tag != versionTag(row.Version) {
 			return problem(412, "precondition_failed", "The outbound settings changed. Reload and try again.")
 		}
 		patch(row)

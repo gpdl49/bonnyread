@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -84,7 +86,7 @@ type tvImportRecoveryArgs struct{}
 func (tvImportRecoveryArgs) Kind() string { return "tv_import_recovery" }
 
 func (tvImportRecoveryArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: tvQueue, MaxAttempts: 1, UniqueOpts: indexerPendingUnique()}
+	return river.InsertOpts{Queue: tvQueue, MaxAttempts: 1, UniqueOpts: managed.IndexerPendingUnique()}
 }
 
 // tvImportRecoveryWorker blocks imports whose job River discarded. River owns

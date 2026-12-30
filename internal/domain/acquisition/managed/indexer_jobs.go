@@ -1,0 +1,346 @@
+package managed
+
+import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
+	"github.com/gpdl49/bonnyread/internal/platform/schedule"
+	"net/url"
+
+	"context"
+	"errors"
+	"strconv"
+	"time"
+
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerdiscoveredrelease"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+)
+
+type IndexerDispatchArgs struct{}
+
+func (IndexerDispatchArgs) Kind() string { return "indexer_dispatch" }
+
+type IndexerEvaluateArgs struct {
+	IDs []int `json:"ids"`
+	// Links carries each new Usenet release's NZB link, API key removed, by
+	// discovered release ID. The discovered rows stay link-free audit
+	// records; automatic grab needs the link (EVL-093).
+	Links map[string]string `json:"links,omitempty"`
+}
+
+func (IndexerEvaluateArgs) Kind() string { return "indexer_evaluate_rss" }
+
+type IndexerAutomaticArgs struct{}
+
+func (IndexerAutomaticArgs) Kind() string { return "indexer_automatic_search" }
+
+func IndexerPendingUnique() river.UniqueOpts {
+	return river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
+		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
+		rivertype.JobStateRetryable, rivertype.JobStateScheduled,
+	}}
+}
+
+type indexerDispatchWorker struct {
+	river.WorkerDefaults[IndexerDispatchArgs]
+	app *Service
+}
+
+func (w *indexerDispatchWorker) Work(ctx context.Context, job *river.Job[IndexerDispatchArgs]) error {
+	fence, err := w.app.store.Claim(ctx, "indexer:rss-dispatch", job.JobRow)
+	if err != nil {
+		return err
+	}
+	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
+		// RSS polls come from the platform scheduler (rss:indexer:<id>);
+		// this job only expires indexer records.
+		now := time.Now().UTC()
+		if _, err := tx.Catalog.IndexerDiscoveredRelease.Delete().Where(
+			indexerdiscoveredrelease.DiscoveredAtLT(now.Add(-14 * 24 * time.Hour))).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.Catalog.IndexerSearch.Delete().Where(indexersearch.ExpiresAtLTE(now)).Exec(ctx); err != nil {
+			return err
+		}
+		return nil
+	})
+}
+
+type indexerRSSWorker struct {
+	river.WorkerDefaults[IndexerRSSArgs]
+	app *Service
+}
+
+func (w *indexerRSSWorker) Work(ctx context.Context, job *river.Job[IndexerRSSArgs]) error {
+	row, err := w.app.store.Catalog.Indexer.Query().Where(indexer.IDEQ(job.Args.ID)).WithState().Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil || !row.EnableRss || len(row.MovieCategories) == 0 {
+		return err
+	}
+	state := row.Edges.State
+	if IndexerFacetBlocked(state.Facets["rss"], time.Now()) {
+		return nil
+	}
+	fence, err := w.app.store.Claim(ctx, "indexer:rss:"+row.ID, job.JobRow)
+	if err != nil {
+		return err
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, 24*time.Second)
+	defer cancel()
+	releases, gap, pollErr := w.app.PollIndexerRSS(probeCtx, row)
+	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
+		if err := CurrentIndexer(ctx, tx.Catalog, row); errors.Is(err, ErrIndexerChanged) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		if err := w.app.RecordIndexerOutcome(ctx, tx, state.ID, "rss", pollErr); err != nil {
+			return err
+		}
+		if pollErr != nil {
+			return nil
+		}
+		return w.app.storeIndexerRSS(ctx, tx, row, releases, gap)
+	})
+}
+
+func (app *Service) PollIndexerRSS(ctx context.Context, row *ent.Indexer) ([]acquisition.Release, bool, error) {
+	caps, err := app.IndexerCaps(ctx, row, "rss", false)
+	if err != nil {
+		return nil, false, err
+	}
+	client, err := app.OutboundIndexer(ctx, row, "rss")
+	if err != nil {
+		return nil, false, err
+	}
+	defer client.CloseIdleConnections()
+	categories := acquisition.ExpandCategories(row.MovieCategories, caps)
+	state := row.Edges.State
+	reached, capped := false, false
+	cutoff := time.Now().Add(-24 * time.Hour)
+	releases, exhausted, err := app.IndexerPages(ctx, row, client, "rss", caps, acquisition.RecentQuery(categories), categories,
+		func(release acquisition.Release) bool {
+			reached = release.Key == state.RssGUID || (state.RssPublishedAt != nil &&
+				!release.PublishedAt.IsZero() && release.PublishedAt.Before(*state.RssPublishedAt))
+			capped = !release.PublishedAt.IsZero() && release.PublishedAt.Before(cutoff)
+			return reached || capped
+		})
+	gap := !reached && state.RssGUID != "" && (!exhausted || capped)
+	return releases, gap, err
+}
+
+func (app *Service) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.Indexer, releases []acquisition.Release, gap bool) error {
+	torrentEnabled, err := app.torrentConfigured(ctx, tx.Catalog)
+	if err != nil {
+		return err
+	}
+	state := row.Edges.State
+	update := tx.Catalog.IndexerState.UpdateOneID(state.ID).SetRssGap(gap)
+	var ids []int
+	links := map[string]string{}
+	for i, release := range releases {
+		if i == 0 {
+			update.SetRssGUID(release.Key)
+			if release.PublishedAt.IsZero() {
+				update.ClearRssPublishedAt()
+			} else {
+				update.SetRssPublishedAt(release.PublishedAt.UTC())
+			}
+		}
+		release.Key = RSSReleaseKey(row, release)
+		key := ManagedResultID(row.ID, release.Key)
+		seen, err := tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IndexerIDEQ(row.ID),
+			indexerdiscoveredrelease.ReleaseKeyEQ(key)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if seen {
+			continue
+		}
+		// This row is both the GUID deduplication key and the redacted audit record.
+		link := release.Download
+		release.Download = ""
+		delete(release.Attributes, "magneturl")
+		saved, err := tx.Catalog.IndexerDiscoveredRelease.Create().SetIndexerID(row.ID).SetReleaseKey(key).SetRelease(release).Save(ctx)
+		if err != nil {
+			return err
+		}
+		ids = append(ids, saved.ID)
+		if link != "" && (release.Protocol != model.ProtocolTorrent || torrentEnabled) {
+			links[strconv.Itoa(saved.ID)] = link
+		}
+	}
+	if len(ids) > 0 {
+		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, IndexerEvaluateArgs{IDs: ids, Links: links}, nil); err != nil {
+			return err
+		}
+	}
+	if gap && !state.RssGap {
+		to := state.RssGUID
+		if len(releases) > 0 {
+			to = releases[0].Key
+		}
+		if err := tx.Publish(ctx, "health", "acquisition.rss_gap", map[string]string{
+			"type": "acquisition.rss_gap", "indexer": row.ID, "from": state.RssGUID, "to": to,
+		}); err != nil {
+			return err
+		}
+	}
+	return update.Exec(ctx)
+}
+
+type indexerEvaluateWorker struct {
+	river.WorkerDefaults[IndexerEvaluateArgs]
+	app     *Service
+	prepare PrepareDiscovered
+}
+
+func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[IndexerEvaluateArgs]) error {
+	fence, err := w.app.store.Claim(ctx, "indexer:rss-evaluate", job.JobRow)
+	if err != nil {
+		return err
+	}
+	ctx, evaluate := w.prepare(ctx)
+	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
+		load := func() ([]*ent.IndexerDiscoveredRelease, error) {
+			return tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IDIn(job.Args.IDs...)).WithIndexer().All(ctx)
+		}
+		return evaluate(ctx, tx, load, job.Args.Links)
+	})
+}
+
+type indexerAutomaticWorker struct {
+	river.WorkerDefaults[IndexerAutomaticArgs]
+}
+
+// Work completes a job left from before the backlog rules replaced the
+// 15-minute automatic search (DLD-113): the search queue now decides when a
+// movie is searched.
+func (w *indexerAutomaticWorker) Work(context.Context, *river.Job[IndexerAutomaticArgs]) error {
+	return nil
+}
+
+func (app *Service) IndexerPages(ctx context.Context, row *ent.Indexer, client acquisition.IndexerDriver, purpose string,
+	caps acquisition.Caps, query url.Values, categories []int, stop func(acquisition.Release) bool) ([]acquisition.Release, bool, error) {
+	var releases []acquisition.Release
+	seen := map[string]bool{}
+	for offset := 0; offset < MaxIndexerResults; {
+		limit := min(caps.MaxPage, MaxIndexerResults-offset)
+		fetch := func() (acquisition.Page, error) {
+			var page acquisition.Page
+			err := app.IndexerRequest(ctx, row, purpose, func() error {
+				var err error
+				page, err = client.Query(ctx, query, offset, limit)
+				return err
+			})
+			return page, err
+		}
+		var page acquisition.Page
+		var err error
+		if purpose == "rss" {
+			page, err = fetch()
+		} else {
+			now := app.clock()
+			page, err = app.QueryMemo(ctx, row, query, offset, limit, now, fetch)
+		}
+		if err != nil {
+			return releases, false, err
+		}
+		for _, release := range page.Releases[:min(len(page.Releases), limit)] {
+			if stop != nil && stop(release) {
+				return releases, true, nil
+			}
+			if seen[release.Key] || !acquisition.MatchesCategory(release.Categories, categories) {
+				continue
+			}
+			seen[release.Key] = true
+			release.Protocol = IndexerProtocol(row)
+			release.Priority = row.Priority
+			if release.Protocol != model.ProtocolTorrent && qbittorrent.Magnet(release.Download) {
+				release.Download = ""
+			}
+			releases = append(releases, release)
+		}
+		offset += page.Count
+		if page.Count < limit || (page.Total != nil && offset >= *page.Total) {
+			return releases, offset < MaxIndexerResults, nil
+		}
+	}
+	return releases, false, nil
+}
+
+func ManagedResultID(id, key string) string {
+	return "managed:" + id + ":" + key
+}
+
+const MaxIndexerResults = 1000
+
+type LoadDiscovered func() ([]*ent.IndexerDiscoveredRelease, error)
+type EvaluateDiscovered func(context.Context, *store.Tx, LoadDiscovered, map[string]string) error
+type PrepareDiscovered func(context.Context) (context.Context, EvaluateDiscovered)
+
+func (app *Service) DispatchWorker() river.Worker[IndexerDispatchArgs] {
+	return &indexerDispatchWorker{app: app}
+}
+
+func (app *Service) RSSWorker() river.Worker[IndexerRSSArgs] {
+	return &indexerRSSWorker{app: app}
+}
+
+func (app *Service) EvaluateWorker(prepare PrepareDiscovered) river.Worker[IndexerEvaluateArgs] {
+	return &indexerEvaluateWorker{app: app, prepare: prepare}
+}
+
+func (*Service) AutomaticWorker() river.Worker[IndexerAutomaticArgs] {
+	return &indexerAutomaticWorker{}
+}
+
+func (app *Service) RegisterIndexerJobs(r *registry.Registrar, prepare PrepareDiscovered) error {
+	dispatch, rss, automatic := IndexerDispatchKind(), IndexerRSSKind(), IndexerAutomaticKind()
+	return errors.Join(
+		registry.Job(r, app.DispatchWorker(), registry.JobOptions{Schedule: &dispatch}),
+		registry.Job(r, app.RSSWorker(), registry.JobOptions{Schedule: &rss}),
+		app.RegisterCaps(r),
+		registry.Job(r, app.EvaluateWorker(prepare), registry.JobOptions{}),
+		registry.Job(r, app.AutomaticWorker(), registry.JobOptions{Schedule: &automatic}),
+	)
+}
+
+func IndexerDispatchKind() schedule.Kind {
+	return schedule.Kind{Name: IndexerDispatchArgs{}.Kind(), UniqueOpts: IndexerPendingUnique()}
+}
+
+func IndexerRSSKind() schedule.Kind {
+	return schedule.Kind{Name: IndexerRSSArgs{}.Kind(), MinInterval: 10 * time.Minute}
+}
+
+func IndexerAutomaticKind() schedule.Kind {
+	return schedule.Kind{Name: IndexerAutomaticArgs{}.Kind(), UniqueOpts: IndexerPendingUnique()}
+}
+
+func DispatchSchedule() schedule.Def {
+	return schedule.Def{Key: "system:indexer.dispatch", Kind: IndexerDispatchArgs{}.Kind(), SpecKind: schedule.Interval,
+		Spec: time.Minute.String(), Overlap: schedule.Skip, RunOnStart: true}
+}
+
+func (app *Service) ReconcileRSSSchedules(ctx context.Context, tx *store.Tx) error {
+	rows, err := tx.Catalog.Indexer.Query().All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if err := app.SyncIndexerSchedule(ctx, tx, row); err != nil {
+			return err
+		}
+	}
+	return nil
+}

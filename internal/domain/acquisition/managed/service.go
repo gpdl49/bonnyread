@@ -16,28 +16,29 @@ import (
 )
 
 type Service struct {
-	store                *store.Store
-	clock                func() time.Time
-	auditTransact        identity.AuditTransaction
-	schedules            func() *schedule.Scheduler
-	resolveOutbound      func(context.Context, *string, *string) (*httpx.Proxy, *httpx.Solver, error)
-	wakeIRC              func()
-	resolveIRCDefinition func(context.Context, *ent.Client, string) error
-	limits               indexerLimiter
-	queryMemo            indexerQueryMemo
-	legacy               *acquisition.Client
-	drivers              map[indexer.Driver]driverFactory
-	driverError          error
+	store             *store.Store
+	clock             func() time.Time
+	auditTransact     identity.AuditTransaction
+	schedules         func() *schedule.Scheduler
+	resolveOutbound   func(context.Context, *string, *string) (*httpx.Proxy, *httpx.Solver, error)
+	torrentConfigured func(context.Context, *ent.Client) (bool, error)
+	irc               *ircService
+	ircNodeID         string
+	limits            indexerLimiter
+	queryMemo         indexerQueryMemo
+	legacy            *acquisition.Client
+	drivers           map[indexer.Driver]driverFactory
+	driverError       error
 }
 
 func New(db *store.Store, clock func() time.Time, audit identity.AuditTransaction,
 	schedules func() *schedule.Scheduler,
 	resolveOutbound func(context.Context, *string, *string) (*httpx.Proxy, *httpx.Solver, error),
-	wakeIRC func(), resolveIRCDefinition func(context.Context, *ent.Client, string) error,
+	torrentConfigured func(context.Context, *ent.Client) (bool, error),
 ) *Service {
 	service := &Service{
 		store: db, clock: clock, auditTransact: audit, schedules: schedules,
-		resolveOutbound: resolveOutbound, wakeIRC: wakeIRC, resolveIRCDefinition: resolveIRCDefinition,
+		resolveOutbound: resolveOutbound, torrentConfigured: torrentConfigured,
 	}
 	service.drivers, service.driverError = service.registerDrivers()
 	return service

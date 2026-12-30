@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -91,7 +93,7 @@ func (w *mappingsFollowWorker) Work(ctx context.Context, _ *river.Job[mappingsFo
 				continue
 			}
 			if _, err := w.app.store.Queue.InsertTx(ctx, tx.SQL, mappingUpdateArgs{Dataset: row.ID},
-				&river.InsertOpts{UniqueOpts: indexerPendingUnique()}); err != nil {
+				&river.InsertOpts{UniqueOpts: managed.IndexerPendingUnique()}); err != nil {
 				return err
 			}
 		}
@@ -291,7 +293,7 @@ func (app *App) RefreshMappingDataset(ctx context.Context, id string) (out gen.M
 			return problem(409, "conflict", "Enable the mapping dataset and set its repository before refreshing it.")
 		}
 		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, mappingUpdateArgs{Dataset: id},
-			&river.InsertOpts{UniqueOpts: indexerPendingUnique()}); err != nil {
+			&river.InsertOpts{UniqueOpts: managed.IndexerPendingUnique()}); err != nil {
 			return err
 		}
 		out = mappingDatasetResource(row, time.Now())

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +28,7 @@ func tvTorrentCompleted(t *testing.T, database store.DatabaseConfig, files map[s
 		before(f.app)
 	}
 	ctx := f.Context()
-	release := model.Release{Protocol: model.ProtocolTorrent, ID: managedResultID(f.indexerID, strings.Repeat("c", 64)),
+	release := model.Release{Protocol: model.ProtocolTorrent, ID: managed.ManagedResultID(f.indexerID, strings.Repeat("c", 64)),
 		Title: tvImportRelease, NZBURL: "magnet:?xt=urn:btih:" + qbtest.Hash}
 	var claim store.TVTorrentClaim
 	f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {

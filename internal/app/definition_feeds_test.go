@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
@@ -55,9 +57,7 @@ func TestDefinitionFeedPinAndUpdate(t *testing.T) {
 		w.Write(archive)
 	}))
 	defer srv.Close()
-	previous := definitionArchiveOrigin
-	definitionArchiveOrigin = srv.URL
-	t.Cleanup(func() { definitionArchiveOrigin = previous })
+	t.Cleanup(managed.SetDefinitionArchiveOriginForTest(srv.URL))
 
 	// Feeds list by precedence and id: autobrr (with its embedded baseline
 	// active, ACQ-043) before the Prowlarr feed. prowlarrFirst puts the
@@ -101,8 +101,8 @@ func TestDefinitionFeedPinAndUpdate(t *testing.T) {
 	if _, err := app.RefreshDefinitionFeed(ctx, definitions.ProwlarrFeed); err != nil {
 		t.Fatal(err)
 	}
-	worker := &definitionsUpdateWorker{app: app}
-	if err := worker.Work(ctx, &river.Job[definitionsUpdateArgs]{Args: definitionsUpdateArgs{Feed: definitions.ProwlarrFeed}}); err != nil {
+	worker := app.managed.DefinitionUpdateWorker()
+	if err := worker.Work(ctx, &river.Job[managed.DefinitionsUpdateArgs]{Args: managed.DefinitionsUpdateArgs{Feed: definitions.ProwlarrFeed}}); err != nil {
 		t.Fatal(err)
 	}
 	feeds, err = app.ListDefinitionFeeds(ctx)
@@ -116,7 +116,7 @@ func TestDefinitionFeedPinAndUpdate(t *testing.T) {
 		t.Fatalf("resolve = %+v, %v", resolved, err)
 	}
 	// A job for a removed feed completes without retrying.
-	if err := worker.Work(ctx, &river.Job[definitionsUpdateArgs]{Args: definitionsUpdateArgs{Feed: "missing"}}); err != nil {
+	if err := worker.Work(ctx, &river.Job[managed.DefinitionsUpdateArgs]{Args: managed.DefinitionsUpdateArgs{Feed: "missing"}}); err != nil {
 		t.Fatalf("missing feed job = %v", err)
 	}
 }
