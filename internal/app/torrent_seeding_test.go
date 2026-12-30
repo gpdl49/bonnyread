@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/repo"
@@ -460,7 +462,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-			_, err := tx.AddDownloadTargets(h.ctx, id, slot.ID)
+			_, err := downloadrow.AddDownloadTargets(h.ctx, tx.Catalog, id, slot.ID)
 			return err
 		}); err != nil {
 			t.Fatal(err)

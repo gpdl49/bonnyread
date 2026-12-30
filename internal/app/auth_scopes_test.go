@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/google/uuid"
@@ -224,7 +226,7 @@ func TestScopedListsAndCursors(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		_, err = tx.AddDownloadTargets(t.Context(), row.ID, movie.ItemSlotID)
+		_, err = downloadrow.AddDownloadTargets(t.Context(), tx.Catalog, row.ID, movie.ItemSlotID)
 		return err
 	}); err != nil {
 		t.Fatal(err)

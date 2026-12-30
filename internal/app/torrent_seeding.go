@@ -118,7 +118,7 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 	if known == "" {
 		known = row.HeldClientID
 	}
-	found, err := client.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(known), Marker: row.ID})
+	found, err := client.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(known), Marker: row.ID})
 	if err != nil {
 		phase := string(row.Phase)
 		if row.Phase == download.PhaseSubmitting {
@@ -131,7 +131,7 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 	if match == nil || ambiguous {
 		return work.recordObservation(ctx, row, observation)
 	}
-	row, failure, err := work.applyDownloadPolicy(ctx, row, torrentPolicySubject(client.Adapter, "movie"), match)
+	row, failure, err := work.applyDownloadPolicy(ctx, row, torrentPolicySubject(client.adapter, "movie"), match)
 	if err != nil {
 		return err
 	}
@@ -140,7 +140,7 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 		observation.Phase, observation.Detail = "failed", failure.detail()
 	}
 	if failure == nil && observation.Phase == string(row.Phase) {
-		reason, err := work.torrentContentAfterMetadata(ctx, row, client.Adapter, "movie", match)
+		reason, err := work.torrentContentAfterMetadata(ctx, row, client.adapter, "movie", match)
 		if err != nil {
 			return err
 		}
