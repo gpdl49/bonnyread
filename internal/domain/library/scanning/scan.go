@@ -347,7 +347,7 @@ func (service *Service) Run(ctx context.Context, args Args) error {
 	}
 	outcome.subtitles = service.hooks.Subtitles().ObserveScannedSubtitles(ctx, root, input.Listing, files)
 	outcome.result = libraryscan.Reconcile(service.hooks.Parser(), input)
-	outcome.qualities = service.examineChanged(ctx, root, outcome.result)
+	outcome.qualities = service.ExamineChanged(ctx, root, outcome.result)
 	if outcome.result.RootEmpty {
 		outcome.status = scanrow.StatusRootEmpty
 	}
@@ -849,20 +849,23 @@ func (service *Service) replaceUnmapped(ctx context.Context, tx *store.Tx, rootI
 
 func KnownFile(file *ent.CatalogFile, owner int64) libraryscan.Known {
 	known := libraryscan.Known{ID: int(file.ID), ItemID: owner, Path: file.Path, Size: file.SizeBytes,
-		MtimeNs: file.MtimeNs, Key: valueOf(file.FileKey), Missing: file.State == catalogfile.StateMissing}
+		MtimeNs: file.MtimeNs, Missing: file.State == catalogfile.StateMissing}
+	if file.FileKey != nil {
+		known.Key = *file.FileKey
+	}
 	if file.MissingSince != nil {
 		known.MissingSinceMs = file.MissingSince.UnixMilli()
 	}
 	return known
 }
 
-// examineChanged re-derives the quality of each file whose size, mtime or
+// ExamineChanged re-derives the quality of each file whose size, mtime or
 // inode changed (IMP-079 item 2): the imported release title (or the file
 // name) is parsed again and, when a prober is available, the probe decides
 // the resolution (IMP-028). The stored quality then replaces the name-only
 // parse in evaluation, so a file that got worse can become an upgrade
 // candidate. It runs before the apply transaction and only reads the root.
-func (service *Service) examineChanged(ctx context.Context, root *ent.RootFolder, result libraryscan.Result) map[int]string {
+func (service *Service) ExamineChanged(ctx context.Context, root *ent.RootFolder, result libraryscan.Result) map[int]string {
 	probing := service.prober != nil
 	qualities := map[int]string{}
 	for _, update := range result.Updates {

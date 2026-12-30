@@ -541,7 +541,7 @@ func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig)
 			peer.scanService().WatcherAcquired(ctx, root, lease)
 			acquired <- lease
 		},
-		Schedule: peer.watcherSchedule,
+		Schedule: peer.scanService().WatcherSchedule,
 	}
 	other.Sync(ctx, []libraryscan.WatchRoot{{ID: root.ID, Path: root.Path}})
 	t.Cleanup(other.Stop)

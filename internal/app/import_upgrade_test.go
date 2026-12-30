@@ -117,7 +117,7 @@ func TestTVFileHolderQualityEvidence(t *testing.T) {
 				}
 			} else {
 				changes := libraryscan.Result{Updates: []libraryscan.Update{{ID: int(file.ID), Path: file.Path, Size: file.SizeBytes}}}
-				if got := f.app.examineChanged(ctx, root, changes)[int(file.ID)]; got != tc.want {
+				if got := f.app.scanService().ExamineChanged(ctx, root, changes)[int(file.ID)]; got != tc.want {
 					t.Fatalf("scan quality = %q, want %q", got, tc.want)
 				}
 			}

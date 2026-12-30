@@ -228,7 +228,7 @@ func TestUnsupportedFieldsCarryNoValueOrTarget(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, f := range p.Fields {
-			if !f.Status.Valid() {
+			if !slices.Contains([]FieldStatus{Manual, Mapped, Unsupported}, f.Status) {
 				t.Errorf("invalid status %q", f.Status)
 			}
 			if !slices.Contains(endpoints, f.Endpoint) {

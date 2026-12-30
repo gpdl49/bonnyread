@@ -131,7 +131,7 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 			return statement
 		}
 		now := time.Now().UTC()
-		release, err := json.Marshal(model.Release{Title: "Synthetic release"})
+		release, err := json.Marshal(model.IndexerRelease{Title: "Synthetic release"})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 
@@ -27,12 +29,15 @@ import (
 // wantedQueries returns the derived library queries over the catalog, with
 // per-file cutoff evaluation against each title slot's profile (DOM-088).
 func (app *App) wantedQueries(client *ent.Client) *wanted.Queries {
-	cutoff := wanted.NewCutoffFunc(client, func(ctx context.Context, profile *ent.QualityProfile, kind string) (*evaluate.Compiled, error) {
+	return &wanted.Queries{Client: client, Now: app.clock, Cutoff: app.newCutoffFunc(client)}
+}
+
+func (app *App) newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
+	return wanted.NewCutoffFunc(client, func(ctx context.Context, profile *ent.QualityProfile, kind string) (*evaluate.Compiled, error) {
 		return evaluation.CompileProfileForDomain(ctx, app.releaseParser, client, profile, kind)
 	}, func(ctx context.Context, file *ent.CatalogFile, kind string) (evaluate.Incumbent, error) {
 		return importing.FileHolder(ctx, app.releaseParser, client, file, kind)
 	})
-	return &wanted.Queries{Client: client, Now: app.clock, Cutoff: cutoff}
 }
 
 // wantedRoots resolves the caller's library-group scope for kind to root
