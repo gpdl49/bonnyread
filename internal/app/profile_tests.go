@@ -21,7 +21,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
@@ -219,8 +218,7 @@ func (app *App) simulate(ctx context.Context, ref gen.ProfileRef, domain string,
 	if err != nil {
 		return gen.ProfileSimulation{}, nil, err
 	}
-	opt := evaluate.Options{Mode: evaluate.Interactive, Explain: true, Propers: propers, Now: time.Now()}
-	rows, err := simulate.Run(ctx, app.releaseParser, compiled, domain, releases, target, opt)
+	rows, err := evaluation.Simulate(ctx, app.releaseParser, compiled, domain, releases, target, propers)
 	if err != nil {
 		return gen.ProfileSimulation{}, nil, invalidTest(err.Error())
 	}
@@ -261,42 +259,6 @@ func (app *App) simulate(ctx context.Context, ref gen.ProfileRef, domain string,
 		body.Releases = append(body.Releases, out)
 	}
 	return body, rows, nil
-}
-
-// compileDraftProfile compiles unsaved profile edits for a domain. Draft
-// scores apply to every domain, as local profile scores do; the scored
-// formats' conditions are filtered to the domain (PRF-083).
-func compileDraftProfile(ctx context.Context, engine releaseparser.Engine, client *ent.Client, input gen.QualityProfileInput, domain string) (*evaluate.Compiled, []cfeval.Problem, error) {
-	if err := checkProfileInput(ctx, client, input); err != nil {
-		return nil, nil, err
-	}
-	ids := make([]int64, 0, len(input.FormatScores))
-	byID := map[int64]int{}
-	for _, s := range input.FormatScores {
-		if s.Score != 0 {
-			ids = append(ids, s.FormatId)
-			byID[s.FormatId] = s.Score
-		}
-	}
-	rows, err := client.CustomFormat.Query().Where(customformat.IDIn(ids...)).All(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	scores := map[string]int{}
-	formats := make([]cfeval.Format, 0, len(rows))
-	for _, row := range rows {
-		conditions, err := evaluation.DomainConditions(ctx, client, row.ID, domain)
-		if err != nil {
-			return nil, nil, err
-		}
-		scores[row.Name] = byID[row.ID]
-		formats = append(formats, cfeval.Format{Name: row.Name, Conditions: conditions})
-	}
-	return evaluate.Compile(engine, evaluate.Profile{
-		Name: input.Name, Version: 1, Items: evaluation.EvaluateItems(profileItems(input.Items)), Cutoff: input.Cutoff,
-		UpgradesAllowed: input.UpgradesAllowed, MinFormatScore: input.MinFormatScore, UpgradeUntilScore: input.UpgradeUntilScore,
-		UpgradeScoreIncrement: input.UpgradeScoreIncrement, Language: profileLanguage(input.Language), Scores: scores,
-	}, formats, nil)
 }
 
 // simulationReleases resolves the releases of a simulation: an explicit
@@ -440,4 +402,19 @@ func simRelease(r gen.ProfileSimRelease) evaluate.Release {
 
 func (app *App) profileFormatFacts(domain, title string) (cond.Facts, error) {
 	return cftest.Facts(app.releaseParser, domain, title)
+}
+
+func compileDraftProfile(ctx context.Context, engine releaseparser.Engine, client *ent.Client, input gen.QualityProfileInput, domain string) (*evaluate.Compiled, []cfeval.Problem, error) {
+	if err := checkProfileInput(ctx, client, input); err != nil {
+		return nil, nil, err
+	}
+	scores := make([]evaluation.DraftScore, 0, len(input.FormatScores))
+	for _, score := range input.FormatScores {
+		scores = append(scores, evaluation.DraftScore{FormatID: score.FormatId, Score: score.Score})
+	}
+	return evaluation.CompileDraftProfile(ctx, engine, client, evaluate.Profile{
+		Name: input.Name, Version: 1, Items: evaluation.EvaluateItems(profileItems(input.Items)), Cutoff: input.Cutoff,
+		UpgradesAllowed: input.UpgradesAllowed, MinFormatScore: input.MinFormatScore, UpgradeUntilScore: input.UpgradeUntilScore,
+		UpgradeScoreIncrement: input.UpgradeScoreIncrement, Language: profileLanguage(input.Language),
+	}, scores, domain)
 }

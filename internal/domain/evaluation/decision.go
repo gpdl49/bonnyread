@@ -66,3 +66,14 @@ func WriteReleaseDecision(ctx context.Context, tx *store.Tx, itemID int64, slot,
 		SetRankKey(rankKey).SetProfileGen(release.ProfileGeneration).SetLibraryGen(release.LibraryGeneration).
 		SetNillableDownloadID(downloadID).SetSource(source).Exec(ctx)
 }
+
+// ListReleaseDecisions returns the newest retained decisions for a slot.
+func ListReleaseDecisions(ctx context.Context, client *ent.Client, itemID, afterID int64, limit int) ([]*ent.ReleaseDecision, error) {
+	query := client.ReleaseDecision.Query().
+		Where(releasedecision.ItemIDEQ(itemID), releasedecision.CreatedAtGT(time.Now().UTC().Add(-DecisionRetention))).
+		Order(ent.Desc(releasedecision.FieldID)).Limit(limit)
+	if afterID > 0 {
+		query.Where(releasedecision.IDLT(afterID))
+	}
+	return query.All(ctx)
+}

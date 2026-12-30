@@ -7,7 +7,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
+
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
@@ -15,7 +16,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
@@ -46,10 +46,8 @@ func (app *App) ListReleaseDecisions(ctx context.Context, itemID string, params 
 	if limit < 1 || limit > 500 {
 		limit = 50
 	}
-	query := app.store.Catalog.ReleaseDecision.Query().
-		Where(releasedecision.ItemIDEQ(movie.ID), releasedecision.CreatedAtGT(time.Now().UTC().Add(-evaluation.DecisionRetention))).
-		Order(ent.Desc(releasedecision.FieldID)).Limit(limit + 1)
 	prefix := fmt.Sprintf("release-decisions:%d:", id)
+	var afterID int64
 	if params.Cursor != nil {
 		raw, decodeErr := base64.RawURLEncoding.DecodeString(*params.Cursor)
 		rest, matches := strings.CutPrefix(string(raw), prefix)
@@ -57,9 +55,9 @@ func (app *App) ListReleaseDecisions(ctx context.Context, itemID string, params 
 		if decodeErr != nil || !matches || parseErr != nil || after <= 0 {
 			return body, problem(http.StatusBadRequest, "cursor_mismatch", "Cursor does not match this movie's decisions")
 		}
-		query.Where(releasedecision.IDLT(after))
+		afterID = after
 	}
-	rows, err := query.All(ctx)
+	rows, err := evaluation.ListReleaseDecisions(ctx, app.store.Catalog, movie.ID, afterID, limit+1)
 	if err != nil {
 		return body, err
 	}
@@ -69,31 +67,9 @@ func (app *App) ListReleaseDecisions(ctx context.Context, itemID string, params 
 		body.NextCursor = nullable.NewNullableWithValue(token)
 	}
 	for _, row := range rows {
-		findings := make([]gen.EvaluationFinding, 0, len(row.Params))
-		for _, finding := range row.Params {
-			f := gen.EvaluationFinding{Code: finding.Code, Stage: gen.EvaluationFindingStage(finding.Stage),
-				Outcome: gen.EvaluationFindingOutcome(finding.Outcome)}
-			if len(finding.Params) != 0 {
-				f.Params = &finding.Params
-			}
-			findings = append(findings, f)
-		}
-		body.Items = append(body.Items, gen.ReleaseDecision{
-			Id: row.ID, ReleaseKey: row.ReleaseKey, IndexerId: row.IndexerID, Title: row.Title, Slot: row.Slot,
-			ItemIds: decisionItemIDs(row.ItemIds), GainItemIds: decisionItemIDs(row.GainItemIds),
-			Verdict: gen.ReleaseDecisionVerdict(row.Verdict), Codes: row.Codes, Findings: findings, ProfileGeneration: row.ProfileGen,
-			LibraryGeneration: row.LibraryGen, DownloadId: row.DownloadID, Source: gen.ReleaseDecisionSource(row.Source), CreatedAt: row.CreatedAt,
-		})
+		body.Items = append(body.Items, httpapi.ReleaseDecisionBody(row))
 	}
 	return body, nil
-}
-
-func decisionItemIDs(ids []int) []string {
-	result := make([]string, 0, len(ids))
-	for _, id := range ids {
-		result = append(result, strconv.Itoa(id))
-	}
-	return result
 }
 
 // R8 moves the movie decision adapter with movie acquisition.
