@@ -164,7 +164,7 @@ func (app *App) GetBackupSettings(ctx context.Context) (gen.BackupSettings, erro
 // actor.
 func (app *App) ReplaceBackupSettings(ctx context.Context, input gen.BackupSettingsInput) (gen.BackupSettings, error) {
 	var result gen.BackupSettings
-	err := app.userChange(ctx, "settings:manage", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
+	err := app.credentials.UserChange(ctx, "settings:manage", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		row, before, err := backupservice.ReplaceSettings(ctx, tx, actor.ID, input.ExternalBackupAcknowledged)
 		if err != nil {
 			return err

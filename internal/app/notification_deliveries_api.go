@@ -108,7 +108,7 @@ func (app *App) TestNotificationTarget(ctx context.Context, id string, post http
 	var audit *identity.AuditSink
 	_, err = app.notifications.TestSend(ctx, id, requestPrincipal(ctx).UserID, func(tx *store.Tx, row *ent.NotificationDelivery) error {
 		out = deliveryResource(row, true)
-		audit = identity.NewAuditSink(ctx, tx, auditMetadata(ctx))
+		audit = identity.NewAuditSink(ctx, tx, httpapi.AuditMetadata(ctx))
 		if err := audit.Record(identity.AuditRecord{
 			Action: "notification.test_sent", Outcome: auditevent.OutcomeOk, TargetType: "notification_target", TargetID: id,
 			Diff: map[string]any{"deliveryId": row.DeliveryID, "status": row.Status},

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/oapi-codegen/nullable"
@@ -230,7 +232,7 @@ func (app *App) ListUserRequests(ctx context.Context, params gen.ListUserRequest
 	if err != nil {
 		return gen.RequestPage{}, err
 	}
-	prefix := tokenHash(string(binding)) + "/"
+	prefix := identity.TokenHash(string(binding)) + "/"
 	var after int64
 	if params.Cursor != nil {
 		raw, err := base64.RawURLEncoding.DecodeString(*params.Cursor)

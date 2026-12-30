@@ -154,7 +154,7 @@ func lookupRequestReceipt(ctx context.Context, tx *store.Tx, user, key, operatio
 	if err != nil {
 		return requestReceipt{}, nil, err
 	}
-	receipt := requestReceipt{id: "request:" + tokenHash(user+"\x00"+key), hash: tokenHash(string(payload))}
+	receipt := requestReceipt{id: "request:" + identity.TokenHash(user+"\x00"+key), hash: identity.TokenHash(string(payload))}
 	prior, err := tx.Catalog.Operation.Get(ctx, receipt.id)
 	switch {
 	case ent.IsNotFound(err):

@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -18,7 +20,7 @@ func TestIndexerRateBudgetsKeepUsageAndPrune(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		ctx := t.Context()
 		db := openPlatformStore(t, ctx, t.TempDir(), database)
-		app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, auditMetadata)}
+		app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, httpapi.AuditMetadata)}
 		row, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "Budget fixture", Driver: "newznab",
 			BaseUrl: "http://127.0.0.1:1", Limits: &gen.IndexerLimits{QueryWindow: "day", GrabWindow: "day"}})
 		if err != nil {
@@ -80,7 +82,7 @@ func TestIndexerBudgetClasses(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		ctx := t.Context()
 		db := openPlatformStore(t, ctx, t.TempDir(), database)
-		app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, auditMetadata)}
+		app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, httpapi.AuditMetadata)}
 		row, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "Classes fixture", Driver: "newznab",
 			BaseUrl: "http://127.0.0.1:1", Limits: &gen.IndexerLimits{QueryLimit: 8, QueryWindow: "hour", GrabLimit: 2, GrabWindow: "day"}})
 		if err != nil {

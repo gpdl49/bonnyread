@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 )
 
@@ -38,4 +40,9 @@ func AccessProblem(err error) error {
 		return &Problem{Status: denial.Status, Code: denial.Code, Detail: denial.Detail}
 	}
 	return err
+}
+
+func AuditMetadata(ctx context.Context) identity.AuditMeta {
+	meta := RequestMetaFrom(ctx)
+	return identity.AuditMeta(meta)
 }

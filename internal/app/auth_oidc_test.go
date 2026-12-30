@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	identityservice "github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/oidc/oidctest"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -119,7 +121,7 @@ func (h *identityHarness) expectSignedIn(result oidcResult) *http.Cookie {
 
 func (h *identityHarness) userNamed(name string) *ent.User {
 	h.t.Helper()
-	u, err := h.core.store.Catalog.User.Query().Where(user.UsernameFoldedEQ(foldUsername(name))).Only(h.t.Context())
+	u, err := h.core.store.Catalog.User.Query().Where(user.UsernameFoldedEQ(identityservice.FoldUsername(name))).Only(h.t.Context())
 	if err != nil {
 		h.t.Fatalf("user %s: %v", name, err)
 	}
@@ -128,7 +130,7 @@ func (h *identityHarness) userNamed(name string) *ent.User {
 
 func (h *identityHarness) assignmentsOf(u *ent.User) []*ent.RoleAssignment {
 	h.t.Helper()
-	rows, err := loadAssignments(h.t.Context(), h.core.store.Catalog, u.ID)
+	rows, err := identityservice.LoadAssignments(h.t.Context(), h.core.store.Catalog, u.ID)
 	if err != nil {
 		h.t.Fatal(err)
 	}

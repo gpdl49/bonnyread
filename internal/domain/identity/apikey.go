@@ -1,24 +1,20 @@
-package app
+package identity
 
 import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base32"
 	"encoding/base64"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/google/uuid"
-	"github.com/oapi-codegen/nullable"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -28,19 +24,19 @@ import (
 )
 
 const (
-	apiKeyPrefix         = "brk_"
+	ApiKeyPrefix         = "brk_"
 	bearerIDLength       = 16                   // base32 of 10 random bytes
 	bearerSecretLength   = 43                   // base64url of 32 random bytes
 	defaultAPIKeyExpiry  = 365 * 24 * time.Hour // IAM-053
 	apiKeyLastUsedWindow = time.Minute          // IAM-055
 )
 
-func newBearerSecret() (id, secret string, err error) {
+func NewBearerSecret() (id, secret string, err error) {
 	raw := make([]byte, 10)
 	if _, err := rand.Read(raw); err != nil {
 		return "", "", err
 	}
-	id = strings.ToLower(base32NoPad.EncodeToString(raw))
+	id = strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw))
 	random := make([]byte, 32)
 	if _, err := rand.Read(random); err != nil {
 		return "", "", err
@@ -48,14 +44,14 @@ func newBearerSecret() (id, secret string, err error) {
 	return id, base64.RawURLEncoding.EncodeToString(random), nil
 }
 
-func bearerSecretHash(secret string) []byte {
+func BearerSecretHash(secret string) []byte {
 	sum := sha256.Sum256([]byte(secret))
 	return sum[:]
 }
 
 // parseBearer splits an API key or device bearer. The secret may contain `_`, so
 // the parts are found by their fixed lengths.
-func parseBearer(value, prefix string) (id, secret string, ok bool) {
+func ParseBearer(value, prefix string) (id, secret string, ok bool) {
 	rest, found := strings.CutPrefix(value, prefix)
 	if !found || len(rest) != bearerIDLength+1+bearerSecretLength || rest[bearerIDLength] != '_' {
 		return "", "", false
@@ -63,8 +59,8 @@ func parseBearer(value, prefix string) (id, secret string, ok bool) {
 	return rest[:bearerIDLength], rest[bearerIDLength+1:], true
 }
 
-func (app *App) authenticateAPIKey(ctx context.Context, value string) (access.Principal, error) {
-	id, secret, ok := parseBearer(value, apiKeyPrefix)
+func (app *Service) AuthenticateAPIKey(ctx context.Context, value string) (access.Principal, error) {
+	id, secret, ok := ParseBearer(value, ApiKeyPrefix)
 	if !ok {
 		return access.Principal{}, nil
 	}
@@ -75,7 +71,7 @@ func (app *App) authenticateAPIKey(ctx context.Context, value string) (access.Pr
 	if err != nil {
 		return access.Principal{}, err
 	}
-	if subtle.ConstantTimeCompare(bearerSecretHash(secret), key.SecretHash) != 1 {
+	if subtle.ConstantTimeCompare(BearerSecretHash(secret), key.SecretHash) != 1 {
 		return access.Principal{}, nil
 	}
 	now := time.Now().UTC()
@@ -97,7 +93,7 @@ func (app *App) authenticateAPIKey(ctx context.Context, value string) (access.Pr
 			return access.Principal{}, err
 		}
 	}
-	principal, err := app.principalFor(ctx, owner, access.CredentialAPIKey, key.ID)
+	principal, err := app.PrincipalFor(ctx, owner, access.CredentialAPIKey, key.ID)
 	if err != nil {
 		return access.Principal{}, err
 	}
@@ -108,26 +104,26 @@ func (app *App) authenticateAPIKey(ctx context.Context, value string) (access.Pr
 // CreateAPIKey creates a key owned by the caller or by a new service account
 // (IAM-051, IAM-054, IAM-074). Its permission list must be within the
 // caller's effective permissions. The secret is returned only here.
-func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.ApiKeyCreated, error) {
-	principal := httpapi.RequestMetaFrom(ctx).Principal
+func (app *Service) CreateAPIKey(ctx context.Context, input APIKeyInput) (APIKeyCreated, error) {
+	principal := app.metadata(ctx).Principal
 	var permissions []string
 	switch {
 	case input.Preset != nil && input.Permissions != nil:
-		return gen.ApiKeyCreated{}, problem(422, "validation_failed", "Send a preset or a permission list, not both.")
+		return APIKeyCreated{}, problem(422, "validation_failed", "Send a preset or a permission list, not both.")
 	case input.Preset != nil:
 		permissions = apiKeyPresets[*input.Preset]
 	case input.Permissions != nil:
 		permissions = *input.Permissions
 	}
 	if len(permissions) == 0 {
-		return gen.ApiKeyCreated{}, problem(422, "validation_failed", "Choose a preset or at least one permission.")
+		return APIKeyCreated{}, problem(422, "validation_failed", "Choose a preset or at least one permission.")
 	}
 	for _, perm := range permissions {
 		if !access.ValidPermission(perm) {
-			return gen.ApiKeyCreated{}, problem(422, "validation_failed", "Unknown permission "+perm+".")
+			return APIKeyCreated{}, problem(422, "validation_failed", "Unknown permission "+perm+".")
 		}
 		if !principal.Can(perm) {
-			return gen.ApiKeyCreated{}, problem(422, "validation_failed", "A key cannot grant "+perm+", which you do not hold.")
+			return APIKeyCreated{}, problem(422, "validation_failed", "A key cannot grant "+perm+", which you do not hold.")
 		}
 	}
 	// A new service account starts with no role assignment and so no scope
@@ -141,12 +137,12 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 	var expires *time.Time
 	switch {
 	case never && !service:
-		return gen.ApiKeyCreated{}, problem(422, "validation_failed", "Only service-account keys can be created without expiry.")
+		return APIKeyCreated{}, problem(422, "validation_failed", "Only service-account keys can be created without expiry.")
 	case never && input.ExpiresAt != nil:
-		return gen.ApiKeyCreated{}, problem(422, "validation_failed", "Send an expiry or neverExpires, not both.")
+		return APIKeyCreated{}, problem(422, "validation_failed", "Send an expiry or neverExpires, not both.")
 	case input.ExpiresAt != nil:
 		if !input.ExpiresAt.After(now) {
-			return gen.ApiKeyCreated{}, problem(422, "validation_failed", "The expiry must be in the future.")
+			return APIKeyCreated{}, problem(422, "validation_failed", "The expiry must be in the future.")
 		}
 		value := input.ExpiresAt.UTC()
 		expires = &value
@@ -155,14 +151,14 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 		expires = &value
 	}
 	if service && !principal.Can("user:create") {
-		if err := app.AuditDenied(ctx, "createApiKey", "user:create"); err != nil {
-			return gen.ApiKeyCreated{}, err
+		if err := app.auditTransact.Denied(ctx, "createApiKey", "user:create"); err != nil {
+			return APIKeyCreated{}, err
 		}
-		return gen.ApiKeyCreated{}, problem(403, "forbidden", "Creating a service account requires user:create.")
+		return APIKeyCreated{}, problem(403, "forbidden", "Creating a service account requires user:create.")
 	}
-	var created gen.ApiKeyCreated
-	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
-		creator, err := currentUser(ctx, tx.Catalog)
+	var created APIKeyCreated
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *AuditSink) error {
+		creator, err := app.CurrentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
@@ -172,12 +168,12 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 				return err
 			}
 		}
-		id, secret, err := newBearerSecret()
+		id, secret, err := NewBearerSecret()
 		if err != nil {
 			return err
 		}
 		create := tx.Catalog.APIKey.Create().SetID(id).SetUserID(owner.ID).SetName(input.Name).
-			SetSecretHash(bearerSecretHash(secret)).SetHint(secret[:4]).SetPermissions(permissions).
+			SetSecretHash(BearerSecretHash(secret)).SetHint(secret[:4]).SetPermissions(permissions).
 			SetPrincipalVersion(owner.PrincipalVersion).SetCreatedBy(creator.ID).SetCreatedAt(now).SetNillableExpiresAt(expires)
 		key, err := create.Save(ctx)
 		if err != nil {
@@ -187,14 +183,14 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 		if expires != nil {
 			diff["expiresAt"] = expires.Format(time.RFC3339)
 		}
-		if err := log.Record(identity.AuditRecord{
+		if err := log.Record(AuditRecord{
 			Action: "credential.created", TargetType: "api_key", TargetID: key.ID, TargetName: key.Name,
 			Outcome: auditevent.OutcomeOk, Diff: diff,
 		}); err != nil {
 			return err
 		}
 		body, err := apiKeyBody(key, owner)
-		created = gen.ApiKeyCreated{ApiKey: body, Secret: apiKeyPrefix + id + "_" + secret}
+		created = APIKeyCreated{ApiKey: body, Secret: ApiKeyPrefix + id + "_" + secret}
 		return err
 	})
 	return created, err
@@ -203,8 +199,8 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 // createServiceAccount adds a service user named after the key (IAM-010,
 // IAM-074) and records `user.created`. It has no role assignment, so it is
 // authorised for nothing until one is added (IAM-071 "Default scope").
-func createServiceAccount(ctx context.Context, client *ent.Client, log *identity.AuditSink, creator *ent.User, name string, permissions []string) (*ent.User, error) {
-	folded := foldUsername(name)
+func createServiceAccount(ctx context.Context, client *ent.Client, log *AuditSink, creator *ent.User, name string, permissions []string) (*ent.User, error) {
+	folded := FoldUsername(name)
 	taken, err := client.User.Query().Where(user.UsernameFoldedEQ(folded)).Exist(ctx)
 	if err != nil {
 		return nil, err
@@ -221,7 +217,7 @@ func createServiceAccount(ctx context.Context, client *ent.Client, log *identity
 	if err != nil {
 		return nil, err
 	}
-	record := userTarget(account)
+	record := UserTarget(account)
 	record.Action, record.Outcome = "user.created", auditevent.OutcomeOk
 	record.Diff = map[string]any{"after": map[string]any{"kind": "service", "role": "service", "permissions": permissions, "assignments": []any{}}}
 	return account, log.Record(record)
@@ -243,8 +239,8 @@ func canManageKeyOf(principal access.Principal, owner *ent.User, action string) 
 
 // ListAPIKeys lists the keys the caller may see, newest first. Secrets are
 // never returned.
-func (app *App) ListAPIKeys(ctx context.Context) ([]gen.ApiKey, error) {
-	principal := httpapi.RequestMetaFrom(ctx).Principal
+func (app *Service) ListAPIKeys(ctx context.Context) ([]APIKey, error) {
+	principal := app.metadata(ctx).Principal
 	query := app.store.Catalog.APIKey.Query()
 	if !principal.Can("credential:read") {
 		query.Where(apikey.UserIDEQ(principal.UserID))
@@ -268,7 +264,7 @@ func (app *App) ListAPIKeys(ctx context.Context) ([]gen.ApiKey, error) {
 	for _, u := range users {
 		owners[u.ID] = u
 	}
-	items := []gen.ApiKey{}
+	items := []APIKey{}
 	for _, key := range keys {
 		owner := owners[key.UserID]
 		if owner == nil || !canManageKeyOf(principal, owner, "read") {
@@ -285,9 +281,9 @@ func (app *App) ListAPIKeys(ctx context.Context) ([]gen.ApiKey, error) {
 
 // RevokeAPIKey revokes a key the caller may manage. A key the caller may not
 // see is reported as absent (API-021).
-func (app *App) RevokeAPIKey(ctx context.Context, id string) error {
-	principal := httpapi.RequestMetaFrom(ctx).Principal
-	return app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
+func (app *Service) RevokeAPIKey(ctx context.Context, id string) error {
+	principal := app.metadata(ctx).Principal
+	return app.auditTransact(ctx, func(tx *store.Tx, log *AuditSink) error {
 		key, err := tx.Catalog.APIKey.Get(ctx, id)
 		if ent.IsNotFound(err) {
 			return nil
@@ -311,19 +307,19 @@ func (app *App) RevokeAPIKey(ctx context.Context, id string) error {
 		if err := tx.Catalog.APIKey.UpdateOne(key).SetRevokedAt(time.Now().UTC()).Exec(ctx); err != nil {
 			return err
 		}
-		return log.Record(identity.AuditRecord{
+		return log.Record(AuditRecord{
 			Action: "credential.revoked", TargetType: "api_key", TargetID: key.ID, TargetName: key.Name,
 			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"kind": "api_key", "owner": owner.ID},
 		})
 	})
 }
 
-func apiKeyBody(key *ent.APIKey, owner *ent.User) (gen.ApiKey, error) {
+func apiKeyBody(key *ent.APIKey, owner *ent.User) (APIKey, error) {
 	summary, err := userSummary(owner)
 	if err != nil {
-		return gen.ApiKey{}, err
+		return APIKey{}, err
 	}
-	body := gen.ApiKey{
+	body := APIKey{
 		Id: key.ID, Name: key.Name, Hint: key.Hint, Permissions: slices.Clone(key.Permissions), Owner: summary,
 		CreatedAt: key.CreatedAt.UTC(), LastUsedAt: nullableTime(key.LastUsedAt), ExpiresAt: nullableTime(key.ExpiresAt),
 		RevokedAt: nullableTime(key.RevokedAt),
@@ -331,24 +327,24 @@ func apiKeyBody(key *ent.APIKey, owner *ent.User) (gen.ApiKey, error) {
 	return body, nil
 }
 
-func nullableTime(value *time.Time) nullable.Nullable[time.Time] {
+func nullableTime(value *time.Time) *time.Time {
 	if value == nil {
-		return nullable.NewNullNullable[time.Time]()
+		return nil
 	}
-	return nullable.NewNullableWithValue(value.UTC())
+	return new(value.UTC())
 }
 
-func userSummary(u *ent.User) (gen.UserSummary, error) {
+func userSummary(u *ent.User) (UserSummary, error) {
 	id, err := uuid.Parse(u.ID)
 	if err != nil {
-		return gen.UserSummary{}, err
+		return UserSummary{}, err
 	}
-	return gen.UserSummary{Id: openapi_types.UUID(id), Username: u.Username, Kind: gen.UserSummaryKind(u.Kind), Role: gen.Role(u.Role)}, nil
+	return UserSummary{Id: uuid.UUID(id), Username: u.Username, Kind: UserSummaryKind(u.Kind), Role: Role(u.Role)}, nil
 }
 
 // expiringServiceKeys lists unrevoked API keys of service accounts that
 // expire before the given time, for the IAM-053 health check.
-func (app *App) expiringServiceKeys(ctx context.Context, before time.Time) ([]health.ExpiringCredential, error) {
+func (app *Service) ExpiringServiceKeys(ctx context.Context, before time.Time) ([]health.ExpiringCredential, error) {
 	keys, err := app.store.Catalog.APIKey.Query().
 		Where(apikey.RevokedAtIsNil(), apikey.ExpiresAtNotNil(), apikey.ExpiresAtLT(before.UTC())).
 		Order(ent.Asc(apikey.FieldExpiresAt), ent.Asc(apikey.FieldID)).All(ctx)

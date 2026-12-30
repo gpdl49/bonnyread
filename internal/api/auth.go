@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -266,7 +268,7 @@ func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.Log
 	if err != nil {
 		return nil, invalidCredentials(err)
 	}
-	if session.Step == LoginStepTOTP {
+	if session.Step == identity.LoginStepTOTP {
 		if session.Challenge == "" || session.Token != "" {
 			return nil, errors.New("backend returned an invalid TOTP challenge")
 		}
@@ -275,7 +277,7 @@ func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.Log
 	if native {
 		// API-102: a device credential instead of a cookie. A session
 		// limited to TOTP enrolment is not converted.
-		if session.Step == LoginStepEnrolTOTP {
+		if session.Step == identity.LoginStepEnrolTOTP {
 			_ = s.backend.Logout(ctx, session.Token)
 			return nil, &Problem{Status: 403, Code: "totp_enrolment_required", Detail: "Set up two-factor authentication in the browser, then sign in again."}
 		}
@@ -289,7 +291,7 @@ func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.Log
 	if err != nil {
 		return nil, err
 	}
-	if session.Step == LoginStepEnrolTOTP {
+	if session.Step == identity.LoginStepEnrolTOTP {
 		return gen.Login200JSONResponse{Body: gen.LoginStep{Step: gen.LoginStepStepEnrolTotp}, Headers: gen.Login200ResponseHeaders{SetCookie: &value}}, nil
 	}
 	return gen.Login204Response{Headers: gen.Login204ResponseHeaders{SetCookie: &value}}, nil
@@ -338,7 +340,7 @@ func invalidCredentials(err error) error {
 	return err
 }
 
-func (s *server) sessionCookie(ctx context.Context, session LoginSession) (string, error) {
+func (s *server) sessionCookie(ctx context.Context, session identity.LoginSession) (string, error) {
 	cookie := &http.Cookie{
 		Name: sessionCookie, Value: session.Token, Path: mountPath(ctx) + "/", Expires: session.ExpiresAt.UTC(),
 		HttpOnly: true, Secure: s.secureCookies(ctx), SameSite: http.SameSiteLaxMode,

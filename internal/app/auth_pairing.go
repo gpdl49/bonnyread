@@ -80,7 +80,7 @@ func (app *App) CreatePairingSecret(ctx context.Context, input gen.PairingSecret
 	}
 	var permissionCap []string
 	if input.Cap != nil {
-		permissionCap = sortedSet(*input.Cap)
+		permissionCap = identity.SortedSet(*input.Cap)
 		for _, perm := range permissionCap {
 			if !access.ValidPermission(perm) {
 				return gen.PairingSecret{}, problem(422, "validation_failed", "Unknown permission "+perm+".")
@@ -90,11 +90,11 @@ func (app *App) CreatePairingSecret(ctx context.Context, input gen.PairingSecret
 			}
 		}
 	}
-	secret, err := randomToken()
+	secret, err := identity.RandomToken()
 	if err != nil {
 		return gen.PairingSecret{}, err
 	}
-	id, err := randomToken()
+	id, err := identity.RandomToken()
 	if err != nil {
 		return gen.PairingSecret{}, err
 	}
@@ -107,7 +107,7 @@ func (app *App) CreatePairingSecret(ctx context.Context, input gen.PairingSecret
 	now := app.now().UTC()
 	expires := now.Add(remotePairingLifetime)
 	err = app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
-		u, err := currentUser(ctx, tx.Catalog)
+		u, err := app.credentials.CurrentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
@@ -122,9 +122,9 @@ func (app *App) CreatePairingSecret(ctx context.Context, input gen.PairingSecret
 		if live >= maxLivePairingSecrets {
 			return problem(409, "conflict", "Too many unused pairing codes. Wait for them to expire.")
 		}
-		codeHash := tokenHash(code)
-		create := tx.Catalog.PairingSecret.Create().SetID(tokenHash(id)).SetPurpose(pairingsecret.PurposeRemote).
-			SetSecretHash(tokenHash(secret)).SetCodeHash(codeHash).SetUserID(u.ID).SetCreatedAt(now).SetExpiresAt(expires)
+		codeHash := identity.TokenHash(code)
+		create := tx.Catalog.PairingSecret.Create().SetID(identity.TokenHash(id)).SetPurpose(pairingsecret.PurposeRemote).
+			SetSecretHash(identity.TokenHash(secret)).SetCodeHash(codeHash).SetUserID(u.ID).SetCreatedAt(now).SetExpiresAt(expires)
 		if permissionCap != nil {
 			create.SetCap(permissionCap)
 		}
@@ -138,7 +138,7 @@ func (app *App) CreatePairingSecret(ctx context.Context, input gen.PairingSecret
 		if permissionCap != nil {
 			diff["cap"] = permissionCap
 		}
-		return log.Record(identity.AuditRecord{Action: "pairing.created", TargetType: "pairing_secret", TargetID: tokenHash(id),
+		return log.Record(identity.AuditRecord{Action: "pairing.created", TargetType: "pairing_secret", TargetID: identity.TokenHash(id),
 			Outcome: auditevent.OutcomeOk, Diff: diff})
 	})
 	if err != nil {
@@ -170,13 +170,13 @@ func (app *App) ClaimPairing(ctx context.Context, input gen.PairingClaim) (strin
 	var match predicate.PairingSecret
 	switch {
 	case input.Secret != nil:
-		match = pairingsecret.SecretHashEQ(tokenHash(strings.TrimSpace(*input.Secret)))
+		match = pairingsecret.SecretHashEQ(identity.TokenHash(strings.TrimSpace(*input.Secret)))
 	case input.Code != nil:
 		code, ok := normalisePairingCode(*input.Code)
 		if !ok {
 			code = "invalid:" + *input.Code // never matches; still counted below
 		}
-		match = pairingsecret.CodeHashEQ(tokenHash(code))
+		match = pairingsecret.CodeHashEQ(identity.TokenHash(code))
 	}
 	ctx, cancel := callContext(ctx)
 	defer cancel()
@@ -187,12 +187,12 @@ func (app *App) ClaimPairing(ctx context.Context, input gen.PairingClaim) (strin
 	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		now := app.now().UTC()
 		var err error
-		if retry, err = throttleRetry(ctx, tx.Catalog, ipThrottleKeys(ip), now); err != nil || retry > 0 {
+		if retry, err = identity.ThrottleRetry(ctx, tx.Catalog, identity.IpThrottleKeys(ip), now); err != nil || retry > 0 {
 			return err
 		}
 		fail := func() error {
 			failed = true
-			if err := throttleFail(ctx, tx.Catalog, ipThrottleKeys(ip), 1, now); err != nil {
+			if err := identity.ThrottleFail(ctx, tx.Catalog, identity.IpThrottleKeys(ip), 1, now); err != nil {
 				return err
 			}
 			return log.Record(identity.AuditRecord{Action: "pairing.claimed", TargetType: "device", Outcome: auditevent.OutcomeDenied,
@@ -231,7 +231,7 @@ func (app *App) ClaimPairing(ctx context.Context, input gen.PairingClaim) (strin
 	case err != nil:
 		return "", err
 	case retry > 0:
-		return "", throttled(retry)
+		return "", httpapi.Throttled(retry)
 	case failed:
 		return "", problem(401, "invalid_credentials", "The pairing code is invalid or expired.")
 	}

@@ -30,13 +30,13 @@ func (app *App) issueLocalDevice(ctx context.Context, tx *store.Tx, log *identit
 // issueDevice creates a device credential for u, optionally capped (IAM-051),
 // and records `pairing.claimed` with the pairing method.
 func (app *App) issueDevice(ctx context.Context, tx *store.Tx, log *identity.AuditSink, u *ent.User, name, method string, permissionCap []string) (string, error) {
-	id, secret, err := newBearerSecret()
+	id, secret, err := identity.NewBearerSecret()
 	if err != nil {
 		return "", err
 	}
 	now := app.now().UTC()
 	if err := tx.Catalog.DeviceCredential.Create().SetID(id).SetUserID(u.ID).SetName(name).SetCap(permissionCap).
-		SetSecretHash(bearerSecretHash(secret)).SetHint(secret[:4]).SetCreatedAt(now).SetLastUsedAt(now).
+		SetSecretHash(identity.BearerSecretHash(secret)).SetHint(secret[:4]).SetCreatedAt(now).SetLastUsedAt(now).
 		SetPrincipalVersion(u.PrincipalVersion).Exec(ctx); err != nil {
 		return "", err
 	}
@@ -55,7 +55,7 @@ func (app *App) issueDevice(ctx context.Context, tx *store.Tx, log *identity.Aud
 }
 
 func (app *App) authenticateDevice(ctx context.Context, value string) (access.Principal, error) {
-	id, secret, ok := parseBearer(value, devicePrefix)
+	id, secret, ok := identity.ParseBearer(value, devicePrefix)
 	if !ok {
 		return access.Principal{}, nil
 	}
@@ -66,7 +66,7 @@ func (app *App) authenticateDevice(ctx context.Context, value string) (access.Pr
 	if err != nil {
 		return access.Principal{}, err
 	}
-	if subtle.ConstantTimeCompare(device.SecretHash, bearerSecretHash(secret)) != 1 {
+	if subtle.ConstantTimeCompare(device.SecretHash, identity.BearerSecretHash(secret)) != 1 {
 		return access.Principal{}, nil
 	}
 	// Check the current credential and principal versions together so a
@@ -95,7 +95,7 @@ func (app *App) authenticateDevice(ctx context.Context, value string) (access.Pr
 			return access.Principal{}, err
 		}
 	}
-	principal, err := app.principalFor(ctx, u, access.CredentialDevice, id)
+	principal, err := app.credentials.PrincipalFor(ctx, u, access.CredentialDevice, id)
 	if err != nil {
 		return access.Principal{}, err
 	}
@@ -103,16 +103,11 @@ func (app *App) authenticateDevice(ctx context.Context, value string) (access.Pr
 		principal.Cap = append([]string{}, device.Cap...)
 	}
 	if app.totpRequired(u) {
-		enrolled, err := totpEnrolled(ctx, app.store.Catalog, u.ID)
+		enrolled, err := identity.TotpEnrolled(ctx, app.store.Catalog, u.ID)
 		if err != nil {
 			return access.Principal{}, err
 		}
 		principal.TOTPEnrolmentRequired = !enrolled
 	}
 	return principal, nil
-}
-
-func revokeDevices(ctx context.Context, client *ent.Client, userID string, now time.Time) error {
-	return client.DeviceCredential.Update().Where(devicecredential.UserIDEQ(userID), devicecredential.RevokedAtIsNil()).
-		SetRevokedAt(now).Exec(ctx)
 }

@@ -8,24 +8,10 @@ import (
 	"strings"
 	"time"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
-	"golang.org/x/text/cases"
-	"golang.org/x/text/unicode/norm"
-
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
-
-// apiKeyPresets are the service-account presets of IAM-074.
-var apiKeyPresets = map[gen.ApiKeyPreset][]string{
-	gen.Metrics:    {"metrics:read"},
-	gen.Automation: {"library:read", "library:execute", "activity:read", "request:create"},
-}
-
-// foldUsername compares usernames after NFKC case folding (IAM-013).
-func foldUsername(name string) string {
-	return norm.NFKC.String(cases.Fold().String(norm.NFKC.String(name)))
-}
 
 // loopbackOnly reports whether the HTTP listener binds a loopback address and
 // the public origin is a loopback host (IAM-024 "loopback-only"). A loopback
@@ -69,5 +55,20 @@ func (app *App) setupIdentity(config Config) error {
 	app.mediaServers.plexOrigin = config.PlexTVOrigin
 	var err error
 	app.auditRetentionDays, err = identity.AuditRetention(config.AuditRetentionDays)
-	return err
+	if err != nil {
+		return err
+	}
+	app.credentials = identity.NewService(app.store, app.auditTransact, identity.ServiceInputs{
+		Metadata: httpapi.AuditMetadata, Now: app.clock, LoopbackOnly: app.serverLoopbackOnly,
+		CloseSessions: httpapi.CloseSessionStreams, UseTOTP: useTOTP, UseRecoveryCode: useRecoveryCode,
+		BreachedURL: func() string { return app.breachedOnlineURL },
+	})
+	return nil
+}
+
+func (app *App) clock() time.Time {
+	if app.now != nil {
+		return app.now()
+	}
+	return time.Now()
 }

@@ -1,4 +1,4 @@
-package app
+package identity
 
 import (
 	"context"
@@ -9,11 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
 	"github.com/google/uuid"
 
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -37,8 +34,8 @@ type ServiceAccountKey struct {
 // confirmed without change, and a different key with that ID is an error.
 // Without one, a new key is generated and returned. The changes are audited
 // with the system actor "cli" (no user is signed in).
-func ProvisionServiceAccountKey(ctx context.Context, db *store.Store, name, preset, supplied string) (ServiceAccountKey, error) {
-	permissions := apiKeyPresets[gen.ApiKeyPreset(preset)]
+func ProvisionServiceAccountKey(ctx context.Context, transact AuditTransaction, name, preset, supplied string) (ServiceAccountKey, error) {
+	permissions := apiKeyPresets[APIKeyPreset(preset)]
 	if len(permissions) == 0 {
 		return ServiceAccountKey{}, fmt.Errorf("unknown preset %q (want metrics or automation)", preset)
 	}
@@ -49,21 +46,21 @@ func ProvisionServiceAccountKey(ctx context.Context, db *store.Store, name, pres
 	id, secret := "", ""
 	if supplied != "" {
 		var ok bool
-		if id, secret, ok = parseBearer(supplied, apiKeyPrefix); !ok {
+		if id, secret, ok = ParseBearer(supplied, ApiKeyPrefix); !ok {
 			return ServiceAccountKey{}, errors.New("the supplied key is not a brk_<16 characters>_<43 characters> API key")
 		}
 	} else {
 		var err error
-		if id, secret, err = newBearerSecret(); err != nil {
+		if id, secret, err = NewBearerSecret(); err != nil {
 			return ServiceAccountKey{}, err
 		}
 	}
 	var result ServiceAccountKey
-	err := identity.NewAuditTransaction(db, auditMetadata)(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
+	err := transact(ctx, func(tx *store.Tx, log *AuditSink) error {
 		existing, err := tx.Catalog.APIKey.Get(ctx, id)
 		switch {
 		case err == nil:
-			if supplied == "" || subtle.ConstantTimeCompare(bearerSecretHash(secret), existing.SecretHash) != 1 {
+			if supplied == "" || subtle.ConstantTimeCompare(BearerSecretHash(secret), existing.SecretHash) != 1 {
 				return errors.New("an API key with this ID already exists with a different secret")
 			}
 			if existing.RevokedAt != nil {
@@ -79,13 +76,13 @@ func ProvisionServiceAccountKey(ctx context.Context, db *store.Store, name, pres
 		}
 		now := time.Now().UTC()
 		key, err := tx.Catalog.APIKey.Create().SetID(id).SetUserID(account.ID).SetName(name).
-			SetSecretHash(bearerSecretHash(secret)).SetHint(secret[:4]).SetPermissions(permissions).
+			SetSecretHash(BearerSecretHash(secret)).SetHint(secret[:4]).SetPermissions(permissions).
 			SetPrincipalVersion(account.PrincipalVersion).SetCreatedAt(now).Save(ctx)
 		if err != nil {
 			return err
 		}
-		result = ServiceAccountKey{Secret: apiKeyPrefix + id + "_" + secret, Created: true}
-		return log.Record(identity.AuditRecord{
+		result = ServiceAccountKey{Secret: ApiKeyPrefix + id + "_" + secret, Created: true}
+		return log.Record(AuditRecord{
 			Action: "credential.created", System: "cli", TargetType: "api_key", TargetID: key.ID, TargetName: key.Name,
 			Outcome: auditevent.OutcomeOk,
 			Diff:    map[string]any{"kind": "api_key", "permissions": permissions, "serviceAccount": true, "expiresAt": nil},
@@ -99,8 +96,8 @@ func ProvisionServiceAccountKey(ctx context.Context, db *store.Store, name, pres
 
 // serviceAccountFor reuses the service account named name when it has
 // exactly these permissions, or creates it (IAM-010, IAM-074).
-func serviceAccountFor(ctx context.Context, client *ent.Client, log *identity.AuditSink, name string, permissions []string) (*ent.User, error) {
-	folded := foldUsername(name)
+func serviceAccountFor(ctx context.Context, client *ent.Client, log *AuditSink, name string, permissions []string) (*ent.User, error) {
+	folded := FoldUsername(name)
 	found, err := client.User.Query().Where(user.UsernameFoldedEQ(folded)).Only(ctx)
 	if err == nil {
 		if found.Kind != user.KindService || found.Disabled || !slices.Equal(found.Permissions, permissions) {
@@ -120,7 +117,7 @@ func serviceAccountFor(ctx context.Context, client *ent.Client, log *identity.Au
 	if err != nil {
 		return nil, err
 	}
-	record := userTarget(account)
+	record := UserTarget(account)
 	record.Action, record.Outcome, record.System = "user.created", auditevent.OutcomeOk, "cli"
 	record.Diff = map[string]any{"after": map[string]any{"kind": "service", "role": "service", "permissions": permissions, "assignments": []any{"service"}}}
 	if err := log.Record(record); err != nil {
@@ -130,7 +127,7 @@ func serviceAccountFor(ctx context.Context, client *ent.Client, log *identity.Au
 	// Owner-equivalent, so the account gets the unscoped Service assignment
 	// that an Owner would add in the UI (IAM-071, IAM-074). Without it the
 	// key could do nothing.
-	if _, err := createAssignment(ctx, log, account, defaultAssignment(user.RoleService), "", false); err != nil {
+	if _, err := CreateAssignment(ctx, log, account, DefaultAssignment(user.RoleService), "", false); err != nil {
 		return nil, err
 	}
 	return account, nil

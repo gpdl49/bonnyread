@@ -1,4 +1,4 @@
-package app
+package identity
 
 import (
 	"context"
@@ -7,15 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/google/uuid"
-	"github.com/oapi-codegen/nullable"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -23,8 +18,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
-
-var _ httpapi.ScopeBackend = (*App)(nil)
 
 // permissionCacheTTL bounds how long effective permissions are reused
 // (IAM-016). Entries are keyed by principal_version, which every change to a
@@ -84,17 +77,17 @@ func (c *permissionCache) loaded() int {
 	return c.loads
 }
 
-func loadAssignments(ctx context.Context, client *ent.Client, userID string) ([]*ent.RoleAssignment, error) {
+func LoadAssignments(ctx context.Context, client *ent.Client, userID string) ([]*ent.RoleAssignment, error) {
 	return client.RoleAssignment.Query().Where(roleassignment.UserIDEQ(userID)).Order(ent.Asc(roleassignment.FieldID)).All(ctx)
 }
 
 // cachedAssignments returns u's assignments from the cache or the catalog.
-func (app *App) cachedAssignments(ctx context.Context, u *ent.User) ([]*ent.RoleAssignment, error) {
-	now := app.clock().UTC()
+func (app *Service) cachedAssignments(ctx context.Context, u *ent.User) ([]*ent.RoleAssignment, error) {
+	now := app.now().UTC()
 	if rows, ok := app.permissions.get(u.ID, u.PrincipalVersion, now); ok {
 		return rows, nil
 	}
-	rows, err := loadAssignments(ctx, app.store.Catalog, u.ID)
+	rows, err := LoadAssignments(ctx, app.store.Catalog, u.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -105,13 +98,6 @@ func (app *App) cachedAssignments(ctx context.Context, u *ent.User) ([]*ent.Role
 	return rows, nil
 }
 
-func (app *App) clock() time.Time {
-	if app.now != nil {
-		return app.now()
-	}
-	return time.Now()
-}
-
 // roleRank orders built-in roles; a user's displayed role is the highest
 // role among its assignments.
 var roleRank = map[user.Role]int{
@@ -119,7 +105,7 @@ var roleRank = map[user.Role]int{
 	user.RoleManager: 5, user.RoleAdmin: 6, user.RoleOwner: 7,
 }
 
-func (app *App) principalFor(ctx context.Context, u *ent.User, kind access.CredentialKind, credentialID string) (access.Principal, error) {
+func (app *Service) PrincipalFor(ctx context.Context, u *ent.User, kind access.CredentialKind, credentialID string) (access.Principal, error) {
 	rows, err := app.cachedAssignments(ctx, u)
 	if err != nil {
 		return access.Principal{}, err
@@ -132,78 +118,83 @@ func (app *App) principalFor(ctx context.Context, u *ent.User, kind access.Crede
 }
 
 // assignmentSpec is a validated assignment scope.
-type assignmentSpec struct {
-	role      user.Role
-	source    roleassignment.Source
-	kinds     []string
-	groups    []string
-	ownership *roleassignment.Ownership
+type AssignmentSpec struct {
+	Role user.Role
+
+	Source roleassignment.Source
+
+	Kinds []string
+
+	Groups []string
+
+	Ownership *roleassignment.Ownership
 	// providerID and ruleID record the provider and group rule that
 	// produced an oidc_group assignment (IAM-034); the provider's default
 	// role has no rule.
-	providerID, ruleID string
+
+	ProviderID, RuleID string
 }
 
 // defaultAssignment is the unscoped assignment of a built-in role: every
 // library group and media kind (IAM-065, IAM-071).
-func defaultAssignment(role user.Role) assignmentSpec {
-	return assignmentSpec{role: role, source: roleassignment.SourceManual}
+func DefaultAssignment(role user.Role) AssignmentSpec {
+	return AssignmentSpec{Role: role, Source: roleassignment.SourceManual}
 }
 
-func (s assignmentSpec) unscoped() bool {
-	return len(s.kinds) == 0 && len(s.groups) == 0 && s.ownership == nil
+func (s AssignmentSpec) Unscoped() bool {
+	return len(s.Kinds) == 0 && len(s.Groups) == 0 && s.Ownership == nil
 }
 
-func (s assignmentSpec) matches(row *ent.RoleAssignment) bool {
+func (s AssignmentSpec) Matches(row *ent.RoleAssignment) bool {
 	ownership := func(o *roleassignment.Ownership) string {
 		if o == nil {
 			return ""
 		}
 		return string(*o)
 	}
-	return string(s.role) == string(row.Role) && s.source == row.Source &&
-		slices.Equal(s.kinds, sortedSet(row.Kinds)) && slices.Equal(s.groups, sortedSet(row.LibraryGroups)) &&
-		ownership(s.ownership) == ownership(row.Ownership)
+	return string(s.Role) == string(row.Role) && s.Source == row.Source &&
+		slices.Equal(s.Kinds, SortedSet(row.Kinds)) && slices.Equal(s.Groups, SortedSet(row.LibraryGroups)) &&
+		ownership(s.Ownership) == ownership(row.Ownership)
 }
 
-func sortedSet(values []string) []string {
+func SortedSet(values []string) []string {
 	out := slices.Clone(values)
 	slices.Sort(out)
 	return slices.Compact(out)
 }
 
-// assignmentSpecFrom validates the API input (IAM-063, IAM-065, IAM-066).
-func assignmentSpecFrom(input gen.RoleAssignmentInput) (assignmentSpec, error) {
+// ValidateAssignment validates the API input (IAM-063, IAM-065, IAM-066).
+func ValidateAssignment(input RoleAssignmentInput) (AssignmentSpec, error) {
 	role := user.Role(input.Role)
 	if user.RoleValidator(role) != nil {
-		return assignmentSpec{}, problem(422, "validation_failed", "Unknown role.")
+		return AssignmentSpec{}, problem(422, "validation_failed", "Unknown role.")
 	}
-	spec := assignmentSpec{role: role, source: roleassignment.SourceManual}
+	spec := AssignmentSpec{Role: role, Source: roleassignment.SourceManual}
 	if input.Kinds != nil {
 		for _, kind := range *input.Kinds {
 			if !kind.Valid() {
-				return assignmentSpec{}, problem(422, "validation_failed", "Unknown media kind.")
+				return AssignmentSpec{}, problem(422, "validation_failed", "Unknown media kind.")
 			}
-			spec.kinds = append(spec.kinds, string(kind))
+			spec.Kinds = append(spec.Kinds, string(kind))
 		}
 	}
 	if input.LibraryGroupIds != nil {
 		for _, id := range *input.LibraryGroupIds {
-			spec.groups = append(spec.groups, id.String())
+			spec.Groups = append(spec.Groups, id.String())
 		}
 	}
-	spec.kinds, spec.groups = sortedSet(spec.kinds), sortedSet(spec.groups)
+	spec.Kinds, spec.Groups = SortedSet(spec.Kinds), SortedSet(spec.Groups)
 	if input.Ownership != nil {
 		ownership := roleassignment.Ownership(*input.Ownership)
 		if roleassignment.OwnershipValidator(ownership) != nil {
-			return assignmentSpec{}, problem(422, "validation_failed", "Unknown ownership.")
+			return AssignmentSpec{}, problem(422, "validation_failed", "Unknown ownership.")
 		}
-		spec.ownership = &ownership
+		spec.Ownership = &ownership
 	}
 	if role == user.RoleOwner {
 		// The Owner holds everything everywhere (IAM-071).
-		if len(spec.kinds) > 0 || len(spec.groups) > 0 || spec.ownership != nil {
-			return assignmentSpec{}, problem(422, "validation_failed", "Owner assignments cannot be scoped.")
+		if len(spec.Kinds) > 0 || len(spec.Groups) > 0 || spec.Ownership != nil {
+			return AssignmentSpec{}, problem(422, "validation_failed", "Owner assignments cannot be scoped.")
 		}
 	}
 	return spec, nil
@@ -211,41 +202,41 @@ func assignmentSpecFrom(input gen.RoleAssignmentInput) (assignmentSpec, error) {
 
 // createAssignment adds an assignment for u and records `role.assigned`
 // when audited. The caller syncs the user's role and bumps its principal_version.
-func createAssignment(ctx context.Context, log *identity.AuditSink, u *ent.User, spec assignmentSpec, createdBy string, audited bool) (*ent.RoleAssignment, error) {
-	create := log.Tx().Catalog.RoleAssignment.Create().SetUserID(u.ID).SetRole(roleassignment.Role(spec.role)).
-		SetSource(spec.source).SetNillableOwnership(spec.ownership).SetCreatedAt(time.Now().UTC())
-	if len(spec.kinds) > 0 {
-		create.SetKinds(spec.kinds)
+func CreateAssignment(ctx context.Context, log *AuditSink, u *ent.User, spec AssignmentSpec, createdBy string, audited bool) (*ent.RoleAssignment, error) {
+	create := log.Tx().Catalog.RoleAssignment.Create().SetUserID(u.ID).SetRole(roleassignment.Role(spec.Role)).
+		SetSource(spec.Source).SetNillableOwnership(spec.Ownership).SetCreatedAt(time.Now().UTC())
+	if len(spec.Kinds) > 0 {
+		create.SetKinds(spec.Kinds)
 	}
-	if len(spec.groups) > 0 {
-		create.SetLibraryGroups(spec.groups)
+	if len(spec.Groups) > 0 {
+		create.SetLibraryGroups(spec.Groups)
 	}
 	if createdBy != "" {
 		create.SetCreatedBy(createdBy)
 	}
-	if spec.providerID != "" {
-		create.SetSourceProviderID(spec.providerID)
+	if spec.ProviderID != "" {
+		create.SetSourceProviderID(spec.ProviderID)
 	}
-	if spec.ruleID != "" {
-		create.SetSourceRuleID(spec.ruleID)
+	if spec.RuleID != "" {
+		create.SetSourceRuleID(spec.RuleID)
 	}
 	row, err := create.Save(ctx)
 	if err != nil || !audited {
 		return row, err
 	}
-	record := userTarget(u)
+	record := UserTarget(u)
 	record.Action, record.Outcome = "role.assigned", auditevent.OutcomeOk
-	record.Diff = map[string]any{"after": assignmentDiff(row), "source": string(row.Source)}
+	record.Diff = map[string]any{"after": AssignmentDiff(row), "source": string(row.Source)}
 	if err := log.Record(record); err != nil {
 		return nil, err
 	}
 	return row, nil
 }
 
-func assignmentDiff(row *ent.RoleAssignment) map[string]any {
+func AssignmentDiff(row *ent.RoleAssignment) map[string]any {
 	diff := map[string]any{
-		"assignmentId": strconv.Itoa(row.ID), "role": string(row.Role), "kinds": nonNil(row.Kinds),
-		"libraryGroupIds": nonNil(row.LibraryGroups), "ownership": nil,
+		"assignmentId": strconv.Itoa(row.ID), "role": string(row.Role), "kinds": NonNil(row.Kinds),
+		"libraryGroupIds": NonNil(row.LibraryGroups), "ownership": nil,
 	}
 	if row.Ownership != nil {
 		diff["ownership"] = string(*row.Ownership)
@@ -253,7 +244,7 @@ func assignmentDiff(row *ent.RoleAssignment) map[string]any {
 	return diff
 }
 
-func nonNil(values []string) []string {
+func NonNil(values []string) []string {
 	if values == nil {
 		return []string{}
 	}
@@ -263,8 +254,8 @@ func nonNil(values []string) []string {
 // syncUserRole keeps users.role equal to the highest role among the user's
 // assignments, which the Owner and Admin rules (IAM-014, IAM-073) and the
 // API's `role` read. A user without assignments keeps its last role.
-func syncUserRole(ctx context.Context, client *ent.Client, u *ent.User) (*ent.User, error) {
-	rows, err := loadAssignments(ctx, client, u.ID)
+func SyncUserRole(ctx context.Context, client *ent.Client, u *ent.User) (*ent.User, error) {
+	rows, err := LoadAssignments(ctx, client, u.ID)
 	if err != nil || len(rows) == 0 {
 		return u, err
 	}
@@ -280,28 +271,28 @@ func syncUserRole(ctx context.Context, client *ent.Client, u *ent.User) (*ent.Us
 	return client.User.UpdateOne(u).SetRole(top).Save(ctx)
 }
 
-func assignmentBody(row *ent.RoleAssignment) gen.RoleAssignment {
-	body := gen.RoleAssignment{
-		Id: strconv.Itoa(row.ID), Role: gen.Role(row.Role), Source: gen.RoleAssignmentSource(row.Source),
-		Kinds: []gen.ScopeKind{}, LibraryGroupIds: []openapi_types.UUID{},
-		Ownership: nullable.NewNullNullable[gen.RoleAssignmentOwnership](), CreatedAt: row.CreatedAt.UTC(),
+func assignmentBody(row *ent.RoleAssignment) RoleAssignment {
+	body := RoleAssignment{
+		Id: strconv.Itoa(row.ID), Role: Role(row.Role), Source: RoleAssignmentSource(row.Source),
+		Kinds: []ScopeKind{}, LibraryGroupIds: []uuid.UUID{},
+		CreatedAt: row.CreatedAt.UTC(),
 	}
 	for _, kind := range row.Kinds {
-		body.Kinds = append(body.Kinds, gen.ScopeKind(kind))
+		body.Kinds = append(body.Kinds, ScopeKind(kind))
 	}
 	for _, group := range row.LibraryGroups {
 		if id, err := uuid.Parse(group); err == nil {
-			body.LibraryGroupIds = append(body.LibraryGroupIds, openapi_types.UUID(id))
+			body.LibraryGroupIds = append(body.LibraryGroupIds, uuid.UUID(id))
 		}
 	}
 	if row.Ownership != nil {
-		body.Ownership = nullable.NewNullableWithValue(gen.RoleAssignmentOwnership(*row.Ownership))
+		body.Ownership = new(RoleAssignmentOwnership(*row.Ownership))
 	}
 	return body
 }
 
-func assignmentBodies(rows []*ent.RoleAssignment) []gen.RoleAssignment {
-	bodies := make([]gen.RoleAssignment, 0, len(rows))
+func assignmentBodies(rows []*ent.RoleAssignment) []RoleAssignment {
+	bodies := make([]RoleAssignment, 0, len(rows))
 	for _, row := range rows {
 		bodies = append(bodies, assignmentBody(row))
 	}
@@ -309,24 +300,24 @@ func assignmentBodies(rows []*ent.RoleAssignment) []gen.RoleAssignment {
 }
 
 // ListRoleAssignments lists a user's assignments, oldest first.
-func (app *App) ListRoleAssignments(ctx context.Context, userID string) ([]gen.RoleAssignment, error) {
-	u, err := loadUser(ctx, app.store.Catalog, userID)
+func (app *Service) ListRoleAssignments(ctx context.Context, userID string) ([]RoleAssignment, error) {
+	u, err := LoadUser(ctx, app.store.Catalog, userID)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := loadAssignments(ctx, app.store.Catalog, u.ID)
+	rows, err := LoadAssignments(ctx, app.store.Catalog, u.ID)
 	return assignmentBodies(rows), err
 }
 
 // changedPrincipal syncs u's role, bumps its principal_version (IAM-016)
 // without revoking its credentials (F2 step 5, bumpRights) and drops its
 // cached permissions after the commit.
-func (app *App) changedPrincipal(ctx context.Context, log *identity.AuditSink, u *ent.User) (*ent.User, error) {
-	u, err := syncUserRole(ctx, log.Tx().Catalog, u)
+func (app *Service) ChangedPrincipal(ctx context.Context, log *AuditSink, u *ent.User) (*ent.User, error) {
+	u, err := SyncUserRole(ctx, log.Tx().Catalog, u)
 	if err != nil {
 		return nil, err
 	}
-	if u, err = bumpRights(ctx, log, u); err != nil {
+	if u, err = BumpRights(ctx, log, u); err != nil {
 		return nil, err
 	}
 	id := u.ID
@@ -339,23 +330,23 @@ func (app *App) changedPrincipal(ctx context.Context, log *identity.AuditSink, u
 // whose scope contains the whole of spec, so the account never gets more
 // than the actor could do itself. The actor's assignments are read in the
 // transaction. Human users are not checked.
-func checkServiceScope(ctx context.Context, client *ent.Client, actor, u *ent.User, spec assignmentSpec) error {
+func checkServiceScope(ctx context.Context, client *ent.Client, actor, u *ent.User, spec AssignmentSpec) error {
 	if u.Kind != user.KindService {
 		return nil
 	}
-	rows, err := loadAssignments(ctx, client, actor.ID)
+	rows, err := LoadAssignments(ctx, client, actor.ID)
 	if err != nil {
 		return err
 	}
 	assignments, grants := access.ScopedAssignments(actor, rows)
 	principal := access.Principal{UserID: actor.ID, Grants: grants, Assignments: assignments}
-	scope := access.Assignment{Kinds: spec.kinds, LibraryGroups: spec.groups}
-	if spec.ownership != nil {
-		scope.Ownership = string(*spec.ownership)
+	scope := access.Assignment{Kinds: spec.Kinds, LibraryGroups: spec.Groups}
+	if spec.Ownership != nil {
+		scope.Ownership = string(*spec.Ownership)
 	}
 	for _, perm := range u.Permissions {
 		if !principal.CanWithin(perm, scope) {
-			return &deniedError{detail: "This assignment would give " + u.Username + " " + perm + " beyond your own scope."}
+			return &DeniedError{Detail: "This assignment would give " + u.Username + " " + perm + " beyond your own scope."}
 		}
 	}
 	return nil
@@ -364,50 +355,50 @@ func checkServiceScope(ctx context.Context, client *ent.Client, actor, u *ent.Us
 // CreateRoleAssignment adds a manual assignment (IAM-063). Only an Owner may
 // assign Owner or Admin or change an Owner (IAM-073). A service account's
 // assignment must lie within the actor's own scope (IAM-074).
-func (app *App) CreateRoleAssignment(ctx context.Context, userID string, input gen.RoleAssignmentInput) (gen.RoleAssignment, error) {
-	spec, err := assignmentSpecFrom(input)
+func (app *Service) CreateRoleAssignment(ctx context.Context, userID string, input RoleAssignmentInput) (RoleAssignment, error) {
+	spec, err := ValidateAssignment(input)
 	if err != nil {
-		return gen.RoleAssignment{}, err
+		return RoleAssignment{}, err
 	}
-	var result gen.RoleAssignment
-	err = app.userChange(ctx, "user:update", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
-		u, err := loadUser(ctx, tx.Catalog, userID)
+	var result RoleAssignment
+	err = app.UserChange(ctx, "user:update", func(tx *store.Tx, log *AuditSink, actor *ent.User) error {
+		u, err := LoadUser(ctx, tx.Catalog, userID)
 		if err != nil {
 			return err
 		}
-		if (u.Kind == user.KindService) != (spec.role == user.RoleService) {
+		if (u.Kind == user.KindService) != (spec.Role == user.RoleService) {
 			return problem(422, "validation_failed", "Service accounts hold only the Service role, and only they hold it.")
 		}
-		if privilegedRoles[spec.role] && actor.Role != user.RoleOwner {
-			return &deniedError{detail: "Only an Owner may assign Owner or Admin."}
+		if privilegedRoles[spec.Role] && actor.Role != user.RoleOwner {
+			return &DeniedError{Detail: "Only an Owner may assign Owner or Admin."}
 		}
-		if err := checkActsOn(actor, u); err != nil {
+		if err := CheckActsOn(actor, u); err != nil {
 			return err
 		}
 		if err := checkServiceScope(ctx, tx.Catalog, actor, u, spec); err != nil {
 			return err
 		}
-		if len(spec.groups) > 0 {
-			found, err := tx.Catalog.LibraryGroup.Query().Where(librarygroup.IDIn(spec.groups...)).Count(ctx)
+		if len(spec.Groups) > 0 {
+			found, err := tx.Catalog.LibraryGroup.Query().Where(librarygroup.IDIn(spec.Groups...)).Count(ctx)
 			if err != nil {
 				return err
 			}
-			if found != len(spec.groups) {
+			if found != len(spec.Groups) {
 				return problem(422, "validation_failed", "Unknown library group.")
 			}
 		}
-		existing, err := loadAssignments(ctx, tx.Catalog, u.ID)
+		existing, err := LoadAssignments(ctx, tx.Catalog, u.ID)
 		if err != nil {
 			return err
 		}
-		if slices.ContainsFunc(existing, spec.matches) {
+		if slices.ContainsFunc(existing, spec.Matches) {
 			return problem(409, "conflict", "The user already holds this assignment.")
 		}
-		row, err := createAssignment(ctx, log, u, spec, actor.ID, true)
+		row, err := CreateAssignment(ctx, log, u, spec, actor.ID, true)
 		if err != nil {
 			return err
 		}
-		if _, err := app.changedPrincipal(ctx, log, u); err != nil {
+		if _, err := app.ChangedPrincipal(ctx, log, u); err != nil {
 			return err
 		}
 		result = assignmentBody(row)
@@ -419,17 +410,17 @@ func (app *App) CreateRoleAssignment(ctx context.Context, userID string, input g
 // DeleteRoleAssignment removes a manual assignment, keeping one Owner
 // (IAM-014) and at least one assignment per human user. A service account
 // may lose its last assignment, which leaves it with no scope (IAM-071).
-func (app *App) DeleteRoleAssignment(ctx context.Context, userID, assignmentID string) error {
+func (app *Service) DeleteRoleAssignment(ctx context.Context, userID, assignmentID string) error {
 	id, err := strconv.Atoi(assignmentID)
 	if err != nil || id <= 0 {
 		return problem(404, "not_found", "No such role assignment.")
 	}
-	return app.userChange(ctx, "user:update", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
-		u, err := loadUser(ctx, tx.Catalog, userID)
+	return app.UserChange(ctx, "user:update", func(tx *store.Tx, log *AuditSink, actor *ent.User) error {
+		u, err := LoadUser(ctx, tx.Catalog, userID)
 		if err != nil {
 			return err
 		}
-		rows, err := loadAssignments(ctx, tx.Catalog, u.ID)
+		rows, err := LoadAssignments(ctx, tx.Catalog, u.ID)
 		if err != nil {
 			return err
 		}
@@ -442,9 +433,9 @@ func (app *App) DeleteRoleAssignment(ctx context.Context, userID, assignmentID s
 			return problem(422, "validation_failed", "Only manual assignments can be removed here.")
 		}
 		if privilegedRoles[user.Role(row.Role)] && actor.Role != user.RoleOwner {
-			return &deniedError{detail: "Only an Owner may remove Owner or Admin assignments."}
+			return &DeniedError{Detail: "Only an Owner may remove Owner or Admin assignments."}
 		}
-		if err := checkActsOn(actor, u); err != nil {
+		if err := CheckActsOn(actor, u); err != nil {
 			return err
 		}
 		if len(rows) == 1 && u.Kind == user.KindHuman {
@@ -458,13 +449,16 @@ func (app *App) DeleteRoleAssignment(ctx context.Context, userID, assignmentID s
 		if err := tx.Catalog.RoleAssignment.DeleteOne(row).Exec(ctx); err != nil {
 			return err
 		}
-		record := userTarget(u)
+		record := UserTarget(u)
 		record.Action, record.Outcome = "role.unassigned", auditevent.OutcomeOk
-		record.Diff = map[string]any{"before": assignmentDiff(row), "source": string(row.Source)}
+		record.Diff = map[string]any{"before": AssignmentDiff(row), "source": string(row.Source)}
 		if err := log.Record(record); err != nil {
 			return err
 		}
-		_, err = app.changedPrincipal(ctx, log, u)
+		_, err = app.ChangedPrincipal(ctx, log, u)
 		return err
 	})
 }
+
+// PermissionLoads returns the number of assignment loads from the catalog.
+func (app *Service) PermissionLoads() int { return app.permissions.loaded() }

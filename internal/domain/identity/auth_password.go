@@ -1,13 +1,10 @@
-package app
+package identity
 
 import (
 	"context"
 	"errors"
 	"log/slog"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/breached"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
@@ -17,7 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
-const identitySettingsID = "identity"
+const SettingsID = "identity"
 
 // errBreachedPassword is the stable IAM-022 rejection for new and changed
 // passwords. It never says which list matched.
@@ -26,7 +23,7 @@ var errBreachedPassword = problem(422, "password_breached",
 
 // checkPasswordLength applies the length rule of IAM-022: 12 to 1024 bytes,
 // no composition rules.
-func checkPasswordLength(password string) error {
+func CheckPasswordLength(password string) error {
 	if len(password) < 12 || len(password) > 1024 {
 		return problem(422, "validation_failed", "A password has 12 to 1024 bytes.")
 	}
@@ -37,8 +34,8 @@ func checkPasswordLength(password string) error {
 // length rule, the bundled breached-password list and, when the Owner turned
 // it on, the HIBP range check. An online failure falls back to the bundled
 // result and is logged without the password, its hash or the hash prefix.
-func (app *App) checkPasswordPolicy(ctx context.Context, password string) error {
-	if err := checkPasswordLength(password); err != nil {
+func (app *Service) CheckPasswordPolicy(ctx context.Context, password string) error {
+	if err := CheckPasswordLength(password); err != nil {
 		return err
 	}
 	if breached.Bundled(password) {
@@ -71,7 +68,7 @@ func (app *App) checkPasswordPolicy(ctx context.Context, password string) error 
 
 // checkOfflinePasswordPolicy is for passwords read at startup (bootstrap and
 // sanitised-import Owner), before settings and egress can be consulted.
-func checkOfflinePasswordPolicy(password string) error {
+func CheckOfflinePasswordPolicy(password string) error {
 	if len(password) < 12 || len(password) > 1024 {
 		return errors.New("the Owner password must have 12 to 1024 bytes")
 	}
@@ -81,7 +78,7 @@ func checkOfflinePasswordPolicy(password string) error {
 	return nil
 }
 
-func (app *App) breachedOnline(ctx context.Context, password string) (bool, error) {
+func (app *Service) breachedOnline(ctx context.Context, password string) (bool, error) {
 	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, nil)
 	if err != nil {
 		return false, err
@@ -91,11 +88,11 @@ func (app *App) breachedOnline(ctx context.Context, password string) (bool, erro
 		return false, err
 	}
 	defer client.CloseIdleConnections()
-	return breached.HIBP{Client: client, BaseURL: app.breachedOnlineURL}.Breached(ctx, password)
+	return breached.HIBP{Client: client, BaseURL: app.breachedOnlineURL()}.Breached(ctx, password)
 }
 
-func (app *App) breachedOnlineEnabled(ctx context.Context) (bool, error) {
-	row, err := app.store.Catalog.IdentitySettings.Get(ctx, identitySettingsID)
+func (app *Service) breachedOnlineEnabled(ctx context.Context) (bool, error) {
+	row, err := app.store.Catalog.IdentitySettings.Get(ctx, SettingsID)
 	if ent.IsNotFound(err) {
 		return false, nil
 	}
@@ -105,40 +102,40 @@ func (app *App) breachedOnlineEnabled(ctx context.Context) (bool, error) {
 	return row.BreachedPasswordOnline, nil
 }
 
-func identitySettingsBody(row *ent.IdentitySettings) gen.IdentitySettings {
+func identitySettingsBody(row *ent.IdentitySettings) IdentitySettings {
 	online, version := false, 1
 	if row != nil {
 		online, version = row.BreachedPasswordOnline, row.Version
 	}
 	count := breached.Len()
-	return gen.IdentitySettings{BreachedPasswordOnlineCheck: online, BundledBreachedPasswords: &count, Version: &version}
+	return IdentitySettings{BreachedPasswordOnlineCheck: online, BundledBreachedPasswords: &count, Version: &version}
 }
 
-func (app *App) GetIdentitySettings(ctx context.Context) (gen.IdentitySettings, error) {
-	row, err := app.store.Catalog.IdentitySettings.Get(ctx, identitySettingsID)
+func (app *Service) GetIdentitySettings(ctx context.Context) (IdentitySettings, error) {
+	row, err := app.store.Catalog.IdentitySettings.Get(ctx, SettingsID)
 	if ent.IsNotFound(err) {
 		return identitySettingsBody(nil), nil
 	}
 	if err != nil {
-		return gen.IdentitySettings{}, err
+		return IdentitySettings{}, err
 	}
 	return identitySettingsBody(row), nil
 }
 
 // ReplaceIdentitySettings is Owner-only (IAM-022 online check).
-func (app *App) ReplaceIdentitySettings(ctx context.Context, input gen.IdentitySettingsInput) (gen.IdentitySettings, error) {
-	var result gen.IdentitySettings
-	err := app.userChange(ctx, "settings:manage", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
+func (app *Service) ReplaceIdentitySettings(ctx context.Context, input IdentitySettingsInput) (IdentitySettings, error) {
+	var result IdentitySettings
+	err := app.UserChange(ctx, "settings:manage", func(tx *store.Tx, log *AuditSink, actor *ent.User) error {
 		if actor.Role != user.RoleOwner {
-			return &deniedError{detail: "Only an Owner may change identity settings."}
+			return &DeniedError{Detail: "Only an Owner may change identity settings."}
 		}
-		before, err := tx.Catalog.IdentitySettings.Get(ctx, identitySettingsID)
+		before, err := tx.Catalog.IdentitySettings.Get(ctx, SettingsID)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
 		var row *ent.IdentitySettings
 		if before == nil {
-			row, err = tx.Catalog.IdentitySettings.Create().SetID(identitySettingsID).
+			row, err = tx.Catalog.IdentitySettings.Create().SetID(SettingsID).
 				SetBreachedPasswordOnline(input.BreachedPasswordOnlineCheck).Save(ctx)
 		} else {
 			row, err = before.Update().SetBreachedPasswordOnline(input.BreachedPasswordOnlineCheck).AddVersion(1).Save(ctx)
@@ -147,8 +144,8 @@ func (app *App) ReplaceIdentitySettings(ctx context.Context, input gen.IdentityS
 			return err
 		}
 		result = identitySettingsBody(row)
-		return log.Record(identity.AuditRecord{
-			Action: "identity_settings.updated", Outcome: auditevent.OutcomeOk, TargetType: "identity_settings", TargetID: identitySettingsID,
+		return log.Record(AuditRecord{
+			Action: "identity_settings.updated", Outcome: auditevent.OutcomeOk, TargetType: "identity_settings", TargetID: SettingsID,
 			Diff: map[string]any{
 				"before": map[string]any{"breachedPasswordOnlineCheck": before != nil && before.BreachedPasswordOnline},
 				"after":  map[string]any{"breachedPasswordOnlineCheck": row.BreachedPasswordOnline},

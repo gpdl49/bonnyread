@@ -50,11 +50,11 @@ func ownerExists(ctx context.Context, client *ent.Client) (bool, error) {
 // newBootstrapSecret stores a fresh bootstrap secret and returns it. Expired
 // pairing secrets of either purpose are pruned in the same transaction.
 func (app *App) newBootstrapSecret(ctx context.Context) (string, error) {
-	secret, err := randomToken()
+	secret, err := identity.RandomToken()
 	if err != nil {
 		return "", err
 	}
-	id, err := randomToken()
+	id, err := identity.RandomToken()
 	if err != nil {
 		return "", err
 	}
@@ -70,12 +70,12 @@ func (app *App) newBootstrapSecret(ctx context.Context) (string, error) {
 		if _, err := tx.Catalog.PairingSecret.Delete().Where(pairingsecret.ExpiresAtLT(now)).Exec(ctx); err != nil {
 			return err
 		}
-		if err := tx.Catalog.PairingSecret.Create().SetID(tokenHash(id)).SetPurpose(pairingsecret.PurposeBootstrap).
-			SetSecretHash(tokenHash(secret)).SetCreatedAt(now).SetExpiresAt(now.Add(bootstrapSecretLifetime)).Exec(ctx); err != nil {
+		if err := tx.Catalog.PairingSecret.Create().SetID(identity.TokenHash(id)).SetPurpose(pairingsecret.PurposeBootstrap).
+			SetSecretHash(identity.TokenHash(secret)).SetCreatedAt(now).SetExpiresAt(now.Add(bootstrapSecretLifetime)).Exec(ctx); err != nil {
 			return err
 		}
 		return log.Record(identity.AuditRecord{Action: "pairing.created", System: "bootstrap", TargetType: "pairing_secret",
-			TargetID: tokenHash(id), Outcome: auditevent.OutcomeOk, Diff: map[string]any{"purpose": "bootstrap"}})
+			TargetID: identity.TokenHash(id), Outcome: auditevent.OutcomeOk, Diff: map[string]any{"purpose": "bootstrap"}})
 	})
 	if err != nil {
 		return "", err
@@ -187,7 +187,7 @@ func (app *App) ClaimSetup(ctx context.Context, secret string) (string, time.Tim
 	if !app.setupURLs.enabled {
 		return "", time.Time{}, problem(404, "not_found", "Owner setup is configured by the deployment.")
 	}
-	token, err := randomToken()
+	token, err := identity.RandomToken()
 	if err != nil {
 		return "", time.Time{}, err
 	}
@@ -204,20 +204,20 @@ func (app *App) ClaimSetup(ctx context.Context, secret string) (string, time.Tim
 			return problem(404, "not_found", "Owner setup is already complete.")
 		}
 		now := app.now().UTC()
-		if retry, err = throttleRetry(ctx, tx.Catalog, ipThrottleKeys(ip), now); err != nil || retry > 0 {
+		if retry, err = identity.ThrottleRetry(ctx, tx.Catalog, identity.IpThrottleKeys(ip), now); err != nil || retry > 0 {
 			return err
 		}
 		expires = now.Add(setupClaimLifetime)
 		claimed, err := tx.Catalog.PairingSecret.Update().Where(
-			pairingsecret.SecretHashEQ(tokenHash(strings.TrimSpace(secret))), pairingsecret.PurposeEQ(pairingsecret.PurposeBootstrap),
+			pairingsecret.SecretHashEQ(identity.TokenHash(strings.TrimSpace(secret))), pairingsecret.PurposeEQ(pairingsecret.PurposeBootstrap),
 			pairingsecret.ClaimedAtIsNil(), pairingsecret.ConsumedAtIsNil(), pairingsecret.ExpiresAtGT(now),
-		).SetSecretHash(tokenHash(token)).SetClaimedAt(now).SetExpiresAt(expires).Save(ctx)
+		).SetSecretHash(identity.TokenHash(token)).SetClaimedAt(now).SetExpiresAt(expires).Save(ctx)
 		if err != nil {
 			return err
 		}
 		if claimed != 1 {
 			failed = true
-			if err := throttleFail(ctx, tx.Catalog, ipThrottleKeys(ip), 1, now); err != nil {
+			if err := identity.ThrottleFail(ctx, tx.Catalog, identity.IpThrottleKeys(ip), 1, now); err != nil {
 				return err
 			}
 			return log.Record(identity.AuditRecord{Action: "pairing.claimed", System: "setup_url", TargetType: "pairing_secret",
@@ -230,7 +230,7 @@ func (app *App) ClaimSetup(ctx context.Context, secret string) (string, time.Tim
 	case err != nil:
 		return "", time.Time{}, err
 	case retry > 0:
-		return "", time.Time{}, throttled(retry)
+		return "", time.Time{}, httpapi.Throttled(retry)
 	case failed:
 		return "", time.Time{}, problem(401, "invalid_credentials", "The setup link is invalid or expired.")
 	}
@@ -240,36 +240,30 @@ func (app *App) ClaimSetup(ctx context.Context, secret string) (string, time.Tim
 // CompleteSetup creates the first Owner from a claimed setup token and signs
 // it in (F2 step 2). The token is consumed in the same transaction, so two
 // concurrent completions cannot both create an Owner.
-func (app *App) CompleteSetup(ctx context.Context, token, username, password string) (httpapi.LoginSession, error) {
+func (app *App) CompleteSetup(ctx context.Context, token, username, password string) (identity.LoginSession, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
 	if !app.setupURLs.enabled {
-		return httpapi.LoginSession{}, problem(404, "not_found", "Owner setup is configured by the deployment.")
+		return identity.LoginSession{}, problem(404, "not_found", "Owner setup is configured by the deployment.")
 	}
 	exists, err := ownerExists(ctx, app.store.Catalog)
 	if err != nil {
-		return httpapi.LoginSession{}, err
+		return identity.LoginSession{}, err
 	}
 	if exists {
-		return httpapi.LoginSession{}, problem(404, "not_found", "Owner setup is already complete.")
+		return identity.LoginSession{}, problem(404, "not_found", "Owner setup is already complete.")
 	}
-	if err := validUsername(username); err != nil {
-		return httpapi.LoginSession{}, err
+	if err := identity.ValidUsername(username); err != nil {
+		return identity.LoginSession{}, err
 	}
-	if err := app.checkPasswordPolicy(ctx, password); err != nil {
-		return httpapi.LoginSession{}, err
+	if err := app.credentials.CheckPasswordPolicy(ctx, password); err != nil {
+		return identity.LoginSession{}, httpapi.IdentityProblem(err)
 	}
-	select {
-	case hashSlots <- struct{}{}:
-	case <-ctx.Done():
-		return httpapi.LoginSession{}, ctx.Err()
-	}
-	phc, err := newPasswordHash(password)
-	<-hashSlots
+	phc, err := identity.NewBoundPasswordHash(ctx, password)
 	if err != nil {
-		return httpapi.LoginSession{}, err
+		return identity.LoginSession{}, err
 	}
-	var result httpapi.LoginSession
+	var result identity.LoginSession
 	err = app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		exists, err := ownerExists(ctx, tx.Catalog)
 		if err != nil {
@@ -280,7 +274,7 @@ func (app *App) CompleteSetup(ctx context.Context, token, username, password str
 		}
 		now := app.now().UTC()
 		consumed, err := tx.Catalog.PairingSecret.Update().Where(
-			pairingsecret.SecretHashEQ(tokenHash(token)), pairingsecret.PurposeEQ(pairingsecret.PurposeBootstrap),
+			pairingsecret.SecretHashEQ(identity.TokenHash(token)), pairingsecret.PurposeEQ(pairingsecret.PurposeBootstrap),
 			pairingsecret.ClaimedAtNotNil(), pairingsecret.ConsumedAtIsNil(), pairingsecret.ExpiresAtGT(now),
 		).SetConsumedAt(now).Save(ctx)
 		if err != nil {
@@ -298,16 +292,16 @@ func (app *App) CompleteSetup(ctx context.Context, token, username, password str
 		if err != nil {
 			return err
 		}
-		if result, err = startSession(ctx, tx.Catalog, log, owner, "setup_url"); err != nil {
+		if result, err = identity.StartSession(ctx, tx.Catalog, log, owner, "setup_url"); err != nil {
 			return err
 		}
 		if app.totpRequired(owner) {
-			result.Step = httpapi.LoginStepEnrolTOTP
+			result.Step = identity.LoginStepEnrolTOTP
 		}
 		return nil
 	})
 	if err != nil {
-		return httpapi.LoginSession{}, err
+		return identity.LoginSession{}, err
 	}
 	return result, nil
 }

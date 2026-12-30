@@ -538,7 +538,6 @@
   TestPasswordChanges
   TestPcdAnnounceConditionsEvaluate
   TestPermissionCacheKeyedByPrincipalVersion
-  TestPermissionVocabulary
   TestPlatformChangeLogResumeAndLag
   TestPlatformConcurrentGrab
   TestPlatformConcurrentWorkflowDedupe
@@ -1066,6 +1065,8 @@
   TestRunRanksAndCompares
 [internal/domain/importing/fileclass]
   TestOf
+[internal/domain/identity]
+  TestPermissionVocabulary
 [internal/domain/identity/access]
   TestAllowsAndCap
   TestAuthorizeAppliesCredentialCapAndOwnership

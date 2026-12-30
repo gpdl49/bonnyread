@@ -40,7 +40,7 @@ func newTVPackFixtureEpisodes(t *testing.T, database store.DatabaseConfig, count
 	f := newTVWorkerServices(newTVImportFixture(t, database, episodes...), extraQueues...)
 	app, db := f.app, f.app.store.Catalog
 	owner := db.User.Query().OnlyX(t.Context())
-	principal, err := app.principalFor(t.Context(), owner, "", "")
+	principal, err := app.credentials.PrincipalFor(t.Context(), owner, "", "")
 	f.must(err)
 	ctx := httpapi.WithPrincipal(t.Context(), principal)
 	var first *ent.ItemSlot

@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/oapi-codegen/nullable"
@@ -41,7 +43,7 @@ func (app *App) readRequestQuota(ctx context.Context, actor access.Principal, su
 		if err != nil {
 			return err
 		}
-		rows, err := loadAssignments(ctx, tx.Catalog, subjectID)
+		rows, err := identity.LoadAssignments(ctx, tx.Catalog, subjectID)
 		if err != nil {
 			return err
 		}

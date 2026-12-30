@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -29,12 +31,12 @@ func (b *pairingBackend) ClaimSetup(_ context.Context, secret string) (string, t
 	return "setup-token", time.Now().Add(10 * time.Minute), nil
 }
 
-func (b *pairingBackend) CompleteSetup(_ context.Context, token, username, _ string) (LoginSession, error) {
+func (b *pairingBackend) CompleteSetup(_ context.Context, token, username, _ string) (identity.LoginSession, error) {
 	b.calls = append(b.calls, "completeSetup:"+token+":"+username)
 	if token != "setup-token" {
-		return LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "invalid"}
+		return identity.LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "invalid"}
 	}
-	return LoginSession{Token: "session-token", ExpiresAt: time.Now().Add(time.Hour)}, nil
+	return identity.LoginSession{Token: "session-token", ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
 func (b *pairingBackend) CreatePairingSecret(ctx context.Context, _ gen.PairingSecretInput) (gen.PairingSecret, error) {
@@ -168,15 +170,15 @@ func (b *oidcBackend) StartOIDC(_ context.Context, slug string) (OIDCStart, erro
 
 func (b *oidcBackend) EndSessionURL(context.Context, string) string { return "" }
 
-func (b *oidcBackend) CompleteOIDC(_ context.Context, slug, cookie string, params gen.CompleteOidcSignInParams) (LoginSession, error) {
+func (b *oidcBackend) CompleteOIDC(_ context.Context, slug, cookie string, params gen.CompleteOidcSignInParams) (identity.LoginSession, error) {
 	b.calls = append(b.calls, "complete:"+slug+":"+cookie)
 	if b.err != nil {
-		return LoginSession{}, b.err
+		return identity.LoginSession{}, b.err
 	}
 	if cookie != "signed-state" || params.Code == nil {
-		return LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "invalid"}
+		return identity.LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "invalid"}
 	}
-	return LoginSession{Token: "session-token", ExpiresAt: time.Now().Add(time.Hour)}, nil
+	return identity.LoginSession{Token: "session-token", ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
 func (b *oidcBackend) ListOIDCProviders(ctx context.Context) (gen.OidcProviders, error) {
@@ -304,13 +306,13 @@ type mediaServerBackend struct {
 	calls []string
 }
 
-func (b *mediaServerBackend) SignInWithMediaServer(ctx context.Context, serverID string, input gen.MediaServerSignIn) (LoginSession, error) {
+func (b *mediaServerBackend) SignInWithMediaServer(ctx context.Context, serverID string, input gen.MediaServerSignIn) (identity.LoginSession, error) {
 	principal := RequestMetaFrom(ctx).Principal
 	b.calls = append(b.calls, "signIn:"+serverID+":"+principal.UserID)
 	if deref(input.PlexToken) != "plex-token" {
-		return LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "invalid"}
+		return identity.LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "invalid"}
 	}
-	return LoginSession{Token: "session-token", ExpiresAt: time.Now().Add(time.Hour)}, nil
+	return identity.LoginSession{Token: "session-token", ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
 func (b *mediaServerBackend) LinkMediaServer(ctx context.Context, serverID string, _ gen.MediaServerSignIn) error {

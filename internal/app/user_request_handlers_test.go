@@ -30,7 +30,7 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, auditMetadata)}
+	app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, httpapi.AuditMetadata)}
 	c := db.Catalog
 	for _, id := range []string{"alice", "bob"} {
 		c.User.Create().SetID(id).SetKind("human").SetRole("member").SetUsername(id).SetUsernameFolded(id).SaveX(ctx)

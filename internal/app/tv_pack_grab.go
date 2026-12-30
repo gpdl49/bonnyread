@@ -227,7 +227,7 @@ func reloadTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester s
 	if err != nil {
 		return ctx, err
 	}
-	rows, err := loadAssignments(ctx, catalog, user.ID)
+	rows, err := identity.LoadAssignments(ctx, catalog, user.ID)
 	if err != nil {
 		return ctx, err
 	}

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -34,7 +36,7 @@ type OIDCBackend interface {
 	// CompleteOIDC validates the callback against the state cookie and signs
 	// the user in. Refusals are problems with codes no_role,
 	// not_provisioned, disabled, invalid_credentials or provider_unavailable.
-	CompleteOIDC(ctx context.Context, slug, cookie string, params gen.CompleteOidcSignInParams) (LoginSession, error)
+	CompleteOIDC(ctx context.Context, slug, cookie string, params gen.CompleteOidcSignInParams) (identity.LoginSession, error)
 	ListOIDCProviders(ctx context.Context) (gen.OidcProviders, error)
 	CreateOIDCProvider(ctx context.Context, input gen.OidcProviderInput) (gen.OidcProvider, error)
 	ReplaceOIDCProvider(ctx context.Context, id string, input gen.OidcProviderInput) (gen.OidcProvider, error)

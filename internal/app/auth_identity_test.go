@@ -221,12 +221,12 @@ func (h *identityHarness) audit(action string) []*ent.AuditEvent {
 
 func (h *identityHarness) addUser(name string, role user.Role) *ent.User {
 	h.t.Helper()
-	phc, err := newPasswordHash(identityPassword)
+	phc, err := identity.NewPasswordHash(identityPassword)
 	if err != nil {
 		h.t.Fatal(err)
 	}
 	u, err := h.core.store.Catalog.User.Create().SetID(uuid.Must(uuid.NewV7()).String()).SetKind(user.KindHuman).
-		SetUsername(name).SetUsernameFolded(foldUsername(name)).SetRole(role).SetPasswordHash(phc).Save(h.t.Context())
+		SetUsername(name).SetUsernameFolded(identity.FoldUsername(name)).SetRole(role).SetPasswordHash(phc).Save(h.t.Context())
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -409,7 +409,7 @@ func TestAPIKeysAreHashedShownOnceScopedAndRevocable(t *testing.T) {
 	if !regexp.MustCompile(`^brk_[a-z2-7]{16}_[A-Za-z0-9_-]{43}$`).MatchString(created.Secret) {
 		t.Fatalf("secret format %q", created.Secret)
 	}
-	id, raw, _ := parseBearer(created.Secret, apiKeyPrefix)
+	id, raw, _ := identity.ParseBearer(created.Secret, identity.ApiKeyPrefix)
 	if id != created.ApiKey.ID || created.ApiKey.Hint != raw[:4] || created.ApiKey.Owner.Kind != "human" ||
 		created.ApiKey.ExpiresAt == nil || created.ApiKey.ExpiresAt.Sub(time.Now()) < 364*24*time.Hour {
 		t.Fatalf("created key %+v", created.ApiKey)
@@ -465,7 +465,7 @@ func TestAPIKeysAreHashedShownOnceScopedAndRevocable(t *testing.T) {
 	w = h.send("POST", "/api/v1/api-keys", `{"name":"short","permissions":["library:read"],"expiresAt":"`+time.Now().Add(time.Hour).UTC().Format(time.RFC3339)+`"}`, cookieCredential(session))
 	h.expect(w, 201, "")
 	short := decode[struct{ Secret string }](t, w).Secret
-	shortID, _, _ := parseBearer(short, apiKeyPrefix)
+	shortID, _, _ := identity.ParseBearer(short, identity.ApiKeyPrefix)
 	if _, err := h.core.store.State.DB.ExecContext(t.Context(), "UPDATE api_keys SET expires_at = ? WHERE id = ?", time.Now().Add(-time.Minute).UTC(), shortID); err != nil {
 		t.Fatal(err)
 	}
@@ -759,7 +759,7 @@ func TestOwnerBackfillAndRehash(t *testing.T) {
 	h.expect(h.send("POST", "/api/v1/auth/login", loginBody("FIXTURE-OWNER", identityPassword), credential{}), 204, "")
 	// A weaker stored hash is replaced at the next successful sign-in.
 	salt := []byte("0123456789abcdef")
-	weak := encodePHC(salt, argonKey(identityPassword, salt, 19*1024, 2), 19*1024, 2, argonThreads)
+	weak := identity.EncodePHC(salt, argonKey(identityPassword, salt, 19*1024, 2), 19*1024, 2, identity.ArgonThreads)
 	if err := h.core.store.Catalog.User.UpdateOne(owner).SetPasswordHash(weak).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -774,5 +774,14 @@ func TestOwnerBackfillAndRehash(t *testing.T) {
 }
 
 func argonKey(password string, salt []byte, memory, iterations uint32) []byte {
-	return argon2.IDKey([]byte(password), salt, iterations, memory, argonThreads, argonKeyLen)
+	return argon2.IDKey([]byte(password), salt, iterations, memory, identity.ArgonThreads, identity.ArgonKeyLen)
 }
+
+// Public challenge and throttle limits exercised by the HTTP integration tests.
+const (
+	challengeAttempts     = 5
+	challengeLifetime     = 5 * time.Minute
+	throttleWindow        = 15 * time.Minute
+	throttleUserThreshold = 5
+	throttleIPThreshold   = 30
+)

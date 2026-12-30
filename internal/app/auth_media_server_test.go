@@ -11,7 +11,6 @@ import (
 
 	"github.com/google/uuid"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/mediaserver/mediaservertest"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -229,11 +228,11 @@ func testMediaServerSignInPlex(t *testing.T, database store.DatabaseConfig) {
 	kidSecond := h.mediaSignIn(id, plexSignInBody("home-token"))
 	// A session the identity did not issue (for example a password or
 	// another identity's) survives.
-	var other httpapi.LoginSession
+	var other identityservice.LoginSession
 	kidRow := h.userNamed("kid")
 	if err := h.core.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
 		var err error
-		other, err = startSession(ctx, tx.Catalog, log, kidRow, "password")
+		other, err = identityservice.StartSession(ctx, tx.Catalog, log, kidRow, "password")
 		return err
 	}); err != nil {
 		t.Fatal(err)

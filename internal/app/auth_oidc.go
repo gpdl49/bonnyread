@@ -135,7 +135,7 @@ type oidcLogin struct {
 // callback may land on another node than the start.
 func (app *App) oidcStateKey(ctx context.Context) ([]byte, error) {
 	for range 2 {
-		row, err := app.store.Catalog.IdentitySettings.Get(ctx, identitySettingsID)
+		row, err := app.store.Catalog.IdentitySettings.Get(ctx, identityservice.SettingsID)
 		if err != nil && !ent.IsNotFound(err) {
 			return nil, err
 		}
@@ -147,10 +147,10 @@ func (app *App) oidcStateKey(ctx context.Context) ([]byte, error) {
 			return nil, err
 		}
 		if row == nil {
-			err = app.store.Catalog.IdentitySettings.Create().SetID(identitySettingsID).SetOidcStateKey(key).Exec(ctx)
+			err = app.store.Catalog.IdentitySettings.Create().SetID(identityservice.SettingsID).SetOidcStateKey(key).Exec(ctx)
 		} else {
 			err = app.store.Catalog.IdentitySettings.Update().
-				Where(identitysettings.IDEQ(identitySettingsID), identitysettings.OidcStateKeyIsNil()).
+				Where(identitysettings.IDEQ(identityservice.SettingsID), identitysettings.OidcStateKeyIsNil()).
 				SetOidcStateKey(key).Exec(ctx)
 		}
 		if err != nil && !ent.IsConstraintError(err) {
@@ -224,7 +224,7 @@ func (app *App) startOIDC(ctx context.Context, slug, redirect, challenge string)
 	}
 	var login oidc.PKCE
 	for _, field := range []*string{&login.State, &login.Nonce, &login.Verifier} {
-		if *field, err = randomToken(); err != nil {
+		if *field, err = identityservice.RandomToken(); err != nil {
 			return httpapi.OIDCStart{}, err
 		}
 	}
@@ -250,31 +250,31 @@ func (app *App) startOIDC(ctx context.Context, slug, redirect, challenge string)
 
 // oidcOutcome is the result of the callback transaction.
 type oidcOutcome struct {
-	session httpapi.LoginSession
+	session identityservice.LoginSession
 	user    *ent.User
 	denial  string // problem code when the login is refused
 }
 
 // CompleteOIDC finishes a sign-in (F2 steps 2–6). Refusals are audited as
 // `auth.login` denied and count against the IP's sign-in limiter (IAM-058).
-func (app *App) CompleteOIDC(ctx context.Context, slug, cookie string, params gen.CompleteOidcSignInParams) (httpapi.LoginSession, error) {
+func (app *App) CompleteOIDC(ctx context.Context, slug, cookie string, params gen.CompleteOidcSignInParams) (identityservice.LoginSession, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
 	ip := httpapi.RequestMetaFrom(ctx).IP
-	retry, err := throttleRetry(ctx, app.store.Catalog, ipThrottleKeys(ip), app.now().UTC())
+	retry, err := identityservice.ThrottleRetry(ctx, app.store.Catalog, identityservice.IpThrottleKeys(ip), app.now().UTC())
 	if err != nil {
-		return httpapi.LoginSession{}, err
+		return identityservice.LoginSession{}, err
 	}
 	if retry > 0 {
-		return httpapi.LoginSession{}, throttled(retry)
+		return identityservice.LoginSession{}, httpapi.Throttled(retry)
 	}
 	row, err := app.oidcProviderBySlug(ctx, slug)
 	if err != nil {
-		return httpapi.LoginSession{}, err
+		return identityservice.LoginSession{}, err
 	}
 	key, err := app.oidcStateKey(ctx)
 	if err != nil {
-		return httpapi.LoginSession{}, err
+		return identityservice.LoginSession{}, err
 	}
 	login, ok := openOIDCLogin(key, cookie, app.now())
 	state := ""
@@ -282,19 +282,19 @@ func (app *App) CompleteOIDC(ctx context.Context, slug, cookie string, params ge
 		state = *params.State
 	}
 	if !ok || login.Provider != row.ID || !hmac.Equal([]byte(state), []byte(login.State)) {
-		return httpapi.LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "state")
+		return identityservice.LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "state")
 	}
 	if params.Error != nil {
 		// The provider refused or the user cancelled; its description is not
 		// shown or stored.
-		return httpapi.LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "provider_error")
+		return identityservice.LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "provider_error")
 	}
 	if params.Code == nil || *params.Code == "" {
-		return httpapi.LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "code")
+		return identityservice.LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "code")
 	}
 	provider, err := app.oidcClient(row)
 	if err != nil {
-		return httpapi.LoginSession{}, err
+		return identityservice.LoginSession{}, err
 	}
 	claimMap := row.ClaimMap
 	var required []string
@@ -305,11 +305,11 @@ func (app *App) CompleteOIDC(ctx context.Context, slug, cookie string, params ge
 	}
 	claims, err := provider.Exchange(ctx, *params.Code, oidc.PKCE{State: login.State, Nonce: login.Nonce, Verifier: login.Verifier}, required)
 	if errors.Is(err, oidc.ErrUnavailable) {
-		return httpapi.LoginSession{}, problem(503, "provider_unavailable", "The sign-in provider is unavailable.")
+		return identityservice.LoginSession{}, problem(503, "provider_unavailable", "The sign-in provider is unavailable.")
 	}
 	if err != nil {
 		slog.WarnContext(ctx, "OIDC code exchange failed", "provider", row.Slug, "error", err)
-		return httpapi.LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "token")
+		return identityservice.LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "token")
 	}
 	var outcome oidcOutcome
 	err = app.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
@@ -319,13 +319,13 @@ func (app *App) CompleteOIDC(ctx context.Context, slug, cookie string, params ge
 	})
 	var denied *oidcDenial
 	if errors.As(err, &denied) {
-		return httpapi.LoginSession{}, app.oidcDenied(ctx, row, denied.user, denied.code, denied.code)
+		return identityservice.LoginSession{}, app.oidcDenied(ctx, row, denied.user, denied.code, denied.code)
 	}
 	if err != nil {
-		return httpapi.LoginSession{}, err
+		return identityservice.LoginSession{}, err
 	}
 	if outcome.denial != "" {
-		return httpapi.LoginSession{}, app.oidcDenied(ctx, row, outcome.user, outcome.denial, outcome.denial)
+		return identityservice.LoginSession{}, app.oidcDenied(ctx, row, outcome.user, outcome.denial, outcome.denial)
 	}
 	return outcome.session, nil
 }
@@ -352,13 +352,13 @@ func (app *App) oidcDenied(ctx context.Context, row *ent.OIDCProvider, u *ent.Us
 	ip := httpapi.RequestMetaFrom(ctx).IP
 	err := app.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
 		if code == "invalid_credentials" {
-			if err := throttleFail(ctx, tx.Catalog, ipThrottleKeys(ip), 1, app.now().UTC()); err != nil {
+			if err := identityservice.ThrottleFail(ctx, tx.Catalog, identityservice.IpThrottleKeys(ip), 1, app.now().UTC()); err != nil {
 				return err
 			}
 		}
 		record := identityservice.AuditRecord{TargetType: "user"}
 		if u != nil {
-			record = userTarget(u)
+			record = identityservice.UserTarget(u)
 		}
 		record.Action, record.Outcome = "auth.login", auditevent.OutcomeDenied
 		record.Diff = map[string]any{"method": "oidc", "provider": row.Slug, "reason": reason}
@@ -416,7 +416,7 @@ func (app *App) oidcSignIn(ctx context.Context, tx *store.Tx, log *identityservi
 		if u, err = createOIDCUser(ctx, client, log, row, username, subject, user.RoleOwner); err != nil {
 			return oidcOutcome{}, err
 		}
-		if _, err := createAssignment(ctx, log, u, defaultAssignment(user.RoleOwner), "", true); err != nil {
+		if _, err := identityservice.CreateAssignment(ctx, log, u, identityservice.DefaultAssignment(user.RoleOwner), "", true); err != nil {
 			return oidcOutcome{}, err
 		}
 		created = true
@@ -432,7 +432,7 @@ func (app *App) oidcSignIn(ctx context.Context, tx *store.Tx, log *identityservi
 		if username == "" {
 			return oidcOutcome{}, &oidcDenial{code: "not_provisioned"}
 		}
-		u, err = client.User.Query().Where(user.UsernameFoldedEQ(foldUsername(username)), user.KindEQ(user.KindHuman)).Only(ctx)
+		u, err = client.User.Query().Where(user.UsernameFoldedEQ(identityservice.FoldUsername(username)), user.KindEQ(user.KindHuman)).Only(ctx)
 		if ent.IsNotFound(err) {
 			return oidcOutcome{}, &oidcDenial{code: "not_provisioned"}
 		}
@@ -466,7 +466,7 @@ func (app *App) oidcSignIn(ctx context.Context, tx *store.Tx, log *identityservi
 		if err != nil {
 			return oidcOutcome{}, err
 		}
-		record := userTarget(u)
+		record := identityservice.UserTarget(u)
 		record.Action, record.Outcome = "identity.linked", auditevent.OutcomeOk
 		record.Diff = map[string]any{"provider": "oidc", "oidcProvider": row.Slug}
 		if err := log.Record(record); err != nil {
@@ -485,7 +485,7 @@ func (app *App) oidcSignIn(ctx context.Context, tx *store.Tx, log *identityservi
 		return oidcOutcome{}, err
 	}
 	if changed || created {
-		if u, err = app.changedPrincipal(ctx, log, u); err != nil {
+		if u, err = app.credentials.ChangedPrincipal(ctx, log, u); err != nil {
 			return oidcOutcome{}, err
 		}
 	}
@@ -502,12 +502,12 @@ func (app *App) oidcSignIn(ctx context.Context, tx *store.Tx, log *identityservi
 	}
 	// The session records its identity so logout can end the provider
 	// session too (IAM-038).
-	session, err := startIdentitySession(ctx, client, log, u, ident.ID, map[string]any{"method": "oidc"})
+	session, err := identityservice.StartIdentitySession(ctx, client, log, u, ident.ID, map[string]any{"method": "oidc"})
 	if err != nil {
 		return oidcOutcome{}, err
 	}
 	if app.totpRequired(u) {
-		session.Step = httpapi.LoginStepEnrolTOTP
+		session.Step = identityservice.LoginStepEnrolTOTP
 	}
 	return oidcOutcome{session: session, user: u}, nil
 }
@@ -548,7 +548,7 @@ type provisioning struct {
 
 func provisionUser(ctx context.Context, client *ent.Client, log *identityservice.AuditSink, p provisioning, role user.Role) (*ent.User, error) {
 	base := strings.TrimSpace(p.username)
-	if validUsername(base) != nil {
+	if identityservice.ValidUsername(base) != nil {
 		sum := sha256.Sum256([]byte(p.fallbackSeed))
 		base = p.fallbackPrefix + "-" + hex.EncodeToString(sum[:4])
 	}
@@ -559,7 +559,7 @@ func provisionUser(ctx context.Context, client *ent.Client, log *identityservice
 			suffix := "-" + strconv.Itoa(i)
 			candidate = truncateRunes(base, 64-len(suffix)) + suffix
 		}
-		taken, err := client.User.Query().Where(user.UsernameFoldedEQ(foldUsername(candidate))).Exist(ctx)
+		taken, err := client.User.Query().Where(user.UsernameFoldedEQ(identityservice.FoldUsername(candidate))).Exist(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -576,11 +576,11 @@ func provisionUser(ctx context.Context, client *ent.Client, log *identityservice
 		return nil, err
 	}
 	u, err := client.User.Create().SetID(id.String()).SetKind(user.KindHuman).SetUsername(name).
-		SetUsernameFolded(foldUsername(name)).SetRole(role).SetCreatedBy(p.createdBy).Save(ctx)
+		SetUsernameFolded(identityservice.FoldUsername(name)).SetRole(role).SetCreatedBy(p.createdBy).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
-	record := userTarget(u)
+	record := identityservice.UserTarget(u)
 	record.Action, record.Outcome, record.System = "user.created", auditevent.OutcomeOk, p.system
 	record.Diff = map[string]any{"after": map[string]any{"kind": "human"}, "provider": p.label}
 	return u, log.Record(record)
@@ -619,11 +619,11 @@ func syncGroupRules(ctx context.Context, client *ent.Client, log *identityservic
 	if err != nil {
 		return false, err
 	}
-	var want []assignmentSpec
+	var want []identityservice.AssignmentSpec
 	for _, rule := range rules {
 		if slices.Contains(groups, rule.ClaimValue) {
 			spec := scopeSpec(user.Role(rule.Role), rule.Scope)
-			spec.ruleID = rule.ID
+			spec.RuleID = rule.ID
 			want = append(want, spec)
 		}
 	}
@@ -638,7 +638,7 @@ func syncGroupRules(ctx context.Context, client *ent.Client, log *identityservic
 		}
 	}
 	for i := range want {
-		want[i].source, want[i].providerID = sync.source, sync.providerID
+		want[i].Source, want[i].ProviderID = sync.source, sync.providerID
 	}
 	existingQuery := client.RoleAssignment.Query().Where(roleassignment.UserIDEQ(u.ID), roleassignment.SourceEQ(sync.source))
 	if sync.providerID != "" {
@@ -651,8 +651,8 @@ func syncGroupRules(ctx context.Context, client *ent.Client, log *identityservic
 	changed := false
 	kept := make([]bool, len(want))
 	for _, current := range existing {
-		match := slices.IndexFunc(want, func(spec assignmentSpec) bool {
-			return spec.ruleID == current.SourceRuleID && spec.matches(current)
+		match := slices.IndexFunc(want, func(spec identityservice.AssignmentSpec) bool {
+			return spec.RuleID == current.SourceRuleID && spec.Matches(current)
 		})
 		if match >= 0 && !kept[match] {
 			kept[match] = true
@@ -661,9 +661,9 @@ func syncGroupRules(ctx context.Context, client *ent.Client, log *identityservic
 		if err := client.RoleAssignment.DeleteOne(current).Exec(ctx); err != nil {
 			return false, err
 		}
-		record := userTarget(u)
+		record := identityservice.UserTarget(u)
 		record.Action, record.Outcome, record.System = "role.unassigned", auditevent.OutcomeOk, sync.system
-		record.Diff = map[string]any{"before": assignmentDiff(current), "source": string(current.Source), "provider": sync.label}
+		record.Diff = map[string]any{"before": identityservice.AssignmentDiff(current), "source": string(current.Source), "provider": sync.label}
 		if err := log.Record(record); err != nil {
 			return false, err
 		}
@@ -673,7 +673,7 @@ func syncGroupRules(ctx context.Context, client *ent.Client, log *identityservic
 		if kept[i] {
 			continue
 		}
-		if _, err := createAssignment(ctx, log, u, spec, "", true); err != nil {
+		if _, err := identityservice.CreateAssignment(ctx, log, u, spec, "", true); err != nil {
 			return false, err
 		}
 		changed = true
@@ -681,17 +681,17 @@ func syncGroupRules(ctx context.Context, client *ent.Client, log *identityservic
 	return changed, nil
 }
 
-func scopeSpec(role user.Role, scope schema.AssignmentScope) assignmentSpec {
-	spec := assignmentSpec{role: role, kinds: sortedSet(scope.Kinds), groups: sortedSet(scope.LibraryGroups)}
-	if len(spec.kinds) == 0 {
-		spec.kinds = nil
+func scopeSpec(role user.Role, scope schema.AssignmentScope) identityservice.AssignmentSpec {
+	spec := identityservice.AssignmentSpec{Role: role, Kinds: identityservice.SortedSet(scope.Kinds), Groups: identityservice.SortedSet(scope.LibraryGroups)}
+	if len(spec.Kinds) == 0 {
+		spec.Kinds = nil
 	}
-	if len(spec.groups) == 0 {
-		spec.groups = nil
+	if len(spec.Groups) == 0 {
+		spec.Groups = nil
 	}
 	if scope.Ownership != "" {
 		ownership := roleassignment.Ownership(scope.Ownership)
-		spec.ownership = &ownership
+		spec.Ownership = &ownership
 	}
 	return spec
 }
@@ -723,7 +723,7 @@ func (app *App) oidcProviderBody(ctx context.Context, client *ent.Client, row *e
 	claims := row.ClaimMap
 	body := gen.OidcProvider{
 		Id: openapi_types.UUID(id), Slug: row.Slug, DisplayName: row.DisplayName, Issuer: row.Issuer, ClientId: row.ClientID,
-		HasClientSecret: row.ClientSecret != "", Scopes: nonNil(row.Scopes), Jit: row.Jit,
+		HasClientSecret: row.ClientSecret != "", Scopes: identityservice.NonNil(row.Scopes), Jit: row.Jit,
 		Claims: gen.OidcClaimMap{Username: &claims.Username, DisplayName: &claims.DisplayName, Email: &claims.Email,
 			EmailVerified: &claims.EmailVerified, Groups: &claims.Groups},
 		RedirectUri: app.oidcRedirectURL(row.Slug), GroupRules: make([]gen.GroupRule, 0, len(rules)),
@@ -880,22 +880,22 @@ func validScope(ctx context.Context, client *ent.Client, role user.Role, scope *
 			input.Ownership = &ownership
 		}
 	}
-	spec, err := assignmentSpecFrom(input)
+	spec, err := identityservice.ValidateAssignment(httpapi.RoleAssignmentInputFromWire(input))
 	if err != nil {
-		return schema.AssignmentScope{}, err
+		return schema.AssignmentScope{}, httpapi.IdentityProblem(err)
 	}
-	if len(spec.groups) > 0 {
-		found, err := client.LibraryGroup.Query().Where(librarygroup.IDIn(spec.groups...)).Count(ctx)
+	if len(spec.Groups) > 0 {
+		found, err := client.LibraryGroup.Query().Where(librarygroup.IDIn(spec.Groups...)).Count(ctx)
 		if err != nil {
 			return schema.AssignmentScope{}, err
 		}
-		if found != len(spec.groups) {
+		if found != len(spec.Groups) {
 			return schema.AssignmentScope{}, problem(422, "validation_failed", "Unknown library group.")
 		}
 	}
-	out := schema.AssignmentScope{Kinds: spec.kinds, LibraryGroups: spec.groups}
-	if spec.ownership != nil {
-		out.Ownership = string(*spec.ownership)
+	out := schema.AssignmentScope{Kinds: spec.Kinds, LibraryGroups: spec.Groups}
+	if spec.Ownership != nil {
+		out.Ownership = string(*spec.Ownership)
 	}
 	return out, nil
 }
@@ -909,9 +909,9 @@ func oidcAudit(row *ent.OIDCProvider, rules int) map[string]any {
 }
 
 func (app *App) oidcChange(ctx context.Context, work func(*store.Tx, *identityservice.AuditSink, *ent.User) error) error {
-	return app.userChange(ctx, "auth_settings:manage", func(tx *store.Tx, log *identityservice.AuditSink, actor *ent.User) error {
+	return app.credentials.UserChange(ctx, "auth_settings:manage", func(tx *store.Tx, log *identityservice.AuditSink, actor *ent.User) error {
 		if actor.Role != user.RoleOwner {
-			return &deniedError{detail: "Only an Owner may change sign-in providers."}
+			return &identityservice.DeniedError{Detail: "Only an Owner may change sign-in providers."}
 		}
 		return work(tx, log, actor)
 	})
@@ -1137,14 +1137,14 @@ func (app *App) DeleteOIDCProvider(ctx context.Context, id string) error {
 				if assignment.UserID != userID {
 					continue
 				}
-				record := userTarget(u)
+				record := identityservice.UserTarget(u)
 				record.Action, record.Outcome = "role.unassigned", auditevent.OutcomeOk
-				record.Diff = map[string]any{"before": assignmentDiff(assignment), "source": string(assignment.Source), "provider": row.Slug}
+				record.Diff = map[string]any{"before": identityservice.AssignmentDiff(assignment), "source": string(assignment.Source), "provider": row.Slug}
 				if err := log.Record(record); err != nil {
 					return err
 				}
 			}
-			if _, err := app.changedPrincipal(ctx, log, u); err != nil {
+			if _, err := app.credentials.ChangedPrincipal(ctx, log, u); err != nil {
 				return err
 			}
 		}
@@ -1253,7 +1253,7 @@ func (app *App) EndSessionURL(ctx context.Context, token string) string {
 	if len(token) != 43 {
 		return ""
 	}
-	row, err := app.store.Catalog.Session.Get(ctx, tokenHash(token))
+	row, err := app.store.Catalog.Session.Get(ctx, identityservice.TokenHash(token))
 	if err != nil || row.IdentityID == "" {
 		return ""
 	}
