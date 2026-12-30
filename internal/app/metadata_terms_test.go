@@ -10,7 +10,6 @@ import (
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
-	"github.com/gpdl49/bonnyread/internal/platform/credentials"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
@@ -48,17 +47,5 @@ func checkMetadataTermsCheckReportsPurges(t *testing.T, database store.DatabaseC
 	}
 	if issues, err := check.Run(ctx); err != nil || len(issues) != 0 {
 		t.Fatalf("issues after the refresh = %+v, %v", issues, err)
-	}
-}
-
-func TestTermsPurgeCause(t *testing.T) {
-	for want, status := range map[string]credentials.Status{
-		"source_disabled": {Origin: credentials.OriginNone},
-		"key_revoked":     {Origin: credentials.OriginUser, Validation: credentials.ValidationInvalid},
-		"unreachable":     {Origin: credentials.OriginProject},
-	} {
-		if got := termsPurgeCause(status); got != want {
-			t.Errorf("cause(%+v) = %q, want %q", status, got, want)
-		}
 	}
 }

@@ -754,7 +754,6 @@
   TestTVTorrentDownloadToJournaledImport
   TestTVTorrentProcessingHoldReleasesToTheJournal
   TestTVVanishedGrabResolvesHolds
-  TestTermsPurgeCause
   TestTorrentActivityBody
   TestTorrentAddUsesTypedPayloads
   TestTorrentArchiveIsExtractedIntoStagingAndImported
@@ -1180,6 +1179,7 @@
   TestXEMRejectsMappingAcrossRenumber
   TestXEMRejectsMappingAcrossSceneUpdate
 [internal/domain/metadata/sources]
+  TestTermsPurgeCause
   TestTVDBClientFollowsCredentialChanges
 [internal/domain/metadata/tmdb]
   TestChangeCursorBoundaries
