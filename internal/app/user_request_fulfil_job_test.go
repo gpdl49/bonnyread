@@ -12,16 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
-	"github.com/gpdl49/bonnyread/internal/domain/library"
-
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/library"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -276,13 +275,13 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonTemporaryError)
 		_, err = h.core.store.State.DB.ExecContext(ctx, "ALTER TABLE follows_away RENAME TO follows")
 		h.must(err)
-		tag := requestTag(h.row(id))
+		tag := requestpolicy.Tag(h.row(id))
 		h.await(job.ID, job.AttemptedAt, rivertype.JobStateCompleted)
 		h.unchanged(sum(start, [6]int{1, 1, 4, 3, 4, 1}))
 		if got := h.read(id).Body.Fulfilment; got.State != gen.RequestFulfilmentFulfilled || got.Reason != nil || got.JobId != nil {
 			t.Fatalf("fulfilled request reports %+v", got)
 		}
-		if row := h.row(id); row.Status != "approved" || row.FulfilledAt == nil || requestTag(row) == tag {
+		if row := h.row(id); row.Status != "approved" || row.FulfilledAt == nil || requestpolicy.Tag(row) == tag {
 			t.Fatalf("fulfilled request: %+v", row)
 		}
 		// A duplicate delivery finds the stamp and changes nothing.
@@ -397,7 +396,7 @@ func TestDeferredRequestContention(t *testing.T) {
 		// Concurrent approvals produce one decision and one job.
 		id := h.request(h.ingest()[1])
 		h.offline()
-		tag, approvals := requestTag(h.row(id)), make([]func() error, 6)
+		tag, approvals := requestpolicy.Tag(h.row(id)), make([]func() error, 6)
 		for i := range approvals {
 			approvals[i] = func() error {
 				_, err := h.core.ApproveUserRequest(httpapi.WithPrincipal(ctx, h.mod), strconv.FormatInt(id, 10),

@@ -7,15 +7,14 @@ import (
 	"strconv"
 	"strings"
 
-	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
-
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvresolve"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -110,7 +109,7 @@ func (app *App) GetTVRequestTarget(ctx context.Context, tmdbID, slotID string) (
 			return err
 		}
 		scope := request.Scope{SlotID: slotID, EntityID: series.ID}
-		write, err := requestCreateWrite(ctx, tx, &scope, false)
+		write, err := requestpolicy.CreateWrite(ctx, tx, &scope, false)
 		if err != nil {
 			return err
 		}

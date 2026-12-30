@@ -2,21 +2,19 @@ package app
 
 import (
 	"fmt"
-	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/roleassignment"
@@ -32,6 +30,7 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 	}
 	defer db.Close()
 	app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, httpapi.AuditMetadata)}
+	app.setupRequests()
 	c := db.Catalog
 	for _, id := range []string{"alice", "bob"} {
 		c.User.Create().SetID(id).SetKind("human").SetRole("member").SetUsername(id).SetUsernameFolded(id).SaveX(ctx)

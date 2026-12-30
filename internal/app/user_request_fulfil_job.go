@@ -11,8 +11,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
@@ -24,54 +23,10 @@ const (
 	requestFulfilMaxDelay = 15 * time.Minute
 )
 
-// deferredFulfilment is a conflict that ends without another decision: a stub
-// becomes complete, or an unavailable root returns. Callers that cannot wait
-// report its problem.
-type deferredFulfilment struct {
-	*httpapi.Problem
-	reason gen.RequestFulfilmentReason
-}
-
-func (e *deferredFulfilment) Unwrap() error { return e.Problem }
-
-func deferFulfilment(reason gen.RequestFulfilmentReason, detail string) error {
-	return &deferredFulfilment{&httpapi.Problem{Status: 409, Code: "conflict", Detail: detail}, reason}
-}
-
-// blockedFulfilment is a conflict that lasts until someone changes the library
-// or the catalog, so approval refuses it.
-type blockedFulfilment struct {
-	*httpapi.Problem
-	reason gen.RequestFulfilmentReason
-}
-
-func (e *blockedFulfilment) Unwrap() error { return e.Problem }
-
-func blockFulfilment(reason gen.RequestFulfilmentReason, detail string) error {
-	return &blockedFulfilment{&httpapi.Problem{Status: 409, Code: "conflict", Detail: detail}, reason}
-}
-
-// fulfilmentReason classifies an error of a fulfilment attempt. It is false for
-// unexpected errors, which River retries.
-func fulfilmentReason(err error) (gen.RequestFulfilmentReason, bool) {
-	var waiting *deferredFulfilment
-	var blocked *blockedFulfilment
-	switch {
-	case errors.As(err, &waiting):
-		return waiting.reason, true
-	case errors.As(err, &blocked):
-		return blocked.reason, true
-	case errors.As(err, new(*httpapi.Problem)):
-		return gen.RequestFulfilmentReasonUnsupportedRequest, true
-	default:
-		return gen.RequestFulfilmentReasonTemporaryError, false
-	}
-}
-
 // requestFulfilOutput is the job's River output: why its last run did not
 // fulfil the request. River stores it together with the outcome of the run.
 type requestFulfilOutput struct {
-	Reason gen.RequestFulfilmentReason `json:"reason"`
+	Reason requestpolicy.RequestFulfilmentReason `json:"reason"`
 	// Notified means that the job has published that it is blocked. Later runs
 	// keep it, so that a job which stays or gets blocked again does not repeat it.
 	Notified bool `json:"notified,omitempty"`
@@ -101,25 +56,10 @@ func (requestFulfilArgs) InsertOpts() river.InsertOpts {
 	}}}
 }
 
-// deferRequestFulfilment records the authorized root of a request approved in
-// this transaction and queues its job, which starts with the reason for waiting.
-func (app *App) deferRequestFulfilment(ctx context.Context, tx *store.Tx, id int64, root string, reason gen.RequestFulfilmentReason) error {
-	n, err := tx.Catalog.Intent.Update().Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved),
-		intent.FulfilledAtIsNil(), intent.FulfilmentRootIDIsNil()).SetFulfilmentRootID(root).Save(ctx)
-	if err != nil {
-		return err
-	}
-	if n != 1 {
-		return errors.New("could not defer request fulfilment")
-	}
-	_, err = app.queueRequestFulfilment(ctx, tx, id, requestFulfilMetadata{Output: requestFulfilOutput{Reason: reason}})
-	return err
-}
-
 // queueRequestFulfilment reports false if the request already has a job that
 // has not finished. River's unique key decides that.
-func (app *App) queueRequestFulfilment(ctx context.Context, tx *store.Tx, id int64, metadata requestFulfilMetadata) (bool, error) {
-	raw, err := json.Marshal(metadata)
+func (app *App) queueRequestFulfilment(ctx context.Context, tx *store.Tx, id int64, reason requestpolicy.RequestFulfilmentReason, retriedBy string) (bool, error) {
+	raw, err := json.Marshal(requestFulfilMetadata{Output: requestFulfilOutput{Reason: reason}, RetriedBy: retriedBy})
 	if err != nil {
 		return false, err
 	}
@@ -135,7 +75,7 @@ func (app *App) queueRequestFulfilment(ctx context.Context, tx *store.Tx, id int
 var errFulfilmentMoot = errors.New("the request is not waiting to be fulfilled")
 
 func waitingRequest(ctx context.Context, c *ent.Client, id int64) (*ent.Intent, error) {
-	row, err := requestRecordQuery(c).Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved),
+	row, err := requestpolicy.RecordQuery(c).Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved),
 		intent.FulfilledAtIsNil(), intent.FulfilmentRootIDNotNil()).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, errFulfilmentMoot
@@ -171,9 +111,9 @@ func (w *requestFulfilWorker) Work(ctx context.Context, job *river.Job[requestFu
 	if errors.Is(err, errFulfilmentMoot) {
 		return river.JobCancel(err)
 	}
-	reason, known := fulfilmentReason(err)
+	reason, known := requestpolicy.FulfilmentReason(err)
 	output := requestFulfilOutput{Reason: reason, Notified: fulfilmentNotified(job.JobRow)}
-	if reasonState(reason) == gen.RequestFulfilmentBlocked && !output.Notified {
+	if reasonState(reason) == requestpolicy.RequestFulfilmentBlocked && !output.Notified {
 		notifyErr := w.app.notifyBlockedFulfilment(ctx, job.JobRow, job.Args.RequestID, reason)
 		if errors.Is(notifyErr, errFulfilmentMoot) {
 			return river.JobCancel(notifyErr)
@@ -200,13 +140,13 @@ func (w *requestFulfilWorker) fulfil(ctx context.Context, job *river.Job[request
 	// respond would otherwise hold open on every attempt.
 	folder, err := db.Catalog.RootFolder.Get(ctx, root)
 	if ent.IsNotFound(err) {
-		return blockFulfilment(gen.RequestFulfilmentReasonPlacementChanged, "The library root no longer exists.")
+		return requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonPlacementChanged, "The library root no longer exists.")
 	}
 	if err != nil {
 		return err
 	}
 	if issue, _ := inspectRoot(folder); issue != "" {
-		return deferFulfilment(gen.RequestFulfilmentReasonStorageUnavailable, "The library root is unavailable.")
+		return requestpolicy.DeferFulfilment(requestpolicy.RequestFulfilmentReasonStorageUnavailable, "The library root is unavailable.")
 	}
 	fence, err := db.Claim(ctx, "request:"+strconv.FormatInt(job.Args.RequestID, 10), job.JobRow)
 	if err != nil {
@@ -218,9 +158,9 @@ func (w *requestFulfilWorker) fulfil(ctx context.Context, job *river.Job[request
 			return err
 		}
 		if err := w.app.fulfilApprovedRequest(ctx, tx, row, *row.FulfilmentRootID); err != nil {
-			return requestFulfilmentProblem(err)
+			return requestpolicy.FulfilmentProblem(err)
 		}
-		return recordRequestFulfilment(ctx, tx, row.ID)
+		return requestpolicy.RecordFulfilment(ctx, tx, row.ID)
 	})
 }
 

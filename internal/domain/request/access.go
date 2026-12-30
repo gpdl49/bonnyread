@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
@@ -170,4 +169,46 @@ func AuthorizeRequestWrite(p access.Principal, w RequestWrite) (bool, error) {
 // RequestCreateRoles resolves the roles used for quota defaults (IAM-081).
 func RequestCreateRoles(p access.Principal, kind string) []string {
 	return access.RolesForKind(p, requestCreate, kind)
+}
+
+// RequestQuotaReadKinds authorizes the lookup before the backend checks
+// subject existence. A named-user aggregate spans all library groups. Its
+// user:read grant must cover the entire kind.
+func RequestQuotaReadKinds(p access.Principal, subjectID string, named bool) ([]string, error) {
+	if !p.Authenticated() {
+		return nil, &access.Denial{Status: 401, Code: "unauthenticated", Detail: "Authentication required."}
+	}
+	if p.TOTPEnrolmentRequired {
+		return nil, NewProblem(403, "totp_enrolment_required", "Set up two-step verification before using this server.")
+	}
+	kinds := []string{access.KindMovie, access.KindTV, access.KindMusic, access.KindBook, access.KindComic}
+	if !named && subjectID == p.UserID {
+		return kinds, nil
+	}
+	denied := &PermissionDenied{Permission: "user:read", Denial: &access.Denial{Status: 403, Code: "forbidden", Detail: "This credential cannot read the requested user's quota."}}
+	if !p.Can("user:read") {
+		return nil, denied
+	}
+	var readable []string
+	for _, kind := range kinds {
+		if p.CanAccessWholeKindQuota("user:read", kind, subjectID) {
+			readable = append(readable, kind)
+		}
+	}
+	if len(readable) == 0 {
+		return nil, denied
+	}
+	return readable, nil
+}
+
+// AuthorizeRequestHandoff checks, before any catalog lookup, that some
+// assignment grants request:create for the kind.
+func AuthorizeRequestHandoff(p access.Principal, kind string) error {
+	if err := CheckRequestGrant(p, requestCreate); err != nil {
+		return err
+	}
+	if len(RequestCreateRoles(p, kind)) == 0 {
+		return &PermissionDenied{Denial: &access.Denial{Status: 403, Code: "forbidden", Detail: "This credential cannot request this media kind."}, Permission: requestCreate}
+	}
+	return nil
 }

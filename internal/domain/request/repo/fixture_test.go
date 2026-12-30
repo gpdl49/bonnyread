@@ -1,10 +1,11 @@
 package repo
 
 import (
+	"testing"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
-	"testing"
 )
 
 func ingestFixture() store.TVCatalogSeries {

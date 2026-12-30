@@ -1,18 +1,13 @@
-package app
+package request
 
 import (
 	"context"
 	"fmt"
-	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
-
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/oapi-codegen/nullable"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
-	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -21,9 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
-type requestQuotaTarget requestapi.RequestQuotaTarget
-
-func (t requestQuotaTarget) query(c *ent.Client) *ent.RequestQuotaQuery {
+func (t QuotaTarget) query(c *ent.Client) *ent.RequestQuotaQuery {
 	subject := requestquota.DefaultSubjectEQ(t.Subject)
 	if t.ForUser {
 		subject = requestquota.UserIDEQ(t.Subject)
@@ -31,7 +24,7 @@ func (t requestQuotaTarget) query(c *ent.Client) *ent.RequestQuotaQuery {
 	return c.RequestQuota.Query().Where(requestquota.MediaKindEQ(requestquota.MediaKind(t.Kind)), subject)
 }
 
-func (t requestQuotaTarget) user(ctx context.Context, c *ent.Client) (*ent.User, error) {
+func (t QuotaTarget) user(ctx context.Context, c *ent.Client) (*ent.User, error) {
 	if !t.ForUser {
 		return nil, nil
 	}
@@ -42,11 +35,11 @@ func (t requestQuotaTarget) user(ctx context.Context, c *ent.Client) (*ent.User,
 	return u, err
 }
 
-func (app *App) ReadRequestQuotaSetting(ctx context.Context, target requestapi.RequestQuotaTarget) (gen.ConfiguredRequestQuota, error) {
-	t := requestQuotaTarget(target)
-	var body gen.ConfiguredRequestQuota
+func (app *Service) ReadRequestQuotaSetting(ctx context.Context, p access.Principal, target QuotaTarget) (ConfiguredRequestQuota, error) {
+	t := target
+	var body ConfiguredRequestQuota
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := authorizeQuotaSetting(ctx, "user:read", t); err != nil {
+		if err := authorizeQuotaSetting(p, "user:read", t); err != nil {
 			return err
 		}
 		if _, err := t.user(ctx, tx.Catalog); err != nil {
@@ -59,18 +52,18 @@ func (app *App) ReadRequestQuotaSetting(ctx context.Context, target requestapi.R
 		body = quotaSettingBody(row)
 		return nil
 	})
-	return body, app.recordScopeDenied(ctx, err)
+	return body, err
 }
 
 // WriteRequestQuotaSetting replaces the configuration, or restores inheritance
 // when setting is nil. The shared store writer lock covers validation, mutation
 // and audit, including when two administrators edit different role defaults.
-func (app *App) WriteRequestQuotaSetting(ctx context.Context, target requestapi.RequestQuotaTarget, setting *gen.RequestQuotaSetting) (gen.ConfiguredRequestQuota, error) {
-	t := requestQuotaTarget(target)
-	var body gen.ConfiguredRequestQuota
+func (app *Service) WriteRequestQuotaSetting(ctx context.Context, p access.Principal, target QuotaTarget, setting *RequestQuotaSetting) (ConfiguredRequestQuota, error) {
+	t := target
+	var body ConfiguredRequestQuota
 	const permission = "user:update"
-	err := app.credentials.UserChange(ctx, permission, func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
-		if err := authorizeQuotaSetting(ctx, permission, t); err != nil {
+	err := app.userChange(ctx, permission, func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
+		if err := authorizeQuotaSetting(p, permission, t); err != nil {
 			return err
 		}
 		c := tx.Catalog
@@ -96,7 +89,7 @@ func (app *App) WriteRequestQuotaSetting(ctx context.Context, target requestapi.
 			if limitErr == nil {
 				q.Limit = &limit
 			}
-			if _, err := requestpolicy.CheckRequestQuota(*q); err != nil {
+			if _, err := CheckRequestQuota(*q); err != nil {
 				return problem(422, "validation_failed", err.Error())
 			}
 		}
@@ -120,29 +113,29 @@ func (app *App) WriteRequestQuotaSetting(ctx context.Context, target requestapi.
 			Diff: map[string]any{"kind": t.Kind, "before": quotaSettingBody(before), "after": body},
 		})
 	})
-	return body, app.recordScopeDenied(ctx, httpapi.IdentityProblem(err))
+	return body, err
 }
 
-func authorizeQuotaSetting(ctx context.Context, permission string, t requestQuotaTarget) error {
+func authorizeQuotaSetting(p access.Principal, permission string, t QuotaTarget) error {
 	subject := ""
 	if t.ForUser {
 		subject = t.Subject
 	}
-	if !requestPrincipal(ctx).CanAccessWholeKindQuota(permission, string(t.Kind), subject) {
+	if !p.CanAccessWholeKindQuota(permission, string(t.Kind), subject) {
 		return &access.ScopeDenied{Permission: permission, Detail: "This operation requires quota access across all library groups for this kind."}
 	}
 	return nil
 }
 
-func quotaSettingBody(row *ent.RequestQuota) gen.ConfiguredRequestQuota {
-	var q *gen.NullableRequestQuotaSetting
+func quotaSettingBody(row *ent.RequestQuota) ConfiguredRequestQuota {
+	var q *NullableRequestQuotaSetting
 	if row != nil {
-		q = &gen.NullableRequestQuotaSetting{Days: row.Days, Limit: quotaNullable(row.UnitLimit)}
+		q = &NullableRequestQuotaSetting{Days: row.Days, Limit: quotaNullable(row.UnitLimit)}
 	}
-	return gen.ConfiguredRequestQuota{Configured: quotaNullable(q)}
+	return ConfiguredRequestQuota{Configured: quotaNullable(q)}
 }
 
-func saveQuotaSetting(ctx context.Context, c *ent.Client, t requestQuotaTarget, before *ent.RequestQuota, q *request.Quota) (*ent.RequestQuota, error) {
+func saveQuotaSetting(ctx context.Context, c *ent.Client, t QuotaTarget, before *ent.RequestQuota, q *request.Quota) (*ent.RequestQuota, error) {
 	switch {
 	case q == nil && before == nil:
 		return nil, nil
@@ -169,7 +162,7 @@ func roleCanCreateRequests(role user.Role) bool {
 	return role == user.RoleService || access.RoleAllows(role, "request:create")
 }
 
-func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t requestQuotaTarget, q *request.Quota) error {
+func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t QuotaTarget, q *request.Quota) error {
 	rows, err := c.RequestQuota.Query().Where(requestquota.MediaKindEQ(requestquota.MediaKind(t.Kind)),
 		requestquota.DefaultSubjectNotNil()).All(ctx)
 	if err != nil {
@@ -184,7 +177,7 @@ func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t requestQuotaT
 	} else {
 		configured[t.Subject] = *q
 	}
-	current, applicable, err := requestpolicy.RoleRequestQuota(t.Kind, t.Subject, configured)
+	current, applicable, err := RoleRequestQuota(t.Kind, t.Subject, configured)
 	if err != nil || !applicable {
 		return err
 	}
@@ -195,12 +188,12 @@ func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t requestQuotaT
 		if string(role) == t.Subject || !roleCanCreateRequests(role) {
 			continue
 		}
-		other, applicable, err := requestpolicy.RoleRequestQuota(t.Kind, string(role), configured)
+		other, applicable, err := RoleRequestQuota(t.Kind, string(role), configured)
 		if err != nil {
 			return err
 		}
 		if applicable {
-			if _, err := requestpolicy.MostGenerousRoleQuota([]request.Quota{current, other}); err != nil {
+			if _, err := MostGenerousRoleQuota([]request.Quota{current, other}); err != nil {
 				return problem(409, "conflict", fmt.Sprintf("Quota defaults for roles %q and %q cannot be combined: %v.", t.Subject, role, err))
 			}
 		}
@@ -208,23 +201,23 @@ func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t requestQuotaT
 	return nil
 }
 
-func (app *App) ReadSlotRequestRights(ctx context.Context, id string) (gen.SlotRequestRights, error) {
-	var body gen.SlotRequestRights
+func (app *Service) ReadSlotRequestRights(ctx context.Context, p access.Principal, id string) (SlotRequestRights, error) {
+	var body SlotRequestRights
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		slot, err := authorizedRequestSlot(ctx, tx.Catalog, "library:read", id)
+		slot, err := authorizedRequestSlot(ctx, p, tx.Catalog, "library:read", id)
 		if err == nil {
 			body = slotRequestRightsBody(slot)
 		}
 		return err
 	})
-	return body, app.recordScopeDenied(ctx, err)
+	return body, err
 }
 
-func (app *App) WriteSlotRequestRights(ctx context.Context, id string, setting gen.SlotRequestRightsSetting) (gen.SlotRequestRights, error) {
-	var body gen.SlotRequestRights
+func (app *Service) WriteSlotRequestRights(ctx context.Context, p access.Principal, id string, setting SlotRequestRightsSetting) (SlotRequestRights, error) {
+	var body SlotRequestRights
 	const permission = "library:update"
-	err := app.credentials.UserChange(ctx, permission, func(tx *store.Tx, log *identity.AuditSink, _ *ent.User) error {
-		slot, err := authorizedRequestSlot(ctx, tx.Catalog, permission, id)
+	err := app.userChange(ctx, permission, func(tx *store.Tx, log *identity.AuditSink, _ *ent.User) error {
+		slot, err := authorizedRequestSlot(ctx, p, tx.Catalog, permission, id)
 		if err != nil {
 			return err
 		}
@@ -251,10 +244,10 @@ func (app *App) WriteSlotRequestRights(ctx context.Context, id string, setting g
 			Diff: map[string]any{"before": slotRequestRightsBody(slot).Configured, "after": body.Configured},
 		})
 	})
-	return body, app.recordScopeDenied(ctx, err)
+	return body, err
 }
 
-func authorizedRequestSlot(ctx context.Context, c *ent.Client, permission, id string) (*ent.SlotDefinition, error) {
+func authorizedRequestSlot(ctx context.Context, p access.Principal, c *ent.Client, permission, id string) (*ent.SlotDefinition, error) {
 	slot, err := c.SlotDefinition.Get(ctx, id)
 	if ent.IsNotFound(err) {
 		return nil, problem(404, "not_found", "Not found.")
@@ -263,43 +256,43 @@ func authorizedRequestSlot(ctx context.Context, c *ent.Client, permission, id st
 		return nil, err
 	}
 	// No library group on the target means rights that affect every group.
-	if err := authorizeTarget(ctx, permission, access.Target{Kind: string(slot.MediaKind)}); err != nil {
+	if err := access.AuthorizeMutation(p, permission, access.Target{Kind: string(slot.MediaKind)}); err != nil {
 		return nil, err
 	}
 	return slot, nil
 }
 
-func slotRequestRightsBody(slot *ent.SlotDefinition) gen.SlotRequestRights {
-	rights := requestpolicy.ResolveRequestSlotRights(slot.DefaultForRequests, httpapi.RequestSlotRights{
+func slotRequestRightsBody(slot *ent.SlotDefinition) SlotRequestRights {
+	rights := ResolveRequestSlotRights(slot.DefaultForRequests, RequestSlotRights{
 		RequestableBy: slot.RequestableBy, AutoApproveFor: slot.AutoApproveFor,
 	})
-	return gen.SlotRequestRights{
-		Configured: gen.SlotRequestRightsSetting{
+	return SlotRequestRights{
+		Configured: SlotRequestRightsSetting{
 			RequestableBy: slotRoleSetting(slot.RequestableBy), AutoApproveFor: slotRoleSetting(slot.AutoApproveFor),
 		},
-		Effective: gen.EffectiveSlotRequestRights{
+		Effective: EffectiveSlotRequestRights{
 			RequestableBy: toSlotRoles(rights.RequestableBy), AutoApproveFor: toSlotRoles(rights.AutoApproveFor),
 		},
 	}
 }
 
-func slotRoleSetting(roles []string) nullable.Nullable[[]gen.SlotRequestRole] {
+func slotRoleSetting(roles []string) nullable.Nullable[[]SlotRequestRole] {
 	if roles == nil {
-		return quotaNullable[[]gen.SlotRequestRole](nil)
+		return quotaNullable[[]SlotRequestRole](nil)
 	}
 	out := toSlotRoles(roles)
 	return quotaNullable(&out)
 }
 
-func toSlotRoles(roles []string) []gen.SlotRequestRole {
-	out := make([]gen.SlotRequestRole, 0, len(roles))
+func toSlotRoles(roles []string) []SlotRequestRole {
+	out := make([]SlotRequestRole, 0, len(roles))
 	for _, role := range roles {
-		out = append(out, gen.SlotRequestRole(role))
+		out = append(out, SlotRequestRole(role))
 	}
 	return out
 }
 
-func readSlotRoles(setting nullable.Nullable[[]gen.SlotRequestRole]) []string {
+func readSlotRoles(setting nullable.Nullable[[]SlotRequestRole]) []string {
 	roles, err := setting.Get()
 	if err != nil {
 		return nil

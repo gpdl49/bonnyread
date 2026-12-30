@@ -3,14 +3,13 @@ package request
 import (
 	"errors"
 	"fmt"
-	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"math"
 	"slices"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
