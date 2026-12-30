@@ -2,42 +2,19 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"strconv"
 	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
 
 	"golang.org/x/text/language"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/proberesult"
 )
-
-// cachedProbe returns a library file's cached probe result without probing
-// or touching the filesystem: the ContentKey of a file with a stable inode
-// is its stored file key, size and mtime (IMP-011). It returns nil when the
-// file has no stable key or no current result is cached.
-func cachedProbe(ctx context.Context, client *ent.Client, file *ent.CatalogFile) *libraryscan.MediaInfo {
-	if file == nil || file.FileKey == nil || *file.FileKey == "" {
-		return nil
-	}
-	key, err := libraryscan.ContentKey("", libraryscan.Entry{Key: *file.FileKey, Size: file.SizeBytes, MtimeNs: file.MtimeNs})
-	if err != nil {
-		return nil
-	}
-	row, err := client.ProbeResult.Query().Where(proberesult.ContentKeyEQ(key)).Only(ctx)
-	if err != nil || row.SchemaVersion < libraryscan.ProbeSchemaVersion {
-		return nil
-	}
-	var info libraryscan.MediaInfo
-	if json.Unmarshal(row.Result, &info) != nil {
-		return nil
-	}
-	return &info
-}
 
 // probeFacts converts a VideoProber result for condition facts.
 func probeFacts(info libraryscan.MediaInfo) facts.Probe {
@@ -143,7 +120,7 @@ func twoLetter(tag string) string {
 // read what the file holds rather than only its name (EVL-009, IMP-014).
 // Evaluation never probes: a file not probed yet keeps its name facts.
 func withProbe(ctx context.Context, client *ent.Client, file *ent.CatalogFile, incumbent *evaluate.Incumbent) *libraryscan.MediaInfo {
-	info := cachedProbe(ctx, client, file)
+	info := probe.Cached(ctx, client, file)
 	if info != nil {
 		incumbent.Facts = facts.ApplyProbe(incumbent.Facts, probeFacts(*info))
 	}
@@ -153,7 +130,7 @@ func withProbe(ctx context.Context, client *ent.Client, file *ent.CatalogFile, i
 // fileMediaInfo is the {MediaInfo …} naming input of a library file, nil
 // when it has no cached probe.
 func fileMediaInfo(ctx context.Context, client *ent.Client, file *ent.CatalogFile) *naming.MediaInfo {
-	if info := cachedProbe(ctx, client, file); info != nil {
+	if info := probe.Cached(ctx, client, file); info != nil {
 		return namingMediaInfo(*info)
 	}
 	return nil
