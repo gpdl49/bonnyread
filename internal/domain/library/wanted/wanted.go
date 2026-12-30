@@ -439,7 +439,7 @@ func statusOf(a Availability) Status {
 		return StatusNone
 	case a.Covered >= a.Total:
 		return StatusComplete
-	case a.Covered == a.Released:
+	case a.Covered >= a.Released:
 		return StatusCaughtUp
 	default:
 		return StatusPartial

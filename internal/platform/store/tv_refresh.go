@@ -344,7 +344,6 @@ func (parking *tvParking) number() int {
 	return parking.next - 1
 }
 
-// applySeasons returns the season row for each input, in the same order.
 // availabilityImpact covers old and new season membership, including changes
 // across the specials boundary and changes to an episode's release status.
 func (refresh *tvRefresh) availabilityImpact(seasons []resolvedTVSeason) AvailabilityImpact {
@@ -380,6 +379,7 @@ func (refresh *tvRefresh) availabilityImpact(seasons []resolvedTVSeason) Availab
 	return impact
 }
 
+// applySeasons returns the season row for each input, in the same order.
 func (refresh *tvRefresh) applySeasons(ctx context.Context, seasons []resolvedTVSeason) ([]*ent.Entity, error) {
 	catalog := refresh.tx.Catalog
 	parking := tvParking{used: map[int]bool{}}

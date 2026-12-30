@@ -224,6 +224,8 @@ func TestRequestAvailabilityUpgradeBackfill(t *testing.T) {
 		h := newFulfilHarness(t, db)
 		series := h.ingest()
 		catalog := h.catalog()
+		catalog.Item.Update().Where(item.ContainerIDEQ(series[1])).
+			SetReleaseAt(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)).ExecX(ctx)
 		episodeID := catalog.Item.Query().Where(item.ContainerIDEQ(series[1])).Order(item.ByID()).FirstIDX(ctx)
 		request := h.request(series[1])
 		_, err := h.approveAs(h.mod, request, "approve-before-upgrade")
