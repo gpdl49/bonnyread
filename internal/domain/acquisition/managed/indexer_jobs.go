@@ -32,7 +32,9 @@ type IndexerEvaluateArgs struct {
 	IDs []int `json:"ids"`
 	// Links carries payload URLs by discovered release ID for evaluation
 	// and holds. The discovery audit rows stay link-free (EVL-093).
-	Links map[string]string `json:"links,omitempty"`
+	Links      map[string]string `json:"links,omitempty"`
+	GapIndexer string            `json:"gapIndexer,omitempty"`
+	GapAt      time.Time         `json:"gapAt,omitzero"`
 }
 
 func (IndexerEvaluateArgs) Kind() string { return "indexer_evaluate_rss" }
@@ -175,12 +177,17 @@ func (app *Service) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.
 			links[strconv.Itoa(saved.ID)] = link
 		}
 	}
-	if len(ids) > 0 {
-		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, IndexerEvaluateArgs{IDs: ids, Links: links}, nil); err != nil {
+	newGap := gap && !state.RssGap
+	if len(ids) > 0 || newGap {
+		args := IndexerEvaluateArgs{IDs: ids, Links: links}
+		if newGap {
+			args.GapIndexer, args.GapAt = row.ID, app.clock()
+		}
+		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, args, nil); err != nil {
 			return err
 		}
 	}
-	if gap && !state.RssGap {
+	if newGap {
 		to := state.RssGUID
 		if len(releases) > 0 {
 			to = releases[0].Key
@@ -218,6 +225,11 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[Indexer
 		}
 		if prepared != nil {
 			commits = append(commits, prepared.Commit)
+		}
+	}
+	if job.Args.GapIndexer != "" {
+		if err := w.app.queueRSSCatchup(ctx, fence, job); err != nil {
+			return err
 		}
 	}
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {

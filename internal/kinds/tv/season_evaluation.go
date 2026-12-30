@@ -83,7 +83,7 @@ func (s *Search) ReadSeasonEvaluation(ctx context.Context, catalog *ent.Client, 
 		return nil, notFound(err, "TV season not found in this placement.")
 	}
 	number := valueOf(season.Number)
-	if !placement.Monitored || number <= 0 || valueOf(libraryTitle.SeriesType) != title.SeriesTypeStandard || valueOf(libraryTitle.UseSceneNumbering) {
+	if !placement.Monitored || number < 0 || number == 0 && !AutomaticEvaluation(ctx) || valueOf(libraryTitle.SeriesType) != title.SeriesTypeStandard || valueOf(libraryTitle.UseSceneNumbering) {
 		return nil, SeasonSearchConflict()
 	}
 	series, err := SeriesRecord(ctx, catalog, seriesID)
@@ -226,7 +226,7 @@ func (snapshot *SeasonEvaluation) loadEpisodes(ctx context.Context, catalog *ent
 			snapshot.SlotByNumber[number] = slot.ID
 			slotEpisodes[slot.ID] = len(season.Episodes)
 		}
-		eligible = eligible || episode.Monitored && episode.Aired
+		eligible = eligible || episode.Monitored && (episode.Aired || AutomaticEvaluation(ctx))
 		snapshot.runtime[number] = runtime
 		snapshot.itemByNumber[number] = row.ID
 		snapshot.ByNumber[number] = len(season.Episodes)

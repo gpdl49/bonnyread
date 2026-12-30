@@ -45,7 +45,7 @@ func (s *Search) GrabRelease(ctx context.Context, tx *store.Tx, search *ent.TVSe
 		return nil, err
 	}
 	slot := search.Edges.ItemSlot
-	if !EligibleSearch(slot, s.clock()) {
+	if !eligibleEpisodeSearch(slot, s.clock(), true) {
 		return nil, problem(http.StatusConflict, "conflict", "This TV episode has no eligible acquisition slot.")
 	}
 	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, slot.ID); err != nil {

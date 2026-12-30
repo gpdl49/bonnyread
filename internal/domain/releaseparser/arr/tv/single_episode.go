@@ -24,11 +24,11 @@ var (
 
 // MatchesSingleEpisode accepts an exact series title followed by one delimited
 // SxxEyy coordinate in standard season order. It tolerates case, common title
-// separators and conventional release metadata. It rejects specials, packs,
+// separators and conventional release metadata. It rejects packs,
 // ranges, alternative coordinates, and suffixes that could extend the episode
 // number. Daily and anime absolute numbers need a different matcher.
 func MatchesSingleEpisode(release, seriesTitle string, season, episode int) bool {
-	if season <= 0 || episode <= 0 || len(release) > maxTitleBytes || len(seriesTitle) > maxTitleBytes ||
+	if season < 0 || episode <= 0 || len(release) > maxTitleBytes || len(seriesTitle) > maxTitleBytes ||
 		!utf8.ValidString(release) || !utf8.ValidString(seriesTitle) || strings.ContainsAny(release, "/\\\x00") {
 		return false
 	}

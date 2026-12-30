@@ -55,6 +55,7 @@ type TVEpisode struct {
 	Title           string
 	TVDBID          int64 // Series ID.
 	Season, Episode int
+	AllowSpecial    bool
 	// Daily searches by AirDate: EpisodeInfo.air_date (yyyy-MM-dd), the local
 	// calendar date of first broadcast and never a UTC date.
 	Daily   bool
@@ -68,7 +69,7 @@ type TVEpisode struct {
 // It tries a TVDB series ID first and adds a title tier. A textual query
 // carries SxxEyy when the indexer lacks structured TV title search. The
 // caller still needs to validate the release against the requested episode.
-// Specials and absolute numbering need their own search criteria. A daily
+// Season zero uses the standard coordinates; absolute numbering needs its own criteria. A daily
 // episode is searched by air date instead (ACQ-079).
 func TVEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]string, categories []int) []url.Values {
 	queries := tvEpisodeQueries(episode, caps, overrides, categories)
@@ -94,7 +95,7 @@ func tvEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]strin
 	if episode.Daily {
 		return tvDailyQueries(title, episode, caps, overrides, categories)
 	}
-	if title == "" || episode.Season <= 0 || episode.Episode <= 0 {
+	if title == "" || episode.Season < 0 || episode.Season == 0 && !episode.AllowSpecial || episode.Episode <= 0 {
 		return nil
 	}
 	tv := searchParameters(caps, overrides, "tv")

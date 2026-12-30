@@ -46,8 +46,9 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 		facts, err := engine.ParseTVRelease(release.Title)
 		parsed := facts.Structure
 		// Daily series use their air date and will have their own matcher.
-		if err != nil || parsed.AirDate != "" || len(parsed.Seasons) != 1 || len(parsed.Episodes) != 1 ||
-			parsed.Seasons[0] <= 0 || parsed.Episodes[0] <= 0 {
+		if err != nil || parsed.AirDate != "" || len(parsed.Seasons) != 1 ||
+			(len(parsed.Episodes) == 0 && !parsed.FullSeason) ||
+			(parsed.Seasons[0] == 0 && (len(parsed.Episodes) != 1 || parsed.Episodes[0] <= 0)) {
 			continue
 		}
 		if release.Protocol == "" {

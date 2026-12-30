@@ -161,6 +161,10 @@ func SeasonQueries(season *evaluate.SeasonTarget, tvdbID int64, caps acquisition
 	return queries
 }
 
+// TVTorrentPackUnsupported is recorded for torrent releases covering a
+// season or multiple episodes. Single torrent episodes have a submit path.
+const TVTorrentPackUnsupported = "TorrentPackUnsupported"
+
 func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer, release acquisition.Release) evaluate.Decision {
 	id := managed.ManagedResultID(row.ID, release.Key)
 	if rawID := release.Attributes["tvdbid"]; rawID != "" {
@@ -190,8 +194,11 @@ func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer
 	if len(outside) > 0 {
 		rejectTVSeasonCandidate(&decision, evaluate.NotMonitored, map[string]any{"episodes": outside})
 	}
-	if len(unaired) > 0 {
+	if len(unaired) > 0 && (snapshot.options.Mode != evaluate.RSS || target.Episode == nil) {
 		rejectTVSeasonCandidate(&decision, "EpisodeNotAired", map[string]any{"episodes": unaired})
+	}
+	if snapshot.options.Mode == evaluate.RSS && target.Episode == nil && release.Protocol == model.ProtocolTorrent {
+		rejectTVSeasonCandidate(&decision, TVTorrentPackUnsupported, nil)
 	}
 	// A torrent's link is a magnet or the indexer's own URL; the torrent
 	// client's availability is checked when the grab commits.

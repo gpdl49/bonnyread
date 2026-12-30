@@ -200,7 +200,7 @@ func checkTVSlotAcquirable(ctx context.Context, tx *store.Tx, id int64) error {
 	info, series := episode.Edges.EpisodeInfo, placement.Edges.Title
 	if episode.Kind != item.KindEpisode || info == nil || episode.CatalogState != item.CatalogStateComplete ||
 		series.MediaKind != title.MediaKindTv || !slot.Monitored || !placement.Monitored ||
-		slot.Coverage == itemslot.CoverageComplete || (info.SeasonNumber == 0 && !series.IncludeSpecials) {
+		slot.Coverage == itemslot.CoverageComplete {
 		return store.ErrTVSlotNotEligible
 	}
 	return ValidateTVMonitoringBindings(ctx, tx, model.TVMonitoringInput{RootFolderID: placement.RootFolderID,
