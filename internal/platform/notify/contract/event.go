@@ -46,6 +46,7 @@ const (
 
 	RequestFulfilmentFailed = "request.fulfilment_failed"
 	RequestCreated          = "request.created"
+	RequestAvailable        = "request.available"
 	RequestApproved         = "request.approved"
 	RequestDeclined         = "request.declined"
 	RequestWithdrawn        = "request.withdrawn"
@@ -108,6 +109,7 @@ var Types = []EventType{
 var staged = []EventType{
 	{RequestFulfilmentFailed, "An approved request cannot be fulfilled until someone acts.", "NotificationRequestFulfilmentData", "request:read", false},
 	{RequestCreated, "A request is waiting for approval.", "NotificationRequestData", "request:read", false},
+	{RequestAvailable, "A request is complete. Only the requester’s own connections can receive it.", "NotificationRequestAvailabilityData", "request:read", false},
 	{RequestApproved, "A request was approved, by a person or automatically.", "NotificationRequestData", "request:read", false},
 	{RequestDeclined, "A request was declined.", "NotificationRequestData", "request:read", false},
 	{RequestWithdrawn, "A request was withdrawn.", "NotificationRequestData", "request:read", false},
@@ -130,6 +132,12 @@ func Lookup(kind string) (EventType, bool) {
 		}
 	}
 	return EventType{}, false
+}
+
+type RequestAvailabilityData struct {
+	RequestID string `json:"requestId"`
+	SlotID    string `json:"slotId"`
+	Status    string `json:"status"`
 }
 
 type Instance struct {

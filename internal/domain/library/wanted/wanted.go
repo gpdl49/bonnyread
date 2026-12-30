@@ -396,7 +396,8 @@ func (q *Queries) Availability(ctx context.Context, t Target) (Availability, err
 				return Availability{}, err
 			}
 		}
-		seasons := []predicate.Entity{entity.ParentIDEQ(t.EntityID), entity.KindEQ(entity.KindSeason)}
+		seasons := []predicate.Entity{entity.ParentIDEQ(t.EntityID), entity.KindEQ(entity.KindSeason),
+			entity.CatalogStateNEQ(entity.CatalogStateTombstoned)}
 		if len(t.Scope) > 0 {
 			seasons = append(seasons, entity.IDIn(t.Scope...))
 		}
@@ -438,7 +439,7 @@ func statusOf(a Availability) Status {
 		return StatusNone
 	case a.Covered >= a.Total:
 		return StatusComplete
-	case a.Covered >= a.Released:
+	case a.Covered == a.Released:
 		return StatusCaughtUp
 	default:
 		return StatusPartial

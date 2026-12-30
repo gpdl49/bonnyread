@@ -116,6 +116,9 @@ func (store *Store) RefreshTVSeries(ctx context.Context, input TVCatalogSeries) 
 		if err := refresh.checkNumbers(seasons); err != nil {
 			return err
 		}
+		if err := tx.BeforeAvailabilityChange(ctx, refresh.availabilityImpact(seasons)); err != nil {
+			return err
+		}
 		rows, err := refresh.applySeasons(ctx, seasons)
 		if err != nil {
 			return err
@@ -342,6 +345,41 @@ func (parking *tvParking) number() int {
 }
 
 // applySeasons returns the season row for each input, in the same order.
+// availabilityImpact covers old and new season membership, including changes
+// across the specials boundary and changes to an episode's release status.
+func (refresh *tvRefresh) availabilityImpact(seasons []resolvedTVSeason) AvailabilityImpact {
+	var impact AvailabilityImpact
+	for _, season := range seasons {
+		target := AvailabilitySeason{SeriesID: refresh.series.ID, Specials: season.Number == 0}
+		if row := refresh.seasonByID[season.TVDBID]; row != nil {
+			target.ID = row.ID
+			if (*row.Number == 0) != target.Specials || row.CatalogState == entity.CatalogStateTombstoned {
+				impact.Seasons = append(impact.Seasons, target, AvailabilitySeason{
+					ID: row.ID, SeriesID: refresh.series.ID, Specials: *row.Number == 0,
+				})
+				for _, node := range refresh.episodes {
+					if node.Edges.EpisodeInfo.SeasonID == row.ID {
+						impact.ItemIDs = append(impact.ItemIDs, node.ID)
+					}
+				}
+			}
+		}
+		for _, input := range season.episodes {
+			node := refresh.episodeByID[input.TVDBID]
+			if node == nil {
+				impact.Seasons = append(impact.Seasons, target)
+				continue
+			}
+			if node.Edges.EpisodeInfo.SeasonID != target.ID || node.CatalogState == item.CatalogStateTombstoned ||
+				!equalPtr(node.ReleaseAt, input.ReleaseAt) || !equalPtr(node.RuntimeMin, input.RuntimeMin) {
+				impact.ItemIDs = append(impact.ItemIDs, node.ID)
+				impact.Seasons = append(impact.Seasons, target)
+			}
+		}
+	}
+	return impact
+}
+
 func (refresh *tvRefresh) applySeasons(ctx context.Context, seasons []resolvedTVSeason) ([]*ent.Entity, error) {
 	catalog := refresh.tx.Catalog
 	parking := tvParking{used: map[int]bool{}}

@@ -8244,6 +8244,34 @@ webhooks:
           description: Delivery accepted.
         default:
           description: Delivery failed.
+  requestAvailable:
+    post:
+      operationId: receiveRequestAvailable
+      summary: Receive a request.available event
+      description: An event type of the notificationEvent webhook, whose headers and other envelope fields apply. Sent once when the request is complete. Only an enabled requester’s own subscribed connections can receive it, and the requester must still be able to read the request at delivery.
+      x-permission: request:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+                - data
+              properties:
+                type:
+                  type: string
+                  const: request.available
+                data:
+                  $ref: '#/components/schemas/NotificationRequestAvailabilityData'
+      responses:
+        '410':
+          description: Receiver removed.
+        2XX:
+          description: Delivery accepted.
+        default:
+          description: Delivery failed.
   requestDeclined:
     post:
       operationId: receiveRequestDeclined
@@ -20552,6 +20580,7 @@ components:
             - issue.reopened
             - request.created
             - request.approved
+            - request.available
             - request.declined
             - request.withdrawn
             - import.completed
@@ -20587,6 +20616,7 @@ components:
             - NotificationEventIssueReopened
             - NotificationEventRequestCreated
             - NotificationEventRequestApproved
+            - NotificationEventRequestAvailable
             - NotificationEventRequestDeclined
             - NotificationEventRequestWithdrawn
             - NotificationEventImportCompleted
@@ -20684,6 +20714,7 @@ components:
             - $ref: '#/components/schemas/NotificationIRCData'
             - $ref: '#/components/schemas/NotificationProcessingData'
             - $ref: '#/components/schemas/NotificationSubtitleData'
+            - $ref: '#/components/schemas/NotificationRequestAvailabilityData'
             - $ref: '#/components/schemas/NotificationTestData'
     NotificationDownloadData:
       type: object
@@ -22152,6 +22183,21 @@ components:
         commentId:
           type: string
           description: Set on issue.commented.
+    NotificationRequestAvailabilityData:
+      type: object
+      description: The requested scope and slot are complete (DOM-091).
+      required:
+        - requestId
+        - slotId
+        - status
+      properties:
+        requestId:
+          type: string
+        slotId:
+          type: string
+        status:
+          type: string
+          const: complete
     NotificationRequestData:
       type: object
       description: The request a request lifecycle event is about (DOM-117).

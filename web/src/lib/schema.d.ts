@@ -5512,6 +5512,26 @@ export interface webhooks {
         patch?: never;
         trace?: never;
     };
+    requestAvailable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a request.available event
+         * @description An event type of the notificationEvent webhook, whose headers and other envelope fields apply. Sent once when the request is complete. Only an enabled requester’s own subscribed connections can receive it, and the requester must still be able to read the request at delivery.
+         */
+        post: operations["receiveRequestAvailable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     requestDeclined: {
         parameters: {
             query?: never;
@@ -10028,7 +10048,7 @@ export interface components {
         };
         NotificationEventType: {
             /** @enum {string} */
-            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending" | "file.upgraded" | "file.deleted" | "download.extraction_failed" | "irc.disconnected" | "subtitle.downloaded" | "download.attention" | "download.processing_requested" | "download.processing_timed_out" | "request.fulfilment_failed" | "issue.created" | "issue.commented" | "issue.resolved" | "issue.reopened" | "request.created" | "request.approved" | "request.declined" | "request.withdrawn" | "import.completed" | "import.rejected" | "file.renamed" | "extra.written" | "extra.deleted";
+            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending" | "file.upgraded" | "file.deleted" | "download.extraction_failed" | "irc.disconnected" | "subtitle.downloaded" | "download.attention" | "download.processing_requested" | "download.processing_timed_out" | "request.fulfilment_failed" | "issue.created" | "issue.commented" | "issue.resolved" | "issue.reopened" | "request.created" | "request.approved" | "request.available" | "request.declined" | "request.withdrawn" | "import.completed" | "import.rejected" | "file.renamed" | "extra.written" | "extra.deleted";
             /** @constant */
             version: "bonnyread.event/1";
             description: string;
@@ -10059,7 +10079,7 @@ export interface components {
                 id: string;
                 slot?: string;
             };
-            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationPluginData"] | components["schemas"]["NotificationProfileData"] | components["schemas"]["NotificationFileUpgradedData"] | components["schemas"]["NotificationFileDeletedData"] | components["schemas"]["NotificationImportCompletedData"] | components["schemas"]["NotificationImportRejectedData"] | components["schemas"]["NotificationFileRenamedData"] | components["schemas"]["NotificationExtraData"] | components["schemas"]["NotificationIRCData"] | components["schemas"]["NotificationProcessingData"] | components["schemas"]["NotificationSubtitleData"] | components["schemas"]["NotificationTestData"];
+            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationPluginData"] | components["schemas"]["NotificationProfileData"] | components["schemas"]["NotificationFileUpgradedData"] | components["schemas"]["NotificationFileDeletedData"] | components["schemas"]["NotificationImportCompletedData"] | components["schemas"]["NotificationImportRejectedData"] | components["schemas"]["NotificationFileRenamedData"] | components["schemas"]["NotificationExtraData"] | components["schemas"]["NotificationIRCData"] | components["schemas"]["NotificationProcessingData"] | components["schemas"]["NotificationSubtitleData"] | components["schemas"]["NotificationRequestAvailabilityData"] | components["schemas"]["NotificationTestData"];
         };
         NotificationDownloadData: {
             /** Format: uuid */
@@ -10598,6 +10618,13 @@ export interface components {
             status: components["schemas"]["IssueStatus"];
             /** @description Set on issue.commented. */
             commentId?: string;
+        };
+        /** @description The requested scope and slot are complete (DOM-091). */
+        NotificationRequestAvailabilityData: {
+            requestId: string;
+            slotId: string;
+            /** @constant */
+            status: "complete";
         };
         /** @description The request a request lifecycle event is about (DOM-117). */
         NotificationRequestData: {
@@ -19820,6 +19847,46 @@ export interface operations {
                     /** @constant */
                     type: "request.approved";
                     data: components["schemas"]["NotificationRequestData"];
+                };
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery failed. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receiveRequestAvailable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    type: "request.available";
+                    data: components["schemas"]["NotificationRequestAvailabilityData"];
                 };
             };
         };

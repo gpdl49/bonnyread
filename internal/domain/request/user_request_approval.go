@@ -135,6 +135,9 @@ func (app *Service) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent
 	if err != nil {
 		return nil, err
 	}
+	if err := checkAvailability(ctx, tx, row.ID, app.clock(), nil); err != nil {
+		return nil, err
+	}
 	return RecordQuery(tx.Catalog).Where(intent.IDEQ(row.ID)).Only(ctx)
 }
 

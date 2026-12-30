@@ -155,6 +155,14 @@ func (tx *Tx) recordTVFile(ctx context.Context, journal TVImportJournal, transfe
 		return nil, ErrTVImportPathTaken
 	}
 
+	episodes := make([]int64, 0, len(slots))
+	for _, slot := range slots {
+		episodes = append(episodes, slot.ItemID)
+	}
+	if err := tx.BeforeAvailabilityChange(ctx, AvailabilityImpact{Slot: placement.SlotDefinitionID, ItemIDs: episodes}); err != nil {
+		return nil, err
+	}
+
 	// The conditional update also locks the slots, so it comes first.
 	covered, err := tx.Catalog.ItemSlot.Update().Where(itemslot.IDIn(ids...), itemslot.CoverageNEQ(itemslot.CoverageComplete)).
 		SetCoverage(itemslot.CoverageComplete).AddVersion(1).Save(ctx)

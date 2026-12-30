@@ -155,6 +155,10 @@ func (store *Store) CreateTVEpisode(ctx context.Context, input TVEpisodeInput) (
 		if err != nil {
 			return err
 		}
+		impact := AvailabilityImpact{Seasons: []AvailabilitySeason{{ID: season.ID, SeriesID: *season.ParentID, Specials: *season.Number == 0}}}
+		if err := tx.BeforeAvailabilityChange(ctx, impact); err != nil {
+			return err
+		}
 		episode, err = createTVEpisode(ctx, tx, season, input)
 		return err
 	})

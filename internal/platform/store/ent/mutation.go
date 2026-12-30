@@ -54779,6 +54779,7 @@ type IntentMutation struct {
 	decided_at             *time.Time
 	withdrawn_at           *time.Time
 	fulfilled_at           *time.Time
+	availability_notified  *bool
 	fulfilment_root_id     *string
 	clearedFields          map[string]struct{}
 	target_entity          *int64
@@ -55768,6 +55769,55 @@ func (m *IntentMutation) ResetFulfilledAt() {
 	delete(m.clearedFields, intent.FieldFulfilledAt)
 }
 
+// SetAvailabilityNotified sets the "availability_notified" field.
+func (m *IntentMutation) SetAvailabilityNotified(b bool) {
+	m.availability_notified = &b
+}
+
+// AvailabilityNotified returns the value of the "availability_notified" field in the mutation.
+func (m *IntentMutation) AvailabilityNotified() (r bool, exists bool) {
+	v := m.availability_notified
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAvailabilityNotified returns the old "availability_notified" field's value of the Intent entity.
+// If the Intent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IntentMutation) OldAvailabilityNotified(ctx context.Context) (v *bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAvailabilityNotified is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAvailabilityNotified requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAvailabilityNotified: %w", err)
+	}
+	return oldValue.AvailabilityNotified, nil
+}
+
+// ClearAvailabilityNotified clears the value of the "availability_notified" field.
+func (m *IntentMutation) ClearAvailabilityNotified() {
+	m.availability_notified = nil
+	m.clearedFields[intent.FieldAvailabilityNotified] = struct{}{}
+}
+
+// AvailabilityNotifiedCleared returns if the "availability_notified" field was cleared in this mutation.
+func (m *IntentMutation) AvailabilityNotifiedCleared() bool {
+	_, ok := m.clearedFields[intent.FieldAvailabilityNotified]
+	return ok
+}
+
+// ResetAvailabilityNotified resets all changes to the "availability_notified" field.
+func (m *IntentMutation) ResetAvailabilityNotified() {
+	m.availability_notified = nil
+	delete(m.clearedFields, intent.FieldAvailabilityNotified)
+}
+
 // SetTitleID sets the "title_id" field.
 func (m *IntentMutation) SetTitleID(i int64) {
 	m.title = &i
@@ -56507,7 +56557,7 @@ func (m *IntentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IntentMutation) Fields() []string {
-	fields := make([]string, 0, 27)
+	fields := make([]string, 0, 28)
 	if m.created_at != nil {
 		fields = append(fields, intent.FieldCreatedAt)
 	}
@@ -56567,6 +56617,9 @@ func (m *IntentMutation) Fields() []string {
 	}
 	if m.fulfilled_at != nil {
 		fields = append(fields, intent.FieldFulfilledAt)
+	}
+	if m.availability_notified != nil {
+		fields = append(fields, intent.FieldAvailabilityNotified)
 	}
 	if m.title != nil {
 		fields = append(fields, intent.FieldTitleID)
@@ -56637,6 +56690,8 @@ func (m *IntentMutation) Field(name string) (ent.Value, bool) {
 		return m.WithdrawnAt()
 	case intent.FieldFulfilledAt:
 		return m.FulfilledAt()
+	case intent.FieldAvailabilityNotified:
+		return m.AvailabilityNotified()
 	case intent.FieldTitleID:
 		return m.TitleID()
 	case intent.FieldRequestedBy:
@@ -56700,6 +56755,8 @@ func (m *IntentMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldWithdrawnAt(ctx)
 	case intent.FieldFulfilledAt:
 		return m.OldFulfilledAt(ctx)
+	case intent.FieldAvailabilityNotified:
+		return m.OldAvailabilityNotified(ctx)
 	case intent.FieldTitleID:
 		return m.OldTitleID(ctx)
 	case intent.FieldRequestedBy:
@@ -56863,6 +56920,13 @@ func (m *IntentMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetFulfilledAt(v)
 		return nil
+	case intent.FieldAvailabilityNotified:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAvailabilityNotified(v)
+		return nil
 	case intent.FieldTitleID:
 		v, ok := value.(int64)
 		if !ok {
@@ -56984,6 +57048,9 @@ func (m *IntentMutation) ClearedFields() []string {
 	if m.FieldCleared(intent.FieldFulfilledAt) {
 		fields = append(fields, intent.FieldFulfilledAt)
 	}
+	if m.FieldCleared(intent.FieldAvailabilityNotified) {
+		fields = append(fields, intent.FieldAvailabilityNotified)
+	}
 	if m.FieldCleared(intent.FieldTitleID) {
 		fields = append(fields, intent.FieldTitleID)
 	}
@@ -57045,6 +57112,9 @@ func (m *IntentMutation) ClearField(name string) error {
 		return nil
 	case intent.FieldFulfilledAt:
 		m.ClearFulfilledAt()
+		return nil
+	case intent.FieldAvailabilityNotified:
+		m.ClearAvailabilityNotified()
 		return nil
 	case intent.FieldTitleID:
 		m.ClearTitleID()
@@ -57134,6 +57204,9 @@ func (m *IntentMutation) ResetField(name string) error {
 		return nil
 	case intent.FieldFulfilledAt:
 		m.ResetFulfilledAt()
+		return nil
+	case intent.FieldAvailabilityNotified:
+		m.ResetAvailabilityNotified()
 		return nil
 	case intent.FieldTitleID:
 		m.ResetTitleID()

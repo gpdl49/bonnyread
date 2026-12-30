@@ -7966,6 +7966,27 @@ webhooks:
         '2XX': {description: Delivery accepted.}
         '410': {description: Receiver removed.}
         default: {description: Delivery failed.}
+  requestAvailable:
+    post:
+      operationId: receiveRequestAvailable
+      summary: Receive a request.available event
+      description: >-
+        An event type of the notificationEvent webhook, whose headers and other envelope fields apply. Sent once when the request is complete. Only an enabled requester’s own subscribed connections can receive it, and the requester must still be able to read the request at delivery.
+      x-permission: request:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, data]
+              properties:
+                type: {type: string, const: request.available}
+                data: {$ref: '#/components/schemas/NotificationRequestAvailabilityData'}
+      responses:
+        '2XX': {description: Delivery accepted.}
+        '410': {description: Receiver removed.}
+        default: {description: Delivery failed.}
   requestDeclined:
     post:
       operationId: receiveRequestDeclined
@@ -14260,8 +14281,8 @@ components:
       properties:
         id:
           type: string
-          enum: [download.grabbed, download.failed, download.manual_interaction_required, file.imported, download.imported, health.failed, health.restored, job.failed, plugin.disabled, profile.update_blocked, profile.publish_failed, profile.conflict_pending, file.upgraded, file.deleted, download.extraction_failed, irc.disconnected, subtitle.downloaded, download.attention, download.processing_requested, download.processing_timed_out, request.fulfilment_failed, issue.created, issue.commented, issue.resolved, issue.reopened, request.created, request.approved, request.declined, request.withdrawn, import.completed, import.rejected, file.renamed, extra.written, extra.deleted]
-          x-enum-varnames: [NotificationEventGrabbed, NotificationEventDownloadFailed, NotificationEventManualInteraction, NotificationEventFileImported, NotificationEventDownloadImported, NotificationEventHealthFailed, NotificationEventHealthRestored, NotificationEventJobFailed, NotificationEventPluginDisabled, NotificationEventProfileUpdateBlocked, NotificationEventProfilePublishFailed, NotificationEventProfileConflictPending, NotificationEventFileUpgraded, NotificationEventFileDeleted, NotificationEventExtractionFailed, NotificationEventIRCDisconnected, NotificationEventSubtitleDownloaded, NotificationEventDownloadAttention, NotificationEventProcessingRequested, NotificationEventProcessingTimedOut, NotificationEventRequestFulfilmentFailed, NotificationEventIssueCreated, NotificationEventIssueCommented, NotificationEventIssueResolved, NotificationEventIssueReopened, NotificationEventRequestCreated, NotificationEventRequestApproved, NotificationEventRequestDeclined, NotificationEventRequestWithdrawn, NotificationEventImportCompleted, NotificationEventImportRejected, NotificationEventFileRenamed, NotificationEventExtraWritten, NotificationEventExtraDeleted]
+          enum: [download.grabbed, download.failed, download.manual_interaction_required, file.imported, download.imported, health.failed, health.restored, job.failed, plugin.disabled, profile.update_blocked, profile.publish_failed, profile.conflict_pending, file.upgraded, file.deleted, download.extraction_failed, irc.disconnected, subtitle.downloaded, download.attention, download.processing_requested, download.processing_timed_out, request.fulfilment_failed, issue.created, issue.commented, issue.resolved, issue.reopened, request.created, request.approved, request.available, request.declined, request.withdrawn, import.completed, import.rejected, file.renamed, extra.written, extra.deleted]
+          x-enum-varnames: [NotificationEventGrabbed, NotificationEventDownloadFailed, NotificationEventManualInteraction, NotificationEventFileImported, NotificationEventDownloadImported, NotificationEventHealthFailed, NotificationEventHealthRestored, NotificationEventJobFailed, NotificationEventPluginDisabled, NotificationEventProfileUpdateBlocked, NotificationEventProfilePublishFailed, NotificationEventProfileConflictPending, NotificationEventFileUpgraded, NotificationEventFileDeleted, NotificationEventExtractionFailed, NotificationEventIRCDisconnected, NotificationEventSubtitleDownloaded, NotificationEventDownloadAttention, NotificationEventProcessingRequested, NotificationEventProcessingTimedOut, NotificationEventRequestFulfilmentFailed, NotificationEventIssueCreated, NotificationEventIssueCommented, NotificationEventIssueResolved, NotificationEventIssueReopened, NotificationEventRequestCreated, NotificationEventRequestApproved, NotificationEventRequestAvailable, NotificationEventRequestDeclined, NotificationEventRequestWithdrawn, NotificationEventImportCompleted, NotificationEventImportRejected, NotificationEventFileRenamed, NotificationEventExtraWritten, NotificationEventExtraDeleted]
         version: {type: string, const: bonnyread.event/1}
         description: {type: string}
         dataSchema: {type: string, description: A JSON Pointer fragment in this OpenAPI document.}
@@ -14310,6 +14331,7 @@ components:
             - $ref: '#/components/schemas/NotificationIRCData'
             - $ref: '#/components/schemas/NotificationProcessingData'
             - $ref: '#/components/schemas/NotificationSubtitleData'
+            - $ref: '#/components/schemas/NotificationRequestAvailabilityData'
             - $ref: '#/components/schemas/NotificationTestData'
     NotificationDownloadData:
       type: object
@@ -15034,6 +15056,14 @@ components:
         kind: {$ref: '#/components/schemas/IssueKind'}
         status: {$ref: '#/components/schemas/IssueStatus'}
         commentId: {type: string, description: Set on issue.commented.}
+    NotificationRequestAvailabilityData:
+      type: object
+      description: The requested scope and slot are complete (DOM-091).
+      required: [requestId, slotId, status]
+      properties:
+        requestId: {type: string}
+        slotId: {type: string}
+        status: {type: string, const: complete}
     NotificationRequestData:
       type: object
       description: The request a request lifecycle event is about (DOM-117).
