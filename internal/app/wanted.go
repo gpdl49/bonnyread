@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -50,7 +52,7 @@ func (app *App) newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 				return wanted.Cutoff{}, err
 			}
 			if profile != nil {
-				if c, err = compileProfileForDomain(ctx, app.releaseParser, client, profile, row.MediaKind); err != nil {
+				if c, err = evaluation.CompileProfileForDomain(ctx, app.releaseParser, client, profile, row.MediaKind); err != nil {
 					return wanted.Cutoff{}, err
 				}
 			}

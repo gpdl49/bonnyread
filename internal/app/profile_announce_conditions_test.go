@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/irc"
@@ -62,7 +64,7 @@ func TestPcdAnnounceConditionsEvaluate(t *testing.T) {
 				release.Attributes[name] = value
 			}
 		}
-		d := compiled.Evaluate(ctx, evaluateRelease("r", "ix", release),
+		d := compiled.Evaluate(ctx, evaluation.EvaluateRelease("r", "ix", release),
 			evaluate.Target{MovieTitle: "Quiet Harbour", MovieYear: 2020, Monitored: true}, evaluate.Options{})
 		if !d.Matched {
 			t.Fatalf("decision = %+v", d)

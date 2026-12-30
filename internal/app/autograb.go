@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -146,7 +148,7 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int64, sourc
 		opt := eval.options
 		opt.Mode, opt.Explain, opt.Now = evaluate.Mode(c.source), true, now
 		opt.PreferTorrent = policy.PreferTorrent()
-		r := evaluateRelease(c.key, c.indexerID, c.release)
+		r := evaluation.EvaluateRelease(c.key, c.indexerID, c.release)
 		target := torrentEvaluationTarget(ctx, eval.target, r.Protocol)
 		j := &judged{grabCandidate: c, decision: eval.compiled.Evaluate(ctx, r, target, opt)}
 		j.matched = matched(j.decision)
@@ -168,7 +170,7 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int64, sourc
 		if j.selectable() {
 			opt := eval.options
 			opt.Mode, opt.Explain, opt.Now = evaluate.Mode(j.source), true, now
-			j.decision = eval.compiled.Timing(j.decision, evaluateRelease(j.key, j.indexerID, j.release), eval.target, policy, window, opt)
+			j.decision = eval.compiled.Timing(j.decision, evaluation.EvaluateRelease(j.key, j.indexerID, j.release), eval.target, policy, window, opt)
 		}
 	}
 

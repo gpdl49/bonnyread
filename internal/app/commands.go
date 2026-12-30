@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"context"
 	"encoding/base64"
@@ -906,7 +907,7 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 func searchResultBodies(releases []model.Release, slot string) []map[string]any {
 	// Accepted releases are ranked together across indexers by their stored
 	// rank keys (EVL-081); rejected releases follow (EVL-100).
-	ranked := rankReleases(releases)
+	ranked := evaluation.RankReleases(releases)
 	bodies := make([]map[string]any, 0, len(ranked))
 	for _, release := range ranked {
 		protocol := release.Protocol
@@ -918,7 +919,7 @@ func searchResultBodies(releases []model.Release, slot string) []map[string]any 
 			"slot": slot, "protocol": protocol,
 		}
 		if release.Evaluation != nil {
-			body["evaluation"] = evaluationBody(release)
+			body["evaluation"] = httpapi.EvaluationBody(release)
 		}
 		bodies = append(bodies, body)
 	}

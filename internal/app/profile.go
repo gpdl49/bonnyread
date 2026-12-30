@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -460,14 +461,6 @@ func profileItems(items []gen.QualityProfileItem) []model.QualityProfileItem {
 	return out
 }
 
-func evaluateItems(items []model.QualityProfileItem) []evaluate.Item {
-	out := make([]evaluate.Item, 0, len(items))
-	for _, item := range items {
-		out = append(out, evaluate.Item{Name: item.Name, Qualities: item.Qualities, Allowed: item.Allowed})
-	}
-	return out
-}
-
 // materialisedRow rejects a local write of a row the PCD materialiser owns
 // (07-profiles §3.16); it is changed through its profile entity.
 func materialisedRow(entityID *int64, what string) error {
@@ -488,7 +481,7 @@ func checkProfileInput(ctx context.Context, client *ent.Client, input gen.Qualit
 		return invalidProfile("The language must be an ISO 639 code, original or any.")
 	}
 	err := evaluate.Validate(evaluate.Profile{
-		Name: input.Name, Items: evaluateItems(profileItems(input.Items)), Cutoff: input.Cutoff,
+		Name: input.Name, Items: evaluation.EvaluateItems(profileItems(input.Items)), Cutoff: input.Cutoff,
 		UpgradesAllowed: input.UpgradesAllowed, MinFormatScore: input.MinFormatScore,
 		UpgradeUntilScore: input.UpgradeUntilScore, UpgradeScoreIncrement: input.UpgradeScoreIncrement,
 	})
@@ -633,13 +626,8 @@ func setFormatConditions(ctx context.Context, client *ent.Client, format int64, 
 	return client.CustomFormatCondition.CreateBulk(builders...).Exec(ctx)
 }
 
-func formatConditions(ctx context.Context, client *ent.Client, format int64) ([]*ent.CustomFormatCondition, error) {
-	return client.CustomFormatCondition.Query().Where(customformatcondition.CustomFormatIDEQ(format)).
-		Order(ent.Asc(customformatcondition.FieldPosition)).All(ctx)
-}
-
 func customFormatBody(ctx context.Context, client *ent.Client, row *ent.CustomFormat) (gen.CustomFormat, error) {
-	conditions, err := formatConditions(ctx, client, row.ID)
+	conditions, err := evaluation.FormatConditions(ctx, client, row.ID)
 	if err != nil {
 		return gen.CustomFormat{}, err
 	}

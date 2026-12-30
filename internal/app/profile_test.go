@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -297,7 +299,7 @@ func TestMissingSlotProfileRejectsEveryRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	verdict := eval.searchVerdict(ctx, "x", IndexerID, acquisition.Release{GUID: "x", Title: fixture.AcceptedTitle, Download: "http://fixture.invalid/get/x"})
-	if verdict.Accepted || !slices.Equal(verdict.Reasons, []string{ProfileMissing}) {
+	if verdict.Accepted || !slices.Equal(verdict.Reasons, []string{evaluation.ProfileMissing}) {
 		t.Fatalf("verdict %+v", verdict)
 	}
 }

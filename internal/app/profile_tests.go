@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"context"
 	"errors"
@@ -57,7 +58,7 @@ func (app *App) TestProfileCustomFormat(ctx context.Context, input gen.ProfileFo
 			return body, notFound(err, "Custom format not found")
 		}
 		body.FormatName = row.Name
-		if conditions, err = domainConditions(ctx, client, row.ID, domain); err != nil {
+		if conditions, err = evaluation.DomainConditions(ctx, client, row.ID, domain); err != nil {
 			return body, err
 		}
 		if input.Titles == nil && row.PcdEntityID != nil {
@@ -144,24 +145,6 @@ func outcomeBody(o cond.Outcome) gen.ProfileOutcome {
 	return gen.ProfileOutcomeFail
 }
 
-// domainConditions returns a stored format's conditions for one domain;
-// rows scoped to another domain are ignored (PRF-083).
-func domainConditions(ctx context.Context, client *ent.Client, format int64, domain string) ([]cond.Condition, error) {
-	rows, err := formatConditions(ctx, client, format)
-	if err != nil {
-		return nil, err
-	}
-	var out []cond.Condition
-	for _, c := range rows {
-		if c.Domain != anyDomain && c.Domain != domain {
-			continue
-		}
-		out = append(out, cond.Condition{Name: c.Name, Type: cond.Type(c.Type), Negate: c.Negate, Required: c.Required,
-			Patterns: c.Payload.Patterns, Values: c.Payload.Values, Except: c.Payload.Except, Min: c.Payload.Min, Max: c.Payload.Max})
-	}
-	return out, nil
-}
-
 // SimulateProfile ranks releases under one profile (PRF-092).
 func (app *App) SimulateProfile(ctx context.Context, input gen.ProfileSimulationRequest) (gen.ProfileSimulation, error) {
 	releases, target, err := app.simulationReleases(ctx, string(input.Domain), input.Source, input.Releases)
@@ -220,7 +203,7 @@ func (app *App) simulate(ctx context.Context, ref gen.ProfileRef, domain string,
 		if getErr != nil {
 			return gen.ProfileSimulation{}, nil, notFound(getErr, "Quality profile not found")
 		}
-		compiled, err = compileProfileForDomain(ctx, app.releaseParser, client, row, domain)
+		compiled, err = evaluation.CompileProfileForDomain(ctx, app.releaseParser, client, row, domain)
 	}
 	if errors.Is(err, evaluate.ErrInvalidProfile) {
 		return gen.ProfileSimulation{}, nil, invalidProfile(strings.TrimPrefix(err.Error(), evaluate.ErrInvalidProfile.Error()+": "))
@@ -302,7 +285,7 @@ func compileDraftProfile(ctx context.Context, engine releaseparser.Engine, clien
 	scores := map[string]int{}
 	formats := make([]cfeval.Format, 0, len(rows))
 	for _, row := range rows {
-		conditions, err := domainConditions(ctx, client, row.ID, domain)
+		conditions, err := evaluation.DomainConditions(ctx, client, row.ID, domain)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -310,7 +293,7 @@ func compileDraftProfile(ctx context.Context, engine releaseparser.Engine, clien
 		formats = append(formats, cfeval.Format{Name: row.Name, Conditions: conditions})
 	}
 	return evaluate.Compile(engine, evaluate.Profile{
-		Name: input.Name, Version: 1, Items: evaluateItems(profileItems(input.Items)), Cutoff: input.Cutoff,
+		Name: input.Name, Version: 1, Items: evaluation.EvaluateItems(profileItems(input.Items)), Cutoff: input.Cutoff,
 		UpgradesAllowed: input.UpgradesAllowed, MinFormatScore: input.MinFormatScore, UpgradeUntilScore: input.UpgradeUntilScore,
 		UpgradeScoreIncrement: input.UpgradeScoreIncrement, Language: profileLanguage(input.Language), Scores: scores,
 	}, formats, nil)

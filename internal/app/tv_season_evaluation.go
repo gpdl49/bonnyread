@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -96,7 +98,7 @@ func readTVSeasonEvaluation(ctx context.Context, engine releaseparser.Engine, ca
 	if err != nil {
 		return nil, err
 	}
-	compiled, err := compileProfileForDomain(ctx, engine, catalog, profile, "tv")
+	compiled, err := evaluation.CompileProfileForDomain(ctx, engine, catalog, profile, "tv")
 	if err != nil {
 		return nil, err
 	}

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/riverqueue/river"
@@ -295,7 +297,7 @@ func upgradeRejection(ctx context.Context, engine releaseparser.Engine, client *
 		return "", err
 	}
 	mediaKind := string(ts.Edges.Title.MediaKind)
-	compiled, err := compileProfileForDomain(ctx, engine, client, profile, mediaKind)
+	compiled, err := evaluation.CompileProfileForDomain(ctx, engine, client, profile, mediaKind)
 	if err != nil || compiled == nil {
 		return importpipeline.AlreadyImported, err
 	}
