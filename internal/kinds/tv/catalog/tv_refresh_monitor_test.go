@@ -4,7 +4,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -69,6 +71,49 @@ func TestRefreshTVSeriesPreservesItemSlots(t *testing.T) {
 			if after[i] != before[i] {
 				t.Errorf("item slot changed:\n got %s\nwant %s", after[i], before[i])
 			}
+		}
+	})
+}
+
+func TestLateFollowMembersAreHeld(t *testing.T) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
+		ctx := t.Context()
+		series := mustIngest(t, db, ingestFixture(), true)
+		show, err := CreateTVTitle(ctx, db, TVTitleInput{SeriesID: series.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := db.Catalog
+		c.RootFolder.Create().SetID("late-tv").SetPath("/fixtures/late-tv").SetMarker(uuid.New()).SetMediaKind(rootfolder.MediaKindTv).ExecX(ctx)
+		c.SlotDefinition.Create().SetID("late-tv").SetName("HD").SetMediaKind(slotdefinition.MediaKindTv).
+			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("HD").ExecX(ctx)
+		_, err = CreateTVTitleSlot(ctx, db, TVTitleSlotInput{TitleID: show.ID, SlotDefinitionID: "late-tv", RootFolderID: "late-tv",
+			Path: "Paper Lighthouse", QualityProfileID: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = db.Transact(ctx, func(tx *store.Tx) error {
+			_, _, err := EnsureTVFollow(ctx, tx, series.ID, "late-tv", TVFollowPolicy{Admission: "all", Monitor: "all", SearchOnAdd: true}, false)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		input := ingestFixture()
+		past := time.Now().UTC().AddDate(0, 0, -15)
+		input.Seasons[1].Episodes = append(input.Seasons[1].Episodes, model.TVCatalogEpisode{TVDBID: 939, Title: "Late", Number: 3,
+			AirDate: new(past.Format("2006-01-02"))})
+		mustRefresh(t, db, input)
+		episode := tvEpisode(t, db, 939)
+		slot := c.ItemSlot.Query().Where(itemslot.ItemIDEQ(episode.ID)).OnlyX(ctx)
+		if !slot.Monitored || !slot.SearchHold {
+			t.Fatalf("late follow slot = %+v", slot)
+		}
+		if c.SearchIntent.Query().ExistX(ctx) {
+			t.Fatal("late episode queued a search")
+		}
+		if c.Event.Query().Where(event.TypeEQ("late_members.appeared")).CountX(ctx) != 1 {
+			t.Fatal("missing late-member event")
 		}
 	})
 }

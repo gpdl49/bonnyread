@@ -10,6 +10,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
+
+	"github.com/gpdl49/bonnyread/internal/domain/library/monitoring"
 	"slices"
 	"strconv"
 	"time"
@@ -45,6 +47,9 @@ func (s *Search) Create(ctx context.Context, tx *store.Tx, principal access.Prin
 	}
 	if !item.Monitored {
 		return "", s.refusals.AdoptedReadOnly()
+	}
+	if err := monitoring.ClearSearchHold(ctx, tx, item.ItemSlotID); err != nil {
+		return "", err
 	}
 	searchID, err := uuid.NewV7()
 	if err != nil {
@@ -121,6 +126,9 @@ func (s *Search) Grab(ctx context.Context, tx *store.Tx, principal access.Princi
 	}
 	candidate, err = s.evaluateGrab(ctx, tx, item, candidate, clientSpace, torrentEnabled)
 	if err != nil {
+		return nil, err
+	}
+	if err := monitoring.ClearSearchHold(ctx, tx, item.ItemSlotID); err != nil {
 		return nil, err
 	}
 	row, job, err := s.StartGrab(ctx, tx, search.ItemID, candidate, principal.UserID)

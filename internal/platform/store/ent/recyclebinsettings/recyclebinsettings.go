@@ -17,6 +17,8 @@ const (
 	FieldPath = "path"
 	// FieldRetentionDays holds the string denoting the retention_days field in the database.
 	FieldRetentionDays = "retention_days"
+	// FieldUnmonitorOnDelete holds the string denoting the unmonitor_on_delete field in the database.
+	FieldUnmonitorOnDelete = "unmonitor_on_delete"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updated_at"
 	// Table holds the table name of the recyclebinsettings in the database.
@@ -28,6 +30,7 @@ var Columns = []string{
 	FieldID,
 	FieldPath,
 	FieldRetentionDays,
+	FieldUnmonitorOnDelete,
 	FieldUpdatedAt,
 }
 
@@ -46,6 +49,8 @@ var (
 	DefaultRetentionDays int
 	// RetentionDaysValidator is a validator for the "retention_days" field. It is called by the builders before save.
 	RetentionDaysValidator func(int) error
+	// DefaultUnmonitorOnDelete holds the default value on creation for the "unmonitor_on_delete" field.
+	DefaultUnmonitorOnDelete bool
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
 	DefaultUpdatedAt func() time.Time
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -68,6 +73,11 @@ func ByPath(opts ...sql.OrderTermOption) OrderOption {
 // ByRetentionDays orders the results by the retention_days field.
 func ByRetentionDays(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRetentionDays, opts...).ToFunc()
+}
+
+// ByUnmonitorOnDelete orders the results by the unmonitor_on_delete field.
+func ByUnmonitorOnDelete(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUnmonitorOnDelete, opts...).ToFunc()
 }
 
 // ByUpdatedAt orders the results by the updated_at field.

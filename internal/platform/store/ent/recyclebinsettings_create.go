@@ -48,6 +48,20 @@ func (_c *RecycleBinSettingsCreate) SetNillableRetentionDays(v *int) *RecycleBin
 	return _c
 }
 
+// SetUnmonitorOnDelete sets the "unmonitor_on_delete" field.
+func (_c *RecycleBinSettingsCreate) SetUnmonitorOnDelete(v bool) *RecycleBinSettingsCreate {
+	_c.mutation.SetUnmonitorOnDelete(v)
+	return _c
+}
+
+// SetNillableUnmonitorOnDelete sets the "unmonitor_on_delete" field if the given value is not nil.
+func (_c *RecycleBinSettingsCreate) SetNillableUnmonitorOnDelete(v *bool) *RecycleBinSettingsCreate {
+	if v != nil {
+		_c.SetUnmonitorOnDelete(*v)
+	}
+	return _c
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_c *RecycleBinSettingsCreate) SetUpdatedAt(v time.Time) *RecycleBinSettingsCreate {
 	_c.mutation.SetUpdatedAt(v)
@@ -107,6 +121,10 @@ func (_c *RecycleBinSettingsCreate) defaults() {
 		v := recyclebinsettings.DefaultRetentionDays
 		_c.mutation.SetRetentionDays(v)
 	}
+	if _, ok := _c.mutation.UnmonitorOnDelete(); !ok {
+		v := recyclebinsettings.DefaultUnmonitorOnDelete
+		_c.mutation.SetUnmonitorOnDelete(v)
+	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		v := recyclebinsettings.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
@@ -122,6 +140,9 @@ func (_c *RecycleBinSettingsCreate) check() error {
 		if err := recyclebinsettings.RetentionDaysValidator(v); err != nil {
 			return &ValidationError{Name: "retention_days", err: fmt.Errorf(`ent: validator failed for field "RecycleBinSettings.retention_days": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.UnmonitorOnDelete(); !ok {
+		return &ValidationError{Name: "unmonitor_on_delete", err: errors.New(`ent: missing required field "RecycleBinSettings.unmonitor_on_delete"`)}
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "RecycleBinSettings.updated_at"`)}
@@ -173,6 +194,10 @@ func (_c *RecycleBinSettingsCreate) createSpec() (*RecycleBinSettings, *sqlgraph
 	if value, ok := _c.mutation.RetentionDays(); ok {
 		_spec.SetField(recyclebinsettings.FieldRetentionDays, field.TypeInt, value)
 		_node.RetentionDays = value
+	}
+	if value, ok := _c.mutation.UnmonitorOnDelete(); ok {
+		_spec.SetField(recyclebinsettings.FieldUnmonitorOnDelete, field.TypeBool, value)
+		_node.UnmonitorOnDelete = value
 	}
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(recyclebinsettings.FieldUpdatedAt, field.TypeTime, value)

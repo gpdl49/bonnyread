@@ -1982,6 +1982,7 @@ var (
 		{Name: "quota_units", Type: field.TypeInt, Default: 0},
 		{Name: "list_entry_ref", Type: field.TypeString, Nullable: true},
 		{Name: "decline_reason", Type: field.TypeString, Nullable: true},
+		{Name: "withdrawal_reason", Type: field.TypeString, Nullable: true},
 		{Name: "decided_at", Type: field.TypeTime, Nullable: true},
 		{Name: "withdrawn_at", Type: field.TypeTime, Nullable: true},
 		{Name: "fulfilled_at", Type: field.TypeTime, Nullable: true},
@@ -2005,55 +2006,55 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "intents_entities_target_entity",
-				Columns:    []*schema.Column{IntentsColumns[20]},
+				Columns:    []*schema.Column{IntentsColumns[21]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "intents_items_target_item",
-				Columns:    []*schema.Column{IntentsColumns[21]},
+				Columns:    []*schema.Column{IntentsColumns[22]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "intents_slot_definitions_slot_definition",
-				Columns:    []*schema.Column{IntentsColumns[22]},
+				Columns:    []*schema.Column{IntentsColumns[23]},
 				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "intents_titles_title",
-				Columns:    []*schema.Column{IntentsColumns[23]},
+				Columns:    []*schema.Column{IntentsColumns[24]},
 				RefColumns: []*schema.Column{TitlesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "intents_users_requester",
-				Columns:    []*schema.Column{IntentsColumns[24]},
-				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.SetNull,
-			},
-			{
-				Symbol:     "intents_users_decider",
 				Columns:    []*schema.Column{IntentsColumns[25]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
-				Symbol:     "intents_users_withdrawer",
+				Symbol:     "intents_users_decider",
 				Columns:    []*schema.Column{IntentsColumns[26]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
-				Symbol:     "intents_import_lists_import_list",
+				Symbol:     "intents_users_withdrawer",
 				Columns:    []*schema.Column{IntentsColumns[27]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "intents_import_lists_import_list",
+				Columns:    []*schema.Column{IntentsColumns[28]},
 				RefColumns: []*schema.Column{ImportListsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "intents_follows_follow",
-				Columns:    []*schema.Column{IntentsColumns[28]},
+				Columns:    []*schema.Column{IntentsColumns[29]},
 				RefColumns: []*schema.Column{FollowsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -2062,22 +2063,22 @@ var (
 			{
 				Name:    "intent_target_key_slot_definition_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{IntentsColumns[5], IntentsColumns[22], IntentsColumns[4]},
+				Columns: []*schema.Column{IntentsColumns[5], IntentsColumns[23], IntentsColumns[4]},
 			},
 			{
 				Name:    "intent_title_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{IntentsColumns[23], IntentsColumns[4]},
+				Columns: []*schema.Column{IntentsColumns[24], IntentsColumns[4]},
 			},
 			{
 				Name:    "intent_requested_by_origin_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{IntentsColumns[24], IntentsColumns[3], IntentsColumns[1]},
+				Columns: []*schema.Column{IntentsColumns[25], IntentsColumns[3], IntentsColumns[1]},
 			},
 			{
 				Name:    "intent_import_list_id_target_key_slot_definition_id",
 				Unique:  true,
-				Columns: []*schema.Column{IntentsColumns[27], IntentsColumns[5], IntentsColumns[22]},
+				Columns: []*schema.Column{IntentsColumns[28], IntentsColumns[5], IntentsColumns[23]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "import_list_id IS NOT NULL",
 				},
@@ -2355,6 +2356,7 @@ var (
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "monitored", Type: field.TypeBool, Default: false},
+		{Name: "search_hold", Type: field.TypeBool, Default: false},
 		{Name: "coverage", Type: field.TypeEnum, Enums: []string{"none", "partial", "complete"}, Default: "none"},
 		{Name: "version", Type: field.TypeInt, Default: 1},
 		{Name: "target_edition_id", Type: field.TypeInt64, Nullable: true},
@@ -2371,19 +2373,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "item_slots_items_item",
-				Columns:    []*schema.Column{ItemSlotsColumns[8]},
+				Columns:    []*schema.Column{ItemSlotsColumns[9]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "item_slots_title_slots_title_slot",
-				Columns:    []*schema.Column{ItemSlotsColumns[9]},
+				Columns:    []*schema.Column{ItemSlotsColumns[10]},
 				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "item_slots_slot_definitions_slot_definition",
-				Columns:    []*schema.Column{ItemSlotsColumns[10]},
+				Columns:    []*schema.Column{ItemSlotsColumns[11]},
 				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -2392,12 +2394,12 @@ var (
 			{
 				Name:    "itemslot_item_id_slot_definition_id",
 				Unique:  true,
-				Columns: []*schema.Column{ItemSlotsColumns[8], ItemSlotsColumns[10]},
+				Columns: []*schema.Column{ItemSlotsColumns[9], ItemSlotsColumns[11]},
 			},
 			{
 				Name:    "itemslot_title_slot_id",
 				Unique:  false,
-				Columns: []*schema.Column{ItemSlotsColumns[9]},
+				Columns: []*schema.Column{ItemSlotsColumns[10]},
 			},
 		},
 	}
@@ -3732,6 +3734,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "path", Type: field.TypeString, Nullable: true},
 		{Name: "retention_days", Type: field.TypeInt, Default: 7},
+		{Name: "unmonitor_on_delete", Type: field.TypeBool, Default: false},
 		{Name: "updated_at", Type: field.TypeTime},
 	}
 	// RecycleBinSettingsTable holds the schema information for the "recycle_bin_settings" table.

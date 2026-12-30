@@ -83,6 +83,20 @@ func (_c *ItemSlotCreate) SetNillableMonitored(v *bool) *ItemSlotCreate {
 	return _c
 }
 
+// SetSearchHold sets the "search_hold" field.
+func (_c *ItemSlotCreate) SetSearchHold(v bool) *ItemSlotCreate {
+	_c.mutation.SetSearchHold(v)
+	return _c
+}
+
+// SetNillableSearchHold sets the "search_hold" field if the given value is not nil.
+func (_c *ItemSlotCreate) SetNillableSearchHold(v *bool) *ItemSlotCreate {
+	if v != nil {
+		_c.SetSearchHold(*v)
+	}
+	return _c
+}
+
 // SetCoverage sets the "coverage" field.
 func (_c *ItemSlotCreate) SetCoverage(v itemslot.Coverage) *ItemSlotCreate {
 	_c.mutation.SetCoverage(v)
@@ -207,6 +221,10 @@ func (_c *ItemSlotCreate) defaults() {
 		v := itemslot.DefaultMonitored
 		_c.mutation.SetMonitored(v)
 	}
+	if _, ok := _c.mutation.SearchHold(); !ok {
+		v := itemslot.DefaultSearchHold
+		_c.mutation.SetSearchHold(v)
+	}
 	if _, ok := _c.mutation.Coverage(); !ok {
 		v := itemslot.DefaultCoverage
 		_c.mutation.SetCoverage(v)
@@ -245,6 +263,9 @@ func (_c *ItemSlotCreate) check() error {
 	}
 	if _, ok := _c.mutation.Monitored(); !ok {
 		return &ValidationError{Name: "monitored", err: errors.New(`ent: missing required field "ItemSlot.monitored"`)}
+	}
+	if _, ok := _c.mutation.SearchHold(); !ok {
+		return &ValidationError{Name: "search_hold", err: errors.New(`ent: missing required field "ItemSlot.search_hold"`)}
 	}
 	if _, ok := _c.mutation.Coverage(); !ok {
 		return &ValidationError{Name: "coverage", err: errors.New(`ent: missing required field "ItemSlot.coverage"`)}
@@ -317,6 +338,10 @@ func (_c *ItemSlotCreate) createSpec() (*ItemSlot, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Monitored(); ok {
 		_spec.SetField(itemslot.FieldMonitored, field.TypeBool, value)
 		_node.Monitored = value
+	}
+	if value, ok := _c.mutation.SearchHold(); ok {
+		_spec.SetField(itemslot.FieldSearchHold, field.TypeBool, value)
+		_node.SearchHold = value
 	}
 	if value, ok := _c.mutation.Coverage(); ok {
 		_spec.SetField(itemslot.FieldCoverage, field.TypeEnum, value)

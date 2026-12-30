@@ -46,7 +46,7 @@ func RecordQuery(client *ent.Client) *ent.IntentQuery {
 func requestResource(row *ent.Intent) (UserRequest, error) {
 	out := UserRequest{Id: strconv.FormatInt(row.ID, 10), RequestedBy: repo.RequesterOf(row), SlotId: row.SlotDefinitionID,
 		IncludeSpecials: row.IncludeSpecials, MediaKind: UserRequestMediaKind(row.Edges.SlotDefinition.MediaKind), Status: UserRequestStatus(row.Status),
-		QuotaUnits: int64(row.QuotaUnits), CreatedAt: row.CreatedAt.UTC(), DecidedAt: row.DecidedAt, DecidedBy: row.DecidedBy, DeclineReason: row.DeclineReason,
+		QuotaUnits: int64(row.QuotaUnits), CreatedAt: row.CreatedAt.UTC(), DecidedAt: row.DecidedAt, DecidedBy: row.DecidedBy, DeclineReason: row.DeclineReason, WithdrawalReason: row.WithdrawalReason,
 		Preset: (*model.RequestPreset)(row.Preset), SearchOnFulfil: &row.SearchOnFulfil, IgnoreQuota: &row.IgnoreQuota, FulfilledAt: row.FulfilledAt, WithdrawnAt: row.WithdrawnAt, WithdrawnBy: row.WithdrawnBy}
 	if row.ItemID != nil {
 		raw, err := json.Marshal(struct {

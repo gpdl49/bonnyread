@@ -9,6 +9,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/library/monitoring"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
@@ -67,12 +68,25 @@ func (s *Catalogue) Monitor(ctx context.Context, tx *store.Tx, principal access.
 	}
 	// Adding a monitored movie again is idempotent; another movie is added
 	// beside it (multi-movie library).
-	monitored, err := catalogrow.MonitoredMovies(ctx, tx.Catalog)
+	movies, err := catalogrow.AllMovies(ctx, tx.Catalog)
 	if err != nil {
 		return nil, err
 	}
-	if i := slices.IndexFunc(monitored, func(m *catalogrow.Movie) bool { return m.MetadataID == input.ID }); i >= 0 {
-		prior := monitored[i]
+	if i := slices.IndexFunc(movies, func(m *catalogrow.Movie) bool { return m.SlotPath == "" && m.MetadataID == input.ID }); i >= 0 {
+		prior := movies[i]
+		if !prior.Monitored {
+			if err := moviecatalog.Authorize(ctx, tx.Catalog, principal, "library:update", prior); err != nil {
+				return nil, err
+			}
+			slot, err := tx.Catalog.ItemSlot.UpdateOneID(prior.ItemSlotID).SetMonitored(true).AddVersion(1).Save(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if err := monitoring.PublishChange(ctx, tx, slot, "manual"); err != nil {
+				return nil, err
+			}
+			prior.Monitored = true
+		}
 		if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
 			if err := moviecatalog.SetMovieRuntime(ctx, tx, prior.ID, *input.RuntimeMinutes); err != nil {
 				return nil, err
@@ -87,10 +101,6 @@ func (s *Catalogue) Monitor(ctx context.Context, tx *store.Tx, principal access.
 		adoptedIDs := make([]string, 0, len(input.ExternalIDs))
 		for _, id := range input.ExternalIDs {
 			adoptedIDs = append(adoptedIDs, "library:"+id)
-		}
-		movies, err := catalogrow.AllMovies(ctx, tx.Catalog)
-		if err != nil {
-			return nil, err
 		}
 		if slices.ContainsFunc(movies, func(m *catalogrow.Movie) bool { return slices.Contains(adoptedIDs, m.MetadataID) }) {
 			return nil, problem(409, "title_exists", "This movie already exists in the library")

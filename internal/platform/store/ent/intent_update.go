@@ -211,6 +211,26 @@ func (_u *IntentUpdate) ClearDeclineReason() *IntentUpdate {
 	return _u
 }
 
+// SetWithdrawalReason sets the "withdrawal_reason" field.
+func (_u *IntentUpdate) SetWithdrawalReason(v string) *IntentUpdate {
+	_u.mutation.SetWithdrawalReason(v)
+	return _u
+}
+
+// SetNillableWithdrawalReason sets the "withdrawal_reason" field if the given value is not nil.
+func (_u *IntentUpdate) SetNillableWithdrawalReason(v *string) *IntentUpdate {
+	if v != nil {
+		_u.SetWithdrawalReason(*v)
+	}
+	return _u
+}
+
+// ClearWithdrawalReason clears the value of the "withdrawal_reason" field.
+func (_u *IntentUpdate) ClearWithdrawalReason() *IntentUpdate {
+	_u.mutation.ClearWithdrawalReason()
+	return _u
+}
+
 // SetDecidedAt sets the "decided_at" field.
 func (_u *IntentUpdate) SetDecidedAt(v time.Time) *IntentUpdate {
 	_u.mutation.SetDecidedAt(v)
@@ -699,6 +719,12 @@ func (_u *IntentUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.DeclineReasonCleared() {
 		_spec.ClearField(intent.FieldDeclineReason, field.TypeString)
 	}
+	if value, ok := _u.mutation.WithdrawalReason(); ok {
+		_spec.SetField(intent.FieldWithdrawalReason, field.TypeString, value)
+	}
+	if _u.mutation.WithdrawalReasonCleared() {
+		_spec.ClearField(intent.FieldWithdrawalReason, field.TypeString)
+	}
 	if value, ok := _u.mutation.DecidedAt(); ok {
 		_spec.SetField(intent.FieldDecidedAt, field.TypeTime, value)
 	}
@@ -1142,6 +1168,26 @@ func (_u *IntentUpdateOne) SetNillableDeclineReason(v *string) *IntentUpdateOne 
 // ClearDeclineReason clears the value of the "decline_reason" field.
 func (_u *IntentUpdateOne) ClearDeclineReason() *IntentUpdateOne {
 	_u.mutation.ClearDeclineReason()
+	return _u
+}
+
+// SetWithdrawalReason sets the "withdrawal_reason" field.
+func (_u *IntentUpdateOne) SetWithdrawalReason(v string) *IntentUpdateOne {
+	_u.mutation.SetWithdrawalReason(v)
+	return _u
+}
+
+// SetNillableWithdrawalReason sets the "withdrawal_reason" field if the given value is not nil.
+func (_u *IntentUpdateOne) SetNillableWithdrawalReason(v *string) *IntentUpdateOne {
+	if v != nil {
+		_u.SetWithdrawalReason(*v)
+	}
+	return _u
+}
+
+// ClearWithdrawalReason clears the value of the "withdrawal_reason" field.
+func (_u *IntentUpdateOne) ClearWithdrawalReason() *IntentUpdateOne {
+	_u.mutation.ClearWithdrawalReason()
 	return _u
 }
 
@@ -1662,6 +1708,12 @@ func (_u *IntentUpdateOne) sqlSave(ctx context.Context) (_node *Intent, err erro
 	}
 	if _u.mutation.DeclineReasonCleared() {
 		_spec.ClearField(intent.FieldDeclineReason, field.TypeString)
+	}
+	if value, ok := _u.mutation.WithdrawalReason(); ok {
+		_spec.SetField(intent.FieldWithdrawalReason, field.TypeString, value)
+	}
+	if _u.mutation.WithdrawalReasonCleared() {
+		_spec.ClearField(intent.FieldWithdrawalReason, field.TypeString)
 	}
 	if value, ok := _u.mutation.DecidedAt(); ok {
 		_spec.SetField(intent.FieldDecidedAt, field.TypeTime, value)

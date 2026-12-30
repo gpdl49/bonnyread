@@ -85,6 +85,11 @@ func Monitored(v bool) predicate.ItemSlot {
 	return predicate.ItemSlot(sql.FieldEQ(FieldMonitored, v))
 }
 
+// SearchHold applies equality check predicate on the "search_hold" field. It's identical to SearchHoldEQ.
+func SearchHold(v bool) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldEQ(FieldSearchHold, v))
+}
+
 // Version applies equality check predicate on the "version" field. It's identical to VersionEQ.
 func Version(v int) predicate.ItemSlot {
 	return predicate.ItemSlot(sql.FieldEQ(FieldVersion, v))
@@ -293,6 +298,16 @@ func MonitoredEQ(v bool) predicate.ItemSlot {
 // MonitoredNEQ applies the NEQ predicate on the "monitored" field.
 func MonitoredNEQ(v bool) predicate.ItemSlot {
 	return predicate.ItemSlot(sql.FieldNEQ(FieldMonitored, v))
+}
+
+// SearchHoldEQ applies the EQ predicate on the "search_hold" field.
+func SearchHoldEQ(v bool) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldEQ(FieldSearchHold, v))
+}
+
+// SearchHoldNEQ applies the NEQ predicate on the "search_hold" field.
+func SearchHoldNEQ(v bool) predicate.ItemSlot {
+	return predicate.ItemSlot(sql.FieldNEQ(FieldSearchHold, v))
 }
 
 // CoverageEQ applies the EQ predicate on the "coverage" field.

@@ -178,7 +178,7 @@ const (
 // Missing lists the monitored, released pairs without complete coverage
 // (DOM-088). Specials count only when the title includes them (DOM-053);
 // a hand-monitored special on a title without include_specials is not
-// missing (DOM-054). search_hold (DOM-083) is not modelled yet.
+// missing (DOM-054). Held slots are excluded from automatic acquisition (DOM-083).
 func (q *Queries) Missing(ctx context.Context, f Filter) (Page, error) {
 	return q.list(ctx, f, scopeMissing, true, false)
 }
@@ -225,7 +225,7 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 	if cutoff && !missing && q.Cutoff == nil {
 		return page, nil
 	}
-	preds := []predicate.ItemSlot{itemslot.MonitoredEQ(true), itemslot.HasTitleSlotWith(titleslot.MonitoredEQ(true)),
+	preds := []predicate.ItemSlot{itemslot.MonitoredEQ(true), itemslot.SearchHoldEQ(false), itemslot.HasTitleSlotWith(titleslot.MonitoredEQ(true)),
 		itemslot.HasItemWith(item.CatalogStateEQ(item.CatalogStateComplete))}
 	switch {
 	case missing && !cutoff:

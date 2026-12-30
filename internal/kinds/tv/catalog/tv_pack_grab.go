@@ -125,7 +125,7 @@ func tvPackTargetIDs(ctx context.Context, tx *store.Tx, offer *model.TVPackOffer
 	if !hasGain {
 		return nil, store.ErrTVReleaseInvalid
 	}
-	slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDIn(slotIDs...), itemslot.MonitoredEQ(true),
+	slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDIn(slotIDs...), itemslot.MonitoredEQ(true), itemslot.SearchHoldEQ(false),
 		itemslot.HasTitleSlotWith(titleslot.IDEQ(offer.TitleSlotID), titleslot.MonitoredEQ(true),
 			titleslot.RootFolderIDEQ(offer.RootID), titleslot.PathEQ(offer.Path))).
 		WithItem(func(q *ent.ItemQuery) { q.WithEpisodeInfo() }).All(ctx)

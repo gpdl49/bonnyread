@@ -153,7 +153,7 @@ func ReadRecycleBinSettings(ctx context.Context, catalog *ent.Client) (RecycleBi
 		return RecycleBinSettings{}, err
 	}
 	body := RecycleBinSettings{Path: nullable.NewNullNullable[string](), RetentionDays: int(recycle.DefaultRetention / (24 * time.Hour)),
-		Roots: []RecycleBinRootSettings{}}
+		Roots: []RecycleBinRootSettings{}, UnmonitorOnDelete: new(false)}
 	for _, row := range rows {
 		path := nullable.NewNullNullable[string]()
 		if row.Path != nil {
@@ -161,6 +161,7 @@ func ReadRecycleBinSettings(ctx context.Context, catalog *ent.Client) (RecycleBi
 		}
 		if row.ID == GlobalRecycleBin {
 			body.Path, body.RetentionDays = path, row.RetentionDays
+			body.UnmonitorOnDelete = new(row.UnmonitorOnDelete)
 			continue
 		}
 		body.Roots = append(body.Roots, RecycleBinRootSettings{RootID: row.ID, Path: path, RetentionDays: row.RetentionDays})
@@ -214,13 +215,21 @@ func ReplaceRecycleBinSettings(ctx context.Context, lock sync.Locker, transact i
 			}
 			rows = append(rows, rootRow{id: root.RootID, path: path, days: root.RetentionDays})
 		}
+		unmonitor := false
+		if input.UnmonitorOnDelete != nil {
+			unmonitor = *input.UnmonitorOnDelete
+		} else if prior, err := tx.Catalog.RecycleBinSettings.Get(ctx, GlobalRecycleBin); err == nil {
+			unmonitor = prior.UnmonitorOnDelete
+		} else if !ent.IsNotFound(err) {
+			return err
+		}
 		if _, err := tx.Catalog.RecycleBinSettings.Delete().Exec(ctx); err != nil {
 			return err
 		}
 		now := time.Now().UTC()
 		for _, row := range rows {
 			if err := tx.Catalog.RecycleBinSettings.Create().SetID(row.id).SetNillablePath(row.path).SetRetentionDays(row.days).
-				SetUpdatedAt(now).Exec(ctx); err != nil {
+				SetUnmonitorOnDelete(row.id == GlobalRecycleBin && unmonitor).SetUpdatedAt(now).Exec(ctx); err != nil {
 				return err
 			}
 		}
@@ -228,7 +237,7 @@ func ReplaceRecycleBinSettings(ctx context.Context, lock sync.Locker, transact i
 			return err
 		}
 		return audit.Record(identity.AuditRecord{Action: "recycle_bin.updated", TargetType: "recycle_bin_settings", TargetID: GlobalRecycleBin,
-			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"path": global, "retentionDays": input.RetentionDays, "roots": len(input.Roots)}})
+			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"path": global, "retentionDays": input.RetentionDays, "roots": len(input.Roots), "unmonitorOnDelete": unmonitor}})
 	})
 	return body, err
 }
@@ -274,9 +283,10 @@ type recyclePurgeEvent struct {
 }
 
 type RecycleBinSettings struct {
-	Path          nullable.Nullable[string]
-	RetentionDays int
-	Roots         []RecycleBinRootSettings
+	UnmonitorOnDelete *bool
+	Path              nullable.Nullable[string]
+	RetentionDays     int
+	Roots             []RecycleBinRootSettings
 }
 
 type RecycleBinRootSettings struct {
@@ -288,6 +298,9 @@ type RecycleBinRootSettings struct {
 func RegisterRecyclePurge(register housekeeping.RegisterTask, db *store.Store, now func() time.Time, recoverRenames func(context.Context) error) error {
 	return register("import.recycle_bin", 10*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 		recoveryErr := recoverRenames(ctx)
+		if err := RecoverRecordedDeletions(ctx, db); err != nil {
+			return housekeeping.Result{}, err
+		}
 		purged, err := PurgeRecycleBins(ctx, db, now())
 		pruned, pruneErr := PruneFinishedImportOps(ctx, db, now())
 		return housekeeping.Result{Deleted: purged + pruned}, errors.Join(recoveryErr, err, pruneErr)

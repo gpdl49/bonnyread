@@ -121,6 +121,9 @@ func RefreshTVSeries(ctx context.Context, db *store.Store, input model.TVCatalog
 		if err := refresh.applyEpisodes(ctx, seasons, rows); err != nil {
 			return err
 		}
+		if err := applyNewFollowMembers(ctx, tx, row.ID, refresh.delta.Seasons.Added, refresh.delta.Episodes.Added, len(refresh.episodes) != 0, fetchedAt); err != nil {
+			return err
+		}
 		if series, err = refresh.applySeries(ctx, input, fetchedAt); err != nil {
 			return err
 		}

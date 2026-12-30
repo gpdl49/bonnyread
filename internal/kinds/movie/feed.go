@@ -108,6 +108,9 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 	var plans []moviePlan
 	evaluated := 0
 	for _, movie := range movies {
+		if movie.SearchHold {
+			continue
+		}
 		if !movie.Monitored || !slices.ContainsFunc(byMovie[movie.ID], func(offer movieFeedOffer) bool { return offer.parsed.Year == movie.Year }) {
 			continue
 		}

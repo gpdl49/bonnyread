@@ -222,7 +222,7 @@ func (snapshot *SeasonEvaluation) loadEpisodes(ctx context.Context, catalog *ent
 		episode := evaluate.SeasonEpisode{Episode: number,
 			Aired: row.ReleaseAt != nil && !row.ReleaseAt.Add(time.Duration(runtime)*time.Minute).After(now)}
 		if slot := byItem[row.ID]; slot != nil {
-			episode.Monitored = slot.Monitored
+			episode.Monitored = slot.Monitored && !slot.SearchHold
 			snapshot.SlotByNumber[number] = slot.ID
 			slotEpisodes[slot.ID] = len(season.Episodes)
 		}

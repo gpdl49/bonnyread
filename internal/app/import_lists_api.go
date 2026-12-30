@@ -305,16 +305,16 @@ func (app *App) ListTitlesWithoutIntent(ctx context.Context) ([]gen.LibraryTitle
 // unmapped files, and optionally excludes its node.
 func (app *App) RemoveLibraryTitle(ctx context.Context, id int64, params gen.RemoveLibraryTitleParams) error {
 	opts := libraryrepo.RemoveTitleOptions{KeepFiles: params.DeleteFiles == nil || !*params.DeleteFiles,
-		Actor: requestPrincipal(ctx).UserID, Now: time.Now()}
+		Actor: requestPrincipal(ctx).UserID, Now: time.Now(), DisposeDownload: app.disposeRemovedTitleDownload}
 	if params.Exclude != nil {
 		opts.Exclude, opts.AppliesTo = true, exclusion.AppliesTo(*params.Exclude)
 	}
-	err := app.importListManagement().RemoveLibraryTitle(ctx, id, opts, func(ctx context.Context, catalog *ent.Client, row *ent.Title) error {
+	err := app.importListManagement().RemoveLibraryTitle(ctx, id, opts, app.SuppressWatch, func(ctx context.Context, catalog *ent.Client, row *ent.Title) error {
 		target, err := titleTarget(ctx, catalog, row)
 		if err != nil {
 			return err
 		}
 		return authorizeTarget(ctx, "library:delete", target)
 	})
-	return app.recordScopeDenied(ctx, httpapi.ImportListProblem(err))
+	return app.recordScopeDenied(ctx, httpapi.LibraryDeletionProblem(httpapi.ImportListProblem(err)))
 }

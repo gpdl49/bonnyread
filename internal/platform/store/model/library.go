@@ -56,3 +56,6 @@ type RetiredFile struct {
 	Bin         string `json:"bin,omitempty"`
 	BinPath     string `json:"binPath,omitempty"`
 }
+
+// DownloadTitleRemoved identifies a detached client-owned download.
+const DownloadTitleRemoved = "title_removed"

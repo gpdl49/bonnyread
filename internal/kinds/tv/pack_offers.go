@@ -5,7 +5,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"context"
-	"strconv"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
@@ -57,7 +57,7 @@ func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt 
 }
 
 func PackSearchKey(jobID int64, createdAt time.Time) string {
-	return "tv-season:" + strconv.FormatInt(jobID, 10) + ":" + createdAt.UTC().Format(time.RFC3339Nano)
+	return workflow.SeasonOfferKey(jobID, createdAt)
 }
 
 // The creation time distinguishes a reused River ID after a logical restore.

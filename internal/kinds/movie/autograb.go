@@ -100,7 +100,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 	if ent.IsNotFound(err) {
 		return result, nil
 	}
-	if err != nil || !movie.Monitored {
+	if err != nil || !movie.Monitored || movie.SearchHold {
 		return result, err // adopted movies are read-only
 	}
 	slot := movie.Slot

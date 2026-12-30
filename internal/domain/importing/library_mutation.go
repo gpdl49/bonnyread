@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/recycle"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
@@ -20,6 +21,8 @@ type mutationCheckpointKey struct{}
 // LibraryMove belongs to a recorded rename or deletion. An empty To path
 // retires the file without publishing a replacement.
 type LibraryMove struct {
+	SearchAgain bool
+	TitleSlotID int64
 	FileID      int64
 	ExtraID     int64
 	From, To    string
@@ -47,10 +50,10 @@ func LibraryMutationOwners(ctx context.Context, catalog *ent.Client, prefix stri
 		importop.StateNotIn(importop.StateDone, importop.StateFailed)).Select(importop.FieldOwner).Strings(ctx)
 }
 
-// PendingRenamePaths excludes both names of unfinished renames from scan
+// PendingRenamePaths excludes unfinished library mutations from scan
 // reconciliation, including an original temporarily held under a hidden name.
 func PendingRenamePaths(ctx context.Context, catalog *ent.Client, rootID string) (map[string]bool, error) {
-	rows, err := catalog.ImportOp.Query().Where(importop.OwnerHasPrefix("rename:"),
+	rows, err := catalog.ImportOp.Query().Where(importop.Or(importop.OwnerHasPrefix("rename:"), importop.OwnerHasPrefix(deleteOwnerPrefix)),
 		importop.StateNotIn(importop.StateDone, importop.StateFailed)).All(ctx)
 	if err != nil {
 		return nil, err
@@ -64,7 +67,9 @@ func PendingRenamePaths(ctx context.Context, catalog *ent.Client, rootID string)
 		if plan.RootID == rootID {
 			for _, move := range plan.Moves {
 				paths[placement.LibraryPathKey(move.From)] = true
-				paths[placement.LibraryPathKey(move.To)] = true
+				if move.To != "" {
+					paths[placement.LibraryPathKey(move.To)] = true
+				}
 			}
 		}
 	}
@@ -215,7 +220,18 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 		if err := verifyLibraryMoveTargets(ctx, root, plan.Moves); err != nil {
 			return err
 		}
-		for _, move := range plan.Moves {
+		for i, move := range plan.Moves {
+			if i < len(plan.Retire) && plan.Retire[i].BinPath != "" {
+				retired := filepath.FromSlash(placement.RetiredName(move.From, op.row.ID))
+				witness := move.Witness
+				if err := placement.VerifyWitness(ctx, root, retired, move.Fingerprint, &witness, true); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					return err
+				}
+				file := plan.Retire[i]
+				if err := recycle.MoveTo(plan.RootPath, retired, file.Bin, file.BinPath); err != nil {
+					return err
+				}
+			}
 			if err := placement.CleanLibraryMove(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint, move.Witness); err != nil {
 				return err
 			}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"context"
+	"errors"
 
 	"github.com/riverqueue/river"
 
@@ -22,6 +23,11 @@ import (
 )
 
 func (work searchAttempt) search(ctx context.Context) error {
+	if _, err := work.service.store.Catalog.Search.Get(ctx, work.job.Args.Target); ent.IsNotFound(err) {
+		return river.JobCancel(errors.New("movie search no longer exists"))
+	} else if err != nil {
+		return err
+	}
 	movie, err := catalogrow.MovieByID(ctx, work.service.store.Catalog, work.job.Args.ItemID)
 	if err != nil {
 		return err
@@ -30,6 +36,14 @@ func (work searchAttempt) search(ctx context.Context) error {
 		return river.JobCancel(work.service.refusals.AdoptedReadOnly())
 	}
 	if work.job.Args.Automatic {
+		if movie.SearchHold {
+			return work.complete(ctx, func(tx *store.Tx) error {
+				if err := tx.Catalog.Search.UpdateOneID(work.job.Args.Target).SetState("failed").Exec(ctx); err != nil {
+					return err
+				}
+				return managed.SearchCompleted(ctx, tx, work.job.Args.Target, "search_hold")
+			})
+		}
 		now := work.service.clock()
 		status, err := movieavailability.ForItem(ctx, work.service.store.Catalog, movie.ID, movie.TitleSlotID, now)
 		if err != nil {

@@ -9,7 +9,9 @@ import (
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"context"
+
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/library/monitoring"
 	"net/http"
 	"strconv"
 	"time"
@@ -45,6 +47,9 @@ func EligibleSearch(slot *ent.ItemSlot, now time.Time) bool {
 }
 
 func eligibleEpisodeSearch(slot *ent.ItemSlot, now time.Time, interactive bool) bool {
+	if slot.SearchHold && !interactive {
+		return false
+	}
 	row := slot.Edges.Item
 	info := row.Edges.EpisodeInfo
 	if info == nil {
@@ -80,6 +85,9 @@ func (s *Search) CreateEpisodeSearch(ctx context.Context, tx *store.Tx, slot *en
 	if err := checkDailyIdentity(ctx, tx.Catalog, slot); errors.Is(err, ErrDailyAmbiguous) {
 		return "", tvDailyAmbiguousProblem()
 	} else if err != nil {
+		return "", err
+	}
+	if err := monitoring.ClearSearchHold(ctx, tx, slot.ID); err != nil {
 		return "", err
 	}
 	search, err := tvcatalog.QueueTVSearch(ctx, tx, slot.ID)

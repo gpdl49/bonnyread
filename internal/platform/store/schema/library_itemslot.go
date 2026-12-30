@@ -19,6 +19,7 @@ func (ItemSlot) Fields() []ent.Field {
 		field.Int64("title_slot_id").Immutable(),
 		field.String("slot_definition_id").NotEmpty().Immutable(),
 		field.Bool("monitored").Default(false),
+		field.Bool("search_hold").Default(false),
 		field.Enum("coverage").Values("none", "partial", "complete").Default("none"),
 		field.Int("version").Positive().Default(1),
 		// The edition or release this slot wants (DOM-048). Columns added to

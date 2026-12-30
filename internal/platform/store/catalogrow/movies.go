@@ -90,11 +90,10 @@ type Movie struct {
 	ExternalIds []string
 	// Slot is the slot definition name, such as "1080p".
 	Slot string
-	// Monitored is the ItemSlot's flag: the one monitored movie, as opposed
-	// to read-only adopted placements.
-	Monitored bool
-	// SlotPath is the absolute folder of an adopted movie's TitleSlot, and
-	// empty for the monitored movie.
+	// Monitored is the ItemSlot flag for automatic acquisition.
+	Monitored  bool
+	SearchHold bool
+	// SlotPath is the absolute folder of a read-only placement.
 	SlotPath string
 	// RootID and Folder are the TitleSlot's root and root-relative folder
 	// (DOM-043).
@@ -200,11 +199,12 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 		}
 		m.ExternalIds = append(m.ExternalIds, value)
 	}
+	m.SearchHold = slot.SearchHold
 	m.Slot, m.Monitored, m.ItemSlotID, m.TitleSlotID = slot.Edges.SlotDefinition.Name, slot.Monitored, slot.ID, slot.TitleSlotID
 	if ts := slot.Edges.TitleSlot; ts != nil {
 		m.RootID, m.Folder, m.TitleID = ts.RootFolderID, ts.Path, ts.TitleID
 		m.MinimumAvailability = ts.MinimumAvailability
-		if !m.Monitored && ts.Edges.RootFolder != nil {
+		if ts.Edges.RootFolder != nil && ts.Edges.RootFolder.ReadOnly {
 			m.SlotPath = filepath.Join(ts.Edges.RootFolder.Path, filepath.FromSlash(ts.Path))
 		}
 	}
@@ -218,7 +218,7 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 		primary = imdb
 	}
 	switch {
-	case m.Monitored:
+	case m.SlotPath == "":
 		m.MetadataID = primary
 	case primary != "":
 		m.MetadataID = "library:" + primary

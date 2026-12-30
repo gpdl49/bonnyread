@@ -191,9 +191,12 @@ func Excluded(ctx context.Context, tx *store.Tx, entityID, itemID int64, refs []
 
 // RemoveTitleOptions are the user's choices when removing a Title (DOM-055).
 type RemoveTitleOptions struct {
-	// KeepFiles keeps the Title's files as unmapped files. Deleting files
-	// from disk is not supported yet.
+	// KeepFiles keeps the Title’s files as unmapped files.
 	KeepFiles bool
+	// FilesRetired certifies that the journal has retired all present files.
+	FilesRetired    bool
+	DisposeDownload func(context.Context, *store.Tx, *ent.Download) error
+	CancelSearches  func(context.Context, *store.Tx, []string, []int64) error
 	// Exclude adds Exclusion(reason=removed_with_exclusion) on the Title's
 	// node with AppliesTo (default both), or widens an existing one.
 	Exclude   bool
@@ -214,23 +217,24 @@ const titleInUse = `SELECT 1 FROM title_slots ts WHERE ts.title_id = ? AND (
 // RemoveTitle removes a Title (DOM-055): it deletes its TitleSlots,
 // ItemSlots, Follows and non-request Intents, withdraws its user requests,
 // keeps its files as unmapped files (FileLinks removed, TitleSlot cleared),
-// and optionally adds an exclusion. It returns ErrTitleInUse while download
-// history references the Title's slots.
+// and optionally adds an exclusion. In-flight import journals must settle first.
 func RemoveTitle(ctx context.Context, tx *store.Tx, titleID int64, opts RemoveTitleOptions) error {
-	if !opts.KeepFiles {
+	if !opts.KeepFiles && !opts.FilesRetired {
 		return ErrFileDeletionUnsupported
 	}
 	owner, err := tx.Catalog.Title.Get(ctx, titleID)
 	if err != nil {
 		return err
 	}
-	var used int
-	err = tx.SQL.QueryRowContext(ctx, store.Bind(tx.IsPostgres(), "SELECT count(*) FROM ("+titleInUse+") AS used"), titleID).Scan(&used)
-	if err != nil {
-		return err
-	}
-	if used > 0 {
-		return ErrTitleInUse
+	if opts.Actor == "" {
+		var used int
+		err = tx.SQL.QueryRowContext(ctx, store.Bind(tx.IsPostgres(), "SELECT count(*) FROM ("+titleInUse+") AS used"), titleID).Scan(&used)
+		if err != nil {
+			return err
+		}
+		if used > 0 {
+			return ErrTitleInUse
+		}
 	}
 	entities := []int64{}
 	if owner.EntityID != nil {
@@ -250,7 +254,8 @@ func RemoveTitle(ctx context.Context, tx *store.Tx, titleID int64, opts RemoveTi
 			return errors.New("withdrawing the title's user requests needs an actor")
 		}
 		if err := tx.Catalog.Intent.UpdateOneID(id).SetStatus(intent.StatusWithdrawn).SetWithdrawnBy(opts.Actor).
-			SetWithdrawnAt(opts.Now.UTC()).Exec(ctx); err != nil {
+			SetWithdrawnAt(opts.Now.UTC()).SetWithdrawalReason("This title was removed from the library.").
+			ClearTitleID().ClearAvailabilityNotified().Exec(ctx); err != nil {
 			return err
 		}
 	}
@@ -258,23 +263,27 @@ func RemoveTitle(ctx context.Context, tx *store.Tx, titleID int64, opts RemoveTi
 	if err != nil {
 		return err
 	}
+	placementIDs := make([]int64, 0, len(slots))
 	slotIDs := make([]string, 0, len(slots))
 	for _, ts := range slots {
 		slotIDs = append(slotIDs, ts.SlotDefinitionID)
+		placementIDs = append(placementIDs, ts.ID)
 	}
 	if len(entities) > 0 {
 		if _, err := tx.Catalog.Follow.Delete().Where(follow.EntityIDIn(entities...)).Exec(ctx); err != nil {
 			return err
 		}
 	}
-	target := intent.TitleIDEQ(titleID)
-	if owner.EntityID != nil {
-		target = intent.Or(target, intent.EntityIDIn(entities...))
-	} else if owner.ItemID != nil {
-		target = intent.Or(target, intent.ItemIDEQ(*owner.ItemID))
+	if _, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), `DELETE FROM intents AS r WHERE r.origin <> 'user_request'
+		AND EXISTS (SELECT 1 FROM titles t WHERE t.id = ? AND `+catalogrow.IntentTargetsTitle+`)`), titleID); err != nil {
+		return err
 	}
-	// Withdrawn requests stay, with their target, for history and quota.
-	if _, err := tx.Catalog.Intent.Delete().Where(target, intent.OriginNEQ(intent.OriginUserRequest)).Exec(ctx); err != nil {
+	// Historical requests retain their catalogue subject even when an older
+	// writer also gave them a library Title pointer.
+	if err := tx.Catalog.Intent.Update().Where(intent.TitleIDEQ(titleID), intent.OriginEQ(intent.OriginUserRequest)).ClearTitleID().Exec(ctx); err != nil {
+		return err
+	}
+	if err := clearTitleAcquisition(ctx, tx, owner, entities, placementIDs, opts); err != nil {
 		return err
 	}
 	// Cascades: TitleSlots → ItemSlots → FileLinks; files keep their rows
@@ -309,7 +318,7 @@ func RemoveTitle(ctx context.Context, tx *store.Tx, titleID int64, opts RemoveTi
 		}
 	}
 	return tx.Publish(ctx, "library", "title.removed", map[string]any{
-		"type": "title.removed", "title": titleID, "slots": slotIDs, "files_kept": true, "excluded": opts.Exclude,
+		"type": "title.removed", "title": titleID, "slots": slotIDs, "files_kept": opts.KeepFiles, "excluded": opts.Exclude,
 	})
 }
 

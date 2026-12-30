@@ -215,6 +215,11 @@ func seedRetentionDetail(reason string) string {
 // matching rule the default acts once the obligation is met, with the
 // client's removal setting.
 func (work *SeedingAttempt) seedingRuleFor(ctx context.Context, row *ent.Download, private *bool, settings *ent.TorrentClient) (seeding.Rule, error) {
+	if row.Detail == model.DownloadTitleRemoved {
+		rule := seeding.Default(seeding.ActionRemove)
+		rule.WhenUnlinked = seeding.WhenUnlinkedRemoveAfterObligation
+		return rule, nil
+	}
 	action := seeding.ActionRemove
 	if settings != nil && settings.Removal == torrentclient.RemovalRemoveData {
 		action = seeding.ActionRemoveData
@@ -361,6 +366,11 @@ func (work *SeedingAttempt) recordSeedAbsence(ctx context.Context, row *ent.Down
 		case err != nil:
 			return err
 		case vanished:
+			if row.Detail == model.DownloadTitleRemoved {
+				if err := tx.Catalog.Download.DeleteOneID(row.ID).Exec(ctx); err != nil {
+					return err
+				}
+			}
 			return work.publish(ctx, tx, row.ID, row.Version+1)
 		}
 		return work.enqueueSeed(ctx, tx, row, next)
@@ -466,6 +476,14 @@ func CrossSeeded(ctx context.Context, adapter dlclient.TorrentAdapter, own, cont
 }
 
 func (work *SeedingAttempt) recordRemoval(ctx context.Context, row *ent.Download, deleteData bool, detail string) error {
+	if row.Detail == model.DownloadTitleRemoved {
+		return work.complete(ctx, func(tx *store.Tx) error {
+			if err := tx.Catalog.Download.DeleteOneID(row.ID).Where(download.VersionEQ(row.Version)).Exec(ctx); err != nil {
+				return err
+			}
+			return work.publish(ctx, tx, row.ID, row.Version+1)
+		})
+	}
 	return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
 		update.SetRetention(download.RetentionRemoved).SetDataDeleted(deleteData).SetRetentionDetail(detail)
 	}, -1)

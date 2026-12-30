@@ -11,9 +11,11 @@ import (
 	"testing"
 	"time"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -187,4 +189,41 @@ func TestMovieAvailabilityHTTP(t *testing.T) {
 		len(list.Items[0].Reasons) != 1 || string(list.Items[0].Reasons[0]) != "awaiting_availability" {
 		t.Fatalf("waiting movies after edit = %+v", list)
 	}
+}
+
+func TestMovieSearchHoldGatesQueueAndRSS(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		cfg := indexerTestConfig(t)
+		cfg.Database = database
+		h := newAutograbHarnessFor(t, openTestApp(t, cfg))
+		h.useUpgradeProfile()
+		ctx := h.ctx
+		slot := h.app.store.Catalog.ItemSlot.Query().OnlyX(ctx)
+		slot.Update().SetSearchHold(true).ExecX(ctx)
+		now := time.Now().UTC()
+		if result := h.run(grabdecision.SourceRss, now, h.candidate(webAlpha, now)); result.Grabbed != nil || len(h.downloads()) != 0 || len(h.holds()) != 0 {
+			t.Fatalf("held movie acquired an RSS release: %+v", result)
+		}
+		if err := h.app.store.Transact(ctx, func(tx *store.Tx) error {
+			_, err := h.app.managed.QueueItemSearch(ctx, tx, h.movie, searchintent.LaneRedownload, "test", nil)
+			if err != nil {
+				return err
+			}
+			_, err = h.app.managed.DispatchSearchQueue(ctx, tx, nil)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		intent := h.app.store.Catalog.SearchIntent.Query().OnlyX(ctx)
+		if intent.State != searchintent.StateDropped || intent.Outcome == nil || intent.Outcome.Reason != "search_hold" {
+			t.Fatalf("automatic search was not dropped for the hold: %+v", intent)
+		}
+		owner := httpapi.WithPrincipal(ctx, access.Principal{UserID: "fixture-owner", Grants: []string{"*"}})
+		if err := h.app.ClearLibrarySearchHold(owner, slot.ID); err != nil {
+			t.Fatal(err)
+		}
+		if h.app.store.Catalog.ItemSlot.GetX(ctx, slot.ID).SearchHold {
+			t.Fatal("search again left the hold set")
+		}
+	})
 }

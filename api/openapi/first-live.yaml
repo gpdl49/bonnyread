@@ -3047,9 +3047,9 @@ paths:
       summary: Remove a Title from the library
       description: >-
         Removes the Title, its slots, follows and intents and withdraws its active requests (DOM-055). Files stay on disk as
-        unmapped files; `deleteFiles=true` returns 409 `file_deletion_unsupported` until the import area can delete files.
-        `exclude` also adds or widens an exclusion on the Title's node. A Title whose slots are referenced by downloads or pack
-        grabs returns 409 `title_in_use`.
+        unmapped files unless `deleteFiles=true` retires them through the recycle-bin policy.
+        `exclude` also adds or widens an exclusion on the Title's node.
+        An unfinished library import can return 409 `title_in_use`.
       x-permission: library:delete
       parameters:
         - name: deleteFiles
@@ -3062,6 +3062,41 @@ paths:
       responses:
         '204':
           description: Removed.
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/library/files/{fileId}:
+    delete:
+      operationId: deleteLibraryFile
+      summary: Delete one movie or episode file
+      x-permission: library:delete
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+        - name: searchAgain
+          in: query
+          description: Keep monitoring and allow acquisition after deletion.
+          schema: {type: boolean, default: false}
+      responses:
+        '204':
+          description: File removed.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/library/item-slots/{itemSlotId}/search-again:
+    post:
+      operationId: clearLibrarySearchHold
+      summary: Allow automatic acquisition for a held library slot
+      x-permission: library:execute:search
+      parameters:
+        - name: itemSlotId
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      responses:
+        '204':
+          description: Search hold cleared.
         default:
           $ref: '#/components/responses/Problem'
 
@@ -9575,6 +9610,12 @@ components:
       type: object
       required: [id, title, number, monitored, wanted]
       properties:
+        searchHold: {type: boolean, description: Automatic acquisition is paused for this slot.}
+        itemSlotId: {type: integer, format: int64, minimum: 1}
+        fileIds:
+          type: array
+          description: Present library files covering this episode in the displayed slot.
+          items: {type: integer, format: int64, minimum: 1}
         id: {$ref: '#/components/schemas/TVCatalogID'}
         title: {type: string}
         number: {type: integer, minimum: 0}
@@ -9825,6 +9866,8 @@ components:
       type: object
       required: [id, title, year, slot, monitored, files]
       properties:
+        searchHold: {type: boolean, description: Automatic acquisition is paused for this slot.}
+        itemSlotId: {type: integer, format: int64, minimum: 1}
         minimumAvailability:
           $ref: '#/components/schemas/MovieMinimumAvailability'
         availableOn:
@@ -9850,6 +9893,7 @@ components:
       type: object
       required: [path, sizeBytes, source]
       properties:
+        id: {type: integer, format: int64, minimum: 1}
         path: {type: string, description: Relative to the configured library root.}
         sizeBytes: {type: integer, format: int64, minimum: 0}
         source: {type: string, enum: [import, reindex, library_import]}
@@ -11931,8 +11975,8 @@ components:
           description: The purged file's device, inode, size and modification time (recycle.purged).
         reason:
           type: string
-          enum: [missing_from_disk]
-          x-enum-varnames: [LibraryFileDeletedMissing]
+          enum: [missing_from_disk, user_delete]
+          x-enum-varnames: [LibraryFileDeletedMissing, LibraryFileDeletedUser]
     RootFolderEvent:
       type: object
       description: Published on the root_folders topic.
@@ -13651,6 +13695,10 @@ components:
       additionalProperties: false
       required: [path, retentionDays, roots]
       properties:
+        unmonitorOnDelete:
+          type: boolean
+          default: false
+          description: Unmonitor slots after an intentional deletion of their last file.
         path:
           type: [string, 'null']
           description: >-
@@ -14939,6 +14987,7 @@ components:
         fulfilment: {$ref: '#/components/schemas/RequestFulfilment'}
         withdrawnBy: {type: string}
         withdrawnAt: {type: string, format: date-time}
+        withdrawalReason: {type: string, minLength: 1, maxLength: 512}
     RequestFulfilment:
       type: object
       description: >-
