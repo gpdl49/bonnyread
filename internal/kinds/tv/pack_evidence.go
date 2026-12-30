@@ -3,10 +3,66 @@ package tv
 import (
 	"context"
 	"path/filepath"
+	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv/importplan"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
+
+type packSampleInput struct {
+	expected int
+	special  bool
+}
+
+const packOverrideEvent = "import_override_accepted"
+
+// checkPackSamples uses the single-episode check and its persistent probe cache.
+// A shared video must pass for each episode it would place. Reuse even an
+// unreadable probe across episodes of the same video in this attempt.
+func (work PackImportAttempt) checkPackSamples(ctx context.Context, row *ent.Download, source string, episodes []tvimportplan.EpisodeRef, inputs map[int64]packSampleInput) ([]importpipeline.Code, error) {
+	var info libraryscan.MediaInfo
+	var probeErr error
+	probed := false
+	probe := func(ctx context.Context, source string) (libraryscan.MediaInfo, error) {
+		if !probed {
+			info, probeErr = work.app.ports.ProbeSource(ctx, source)
+			probed = true
+		}
+		return info, probeErr
+	}
+	var overrides []importpipeline.Code
+	for _, episode := range episodes {
+		input := inputs[episode.ItemID]
+		verdict, err := importing.CheckSample(ctx, work.app.store, probe, row, source, input.special, input.expected)
+		if err != nil {
+			return nil, err
+		}
+		if verdict.Detail != "" {
+			return nil, packCheckRefusal(verdict.Detail)
+		}
+		for _, code := range verdict.Overrides {
+			if !slices.Contains(overrides, code) {
+				overrides = append(overrides, code)
+			}
+		}
+	}
+	return overrides, nil
+}
+
+func recordPackOverrides(ctx context.Context, tx *store.Tx, id string, overrides []importpipeline.Code) error {
+	slices.Sort(overrides)
+	for _, code := range slices.Compact(overrides) {
+		if err := tx.Catalog.DownloadEvent.Create().SetDownloadID(id).SetType(packOverrideEvent).SetReason(string(code)).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 type PackEvidence struct{}
 

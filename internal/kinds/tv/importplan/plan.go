@@ -228,7 +228,7 @@ func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string,
 	var units []unit
 	seen := make(map[int]bool, len(coverage))
 	for _, entry := range entries {
-		if entry.Mode.IsDir() {
+		if entry.Mode.IsDir() || entry.Sample {
 			continue
 		}
 		switch strings.ToLower(path.Ext(entry.Path)) {
@@ -238,7 +238,7 @@ func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string,
 		default:
 			return nil, fmt.Errorf("%w: unsupported file %q", ErrUnsafePayload, entry.Path)
 		}
-		if entry.Sample || auxiliaryVideo(entry.Path) {
+		if auxiliaryVideo(entry.Path) {
 			continue
 		}
 		name := path.Base(entry.Path)
