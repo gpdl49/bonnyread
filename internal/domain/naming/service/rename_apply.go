@@ -232,7 +232,7 @@ func (svc *Service) applyRename(ctx context.Context, root *os.Root, entry Rename
 		}
 		if entry.MovieId != 0 {
 			// The monitored movie's placement follows its first file's folder.
-			return svc.publishFiles(ctx, tx, int64(entry.MovieId))
+			return svc.movie.PublishFiles(ctx, tx, int64(entry.MovieId))
 		}
 		return nil
 	})

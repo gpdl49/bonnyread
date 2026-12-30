@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -22,7 +23,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 )
 
 const upgradeOldContent = "the old episode file"
@@ -112,7 +112,7 @@ func TestTVFileHolderQualityEvidence(t *testing.T) {
 				if holder.Facts.Resolution.Value != "720p" {
 					t.Fatalf("holder resolution = %q, want probed 720p", holder.Facts.Resolution.Value)
 				}
-				if got := fileQuality(arr.Engine{}, rootfolder.MediaKindTv, holder.Name, file.Quality, info); got != tc.want {
+				if got := (tv.Scanner{}).FileQuality(arr.Engine{}, holder.Name, file.Quality, info); got != tc.want {
 					t.Fatalf("probe-derived scan quality = %q, want %q", got, tc.want)
 				}
 			} else {

@@ -17,7 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 )
 
-func (s *Search) FulfilListSeries(ctx context.Context, tx *store.Tx, in *ent.Intent) error {
+func (s *Search) FulfilList(ctx context.Context, tx *store.Tx, in *ent.Intent) error {
 	if in.Edges.SlotDefinition.MediaKind != slotdefinition.MediaKindTv {
 		return librarylists.WaitFulfilment("slot %s is not a TV slot", in.SlotDefinitionID)
 	}

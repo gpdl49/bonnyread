@@ -377,13 +377,7 @@ func OpenScanRoot(root *ent.RootFolder) (*os.Root, string) {
 
 func (service *Service) scanInput(ctx context.Context, root *ent.RootFolder, dir *os.Root, args Args) (libraryscan.Input, error) {
 	input := libraryscan.Input{Mode: libraryscan.Mode(args.Mode), Scope: args.Scope, Grace: service.grace}
-	var err error
-	if root.MediaKind == rootfolder.MediaKindTv {
-		err = service.hooks.TVCatalog(ctx, root, &input)
-	} else {
-		err = service.hooks.MovieCatalog(ctx, root, &input)
-	}
-	if err != nil {
+	if err := service.kind(root.MediaKind).ScanCatalog(ctx, service.store.Catalog, root, &input); err != nil {
 		return input, err
 	}
 	ids := make([]int64, 0, len(input.Known))
@@ -603,7 +597,7 @@ func (service *Service) applyScan(ctx context.Context, tx *store.Tx, audit *iden
 		}
 		// A TV file moving within the root keeps its series folder.
 		if !tv {
-			if err := service.hooks.FollowSlotPath(ctx, tx, audit, root, move); err != nil {
+			if err := service.movie.FollowSlotPath(ctx, tx, audit, root, move); err != nil {
 				return counts, 0, err
 			}
 		}
@@ -642,7 +636,7 @@ func (service *Service) applyScan(ctx context.Context, tx *store.Tx, audit *iden
 		}
 		owner := byID[expired.ID].ItemID
 		// The notice reads the file's slots, so build it before the cascade.
-		notice, err := service.hooks.FileDeletedNotice(ctx, tx, row, tv, owner, contract.FileDeletedMissing)
+		notice, err := service.kind(root.MediaKind).DeletedNotice(ctx, tx, row, owner, contract.FileDeletedMissing)
 		if err != nil {
 			return counts, 0, err
 		}
@@ -677,18 +671,7 @@ func (service *Service) applyScan(ctx context.Context, tx *store.Tx, audit *iden
 		if err != nil {
 			return counts, 0, err
 		}
-		if tv {
-			linked, err := service.hooks.LinkTV(ctx, tx, rootID, link, key)
-			if err != nil {
-				return counts, 0, err
-			}
-			if linked {
-				counts.New++
-				affected[link.ItemID] = true
-			}
-			continue
-		}
-		linked, err := service.hooks.LinkMovie(ctx, tx, rootID, link, key)
+		linked, err := service.kind(root.MediaKind).LinkScannedFile(ctx, tx, rootID, link, key)
 		if err != nil {
 			return counts, 0, err
 		}
@@ -707,7 +690,7 @@ func (service *Service) applyScan(ctx context.Context, tx *store.Tx, audit *iden
 		return counts, 0, err
 	}
 	if tv {
-		return counts, newUnmapped, service.hooks.PublishTVCoverage(ctx, tx, affectedSlots)
+		return counts, newUnmapped, service.tv.PublishCoverage(ctx, tx, affectedSlots)
 	}
 	movies := make([]int64, 0, len(affected))
 	for id := range affected {
@@ -715,7 +698,7 @@ func (service *Service) applyScan(ctx context.Context, tx *store.Tx, audit *iden
 	}
 	slices.Sort(movies)
 	for _, id := range movies {
-		if err := service.hooks.PublishFiles(ctx, tx, id); err != nil {
+		if err := service.movie.PublishFiles(ctx, tx, id); err != nil {
 			return counts, 0, err
 		}
 	}
@@ -876,7 +859,7 @@ func (service *Service) ExamineChanged(ctx context.Context, root *ent.RootFolder
 		if err != nil {
 			continue
 		}
-		name, err := service.hooks.EvidenceName(ctx, service.store.Catalog, root, file, update.Path)
+		name, err := service.kind(root.MediaKind).ScanEvidenceName(ctx, service.store.Catalog, file, update.Path)
 		if err != nil {
 			slog.Warn("Could not load a TV file's release name", "root", root.ID, "path", update.Path, "error", err)
 			continue
@@ -890,7 +873,7 @@ func (service *Service) ExamineChanged(ctx context.Context, root *ent.RootFolder
 				info = &probed
 			}
 		}
-		qualities[update.ID] = service.hooks.FileQuality(service.hooks.Parser(), root.MediaKind, name, file.Quality, info)
+		qualities[update.ID] = service.kind(root.MediaKind).FileQuality(service.hooks.Parser(), name, file.Quality, info)
 	}
 	return qualities
 }

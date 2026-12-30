@@ -17,7 +17,7 @@ import (
 )
 
 // importListHTTP replaces the outbound client in tests.
-func (s *Search) FulfilListMovie(ctx context.Context, tx *store.Tx, in *ent.Intent) error {
+func (s *Search) FulfilList(ctx context.Context, tx *store.Tx, in *ent.Intent) error {
 	slot := in.Edges.SlotDefinition
 	if slot.MediaKind != slotdefinition.MediaKindMovie || catalogrow.MovieSlotDefinitionID(slot.Name) != slot.ID {
 		return librarylists.WaitFulfilment("slot %s is not a movie slot the movie model can place", slot.ID)

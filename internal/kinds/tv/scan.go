@@ -32,7 +32,7 @@ import (
 // series (IMP-079 item 3) and sends file.imported. A refusal (the episodes
 // gained a file or left the series since the walk) skips the file: the next
 // scan lists it as unmapped.
-func LinkScannedFile(ctx context.Context, tx *store.Tx, rootID string, link libraryscan.Link, key string) (bool, error) {
+func (Scanner) LinkScannedFile(ctx context.Context, tx *store.Tx, rootID string, link libraryscan.Link, key string) (bool, error) {
 	episodes := make([]int64, 0, len(link.Episodes))
 	for _, episode := range link.Episodes {
 		episodes = append(episodes, episode.ItemID)
@@ -92,7 +92,7 @@ func notifyTVInPlaceImport(ctx context.Context, tx *store.Tx, file *ent.CatalogF
 // PublishCoverage re-derives the coverage of TV ItemSlots whose files a
 // scan changed and publishes each change. Monitoring is never changed
 // (IMP-080): a missing episode file makes a monitored episode wanted again.
-func PublishCoverage(ctx context.Context, tx *store.Tx, affected map[int64]bool) error {
+func (Scanner) PublishCoverage(ctx context.Context, tx *store.Tx, affected map[int64]bool) error {
 	ids := make([]int64, 0, len(affected))
 	for id := range affected {
 		ids = append(ids, id)

@@ -15,17 +15,21 @@ type Service struct {
 	store         *store.Store
 	rootReadLock  sync.Locker
 	rootWriteLock sync.Locker
-	movieEntries  func(context.Context, *store.Tx, *RenamePlan) (string, error)
-	tvEntries     func(context.Context, *store.Tx, *RenamePlan) error
+	movie         MovieKind
+	tv            TVKind
 	renameScope   func(context.Context, *ent.Client) (func(RenamePlanEntry) bool, error)
 	suppressWatch func(string, string)
-	publishFiles  func(context.Context, *store.Tx, int64) error
-	moviePreviews MoviePreviews
 }
 
-type MoviePreviews struct {
-	Movies func(context.Context, *ent.Client) ([]*catalogrow.Movie, error)
-	Inputs func(context.Context, *ent.Client, []*catalogrow.Movie) ([]MoviePreviewInput, error)
+type MovieKind interface {
+	RenameEntries(context.Context, *store.Tx, *RenamePlan) (string, error)
+	PublishFiles(context.Context, *store.Tx, int64) error
+	Movies(context.Context, *ent.Client) ([]*catalogrow.Movie, error)
+	MoviePreviewInputs(context.Context, *ent.Client, []*catalogrow.Movie) ([]MoviePreviewInput, error)
+}
+
+type TVKind interface {
+	RenameEntries(context.Context, *store.Tx, *RenamePlan) error
 }
 
 type MoviePreviewInput struct {
@@ -34,19 +38,15 @@ type MoviePreviewInput struct {
 }
 
 type Hooks struct {
-	MovieEntries  func(context.Context, *store.Tx, *RenamePlan) (string, error)
-	TVEntries     func(context.Context, *store.Tx, *RenamePlan) error
 	RenameScope   func(context.Context, *ent.Client) (func(RenamePlanEntry) bool, error)
 	SuppressWatch func(string, string)
-	PublishFiles  func(context.Context, *store.Tx, int64) error
-	MoviePreviews MoviePreviews
 }
 
-func New(db *store.Store, rootReadLock, rootWriteLock sync.Locker, hooks Hooks) *Service {
+func New(db *store.Store, rootReadLock, rootWriteLock sync.Locker, hooks Hooks, movie MovieKind, tv TVKind) *Service {
 	return &Service{
 		store: db, rootReadLock: rootReadLock, rootWriteLock: rootWriteLock,
-		movieEntries: hooks.MovieEntries, tvEntries: hooks.TVEntries, renameScope: hooks.RenameScope,
-		suppressWatch: hooks.SuppressWatch, publishFiles: hooks.PublishFiles, moviePreviews: hooks.MoviePreviews,
+		movie: movie, tv: tv, renameScope: hooks.RenameScope,
+		suppressWatch: hooks.SuppressWatch,
 	}
 }
 

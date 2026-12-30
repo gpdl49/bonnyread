@@ -2,6 +2,7 @@ package movie
 
 import (
 	"context"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -17,8 +18,25 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 )
 
+type Naming struct {
+	parser func() releaseparser.Engine
+}
+
+func NewNaming(parser func() releaseparser.Engine) *Naming {
+	return &Naming{parser: parser}
+}
+
+func (*Naming) Movies(ctx context.Context, catalog *ent.Client) ([]*catalogrow.Movie, error) {
+	return catalogrow.AllMovies(ctx, catalog)
+}
+
+func (*Naming) PublishFiles(ctx context.Context, tx *store.Tx, id int64) error {
+	return PublishFiles(ctx, tx, id)
+}
+
 // MoviePreviewInputs reads the facts needed for movie naming previews.
-func MoviePreviewInputs(ctx context.Context, engine releaseparser.Engine, client *ent.Client, catalog []*catalogrow.Movie) ([]namingsvc.MoviePreviewInput, error) {
+func (n *Naming) MoviePreviewInputs(ctx context.Context, client *ent.Client, catalog []*catalogrow.Movie) ([]namingsvc.MoviePreviewInput, error) {
+	engine := n.parser()
 	ids := make([]int64, 0, len(catalog))
 	for _, row := range catalog {
 		ids = append(ids, row.ID)
