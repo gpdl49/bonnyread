@@ -36,6 +36,7 @@ type StagingAttempt struct {
 	subject        func(context.Context, *store.Tx, *ent.Download) (contract.Subject, error)
 	leaveHold      func(context.Context, *ent.Download, download.Phase, string, string, time.Duration) error
 	continueImport func(context.Context, *ent.Download, string, string) error
+	degraded       func(context.Context, *ent.Download) bool
 }
 
 func NewStagingAttempt(staging *Staging, fence store.Fence, attempt *rivertype.JobRow, target, targetClient, action, requester, kind string,
@@ -43,8 +44,9 @@ func NewStagingAttempt(staging *Staging, fence store.Fence, attempt *rivertype.J
 	classify func(string, string) string, publish func(context.Context, *store.Tx, *ent.Download, int64) error,
 	subject func(context.Context, *store.Tx, *ent.Download) (contract.Subject, error),
 	leaveHold func(context.Context, *ent.Download, download.Phase, string, string, time.Duration) error,
-	continueImport func(context.Context, *ent.Download, string, string) error) *StagingAttempt {
+	continueImport func(context.Context, *ent.Download, string, string) error,
+	degraded func(context.Context, *ent.Download) bool) *StagingAttempt {
 	return &StagingAttempt{staging: staging, store: staging.store, fence: fence, attempt: attempt, target: target,
 		targetClient: targetClient, action: action, requester: requester, kind: kind, complete: complete, enqueue: enqueue,
-		classify: classify, publish: publish, subject: subject, leaveHold: leaveHold, continueImport: continueImport}
+		classify: classify, publish: publish, subject: subject, leaveHold: leaveHold, continueImport: continueImport, degraded: degraded}
 }

@@ -82,7 +82,10 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	polled := time.Now()
 	found, err := connection.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(row.ClientID), Marker: row.ID})
 	series.DownloadClientPolled(torrentClientLabel(settings), time.Since(polled), err)
-	if err != nil {
+	if err != nil || !found.OK || !found.Complete {
+		work.snapshots.mu.Lock()
+		work.snapshots.markUnusable(torrenttransport.MovieClientID, true)
+		work.snapshots.mu.Unlock()
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(poll, time.Minute)) })
 	}
 	savePath := connection.Adapter.SavePath(row.ID)
@@ -112,7 +115,7 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 		obligation = *row.SeedObligation
 	}
 	observed := ObservationOf(*match)
-	now := time.Now().UTC()
+	now := work.clock().UTC()
 	caps := connection.Adapter.Caps()
 	private := MergePrivate(row.Private, match.Private)
 	rule, err := work.seedingRuleFor(ctx, row, private, settings)
@@ -126,9 +129,13 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	unlinked := links.unlinked(rule.UnlinkedMode)
 	// Unregistered time voids the obligation (DLD-101). No-seeders is never
 	// evaluated while seeding.
-	unregistered := seedUnregistered(row, *match, caps, now, poll)
+	subject := TorrentPolicySubject(connection.Adapter, "")
+	probe := caps.TrackerStatus && (match.Tracker == dlclient.TrackerUnregistered || row.UnregisteredSeconds > 0)
+	healthState, _ := work.snapshots.policyHealth(ctx, now, row, subject, work.network, probe)
+	now = work.clock().UTC()
+	unregistered, eligible := seedingUnregisteredTime(row, *match, caps, now, poll, healthState)
 	state := seeding.State{Obligation: obligation, Private: private != nil && *private, Ratio: match.Ratio,
-		SeedingSeconds: int64(match.SeedingTime / time.Second), InactiveSeconds: -1, UnregisteredSeconds: unregistered,
+		SeedingSeconds: int64(match.SeedingTime / time.Second), InactiveSeconds: -1, UnregisteredSeconds: eligible,
 		Seeders: -1, Unlinked: unlinked}
 	if caps.LastActivity && !match.LastActivity.IsZero() {
 		state.InactiveSeconds = int64(max(now.Sub(match.LastActivity), 0) / time.Second)
@@ -254,21 +261,6 @@ func (work *SeedingAttempt) stopSeeding(ctx context.Context, row *ent.Download, 
 // seedUnregisteredAfter is the default rule.unregistered_after_seconds
 // (DLD-101).
 var SeedUnregisteredAfter int64 = 3600
-
-// seedUnregistered advances the unregistered clock of a seeding torrent:
-// the time its tracker has reported it unregistered, credited at most two
-// polls per evaluation so that outages never count. A client without tracker
-// status never runs it.
-func seedUnregistered(row *ent.Download, observed dlclient.Observation, caps dlclient.Caps, now time.Time, poll time.Duration) int64 {
-	if !caps.TrackerStatus || observed.Tracker != dlclient.TrackerUnregistered {
-		return 0
-	}
-	if row.ObservedAt == nil {
-		return row.UnregisteredSeconds
-	}
-	elapsed := min(max(now.Sub(*row.ObservedAt), 0), 2*poll)
-	return row.UnregisteredSeconds + int64(elapsed/time.Second)
-}
 
 // torrentClientLabel is the bounded client label of the DLD-123 poll
 // metrics: the configured torrent client mode (qBittorrent auth modes,

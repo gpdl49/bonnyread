@@ -85,10 +85,13 @@ func (work *Submission) blackholeWaiting(ctx context.Context, row *ent.Download,
 		return work.blackholeRetry(ctx, row, "blackhole_waiting")
 	}
 	sec, nsec := id.Time().UnixTime()
-	if time.Since(time.Unix(sec, nsec)) < time.Duration(limit)*time.Second {
+	if work.clock().Sub(time.Unix(sec, nsec)) < time.Duration(limit)*time.Second {
 		return work.blackholeRetry(ctx, row, "blackhole_waiting")
 	}
 	if fail {
+		if work.degraded(ctx, row) {
+			return work.blackholeRetry(ctx, row, "blackhole_waiting")
+		}
 		return work.record(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "max_age"}, "", 0)
 	}
 	return work.blackholeRetry(ctx, row, "max_age")

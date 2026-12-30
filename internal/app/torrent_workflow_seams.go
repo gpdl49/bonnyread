@@ -261,7 +261,8 @@ func (app *App) libraryShares(ctx context.Context, row *ent.Download) (bool, err
 // R7b supplies the library evidence used for delete-data decisions.
 func (work attempt) seed(ctx context.Context) error {
 	service := downloads.NewSeedingAttempt(work.app.store, work.app.downloadDir, work.job.Args.Target, work.complete,
-		work.app.torrentClient, work.app.clock, work.app.libraryShares, work.overlapsLibrary, work.enqueueSeed,
+		work.app.torrentClient, work.app.clock, &work.app.clientSnapshots, work.app.downloadNetwork,
+		work.app.libraryShares, work.overlapsLibrary, work.enqueueSeed,
 		func(ctx context.Context, tx *store.Tx, id string, version int64) error {
 			return publishChange(ctx, tx, "activity", "download", id, "updated", version)
 		})

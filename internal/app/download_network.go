@@ -7,6 +7,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
@@ -161,4 +162,12 @@ func blocklistNativeFailure(ctx context.Context, tx *store.Tx, id, detail string
 	}
 	degraded, err := downloads.HadNetworkOutage(ctx, tx.Catalog, id)
 	return !degraded, err
+}
+
+func (app *App) downloadDegraded(ctx context.Context, row *ent.Download) bool {
+	client := torrenttransport.NZBFastClientID
+	if row.TorrentTarget != "" {
+		client = torrenttransport.MovieClientID
+	}
+	return app.clientSnapshots.Degraded(client) || app.downloadNetwork(ctx, row, true).Degraded()
 }
