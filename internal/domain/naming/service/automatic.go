@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"slices"
 	"strconv"
 	"time"
 
@@ -119,12 +120,15 @@ func (svc *Service) OnPublish(ctx context.Context, tx *store.Tx, row *ent.Event)
 		return err
 	}
 	if snoozedID != 0 {
-		for _, entry := range plan.Entries {
-			if entry.Status == Rename {
-				return svc.wakeSnoozedRename(ctx, tx, snoozedID, debounceUntil)
-			}
+		if !slices.ContainsFunc(plan.Entries, func(entry RenamePlanEntry) bool { return entry.Status == Rename }) {
+			return nil
 		}
-		return nil
+		woken, err := svc.wakeSnoozedRename(ctx, tx, snoozedID, debounceUntil)
+		if err != nil || woken {
+			return err
+		}
+		// The job started meanwhile and may have planned from the old
+		// names, so it gets a successor below.
 	}
 	// An in-flight plan may be about to change the current path back out of
 	// date. Give it one successor, even if this refresh restores its source.
@@ -141,23 +145,23 @@ func (svc *Service) OnPublish(ctx context.Context, tx *store.Tx, row *ent.Event)
 	return err
 }
 
-func (svc *Service) wakeSnoozedRename(ctx context.Context, tx *store.Tx, id int64, debounceUntil time.Time) error {
+func (svc *Service) wakeSnoozedRename(ctx context.Context, tx *store.Tx, id int64, debounceUntil time.Time) (bool, error) {
 	if tx.IsPostgres() {
 		// River can change this row independently of the catalog writer.
 		// Keep a concurrent claim, cancellation or retry intact.
 		err := tx.SQL.QueryRowContext(ctx, `SELECT id FROM river_job
 			WHERE id = $1 AND state = 'scheduled' AND scheduled_at > $2 FOR UPDATE`, id, debounceUntil).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil
+			return false, nil
 		}
 		if err != nil {
-			return err
+			return false, err
 		}
 	}
 	// JobRetryTx leaves Attempt alone. At the limit it adds one permitted
 	// attempt so the resumed job can be claimed.
 	_, err := svc.store.Queue.JobRetryTx(ctx, tx.SQL, id)
-	return err
+	return err == nil, err
 }
 
 func (svc *Service) automaticEntries(ctx context.Context, tx *store.Tx, owner *ent.Title) (RenamePlan, error) {
