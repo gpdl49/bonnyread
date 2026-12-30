@@ -45,10 +45,25 @@ test('dashboard loads with every panel and passes the accessibility smoke check'
 });
 
 test('a lost session returns to sign-in and the dashboard keeps working after signing in again', async ({ page, stack, context }) => {
+  // The health request is refused after the lists. It must not clear the message.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/v1/health', async (route) => {
+    await held;
+    await route.fulfill({
+      status: 401, contentType: 'application/problem+json',
+      json: { type: 'about:blank', title: 'Unauthorized', status: 401, code: 'unauthenticated' }
+    });
+  });
   await signIn(page, stack);
   await context.clearCookies();
+  const refused = page.waitForResponse((response) => response.url().endsWith('/api/v1/health') && response.status() === 401);
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByRole('heading', { name: 'Owner sign-in' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('Your session ended. Sign in again.');
+  release();
+  await (await refused).finished();
+  await page.unroute('**/api/v1/health');
   await expect(page.getByRole('alert')).toHaveText('Your session ended. Sign in again.');
   await expectAccessible(page, 'session ended');
 

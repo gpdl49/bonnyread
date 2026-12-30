@@ -557,6 +557,8 @@ export class Dashboard {
   }
 
   private signInRequired() {
+    // Several requests can be refused at once. Only the first ends the session.
+    if (this.session === 'sign-in') return;
     const wasReady = this.session === 'ready';
     this.clearSession();
     this.actionError = wasReady ? 'Your session ended. Sign in again.' : '';
