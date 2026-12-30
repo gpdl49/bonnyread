@@ -97,6 +97,17 @@ func TestFeedAndSearchMatchCatalogueTitles(t *testing.T) {
 		ambiguous := add("The.Office.S01E02.1080p.WEB-DL.H264-Test", 5000, nil)
 		add("The.Office.2005.S01E02.1080p.WEB-DL.H264-Test", 5000, nil)
 		add("The.Office.S01E02.1080p.WEB-DL.H264-Other", 5000, map[string]string{"imdb": "290978"})
+		yearTitles := []struct {
+			slot    *ent.ItemSlot
+			release string
+		}{
+			{seedTitleFeedEpisode(f, "Doctor Who (2005)", 2005, "", 25_003), "Doctor.Who.2005.S01E02.1080p.WEB-DL.H264-Test"},
+			{seedTitleFeedEpisode(f, "The Flash (2014)", 2014, "", 25_004), "The.Flash.2014.S01E02.1080p.WEB-DL.H264-Test"},
+			{seedTitleFeedEpisode(f, "The Flash", 1990, "", 25_005), "The.Flash.1990.S01E02.1080p.WEB-DL.H264-Test"},
+		}
+		for _, tc := range yearTitles {
+			add(tc.release, 5000, nil)
+		}
 
 		newTestMovie(t, f.app.store, moviecatalog.MovieInput{Title: "The Matrix", Year: 1999, RuntimeMinutes: &runtime, ExternalIDs: []string{"imdb:tt0133093"}})
 		var identified []*ent.IndexerDiscoveredRelease
@@ -109,7 +120,7 @@ func TestFeedAndSearchMatchCatalogueTitles(t *testing.T) {
 		f.must(err)
 		tv, err := f.app.tvSearch().PrepareFeed(ctx, rows, links)
 		f.must(err)
-		if movies == nil || tv == nil || movies.EvaluatedTitles != 14 || tv.EvaluatedTitles != 15 {
+		if movies == nil || tv == nil || movies.EvaluatedTitles != 14 || tv.EvaluatedTitles != 18 {
 			t.Fatalf("movie and TV preparation = %+v, %+v", movies, tv)
 		}
 		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
@@ -133,6 +144,12 @@ func TestFeedAndSearchMatchCatalogueTitles(t *testing.T) {
 		for _, slot := range []*ent.ItemSlot{officeUK, officeUS} {
 			if db.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDEQ(slot.ID)).CountX(ctx) != 1 {
 				t.Errorf("expected one resolved Office grab for slot %d", slot.ID)
+			}
+		}
+		for _, tc := range yearTitles {
+			target := db.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDEQ(tc.slot.ID)).WithDownload().OnlyX(ctx)
+			if got := target.Edges.Download.ReleaseTitle; got != tc.release {
+				t.Errorf("slot %d grabbed %q, want %q", tc.slot.ID, got, tc.release)
 			}
 		}
 	})

@@ -62,10 +62,13 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 		}
 		offer := tvFeedOffer{row: indexer, discovered: row, year: parsed.Year, season: parsed.Seasons[0], names: append([]string{parsed.Title}, parsed.AllTitles...),
 			candidate: NewCandidate(row.ReleaseKey, row.IndexerID, release, pendinggrab.SourceRss, row.DiscoveredAt)}
-		for i, name := range offer.names {
+		for _, name := range offer.names {
 			base, year := titlekey.SplitSeriesYear(name)
 			if year != 0 {
-				offer.names[i], offer.year = base, year
+				offer.names = append(offer.names, base)
+				if offer.year == 0 {
+					offer.year = year
+				}
 			}
 		}
 		for _, provider := range []struct{ id, namespace string }{{"tvdb", "series"}, {"tmdb", "tv"}, {"imdb", "series"}} {
