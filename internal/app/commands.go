@@ -23,7 +23,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -103,6 +102,10 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.listTVWanted(ctx, call)
 	case "getJob":
 		return app.getJob(ctx, call)
+	case "listJobs":
+		return app.listJobs(ctx, call)
+	case "cancelJob":
+		return app.cancelJob(ctx, call)
 	case "previewSettings":
 		return app.previewSettings(ctx, call.SettingsSource)
 	case "scanLibraryAdoption":
@@ -674,6 +677,7 @@ func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay 
 	}
 	opts := &river.InsertOpts{
 		Queue:       workQueue(args),
+		Metadata:    workflowJobMetadata(ctx, args),
 		MaxAttempts: 12,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: active},
 	}
@@ -746,51 +750,15 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 	case "reindex":
 		kind = "item"
 	}
+	var metadata struct {
+		Creator string `json:"job_creator"`
+	}
+	_ = json.Unmarshal(job.Metadata, &metadata)
 	return map[string]any{
 		"id": strconv.FormatInt(job.ID, 10), "type": args.Action, "state": appJobState(job.State),
-		"createdAt": job.CreatedAt.UTC(), "startedAt": job.AttemptedAt, "finishedAt": job.FinalizedAt, "createdBy": args.Owner,
+		"createdAt": job.CreatedAt.UTC(), "startedAt": job.AttemptedAt, "finishedAt": job.FinalizedAt, "createdBy": metadata.Creator,
 		"target": map[string]string{"type": kind, "id": args.Target}, "progress": map[string]any{},
 	}
-}
-
-func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
-	id, err := strconv.ParseInt(call.JobID, 10, 64)
-	if err != nil || id <= 0 {
-		return httpapi.Reply{}, problem(404, "not_found", "Job not found")
-	}
-	job, err := app.store.Queue.JobGet(ctx, id)
-	if errors.Is(err, rivertype.ErrNotFound) || err == nil && (job.Kind == (tvPackArgs{}).Kind() || job.Kind == (tvPackImportArgs{}).Kind()) {
-		return httpapi.Reply{}, problem(404, "not_found", "Job not found")
-	}
-	if err != nil {
-		return httpapi.Reply{}, err
-	}
-	if job.Kind == (requestpolicy.FulfilArgs{}).Kind() {
-		return app.getRequestJob(ctx, job)
-	}
-	var args workArgs
-	if job.Kind == (workArgs{}).Kind() && json.Unmarshal(job.EncodedArgs, &args) == nil {
-		if (args.Action == clientCleanupAction || args.Action == retireCleanAction) && args.ItemID == 0 {
-			if err := authorizeTVDownloadJob(ctx, app.store.Catalog, args); err != nil {
-				return httpapi.Reply{}, err
-			}
-		}
-		switch args.Action {
-		case tvSearchAction:
-			if _, err := authorizedTVSearch(ctx, app.store.Catalog, tvSearchPermission, args.Target); err != nil {
-				return httpapi.Reply{}, err
-			}
-		case tvSeasonSearchAction:
-			if err := authorizeTVSeasonSearchJob(ctx, app.store.Catalog, args); err != nil {
-				return httpapi.Reply{}, err
-			}
-		case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
-			if err := authorizeTVDownloadJob(ctx, app.store.Catalog, args); err != nil {
-				return httpapi.Reply{}, err
-			}
-		}
-	}
-	return response(200, jobBody(job))
 }
 
 // listItems lists the movies in the caller's library:read scope; the

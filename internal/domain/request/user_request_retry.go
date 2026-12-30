@@ -88,7 +88,7 @@ func (app *Service) RetryUserRequest(ctx context.Context, p access.Principal, id
 			if n != 1 {
 				return errors.New("could not retry request fulfilment")
 			}
-			queued, err := app.queueFulfilment(ctx, tx, row.ID, reason, p.UserID)
+			queued, err := app.queueFulfilment(ctx, tx, row.ID, reason, p.UserID, "request:approve", p.UserID)
 			if err != nil {
 				return err
 			}

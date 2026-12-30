@@ -147,6 +147,11 @@ func (app *Service) Login(ctx context.Context, name, password string) (LoginSess
 		if err != nil {
 			return err
 		}
+		// A reset may commit while the submitted password is being verified.
+		// Do not issue a session or rehash a password that is no longer current.
+		if u.Disabled || u.PasswordHash != candidate.PasswordHash {
+			return problem(401, "invalid_credentials", "Invalid username or password")
+		}
 		if rehash {
 			replacement, err := app.passwordHash.newHash(password)
 			if err != nil {

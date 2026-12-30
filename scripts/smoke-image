@@ -6,6 +6,7 @@
 # Checks the image metadata (non-root user, ports, health check, no shell),
 # runs the bundled tools, starts the core with a read-only root filesystem and
 # waits until Docker reports the HEALTHCHECK (bonnyread healthcheck) healthy.
+# Resets the Owner while the SQLite writer is still running.
 # With LICENCE_OUT_DIR it copies the shipped licence report there.
 set -eu
 
@@ -16,6 +17,7 @@ name=bonnyread-smoke-$$
 work=$(mktemp -d)
 cleanup() {
 	docker rm -f "$name" "$name-copy" "$name-fs" >/dev/null 2>&1 || :
+	docker volume rm -f "$name" >/dev/null 2>&1 || :
 	rm -rf -- "$work"
 }
 trap cleanup EXIT
@@ -91,6 +93,7 @@ mkdir -p "$work/secrets"
 printf 'smoke-indexer-key\n' >"$work/secrets/indexer"
 printf 'smoke-nzbfast-key\n' >"$work/secrets/nzbfast"
 printf 'smoke-owner-passphrase-%s\n' "$$" >"$work/secrets/owner"
+printf 'smoke-reset-passphrase-%s\n' "$$" >"$work/secrets/replacement"
 mkdir -p "$work/media/downloads" "$work/media/library"
 chmod 0777 "$work/media/downloads" "$work/media/library"
 chmod 0755 "$work/secrets"
@@ -102,6 +105,7 @@ docker run -d --name "$name" --platform "$platform" --read-only --tmpfs /tmp \
 	-e BONNYREAD_INDEXER_URL=http://127.0.0.1:9 -e BONNYREAD_INDEXER_KEY_FILE=/run/secrets/indexer \
 	-e BONNYREAD_NZBFAST_URL=http://127.0.0.1:9 -e BONNYREAD_NZBFAST_KEY_FILE=/run/secrets/nzbfast \
 	-v "$work/media:/media" -e BONNYREAD_DOWNLOAD_DIR=/media/downloads -e BONNYREAD_LIBRARY_DIR=/media/library \
+	-e BONNYREAD_LOCAL_ENDPOINT=default \
 	-e BONNYREAD_BOOTSTRAP_OWNER_USERNAME=owner -e BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE=/run/secrets/owner \
 	"$image" >/dev/null
 status=starting
@@ -117,8 +121,19 @@ if [ "$status" != healthy ]; then
 	docker volume rm -f "$name" >/dev/null 2>&1 || :
 	fail "container did not become healthy (status $status)"
 fi
+if ! docker exec -i "$name" /bonnyread admin reset-password --password-file - \
+	<"$work/secrets/replacement" >"$work/reset-output" 2>&1; then
+	fail "Owner reset failed in the running SQLite container"
+fi
+grep -Fq 'Reset password for Owner "owner". Sessions and paired devices were revoked.' "$work/reset-output" ||
+	fail "Owner reset confirmation was missing"
+docker logs "$name" >"$work/reset-logs" 2>&1
+if grep -Fq -f "$work/secrets/replacement" "$work/reset-output" "$work/reset-logs"; then
+	fail "Owner reset exposed the password"
+fi
+[ "$(docker inspect --format '{{.State.Running}}' "$name")" = true ] ||
+	fail "the core stopped during the reset"
 docker rm -f "$name" >/dev/null
-docker volume rm -f "$name" >/dev/null
 
 if [ -n "$licences" ]; then
 	mkdir -p "$licences"

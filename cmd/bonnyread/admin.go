@@ -15,22 +15,30 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
-const adminUsage = `usage: bonnyread admin create-service-account --preset metrics|automation [--name NAME] [--key-file PATH]`
+const serviceAccountUsage = "usage: bonnyread admin create-service-account --preset metrics|automation [--name NAME] [--key-file PATH]"
+const adminUsage = serviceAccountUsage + "\n" + resetPasswordUsage
 
-// runAdminCommand implements `bonnyread admin` (DEP-060). It opens the
-// configured database directly; on SQLite the core must be stopped, because
-// it holds the writer lock.
+// runAdminCommand implements the operator commands (API-094).
 func runAdminCommand(ctx context.Context, args []string, stdout, stderr io.Writer) error {
-	if len(args) == 0 || args[0] != "create-service-account" {
-		return errors.New(adminUsage)
+	if len(args) > 0 {
+		switch args[0] {
+		case "create-service-account":
+			return runCreateServiceAccount(ctx, args[1:], stdout, stderr)
+		case "reset-password":
+			return runResetPassword(ctx, args[1:], os.Stdin, stdout, stderr)
+		}
 	}
+	return errors.New(adminUsage)
+}
+
+func runCreateServiceAccount(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	flags := flag.NewFlagSet("admin create-service-account", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	preset := flags.String("preset", "", "metrics or automation (IAM-074)")
 	name := flags.String("name", "", "service account name (default: Metrics scraper or Automation)")
 	keyFile := flags.String("key-file", "", "register this brk_ API key instead of generating one (idempotent)")
-	if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || *preset == "" {
-		return errors.New(adminUsage)
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || *preset == "" {
+		return errors.New(serviceAccountUsage)
 	}
 	if *name == "" {
 		*name = map[string]string{"metrics": "Metrics scraper", "automation": "Automation"}[*preset]

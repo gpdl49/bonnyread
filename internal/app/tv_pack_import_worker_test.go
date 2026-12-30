@@ -1,11 +1,8 @@
 package app
 
 import (
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
-
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
-
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -20,6 +17,9 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -110,10 +110,13 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 		f.finish(packShared)
 		f.finish(packLast)
 		jobID := queueImportPack(t, f.app, ctx, f.pack.ID)
-		_, err := f.app.getJob(ctx, httpapi.Call{JobID: strconv.FormatInt(jobID, 10)})
-		var problem *httpapi.Problem
-		if !errors.As(err, &problem) || problem.Status != 404 {
-			t.Fatalf("private job visible: %v", err)
+		// The job list exposes pack status to a system jobs reader.
+		visible, err := f.app.getJob(ctx, httpapi.Call{JobID: strconv.FormatInt(jobID, 10)})
+		f.must(err)
+		var body gen.Job
+		f.must(json.Unmarshal(visible.Body, &body))
+		if body.Type != "tv_pack_import" || body.Target.Id != f.pack.ID {
+			t.Fatalf("unexpected pack job: %+v", body)
 		}
 		work, journal := f.planPackImport(jobID)
 		queueReads, historyReads := f.count("queue"), f.count("history")

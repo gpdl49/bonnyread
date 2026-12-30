@@ -98,7 +98,7 @@ func (app *Service) CreateUserRequest(ctx context.Context, p access.Principal, k
 				return err
 			}
 			if autoApprove {
-				if current, err = app.approveAndFulfil(ctx, tx, current, p.UserID); err != nil {
+				if current, err = app.approveAndFulfil(ctx, tx, current, p.UserID, "request:create"); err != nil {
 					return err
 				}
 			}

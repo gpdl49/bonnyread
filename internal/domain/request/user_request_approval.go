@@ -69,7 +69,7 @@ func (app *Service) ApproveUserRequest(ctx context.Context, p access.Principal, 
 					return err
 				}
 			}
-			current, err := app.approveAndFulfil(ctx, tx, row, p.UserID)
+			current, err := app.approveAndFulfil(ctx, tx, row, p.UserID, "request:approve")
 			if err != nil {
 				return err
 			}
@@ -108,7 +108,7 @@ func (app *Service) ApproveUserRequest(ctx context.Context, p access.Principal, 
 // A series or season request whose catalog scope still has stubs, or a movie,
 // series or season request whose root is unavailable, is approved without a
 // stamp. Its job commits with it.
-func (app *Service) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent.Intent, actor string) (*ent.Intent, error) {
+func (app *Service) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent.Intent, actor, permission string) (*ent.Intent, error) {
 	scope, err := app.kinds.ResolveApproval(ctx, tx, row)
 	if err != nil {
 		return nil, err
@@ -128,7 +128,7 @@ func (app *Service) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent
 		return nil, err
 	}
 	if waiting != nil {
-		err = app.deferRequestFulfilment(ctx, tx, row.ID, scope.Root, waiting.Reason)
+		err = app.deferRequestFulfilment(ctx, tx, row.ID, scope.Root, waiting.Reason, actor, permission)
 	} else {
 		err = RecordFulfilment(ctx, tx, row.ID)
 	}
