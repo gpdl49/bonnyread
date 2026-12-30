@@ -78,7 +78,7 @@ func (app *App) CreateNamingSchemeFromSettingsPreview(ctx context.Context, input
 	ctx, cancel := callContext(ctx)
 	defer cancel()
 	var load func(context.Context) (settingspreview.RadarrNaming, error)
-	if client := app.settingsPreview[gen.Radarr]; client != nil {
+	if client := app.settingsPreview[settingspreview.Radarr]; client != nil {
 		load = client.PreviewRadarrNaming
 	}
 	result, err := app.namingService().CreateNamingSchemeFromSettingsPreview(ctx, namingsvc.NamingSchemeFromPreview(input), load)

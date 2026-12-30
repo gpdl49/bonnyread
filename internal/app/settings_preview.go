@@ -18,13 +18,13 @@ type SettingsPreviewSource struct {
 }
 
 func (app *App) setupSettingsPreview(config Config) error {
-	app.settingsPreview = make(map[gen.SettingsSource]*settingspreview.Client)
+	app.settingsPreview = make(settingspreview.Sources)
 	for _, entry := range []struct {
-		source gen.SettingsSource
+		source settingspreview.Source
 		config SettingsPreviewSource
 	}{
-		{gen.Radarr, config.RadarrPreview},
-		{gen.Sonarr, config.SonarrPreview},
+		{settingspreview.Radarr, config.RadarrPreview},
+		{settingspreview.Sonarr, config.SonarrPreview},
 	} {
 		if entry.config == (SettingsPreviewSource{}) {
 			continue
@@ -39,14 +39,14 @@ func (app *App) setupSettingsPreview(config Config) error {
 }
 
 func (app *App) previewSettings(ctx context.Context, source gen.SettingsSource) (httpapi.Reply, error) {
-	client := app.settingsPreview[source]
+	client := app.settingsPreview[settingspreview.Source(source)]
 	if client == nil {
 		return httpapi.Reply{}, problem(http.StatusServiceUnavailable, "source_unavailable", "This settings source is not configured.")
 	}
-	preview, err := client.Preview(ctx, source)
+	preview, err := client.Preview(ctx, settingspreview.Source(source))
 	switch {
 	case err == nil:
-		return response(http.StatusOK, preview)
+		return response(http.StatusOK, httpapi.SettingsPreviewToWire(preview))
 	case errors.Is(err, settingspreview.ErrAuth):
 		return httpapi.Reply{}, problem(http.StatusBadGateway, "upstream_auth_failed", "The upstream rejected its configured credential.")
 	case errors.Is(err, settingspreview.ErrUnsupportedVersion):

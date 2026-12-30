@@ -9,10 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
@@ -251,7 +253,7 @@ func (store *Store) CreateTVTitle(ctx context.Context, input TVTitleInput) (*ent
 		if err != nil {
 			return err
 		}
-		_, err = tx.EnsureTitleIntent(ctx, libraryTitle, library.OriginManual, "", "")
+		_, err = catalogrow.EnsureTitleIntent(ctx, tx.Catalog, libraryTitle, model.OriginManual, "", "")
 		return err
 	})
 	if err != nil {

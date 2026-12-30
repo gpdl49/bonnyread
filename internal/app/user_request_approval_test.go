@@ -4,11 +4,12 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -26,7 +27,7 @@ func TestStagedRequestApproval(t *testing.T) {
 		}
 		// Existing episode requests predate the season-unit quota check at creation.
 		newRequest := func(actor string) *ent.Intent {
-			row := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy(actor).SetItemID(f.info.ID).SetTargetKey(library.ItemTargetKey(f.info.ID)).
+			row := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy(actor).SetItemID(f.info.ID).SetTargetKey(model.ItemTargetKey(f.info.ID)).
 				SetSlotDefinitionID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
 			return c.Intent.GetX(ctx, row.ID)
 		}

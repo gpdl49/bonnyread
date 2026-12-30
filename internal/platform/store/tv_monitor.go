@@ -6,7 +6,9 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/domain/library"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
@@ -122,7 +124,7 @@ func (tx *Tx) EnsureTVMonitoringTitleSlot(ctx context.Context, input TVMonitorin
 	if err != nil || input.IntentRecorded {
 		return created, err
 	}
-	if _, err := tx.EnsureTitleIntent(ctx, libraryTitle, library.OriginManual, input.SlotDefinitionID, input.RequestedBy); err != nil {
+	if _, err := catalogrow.EnsureTitleIntent(ctx, tx.Catalog, libraryTitle, model.OriginManual, input.SlotDefinitionID, input.RequestedBy); err != nil {
 		return nil, err
 	}
 	return created, nil

@@ -19,10 +19,10 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverdatabasesql"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 const movieItemIDsMigration = "_movie_item_ids.sql"
@@ -131,7 +131,7 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 			return statement
 		}
 		now := time.Now().UTC()
-		release, err := json.Marshal(acquisition.Release{Title: "Synthetic release"})
+		release, err := json.Marshal(model.IndexerRelease{Title: "Synthetic release"})
 		if err != nil {
 			t.Fatal(err)
 		}

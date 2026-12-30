@@ -1,4 +1,4 @@
-package app
+package scanning
 
 import (
 	"context"
@@ -8,14 +8,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
-func (app *App) runPostgresWatchers(ctx context.Context, done chan<- struct{}) {
+func (service *Service) runPostgresWatchers(ctx context.Context, done chan<- struct{}) {
 	defer close(done)
-	service := app.scans
 	rootsChanged := make(chan struct{}, 1)
 	listenerDone := make(chan struct{})
 	go func() {
 		defer close(listenerDone)
-		app.store.ListenWatchers(ctx, func(channel string) {
+		service.store.ListenWatchers(ctx, func(channel string) {
 			switch channel {
 			case store.WatchRootsChannel:
 				select {
@@ -39,12 +38,12 @@ func (app *App) runPostgresWatchers(ctx context.Context, done chan<- struct{}) {
 	refresh := func() {
 		call, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		if err := app.syncWatchers(call); err != nil && ctx.Err() == nil {
+		if err := service.SyncWatchers(call); err != nil && ctx.Err() == nil {
 			slog.Warn("Could not refresh library watchers", "error", err)
 		}
 	}
 	refresh()
-	poll := time.NewTicker(scanScheduleInterval)
+	poll := time.NewTicker(ScheduleInterval)
 	defer poll.Stop()
 	for {
 		select {

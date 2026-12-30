@@ -1119,13 +1119,9 @@
   TestCustomJSONFetch
   TestCustomJSONValidate
   TestExternalRef
-  TestInitialStatus
   TestListProviderRegistry
   TestParseCustomJSON
-  TestReactivate
   TestRetractionFor
-  TestTargetKey
-  TestValidateTransition
 [internal/domain/library/adoption]
   TestAdoptionRootOverlap
   TestMultipleMovieSidecars
@@ -1133,7 +1129,19 @@
   TestSidecarSymlinksStayOutsideAssociation
   TestSingleMovieSidecars
   TestTVHints
+[internal/domain/library/lists]
 [internal/domain/library/probe]
+[internal/domain/library/repo]
+  TestApplyImportListEntries
+  TestEnsureIntentManualIsIdempotent
+  TestEnsureIntentRejectsInvalidInput
+  TestImportListValidation
+  TestIntentTransitions
+  TestListIntentReactivation
+  TestRemoveTitle
+  TestRetractImportLists
+  TestTVAddPathsRecordIntents
+  TestTitlesWithoutActiveIntent
 [internal/domain/library/roots]
 [internal/domain/library/scan]
   TestClassifyAndSubtitleTags
@@ -1162,6 +1170,7 @@
   TestWatcherDebouncesBurstIntoOneTargetedScan
   TestWatcherIgnoresImportWrites
   TestWatcherMaxDelayAndSuppression
+[internal/domain/library/scanning]
 [internal/domain/metadata/cooldown]
   TestGateHonoursLane
   TestGateSharesCooldown
@@ -2026,9 +2035,13 @@
 [internal/platform/store/migrationgen]
   TestMigrationDrift
 [internal/platform/store/model]
+  TestInitialStatus
+  TestReactivate
+  TestTargetKey
+  TestValidateTransition
 [internal/platform/store/storetest]
+[internal/platform/store/catalogrow]
 [internal/platform/store]
-  TestApplyImportListEntries
   TestAttachDownloadTargets
   TestAttachTVGrab
   TestAutograbMigrationFromQualityProfiles
@@ -2055,14 +2068,11 @@
   TestDropNamingAssignmentsMigrationFromPreviousSchema
   TestEditionAndTrackSchema
   TestEditionTrackMigrationIsExpandOnly
-  TestEnsureIntentManualIsIdempotent
-  TestEnsureIntentRejectsInvalidInput
   TestEnsureTVFollow
   TestEphemeralChangesSkipTheLog
   TestEvaluationUpgradeFrom6a2d30e
   TestExpandOnlyMigration
   TestIdentitySettingsMigrationFromPreviousSchema
-  TestImportListValidation
   TestIndexerMigrationFromSharedBase
   TestIndexerNextSlotDropUpgrade
   TestIndexerTablesDropIsPrereleaseException
@@ -2072,12 +2082,10 @@
   TestIngestTVSeriesIsAtomic
   TestIngestTVSeriesRefusesChanges
   TestIngestTVSeriesRefusesMergedID
-  TestIntentTransitions
   TestIntentsMigrationBackfillsTitles
   TestLegacyMovieDropProjectsEveryMovie
   TestLegacyMovieDropRefusesUnprojectableMovies
   TestLibraryScanMigrationFromPreviousSchema
-  TestListIntentReactivation
   TestListenDSN
   TestMetadataDocsMigrationIsExpandOnly
   TestMigrationHistoryCompatibility
@@ -2123,9 +2131,7 @@
   TestRefreshTVSeriesUnchanged
   TestRefreshTVSeriesUpdatesAndAdds
   TestRemoveAdultCatalogUpgrade
-  TestRemoveTitle
   TestRestoredTVDownloadIsFrozen
-  TestRetractImportLists
   TestSQLiteConformanceBackupWhileRunning
   TestSQLiteConformanceHardRestart
   TestSQLiteConformanceSchemaVersions
@@ -2140,7 +2146,6 @@
   TestTVAcquisitionEligibility
   TestTVAcquisitionMigrationIsExpandOnly
   TestTVAcquisitionUpgradeKeepsMovieRowsAndJobs
-  TestTVAddPathsRecordIntents
   TestTVConstraints
   TestTVDownloadReferences
   TestTVDownloadsUnifiedMigration
@@ -2155,7 +2160,6 @@
   TestTVPackGrabLogicalBackup
   TestTVPackGrabMigrationUpgrade
   TestTVUpgradeFromD8D47D0
-  TestTitlesWithoutActiveIntent
   TestTorrentClientUpgradeFromPreviousSchema
   TestTorrentSeedingUpgradeKeepsPopulatedRows
   TestUpgradeCurrentSchemaToNotifications

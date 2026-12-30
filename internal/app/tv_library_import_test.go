@@ -5,9 +5,11 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -50,7 +52,7 @@ func TestTVLibraryImportAdoptsFolderInPlace(t *testing.T) {
 		})
 		before := diskState(t, f.library)
 		owner := scanOwnerContext(t, core)
-		f.must(core.runScan(ctx, scanArgs{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanTriggerManual}))
+		f.must(core.scanService().Run(ctx, scanning.Args{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}))
 
 		proposals, err := core.ListTVLibraryImportProposals(owner, "")
 		f.must(err)
@@ -111,7 +113,7 @@ func TestTVLibraryImportAdoptsFolderInPlace(t *testing.T) {
 
 		// A rescan keeps the adopted files and lists the stray as an
 		// unmapped file of the series folder.
-		f.must(core.runScan(ctx, scanArgs{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanTriggerManual}))
+		f.must(core.scanService().Run(ctx, scanning.Args{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}))
 		unmapped := catalog.UnmappedFile.Query().AllX(ctx)
 		if len(unmapped) != 1 || unmapped[0].Path != stray || unmapped[0].Reason != unmappedfile.ReasonItemFolder {
 			t.Fatalf("unmapped after adoption = %+v", unmapped)

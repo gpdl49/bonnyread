@@ -8,8 +8,6 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
 // Issue codes reported per endpoint.
@@ -52,7 +50,7 @@ const (
 )
 
 type builder struct {
-	fields  []gen.SettingsPreviewField
+	fields  []Field
 	issues  map[string]map[string]bool
 	secrets []string
 }
@@ -74,19 +72,19 @@ func (b *builder) secret(value string) {
 	}
 }
 
-func (b *builder) add(endpoint, field string, status gen.SettingsPreviewFieldStatus, target string, value *string) {
-	f := gen.SettingsPreviewField{Endpoint: endpoint, Field: field, Status: status, Value: value}
-	if target != "" && status != gen.Unsupported {
+func (b *builder) add(endpoint, field string, status FieldStatus, target string, value *string) {
+	f := Field{Endpoint: endpoint, Field: field, Status: status, Value: value}
+	if target != "" && status != Unsupported {
 		t := target
 		f.Target = &t
 	}
-	if status == gen.Unsupported {
+	if status == Unsupported {
 		f.Value = nil
 	}
 	b.fields = append(b.fields, f)
 }
 
-func (b *builder) credential(endpoint, field string, status gen.SettingsPreviewFieldStatus, target string) {
+func (b *builder) credential(endpoint, field string, status FieldStatus, target string) {
 	b.add(endpoint, field, status, target, nil)
 	yes := true
 	b.fields[len(b.fields)-1].RequiresCredential = &yes
@@ -94,12 +92,9 @@ func (b *builder) credential(endpoint, field string, status gen.SettingsPreviewF
 
 // finish withholds any value that contains a secret observed in the request
 // credential or in source credential fields, then freezes ordering.
-func (b *builder) finish(source gen.SettingsSource, version string) gen.SettingsPreview {
-	preview := gen.SettingsPreview{Source: source, Version: version, Fields: []gen.SettingsPreviewField{}}
-	preview.Issues = []struct {
-		Code     string `json:"code"`
-		Endpoint string `json:"endpoint"`
-	}{}
+func (b *builder) finish(source Source, version string) Preview {
+	preview := Preview{Source: source, Version: version, Fields: []Field{}}
+	preview.Issues = []Issue{}
 	for _, f := range b.fields {
 		if f.Value != nil && b.leaks(*f.Value) {
 			f.Value = nil
@@ -111,10 +106,7 @@ func (b *builder) finish(source gen.SettingsSource, version string) gen.Settings
 		codes := b.issues[endpoint]
 		for _, code := range []string{IssueUpstreamAuthFailed, IssueUnavailable, IssueInvalidResponse, IssueIncompleteRecord, IssueTruncated, IssueCredentialWithheld} {
 			if codes[code] {
-				preview.Issues = append(preview.Issues, struct {
-					Code     string `json:"code"`
-					Endpoint string `json:"endpoint"`
-				}{Code: code, Endpoint: endpoint})
+				preview.Issues = append(preview.Issues, Issue{Code: code, Endpoint: endpoint})
 			}
 		}
 	}

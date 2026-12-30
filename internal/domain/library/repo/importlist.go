@@ -1,4 +1,4 @@
-package store
+package repo
 
 import (
 	"context"
@@ -7,6 +7,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -52,7 +55,7 @@ func invalidList(format string, args ...any) error {
 // MinImportListIntervalS is the shortest sync interval: one hour.
 const MinImportListIntervalS = 3600
 
-func (tx *Tx) validateImportList(ctx context.Context, in *ImportListInput) error {
+func validateImportList(ctx context.Context, tx *store.Tx, in *ImportListInput) error {
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" || len(in.Name) > 128 {
 		return invalidList("name must be 1 to 128 characters")
@@ -143,8 +146,8 @@ func (tx *Tx) validateImportList(ctx context.Context, in *ImportListInput) error
 }
 
 // CreateImportList validates and stores a list.
-func (tx *Tx) CreateImportList(ctx context.Context, in ImportListInput) (*ent.ImportList, error) {
-	if err := tx.validateImportList(ctx, &in); err != nil {
+func CreateImportList(ctx context.Context, tx *store.Tx, in ImportListInput) (*ent.ImportList, error) {
+	if err := validateImportList(ctx, tx, &in); err != nil {
 		return nil, err
 	}
 	create := tx.Catalog.ImportList.Create().SetName(in.Name).SetProvider(in.Provider).SetMediaKind(importlist.MediaKind(in.MediaKind)).
@@ -158,7 +161,7 @@ func (tx *Tx) CreateImportList(ctx context.Context, in ImportListInput) (*ent.Im
 
 // UpdateImportList replaces a list's configuration. Provider, media kind and
 // owner are immutable.
-func (tx *Tx) UpdateImportList(ctx context.Context, id int64, in ImportListInput) (*ent.ImportList, error) {
+func UpdateImportList(ctx context.Context, tx *store.Tx, id int64, in ImportListInput) (*ent.ImportList, error) {
 	current, err := tx.Catalog.ImportList.Get(ctx, id)
 	if err != nil {
 		return nil, err
@@ -170,7 +173,7 @@ func (tx *Tx) UpdateImportList(ctx context.Context, id int64, in ImportListInput
 	if in.Provider != current.Provider || in.MediaKind != string(current.MediaKind) || in.OwnerID != owner {
 		return nil, invalidList("provider, media kind and owner cannot change")
 	}
-	if err := tx.validateImportList(ctx, &in); err != nil {
+	if err := validateImportList(ctx, tx, &in); err != nil {
 		return nil, err
 	}
 	return current.Update().SetName(in.Name).SetSettings(in.Settings).SetEnabled(in.Enabled).SetSyncIntervalS(in.SyncIntervalS).
@@ -180,7 +183,7 @@ func (tx *Tx) UpdateImportList(ctx context.Context, id int64, in ImportListInput
 
 // DeleteImportList withdraws the list's active intents and deletes it. Its
 // intents stay as withdrawn history without a list; no retraction runs.
-func (tx *Tx) DeleteImportList(ctx context.Context, id int64, now time.Time) error {
+func DeleteImportList(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
 	now = now.UTC().Truncate(time.Microsecond)
 	if _, err := tx.Catalog.Intent.Update().Where(intent.ImportListIDEQ(id), intent.StatusIn(intent.StatusPending, intent.StatusApproved)).
 		SetStatus(intent.StatusWithdrawn).SetWithdrawnAt(now).SetUpdatedAt(now).Save(ctx); err != nil {
@@ -190,7 +193,7 @@ func (tx *Tx) DeleteImportList(ctx context.Context, id int64, now time.Time) err
 }
 
 // RecordImportListFetch stores a list's sync status (DOM-096).
-func (tx *Tx) RecordImportListFetch(ctx context.Context, id int64, fetchErr error, entries int, now time.Time) error {
+func RecordImportListFetch(ctx context.Context, tx *store.Tx, id int64, fetchErr error, entries int, now time.Time) error {
 	update := tx.Catalog.ImportList.UpdateOneID(id).SetLastFetchAt(now.UTC().Truncate(time.Microsecond)).SetLastFetchOk(fetchErr == nil)
 	if fetchErr != nil {
 		msg := fetchErr.Error()
@@ -206,7 +209,7 @@ func (tx *Tx) RecordImportListFetch(ctx context.Context, id int64, fetchErr erro
 
 // ResolveExternalRef finds the catalog node an active external id names. It
 // returns zeros when the catalog does not know it.
-func (tx *Tx) ResolveExternalRef(ctx context.Context, ref library.ExternalRef) (entityID, itemID int64, err error) {
+func ResolveExternalRef(ctx context.Context, tx *store.Tx, ref library.ExternalRef) (entityID, itemID int64, err error) {
 	row, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(ref.Provider), externalid.NamespaceEQ(ref.Namespace),
 		externalid.ValueEQ(ref.Value), externalid.StateEQ(externalid.StateActive)).Order(ent.Asc(externalid.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {
@@ -225,7 +228,7 @@ func (tx *Tx) ResolveExternalRef(ctx context.Context, ref library.ExternalRef) (
 }
 
 // titleOf returns the Title whose layout root is the node, or nil.
-func (tx *Tx) titleOf(ctx context.Context, entityID, itemID int64) (*ent.Title, error) {
+func titleOf(ctx context.Context, tx *store.Tx, entityID, itemID int64) (*ent.Title, error) {
 	q := tx.Catalog.Title.Query()
 	if entityID > 0 {
 		q.Where(title.EntityIDEQ(entityID))
@@ -248,15 +251,15 @@ type ListSyncCounts struct {
 // slot template (DOM-069, Flow 4.6 step 1). Entries the catalog does not know
 // are counted as unresolved; entries with an auto_adds exclusion are skipped
 // (DOM-097). It returns the approved intents that still need fulfilment.
-func (tx *Tx) ApplyImportListEntries(ctx context.Context, list *ent.ImportList, entries []library.ListEntry, now time.Time) (ListSyncCounts, []*ent.Intent, error) {
+func ApplyImportListEntries(ctx context.Context, tx *store.Tx, list *ent.ImportList, entries []library.ListEntry, now time.Time) (ListSyncCounts, []*ent.Intent, error) {
 	counts := ListSyncCounts{Entries: len(entries)}
 	var pending []*ent.Intent
-	origin, owner := library.OriginImportList, ""
+	origin, owner := model.OriginImportList, ""
 	if list.OwnerID != nil {
-		origin, owner = library.OriginWatchlist, *list.OwnerID
+		origin, owner = model.OriginWatchlist, *list.OwnerID
 	}
 	for _, entry := range entries {
-		entityID, itemID, err := tx.ResolveExternalRef(ctx, entry.Ref)
+		entityID, itemID, err := ResolveExternalRef(ctx, tx, entry.Ref)
 		if err != nil {
 			return counts, nil, err
 		}
@@ -264,7 +267,7 @@ func (tx *Tx) ApplyImportListEntries(ctx context.Context, list *ent.ImportList, 
 			counts.Unresolved++
 			continue
 		}
-		excluded, err := tx.Excluded(ctx, entityID, itemID, []library.ExternalRef{entry.Ref}, library.AppliesToAutoAdds)
+		excluded, err := Excluded(ctx, tx, entityID, itemID, []library.ExternalRef{entry.Ref}, library.AppliesToAutoAdds)
 		if err != nil {
 			return counts, nil, err
 		}
@@ -272,20 +275,20 @@ func (tx *Tx) ApplyImportListEntries(ctx context.Context, list *ent.ImportList, 
 			counts.Excluded++
 			continue
 		}
-		owned, err := tx.titleOf(ctx, entityID, itemID)
+		owned, err := titleOf(ctx, tx, entityID, itemID)
 		if err != nil {
 			return counts, nil, err
 		}
 		preset := intent.Preset(list.Preset)
 		for _, tpl := range list.SlotTemplates {
-			in := IntentInput{Origin: origin, EntityID: entityID, ItemID: itemID, SlotDefinitionID: tpl.SlotDefinitionID,
+			in := catalogrow.IntentInput{Origin: origin, EntityID: entityID, ItemID: itemID, SlotDefinitionID: tpl.SlotDefinitionID,
 				RequestedBy: owner, Preset: &preset, SearchOnFulfil: list.SearchOnFulfil, ImportListID: list.ID,
 				ListEntryRef: entry.Ref.String(), ManualApproval: list.Approval == importlist.ApprovalManual, Now: now,
 				Overrides: model.IntentOverrides{QualityProfileID: tpl.QualityProfileID, RootFolderID: tpl.RootFolderID, Tags: list.Tags}}
 			if owned != nil {
 				in.TitleID = owned.ID
 			}
-			row, _, err := tx.EnsureIntent(ctx, in)
+			row, _, err := catalogrow.EnsureIntent(ctx, tx.Catalog, in)
 			if err != nil {
 				return counts, nil, err
 			}
@@ -300,7 +303,7 @@ func (tx *Tx) ApplyImportListEntries(ctx context.Context, list *ent.ImportList, 
 
 // MarkIntentFulfilled stamps fulfilled_at and the Title on an approved
 // intent once its preset and monitoring are applied (DOM-067, DOM-068).
-func (tx *Tx) MarkIntentFulfilled(ctx context.Context, id, titleID int64, now time.Time) error {
+func MarkIntentFulfilled(ctx context.Context, tx *store.Tx, id, titleID int64, now time.Time) error {
 	n, err := tx.Catalog.Intent.Update().Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved), intent.FulfilledAtIsNil()).
 		SetFulfilledAt(now.UTC().Truncate(time.Microsecond)).SetTitleID(titleID).Save(ctx)
 	if err != nil {

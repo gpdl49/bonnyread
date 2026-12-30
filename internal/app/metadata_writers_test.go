@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -287,7 +289,7 @@ func testMovieMetadata(t *testing.T, database store.DatabaseConfig, enabled bool
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := app.runScan(ctx, scanArgs{RootID: movieRoot.ID, Mode: string(libraryscan.ModeFull), Trigger: scanTriggerManual}); err != nil {
+	if err := app.scanService().Run(ctx, scanning.Args{RootID: movieRoot.ID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
 	extras := app.store.Catalog.CatalogFileExtra.Query().AllX(ctx)

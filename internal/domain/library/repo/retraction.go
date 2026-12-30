@@ -1,4 +1,4 @@
-package store
+package repo
 
 import (
 	"context"
@@ -6,6 +6,9 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
 	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -30,7 +33,7 @@ type RetractionOutcome struct {
 // active intent (DOM-094, Flow 4.6 steps 2–3). present maps every enabled
 // list to the list_entry_ref values of its successful fetch in this run; the
 // caller must not call it when any enabled list failed to fetch.
-func (tx *Tx) RetractImportLists(ctx context.Context, present map[int64]map[string]bool, now time.Time) ([]RetractionOutcome, error) {
+func RetractImportLists(ctx context.Context, tx *store.Tx, present map[int64]map[string]bool, now time.Time) ([]RetractionOutcome, error) {
 	now = now.UTC().Truncate(time.Microsecond)
 	type affected struct {
 		policies map[int64]library.Retraction
@@ -57,7 +60,7 @@ func (tx *Tx) RetractImportLists(ctx context.Context, present map[int64]map[stri
 			if row.ListEntryRef != nil && present[listID][*row.ListEntryRef] {
 				continue
 			}
-			if err := tx.TransitionIntent(ctx, row.ID, library.Status(row.Status), library.StatusWithdrawn, "", "", now); err != nil {
+			if err := TransitionIntent(ctx, tx, row.ID, model.Status(row.Status), model.StatusWithdrawn, "", "", now); err != nil {
 				return nil, err
 			}
 			titleID := int64(0)
@@ -71,7 +74,7 @@ func (tx *Tx) RetractImportLists(ctx context.Context, present map[int64]map[stri
 				if row.ItemID != nil {
 					iID = *row.ItemID
 				}
-				owned, err := tx.titleOf(ctx, eID, iID)
+				owned, err := titleOf(ctx, tx, eID, iID)
 				if err != nil {
 					return nil, err
 				}
@@ -99,7 +102,7 @@ func (tx *Tx) RetractImportLists(ctx context.Context, present map[int64]map[stri
 		if err != nil {
 			return nil, err
 		}
-		states, err := tx.titleIntentStates(ctx, owner)
+		states, err := titleIntentStates(ctx, tx, owner)
 		if err != nil {
 			return nil, err
 		}
@@ -111,13 +114,13 @@ func (tx *Tx) RetractImportLists(ctx context.Context, present map[int64]map[stri
 		switch out.Effect {
 		case library.RetractionRemoveKeepFiles, library.RetractionRemoveDeleteFiles:
 			// remove_delete_files cannot be configured yet; keep files.
-			err = tx.RemoveTitle(ctx, titleID, RemoveTitleOptions{KeepFiles: true, Now: now})
+			err = RemoveTitle(ctx, tx, titleID, RemoveTitleOptions{KeepFiles: true, Now: now})
 			if errors.Is(err, ErrTitleInUse) {
 				out.Effect, out.Blocked = library.RetractionUnmonitor, "title_in_use"
-				err = tx.unmonitorRetracted(ctx, owner, a.intents)
+				err = unmonitorRetracted(ctx, tx, owner, a.intents)
 			}
 		case library.RetractionUnmonitor:
-			err = tx.unmonitorRetracted(ctx, owner, a.intents)
+			err = unmonitorRetracted(ctx, tx, owner, a.intents)
 		}
 		if err != nil {
 			return nil, err
@@ -136,32 +139,32 @@ func (tx *Tx) RetractImportLists(ctx context.Context, present map[int64]map[stri
 
 // titleIntentStates lists every intent on a Title for RetractionFor,
 // including its active user requests on the Title, its seasons or episodes.
-func (tx *Tx) titleIntentStates(ctx context.Context, owner *ent.Title) ([]library.IntentState, error) {
-	rows, err := tx.TitleIntents(ctx, owner)
+func titleIntentStates(ctx context.Context, tx *store.Tx, owner *ent.Title) ([]library.IntentState, error) {
+	rows, err := TitleIntents(ctx, tx, owner)
 	if err != nil {
 		return nil, err
 	}
 	states := make([]library.IntentState, 0, len(rows))
 	for _, row := range rows {
-		s := library.IntentState{Origin: library.Origin(row.Origin), Status: library.Status(row.Status)}
+		s := library.IntentState{Origin: model.Origin(row.Origin), Status: model.Status(row.Status)}
 		if row.ImportListID != nil {
 			s.ImportListID = *row.ImportListID
 		}
 		states = append(states, s)
 	}
-	requests, err := tx.activeTitleRequests(ctx, owner)
+	requests, err := activeTitleRequests(ctx, tx, owner)
 	if err != nil {
 		return nil, err
 	}
 	for range requests {
-		states = append(states, library.IntentState{Origin: library.OriginUserRequest, Status: library.StatusApproved})
+		states = append(states, library.IntentState{Origin: model.OriginUserRequest, Status: model.StatusApproved})
 	}
 	return states, nil
 }
 
 // unmonitorRetracted sets monitored=false on the Title's ItemSlots in the
 // withdrawn intents' slots and scope (DOM-094, DOM-081 cause retraction).
-func (tx *Tx) unmonitorRetracted(ctx context.Context, owner *ent.Title, withdrawn []*ent.Intent) error {
+func unmonitorRetracted(ctx context.Context, tx *store.Tx, owner *ent.Title, withdrawn []*ent.Intent) error {
 	for _, in := range withdrawn {
 		scope, err := in.QueryScope().All(ctx)
 		if err != nil {
@@ -197,6 +200,6 @@ func (tx *Tx) unmonitorRetracted(ctx context.Context, owner *ent.Title, withdraw
 }
 
 // EnabledImportLists returns the enabled lists, oldest first.
-func (tx *Tx) EnabledImportLists(ctx context.Context) ([]*ent.ImportList, error) {
+func EnabledImportLists(ctx context.Context, tx *store.Tx) ([]*ent.ImportList, error) {
 	return tx.Catalog.ImportList.Query().Where(importlist.EnabledEQ(true)).Order(ent.Asc(importlist.FieldID)).All(ctx)
 }

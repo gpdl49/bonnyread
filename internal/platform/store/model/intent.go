@@ -1,7 +1,7 @@
 // Package library holds the library's "why is this here" rules: Intents
 // (DOM-065 to DOM-072), import lists, exclusions and retraction (DOM-094 to
 // DOM-097). Storage lives in internal/platform/store; this package only decides.
-package library
+package model
 
 import (
 	"errors"

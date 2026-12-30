@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/riverqueue/river"
@@ -66,7 +68,7 @@ func newScanFixture(t *testing.T) *scanFixture {
 
 func (f *scanFixture) scan(mode libraryscan.Mode) libraryscan.Counts {
 	f.t.Helper()
-	if err := f.core.runScan(f.ctx, scanArgs{RootID: f.root.ID, Mode: string(mode), Trigger: scanTriggerManual}); err != nil {
+	if err := f.core.scanService().Run(f.ctx, scanning.Args{RootID: f.root.ID, Mode: string(mode), Trigger: scanning.TriggerManual}); err != nil {
 		f.t.Fatal(err)
 	}
 	row, err := f.core.store.Catalog.LibraryScan.Get(f.ctx, f.root.ID)
@@ -229,7 +231,7 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 		return row.Quality
 	}
 	prober := &fakeProber{}
-	f.core.scans.prober = prober
+	f.core.scans.SetProber(prober)
 
 	// The shared subtitle pass may probe the file (RDM-006); quality is
 	// only re-derived for a changed file.
@@ -393,15 +395,15 @@ func TestRootFolderScanSettings(t *testing.T) {
 	}
 
 	// The scheduler uses the root's light interval.
-	queued := func() []scanArgs {
+	queued := func() []scanning.Args {
 		t.Helper()
 		jobs, err := f.core.store.Queue.JobList(f.ctx, river.NewJobListParams().Kinds("library_scan").States(pendingJobStates...).First(10))
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out []scanArgs
+		var out []scanning.Args
 		for _, job := range jobs.Jobs {
-			var args scanArgs
+			var args scanning.Args
 			if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 				t.Fatal(err)
 			}
@@ -422,14 +424,14 @@ func TestRootFolderScanSettings(t *testing.T) {
 	}
 	queued()
 	setTimes(20 * time.Minute)
-	if err := f.core.queueDueScans(f.ctx); err != nil {
+	if err := f.core.scanService().QueueDueScans(f.ctx); err != nil {
 		t.Fatal(err)
 	}
 	if got := queued(); len(got) != 0 {
 		t.Fatalf("queued before the light interval: %+v", got)
 	}
 	setTimes(31 * time.Minute)
-	if err := f.core.queueDueScans(f.ctx); err != nil {
+	if err := f.core.scanService().QueueDueScans(f.ctx); err != nil {
 		t.Fatal(err)
 	}
 	if got := queued(); len(got) != 1 || got[0].Mode != string(libraryscan.ModeLight) {
@@ -491,10 +493,10 @@ func TestImportSuppressesWatcherForItsWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	rel := filepath.ToSlash(row.LibraryPath)
-	if !core.scans.suppressor.Suppressed(root.ID, rel) || !core.scans.suppressor.Suppressed(root.ID, filepath.ToSlash(filepath.Dir(row.LibraryPath))) {
+	if !core.scans.Suppressed(root.ID, rel) || !core.scans.Suppressed(root.ID, filepath.ToSlash(filepath.Dir(row.LibraryPath))) {
 		t.Fatalf("import of %s is not suppressed", rel)
 	}
-	if core.scans.suppressor.Suppressed(root.ID, filepath.ToSlash(filepath.Dir(row.LibraryPath))+"/operator.srt") {
+	if core.scans.Suppressed(root.ID, filepath.ToSlash(filepath.Dir(row.LibraryPath))+"/operator.srt") {
 		t.Fatal("suppression covers the folder's other contents")
 	}
 	// Past the watcher's debounce, our own write has queued no watcher scan.
@@ -504,8 +506,8 @@ func TestImportSuppressesWatcherForItsWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, job := range jobs.Jobs {
-		var args scanArgs
-		if err := json.Unmarshal(job.EncodedArgs, &args); err == nil && args.Trigger == scanTriggerWatcher {
+		var args scanning.Args
+		if err := json.Unmarshal(job.EncodedArgs, &args); err == nil && args.Trigger == scanning.TriggerWatcher {
 			t.Fatalf("the import queued a watcher scan: %+v", args)
 		}
 	}

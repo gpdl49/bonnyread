@@ -12,11 +12,17 @@ import (
 	"strconv"
 	"strings"
 
+	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/library"
 	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
@@ -105,7 +111,7 @@ func (app *App) ListTVLibraryImportProposals(ctx context.Context, rootID string)
 			}
 			videos[row.Folder]++
 		}
-		dir, _ := openScanRoot(root)
+		dir, _ := scanning.OpenScanRoot(root)
 		for _, folder := range folders {
 			proposal, err := app.tvImportProposal(ctx, root, dir, folder)
 			if err != nil {
@@ -270,7 +276,7 @@ func (app *App) ConfirmTVLibraryImport(ctx context.Context, input gen.TVLibraryI
 
 	app.rootMu.RLock()
 	defer app.rootMu.RUnlock()
-	dir, issue := openScanRoot(root)
+	dir, issue := scanning.OpenScanRoot(root)
 	if issue != "" {
 		return none, problem(http.StatusServiceUnavailable, "source_unavailable", "The TV root is unavailable: "+issue+".")
 	}
@@ -295,8 +301,8 @@ func (app *App) ConfirmTVLibraryImport(ctx context.Context, input gen.TVLibraryI
 		}
 		// A targeted scan indexes the adopted subtitles (IMP-077) and
 		// relists what was left unmapped.
-		_, err = app.enqueueScan(ctx, tx, scanArgs{RootID: root.ID, Mode: string(libraryscan.ModeTargeted), Scope: folder,
-			Trigger: scanTriggerLibraryImport})
+		_, err = app.scanService().Enqueue(ctx, tx, scanning.Args{RootID: root.ID, Mode: string(libraryscan.ModeTargeted), Scope: folder,
+			Trigger: scanning.TriggerLibraryImport})
 		return err
 	})
 	if err != nil {
@@ -343,7 +349,7 @@ func (app *App) placeAdoptedTVSeries(ctx context.Context, tx *store.Tx, root *en
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.EnsureTitleIntent(ctx, owner, library.OriginDiskImport, tvMonitoringSlotID, user); err != nil {
+	if _, err := catalogrow.EnsureTitleIntent(ctx, tx.Catalog, owner, model.OriginDiskImport, tvMonitoringSlotID, user); err != nil {
 		return nil, err
 	}
 	return placement, nil
@@ -364,7 +370,7 @@ func tvAdoptionProblem(err error) error {
 // monitoring is never changed (IMP-080).
 func adoptTVFolder(ctx context.Context, engine releaseparser.Engine, tx *store.Tx, root *ent.RootFolder, placement *ent.TitleSlot, listing libraryscan.Listing,
 	user string, result *gen.TVLibraryImportResult) error {
-	placements, err := store.TVPlacements(ctx, tx.Catalog, root.ID, titleslot.IDEQ(placement.ID))
+	placements, err := libraryrepo.TVPlacements(ctx, tx.Catalog, root.ID, titleslot.IDEQ(placement.ID))
 	if err != nil || len(placements) != 1 {
 		if err == nil {
 			err = errors.New("the adopted placement disappeared")

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
@@ -34,7 +35,6 @@ import (
 	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
@@ -166,7 +166,7 @@ type App struct {
 	stateDir        string
 	rootMu          libraryroots.State
 	server          *ent.Server
-	settingsPreview map[gen.SettingsSource]*settingspreview.Client
+	settingsPreview settingspreview.Sources
 	observability   *observability
 	integrity       *store.Integrity
 	housekeeping    *housekeeping.Service
@@ -189,7 +189,7 @@ type App struct {
 	federation  *identity.Federation
 	localSignIn *identity.LocalSignIn
 
-	scans           *scanService // library scan and watch (scan.go)
+	scans           *scanning.Service
 	metadataSources *sources.Sources
 	tailer          *store.ChangeTailer
 	events          *httpapi.StoreEventLog

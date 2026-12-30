@@ -3,6 +3,8 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	librarylists "github.com/gpdl49/bonnyread/internal/domain/library/lists"
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
@@ -51,13 +53,13 @@ func scheduledJobKinds() []schedule.Kind {
 		managed.IndexerAutomaticKind(),
 		schedule.KindOf(tvImportRecoveryArgs{}),
 		schedule.KindOf(backupservice.Args{}),
-		schedule.KindOf(scanArgs{}),
+		schedule.KindOf(scanning.Args{}),
 		identity.AuditScheduleKind(),
 		identity.LoginThrottleScheduleKind(),
 		profiles.DueKind(),
 		profiles.DefaultsKind(),
 		managed.DefinitionUpdateKind(),
-		schedule.KindOf(importListSyncArgs{}),
+		schedule.KindOf(librarylists.SyncArgs{}),
 		managed.DefinitionFollowKind(),
 		mappings.UpdateKind(),
 		mappings.FollowKind(),
@@ -103,13 +105,12 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 		interval("system:notify.alerts", notify.AlertsKind, nil, time.Minute, true),
 		managed.DispatchSchedule(),
 		interval("system:tv.import_recovery", tvImportRecoveryArgs{}.Kind(), nil, time.Minute, true),
-		interval("system:library.scan", scanArgs{}.Kind(),
-			scanArgs{Mode: scanModeSchedule, Trigger: scanTriggerSchedule}, scanScheduleInterval, false),
+		scanning.Schedule(),
 		identity.AuditSchedule(),
 		identity.LoginThrottleSchedule(),
 		profiles.DueSchedule(),
 		managed.SearchQueueDispatchSchedule(),
-		interval("system:import_lists.sync", importListSyncArgs{}.Kind(), nil, importListSyncInterval, false),
+		librarylists.Schedule(),
 		managed.IRCFeedSchedule(),
 		managed.DefinitionsFollowSchedule,
 		mappings.FollowSchedule,

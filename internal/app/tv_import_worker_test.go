@@ -85,7 +85,7 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		// Only the release of the source is followed here; NZBFast removal has
 		// its own test.
 		f.app.keepCompleted = true
-		f.app.scans.importProber = unreadableProber{} // the subtitle probe below must miss the cache
+		f.app.scans.SetImportProber(unreadableProber{}) // the subtitle probe below must miss the cache
 		interrupted := errors.New("synthetic interruption")
 		roots.interrupt = interrupted
 		work := f.start(tvImportAction)
@@ -95,14 +95,14 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		destination := f.destination(row)
 		sidecar := strings.TrimSuffix(destination, filepath.Ext(destination)) + ".en.sdh.forced.srt"
 		f.must(os.WriteFile(sidecar, []byte("synthetic subtitle"), 0600))
-		f.app.scans.prober = catalogSubtitleProber(func(_ context.Context, name string) (libraryscan.MediaInfo, error) {
+		f.app.scans.SetProber(catalogSubtitleProber(func(_ context.Context, name string) (libraryscan.MediaInfo, error) {
 			if name != destination {
 				t.Fatalf("probed %q, want %q", name, destination)
 			}
 			return libraryscan.MediaInfo{SubtitleStreams: []libraryscan.SubtitleStream{
 				{Index: 3, Codec: "subrip", Language: "fra", Forced: true, Default: true},
 			}}, nil
-		})
+		}))
 		catalog := f.app.store.Catalog
 		published, err := os.Stat(f.destination(row))
 		f.must(err)

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
@@ -146,7 +148,7 @@ func (work attempt) importTV(ctx context.Context) error {
 	// Probe the published file outside the catalog transaction. If the
 	// process stops here, replay verifies placement and repeats discovery.
 	var subtitles libraryscan.SubtitleObservation
-	dir, unavailable := openScanRoot(root)
+	dir, unavailable := scanning.OpenScanRoot(root)
 	if unavailable == "" {
 		defer dir.Close()
 		subtitles = work.app.subtitleObserver().ObserveImportedSubtitles(ctx, root, dir, row.LibraryPath, row.SizeBytes)

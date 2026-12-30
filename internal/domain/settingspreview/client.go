@@ -18,7 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
@@ -177,11 +176,11 @@ type sourceSpec struct {
 	movies  bool
 }
 
-func specFor(source gen.SettingsSource) (sourceSpec, bool) {
+func specFor(source Source) (sourceSpec, bool) {
 	switch source {
-	case gen.Radarr:
+	case Radarr:
 		return sourceSpec{app: "Radarr", version: RadarrVersion, movies: true}, true
-	case gen.Sonarr:
+	case Sonarr:
 		return sourceSpec{app: "Sonarr", version: SonarrVersion}, true
 	}
 	return sourceSpec{}, false
@@ -191,14 +190,14 @@ func specFor(source gen.SettingsSource) (sourceSpec, bool) {
 // allowlisted endpoint. Status-endpoint authentication, availability and
 // version failures fail closed; any later endpoint failure, including
 // 401/403, is reported as a per-endpoint issue.
-func (client *Client) Preview(ctx context.Context, source gen.SettingsSource) (gen.SettingsPreview, error) {
+func (client *Client) Preview(ctx context.Context, source Source) (Preview, error) {
 	return client.preview(ctx, source, nil)
 }
 
-func (client *Client) preview(ctx context.Context, source gen.SettingsSource, naming *RadarrNaming) (gen.SettingsPreview, error) {
+func (client *Client) preview(ctx context.Context, source Source, naming *RadarrNaming) (Preview, error) {
 	spec, ok := specFor(source)
 	if !ok {
-		return gen.SettingsPreview{}, errInvalidSource
+		return Preview{}, errInvalidSource
 	}
 	var status struct {
 		AppName *string `json:"appName"`
@@ -206,16 +205,16 @@ func (client *Client) preview(ctx context.Context, source gen.SettingsSource, na
 	}
 	failure, err := client.fetch(ctx, epStatus, &status)
 	if err != nil {
-		return gen.SettingsPreview{}, err
+		return Preview{}, err
 	}
 	switch failure {
 	case failAuth:
-		return gen.SettingsPreview{}, ErrAuth
+		return Preview{}, ErrAuth
 	case failUnavailable, failInvalid:
-		return gen.SettingsPreview{}, ErrUnavailable
+		return Preview{}, ErrUnavailable
 	}
 	if status.AppName == nil || status.Version == nil || *status.AppName != spec.app || *status.Version != spec.version {
-		return gen.SettingsPreview{}, ErrUnsupportedVersion
+		return Preview{}, ErrUnsupportedVersion
 	}
 	b := newBuilder(client.key)
 	for _, step := range []struct {
@@ -237,7 +236,7 @@ func (client *Client) preview(ctx context.Context, source gen.SettingsSource, na
 			continue
 		}
 		if err != nil {
-			return gen.SettingsPreview{}, err
+			return Preview{}, err
 		}
 		switch failure {
 		case failAuth:

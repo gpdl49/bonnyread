@@ -1,9 +1,12 @@
-package store
+package repo
 
 import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/google/uuid"
 
@@ -28,7 +31,7 @@ type listFixture struct {
 	episode *ent.Item
 }
 
-func newListFixture(t *testing.T, config DatabaseConfig) listFixture {
+func newListFixture(t *testing.T, config store.DatabaseConfig) listFixture {
 	t.Helper()
 	ctx := t.Context()
 	f := listFixture{intentFixture: newIntentFixture(t, config), root: "list-movies"}
@@ -48,8 +51,8 @@ func newListFixture(t *testing.T, config DatabaseConfig) listFixture {
 func (f listFixture) list(t *testing.T, in ImportListInput) *ent.ImportList {
 	t.Helper()
 	var row *ent.ImportList
-	f.tx(t, func(tx *Tx) (err error) {
-		row, err = tx.CreateImportList(t.Context(), in)
+	f.tx(t, func(tx *store.Tx) (err error) {
+		row, err = CreateImportList(t.Context(), tx, in)
 		return err
 	})
 	return row
@@ -74,7 +77,7 @@ func (f listFixture) placeMovie(t *testing.T, m *ent.Item) (*ent.Title, *ent.Ite
 }
 
 func TestImportListValidation(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
 		f := newListFixture(t, config)
 		good := movieList("good", f)
@@ -100,7 +103,7 @@ func TestImportListValidation(t *testing.T) {
 			in := good
 			in.SlotTemplates = append([]model.ImportListSlotTemplate(nil), good.SlotTemplates...)
 			mutate(&in)
-			err := f.store.Transact(ctx, func(tx *Tx) error { _, err := tx.CreateImportList(ctx, in); return err })
+			err := f.store.Transact(ctx, func(tx *store.Tx) error { _, err := CreateImportList(ctx, tx, in); return err })
 			if !errors.Is(err, ErrImportListInvalid) {
 				t.Errorf("%s: %v", name, err)
 			}
@@ -113,12 +116,12 @@ func TestImportListValidation(t *testing.T) {
 		}
 		changed := good
 		changed.Provider = "trakt"
-		if err := f.store.Transact(ctx, func(tx *Tx) error { _, err := tx.UpdateImportList(ctx, row.ID, changed); return err }); !errors.Is(err, ErrImportListInvalid) {
+		if err := f.store.Transact(ctx, func(tx *store.Tx) error { _, err := UpdateImportList(ctx, tx, row.ID, changed); return err }); !errors.Is(err, ErrImportListInvalid) {
 			t.Errorf("provider change = %v", err)
 		}
 		changed = good
 		changed.Retraction = importlist.RetractionUnmonitor
-		f.tx(t, func(tx *Tx) error { _, err := tx.UpdateImportList(ctx, row.ID, changed); return err })
+		f.tx(t, func(tx *store.Tx) error { _, err := UpdateImportList(ctx, tx, row.ID, changed); return err })
 		if got := f.store.Catalog.ImportList.GetX(ctx, row.ID); got.Retraction != importlist.RetractionUnmonitor {
 			t.Errorf("update = %+v", got)
 		}
@@ -129,7 +132,7 @@ func TestImportListValidation(t *testing.T) {
 // slot template; unknown and excluded entries are counted, not added
 // (DOM-069, DOM-097, Flow 4.6).
 func TestApplyImportListEntries(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
 		f := newListFixture(t, config)
 		manual := f.list(t, func() ImportListInput {
@@ -139,8 +142,8 @@ func TestApplyImportListEntries(t *testing.T) {
 		}())
 		auto := f.list(t, movieList("auto", f))
 		owned, _ := f.placeMovie(t, f.movie)
-		f.tx(t, func(tx *Tx) error {
-			_, err := tx.CreateExclusion(ctx, ExclusionInput{Ref: &library.ExternalRef{Provider: "tmdb", Namespace: "movie", Value: "2"},
+		f.tx(t, func(tx *store.Tx) error {
+			_, err := CreateExclusion(ctx, tx, ExclusionInput{Ref: &library.ExternalRef{Provider: "tmdb", Namespace: "movie", Value: "2"},
 				AppliesTo: exclusion.AppliesToAutoAdds})
 			return err
 		})
@@ -153,8 +156,8 @@ func TestApplyImportListEntries(t *testing.T) {
 			t.Helper()
 			var counts ListSyncCounts
 			var pending []*ent.Intent
-			f.tx(t, func(tx *Tx) (err error) {
-				counts, pending, err = tx.ApplyImportListEntries(ctx, list, entries, time.Now())
+			f.tx(t, func(tx *store.Tx) (err error) {
+				counts, pending, err = ApplyImportListEntries(ctx, tx, list, entries, time.Now())
 				return err
 			})
 			return counts, pending
@@ -172,14 +175,14 @@ func TestApplyImportListEntries(t *testing.T) {
 		if counts.Intents != 1 || len(pending) != 1 || pending[0].Status != intent.StatusApproved {
 			t.Fatalf("auto list = %+v %+v", counts, pending)
 		}
-		f.tx(t, func(tx *Tx) error { return tx.MarkIntentFulfilled(ctx, pending[0].ID, owned.ID, time.Now()) })
+		f.tx(t, func(tx *store.Tx) error { return MarkIntentFulfilled(ctx, tx, pending[0].ID, owned.ID, time.Now()) })
 		if _, pending = apply(auto); len(pending) != 0 {
 			t.Errorf("fulfilled intent pending again: %+v", pending)
 		}
 		// An entity exclusion on the series blocks its episodes too, and a
 		// manual add is never blocked (only auto_adds/both are checked).
-		f.tx(t, func(tx *Tx) error {
-			if _, err := tx.CreateExclusion(ctx, ExclusionInput{EntityID: f.series.ID, AppliesTo: exclusion.AppliesToBoth}); err != nil {
+		f.tx(t, func(tx *store.Tx) error {
+			if _, err := CreateExclusion(ctx, tx, ExclusionInput{EntityID: f.series.ID, AppliesTo: exclusion.AppliesToBoth}); err != nil {
 				return err
 			}
 			for _, tc := range []struct {
@@ -193,18 +196,18 @@ func TestApplyImportListEntries(t *testing.T) {
 				{0, f.movie2.ID, library.AppliesToAutoAdds, true},
 				{0, f.movie2.ID, library.AppliesToUserRequests, false},
 			} {
-				got, err := tx.Excluded(ctx, tc.entity, tc.item, nil, tc.purpose)
+				got, err := Excluded(ctx, tx, tc.entity, tc.item, nil, tc.purpose)
 				if err != nil || got != tc.want {
 					t.Errorf("excluded(%+v) = %v %v", tc, got, err)
 				}
 			}
-			if _, err := tx.CreateExclusion(ctx, ExclusionInput{EntityID: f.series.ID, AppliesTo: exclusion.AppliesToBoth}); !errors.Is(err, ErrExclusionExists) {
+			if _, err := CreateExclusion(ctx, tx, ExclusionInput{EntityID: f.series.ID, AppliesTo: exclusion.AppliesToBoth}); !errors.Is(err, ErrExclusionExists) {
 				t.Errorf("duplicate exclusion = %v", err)
 			}
-			if _, err := tx.CreateExclusion(ctx, ExclusionInput{EntityID: f.series.ID, ItemID: f.movie.ID, AppliesTo: exclusion.AppliesToBoth}); !errors.Is(err, ErrExclusionInvalid) {
+			if _, err := CreateExclusion(ctx, tx, ExclusionInput{EntityID: f.series.ID, ItemID: f.movie.ID, AppliesTo: exclusion.AppliesToBoth}); !errors.Is(err, ErrExclusionInvalid) {
 				t.Errorf("two keys = %v", err)
 			}
-			if _, err := tx.CreateExclusion(ctx, ExclusionInput{Ref: &library.ExternalRef{Provider: "nope", Namespace: "x", Value: "1"}, AppliesTo: exclusion.AppliesToBoth}); !errors.Is(err, ErrExclusionInvalid) {
+			if _, err := CreateExclusion(ctx, tx, ExclusionInput{Ref: &library.ExternalRef{Provider: "nope", Namespace: "x", Value: "1"}, AppliesTo: exclusion.AppliesToBoth}); !errors.Is(err, ErrExclusionInvalid) {
 				t.Errorf("unknown provider = %v", err)
 			}
 			return nil
@@ -215,7 +218,7 @@ func TestApplyImportListEntries(t *testing.T) {
 // Retraction withdraws vanished entries and applies the list policy only to
 // Titles left without an active or manual intent (DOM-094, OPN-040).
 func TestRetractImportLists(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
 		f := newListFixture(t, config)
 		c := f.store.Catalog
@@ -235,9 +238,9 @@ func TestRetractImportLists(t *testing.T) {
 			c.TitleSlot.Query().Where(titleslot.TitleIDEQ(second.ID)).OnlyIDX(ctx)).SaveX(ctx)
 		one := library.ListEntry{Ref: library.ExternalRef{Provider: "tmdb", Namespace: "movie", Value: "1"}}
 		two := library.ListEntry{Ref: library.ExternalRef{Provider: "tmdb", Namespace: "movie", Value: "2"}}
-		f.tx(t, func(tx *Tx) error {
+		f.tx(t, func(tx *store.Tx) error {
 			for list, entries := range map[*ent.ImportList][]library.ListEntry{unmonitor: {one}, remove: {two}} {
-				if _, _, err := tx.ApplyImportListEntries(ctx, list, entries, time.Now()); err != nil {
+				if _, _, err := ApplyImportListEntries(ctx, tx, list, entries, time.Now()); err != nil {
 					return err
 				}
 			}
@@ -247,8 +250,8 @@ func TestRetractImportLists(t *testing.T) {
 		retract := func(present map[int64]map[string]bool) []RetractionOutcome {
 			t.Helper()
 			var out []RetractionOutcome
-			f.tx(t, func(tx *Tx) (err error) {
-				out, err = tx.RetractImportLists(ctx, present, time.Now())
+			f.tx(t, func(tx *store.Tx) (err error) {
+				out, err = RetractImportLists(ctx, tx, present, time.Now())
 				return err
 			})
 			return out
@@ -257,8 +260,8 @@ func TestRetractImportLists(t *testing.T) {
 			t.Fatalf("no change = %+v", out)
 		}
 		// The first movie also has a manual intent: it is never affected.
-		f.tx(t, func(tx *Tx) error {
-			_, err := tx.EnsureTitleIntent(ctx, first, library.OriginManual, f.movieSlot, "")
+		f.tx(t, func(tx *store.Tx) error {
+			_, err := catalogrow.EnsureTitleIntent(ctx, tx.Catalog, first, model.OriginManual, f.movieSlot, "")
 			return err
 		})
 		out := retract(map[int64]map[string]bool{unmonitor.ID: {}, remove.ID: {}})
@@ -282,8 +285,8 @@ func TestRetractImportLists(t *testing.T) {
 		// Without the manual intent, unmonitor applies; re-appearing
 		// re-activates the withdrawn intent.
 		c.Intent.Delete().Where(intent.OriginEQ(intent.OriginManual)).ExecX(ctx)
-		f.tx(t, func(tx *Tx) error {
-			_, _, err := tx.ApplyImportListEntries(ctx, unmonitor, []library.ListEntry{one}, time.Now())
+		f.tx(t, func(tx *store.Tx) error {
+			_, _, err := ApplyImportListEntries(ctx, tx, unmonitor, []library.ListEntry{one}, time.Now())
 			return err
 		})
 		if n := c.Intent.Query().Where(intent.ImportListIDEQ(unmonitor.ID)).CountX(ctx); n != 1 {
@@ -304,19 +307,19 @@ func TestRetractImportLists(t *testing.T) {
 // its follows and intents and can add an exclusion (DOM-055); download
 // history blocks removal.
 func TestRemoveTitle(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
 		f := newListFixture(t, config)
 		c := f.store.Catalog
 		owner, slot := f.placeMovie(t, f.movie)
-		f.tx(t, func(tx *Tx) error {
-			_, err := tx.EnsureTitleIntent(ctx, owner, library.OriginManual, f.movieSlot, "")
+		f.tx(t, func(tx *store.Tx) error {
+			_, err := catalogrow.EnsureTitleIntent(ctx, tx.Catalog, owner, model.OriginManual, f.movieSlot, "")
 			return err
 		})
 		request := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("alice").SetSlotDefinitionID(f.movieSlot).
-			SetItemID(f.movie.ID).SetTargetKey(library.ItemTargetKey(f.movie.ID)).SetQuotaUnits(1).SetStatus(intent.StatusPending).SaveX(ctx)
+			SetItemID(f.movie.ID).SetTargetKey(model.ItemTargetKey(f.movie.ID)).SetQuotaUnits(1).SetStatus(intent.StatusPending).SaveX(ctx)
 		remove := func(opts RemoveTitleOptions) error {
-			return f.store.Transact(ctx, func(tx *Tx) error { return tx.RemoveTitle(ctx, owner.ID, opts) })
+			return f.store.Transact(ctx, func(tx *store.Tx) error { return RemoveTitle(ctx, tx, owner.ID, opts) })
 		}
 		if err := remove(RemoveTitleOptions{}); !errors.Is(err, ErrFileDeletionUnsupported) {
 			t.Fatalf("delete files = %v", err)
@@ -324,7 +327,7 @@ func TestRemoveTitle(t *testing.T) {
 		if err := remove(RemoveTitleOptions{KeepFiles: true}); err == nil {
 			t.Fatal("request withdrawn without an actor")
 		}
-		_, err := f.store.State.DB.ExecContext(ctx, Bind(config.IsPostgres(), `INSERT INTO downloads (id,release_title,release_id,nzb_url,phase) VALUES ('d1','One','r1','https://indexer.invalid/1','downloading')`))
+		_, err := f.store.State.DB.ExecContext(ctx, store.Bind(config.IsPostgres(), `INSERT INTO downloads (id,release_title,release_id,nzb_url,phase) VALUES ('d1','One','r1','https://indexer.invalid/1','downloading')`))
 		if err == nil {
 			c.DownloadTarget.Create().SetDownloadID("d1").SetItemID(f.movie.ID).SetSlotDefinitionID(f.movieSlot).SetItemSlotID(slot.ID).SaveX(ctx)
 		}

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -53,7 +55,7 @@ func TestTVLibraryScanReconciles(t *testing.T) {
 		}))
 		scan := func() libraryscan.Counts {
 			t.Helper()
-			f.must(core.runScan(ctx, scanArgs{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanTriggerManual}))
+			f.must(core.scanService().Run(ctx, scanning.Args{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}))
 			row := catalog.LibraryScan.GetX(ctx, tvMonitoringRootID)
 			if row.Status != scanrow.StatusCompleted {
 				t.Fatalf("scan status = %s %s", row.Status, row.Error)

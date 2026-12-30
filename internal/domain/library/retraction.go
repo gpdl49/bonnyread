@@ -1,5 +1,7 @@
 package library
 
+import "github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 // AppliesTo is the scope of an Exclusion (DOM-097).
 type AppliesTo string
 
@@ -34,8 +36,8 @@ var retractionSeverity = map[Retraction]int{
 
 // IntentState is what retraction needs to know about one Intent on a Title.
 type IntentState struct {
-	Origin Origin
-	Status Status
+	Origin model.Origin
+	Status model.Status
 	// ImportListID is set for import_list and watchlist intents whose list
 	// still exists.
 	ImportListID int64
@@ -56,7 +58,7 @@ func RetractionFor(intents []IntentState, policies map[int64]Retraction) Retract
 	}
 	onlyRetractingLists := true
 	for _, in := range intents {
-		if in.Origin == OriginManual || in.Status.Active() {
+		if in.Origin == model.OriginManual || in.Status.Active() {
 			return RetractionNone
 		}
 		if _, retracting := policies[in.ImportListID]; in.ImportListID == 0 || !retracting {
