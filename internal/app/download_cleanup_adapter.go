@@ -3,10 +3,6 @@ package app
 import (
 	"context"
 
-	"github.com/gpdl49/bonnyread/internal/kinds/tv"
-
-	"github.com/gpdl49/bonnyread/internal/domain/importing"
-
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
@@ -47,11 +43,6 @@ func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Downl
 	return err
 }
 
-// R8d binds the pack evidence check to the shared import journal cleanup.
-func (app *App) releaseImportedSource(ctx context.Context, row *ent.Download) error {
-	return importing.ReleaseImportedSource(ctx, app.store, app.rootMu.RLocker(), app.files, row, app.verifyImportedPack)
-}
-
 func (app *App) downloadCleanup() *downloads.Cleanup {
 	return downloads.NewCleanup(app.store, app.keepCompleted, app.keepFailed, app.enqueueCleanup)
 }
@@ -66,8 +57,4 @@ func (app *App) planImportedUsenetCleanup(ctx context.Context, tx *store.Tx, id 
 
 func (app *App) planFailedUsenetCleanup(ctx context.Context, tx *store.Tx, id, reason string) error {
 	return app.downloadCleanup().PlanFailedUsenetCleanup(ctx, tx, id, reason)
-}
-
-func (app *App) verifyImportedPack(ctx context.Context, row *ent.Download) error {
-	return tv.VerifyImportedPack(ctx, app.store.Catalog, row)
 }

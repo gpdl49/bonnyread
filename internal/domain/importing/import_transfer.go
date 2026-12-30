@@ -132,22 +132,36 @@ func PlaceImport(ctx context.Context, db *store.Store, stateDir string, root *en
 	return commit(ctx, effect)
 }
 
+type PackEvidence interface {
+	VerifyImportedPack(context.Context, *ent.Client, *ent.Download) error
+}
+
+type ImportVerification struct {
+	db           *store.Store
+	rootReadLock sync.Locker
+	packEvidence PackEvidence
+}
+
+func NewImportVerification(db *store.Store, rootReadLock sync.Locker, packEvidence PackEvidence) *ImportVerification {
+	return &ImportVerification{db: db, rootReadLock: rootReadLock, packEvidence: packEvidence}
+}
+
 // ReleaseImportedSource runs the IMP-044 Clean step for an imported Usenet
 // Download. It is idempotent with the release_source job.
-func ReleaseImportedSource(ctx context.Context, db *store.Store, rootReadLock sync.Locker, files SourceReleaser, row *ent.Download, verifyPack func(context.Context, *ent.Download) error) error {
+func ReleaseImportedSource(ctx context.Context, db *store.Store, rootReadLock sync.Locker, files SourceReleaser, row *ent.Download, verifyPack PackEvidence) error {
 	return checkImportedSource(ctx, db, rootReadLock, files, row, verifyPack)
 }
 
 // VerifyImportedSource checks the same journal evidence as ReleaseImportedSource
 // without modifying the source.
-func VerifyImportedSource(ctx context.Context, db *store.Store, rootReadLock sync.Locker, row *ent.Download, verifyPack func(context.Context, *ent.Download) error) error {
-	return checkImportedSource(ctx, db, rootReadLock, nil, row, verifyPack)
+func (v *ImportVerification) VerifyImportedSource(ctx context.Context, row *ent.Download) error {
+	return checkImportedSource(ctx, v.db, v.rootReadLock, nil, row, v.packEvidence)
 }
 
-func checkImportedSource(ctx context.Context, db *store.Store, rootReadLock sync.Locker, files SourceReleaser, row *ent.Download, verifyPack func(context.Context, *ent.Download) error) error {
+func checkImportedSource(ctx context.Context, db *store.Store, rootReadLock sync.Locker, files SourceReleaser, row *ent.Download, verifyPack PackEvidence) error {
 	catalog := db.Catalog
 	if row.SourcePath == "" || row.LibraryPath == "" {
-		return verifyPack(ctx, row)
+		return verifyPack.VerifyImportedPack(ctx, catalog, row)
 	}
 	// The primary placement is on the Download, with any extra placements
 	// journaled on its targets. Verify those before releasing the source.

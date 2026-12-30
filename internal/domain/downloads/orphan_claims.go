@@ -23,11 +23,15 @@ type OrphanNZBFast interface {
 	OrphanAbsent(ctx context.Context, marker, knownID string) (bool, error)
 }
 
+type ImportVerification interface {
+	VerifyImportedSource(context.Context, *ent.Download) error
+}
+
 type OrphanClients struct {
 	NZBFast                   OrphanNZBFast
 	NZBFastTarget             string
 	KeepCompleted, KeepFailed bool
-	VerifyImport              func(context.Context, *ent.Download) error
+	VerifyImport              ImportVerification
 }
 
 func (jobs *Jobs) ConfigureOrphanClients(clients OrphanClients) { jobs.orphanClients = clients }
@@ -229,7 +233,7 @@ func (checks orphanChecks) recheck(ctx context.Context, path string, captured *e
 	}
 	if captured.Phase == download.PhaseImported {
 		verify := checks.jobs.orphanClients.VerifyImport
-		if verify == nil || verify(ctx, captured) != nil {
+		if verify == nil || verify.VerifyImportedSource(ctx, captured) != nil {
 			return false, nil
 		}
 	}

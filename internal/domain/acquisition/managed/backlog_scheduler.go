@@ -3,6 +3,7 @@ package managed
 import (
 	"errors"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 
 	"context"
 	"fmt"
@@ -573,13 +574,34 @@ type DispatchRoute struct {
 
 type BacklogCandidates func(context.Context, *ent.Client, backlog.Rule, time.Time) (backlog.Set, error)
 type BacklogChange func(context.Context, *store.Tx, *identity.AuditSink, int64, string, string) error
-type RouteSearch func(*ent.Item, searchintent.Lane) DispatchRoute
+type MovieSearch interface {
+	StartAutomaticSearch(context.Context, *store.Tx, *ent.SearchIntent, *ent.ItemSlot, time.Time) (string, string, error)
+	StartBacklogSearch(context.Context, *store.Tx, *ent.SearchIntent, *ent.ItemSlot, time.Time) (string, string, error)
+}
 
-func (app *Service) ConfigureSearchQueue(candidates BacklogCandidates, changed BacklogChange, routeSearch RouteSearch, orderedRoutes ...DispatchRoute) {
+type TVSearch interface {
+	StartQueuedSearch(context.Context, *store.Tx, *ent.SearchIntent, *ent.ItemSlot, time.Time) (string, string, error)
+}
+
+func (app *Service) ConfigureSearchQueue(candidates BacklogCandidates, changed BacklogChange, movie MovieSearch, tv TVSearch) {
 	app.backlogCandidates = candidates
 	app.backlogChanged = changed
-	app.routeSearch = routeSearch
-	app.dispatchRoutes = slices.Clone(orderedRoutes)
+	app.dispatchRoutes = []DispatchRoute{
+		{ID: "movie:automatic", BudgetClass: "automatic", Start: movie.StartAutomaticSearch},
+		{ID: "movie:backlog", BudgetClass: "backlog", Start: movie.StartBacklogSearch},
+		{ID: "tv:interactive", BudgetClass: "interactive", Interactive: true, Start: tv.StartQueuedSearch},
+	}
+}
+
+func (app *Service) routeSearch(it *ent.Item, lane searchintent.Lane) DispatchRoute {
+	automatic, backlog, interactive := app.dispatchRoutes[0], app.dispatchRoutes[1], app.dispatchRoutes[2]
+	if it.Kind == item.KindEpisode {
+		return interactive
+	}
+	if lane == searchintent.LaneBacklog {
+		return backlog
+	}
+	return automatic
 }
 
 func (app *Service) SetBudgetForTest(available BudgetFunc) { app.budgetOverride = available }

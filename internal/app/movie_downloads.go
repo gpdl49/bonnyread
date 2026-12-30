@@ -7,6 +7,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/movie"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
@@ -28,7 +29,7 @@ func (app *App) movieAttempt(work workflow.Attempt) *movie.DownloadAttempt {
 		DownloadDegraded: app.downloadDegraded,
 		Staged:           app.staged,
 		InspectStaged:    app.inspectStaged,
-		VerifyPack:       app.verifyImportedPack,
+		VerifyPack:       tv.PackEvidence{},
 		SuppressWatch:    app.SuppressWatch,
 
 		RestoreTorrentTarget:  routing.RestoreTorrentTarget,
@@ -53,7 +54,7 @@ func (app *App) movieAttempt(work workflow.Attempt) *movie.DownloadAttempt {
 			return app.policyFailed(work, ctx, tx, row, subject, reason, options)
 		},
 		BlocklistNativeFailure: downloads.BlocklistNativeFailure,
-		RedownloadTargets:      app.requestTargetRedownloads,
+		RedownloadTargets:      app.downloadFailures().RedownloadTargets,
 		PlanFailedCleanup:      app.planFailedUsenetCleanup,
 		PlanImportedCleanup:    app.planImportedUsenetCleanup,
 		CheckSample:            app.checkSample,

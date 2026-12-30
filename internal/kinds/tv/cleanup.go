@@ -27,9 +27,7 @@ func (work *DownloadAttempt) CleanupClient(ctx context.Context) error {
 		},
 		// Pack evidence is checked before releasing its imported source.
 		func(ctx context.Context, row *ent.Download) error {
-			err := importing.ReleaseImportedSource(ctx, work.search.db, work.roots.RLocker(), work.files, row, func(ctx context.Context, row *ent.Download) error {
-				return VerifyImportedPack(ctx, work.search.db.Catalog, row)
-			})
+			err := importing.ReleaseImportedSource(ctx, work.search.db, work.roots.RLocker(), work.files, row, PackEvidence{})
 			if errors.Is(err, placement.ErrConflict) {
 				return downloads.ErrUnverifiedImport
 			}

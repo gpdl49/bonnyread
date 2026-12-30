@@ -33,7 +33,6 @@ type Service struct {
 	budgetOverride    BudgetFunc
 	backlogCandidates BacklogCandidates
 	backlogChanged    BacklogChange
-	routeSearch       RouteSearch
 	dispatchRoutes    []DispatchRoute
 }
 

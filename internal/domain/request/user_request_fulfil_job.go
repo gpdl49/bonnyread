@@ -147,7 +147,7 @@ func (w *FulfilWorker) fulfil(ctx context.Context, job *river.Job[FulfilArgs], r
 	if err != nil {
 		return err
 	}
-	if issue := w.service.kinds.InspectRoot(folder); issue != "" {
+	if issue := w.service.inspectRoot(folder); issue != "" {
 		return model.DeferFulfilment(model.RequestFulfilmentReasonStorageUnavailable, "The library root is unavailable.")
 	}
 	fence, err := db.Claim(ctx, "request:"+strconv.FormatInt(job.Args.RequestID, 10), job.JobRow)
@@ -159,7 +159,7 @@ func (w *FulfilWorker) fulfil(ctx context.Context, job *river.Job[FulfilArgs], r
 		if err != nil {
 			return err
 		}
-		if err := w.service.kinds.ApplyApproved(ctx, tx, model.FulfilmentScope{Intent: row, Root: *row.FulfilmentRootID}); err != nil {
+		if err := w.service.kindForIntent(row).ApplyApproved(ctx, tx, model.FulfilmentScope{Intent: row, Root: *row.FulfilmentRootID}); err != nil {
 			return model.FulfilmentProblem(err)
 		}
 		if err := RecordFulfilment(ctx, tx, row.ID); err != nil {

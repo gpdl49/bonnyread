@@ -133,7 +133,7 @@ func TestProfilePullNotifications(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s is not in the catalog", kind)
 			}
-			got, err := h.core.notificationAudience(ctx, h.core.store.Catalog, u.ID, eventType,
+			got, err := h.core.notificationAudience().CanReceive(ctx, h.core.store.Catalog, u.ID, eventType,
 				contract.Source{Subject: contract.Subject{Kind: profiles.ProfileDatabaseTarget, ID: fmt.Sprint(db)}})
 			if err != nil || got != want {
 				t.Fatalf("%s audience of %s = %v, %v", role, kind, got, err)

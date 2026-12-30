@@ -3,6 +3,7 @@ package request
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -13,14 +14,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 )
 
-type KindActions struct {
-	LookupExternal  func(context.Context, model.ExternalTarget, model.CheckExternalReference) (model.ConfirmTarget, error)
-	CheckSupport    func(context.Context, *store.Tx, string, model.Scope, model.AdmissionChoices) error
-	ResolveApproval func(context.Context, *store.Tx, *ent.Intent) (model.FulfilmentScope, error)
-	ApplyPending    func(context.Context, *store.Tx, model.FulfilmentScope) error
-	CheckRetry      func(context.Context, *store.Tx, model.FulfilmentScope) (model.RequestFulfilmentReason, error)
-	ApplyApproved   func(context.Context, *store.Tx, model.FulfilmentScope) error
-	InspectRoot     func(*ent.RootFolder) string
+type Kind interface {
+	LookupExternal(context.Context, model.ExternalTarget, model.CheckExternalReference) (model.ConfirmTarget, error)
+	CheckSupport(context.Context, *store.Tx, string, model.Scope, model.AdmissionChoices) error
+	ResolveApproval(context.Context, *store.Tx, *ent.Intent) (model.FulfilmentScope, error)
+	ApplyPending(context.Context, *store.Tx, model.FulfilmentScope) error
+	CheckRetry(context.Context, *store.Tx, model.FulfilmentScope) (model.RequestFulfilmentReason, error)
+	ApplyApproved(context.Context, *store.Tx, model.FulfilmentScope) error
 }
 
 type UserChange func(context.Context, string, func(*store.Tx, *identity.AuditSink, *ent.User) error) error
@@ -37,14 +37,15 @@ type Service struct {
 	auditTransact identity.AuditTransaction
 	userChange    UserChange
 	clock         func() time.Time
-	kinds         KindActions
+	movie, tv     Kind
+	inspectRoot   func(*ent.RootFolder) string
 	discovery     DiscoverySources
 }
 
-func NewService(db *store.Store, audit identity.AuditTransaction, userChange UserChange, clock func() time.Time, kinds KindActions,
+func NewService(db *store.Store, audit identity.AuditTransaction, userChange UserChange, clock func() time.Time, movie, tv Kind, inspectRoot func(*ent.RootFolder) string,
 	discovery DiscoverySources, wire WireFormat,
 ) *Service {
-	return &Service{store: db, auditTransact: audit, userChange: userChange, clock: clock, kinds: kinds, discovery: discovery, wire: wire}
+	return &Service{store: db, auditTransact: audit, userChange: userChange, clock: clock, movie: movie, tv: tv, inspectRoot: inspectRoot, discovery: discovery, wire: wire}
 }
 
 func problem(status int, code, detail string) error { return model.Problem(status, code, detail) }
@@ -77,4 +78,11 @@ func (app *Service) deferRequestFulfilment(ctx context.Context, tx *store.Tx, id
 	}
 	_, err = app.queueFulfilment(ctx, tx, id, reason, creator, permission, "")
 	return err
+}
+
+func (app *Service) kindForIntent(row *ent.Intent) Kind {
+	if repo.IsMovie(row) {
+		return app.movie
+	}
+	return app.tv
 }

@@ -21,7 +21,7 @@ func (app *App) tvPacks() *tv.Packs {
 			return errors.As(tvProblem(err), &refusal) && refusal.Status >= http.StatusBadRequest && refusal.Status < http.StatusInternalServerError
 		},
 		CaptureUsenetTarget: app.captureNZBFastTarget, RecordBlockedSubmission: recordBlockedSubmission,
-		UsenetOutage: app.usenetOutage, RememberUsenetOutage: rememberUsenetOutage, FailDownload: app.failDownload,
+		UsenetOutage: app.usenetOutage, RememberUsenetOutage: rememberUsenetOutage, FailDownload: app.downloadFailures().FailDownload,
 		PlanFailedUsenetCleanup: app.planFailedUsenetCleanup, PlanImportedUsenetCleanup: app.planImportedUsenetCleanup,
 		AvailableBytes: availableDirectoryBytes, SuppressWatch: app.SuppressWatch, EnqueueMetadata: app.enqueueMetadata,
 	})

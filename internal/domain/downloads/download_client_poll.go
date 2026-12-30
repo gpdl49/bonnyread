@@ -189,7 +189,7 @@ func (jobs *Jobs) RecordClientAbsences(ctx context.Context, target string, snaps
 				// The grab was abandoned: a TV season's holds covering its
 				// episodes are re-evaluated at once, as for a failed grab
 				// (EVL-079). Movie targets have no TV holds.
-				if err := jobs.resolveHolds(ctx, tx, row.ID); err != nil {
+				if err := jobs.holdResolver.ResolveDownloadHolds(ctx, tx, row.ID); err != nil {
 					return err
 				}
 			}

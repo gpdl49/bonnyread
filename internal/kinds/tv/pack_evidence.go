@@ -8,7 +8,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
-func VerifyImportedPack(ctx context.Context, catalog *ent.Client, row *ent.Download) error {
+type PackEvidence struct{}
+
+func (PackEvidence) VerifyImportedPack(ctx context.Context, catalog *ent.Client, row *ent.Download) error {
 	// Season packs journal each placement separately. Check their files
 	// again at cleanup, since a file can disappear after import commits.
 	pack, err := row.QueryTvPack().Only(ctx)

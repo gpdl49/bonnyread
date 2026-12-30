@@ -74,7 +74,7 @@ func (app *Service) RetryUserRequest(ctx context.Context, p access.Principal, id
 			case row.FulfilmentRootID == nil || (row.EntityID == nil && !repo.IsMovie(row)):
 				return problem(409, "conflict", "This request has no stored fulfilment plan. Withdraw it and request again.")
 			}
-			reason, err := app.kinds.CheckRetry(ctx, tx, model.FulfilmentScope{Intent: row, Root: *row.FulfilmentRootID})
+			reason, err := app.kindForIntent(row).CheckRetry(ctx, tx, model.FulfilmentScope{Intent: row, Root: *row.FulfilmentRootID})
 			if err != nil {
 				return err
 			}

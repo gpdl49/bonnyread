@@ -22,7 +22,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 )
 
-func NotificationAudience(ctx context.Context, catalog *ent.Client, principal access.Principal, kind contract.EventType, source contract.Source) (bool, error) {
+type NotificationAudience struct{}
+
+func (NotificationAudience) CanReceive(ctx context.Context, catalog *ent.Client, principal access.Principal, kind contract.EventType, source contract.Source) (bool, error) {
 	id, err := ParseCatalogID(source.Subject.ID)
 	if err != nil || source.Subject.Slot != MonitoringSlotID {
 		return false, nil

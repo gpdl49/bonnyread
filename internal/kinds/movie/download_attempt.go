@@ -48,7 +48,7 @@ type DownloadPorts struct {
 	DownloadDegraded            func(context.Context, *ent.Download) bool
 	Staged                      func(string) bool
 	InspectStaged               func(context.Context, string, string) (placement.Effect, error)
-	VerifyPack                  func(context.Context, *ent.Download) error
+	VerifyPack                  importing.PackEvidence
 	SuppressWatch               func(string, string)
 
 	RestoreTorrentTarget  func(context.Context, *ent.Download) (*ent.Download, error)

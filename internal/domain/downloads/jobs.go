@@ -15,6 +15,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
+type HoldResolver interface {
+	ResolveDownloadHolds(context.Context, *store.Tx, string) error
+}
+
 type Jobs struct {
 	orphanQueueMu   sync.Mutex
 	orphanQueue     orphanQueueSample
@@ -27,16 +31,16 @@ type Jobs struct {
 	hasNZBFast      func() bool
 	schedules       func() *schedule.Scheduler
 	clock           func() time.Time
-	resolveHolds    func(context.Context, *store.Tx, string) error
+	holdResolver    HoldResolver
 	publishActivity func(context.Context, *store.Tx, string, int64) error
 }
 
 func NewJobs(db *store.Store, root string, snapshots *ClientSnapshots, connection func(context.Context) (*torrenttransport.Connection, error),
 	nzbfastProbe func() func(context.Context) error, hasNZBFast func() bool, schedules func() *schedule.Scheduler,
-	clock func() time.Time, resolveHolds func(context.Context, *store.Tx, string) error,
+	clock func() time.Time, holdResolver HoldResolver,
 	publishActivity func(context.Context, *store.Tx, string, int64) error) *Jobs {
 	return &Jobs{store: db, downloadDir: root, snapshots: snapshots, connection: connection, nzbfastProbe: nzbfastProbe,
-		hasNZBFast: hasNZBFast, schedules: schedules, clock: clock, resolveHolds: resolveHolds, publishActivity: publishActivity}
+		hasNZBFast: hasNZBFast, schedules: schedules, clock: clock, holdResolver: holdResolver, publishActivity: publishActivity}
 }
 
 func (*Jobs) Name() string { return "downloads" }
