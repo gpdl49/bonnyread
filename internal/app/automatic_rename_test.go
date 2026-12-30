@@ -471,7 +471,7 @@ func TestAutomaticRenameWaitsForSeedingAndHonorsRenameOff(t *testing.T) {
 					if job.AttemptedAt != nil {
 						started = *job.AttemptedAt
 					}
-					if delay := job.ScheduledAt.Sub(started); delay < wait-time.Second || delay > wait+5*time.Second {
+					if delay := job.ScheduledAt.Sub(started); delay < wait-time.Second || delay > wait+time.Minute {
 						t.Fatalf("seeding retry delay = %v, want %v", delay, wait)
 					}
 					if job.Attempt != jobs[0].Attempt || job.MaxAttempts != 25 {

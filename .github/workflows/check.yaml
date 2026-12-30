@@ -63,7 +63,7 @@ jobs:
       - name: List and partition the Go race suites
         id: plan
         run: |
-          matrix=$(./scripts/check --plan-race-shards "$RUNNER_TEMP/race-plan" 4 6)
+          matrix=$(./scripts/check --plan-race-shards "$RUNNER_TEMP/race-plan" 5 8)
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     # Target 15 minutes measured wall time. Allow for a slow runner or cold
     # cache so the test output is available if a shard exceeds that target.
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.go.outputs.matrix) }}
