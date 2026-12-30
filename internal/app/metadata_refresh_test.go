@@ -29,15 +29,25 @@ func TestMetadataRefreshPlannerAndWorker(t *testing.T) {
 
 func checkMetadataRefreshPlannerAndWorker(t *testing.T, database store.DatabaseConfig) {
 	var tmdbFetches, finds atomic.Int32
+	var episodeMode atomic.Int32
 	providers := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v4/login":
 			fmt.Fprint(w, `{"data":{"token":"invented-token"}}`)
 		case "/v4/series/101/extended", "/v4/series/102/extended":
 			id := r.URL.Path[len("/v4/series/") : len("/v4/series/")+3]
-			fmt.Fprintf(w, `{"data":{"id":%s,"name":"Invented Ferry %s","status":{"name":"Continuing"}}}`, id, id)
+			fmt.Fprintf(w, `{"data":{"id":%s,"name":"Invented Ferry %s","status":{"name":"Continuing"},
+				"defaultSeasonType":1,"seasons":[{"id":%s1,"number":1,"type":{"id":1}}]}}`, id, id, id)
 		case "/v4/series/101/episodes/default", "/v4/series/102/episodes/default":
-			fmt.Fprintf(w, `{"data":{"series":{"id":%s},"episodes":[]}}`, r.URL.Path[len("/v4/series/"):len("/v4/series/")+3])
+			id := r.URL.Path[len("/v4/series/") : len("/v4/series/")+3]
+			switch episodeMode.Load() {
+			case 1:
+				fmt.Fprintf(w, `{"data":{"series":{"id":%s},"episodes":[]}}`, id)
+			case 2:
+				w.WriteHeader(http.StatusBadGateway)
+			default:
+				fmt.Fprintf(w, `{"data":{"series":{"id":%s},"episodes":[{"id":%s2,"seriesId":%s,"name":"Ferry Pilot","seasonNumber":1,"number":1}]}}`, id, id, id)
+			}
 		case "/3/find/102":
 			finds.Add(1)
 			fmt.Fprint(w, `{"movie_results":[],"tv_results":[{"id":62,"name":"Invented Ferry"}]}`)
@@ -111,4 +121,21 @@ func checkMetadataRefreshPlannerAndWorker(t *testing.T, database store.DatabaseC
 		after.TermsDeadline == nil {
 		t.Fatalf("root after refresh = %+v", after)
 	}
+	episode, err := db.TVEpisodeByTVDBID(ctx, 1012)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []int32{1, 2} {
+		episodeMode.Store(mode)
+		active := db.Catalog.MetadataRefresh.GetX(ctx, root.ID)
+		failed, err := h.core.metadataRefreshJobs().Run(ctx, active)
+		if err != nil || failed.Outcome != refresh.OutcomeError {
+			t.Fatalf("episode feed mode %d: %+v, %v", mode, failed, err)
+		}
+		current, err := db.TVEpisodeByTVDBID(ctx, 1012)
+		if err != nil || current.ID != episode.ID || !current.UpdatedAt.Equal(episode.UpdatedAt) {
+			t.Fatalf("episode feed mode %d changed the episode: %+v, %v", mode, current, err)
+		}
+	}
+
 }

@@ -139,7 +139,7 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 	if len(dailyOffers) != 0 {
 		// Dates need not fall in a TVDB season numbered by year. Route each
 		// offer to its actual season(s) in one batched catalogue read.
-		episodes, err := catalog.EpisodeInfo.Query().Where(episodeinfo.AirDateIn(dates...),
+		episodes, err := catalog.EpisodeInfo.Query().Where(episodeinfo.AirDateIn(dates...), episodeinfo.ProviderDeletedEQ(false),
 			episodeinfo.HasSeasonWith(entity.ParentIDIn(seriesIDs...))).WithSeason().All(ctx)
 		if err != nil {
 			return nil, err

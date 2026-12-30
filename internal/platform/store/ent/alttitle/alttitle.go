@@ -111,6 +111,7 @@ const (
 	SourceSceneMapping Source = "scene_mapping"
 	SourceXem          Source = "xem"
 	SourceUser         Source = "user"
+	SourceMerged       Source = "merged"
 )
 
 func (s Source) String() string {
@@ -120,7 +121,7 @@ func (s Source) String() string {
 // SourceValidator is a validator for the "source" field enum values. It is called by the builders before save.
 func SourceValidator(s Source) error {
 	switch s {
-	case SourceMetadata, SourceSceneMapping, SourceXem, SourceUser:
+	case SourceMetadata, SourceSceneMapping, SourceXem, SourceUser, SourceMerged:
 		return nil
 	default:
 		return fmt.Errorf("alttitle: invalid enum value for source field: %q", s)

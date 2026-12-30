@@ -3,7 +3,6 @@ package movie
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
@@ -23,14 +22,15 @@ const Slot = "1080p"
 
 type Catalogue struct {
 	now             func() time.Time
+	db              *ent.Client
 	legacyIndexer   func() *acquisition.Client
 	tmdb            *tmdb.Client
 	queueItemSearch func(context.Context, *store.Tx, int64, searchintent.Lane, string, *string) (int, error)
 }
 
-func NewCatalogue(legacyIndexer func() *acquisition.Client, metadata *tmdb.Client,
+func NewCatalogue(db *ent.Client, legacyIndexer func() *acquisition.Client, metadata *tmdb.Client,
 	queueItemSearch func(context.Context, *store.Tx, int64, searchintent.Lane, string, *string) (int, error), now func() time.Time) *Catalogue {
-	return &Catalogue{now: now, legacyIndexer: legacyIndexer, tmdb: metadata, queueItemSearch: queueItemSearch}
+	return &Catalogue{db: db, now: now, legacyIndexer: legacyIndexer, tmdb: metadata, queueItemSearch: queueItemSearch}
 }
 
 type Problem struct {
@@ -65,35 +65,24 @@ func (s *Catalogue) Monitor(ctx context.Context, tx *store.Tx, principal access.
 	if err := AuthorizeMonitor(ctx, tx.Catalog, principal); err != nil {
 		return nil, err
 	}
-	// Adding a monitored movie again is idempotent; another movie is added
-	// beside it (multi-movie library).
-	monitored, err := catalogrow.MonitoredMovies(ctx, tx.Catalog)
+	// Adding a monitored movie again is idempotent, including via an old ID.
+	known, err := moviecatalog.MovieByExternalID(ctx, tx.Catalog, input.ID)
 	if err != nil {
 		return nil, err
 	}
-	if i := slices.IndexFunc(monitored, func(m *catalogrow.Movie) bool { return m.MetadataID == input.ID }); i >= 0 {
-		prior := monitored[i]
-		if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
-			if err := moviecatalog.SetMovieRuntime(ctx, tx, prior.ID, *input.RuntimeMinutes); err != nil {
-				return nil, err
+	if known != nil {
+		prior, err := catalogrow.MovieByID(ctx, tx.Catalog, known.ID)
+		if err == nil && prior.Monitored {
+			if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
+				if err := moviecatalog.SetMovieRuntime(ctx, tx, prior.ID, *input.RuntimeMinutes); err != nil {
+					return nil, err
+				}
+				return catalogrow.MovieByID(ctx, tx.Catalog, prior.ID)
 			}
-			if prior, err = catalogrow.MovieByID(ctx, tx.Catalog, prior.ID); err != nil {
-				return nil, err
-			}
+			return prior, nil
 		}
-		return prior, nil
-	}
-	if strings.HasPrefix(input.ID, "tmdb:") {
-		adoptedIDs := make([]string, 0, len(input.ExternalIDs))
-		for _, id := range input.ExternalIDs {
-			adoptedIDs = append(adoptedIDs, "library:"+id)
-		}
-		movies, err := catalogrow.AllMovies(ctx, tx.Catalog)
-		if err != nil {
+		if err != nil && !ent.IsNotFound(err) {
 			return nil, err
-		}
-		if slices.ContainsFunc(movies, func(m *catalogrow.Movie) bool { return slices.Contains(adoptedIDs, m.MetadataID) }) {
-			return nil, problem(409, "title_exists", "This movie already exists in the library")
 		}
 	}
 	var availability *titleslot.MinimumAvailability

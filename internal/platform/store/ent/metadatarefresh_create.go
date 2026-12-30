@@ -68,6 +68,20 @@ func (_c *MetadataRefreshCreate) SetRootID(v string) *MetadataRefreshCreate {
 	return _c
 }
 
+// SetMergeTarget sets the "merge_target" field.
+func (_c *MetadataRefreshCreate) SetMergeTarget(v string) *MetadataRefreshCreate {
+	_c.mutation.SetMergeTarget(v)
+	return _c
+}
+
+// SetNillableMergeTarget sets the "merge_target" field if the given value is not nil.
+func (_c *MetadataRefreshCreate) SetNillableMergeTarget(v *string) *MetadataRefreshCreate {
+	if v != nil {
+		_c.SetMergeTarget(*v)
+	}
+	return _c
+}
+
 // SetEntityID sets the "entity_id" field.
 func (_c *MetadataRefreshCreate) SetEntityID(v int64) *MetadataRefreshCreate {
 	_c.mutation.SetEntityID(v)
@@ -376,6 +390,10 @@ func (_c *MetadataRefreshCreate) createSpec() (*MetadataRefresh, *sqlgraph.Creat
 	if value, ok := _c.mutation.RootID(); ok {
 		_spec.SetField(metadatarefresh.FieldRootID, field.TypeString, value)
 		_node.RootID = value
+	}
+	if value, ok := _c.mutation.MergeTarget(); ok {
+		_spec.SetField(metadatarefresh.FieldMergeTarget, field.TypeString, value)
+		_node.MergeTarget = &value
 	}
 	if value, ok := _c.mutation.Policy(); ok {
 		_spec.SetField(metadatarefresh.FieldPolicy, field.TypeEnum, value)

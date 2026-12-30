@@ -25,6 +25,8 @@ const (
 	FieldRootKind = "root_kind"
 	// FieldRootID holds the string denoting the root_id field in the database.
 	FieldRootID = "root_id"
+	// FieldMergeTarget holds the string denoting the merge_target field in the database.
+	FieldMergeTarget = "merge_target"
 	// FieldEntityID holds the string denoting the entity_id field in the database.
 	FieldEntityID = "entity_id"
 	// FieldItemID holds the string denoting the item_id field in the database.
@@ -75,6 +77,7 @@ var Columns = []string{
 	FieldRootSource,
 	FieldRootKind,
 	FieldRootID,
+	FieldMergeTarget,
 	FieldEntityID,
 	FieldItemID,
 	FieldPolicy,
@@ -203,6 +206,11 @@ func ByRootKind(opts ...sql.OrderTermOption) OrderOption {
 // ByRootID orders the results by the root_id field.
 func ByRootID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRootID, opts...).ToFunc()
+}
+
+// ByMergeTarget orders the results by the merge_target field.
+func ByMergeTarget(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMergeTarget, opts...).ToFunc()
 }
 
 // ByEntityID orders the results by the entity_id field.

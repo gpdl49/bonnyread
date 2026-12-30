@@ -10,7 +10,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/metadatadoc"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
@@ -91,14 +91,15 @@ func (repo *Repository) MarkMovieRefreshDue(ctx context.Context, values []string
 	return marked, nil
 }
 
-// CountMissingMovies counts library entries whose active TMDb ID returned 404.
+// CountMissingMovies counts tombstoned TMDb movies retained in the library.
 func (repo *Repository) CountMissingMovies(ctx context.Context) (int, error) {
-	return repo.db.Catalog.ExternalID.Query().Where(LibraryMovieIDs(), func(s *sql.Selector) {
-		docs := sql.Table(metadatadoc.Table)
-		s.Where(sql.Exists(sql.Select(docs.C(metadatadoc.FieldID)).From(docs).Where(sql.And(
-			sql.EQ(docs.C(metadatadoc.FieldSource), "tmdb"),
-			sql.EQ(docs.C(metadatadoc.FieldKind), "movie"),
-			sql.EQ(docs.C(metadatadoc.FieldStatus), "not_found"),
-			sql.ColumnsEQ(docs.C(metadatadoc.FieldSourceID), s.C(externalid.FieldValue))))))
-	}).Count(ctx)
+	return repo.db.Catalog.Item.Query().Where(item.KindEQ(item.KindMovie), item.CatalogStateEQ(item.CatalogStateTombstoned),
+		func(s *sql.Selector) {
+			ids, titles := sql.Table(externalid.Table), sql.Table(title.Table)
+			s.Where(sql.Exists(sql.Select(ids.C(externalid.FieldID)).From(ids).Where(sql.And(
+				sql.EQ(ids.C(externalid.FieldProvider), "tmdb"),
+				sql.ColumnsEQ(ids.C(externalid.FieldItemID), s.C(item.FieldID))))))
+			s.Where(sql.Exists(sql.Select(titles.C(title.FieldID)).From(titles).
+				Where(sql.ColumnsEQ(titles.C(title.FieldItemID), s.C(item.FieldID)))))
+		}).Count(ctx)
 }

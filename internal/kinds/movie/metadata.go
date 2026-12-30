@@ -10,9 +10,20 @@ import (
 	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
+	"github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 )
 
 func (s *Catalogue) Lookup(ctx context.Context, metadataID string) (acquisition.Movie, error) {
+	if s.db != nil {
+		known, err := catalog.MovieByExternalID(ctx, s.db, metadataID)
+		if err != nil {
+			return acquisition.Movie{}, err
+		}
+		if known != nil && known.ReleaseAt != nil {
+			return acquisition.Movie{ID: metadataID, Title: known.Title, Year: known.ReleaseAt.Year(), RuntimeMinutes: known.RuntimeMin,
+				ExternalIDs: []string{metadataID}}, nil
+		}
+	}
 	id, native := strings.CutPrefix(metadataID, "tmdb:")
 	if !native {
 		found, err := s.legacyIndexer().Metadata(ctx, metadataID)

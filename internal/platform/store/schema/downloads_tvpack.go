@@ -52,7 +52,9 @@ func (TVPackDownload) Edges() []ent.Edge {
 func (TVPackDownload) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("search_job_id", "search_created_at", "release_id").Unique(),
-		index.Fields("title_slot_id", "release_id").Unique(),
+		// Catalogue folds can bring two already-submitted packs together.
+		// The slot lock and a lookup still reject duplicate new grabs.
+		index.Fields("title_slot_id", "release_id"),
 	}
 }
 

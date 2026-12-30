@@ -150,7 +150,10 @@ func (c *Client) Fetch(ctx context.Context, target metadata.Ref, opts metadata.F
 	}
 	if !result.NotModified {
 		if *responseID != id {
-			return nil, errors.New("TMDb response did not contain the requested ID")
+			if *responseID <= 0 {
+				return nil, errors.New("TMDb response contained no ID")
+			}
+			return nil, &metadata.RedirectedError{To: ref(target.Kind, *responseID)}
 		}
 		result.Record = record
 	}

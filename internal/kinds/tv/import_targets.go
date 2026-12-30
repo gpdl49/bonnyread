@@ -100,6 +100,6 @@ func (work *DownloadAttempt) planExtraTarget(ctx context.Context, target *ent.Do
 func (work *DownloadAttempt) placeExtraTarget(ctx context.Context, row *ent.Download, target *ent.DownloadTarget, adoption *libraryadoption.Library, reserve int64, claims importing.DestinationClaims) (importing.TargetPlacement, error) {
 	return importing.PlaceExtraTarget(ctx, work.search.db.Catalog,
 		func(ctx context.Context, root *ent.RootFolder, effect placement.Effect) (placement.Transfer, error) {
-			return work.PlaceImport(ctx, root, adoption, effect)
+			return work.placeImport(ctx, row, root, adoption, effect, nil)
 		}, downloads.ImportSpaceCheck(work.ports.AvailableBytes, row.SizeBytes, reserve), row, target, claims)
 }

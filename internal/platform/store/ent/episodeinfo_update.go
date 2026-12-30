@@ -91,6 +91,20 @@ func (_u *EpisodeInfoUpdate) AddEpisodeNumber(v int) *EpisodeInfoUpdate {
 	return _u
 }
 
+// SetProviderDeleted sets the "provider_deleted" field.
+func (_u *EpisodeInfoUpdate) SetProviderDeleted(v bool) *EpisodeInfoUpdate {
+	_u.mutation.SetProviderDeleted(v)
+	return _u
+}
+
+// SetNillableProviderDeleted sets the "provider_deleted" field if the given value is not nil.
+func (_u *EpisodeInfoUpdate) SetNillableProviderDeleted(v *bool) *EpisodeInfoUpdate {
+	if v != nil {
+		_u.SetProviderDeleted(*v)
+	}
+	return _u
+}
+
 // SetAbsoluteNumber sets the "absolute_number" field.
 func (_u *EpisodeInfoUpdate) SetAbsoluteNumber(v int) *EpisodeInfoUpdate {
 	_u.mutation.ResetAbsoluteNumber()
@@ -479,6 +493,9 @@ func (_u *EpisodeInfoUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.AddedEpisodeNumber(); ok {
 		_spec.AddField(episodeinfo.FieldEpisodeNumber, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.ProviderDeleted(); ok {
+		_spec.SetField(episodeinfo.FieldProviderDeleted, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.AbsoluteNumber(); ok {
 		_spec.SetField(episodeinfo.FieldAbsoluteNumber, field.TypeInt, value)
 	}
@@ -665,6 +682,20 @@ func (_u *EpisodeInfoUpdateOne) SetNillableEpisodeNumber(v *int) *EpisodeInfoUpd
 // AddEpisodeNumber adds value to the "episode_number" field.
 func (_u *EpisodeInfoUpdateOne) AddEpisodeNumber(v int) *EpisodeInfoUpdateOne {
 	_u.mutation.AddEpisodeNumber(v)
+	return _u
+}
+
+// SetProviderDeleted sets the "provider_deleted" field.
+func (_u *EpisodeInfoUpdateOne) SetProviderDeleted(v bool) *EpisodeInfoUpdateOne {
+	_u.mutation.SetProviderDeleted(v)
+	return _u
+}
+
+// SetNillableProviderDeleted sets the "provider_deleted" field if the given value is not nil.
+func (_u *EpisodeInfoUpdateOne) SetNillableProviderDeleted(v *bool) *EpisodeInfoUpdateOne {
+	if v != nil {
+		_u.SetProviderDeleted(*v)
+	}
 	return _u
 }
 
@@ -1085,6 +1116,9 @@ func (_u *EpisodeInfoUpdateOne) sqlSave(ctx context.Context) (_node *EpisodeInfo
 	}
 	if value, ok := _u.mutation.AddedEpisodeNumber(); ok {
 		_spec.AddField(episodeinfo.FieldEpisodeNumber, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ProviderDeleted(); ok {
+		_spec.SetField(episodeinfo.FieldProviderDeleted, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.AbsoluteNumber(); ok {
 		_spec.SetField(episodeinfo.FieldAbsoluteNumber, field.TypeInt, value)

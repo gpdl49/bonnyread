@@ -1397,6 +1397,7 @@
   TestLiveTMDb
   TestLiveValidateTMDb
   TestMalformedResponse
+  TestMovieReplacementIsReportedWithoutFollowing
   TestMovieSearchExcludesAdult
   TestPurgeDocumentDropsTVContentRatings
   TestPurgeDocumentKeepsIdentityAndDropsDescriptions
@@ -1731,6 +1732,7 @@
   TestUnsupportedFieldsCarryNoValueOrTarget
 [internal/kinds/movie]
   TestMovieChangePlannerWith5000Movies
+  TestMovieIdentityFoldAndRelink
   TestMovieMetadataNotFoundAnd200DayOutage
   TestMovieRefreshFollowsAdoptionTitleAndYearOnceTheyMatchTMDb
 [internal/kinds/movie/catalog]
@@ -1794,6 +1796,9 @@
   TestTVAcquisitionEligibility
   TestTVAddPathsRecordIntents
   TestTVFileLinksSeveralEpisodes
+  TestTVIdentityDeletionAndRekey
+  TestTVIdentityFold
+  TestTVIdentityFold1000EpisodesSQLite
   TestTVImportJournalIsWrittenOnce
   TestTVLibraryAndScopedTitles
   TestTVObservationSharesFenceAndQueue
@@ -2128,6 +2133,7 @@
   TestBlackholeUpgradeOldDownload
   TestCatalogFileConstraints
   TestCatalogFilesMigrationIsExpandOnly
+  TestCatalogIdentityPopulatedUpgrade
   TestCatalogSubtitleUpgrade
   TestChangeCursorRoundTrip
   TestChangeLogSQLiteOrderAuditAndBounds

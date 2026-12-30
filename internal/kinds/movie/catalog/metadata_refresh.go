@@ -39,7 +39,7 @@ func MovieMetadataID(ctx context.Context, db *store.Store, itemID int64) (*ent.E
 
 // ApplyMovieMetadata commits the document, fields, event and schedule together.
 // A nil movie is the provider's not-found verdict. The library stays in place
-// and MetadataDoc.Status is the handoff for catalog identity repair (G1).
+// and its metadata refresh stops.
 func ApplyMovieMetadata(ctx context.Context, db *store.Store, root *ent.MetadataRefresh, movie *tmdb.Movie,
 	doc metadatarepo.MetadataDocInput, revalidated *ent.MetadataDoc, finish metadatarepo.RefreshOutcome, wake func(context.Context, *store.Tx, int64) error) (changed bool, saved *ent.MetadataRefresh, err error) {
 	var projection json.RawMessage
@@ -53,27 +53,29 @@ func ApplyMovieMetadata(ctx context.Context, db *store.Store, root *ent.Metadata
 		}
 	}
 	err = db.Transact(ctx, func(tx *store.Tx) error {
-		current, err := tx.Catalog.MetadataRefresh.Get(ctx, root.ID)
+		id, err := metadatarepo.RefreshIdentity(ctx, tx, root, finish.At)
+		if errors.Is(err, metadatarepo.ErrIdentityChanged) {
+			return nil
+		}
 		if err != nil {
 			return err
-		}
-		if current.LastAttemptAt != nil && !current.LastAttemptAt.Before(finish.At) {
-			return nil // a newer result already committed
-		}
-		active, err := tx.Catalog.ExternalID.Query().Where(metadatarepo.LibraryMovieIDs(),
-			externalid.ItemIDEQ(*root.ItemID), externalid.ValueEQ(root.RootID)).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if !active {
-			return tx.Catalog.MetadataRefresh.DeleteOneID(root.ID).Exec(ctx)
 		}
 		if movie == nil && revalidated == nil {
 			if err := metadatarepo.MarkMetadataNotFound(ctx, tx.Catalog, doc.Source, doc.Kind, doc.SourceID, finish.At); err != nil {
 				return err
 			}
-			saved, err = metadatarepo.FinishRefresh(ctx, tx.Catalog, root.ID, finish)
-			return err
+			if err := tx.BeforeAvailabilityChange(ctx, store.AvailabilityImpact{ItemIDs: []int64{*id.ItemID}}); err != nil {
+				return err
+			}
+			if err := metadatarepo.Tombstone(ctx, tx, id, finish.At); err != nil {
+				return err
+			}
+			row, err := tx.Catalog.Item.Get(ctx, *id.ItemID)
+			if err != nil {
+				return err
+			}
+			return metadatarepo.IdentityIssue(ctx, tx, metadatarepo.RemovedUpstream, metadatarepo.IdentitySubject(id),
+				map[string]string{"message": "Removed from TMDb", "providerId": id.Value, "kind": "movie", "title": row.Title}, finish.At)
 		}
 		prior, err := metadatarepo.MetadataDoc(ctx, tx.Catalog, doc.Source, doc.Kind, doc.SourceID)
 		if err != nil && !ent.IsNotFound(err) {
@@ -129,7 +131,7 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 		return err
 	}
 	owner, err := tx.Catalog.Title.Query().Where(title.ItemIDEQ(itemID)).Only(ctx)
-	if err != nil {
+	if err != nil && !ent.IsNotFound(err) {
 		return err
 	}
 	var previous tmdb.Movie
@@ -140,13 +142,13 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 	}
 	// Only a disk import can initially supply a local title or year.
 	var adopted bool
-	if previous.Title == "" {
+	if previous.Title == "" && owner != nil {
 		adopted, err = tx.Catalog.Intent.Query().Where(intent.TitleIDEQ(owner.ID), intent.OriginEQ(intent.OriginDiskImport)).Exist(ctx)
 		if err != nil {
 			return err
 		}
 	}
-	update := row.Update().SetTmdbMetadata(projection)
+	update := row.Update().SetTmdbMetadata(projection).SetCatalogState(item.CatalogStateComplete)
 	name := strings.TrimSpace(movie.Title)
 	cleanName := catalogrow.CleanTitle(name)
 	titleMatches := row.CleanTitle == catalogrow.CleanTitle(previous.Title)
@@ -184,6 +186,9 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 		if err := addMovieExternalIDs(ctx, tx, itemID, movieExternalIDs([]string{"imdb:" + imdb})); err != nil {
 			return err
 		}
+	}
+	if owner == nil {
+		return nil
 	}
 	return tx.Publish(ctx, "movie", MovieRefreshedEvent, MovieRefreshDelta{
 		Type: MovieRefreshedEvent, TitleID: owner.ID, ItemID: itemID, MovieUpdated: true,

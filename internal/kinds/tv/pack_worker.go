@@ -458,7 +458,7 @@ func (work packAttempt) checkRecoveryObservation(ctx context.Context, row *ent.D
 		if err != nil {
 			return err
 		}
-		if slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath {
+		if !foldedPackPlacement(pack) && (slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath) {
 			return river.JobCancel(ErrPackStale)
 		}
 		target, err := PackRootTarget(ctx, tx.Catalog, pack.RootFolderID)
