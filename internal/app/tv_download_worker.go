@@ -349,7 +349,7 @@ func (app *App) tvGrabEnded(ctx context.Context, tx *store.Tx, after *ent.Downlo
 			return err
 		}
 		if !fromPolicy {
-			if err := blocklistDownload(ctx, tx, after, after.Detail, after.TorrentTarget != ""); err != nil {
+			if err := downloads.BlocklistDownload(ctx, tx, after, after.Detail, after.TorrentTarget != ""); err != nil {
 				return err
 			}
 		}

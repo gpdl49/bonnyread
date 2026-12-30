@@ -421,7 +421,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 		return httpapi.Reply{}, err
 	}
 	if existing && candidate.Accepted {
-		blocked, err := releaseBlocked(ctx, tx.Catalog, candidate, "")
+		blocked, err := downloads.ReleaseBlocked(ctx, tx.Catalog, candidate, "")
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
@@ -473,7 +473,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 		obligation = &captured
 	}
 	// The blocklist may have grown since the search was evaluated (EVL-058).
-	blocked, err := releaseBlocked(ctx, tx.Catalog, candidate, "")
+	blocked, err := downloads.ReleaseBlocked(ctx, tx.Catalog, candidate, "")
 	if err != nil {
 		return nil, nil, err
 	}

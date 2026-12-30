@@ -62,7 +62,7 @@ import (
 
 const (
 	Slot                = "1080p"
-	IndexerID           = "fixture-newznab"
+	IndexerID           = downloads.FixtureIndexerID
 	BuildVersion        = "0.2.0"
 	MinClientAPIVersion = "0.1.0"
 )

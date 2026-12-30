@@ -48,7 +48,7 @@ func (app *App) failDownload(ctx context.Context, tx *store.Tx, row *ent.Downloa
 		if client.torrent {
 			protocol = blocklist.ProtocolTorrent
 		}
-		if err := blocklistRelease(ctx, tx, row, reason, protocol, downloads.KnownPublic(row.Private), now); err != nil {
+		if err := downloads.BlocklistRelease(ctx, tx, row, reason, protocol, downloads.KnownPublic(row.Private), now); err != nil {
 			return err
 		}
 	}

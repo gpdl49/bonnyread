@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -252,10 +254,10 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return targetMovieID(ctx, tx, row.ID, movie.ID) }); err != nil {
 		t.Fatal(err)
 	}
-	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return blocklistDownload(ctx, tx, row, "add_rejected") }); err != nil {
+	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return downloads.BlocklistDownload(ctx, tx, row, "add_rejected") }); err != nil {
 		t.Fatal(err)
 	}
-	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return blocklistDownload(ctx, tx, row, "add_rejected") }); err != nil {
+	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return downloads.BlocklistDownload(ctx, tx, row, "add_rejected") }); err != nil {
 		t.Fatal(err)
 	}
 	wantItem := movie.APIID()

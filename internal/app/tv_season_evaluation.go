@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
@@ -125,11 +127,11 @@ func readTVSeasonEvaluation(ctx context.Context, engine releaseparser.Engine, ca
 	if err != nil {
 		return nil, err
 	}
-	blocklist, err := loadBlocklist(ctx, catalog, now)
+	blocklist, err := downloads.LoadBlocklist(ctx, catalog, now)
 	if err != nil {
 		return nil, err
 	}
-	snapshot.target.Blocklisted = blocklist.lookup
+	snapshot.target.Blocklisted = blocklist.Lookup
 	return snapshot, snapshot.loadEpisodes(ctx, catalog, placement, seasonID, now, ownGrabID)
 }
 

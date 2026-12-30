@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/oapi-codegen/nullable"
@@ -47,7 +49,7 @@ func TestBlocklistIdentityAndExpiry(t *testing.T) {
 	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return targetMovieID(ctx, tx, row.ID, movie.ID) }); err != nil {
 		t.Fatal(err)
 	}
-	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return blocklistDownload(ctx, tx, row, "torrent_error", true) }); err != nil {
+	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return downloads.BlocklistDownload(ctx, tx, row, "torrent_error", true) }); err != nil {
 		t.Fatal(err)
 	}
 	entry, err := core.store.Catalog.Blocklist.Query().Where(blocklist.DownloadIDEQ(row.ID)).Only(ctx)
@@ -57,20 +59,20 @@ func TestBlocklistIdentityAndExpiry(t *testing.T) {
 		t.Fatalf("blocklist entry = %+v %v", entry, err)
 	}
 
-	index, err := loadBlocklist(ctx, core.store.Catalog, time.Now())
+	index, err := downloads.LoadBlocklist(ctx, core.store.Catalog, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The same torrent from another indexer, under another title, matches
 	// on its hash; a torrent with another hash does not.
-	if _, ok := index.lookup(evaluate.Release{ID: "managed:tracker-b:7", IndexerID: "tracker-b", Title: "Other", InfoHash: strings.ToUpper(blockHash)}); !ok {
+	if _, ok := index.Lookup(evaluate.Release{ID: "managed:tracker-b:7", IndexerID: "tracker-b", Title: "Other", InfoHash: strings.ToUpper(blockHash)}); !ok {
 		t.Fatal("info hash did not match across indexers")
 	}
-	if _, ok := index.lookup(evaluate.Release{ID: "managed:tracker-b:8", IndexerID: "tracker-b", Title: "Other", InfoHash: strings.Repeat("f", 40)}); ok {
+	if _, ok := index.Lookup(evaluate.Release{ID: "managed:tracker-b:8", IndexerID: "tracker-b", Title: "Other", InfoHash: strings.Repeat("f", 40)}); ok {
 		t.Fatal("another hash matched")
 	}
 	// The (title, size) fallback now has the recorded size.
-	if _, ok := index.lookup(evaluate.Release{ID: "managed:tracker-c:9", IndexerID: "tracker-c", Title: row.ReleaseTitle, Size: size}); !ok {
+	if _, ok := index.Lookup(evaluate.Release{ID: "managed:tracker-c:9", IndexerID: "tracker-c", Title: row.ReleaseTitle, Size: size}); !ok {
 		t.Fatal("title and size fallback did not match")
 	}
 
@@ -114,7 +116,7 @@ func TestBlocklistIdentityAndExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return blocklistDownload(ctx, tx, stalled, "no_progress", true) }); err != nil {
+	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return downloads.BlocklistDownload(ctx, tx, stalled, "no_progress", true) }); err != nil {
 		t.Fatal(err)
 	}
 	if got := core.store.Catalog.Blocklist.Query().Where(blocklist.DownloadIDEQ(stalled.ID)).OnlyX(ctx); got.ExpiresAt != nil || got.ItemID != nil {

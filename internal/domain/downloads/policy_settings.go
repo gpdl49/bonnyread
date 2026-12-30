@@ -9,6 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpolicy"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpolicysettings"
 )
 
 const PolicySettingsID = "global"
@@ -103,6 +104,39 @@ func SyncStallPolicies(ctx context.Context, tx *store.Tx, public, private int64)
 		if _, err := tx.Catalog.DownloadPolicy.Update().Where(downloadpolicy.IDEQ(id)).SetAfterSeconds(seconds).Save(ctx); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func ReplacePolicies(ctx context.Context, tx *store.Tx, policies []policy.Policy, simulate bool) error {
+
+	if _, err := tx.Catalog.DownloadPolicy.Delete().Exec(ctx); err != nil {
+		return err
+	}
+	for position, p := range policies {
+		scope, err := json.Marshal(p.Scope)
+		if err != nil {
+			return err
+		}
+		params, err := json.Marshal(p.Params)
+		if err != nil {
+			return err
+		}
+		action, err := json.Marshal(p.ActionParams)
+		if err != nil {
+			return err
+		}
+		if err := tx.Catalog.DownloadPolicy.Create().SetID(p.ID).SetName(p.Name).SetEnabled(p.Enabled).SetPriority(p.Priority).
+			SetCondition(downloadpolicy.Condition(p.Condition)).SetScope(scope).SetAfterSeconds(p.AfterSeconds).SetParams(params).
+			SetAction(downloadpolicy.Action(p.Action)).SetActionParams(action).SetSimulate(p.Simulate).SetPosition(position).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Catalog.DownloadPolicySettings.Delete().Where(downloadpolicysettings.IDEQ(PolicySettingsID)).Exec(ctx); err != nil {
+		return err
+	}
+	if err := tx.Catalog.DownloadPolicySettings.Create().SetID(PolicySettingsID).SetSimulate(simulate).Exec(ctx); err != nil {
+		return err
 	}
 	return nil
 }

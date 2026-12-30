@@ -435,7 +435,7 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 					failed = err
 				} else if fromPolicy {
 					failed = work.policyFailed(ctx, tx, row, downloads.NZBFastPolicySubject("movie"), observation.Detail, options)
-				} else if failed = blocklistDownload(ctx, tx, row, observation.Detail); failed == nil && work.job.Args.Requester == "" {
+				} else if failed = downloads.BlocklistDownload(ctx, tx, row, observation.Detail); failed == nil && work.job.Args.Requester == "" {
 					// Automatic grabs search again (DLD-089 step 4).
 					failed = work.app.requestTargetRedownloads(ctx, tx, row.ID, time.Now().UTC())
 				}

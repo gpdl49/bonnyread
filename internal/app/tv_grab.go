@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"context"
@@ -241,11 +242,11 @@ func (app *App) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot 
 	if err != nil {
 		return err
 	}
-	blocklist, err := loadBlocklist(ctx, catalog, time.Now())
+	blocklist, err := downloads.LoadBlocklist(ctx, catalog, time.Now())
 	if err != nil {
 		return err
 	}
-	eval.target.Blocklisted = blocklist.lookup
+	eval.target.Blocklisted = blocklist.Lookup
 	root, err := catalog.RootFolder.Get(ctx, placement.RootFolderID)
 	if err != nil {
 		return notFound(err, "TV library root not found.")

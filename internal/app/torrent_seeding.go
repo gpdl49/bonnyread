@@ -137,7 +137,7 @@ func (work attempt) torrentFailed(ctx context.Context, tx *store.Tx, failed *ent
 		return err
 	}
 	if !fromPolicy || options.Blocklist {
-		if err := blocklistRelease(ctx, tx, row, reason, blocklist.ProtocolTorrent, downloads.KnownPublic(row.Private), now); err != nil {
+		if err := downloads.BlocklistRelease(ctx, tx, row, reason, blocklist.ProtocolTorrent, downloads.KnownPublic(row.Private), now); err != nil {
 			return err
 		}
 	}
