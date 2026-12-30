@@ -80,6 +80,7 @@ type OrphanOptions struct {
 	Now                time.Time
 	Identify           func(context.Context, string) (Candidate, error)
 	PurgeClaims        func(context.Context) ([]string, error)
+	CanPurge           func(context.Context, string) (bool, error)
 }
 
 // Candidate supplies positive provenance and a fresh claim check for a path.
@@ -529,6 +530,15 @@ func purge(ctx context.Context, quarantine string, slots, claimed []string, o Or
 		if o.Identify != nil && (tree.protected || isClaimed(claimed, path) ||
 			o.Now.Sub(maxTime(tree.newest, tree.changedAt)) < o.PurgeAfter) {
 			continue
+		}
+		if err == nil && o.CanPurge != nil {
+			clear, checkErr := o.CanPurge(ctx, path)
+			if checkErr != nil {
+				return errors.Join(append(failures, checkErr)...)
+			}
+			if !clear {
+				continue
+			}
 		}
 		if err == nil && o.Identify != nil {
 			var root *os.Root

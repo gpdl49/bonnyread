@@ -106,6 +106,7 @@ func (jobs *Jobs) CleanOrphans(ctx context.Context, now time.Time) (dlhousekeepi
 		options.QuarantineDir = filepath.Join(options.QuarantineDir, "identified")
 		options.Identify = checks.identify
 		options.PurgeClaims = checks.purgeClaims
+		options.CanPurge = checks.canPurge
 	}
 	for _, category := range downloadCategories {
 		options.Roots = append(options.Roots, filepath.Join(jobs.downloadDir, category))

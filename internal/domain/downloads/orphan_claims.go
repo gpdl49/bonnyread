@@ -2,6 +2,7 @@ package downloads
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -174,6 +175,30 @@ func (checks orphanChecks) purgeClaims(ctx context.Context) ([]string, error) {
 	return claims, nil
 }
 
+// Recheck the original identity at purge time. A client may have restored a
+// removed item after the move. An empty slot can remain after a process stop
+// between reserving it and moving the payload.
+func (checks orphanChecks) canPurge(ctx context.Context, slot string) (bool, error) {
+	entries, err := os.ReadDir(slot)
+	if err != nil || len(entries) == 0 {
+		return err == nil, err
+	}
+	if len(entries) != 1 || !entries[0].IsDir() {
+		return false, nil
+	}
+	for _, category := range downloadCategories {
+		path := filepath.Join(checks.jobs.downloadDir, category, entries[0].Name())
+		candidate, err := checks.identify(ctx, path)
+		if err != nil {
+			return false, err
+		}
+		if candidate.Check != nil {
+			return candidate.Check(ctx)
+		}
+	}
+	return false, nil
+}
+
 func (checks orphanChecks) recheck(ctx context.Context, path string, captured *ent.Download) (bool, error) {
 	catalog := checks.jobs.store.Catalog
 	unchanged := func() (bool, error) {
@@ -203,6 +228,19 @@ func (checks orphanChecks) recheck(ctx context.Context, path string, captured *e
 			return false, nil
 		}
 	}
+	if err := checks.observeNZBFast(ctx); err != nil {
+		return false, err
+	}
+	absent, err := native.OrphanAbsent(ctx, captured.ID, nativeID)
+	if err != nil {
+		return false, incomplete("NZBFast marker lookup could not prove absence", err)
+	}
+	if !absent {
+		return false, nil
+	}
+	if err := checks.observeNZBFast(ctx); err != nil {
+		return false, err
+	}
 	connection, err := checks.currentTorrent(ctx)
 	if err != nil {
 		return false, err
@@ -228,19 +266,6 @@ func (checks orphanChecks) recheck(ctx context.Context, path string, captured *e
 		if placement.OverlappingRoots(root.Path, path) || dlhousekeeping.PathClaimed([]string{root.Path}, path) {
 			return false, nil
 		}
-	}
-	if err := checks.observeNZBFast(ctx); err != nil {
-		return false, err
-	}
-	absent, err := native.OrphanAbsent(ctx, captured.ID, nativeID)
-	if err != nil {
-		return false, incomplete("NZBFast marker lookup could not prove absence", err)
-	}
-	if !absent {
-		return false, nil
-	}
-	if err := checks.observeNZBFast(ctx); err != nil {
-		return false, err
 	}
 	return unchanged()
 }

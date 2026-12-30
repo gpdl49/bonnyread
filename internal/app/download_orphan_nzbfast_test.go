@@ -146,7 +146,7 @@ func orphanNZBFile(t *testing.T, root string, parts ...string) string {
 }
 
 func TestNZBFastQuarantinesAndPurgesAnAcknowledgedReleasedPayload(t *testing.T) {
-	app, _, _ := newOrphanNZBApp(t, false)
+	app, native, _ := newOrphanNZBApp(t, false)
 	marker := uuid.NewString()
 	addOrphanNZB(t, app, marker, download.PhaseFailed, true, nil)
 	path := orphanNZBFile(t, app.downloadDir, nzbfast.Category, marker, "video.mkv")
@@ -184,6 +184,11 @@ func TestNZBFastQuarantinesAndPurgesAnAcknowledgedReleasedPayload(t *testing.T) 
 	if report, err = workers.CleanOrphans(t.Context(), movedAt.Add(6*24*time.Hour)); err != nil || report.Purged != 0 {
 		t.Fatalf("purged too young: %+v, %v", report, err)
 	}
+	native.change(func() { native.historyName = marker })
+	if report, err = workers.CleanOrphans(t.Context(), movedAt.Add(8*24*time.Hour)); err != nil || report.Purged != 0 {
+		t.Fatalf("purged an item restored by the client: %+v, %v", report, err)
+	}
+	native.change(func() { native.historyName = "" })
 	if report, err = workers.CleanOrphans(t.Context(), movedAt.Add(8*24*time.Hour)); err != nil || report.Purged != 1 {
 		t.Fatalf("purge: %+v, %v", report, err)
 	}
@@ -292,7 +297,7 @@ func TestNZBFastOrphanCleanupKeepsProtectedPayloads(t *testing.T) {
 }
 
 func TestNZBFastOrphanCleanupRechecksListingsAndDownload(t *testing.T) {
-	for _, failure := range []string{"incomplete queue", "incomplete history", "collapsed queue", "restart", "unresolved during run", "added during run", "file changed during run"} {
+	for _, failure := range []string{"incomplete queue", "incomplete history", "collapsed queue", "restart", "unresolved during run", "Download changed during run", "added during run", "file changed during run"} {
 		t.Run(failure, func(t *testing.T) {
 			app, native, _ := newOrphanNZBApp(t, false)
 			marker := uuid.NewString()
@@ -327,7 +332,12 @@ func TestNZBFastOrphanCleanupRechecksListingsAndDownload(t *testing.T) {
 						}
 						switch failure {
 						case "unresolved during run":
-							actionErr = app.store.Catalog.Download.UpdateOneID(marker).SetPhase(download.PhaseSubmissionUnknown).AddVersion(1).Exec(t.Context())
+							unresolved := uuid.NewString()
+							actionErr = app.store.Catalog.Download.Create().SetID(unresolved).SetNzbURL("fixture").
+								SetReleaseID(unresolved).SetReleaseTitle(unresolved).SetAddIntent(true).
+								SetPhase(download.PhaseSubmissionUnknown).SetOutputPath(filepath.Dir(path)).Exec(t.Context())
+						case "Download changed during run":
+							actionErr = app.store.Catalog.Download.UpdateOneID(marker).SetRemoval(download.RemovalRemove).AddVersion(1).Exec(t.Context())
 						case "file changed during run":
 							actionErr = os.WriteFile(path, []byte("new contents"), 0o600)
 						}
