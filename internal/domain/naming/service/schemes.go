@@ -60,7 +60,7 @@ func namingKind(kind string) (namingscheme.Kind, error) {
 	}
 }
 
-func builtinScheme(kind namingscheme.Kind) NamingScheme {
+func BuiltinScheme(kind namingscheme.Kind) NamingScheme {
 	if kind == namingscheme.KindTv {
 		return BuiltinTVScheme()
 	}
@@ -78,7 +78,7 @@ func (svc *Service) ListNamingSchemes(ctx context.Context, kind string) (NamingS
 		return NamingSchemes{}, err
 	}
 	schemes := make([]NamingScheme, 1, 1+len(rows))
-	schemes[0] = builtinScheme(stored)
+	schemes[0] = BuiltinScheme(stored)
 	for _, row := range rows {
 		schemes = append(schemes, NamingSchemeResource(row))
 	}
@@ -514,7 +514,7 @@ func (svc *Service) SetNamingAssignment(ctx context.Context, kind string, input 
 		if err != nil {
 			return err
 		}
-		scheme := builtinScheme(stored)
+		scheme := BuiltinScheme(stored)
 		if id != nil {
 			if scheme, err = GetNamingScheme(ctx, tx.Catalog, *id); err != nil {
 				return err

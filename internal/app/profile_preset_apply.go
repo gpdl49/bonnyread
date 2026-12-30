@@ -51,7 +51,7 @@ func namingFromPreset(p *ent.NamingPreset) (namingscheme.Kind, model.NamingTempl
 		skipped = append(skipped, skippedField(field, unknownPresetValue))
 		return builtin
 	}
-	builtin := builtinScheme(kind)
+	builtin := namingsvc.BuiltinScheme(kind)
 	options := model.NamingOptions{
 		Rename: p.Rename, ColonMode: string(builtin.Options.ColonMode), IllegalMode: string(naming.IllegalDelete),
 	}
