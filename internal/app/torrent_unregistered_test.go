@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent/qbtest"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -16,9 +18,9 @@ var failUnregistered = policy.Policy{ID: "gone", Name: "Gone", Enabled: true, Pr
 
 func shortReannounceLoop(t *testing.T, limit int64) {
 	t.Helper()
-	interval, max := reannounceInterval, reannounceLimit
-	reannounceInterval, reannounceLimit = time.Millisecond, limit
-	t.Cleanup(func() { reannounceInterval, reannounceLimit = interval, max })
+	interval, max := downloads.ReannounceInterval, downloads.ReannounceLimit
+	downloads.ReannounceInterval, downloads.ReannounceLimit = time.Millisecond, limit
+	t.Cleanup(func() { downloads.ReannounceInterval, downloads.ReannounceLimit = interval, max })
 }
 
 // A new private torrent its tracker reports unregistered is reannounced

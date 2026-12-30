@@ -273,7 +273,7 @@ func (work attempt) submit(ctx context.Context, row *ent.Download) error {
 		}
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "nzb_fetch_unavailable"}, nil, "submit", delay)
 	}
-	reason, err := work.contentCheck(ctx, row, "movie", nzbFiles(nzb), dlclient.NZBFastAdapter{}.Caps())
+	reason, err := work.contentCheck(ctx, row, "movie", downloads.NZBFiles(nzb), dlclient.NZBFastAdapter{}.Caps())
 	if err != nil {
 		return err
 	}
@@ -337,13 +337,13 @@ func (work attempt) observe(ctx context.Context, row *ent.Download, client downl
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: phase, Detail: "client_observation_unavailable"}, nil, "observe", observationDelay)
 	}
 	if row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked {
-		updated, failure, err := work.applyDownloadPolicy(ctx, row, nzbfastPolicySubject("movie"), nil)
+		updated, failure, err := work.applyDownloadPolicy(ctx, row, downloads.NZBFastPolicySubject("movie"), nil)
 		if err != nil {
 			return err
 		}
 		row = updated
 		if failure != nil && observation.Phase == string(row.Phase) {
-			observation.Phase, observation.Detail = "failed", failure.detail()
+			observation.Phase, observation.Detail = "failed", failure.Detail()
 		}
 	}
 	return work.recordObservation(ctx, row, observation)
@@ -431,10 +431,10 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 				var failed error
 				if work.job.Args.TorrentTarget != "" {
 					failed = work.torrentFailed(ctx, tx, row, observation.Detail)
-				} else if options, fromPolicy, err := policyFailOptions(ctx, tx, row.ID, observation.Detail); err != nil {
+				} else if options, fromPolicy, err := downloads.PolicyFailOptions(ctx, tx, row.ID, observation.Detail); err != nil {
 					failed = err
 				} else if fromPolicy {
-					failed = work.policyFailed(ctx, tx, row, nzbfastPolicySubject("movie"), observation.Detail, options)
+					failed = work.policyFailed(ctx, tx, row, downloads.NZBFastPolicySubject("movie"), observation.Detail, options)
 				} else if failed = blocklistDownload(ctx, tx, row, observation.Detail); failed == nil && work.job.Args.Requester == "" {
 					// Automatic grabs search again (DLD-089 step 4).
 					failed = work.app.requestTargetRedownloads(ctx, tx, row.ID, time.Now().UTC())

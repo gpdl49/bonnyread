@@ -3,6 +3,8 @@ package app
 import (
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -57,7 +59,7 @@ func TestDownloadPoliciesRoundTripAndValidate(t *testing.T) {
 			valueOf(saved.Items[2].Params.MinSpeed) != 1<<20 {
 			t.Fatalf("saved = %+v", saved)
 		}
-		policies, simulate, err := loadDownloadPolicies(ctx, app.store.Catalog)
+		policies, simulate, err := downloads.LoadPolicies(ctx, app.store.Catalog)
 		if err != nil || !simulate || len(policies) != 3 || policies[2].Scope.Protocols[0] != "usenet" {
 			t.Fatalf("loaded = %+v, %v, %v", policies, simulate, err)
 		}
@@ -88,7 +90,7 @@ func TestFileContentPoliciesRoundTripAndValidate(t *testing.T) {
 		if tv := saved.Items[1]; tv.MediaKind != gen.ContentKindTV || tv.Mode != gen.ContentAllowlist || len(tv.Rules) != 2 || tv.OnBlocked != gen.ContentFailIfAny {
 			t.Fatalf("tv = %+v", tv)
 		}
-		loaded, err := loadContentPolicy(ctx, app.store.Catalog, "tv")
+		loaded, err := downloads.LoadContentPolicy(ctx, app.store.Catalog, "tv")
 		if err != nil || loaded.Mode != policy.Allowlist || loaded.OnBlocked != policy.FailIfAny {
 			t.Fatalf("loaded = %+v, %v", loaded, err)
 		}

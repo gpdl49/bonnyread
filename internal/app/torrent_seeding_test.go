@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/repo"
@@ -398,7 +400,7 @@ func TestTorrentFailuresBlocklistAndSearchAgain(t *testing.T) {
 				update.SetStallPublicSeconds(3).SetStallPrivateSeconds(3)
 			})
 			// The default no-progress policies carry the stall thresholds.
-			if err := s.app.store.Transact(t.Context(), func(tx *store.Tx) error { return syncStallPolicies(t.Context(), tx, 3, 3) }); err != nil {
+			if err := s.app.store.Transact(t.Context(), func(tx *store.Tx) error { return downloads.SyncStallPolicies(t.Context(), tx, 3, 3) }); err != nil {
 				t.Fatal(err)
 			}
 			autoSearchIndexer(t, s.app)

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
@@ -75,7 +77,7 @@ func (work attempt) downloadTVTorrent(ctx context.Context, row *ent.Download) er
 			}
 			return retry("torrent_fetch_unavailable", delay)
 		}
-		reason, err := work.contentCheck(ctx, row, "tv", torrentFiles(data), connection.Adapter.Caps())
+		reason, err := work.contentCheck(ctx, row, "tv", downloads.TorrentFiles(data), connection.Adapter.Caps())
 		if err != nil {
 			return err
 		}
@@ -112,13 +114,13 @@ func (work attempt) observeTVTorrent(ctx context.Context, row *ent.Download, ada
 	}
 	observation := torrentObservation(found, row.ID, known)
 	if match, ambiguous := found.Match(dlclient.ClientRef(known), row.ID); match != nil && !ambiguous {
-		updated, failure, err := work.applyDownloadPolicy(ctx, row, torrentPolicySubject(adapter, "tv"), match)
+		updated, failure, err := work.applyDownloadPolicy(ctx, row, downloads.TorrentPolicySubject(adapter, "tv"), match)
 		if err != nil {
 			return err
 		}
 		row = updated
 		if failure != nil && observation.Phase == string(row.Phase) {
-			observation.Phase, observation.Detail = "failed", failure.detail()
+			observation.Phase, observation.Detail = "failed", failure.Detail()
 		}
 		if failure == nil && observation.Phase == string(row.Phase) {
 			reason, err := work.torrentContentAfterMetadata(ctx, row, adapter, "tv", match)

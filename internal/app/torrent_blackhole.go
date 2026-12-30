@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/repo"
@@ -179,12 +181,12 @@ func (work attempt) blackholeWaiting(ctx context.Context, row *ent.Download, id 
 // scope for a blackhole Download; a negative threshold means none applies.
 // Simulated policies never fail.
 func blackholeAgePolicy(ctx context.Context, client *ent.Client, row *ent.Download) (int64, bool, error) {
-	policies, simulate, err := loadDownloadPolicies(ctx, client)
+	policies, simulate, err := downloads.LoadPolicies(ctx, client)
 	if err != nil {
 		return -1, false, err
 	}
 	caps := dlclient.Caps{Protocol: dlclient.Torrent}
-	d, completion := policyDownload(row, policySubject{caps: caps, clientID: policyClientTorrent, blackhole: true}, nil)
+	d, completion := downloads.PolicyDownload(row, downloads.PolicySubject{Caps: caps, ClientID: downloads.PolicyClientTorrent, Blackhole: true}, nil)
 	selected, ok := policy.Select(policies, d, caps, completion)[policy.MaxAge]
 	if !ok {
 		return -1, false, nil

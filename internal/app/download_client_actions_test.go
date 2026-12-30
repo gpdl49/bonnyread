@@ -48,8 +48,8 @@ func TestNZBFastPollSchedule(t *testing.T) {
 	if app.clientSnapshots.Degraded(torrenttransport.NZBFastClientID) {
 		t.Fatal("reachable NZBFast marked degraded")
 	}
-	if subject := nzbfastPolicySubject("movie"); subject.pollID != torrenttransport.NZBFastClientID {
-		t.Fatalf("NZBFast policy subject reads degradation from %q", subject.pollID)
+	if subject := downloads.NZBFastPolicySubject("movie"); subject.PollID != torrenttransport.NZBFastClientID {
+		t.Fatalf("NZBFast policy subject reads degradation from %q", subject.PollID)
 	}
 	down.Store(true)
 	app.downloadWorkers().Poll(ctx, torrenttransport.NZBFastClientID)
@@ -117,7 +117,7 @@ func TestClientActionFinalFailureDuringObservation(t *testing.T) {
 		// A paused observation freezes the clocks, so neither episode ends
 		// due to client progress. Only the failed stop ends its own episode.
 		obs := &dlclient.Observation{State: dlclient.StatePaused}
-		subject := policySubject{caps: dlclient.Caps{Protocol: dlclient.Torrent}, clientID: policyClientTorrent, mediaKind: "tv"}
+		subject := downloads.PolicySubject{Caps: dlclient.Caps{Protocol: dlclient.Torrent}, ClientID: downloads.PolicyClientTorrent, MediaKind: "tv"}
 		updated, _, err := work.applyDownloadPolicy(ctx, row, subject, obs)
 		f.must(err)
 		if updated.StoppedByPolicy || !slices.Equal(updated.PolicyEpisodes, []string{"no_progress"}) {

@@ -116,7 +116,7 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 
 	var saved gen.TorrentSeedingSettings
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		values, err := torrenttransport.SaveSettings(ctx, tx, config, hole, seedInput, syncStallPolicies, syncBlackholeAgePolicy)
+		values, err := torrenttransport.SaveSettings(ctx, tx, config, hole, seedInput, downloads.SyncStallPolicies, syncBlackholeAgePolicy)
 		if err != nil {
 			return err
 		}

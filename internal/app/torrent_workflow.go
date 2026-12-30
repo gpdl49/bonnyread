@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
@@ -46,7 +48,7 @@ func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) erro
 			return work.torrentRetry(ctx, row, "torrent_fetch_unavailable", delay)
 		}
 		data = file
-		reason, err := work.contentCheck(ctx, row, "movie", torrentFiles(data), client.adapter.Caps())
+		reason, err := work.contentCheck(ctx, row, "movie", downloads.TorrentFiles(data), client.adapter.Caps())
 		if err != nil {
 			return err
 		}

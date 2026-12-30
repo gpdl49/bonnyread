@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -102,7 +104,7 @@ func (app *App) planFailedUsenetCleanup(ctx context.Context, tx *store.Tx, id, r
 	if app.keepFailed {
 		return nil
 	}
-	options, fromPolicy, err := policyFailOptions(ctx, tx, id, reason)
+	options, fromPolicy, err := downloads.PolicyFailOptions(ctx, tx, id, reason)
 	if err != nil {
 		return err
 	}

@@ -827,7 +827,7 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	policies, simulate, err := loadDownloadPolicies(ctx, app.store.Catalog)
+	policies, simulate, err := downloads.LoadPolicies(ctx, app.store.Catalog)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -853,11 +853,11 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 			body["torrent"] = torrent
 		}
 		// Running policy clocks with their thresholds (DLD-061).
-		subject := nzbfastPolicySubject("movie")
+		subject := downloads.NZBFastPolicySubject("movie")
 		if row.TorrentTarget != "" {
-			subject = policySubject{caps: dlclient.Caps{Protocol: dlclient.Torrent, Progress: true, SwarmCounts: true}, clientID: policyClientTorrent, mediaKind: "movie"}
+			subject = downloads.PolicySubject{Caps: dlclient.Caps{Protocol: dlclient.Torrent, Progress: true, SwarmCounts: true}, ClientID: downloads.PolicyClientTorrent, MediaKind: "movie"}
 		}
-		if clocks := runningPolicyClocks(row, policies, reasons, simulate, subject); len(clocks) > 0 {
+		if clocks := downloads.RunningPolicyClocks(row, policies, func(detail string) string { return string(reasons.DetailClass(detail)) }, simulate, subject); len(clocks) > 0 {
 			body["policyClocks"] = clocks
 		}
 		bodies = append(bodies, body)

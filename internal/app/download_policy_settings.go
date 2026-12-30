@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/oapi-codegen/nullable"
@@ -27,53 +29,8 @@ import (
 // the global simulate switch and the per-kind FileContentPolicy rows are
 // stored in the shared catalog, so every node evaluates the same policies.
 
-const downloadPolicySettingsID = "global"
-
 // contentPolicyKinds are the media kinds with a file-content policy in P1.
 var contentPolicyKinds = []string{"movie", "tv"}
-
-// loadDownloadPolicies reads every policy in evaluation order and the
-// global simulate switch. A stored row that no longer decodes is skipped
-// rather than applied with a zero scope.
-func loadDownloadPolicies(ctx context.Context, catalog *ent.Client) ([]policy.Policy, bool, error) {
-	rows, err := catalog.DownloadPolicy.Query().Order(downloadpolicy.ByPosition(), downloadpolicy.ByID()).All(ctx)
-	if err != nil {
-		return nil, false, err
-	}
-	out := make([]policy.Policy, 0, len(rows))
-	for _, row := range rows {
-		p, err := policyFromRow(row)
-		if err != nil {
-			continue
-		}
-		out = append(out, p)
-	}
-	settings, err := catalog.DownloadPolicySettings.Get(ctx, downloadPolicySettingsID)
-	if ent.IsNotFound(err) {
-		return out, false, nil
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	return out, settings.Simulate, nil
-}
-
-func policyFromRow(row *ent.DownloadPolicy) (policy.Policy, error) {
-	p := policy.Policy{ID: row.ID, Name: row.Name, Enabled: row.Enabled, Priority: row.Priority,
-		Condition: policy.Condition(row.Condition), AfterSeconds: row.AfterSeconds, Action: policy.Action(row.Action), Simulate: row.Simulate}
-	for _, part := range []struct {
-		raw  json.RawMessage
-		into any
-	}{{row.Scope, &p.Scope}, {row.Params, &p.Params}, {row.ActionParams, &p.ActionParams}} {
-		if len(part.raw) == 0 || string(part.raw) == "null" {
-			continue
-		}
-		if err := json.Unmarshal(part.raw, part.into); err != nil {
-			return policy.Policy{}, err
-		}
-	}
-	return p, nil
-}
 
 func policyToGen(p policy.Policy) gen.DownloadPolicy {
 	out := gen.DownloadPolicy{Id: p.ID, Name: p.Name, Enabled: p.Enabled, Priority: p.Priority,
@@ -190,34 +147,13 @@ func policyFromGen(in gen.DownloadPolicy) policy.Policy {
 	return p
 }
 
-// validatePolicy checks what the schema cannot: cross-field rules.
-func validatePolicy(p policy.Policy) string {
-	switch {
-	case !slices.Contains(policy.Conditions, p.Condition) || !slices.Contains(policy.Actions, p.Action):
-		return "Choose a known condition and action."
-	case p.Scope.CompletionMin != nil && p.Scope.CompletionMax != nil && *p.Scope.CompletionMin >= *p.Scope.CompletionMax:
-		return "The completion band's lower bound must be below its upper bound."
-	case p.Scope.MinSize != nil && p.Scope.MaxSize != nil && *p.Scope.MinSize > *p.Scope.MaxSize:
-		return "The minimum size must not exceed the maximum size."
-	case p.Action == policy.Relabel && p.ActionParams.Label == "":
-		return "A relabel policy needs a label."
-	case p.Condition == policy.SlowSpeed && p.Enabled && p.Params.MinSpeed <= 0:
-		return "An enabled slow_speed policy needs a minimum speed."
-	case p.Condition == policy.SlowETA && p.Enabled && p.Params.MaxETA <= 0:
-		return "An enabled slow_eta policy needs a maximum ETA."
-	case p.AfterSeconds == 0 && p.Condition != policy.ImportBlocked && p.Condition != policy.ExtractFailed:
-		return "Only import_blocked and extract_failed policies may fire at once."
-	}
-	return ""
-}
-
 func encodeJSON(value any) (json.RawMessage, error) {
 	return json.Marshal(value)
 }
 
 // GetDownloadPolicies serves GET /settings/download-policies.
 func (app *App) GetDownloadPolicies(ctx context.Context) (gen.DownloadPolicies, error) {
-	policies, simulate, err := loadDownloadPolicies(ctx, app.store.Catalog)
+	policies, simulate, err := downloads.LoadPolicies(ctx, app.store.Catalog)
 	if err != nil {
 		return gen.DownloadPolicies{}, err
 	}
@@ -238,7 +174,7 @@ func (app *App) ReplaceDownloadPolicies(ctx context.Context, input gen.DownloadP
 			return gen.DownloadPolicies{}, problem(http.StatusUnprocessableEntity, "validation_failed", fmt.Sprintf("Policy id %q appears more than once.", p.ID))
 		}
 		seen[p.ID] = true
-		if reason := validatePolicy(p); reason != "" {
+		if reason := downloads.ValidatePolicy(p); reason != "" {
 			return gen.DownloadPolicies{}, problem(http.StatusUnprocessableEntity, "validation_failed", fmt.Sprintf("%s: %s", p.Name, reason))
 		}
 		policies = append(policies, p)
@@ -266,36 +202,18 @@ func (app *App) ReplaceDownloadPolicies(ctx context.Context, input gen.DownloadP
 				return err
 			}
 		}
-		if _, err := tx.Catalog.DownloadPolicySettings.Delete().Where(downloadpolicysettings.IDEQ(downloadPolicySettingsID)).Exec(ctx); err != nil {
+		if _, err := tx.Catalog.DownloadPolicySettings.Delete().Where(downloadpolicysettings.IDEQ(downloads.PolicySettingsID)).Exec(ctx); err != nil {
 			return err
 		}
-		if err := tx.Catalog.DownloadPolicySettings.Create().SetID(downloadPolicySettingsID).SetSimulate(input.Simulate).Exec(ctx); err != nil {
+		if err := tx.Catalog.DownloadPolicySettings.Create().SetID(downloads.PolicySettingsID).SetSimulate(input.Simulate).Exec(ctx); err != nil {
 			return err
 		}
-		return outboundSettingsChange(audit, "download_policies", "updated", downloadPolicySettingsID)
+		return outboundSettingsChange(audit, "download_policies", "updated", downloads.PolicySettingsID)
 	})
 	if err != nil {
 		return gen.DownloadPolicies{}, err
 	}
 	return app.GetDownloadPolicies(ctx)
-}
-
-// loadContentPolicy reads the file-content policy of a media kind, or the
-// default denylist when none is stored.
-func loadContentPolicy(ctx context.Context, catalog *ent.Client, kind string) (policy.ContentPolicy, error) {
-	row, err := catalog.FileContentPolicy.Get(ctx, kind)
-	if ent.IsNotFound(err) {
-		return policy.DefaultContentPolicies(kind)[0], nil
-	}
-	if err != nil {
-		return policy.ContentPolicy{}, err
-	}
-	out := policy.ContentPolicy{MediaKind: row.ID, Mode: policy.ContentMode(row.Mode), Rules: row.Rules,
-		OnBlocked: policy.OnBlocked(row.OnBlocked), PushToClient: row.PushToClient}
-	if row.SourceURL != nil {
-		out.SourceURL = *row.SourceURL
-	}
-	return out, nil
 }
 
 // GetFileContentPolicies serves GET /settings/file-content-policies.
@@ -395,15 +313,3 @@ func (app *App) ListDownloadEvents(ctx context.Context, id string) (gen.Download
 }
 
 func valuePtr[T any](v T) *T { return &v }
-
-// syncStallPolicies applies the torrent client's legacy stall settings to
-// the default no-progress policies, which now carry those thresholds
-// (DLD-059). A user who deleted a default policy keeps it deleted.
-func syncStallPolicies(ctx context.Context, tx *store.Tx, public, private int64) error {
-	for id, seconds := range map[string]int64{policy.DefaultStallPublicID: public, policy.DefaultStallPrivateID: private} {
-		if _, err := tx.Catalog.DownloadPolicy.Update().Where(downloadpolicy.IDEQ(id)).SetAfterSeconds(seconds).Save(ctx); err != nil {
-			return err
-		}
-	}
-	return nil
-}

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
@@ -99,7 +101,7 @@ func blocklistDownload(ctx context.Context, tx *store.Tx, row *ent.Download, rea
 	if len(torrent) > 0 && torrent[0] {
 		protocol = blocklist.ProtocolTorrent
 	}
-	return blocklistRelease(ctx, tx, row, reason, protocol, knownPublic(row.Private), time.Now())
+	return blocklistRelease(ctx, tx, row, reason, protocol, downloads.KnownPublic(row.Private), time.Now())
 }
 
 // blocklistRelease records the release of a failed Download with its
@@ -112,7 +114,7 @@ func blocklistRelease(ctx context.Context, tx *store.Tx, row *ent.Download, reas
 		return err
 	}
 	identity := identityOf(row.ReleaseID, "")
-	targets, err := downloadTargets(ctx, tx, row.ID)
+	targets, err := downloads.Targets(ctx, tx, row.ID)
 	if err != nil {
 		return err
 	}
