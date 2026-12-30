@@ -45,26 +45,33 @@ func TestFeedAndSearchMatchCatalogueTitles(t *testing.T) {
 			return row
 		}
 		year, runtime := 2022, 96
-		for _, tc := range []struct{ title, release string }{
-			{"Spider-Man: No Way Home", "Spider.Man.No.Way.Home"},
-			{"Ocean's Eleven", "Oceans.Eleven"},
-			{"Fast & Furious", "Fast.and.Furious"},
-			{"Monsters, Inc.", "Monsters.Inc"},
-			{"Amélie", "Amelie"},
-			{"Grey's Anatomy", "Greys.Anatomy"},
-			{"Law & Order", "Law.and.Order"},
-			{"Star Trek: Discovery", "Star.Trek.Discovery"},
-			{"S.W.A.T.", "SWAT"},
-			{"Jazz", "Jazz"},
-			{"1899", "1899"},
-			{"...And Justice for All", "And.Justice.for.All"},
-			{"Severance", "Severance"},
+		caps := acquisition.Caps{Modes: map[string][]string{"search": {"q"}}}
+		for _, tc := range []struct{ title, release, query string }{
+			{"Spider-Man: No Way Home", "Spider.Man.No.Way.Home", "Spider Man No Way Home"},
+			{"Ocean's Eleven", "Oceans.Eleven", "Oceans Eleven"},
+			{"Fast & Furious", "Fast.and.Furious", "Fast and Furious"},
+			{"Monsters, Inc.", "Monsters.Inc", "Monsters Inc"},
+			{"Amélie", "Amelie", "Amelie"},
+			{"Grey's Anatomy", "Greys.Anatomy", "Greys Anatomy"},
+			{"Law & Order", "Law.and.Order", "Law and Order"},
+			{"Star Trek: Discovery", "Star.Trek.Discovery", "Star Trek Discovery"},
+			{"S.W.A.T.", "SWAT", "SWAT"},
+			{"Jazz", "Jazz", "Jazz"},
+			{"1899", "1899", "1899"},
+			{"...And Justice for All", "And.Justice.for.All", "And Justice for All"},
+			{"Severance", "Severance", "Severance"},
 		} {
 			movie := newTestMovie(t, f.app.store, moviecatalog.MovieInput{Title: tc.title, Year: year, RuntimeMinutes: &runtime})
 			add(tc.release+".2022.1080p.WEB-DL.H264-Test", 2000, nil)
 			episode := seedTitleFeedEpisode(f, tc.title, year, "", int64(movie.ID)+1000)
 			release := tc.release + ".2022.S01E02.1080p.WEB-DL.H264-Test"
 			add(release, 5000, nil)
+			movieQueries := acquisition.MovieQueries(acquisition.Movie{Title: tc.title, Year: year}, caps, nil, nil)
+			tvQueries := acquisition.TVEpisodeQueries(acquisition.TVEpisode{Title: tc.title, Season: 1, Episode: 2}, caps, nil, nil)
+			if len(movieQueries) != 1 || movieQueries[0].Get("q") != tc.query+" 2022" ||
+				len(tvQueries) != 1 || tvQueries[0].Get("q") != tc.query+" S01E02" {
+				t.Errorf("search text for %q: movie %v, TV %v", tc.title, movieQueries, tvQueries)
+			}
 			if !evaluate.MatchesMovie(arr.Engine{}, tc.release+".2022.1080p.WEB-DL.H264-Test",
 				evaluate.Target{MovieTitle: tc.title, MovieYear: year}) {
 				t.Errorf("movie search rejected %q", tc.title)

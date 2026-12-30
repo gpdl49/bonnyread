@@ -2392,8 +2392,12 @@ func init() {
 	mediasettings.DefaultUpdatedAt = mediasettingsDescUpdatedAt.Default.(func() time.Time)
 	// mediasettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	mediasettings.UpdateDefaultUpdatedAt = mediasettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// mediasettingsDescMovieAvailabilityDelayDays is the schema descriptor for movie_availability_delay_days field.
+	mediasettingsDescMovieAvailabilityDelayDays := mediasettingsFields[4].Descriptor()
+	// mediasettings.DefaultMovieAvailabilityDelayDays holds the default value on creation for the movie_availability_delay_days field.
+	mediasettings.DefaultMovieAvailabilityDelayDays = mediasettingsDescMovieAvailabilityDelayDays.Default.(int)
 	// mediasettingsDescVersion is the schema descriptor for version field.
-	mediasettingsDescVersion := mediasettingsFields[4].Descriptor()
+	mediasettingsDescVersion := mediasettingsFields[5].Descriptor()
 	// mediasettings.DefaultVersion holds the default value on creation for the version field.
 	mediasettings.DefaultVersion = mediasettingsDescVersion.Default.(int64)
 	// mediasettings.VersionValidator is a validator for the "version" field. It is called by the builders before save.

@@ -1,27 +1,29 @@
 package api
 
 import (
-	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
-	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
-
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
-	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/riverqueue/river/rivertype"
-
 	"context"
 	"net/http"
 	"path/filepath"
 	"strconv"
+	"time"
+
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -31,7 +33,7 @@ type MovieCatalogue interface {
 	ConfirmAdoption(context.Context, *libraryroots.Service, access.Principal, *libraryroots.AdoptionConfirmation,
 		func(context.Context, *ent.Client, *catalogrow.Movie, []catalogrow.MovieFile) error) error
 	AuthorizeMonitor(context.Context, *ent.Client, access.Principal) error
-	Monitor(context.Context, *store.Tx, access.Principal, acquisition.Movie, bool, error) (*catalogrow.Movie, error)
+	Monitor(context.Context, *store.Tx, access.Principal, acquisition.Movie, bool, error, ...titleslot.MinimumAvailability) (*catalogrow.Movie, error)
 	Lookup(context.Context, string) (acquisition.Movie, error)
 	VisitItems(context.Context, *ent.Client, access.Principal, func(*catalogrow.Movie, []catalogrow.MovieFile) error) error
 	FileExtras(context.Context, *ent.Client, int64) ([]*ent.CatalogFileExtra, error)
@@ -40,6 +42,7 @@ type MovieCatalogue interface {
 }
 
 type MovieSearch interface {
+	SetAvailability(context.Context, *store.Tx, access.Principal, string, string, titleslot.MinimumAvailability) error
 	Create(context.Context, *store.Tx, access.Principal, string) (string, error)
 	Grab(context.Context, *store.Tx, access.Principal, string, string, evaluate.Space) (*rivertype.JobRow, error)
 	EnqueueReindex(context.Context, *store.Tx, access.Principal) (*rivertype.JobRow, error)
@@ -60,8 +63,14 @@ func NewMovieAPI(client func() *ent.Client, catalogue func() MovieCatalogue, sea
 
 func (api *MovieAPI) ListItems(ctx context.Context, call Call) (Reply, error) {
 	bodies := []map[string]any{}
-	err := api.catalogue().VisitItems(ctx, api.client(), RequestPrincipal(ctx), func(item *catalogrow.Movie, files []catalogrow.MovieFile) error {
-		body, err := api.itemBody(ctx, api.client(), item, files)
+	client := api.client()
+	delay, err := movieavailability.DelayDays(ctx, client)
+	if err != nil {
+		return Reply{}, err
+	}
+	now := time.Now()
+	err = api.catalogue().VisitItems(ctx, client, RequestPrincipal(ctx), func(item *catalogrow.Movie, files []catalogrow.MovieFile) error {
+		body, err := api.itemBodyAt(ctx, client, item, files, delay, now)
 		if err != nil {
 			return err
 		}
@@ -99,7 +108,21 @@ func (api *MovieAPI) ItemResponse(ctx context.Context, catalog *ent.Client, item
 }
 
 func (api *MovieAPI) itemBody(ctx context.Context, catalog *ent.Client, item *catalogrow.Movie, files []catalogrow.MovieFile) (map[string]any, error) {
+	delay, err := movieavailability.DelayDays(ctx, catalog)
+	if err != nil {
+		return nil, err
+	}
+	return api.itemBodyAt(ctx, catalog, item, files, delay, time.Now())
+}
+
+func (api *MovieAPI) itemBodyAt(ctx context.Context, catalog *ent.Client, item *catalogrow.Movie, files []catalogrow.MovieFile, delay int, now time.Time) (map[string]any, error) {
 	body := MovieItemBody(item, files)
+	status := movieavailability.FromProjection(item.TMDbMetadata, item.ReleaseAt, item.MinimumAvailability, delay, now)
+	body["minimumAvailability"] = status.Minimum
+	body["availabilityPending"] = !status.Available
+	if status.On != nil {
+		body["availableOn"] = status.On
+	}
 	paths := body["files"].([]map[string]any)
 	if item.Monitored {
 		for index, file := range files {
@@ -214,12 +237,16 @@ func (api *MovieAPI) AuthorizeMonitor(ctx context.Context) error {
 	return AccessProblem(api.catalogue().AuthorizeMonitor(ctx, api.client(), RequestPrincipal(ctx)))
 }
 
-func (api *MovieAPI) Monitor(ctx context.Context, tx *store.Tx, input acquisition.Movie, searchOnAdd bool, providerErr error) (Reply, error) {
-	row, err := api.catalogue().Monitor(ctx, tx, RequestPrincipal(ctx), input, searchOnAdd, providerErr)
+func (api *MovieAPI) Monitor(ctx context.Context, tx *store.Tx, input acquisition.Movie, searchOnAdd bool, providerErr error, minimum string) (Reply, error) {
+	row, err := api.catalogue().Monitor(ctx, tx, RequestPrincipal(ctx), input, searchOnAdd, providerErr, titleslot.MinimumAvailability(minimum))
 	if err != nil {
 		return Reply{}, api.problem(err)
 	}
-	return Response(201, MovieItemBody(row, nil))
+	body, err := api.itemBody(ctx, tx.Catalog, row, nil)
+	if err != nil {
+		return Reply{}, err
+	}
+	return Response(201, body)
 }
 
 func (api *MovieAPI) CreateSearch(ctx context.Context, tx *store.Tx, itemID string) (Reply, error) {

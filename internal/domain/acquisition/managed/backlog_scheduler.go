@@ -1,23 +1,21 @@
 package managed
 
 import (
-	"errors"
-	"github.com/gpdl49/bonnyread/internal/platform/registry"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
-
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/backlog"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -25,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/backlogrule"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchledger"
@@ -419,6 +418,15 @@ func (app *Service) dispatchSearchIntent(ctx context.Context, tx *store.Tx, inte
 	}
 	if err != nil {
 		return false, err
+	}
+	if it.Kind == item.KindMovie && intent.Lane != searchintent.LaneUser {
+		status, err := movieavailability.ForItem(ctx, tx.Catalog, it.ID, slot.TitleSlotID, now)
+		if err != nil {
+			return false, err
+		}
+		if !status.Available {
+			return false, intent.Update().SetNotBefore(status.WakeAt()).Exec(ctx)
+		}
 	}
 	route := app.routeSearch(it, intent.Lane)
 	state := budgets[route.ID] // unchecked reads as no indexer

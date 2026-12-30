@@ -25,6 +25,8 @@ type MediaSettings struct {
 	MediaKind mediasettings.MediaKind `json:"media_kind,omitempty"`
 	// PropersRepacks holds the value of the "propers_repacks" field.
 	PropersRepacks mediasettings.PropersRepacks `json:"propers_repacks,omitempty"`
+	// MovieAvailabilityDelayDays holds the value of the "movie_availability_delay_days" field.
+	MovieAvailabilityDelayDays int `json:"movie_availability_delay_days,omitempty"`
 	// Version holds the value of the "version" field.
 	Version      int64 `json:"version,omitempty"`
 	selectValues sql.SelectValues
@@ -35,7 +37,7 @@ func (*MediaSettings) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case mediasettings.FieldID, mediasettings.FieldVersion:
+		case mediasettings.FieldID, mediasettings.FieldMovieAvailabilityDelayDays, mediasettings.FieldVersion:
 			values[i] = new(sql.NullInt64)
 		case mediasettings.FieldMediaKind, mediasettings.FieldPropersRepacks:
 			values[i] = new(sql.NullString)
@@ -85,6 +87,12 @@ func (_m *MediaSettings) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field propers_repacks", values[i])
 			} else if value.Valid {
 				_m.PropersRepacks = mediasettings.PropersRepacks(value.String)
+			}
+		case mediasettings.FieldMovieAvailabilityDelayDays:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field movie_availability_delay_days", values[i])
+			} else if value.Valid {
+				_m.MovieAvailabilityDelayDays = int(value.Int64)
 			}
 		case mediasettings.FieldVersion:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -139,6 +147,9 @@ func (_m *MediaSettings) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("propers_repacks=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PropersRepacks))
+	builder.WriteString(", ")
+	builder.WriteString("movie_availability_delay_days=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MovieAvailabilityDelayDays))
 	builder.WriteString(", ")
 	builder.WriteString("version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Version))

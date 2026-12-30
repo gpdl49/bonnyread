@@ -77,6 +77,10 @@ func wantedItemBody(row wanted.Row) gen.WantedItem {
 		ItemKind: gen.WantedItemItemKind(row.ItemKind), Title: row.ItemTitle, ReleaseAt: row.ReleaseAt, ReleasedAt: row.ReleasedAt,
 		Coverage: gen.WantedItemCoverage(row.Coverage), Reasons: make([]gen.WantedItemReasons, 0, len(row.Reasons)),
 		SeasonNumber: row.SeasonNumber, EpisodeNumber: row.EpisodeNumber}
+	if status := row.MovieAvailability; status != nil {
+		minimum, pending := gen.MovieMinimumAvailability(status.Minimum), !status.Available
+		out.MinimumAvailability, out.AvailableOn, out.AvailabilityPending = &minimum, status.On, &pending
+	}
 	for _, reason := range row.Reasons {
 		out.Reasons = append(out.Reasons, gen.WantedItemReasons(reason))
 	}
@@ -96,11 +100,23 @@ func wantedItemBody(row wanted.Row) gen.WantedItem {
 func (app *App) ListWantedMissing(ctx context.Context, params gen.ListWantedMissingParams) (gen.WantedPage, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
-	f, err := wanted.ScopedFilter(ctx, app.wantedCatalog, string(params.MediaKind), deref(params.Slot), params.TitleId, params.Limit, params.Cursor, app.wantedScope())
+	kind := string(params.MediaKind)
+	waiting := params.AwaitingAvailability != nil && *params.AwaitingAvailability
+	if waiting {
+		if kind != "" && kind != "movie" {
+			return gen.WantedPage{}, problem(http.StatusUnprocessableEntity, "validation_failed", "awaitingAvailability applies only to movies.")
+		}
+		kind = "movie"
+	}
+	f, err := wanted.ScopedFilter(ctx, app.wantedCatalog, kind, deref(params.Slot), params.TitleId, params.Limit, params.Cursor, app.wantedScope())
 	if err != nil {
 		return gen.WantedPage{}, httpapi.WantedProblem(err)
 	}
-	return wantedPageBody(app.wantedQueries(app.store.Catalog).Missing(ctx, f))
+	queries := app.wantedQueries(app.store.Catalog)
+	if waiting {
+		return wantedPageBody(queries.WaitingMovies(ctx, f))
+	}
+	return wantedPageBody(queries.Missing(ctx, f))
 }
 
 // ListWantedCutoffUnmet lists covered pairs below their profile cutoff.

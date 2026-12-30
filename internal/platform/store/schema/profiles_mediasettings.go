@@ -15,6 +15,7 @@ func (MediaSettings) Fields() []ent.Field {
 	return append(domainTimestamps(),
 		field.Enum("media_kind").Values("movie", "tv").Immutable(),
 		field.Enum("propers_repacks").Values("prefer_and_upgrade", "do_not_upgrade", "do_not_prefer").Default("prefer_and_upgrade"),
+		field.Int("movie_availability_delay_days").Default(0),
 		field.Int64("version").Positive().Default(1),
 	)
 }

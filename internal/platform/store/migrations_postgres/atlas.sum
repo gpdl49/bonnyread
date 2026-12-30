@@ -1,4 +1,4 @@
-h1:2LwH4wnb1oUmkml6u55lq7e6gnUTA+8FcTTVD4YanhA=
+h1:Ni5PcJHRp90Zgq/3IyNvD5WPE8fzm9rHWAiPhF8pvQs=
 20261216090000_postgres_catalog.sql h1:gM5h3NDbGZhqgj3pVBLT+wrEQ2IBxz8SVNa+G0sJ6sI=
 20261216093000_drop_naming_assignments.sql h1:aE7x7u0gH46wzsglcshCK+ZFJisFAv8BV2UeppxAXB8=
 20261216094000_identity_settings.sql h1:Jtk6I+4D4gZAcTcMlgYaMJ94PVFalQilY7SaMFMujkQ=
@@ -102,3 +102,4 @@ h1:2LwH4wnb1oUmkml6u55lq7e6gnUTA+8FcTTVD4YanhA=
 20261230480000_download_health_clocks.sql h1:7+/VKRrRncnTTpNBa6X59e5lw9djSAac93GCeEdZI4c=
 20261231010000_movie_tmdb_metadata.sql h1:QZD7Ydt9WkGM+bwrG5FFlMdE0jVWw/DxPRXX4MX2a4I=
 20261231200100_indexer_scope_and_policy.sql h1:r9I5hGeOOtE9V4eIrFqIXSFF5qRhlISiObVk8G8N9Rg=
+20261231200200_movie_minimum_availability.sql h1:gA32KlnSr3k0mvTXNQ77duYielO+9A52qHdwJwBl8WQ=

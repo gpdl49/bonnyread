@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/feedmatch"
@@ -160,7 +159,7 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 					return err
 				}
 			}
-			if _, err := s.Autograb(ctx, tx, current.ID, grabdecision.SourceRss, plan.candidates, clientSpace, time.Now()); err != nil {
+			if _, err := s.Autograb(ctx, tx, current.ID, grabdecision.SourceRss, plan.candidates, clientSpace, s.clock()); err != nil {
 				return err
 			}
 		}

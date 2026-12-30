@@ -451,6 +451,12 @@ func QualitySizeBody(id string, def evaluate.SizeDefinition) gen.QualitySize {
 
 func MediaSettingsBody(kind mediasettings.MediaKind, row *ent.MediaSettings) gen.MediaSettings {
 	body := gen.MediaSettings{MediaKind: gen.LibraryMediaKind(kind), PropersRepacks: gen.PreferAndUpgrade}
+	if kind == mediasettings.MediaKindMovie {
+		body.MovieAvailabilityDelayDays = new(0)
+		if row != nil {
+			body.MovieAvailabilityDelayDays = &row.MovieAvailabilityDelayDays
+		}
+	}
 	if row == nil {
 		return body
 	}

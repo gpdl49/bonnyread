@@ -72800,19 +72800,21 @@ func (m *MediaServerMutation) ResetEdge(name string) error {
 // MediaSettingsMutation represents an operation that mutates the MediaSettings nodes in the graph.
 type MediaSettingsMutation struct {
 	config
-	op              Op
-	typ             string
-	id              *int
-	created_at      *time.Time
-	updated_at      *time.Time
-	media_kind      *mediasettings.MediaKind
-	propers_repacks *mediasettings.PropersRepacks
-	version         *int64
-	addversion      *int64
-	clearedFields   map[string]struct{}
-	done            bool
-	oldValue        func(context.Context) (*MediaSettings, error)
-	predicates      []predicate.MediaSettings
+	op                               Op
+	typ                              string
+	id                               *int
+	created_at                       *time.Time
+	updated_at                       *time.Time
+	media_kind                       *mediasettings.MediaKind
+	propers_repacks                  *mediasettings.PropersRepacks
+	movie_availability_delay_days    *int
+	addmovie_availability_delay_days *int
+	version                          *int64
+	addversion                       *int64
+	clearedFields                    map[string]struct{}
+	done                             bool
+	oldValue                         func(context.Context) (*MediaSettings, error)
+	predicates                       []predicate.MediaSettings
 }
 
 var _ ent.Mutation = (*MediaSettingsMutation)(nil)
@@ -73057,6 +73059,62 @@ func (m *MediaSettingsMutation) ResetPropersRepacks() {
 	m.propers_repacks = nil
 }
 
+// SetMovieAvailabilityDelayDays sets the "movie_availability_delay_days" field.
+func (m *MediaSettingsMutation) SetMovieAvailabilityDelayDays(i int) {
+	m.movie_availability_delay_days = &i
+	m.addmovie_availability_delay_days = nil
+}
+
+// MovieAvailabilityDelayDays returns the value of the "movie_availability_delay_days" field in the mutation.
+func (m *MediaSettingsMutation) MovieAvailabilityDelayDays() (r int, exists bool) {
+	v := m.movie_availability_delay_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMovieAvailabilityDelayDays returns the old "movie_availability_delay_days" field's value of the MediaSettings entity.
+// If the MediaSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaSettingsMutation) OldMovieAvailabilityDelayDays(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMovieAvailabilityDelayDays is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMovieAvailabilityDelayDays requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMovieAvailabilityDelayDays: %w", err)
+	}
+	return oldValue.MovieAvailabilityDelayDays, nil
+}
+
+// AddMovieAvailabilityDelayDays adds i to the "movie_availability_delay_days" field.
+func (m *MediaSettingsMutation) AddMovieAvailabilityDelayDays(i int) {
+	if m.addmovie_availability_delay_days != nil {
+		*m.addmovie_availability_delay_days += i
+	} else {
+		m.addmovie_availability_delay_days = &i
+	}
+}
+
+// AddedMovieAvailabilityDelayDays returns the value that was added to the "movie_availability_delay_days" field in this mutation.
+func (m *MediaSettingsMutation) AddedMovieAvailabilityDelayDays() (r int, exists bool) {
+	v := m.addmovie_availability_delay_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMovieAvailabilityDelayDays resets all changes to the "movie_availability_delay_days" field.
+func (m *MediaSettingsMutation) ResetMovieAvailabilityDelayDays() {
+	m.movie_availability_delay_days = nil
+	m.addmovie_availability_delay_days = nil
+}
+
 // SetVersion sets the "version" field.
 func (m *MediaSettingsMutation) SetVersion(i int64) {
 	m.version = &i
@@ -73147,7 +73205,7 @@ func (m *MediaSettingsMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MediaSettingsMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 6)
 	if m.created_at != nil {
 		fields = append(fields, mediasettings.FieldCreatedAt)
 	}
@@ -73159,6 +73217,9 @@ func (m *MediaSettingsMutation) Fields() []string {
 	}
 	if m.propers_repacks != nil {
 		fields = append(fields, mediasettings.FieldPropersRepacks)
+	}
+	if m.movie_availability_delay_days != nil {
+		fields = append(fields, mediasettings.FieldMovieAvailabilityDelayDays)
 	}
 	if m.version != nil {
 		fields = append(fields, mediasettings.FieldVersion)
@@ -73179,6 +73240,8 @@ func (m *MediaSettingsMutation) Field(name string) (ent.Value, bool) {
 		return m.MediaKind()
 	case mediasettings.FieldPropersRepacks:
 		return m.PropersRepacks()
+	case mediasettings.FieldMovieAvailabilityDelayDays:
+		return m.MovieAvailabilityDelayDays()
 	case mediasettings.FieldVersion:
 		return m.Version()
 	}
@@ -73198,6 +73261,8 @@ func (m *MediaSettingsMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldMediaKind(ctx)
 	case mediasettings.FieldPropersRepacks:
 		return m.OldPropersRepacks(ctx)
+	case mediasettings.FieldMovieAvailabilityDelayDays:
+		return m.OldMovieAvailabilityDelayDays(ctx)
 	case mediasettings.FieldVersion:
 		return m.OldVersion(ctx)
 	}
@@ -73237,6 +73302,13 @@ func (m *MediaSettingsMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPropersRepacks(v)
 		return nil
+	case mediasettings.FieldMovieAvailabilityDelayDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMovieAvailabilityDelayDays(v)
+		return nil
 	case mediasettings.FieldVersion:
 		v, ok := value.(int64)
 		if !ok {
@@ -73252,6 +73324,9 @@ func (m *MediaSettingsMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *MediaSettingsMutation) AddedFields() []string {
 	var fields []string
+	if m.addmovie_availability_delay_days != nil {
+		fields = append(fields, mediasettings.FieldMovieAvailabilityDelayDays)
+	}
 	if m.addversion != nil {
 		fields = append(fields, mediasettings.FieldVersion)
 	}
@@ -73263,6 +73338,8 @@ func (m *MediaSettingsMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *MediaSettingsMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case mediasettings.FieldMovieAvailabilityDelayDays:
+		return m.AddedMovieAvailabilityDelayDays()
 	case mediasettings.FieldVersion:
 		return m.AddedVersion()
 	}
@@ -73274,6 +73351,13 @@ func (m *MediaSettingsMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *MediaSettingsMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case mediasettings.FieldMovieAvailabilityDelayDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMovieAvailabilityDelayDays(v)
+		return nil
 	case mediasettings.FieldVersion:
 		v, ok := value.(int64)
 		if !ok {
@@ -73319,6 +73403,9 @@ func (m *MediaSettingsMutation) ResetField(name string) error {
 		return nil
 	case mediasettings.FieldPropersRepacks:
 		m.ResetPropersRepacks()
+		return nil
+	case mediasettings.FieldMovieAvailabilityDelayDays:
+		m.ResetMovieAvailabilityDelayDays()
 		return nil
 	case mediasettings.FieldVersion:
 		m.ResetVersion()
@@ -128949,6 +129036,7 @@ type TitleSlotMutation struct {
 	adddelay_profile_override_id *int64
 	monitored                    *bool
 	season_folder                *bool
+	minimum_availability         *titleslot.MinimumAvailability
 	pack_policy_override         *map[string]interface{}
 	clearedFields                map[string]struct{}
 	title                        *int64
@@ -129544,6 +129632,55 @@ func (m *TitleSlotMutation) ResetSeasonFolder() {
 	delete(m.clearedFields, titleslot.FieldSeasonFolder)
 }
 
+// SetMinimumAvailability sets the "minimum_availability" field.
+func (m *TitleSlotMutation) SetMinimumAvailability(ta titleslot.MinimumAvailability) {
+	m.minimum_availability = &ta
+}
+
+// MinimumAvailability returns the value of the "minimum_availability" field in the mutation.
+func (m *TitleSlotMutation) MinimumAvailability() (r titleslot.MinimumAvailability, exists bool) {
+	v := m.minimum_availability
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMinimumAvailability returns the old "minimum_availability" field's value of the TitleSlot entity.
+// If the TitleSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TitleSlotMutation) OldMinimumAvailability(ctx context.Context) (v *titleslot.MinimumAvailability, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMinimumAvailability is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMinimumAvailability requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMinimumAvailability: %w", err)
+	}
+	return oldValue.MinimumAvailability, nil
+}
+
+// ClearMinimumAvailability clears the value of the "minimum_availability" field.
+func (m *TitleSlotMutation) ClearMinimumAvailability() {
+	m.minimum_availability = nil
+	m.clearedFields[titleslot.FieldMinimumAvailability] = struct{}{}
+}
+
+// MinimumAvailabilityCleared returns if the "minimum_availability" field was cleared in this mutation.
+func (m *TitleSlotMutation) MinimumAvailabilityCleared() bool {
+	_, ok := m.clearedFields[titleslot.FieldMinimumAvailability]
+	return ok
+}
+
+// ResetMinimumAvailability resets all changes to the "minimum_availability" field.
+func (m *TitleSlotMutation) ResetMinimumAvailability() {
+	m.minimum_availability = nil
+	delete(m.clearedFields, titleslot.FieldMinimumAvailability)
+}
+
 // SetPackPolicyOverride sets the "pack_policy_override" field.
 func (m *TitleSlotMutation) SetPackPolicyOverride(value map[string]interface{}) {
 	m.pack_policy_override = &value
@@ -129735,7 +129872,7 @@ func (m *TitleSlotMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TitleSlotMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.created_at != nil {
 		fields = append(fields, titleslot.FieldCreatedAt)
 	}
@@ -129768,6 +129905,9 @@ func (m *TitleSlotMutation) Fields() []string {
 	}
 	if m.season_folder != nil {
 		fields = append(fields, titleslot.FieldSeasonFolder)
+	}
+	if m.minimum_availability != nil {
+		fields = append(fields, titleslot.FieldMinimumAvailability)
 	}
 	if m.pack_policy_override != nil {
 		fields = append(fields, titleslot.FieldPackPolicyOverride)
@@ -129802,6 +129942,8 @@ func (m *TitleSlotMutation) Field(name string) (ent.Value, bool) {
 		return m.Monitored()
 	case titleslot.FieldSeasonFolder:
 		return m.SeasonFolder()
+	case titleslot.FieldMinimumAvailability:
+		return m.MinimumAvailability()
 	case titleslot.FieldPackPolicyOverride:
 		return m.PackPolicyOverride()
 	}
@@ -129835,6 +129977,8 @@ func (m *TitleSlotMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldMonitored(ctx)
 	case titleslot.FieldSeasonFolder:
 		return m.OldSeasonFolder(ctx)
+	case titleslot.FieldMinimumAvailability:
+		return m.OldMinimumAvailability(ctx)
 	case titleslot.FieldPackPolicyOverride:
 		return m.OldPackPolicyOverride(ctx)
 	}
@@ -129923,6 +130067,13 @@ func (m *TitleSlotMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSeasonFolder(v)
 		return nil
+	case titleslot.FieldMinimumAvailability:
+		v, ok := value.(titleslot.MinimumAvailability)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMinimumAvailability(v)
+		return nil
 	case titleslot.FieldPackPolicyOverride:
 		v, ok := value.(map[string]interface{})
 		if !ok {
@@ -129996,6 +130147,9 @@ func (m *TitleSlotMutation) ClearedFields() []string {
 	if m.FieldCleared(titleslot.FieldSeasonFolder) {
 		fields = append(fields, titleslot.FieldSeasonFolder)
 	}
+	if m.FieldCleared(titleslot.FieldMinimumAvailability) {
+		fields = append(fields, titleslot.FieldMinimumAvailability)
+	}
 	if m.FieldCleared(titleslot.FieldPackPolicyOverride) {
 		fields = append(fields, titleslot.FieldPackPolicyOverride)
 	}
@@ -130021,6 +130175,9 @@ func (m *TitleSlotMutation) ClearField(name string) error {
 		return nil
 	case titleslot.FieldSeasonFolder:
 		m.ClearSeasonFolder()
+		return nil
+	case titleslot.FieldMinimumAvailability:
+		m.ClearMinimumAvailability()
 		return nil
 	case titleslot.FieldPackPolicyOverride:
 		m.ClearPackPolicyOverride()
@@ -130065,6 +130222,9 @@ func (m *TitleSlotMutation) ResetField(name string) error {
 		return nil
 	case titleslot.FieldSeasonFolder:
 		m.ResetSeasonFolder()
+		return nil
+	case titleslot.FieldMinimumAvailability:
+		m.ResetMinimumAvailability()
 		return nil
 	case titleslot.FieldPackPolicyOverride:
 		m.ResetPackPolicyOverride()

@@ -68,6 +68,20 @@ func (_c *MediaSettingsCreate) SetNillablePropersRepacks(v *mediasettings.Proper
 	return _c
 }
 
+// SetMovieAvailabilityDelayDays sets the "movie_availability_delay_days" field.
+func (_c *MediaSettingsCreate) SetMovieAvailabilityDelayDays(v int) *MediaSettingsCreate {
+	_c.mutation.SetMovieAvailabilityDelayDays(v)
+	return _c
+}
+
+// SetNillableMovieAvailabilityDelayDays sets the "movie_availability_delay_days" field if the given value is not nil.
+func (_c *MediaSettingsCreate) SetNillableMovieAvailabilityDelayDays(v *int) *MediaSettingsCreate {
+	if v != nil {
+		_c.SetMovieAvailabilityDelayDays(*v)
+	}
+	return _c
+}
+
 // SetVersion sets the "version" field.
 func (_c *MediaSettingsCreate) SetVersion(v int64) *MediaSettingsCreate {
 	_c.mutation.SetVersion(v)
@@ -129,6 +143,10 @@ func (_c *MediaSettingsCreate) defaults() {
 		v := mediasettings.DefaultPropersRepacks
 		_c.mutation.SetPropersRepacks(v)
 	}
+	if _, ok := _c.mutation.MovieAvailabilityDelayDays(); !ok {
+		v := mediasettings.DefaultMovieAvailabilityDelayDays
+		_c.mutation.SetMovieAvailabilityDelayDays(v)
+	}
 	if _, ok := _c.mutation.Version(); !ok {
 		v := mediasettings.DefaultVersion
 		_c.mutation.SetVersion(v)
@@ -158,6 +176,9 @@ func (_c *MediaSettingsCreate) check() error {
 		if err := mediasettings.PropersRepacksValidator(v); err != nil {
 			return &ValidationError{Name: "propers_repacks", err: fmt.Errorf(`ent: validator failed for field "MediaSettings.propers_repacks": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.MovieAvailabilityDelayDays(); !ok {
+		return &ValidationError{Name: "movie_availability_delay_days", err: errors.New(`ent: missing required field "MediaSettings.movie_availability_delay_days"`)}
 	}
 	if _, ok := _c.mutation.Version(); !ok {
 		return &ValidationError{Name: "version", err: errors.New(`ent: missing required field "MediaSettings.version"`)}
@@ -208,6 +229,10 @@ func (_c *MediaSettingsCreate) createSpec() (*MediaSettings, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.PropersRepacks(); ok {
 		_spec.SetField(mediasettings.FieldPropersRepacks, field.TypeEnum, value)
 		_node.PropersRepacks = value
+	}
+	if value, ok := _c.mutation.MovieAvailabilityDelayDays(); ok {
+		_spec.SetField(mediasettings.FieldMovieAvailabilityDelayDays, field.TypeInt, value)
+		_node.MovieAvailabilityDelayDays = value
 	}
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(mediasettings.FieldVersion, field.TypeInt64, value)

@@ -2597,6 +2597,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv"}},
 		{Name: "propers_repacks", Type: field.TypeEnum, Enums: []string{"prefer_and_upgrade", "do_not_upgrade", "do_not_prefer"}, Default: "prefer_and_upgrade"},
+		{Name: "movie_availability_delay_days", Type: field.TypeInt, Default: 0},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 	}
 	// MediaSettingsTable holds the schema information for the "media_settings" table.
@@ -4584,6 +4585,7 @@ var (
 		{Name: "delay_profile_override_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "monitored", Type: field.TypeBool, Default: true},
 		{Name: "season_folder", Type: field.TypeBool, Nullable: true},
+		{Name: "minimum_availability", Type: field.TypeEnum, Nullable: true, Enums: []string{"announced", "in_cinemas", "released"}},
 		{Name: "pack_policy_override", Type: field.TypeJSON, Nullable: true},
 		{Name: "title_id", Type: field.TypeInt64},
 		{Name: "slot_definition_id", Type: field.TypeString},
@@ -4598,25 +4600,25 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "title_slots_titles_title",
-				Columns:    []*schema.Column{TitleSlotsColumns[9]},
+				Columns:    []*schema.Column{TitleSlotsColumns[10]},
 				RefColumns: []*schema.Column{TitlesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "title_slots_slot_definitions_slot_definition",
-				Columns:    []*schema.Column{TitleSlotsColumns[10]},
+				Columns:    []*schema.Column{TitleSlotsColumns[11]},
 				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "title_slots_root_folders_root_folder",
-				Columns:    []*schema.Column{TitleSlotsColumns[11]},
+				Columns:    []*schema.Column{TitleSlotsColumns[12]},
 				RefColumns: []*schema.Column{RootFoldersColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "title_slots_naming_schemes_naming_scheme",
-				Columns:    []*schema.Column{TitleSlotsColumns[12]},
+				Columns:    []*schema.Column{TitleSlotsColumns[13]},
 				RefColumns: []*schema.Column{NamingSchemesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -4625,17 +4627,17 @@ var (
 			{
 				Name:    "titleslot_title_id_slot_definition_id",
 				Unique:  true,
-				Columns: []*schema.Column{TitleSlotsColumns[9], TitleSlotsColumns[10]},
+				Columns: []*schema.Column{TitleSlotsColumns[10], TitleSlotsColumns[11]},
 			},
 			{
 				Name:    "titleslot_slot_definition_id",
 				Unique:  false,
-				Columns: []*schema.Column{TitleSlotsColumns[10]},
+				Columns: []*schema.Column{TitleSlotsColumns[11]},
 			},
 			{
 				Name:    "titleslot_root_folder_id",
 				Unique:  false,
-				Columns: []*schema.Column{TitleSlotsColumns[11]},
+				Columns: []*schema.Column{TitleSlotsColumns[12]},
 			},
 		},
 	}

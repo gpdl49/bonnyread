@@ -23,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
@@ -306,7 +307,7 @@ func TestMovieMetadataNotFoundAnd200DayOutage(t *testing.T) {
 	})
 }
 
-func TestMovieRefreshKeepsAdoptionTitleAndYear(t *testing.T) {
+func TestMovieRefreshFollowsAdoptionTitleAndYearOnceTheyMatchTMDb(t *testing.T) {
 	eachMovieMetadataEngine(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		at := time.Date(2031, 6, 1, 0, 0, 0, 0, time.UTC)
@@ -315,7 +316,7 @@ func TestMovieRefreshKeepsAdoptionTitleAndYear(t *testing.T) {
 		const localTitle = "Operator's Movie"
 		release := time.Date(1999, 1, 1, 0, 0, 0, 0, time.UTC)
 		owner := db.Catalog.Title.Query().Where(title.ItemIDEQ(id)).OnlyX(ctx)
-		db.Catalog.Item.UpdateOneID(id).SetTitle(localTitle).SetCleanTitle("operator s movie").
+		db.Catalog.Item.UpdateOneID(id).SetTitle(localTitle).SetCleanTitle(catalogrow.CleanTitle(localTitle)).
 			SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionYear).ExecX(ctx)
 		db.Catalog.SlotDefinition.Create().SetID("adoption-slot").SetName("adoption slot").SetMediaKind(slotdefinition.MediaKindMovie).
 			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("movie").SetDiscriminator("movie").ExecX(ctx)
@@ -327,21 +328,29 @@ func TestMovieRefreshKeepsAdoptionTitleAndYear(t *testing.T) {
 			body := movieFixture
 			if fetches.Add(1) == 2 {
 				body = strings.Replace(body, "Updated Movie", localTitle, 1)
+				body = strings.Replace(body, "2005-05-02", "1999-05-02", 1)
 			}
 			fmt.Fprint(w, body)
 		}))
 		defer server.Close()
 		worker := MetadataRefresh{Store: db, Source: testMovieTMDb(t, server.URL, clock), Now: clock}
-		for range 3 {
+		for i := range 3 {
 			result, err := worker.RefreshMovie(ctx, id)
 			if err != nil || result.Outcome != refresh.OutcomeApplied {
 				t.Fatalf("refresh = %+v, %v", result, err)
 			}
 			row := db.Catalog.Item.GetX(ctx, id)
-			if row.Title != localTitle || row.CleanTitle != "operator s movie" || row.ReleaseAt == nil ||
-				!row.ReleaseAt.Equal(release) || row.ReleasePrecision != item.ReleasePrecisionYear ||
+			name, date, precision := localTitle, release.Format(time.DateOnly), item.ReleasePrecisionYear
+			switch i {
+			case 1:
+				date, precision = "1999-05-02", item.ReleasePrecisionDay
+			case 2:
+				name, date, precision = "Updated Movie", "2005-05-02", item.ReleasePrecisionDay
+			}
+			if row.Title != name || row.CleanTitle != catalogrow.CleanTitle(name) || row.ReleaseAt == nil ||
+				row.ReleaseAt.Format(time.DateOnly) != date || row.ReleasePrecision != precision ||
 				!strings.Contains(string(row.TmdbMetadata), "2005-05-12") {
-				t.Fatalf("adopted movie = %+v, projection = %s", row, row.TmdbMetadata)
+				t.Fatalf("refresh %d: adopted movie = %+v, projection = %s", i+1, row, row.TmdbMetadata)
 			}
 			at = at.Add(time.Hour)
 		}

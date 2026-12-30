@@ -7,15 +7,17 @@ import (
 	"strings"
 	"unicode"
 
+	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 )
 
 var numericPercent = regexp.MustCompile(`(\b[0-9]+)%`)
+var foldCase = cases.Fold()
 
 // Key follows the pinned Arr parsers' title matching rules: preserve numeric
 // titles, ignore punctuation and interior articles, and fold accents.
 func Key(title string) string {
-	title = strings.ToLower(strings.TrimSpace(title))
+	title = foldCase.String(strings.TrimSpace(title))
 	if _, err := strconv.ParseInt(title, 10, 64); err == nil {
 		return title
 	}

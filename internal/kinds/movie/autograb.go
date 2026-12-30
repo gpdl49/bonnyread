@@ -7,25 +7,21 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/platform/registry"
-
-	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
-
-	"github.com/gpdl49/bonnyread/internal/domain/downloads"
-
-	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
-
-	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
-
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabslot"
@@ -147,6 +143,10 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 	// over the acceptable ones, then stage 5c.
 	judgedAll := make([]*judged, 0, len(pool))
 	var window time.Time
+	availability, err := movieavailability.ForItem(ctx, tx.Catalog, movie.ID, movie.TitleSlotID, now)
+	if err != nil {
+		return result, err
+	}
 	for _, c := range pool {
 		opt := eval.options
 		opt.Mode, opt.Explain, opt.Now = evaluate.Mode(c.source), true, now
@@ -171,6 +171,17 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 			opt := eval.options
 			opt.Mode, opt.Explain, opt.Now = evaluate.Mode(j.source), true, now
 			j.decision = eval.Compiled.Timing(j.decision, evaluation.EvaluateRelease(j.key, j.indexerID, j.Release), eval.Target, policy, window, opt)
+			if j.selectable() && !availability.Available {
+				j.decision.Verdict = evaluate.Deferred
+				wake := availability.WakeAt()
+				if wake.After(j.decision.Until) {
+					j.decision.Until = wake
+				}
+				j.decision.Findings = append(j.decision.Findings, evaluate.Finding{
+					Stage: evaluate.StageTiming, Code: evaluate.Availability, Outcome: evaluate.Defer,
+					Params: map[string]any{"until": availability.On, "minimumAvailability": string(availability.Minimum)},
+				})
+			}
 		}
 	}
 
@@ -478,7 +489,7 @@ func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[PendingR
 	clientSpace := w.service.downloadSpace(ctx)
 	ctx = w.service.withTorrentSpace(ctx)
 	return store.Complete(ctx, w.service.store, fence, job, func(tx *store.Tx) error {
-		_, err := w.service.Autograb(ctx, tx, movie.ID, grabdecision.SourceResolve, nil, clientSpace, time.Now())
+		_, err := w.service.Autograb(ctx, tx, movie.ID, grabdecision.SourceResolve, nil, clientSpace, w.service.clock())
 		return err
 	})
 }

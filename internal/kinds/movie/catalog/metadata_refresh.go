@@ -41,11 +41,11 @@ func MovieMetadataID(ctx context.Context, db *store.Store, itemID int64) (*ent.E
 // A nil movie is the provider's not-found verdict. The library stays in place
 // and MetadataDoc.Status is the handoff for catalog identity repair (G1).
 func ApplyMovieMetadata(ctx context.Context, db *store.Store, root *ent.MetadataRefresh, movie *tmdb.Movie,
-	doc metadatarepo.MetadataDocInput, revalidated *ent.MetadataDoc, finish metadatarepo.RefreshOutcome) (changed bool, saved *ent.MetadataRefresh, err error) {
+	doc metadatarepo.MetadataDocInput, revalidated *ent.MetadataDoc, finish metadatarepo.RefreshOutcome, wake func(context.Context, *store.Tx, int64) error) (changed bool, saved *ent.MetadataRefresh, err error) {
 	var projection json.RawMessage
 	if movie != nil {
 		projection, err = json.Marshal(movieDisplay{
-			OriginalTitle: movie.OriginalTitle, Overview: movie.Overview, Tagline: movie.Tagline,
+			OriginalTitle: movie.OriginalTitle, OriginalLanguage: movie.OriginalLanguage, Overview: movie.Overview, Tagline: movie.Tagline,
 			ImagePaths: movie.ImagePaths, Images: movie.Images, Rating: movie.Rating, ReleaseDates: movie.ReleaseDates.Results,
 		})
 		if err != nil {
@@ -94,6 +94,11 @@ func ApplyMovieMetadata(ctx context.Context, db *store.Store, root *ent.Metadata
 			if err := applyMovieFields(ctx, tx, *root.ItemID, movie, prior, projection); err != nil {
 				return err
 			}
+			if wake != nil {
+				if err := wake(ctx, tx, *root.ItemID); err != nil {
+					return err
+				}
+			}
 		}
 		if err := metadatarepo.PutMetadataDoc(ctx, tx.Catalog, doc); err != nil {
 			return err
@@ -107,9 +112,10 @@ func ApplyMovieMetadata(ctx context.Context, db *store.Store, root *ent.Metadata
 // movieDisplay contains only provider-owned fields. Core searchable fields
 // live on Item, and the document retains the rest of the source record.
 type movieDisplay struct {
-	OriginalTitle string `json:"original_title"`
-	Overview      string `json:"overview"`
-	Tagline       string `json:"tagline"`
+	OriginalTitle    string `json:"original_title"`
+	OriginalLanguage string `json:"original_language,omitempty"`
+	Overview         string `json:"overview"`
+	Tagline          string `json:"tagline"`
 	tmdb.ImagePaths
 	tmdb.Rating
 	Images       tmdb.Images            `json:"images"`
@@ -131,23 +137,35 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 			return err
 		}
 	}
-	// Adoption requires the operator to confirm the title and year. Keep
-	// those catalog fields even if TMDb once reported the same values.
-	adopted, err := tx.Catalog.Intent.Query().Where(intent.TitleIDEQ(owner.ID), intent.OriginEQ(intent.OriginDiskImport)).Exist(ctx)
-	if err != nil {
-		return err
+	// Only a disk import can initially supply a local title or year.
+	var adopted bool
+	if previous.Title == "" {
+		adopted, err = tx.Catalog.Intent.Query().Where(intent.TitleIDEQ(owner.ID), intent.OriginEQ(intent.OriginDiskImport)).Exist(ctx)
+		if err != nil {
+			return err
+		}
 	}
 	update := row.Update().SetTmdbMetadata(projection)
-	if !adopted {
-		if previous.Title == "" || row.Title == strings.TrimSpace(previous.Title) {
-			name := strings.TrimSpace(movie.Title)
-			update.SetTitle(name).SetCleanTitle(catalogrow.CleanTitle(name))
-		}
-		if release, err := time.Parse(time.DateOnly, movie.ReleaseDate); err == nil && release.Year() > 0 {
-			if row.ReleaseAt == nil || row.ReleasePrecision == item.ReleasePrecisionYear ||
-				row.ReleaseAt.UTC().Format(time.DateOnly) == previous.ReleaseDate {
-				update.SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionDay)
+	name := strings.TrimSpace(movie.Title)
+	cleanName := catalogrow.CleanTitle(name)
+	titleMatches := row.CleanTitle == catalogrow.CleanTitle(previous.Title)
+	if previous.Title == "" {
+		titleMatches = !adopted || row.CleanTitle == cleanName
+	}
+	if titleMatches {
+		update.SetTitle(name).SetCleanTitle(cleanName)
+	}
+	if release, err := time.Parse(time.DateOnly, movie.ReleaseDate); err == nil && release.Year() > 0 {
+		releaseMatches := row.ReleaseAt == nil || row.ReleaseAt.UTC().Format(time.DateOnly) == previous.ReleaseDate
+		if row.ReleaseAt != nil && row.ReleasePrecision == item.ReleasePrecisionYear {
+			if previous.Title == "" {
+				releaseMatches = !adopted || row.ReleaseAt.Year() == release.Year()
+			} else {
+				releaseMatches = row.ReleaseAt.Year() == previous.Year() || row.ReleaseAt.Year() == release.Year()
 			}
+		}
+		if releaseMatches {
+			update.SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionDay)
 		}
 	}
 	// Older rows may already have a locally supplied runtime. A known
