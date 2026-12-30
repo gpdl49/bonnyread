@@ -74,15 +74,14 @@ func Reconcile(marker, knownID string, queue, history []Row) Observation {
 			knownID = duplicate.HeldFor
 		}
 	}
-	for id, row := range exact {
+	for id := range exact {
 		if knownID != "" && knownID != id {
 			unknown.Detail = "client_identity_changed"
 			return unknown
 		}
+		// NZBFast's in-stream probe can raise password_needed before a
+		// working password arrives. Only parked history confirms a lock.
 		result := Observation{Phase: "downloading", Detail: "queue_observed", ClientID: id}
-		if row.PasswordNeeded {
-			result.Phase, result.Detail = "failed", DetailEncrypted
-		}
 		if len(held) > 0 {
 			result.HeldID = held[0].ID
 		}

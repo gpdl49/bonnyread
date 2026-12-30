@@ -201,13 +201,13 @@ func TestNZBFastClassification(t *testing.T) {
 	const marker = "018f29b0-7a50-7afe-aada-7a1bee152001"
 	const absentQueue = `{"queue":{"slots":[],"noofslots":0,"noofslots_total":0}}`
 	const absentHistory = `{"history":{"slots":[],"noofslots":0}}`
-	const queueLock = `{"queue":{"slots":[{"nzo_id":"nzo-a","filename":"` + marker + `","status":"Downloading","password_needed":true}],"noofslots":1,"noofslots_total":1}}`
+	const queuePasswordHint = `{"queue":{"slots":[{"nzo_id":"nzo-a","filename":"` + marker + `","status":"Downloading","password_needed":true}],"noofslots":1,"noofslots_total":1}}`
 	for _, tt := range []struct {
 		name, queue, historyRow, addBody, phase, detail string
 		status                                          int
 		addError                                        error
 	}{
-		{name: "queue locked", queue: queueLock, phase: "failed", detail: DetailEncrypted},
+		{name: "queue password hint is provisional", queue: queuePasswordHint, phase: "downloading", detail: "queue_observed"},
 		{name: "history locked after extraction", historyRow: `"status":"Failed","password_required":true,"fail_action":"password","auto_retry_at":null`, phase: "failed", detail: DetailEncrypted},
 		{name: "older parked lock", historyRow: `"status":"Completed","password_required":true`, phase: "failed", detail: DetailEncrypted},
 		{name: "typed password action", historyRow: `"status":"Failed","fail_action":"password"`, phase: "failed", detail: DetailEncrypted},
@@ -215,7 +215,7 @@ func TestNZBFastClassification(t *testing.T) {
 		{name: "unpack failure", historyRow: `"status":"Failed","fail_kind":"local","fail_action":"path","password_required":false`, phase: "failed", detail: "native_failed"},
 		{name: "native retry pending", historyRow: `"status":"Failed","auto_retry_at":1234,"fail_action":"retry"`, phase: "downloading", detail: "native_retry_pending"},
 		{name: "missing item", phase: "submission_unknown", detail: "marker_absent"},
-		{name: "service unavailable with partial lock evidence", queue: queueLock, status: http.StatusServiceUnavailable},
+		{name: "service unavailable with a queue password hint", queue: queuePasswordHint, status: http.StatusServiceUnavailable},
 		{name: "gateway not found", status: http.StatusNotFound},
 		{name: "unauthorised", status: http.StatusUnauthorized, addError: ErrUncertain},
 		{name: "rejected add", addBody: `{"status":false}`, addError: ErrRejected},

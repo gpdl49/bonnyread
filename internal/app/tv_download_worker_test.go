@@ -46,18 +46,19 @@ type tvWorkerFixture struct {
 	nzbfastOrigin string
 	workCtx       context.Context // River's context for a running worker
 
-	mu             sync.Mutex
-	requests       []string // every request that reached either service
-	category       string   // the TV category directory in the live settings
-	loseReply      bool     // accept the add, then drop the connection
-	state          string
-	nzbStatus      int
-	onFetch        func()
-	historyMarker  string
-	historyStorage string
-	historyStatus  string // the finished row's status, Completed by default
-	locked         bool
-	historyDown    bool
+	mu                  sync.Mutex
+	requests            []string // every request that reached either service
+	category            string   // the TV category directory in the live settings
+	loseReply           bool     // accept the add, then drop the connection
+	state               string
+	nzbStatus           int
+	onFetch             func()
+	historyMarker       string
+	historyStorage      string
+	historyStatus       string // the finished row's status, Completed by default
+	locked              bool
+	targetedHistoryDown bool
+	queuePasswordHint   bool
 }
 
 func newTVWorkerFixture(t *testing.T, database store.DatabaseConfig) *tvWorkerFixture {
@@ -206,7 +207,7 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 	case "queue":
 		switch f.state {
 		case tvQueued:
-			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading","password_needed":%t}],"noofslots":1,"noofslots_total":1}}`, f.marker(), f.locked)
+			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading","password_needed":%t}],"noofslots":1,"noofslots_total":1}}`, f.marker(), f.queuePasswordHint)
 		case tvAmbiguous:
 			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading"},{"nzo_id":"NZB-other","filename":%q,"status":"Downloading"}],"noofslots":2,"noofslots_total":2}}`, f.marker(), f.marker())
 		case tvHeld:
@@ -217,7 +218,7 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 	case "status":
 		fmt.Fprint(w, `{"status":{"diskspace1":100}}`)
 	case "history":
-		if f.historyDown {
+		if f.targetedHistoryDown && r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}

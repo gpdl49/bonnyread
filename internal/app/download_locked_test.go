@@ -294,22 +294,46 @@ func checkLockedNZBFastRedownload(t *testing.T, database store.DatabaseConfig, t
 	}
 }
 
-func TestLockedNZBFastOutageAndClientIdentity(t *testing.T) {
+func TestNZBFastQueuePasswordHintCanImport(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
 		f := newTVWorkerFixture(t, db)
 		f.run(tvSubmitAction)
 		f.mu.Lock()
-		f.locked, f.historyDown = true, true
+		f.queuePasswordHint = true
+		f.mu.Unlock()
+		f.run(tvObserveAction)
+		f.want(download.PhaseDownloading, "queue_observed")
+
+		f.finish(tvImportFile)
+		f.run(tvObserveAction)
+		f.want(download.PhaseImporting, "history_settled")
+		f.run(tvImportAction)
+		f.want(download.PhaseImported, "library_file_recorded")
+		if n := f.app.store.Catalog.Blocklist.Query().CountX(t.Context()); n != 0 {
+			t.Fatalf("a provisional password hint produced %d blocklist entries", n)
+		}
+	})
+}
+
+func TestLockedNZBFastOutageAndClientIdentity(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+		f := newTVWorkerFixture(t, db)
+		f.run(tvSubmitAction)
+		f.finish("")
+		f.mu.Lock()
+		// The marker search returns a locked history row, but the
+		// follow-up lookup by known ID fails, so the poll is incomplete.
+		f.locked, f.targetedHistoryDown, f.historyStatus = true, true, "Failed"
 		f.mu.Unlock()
 		f.run(tvObserveAction)
 		f.want(download.PhaseDownloading, "client_observation_unavailable")
 		catalog := f.app.store.Catalog
 		if catalog.Blocklist.Query().CountX(t.Context()) != 0 {
-			t.Fatal("a queue hint with unavailable history blocklisted the release")
+			t.Fatal("incomplete history blocklisted the release")
 		}
 		f.wantDeletes()
 		f.mu.Lock()
-		f.historyDown = false
+		f.targetedHistoryDown = false
 		f.mu.Unlock()
 		target := f.app.nzbfastTarget
 		f.app.nzbfastTarget = "replaced-client"
