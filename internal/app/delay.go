@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"time"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
@@ -90,7 +92,7 @@ func (app *App) ListGrabDecisions(ctx context.Context, itemID string) (gen.GrabD
 		return body, err
 	}
 	for _, h := range holds {
-		hold := gen.GrabHold{ReleaseId: h.ReleaseKey, Title: h.Title, Protocol: gen.GrabHoldProtocol(movie.ProtocolOf(h.Release.Protocol)),
+		hold := gen.GrabHold{ReleaseId: h.ReleaseKey, Title: h.Title, Protocol: gen.GrabHoldProtocol(moviework.ProtocolOf(h.Release.Protocol)),
 			Reason: gen.GrabHoldReason(h.Reason), DueAt: h.DueAt.UTC(), WindowStart: h.WindowStart.UTC(),
 			CreatedAt: h.CreatedAt.UTC(), ExpiresAt: h.ExpiresAt}
 		if len(h.ReasonParams) > 0 {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -649,16 +650,16 @@ func TestMovieResumesAfterClientRestore(t *testing.T) {
 	}
 }
 
-func runMovieIdentityRecovery(t *testing.T, app *App, h *autograbHarness, release grabCandidate, protocol model.ReleaseProtocol) {
+func runMovieIdentityRecovery(t *testing.T, app *App, h *autograbHarness, release moviework.Candidate, protocol model.ReleaseProtocol) {
 	t.Helper()
 	ctx := t.Context()
-	release.release.Protocol = protocol
+	release.Release.Protocol = protocol
 	torrent := qbtest.New(app.downloadDir, qbittorrent.Cookie)
 	defer torrent.Close()
 	client := &movieIdentityDownloader{fakeDownloader: fakeDownloader{root: app.downloadDir}}
 	if protocol == model.ProtocolTorrent {
 		configureFakeTorrent(t, app, torrent)
-		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+		release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
 	} else {
 		app.downloader = client
 	}
