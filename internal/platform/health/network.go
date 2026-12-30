@@ -99,7 +99,9 @@ func (c *NetworkCheck) observe(ctx context.Context, route string, targets func(c
 	}
 	domains := make(map[string]bool)
 	var failures []failure
-	independent := false
+	eligible := 0
+	var resolved [][]netip.Addr
+	independent, independentAddresses := false, false
 	for _, target := range targets(ctx) {
 		if target.Route() != route {
 			continue
@@ -110,8 +112,17 @@ func (c *NetworkCheck) observe(ctx context.Context, route string, targets func(c
 		}
 		domains[domain] = true
 		result := probe(ctx, target)
+		if result.Reason != httpx.ProbeExcluded {
+			eligible++
+		}
 		addresses := result.Addresses
 		if len(addresses) != 0 {
+			for _, prev := range resolved {
+				if disjointAddresses(prev, addresses) {
+					independentAddresses = true
+				}
+			}
+			resolved = append(resolved, addresses)
 			entry.addresses[target.Host()] = addresses
 		} else if result.Reason == httpx.ProbeDNS {
 			addresses = entry.addresses[target.Host()]
@@ -133,14 +144,16 @@ func (c *NetworkCheck) observe(ctx context.Context, route string, targets func(c
 			}
 			failures = append(failures, failure{ips: addresses, reason: result.Reason})
 		}
-		if status.State == "healthy" || len(domains) >= networkHosts {
+		// Keep two direct address sets when available, even when the first
+		// target answered. They are evidence if the next round loses DNS.
+		if len(domains) >= networkHosts || (status.State == "healthy" && (route != "direct" || independentAddresses)) {
 			break
 		}
 	}
 	if ctx.Err() != nil && status.State != "healthy" {
 		return entry.NetworkStatus
 	}
-	if independent && len(failures) == len(domains) && status.State != "healthy" {
+	if independent && len(failures) == eligible && status.State != "healthy" {
 		status.State, status.Reason = "degraded", "connect"
 		for _, failed := range failures {
 			switch failed.reason {

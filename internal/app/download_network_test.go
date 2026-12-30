@@ -59,8 +59,13 @@ func TestDownloadNetworkOutageWithTorrentClient(t *testing.T) {
 				subject := downloads.TorrentPolicySubject(connection.Adapter, "tv")
 				obs := dlclient.Observation{State: dlclient.StateDownloading, ETA: time.Hour,
 					Tracker: dlclient.TrackerUnregistered}
-				if condition == policy.Metadata {
+				switch condition {
+				case policy.Metadata:
 					obs.State = dlclient.StateMetadata
+				case policy.NoProgress:
+					// One unreachable tracker with an otherwise connected
+					// client must leave the stall clock running.
+					obs.Tracker = dlclient.TrackerDown
 				}
 				elapsed := func() int64 {
 					switch condition {
@@ -87,7 +92,7 @@ func TestDownloadNetworkOutageWithTorrentClient(t *testing.T) {
 					if probe {
 						probes++
 					}
-					return health.NetworkStatus{State: "unknown"}
+					return health.NetworkStatus{State: "unknown", Reason: "insufficient_independent_hosts"}
 				}
 				newWorker := func() *downloads.PolicyAttempt {
 					return downloads.NewPolicyAttempt(app.store, app.downloadWorkers(), new(downloads.ClientSnapshots),
@@ -132,5 +137,38 @@ func TestDownloadNetworkOutageWithTorrentClient(t *testing.T) {
 				}
 			})
 		}
+	})
+}
+
+func TestNativeFailureUsesPersistedNetworkOutage(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		ctx := t.Context()
+		config := rootFolderTestConfig(t, false)
+		config.Database = database
+		app := openTestApp(t, config)
+		row := newStoppedDownload(t, app)
+		check := func(detail string, want bool) {
+			t.Helper()
+			if err := app.store.Transact(ctx, func(tx *store.Tx) error {
+				block, err := blocklistNativeFailure(ctx, tx, row.ID, detail)
+				if err == nil && block != want {
+					t.Errorf("blocklist %q = %v, want %v", detail, block, want)
+				}
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		check("native_failed", true)
+		for range 2 {
+			if err := app.store.Transact(ctx, func(tx *store.Tx) error {
+				return downloads.RememberNetworkOutage(ctx, tx, row.ID, "dns")
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		app.networkHealth = health.NewNetworkCheck(app.clock)
+		check("native_failed", false)
+		check("encrypted", true)
 	})
 }

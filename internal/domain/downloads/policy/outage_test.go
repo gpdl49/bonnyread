@@ -78,3 +78,16 @@ func TestMaximumAgeKeepsWallTimeWhileFailureWaitsForRecovery(t *testing.T) {
 		}
 	}
 }
+
+func TestObservationElapsedDoesNotCreditSleep(t *testing.T) {
+	now := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	previous := now.Add(-time.Hour)
+	poll := 2 * time.Second
+	health := Health{}
+	if got := health.ObservationElapsed(now, &previous, poll); got != 0 {
+		t.Fatalf("waking from sleep credited %s", got)
+	}
+	if got := health.ObservationElapsed(now.Add(poll), &now, poll); got != poll {
+		t.Fatalf("normal interval after waking credited %s, want %s", got, poll)
+	}
+}

@@ -268,6 +268,9 @@ func (work *PolicyAttempt) Apply(ctx context.Context, row *ent.Download, subject
 			}
 		}
 		elapsed := healthState.ObservationElapsed(now, row.ObservedAt, work.pollDelay)
+		if row.Detail == "client_observation_unavailable" {
+			elapsed = 0
+		}
 		if obs != nil && downloading {
 			clocks = policy.Advance(clocks, policy.Step{Obs: *obs, Caps: subject.Caps, Elapsed: elapsed, Poll: work.pollDelay,
 				Health: healthState}, sel)

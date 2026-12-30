@@ -55,7 +55,7 @@ func NewProbeTarget(raw string, policy Policy, route string) (ProbeTarget, bool)
 		return ProbeTarget{}, false
 	}
 	origin := &url.URL{Scheme: u.Scheme, Host: u.Host}
-	if policy.Proxy == nil && policy.Class == AdminConfigured && policy.EnvironmentProxy {
+	if policy.Proxy == nil && policy.allowsPrivate() && policy.EnvironmentProxy {
 		p, err := http.ProxyFromEnvironment(&http.Request{URL: origin})
 		if err != nil {
 			return ProbeTarget{}, false
@@ -93,7 +93,7 @@ func (t ProbeTarget) Probe(ctx context.Context) ProbeResult {
 }
 
 func (t ProbeTarget) probe(ctx context.Context, lookup func(context.Context, string, string) ([]netip.Addr, error)) ProbeResult {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	client, err := New(t.policy)
 	if err != nil {
@@ -113,7 +113,7 @@ func (t ProbeTarget) probe(ctx context.Context, lookup func(context.Context, str
 	host := t.Host()
 	addresses := []string{host}
 	result := ProbeResult{Reason: ProbeConnect}
-	private := t.policy.Class == AdminConfigured || (t.policy.Class == Plugin && t.policy.PluginPrivateNetworks)
+	private := t.policy.allowsPrivate()
 	if t.policy.Proxy != nil && private {
 		// A remote-DNS proxy can map a hostname to a private address.
 		// No configured proxy advertises public-address enforcement, so

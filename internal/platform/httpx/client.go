@@ -68,6 +68,10 @@ type Policy struct {
 	BeforeRequest func(context.Context) error
 }
 
+func (p Policy) allowsPrivate() bool {
+	return p.Class == AdminConfigured || (p.Class == Plugin && p.PluginPrivateNetworks)
+}
+
 type Client struct {
 	policy      Policy
 	client      *http.Client
@@ -109,7 +113,7 @@ func New(policy Policy) (*Client, error) {
 	if policy.Metrics == nil {
 		policy.Metrics = DefaultMetrics
 	}
-	private := policy.Class == AdminConfigured || (policy.Class == Plugin && policy.PluginPrivateNetworks)
+	private := policy.allowsPrivate()
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: policy.RootCAs}
 	if policy.SPKIPin != nil {
 		pin := *policy.SPKIPin
