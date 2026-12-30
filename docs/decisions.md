@@ -1,6 +1,6 @@
 # Architecture Decisions
 
-Decisions that inform architecture planning. Each entry records the decision or proposal first, followed by the analysis. D1–D20 were settled with the user on 2026-09-27/28. D21 records the confirmed Usenet scope and D22 the framework and job-queue choices (2026-12-12). D23–D33 were recorded between 2026-12-14 and 2026-12-27, as implementation raised them. D34–D42 record the user's answers to the [architecture review](reviews/2026-12-27-architecture-review.md) (approved 2026-12-29). Where they conflict with an earlier decision, they win.
+Decisions that inform architecture planning. Each entry records the decision or proposal first, followed by the analysis. D1–D20 were settled with the user on 2026-09-27/28. D21 records the confirmed Usenet scope and D22 the framework and job-queue choices (2026-12-12). D23–D33 were recorded between 2026-12-14 and 2026-12-27, as implementation raised them. D34–D42 record the user's answers to the [architecture review](reviews/2026-12-27-architecture-review.md) (approved 2026-12-29). Where they conflict with an earlier decision, they win. D43 was recorded on 2026-12-30.
 
 Background: [analysis/comparison.md](analysis/comparison.md). Section references (§) point there unless noted.
 
@@ -50,6 +50,7 @@ The factual premises below were verified on 2026-09-27 and corrected where neede
 | D40 | Torrent clients: evaluate libraries | **Decided**: keep the native clients |
 | D41 | P1 behaviour and policy defaults | **Decided** |
 | D42 | Releases, merges and legal review | **Decided** |
+| D43 | Which requests use the default proxy | **Decided** |
 
 ---
 
@@ -822,3 +823,13 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - Development images stay public and are not treated as a public release. The legal review takes place after P1 and before the first public release. Until then those images carry no project keys, Dictionarry snapshot or Arr test data.
 - A completed `Check` run is required before the next dependent merge. A cancelled run does not count.
 - A supervised trial on the user's cluster, with a separate test library and separate download clients, precedes any use on the real library.
+
+## D43. Which requests use the default proxy
+
+**Status:** **Decided** (2026-12-30) by the user.
+
+- The user chooses which kinds of request use the default proxy. Only tracker requests use it by default, because usually only trackers need one.
+- The other kinds are options and are off by default: download clients (NZBFast), metadata, sign-in, notifications and feeds. A kind that is off connects directly.
+- A proxy selected on an indexer, IRC network or notification target always applies to it.
+- An existing default proxy becomes trackers-only on upgrade.
+- Task G9 builds this. The kinds other than trackers do not block anything else.

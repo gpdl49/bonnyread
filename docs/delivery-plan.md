@@ -115,8 +115,9 @@ The [coverage audit](audit/p1-coverage.md) found P1 requirements that no task co
 | G6 | Same proxy and TLS rules for NZBFast, OIDC and media server sign-in | PLT-117, PLT-120, ARC-068, OVR-017 | R5 | With direct access blocked, each works through the configured proxy; custom certificate authorities apply; errors contain no secrets |
 | G7 | Do not treat a network outage as a failed download | DLD-053 | R7 | During an outage, stall and failure timers pause and nothing is removed or blocklisted; they continue afterwards |
 | G8 | Make cleanup of stray downloads work with NZBFast | DLD-106 | R7, T05 | With NZBFast configured, stray data is found and quarantined; data of a known, unresolved or externally added download is never touched |
+| G9 **A** **S** | Choose which kinds of request use the default proxy; trackers only by default (D43) | PLT-121, ACQ-116 | G6, R6a, P5 | Each kind uses the proxy only when it is selected; a proxy set on an indexer always applies; an existing default proxy becomes trackers-only |
 
-G3 comes before V8, so pack recovery is built once. G1–G8 must be merged before the live trial.
+G3 comes before V8, so pack recovery is built once. G1–G9 must be merged before the live trial.
 
 ### Added to existing tasks
 
@@ -148,7 +149,7 @@ Every other gap in the audit moves after P1. That includes these, which the audi
 
 | Task | Work | After | Accepted when |
 |---|---|---|---|
-| L1 | Prepare the trial: Homestacks manifests, separate library, separate download clients, rollback | V12, T04, P1, P2, P12, G1–G8 | The user approves the manifests |
+| L1 | Prepare the trial: Homestacks manifests, separate library, separate download clients, rollback | V12, T04, P1, P2, P12, G1–G9 | The user approves the manifests |
 | L2 | Run the trial on the user's cluster, with the user. NZBFast deletion starts off and is turned on once imports are correct | L1 | Movie and TV automation work; locked and unresolved downloads are counted; a public tracker works through a proxy; timings with a realistic library are recorded |
 | L3 | Fix what the trial finds | L2 | Each finding is fixed or deferred by the user |
 | L4 | P1 exit check | All above | Every P1 exit criterion in the [roadmap](spec/14-roadmap.md) has linked evidence |
@@ -198,5 +199,5 @@ Applying anything to the cluster needs the user's approval at that point.
 - **`thepiratebay` and `yts` stay unsupported** while OPN-142 keeps every request on the tracker's own site, because both search through a separate API address. V4 brings this back to the user as a decision.
 
 - **`Check` is the main brake.** Stage 2 is a long chain of dependent merges, each waiting for a full `Check`. [#400](https://github.com/gpdl49/bonnyread/pull/400) shortens it.
-- **The schema is a bottleneck.** After the restructure, up to eight tasks change it (V6, V11, M1, M2, G1–G4), one at a time.
+- **The schema is a bottleneck.** After the restructure, up to nine tasks change it (V6, V11, M1, M2, G1–G4, G9), one at a time.
 - **The restructure makes old branches hard to merge.** Stage 1 tasks that touch `internal/app` (T01, T03) must merge first.
