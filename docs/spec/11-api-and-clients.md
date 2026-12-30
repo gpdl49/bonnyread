@@ -5,7 +5,7 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 **Status (2026-12-27).** The contract source is `api/openapi/first-live.yaml`, bundled into `api/openapi.yaml`. The implementation gaps below include deferred features.
 
 - API-035: only some resources send an `ETag`, and fewer honour `If-None-Match`.
-- API-047: only `GET /jobs/{jobId}` exists. P1 job listing and cancellation in the API and UI are decided, not built yet (D41).
+- API-047: listing and cancellation are built. Each job says whether it can be cancelled and why not. Movie imports, upgrades, pack imports, and jobs that a download or its cleanup still needs cannot be cancelled.
 - API-049: no per-credential rate limit.
 - API-067: the stream cap is fixed at 4 per session and 64 per process (`internal/api/events.go`), not a setting.
 - API-061: the current stream needs `library:read`. Requester access is decided for P2 and not built yet (D41).
