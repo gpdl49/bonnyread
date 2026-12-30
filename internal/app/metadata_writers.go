@@ -171,7 +171,7 @@ func (app *App) writeFileMetadata(ctx context.Context, fileID int64, writers []m
 		return err
 	}
 	for _, spec := range specs {
-		if err := app.adoption.CheckWrite(ctx, filepath.Join(root.Path, filepath.FromSlash(spec.RelPath))); err != nil {
+		if err := app.rootMu.Adoption().CheckWrite(ctx, filepath.Join(root.Path, filepath.FromSlash(spec.RelPath))); err != nil {
 			slog.DebugContext(ctx, "Kept an adopted library path", "root", root.ID, "path", spec.RelPath, "error", err)
 			continue
 		}

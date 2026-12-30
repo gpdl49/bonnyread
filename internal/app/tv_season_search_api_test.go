@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"github.com/oapi-codegen/nullable"
@@ -61,7 +63,7 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig, fullSe
 		return decode[struct{ ID string }](t, w).ID
 	}
 	tvGroup := group("TV", tvMonitoringRootID)
-	movieRoot, err := defaultMovieRoot(ctx, db)
+	movieRoot, err := libraryroots.DefaultMovieRoot(ctx, db)
 	if err != nil {
 		t.Fatal(err)
 	}

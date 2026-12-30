@@ -1,4 +1,4 @@
-package app
+package roots
 
 import (
 	"context"
@@ -12,17 +12,17 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 )
 
-const rootFolderBootstrapID = 1
-const legacyLibraryRootID = "library"
+const RootFolderBootstrapID = 1
+const LegacyLibraryRootID = "library"
 
 // Protect configured adoption trees before SQLite or restore can write state.
 // A former configured path may be absent after a catalog remap.
-func validateConfiguredAdoption(ctx context.Context, config Config) error {
+func ValidateConfiguredAdoption(ctx context.Context, config BootstrapConfig) error {
 	var available []string
 	for _, path := range config.AdoptionRoots {
 		if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
@@ -33,8 +33,8 @@ func validateConfiguredAdoption(ctx context.Context, config Config) error {
 	return err
 }
 
-func (app *App) setupRootFolders(ctx context.Context, config Config) error {
-	seeded, err := app.store.Catalog.RootFolderBootstrap.Query().Exist(ctx)
+func (service *Service) Setup(ctx context.Context, config BootstrapConfig, hooks BootstrapHooks) error {
+	seeded, err := service.store.Catalog.RootFolderBootstrap.Query().Exist(ctx)
 	if err != nil {
 		return err
 	}
@@ -45,32 +45,31 @@ func (app *App) setupRootFolders(ctx context.Context, config Config) error {
 		// A fresh install adds its library in first run (F1); the ledger
 		// stays unwritten so a later configured path still bootstraps.
 	case !seeded:
-		if err := app.bootstrapRootFolders(ctx, config); err != nil {
+		if err := service.bootstrapRootFolders(ctx, config); err != nil {
 			return fmt.Errorf("bootstrap root folders: %w", err)
 		}
 	}
-	if err := app.setupTVMonitoringRoot(ctx, config.TVLibraryDir); err != nil {
+	if err := hooks.SetupTVRoot(ctx, config.TVLibraryDir); err != nil {
 		return fmt.Errorf("configure TV library: %w", err)
 	}
-	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		_, err := store.EnsureMovieRequestSlot(ctx, tx, Slot)
-		return err
+	if err := service.store.Transact(ctx, func(tx *store.Tx) error {
+		return hooks.EnsureMovieSlot(ctx, tx)
 	}); err != nil {
 		return err
 	}
-	if err := app.ensureTVRequestSlot(ctx); err != nil {
+	if err := hooks.EnsureTVSlot(ctx); err != nil {
 		return fmt.Errorf("choose the default TV request slot: %w", err)
 	}
-	rows, err := app.store.Catalog.RootFolder.Query().All(ctx)
+	rows, err := service.store.Catalog.RootFolder.Query().All(ctx)
 	if err != nil {
 		return err
 	}
-	app.setAdoptionRoots(rows)
+	service.setAdoptionRoots(rows)
 	for _, row := range rows {
-		if row.ID == tvMonitoringRootID {
+		if row.ID == hooks.TVMonitoringRootID {
 			continue // The tv_root health check logs it, outside the migration lock.
 		}
-		if reason, _ := inspectRoot(row); reason != "" {
+		if reason, _ := InspectRoot(row, service.availableBytes); reason != "" {
 			slog.Warn("Library root unavailable", "code", "platform.root_unavailable", "root_id", row.ID, "reason", reason)
 		}
 	}
@@ -79,7 +78,7 @@ func (app *App) setupRootFolders(ctx context.Context, config Config) error {
 
 // Atlas creates the tables before startup. Runtime configuration supplies the
 // actual paths. The catalog bindings and bootstrap ledger commit together.
-func (app *App) bootstrapRootFolders(ctx context.Context, config Config) error {
+func (service *Service) bootstrapRootFolders(ctx context.Context, config BootstrapConfig) error {
 	library, err := filepath.EvalSymlinks(config.LibraryDir)
 	if err != nil {
 		return fmt.Errorf("resolve configured library: %w", err)
@@ -87,10 +86,10 @@ func (app *App) bootstrapRootFolders(ctx context.Context, config Config) error {
 	if !placement.CanonicalLibraryPath(library) {
 		return errors.New("the configured library must be an absolute directory")
 	}
-	if _, err := libraryadoption.Open(ctx, config.AdoptionRoots, app.downloadDir, app.stateDir, library); err != nil {
+	if _, err := libraryadoption.Open(ctx, config.AdoptionRoots, service.downloadDir, service.stateDir, library); err != nil {
 		return err
 	}
-	if err := app.validateRootLocation(ctx, library, nil, ""); err != nil {
+	if err := service.ValidateRootLocation(ctx, library, nil, ""); err != nil {
 		return err
 	}
 	dir, err := placement.OpenLibrary(library)
@@ -100,8 +99,8 @@ func (app *App) bootstrapRootFolders(ctx context.Context, config Config) error {
 	defer dir.Close()
 	marker := uuid.New()
 	created := false
-	err = app.store.Transact(ctx, func(tx *store.Tx) error {
-		create := tx.Catalog.RootFolder.Create().SetID(legacyLibraryRootID).SetPath(library).
+	err = service.store.Transact(ctx, func(tx *store.Tx) error {
+		create := tx.Catalog.RootFolder.Create().SetID(LegacyLibraryRootID).SetPath(library).
 			SetMediaKind(rootfolder.MediaKindMovie).SetMarker(marker).SetDefaultImport(true)
 		if err := create.Exec(ctx); err != nil {
 			return err
@@ -111,7 +110,7 @@ func (app *App) bootstrapRootFolders(ctx context.Context, config Config) error {
 				return err
 			}
 		}
-		if err := tx.Catalog.RootFolderBootstrap.Create().SetID(rootFolderBootstrapID).Exec(ctx); err != nil {
+		if err := tx.Catalog.RootFolderBootstrap.Create().SetID(RootFolderBootstrapID).Exec(ctx); err != nil {
 			return err
 		}
 		// An existing marker is reported as a mismatch. Never assume that an

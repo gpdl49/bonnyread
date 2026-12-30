@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -372,7 +374,7 @@ func (app *App) runScan(ctx context.Context, args scanArgs) error {
 	}
 	started := time.Now().UnixMilli()
 	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		row, err := app.scanRow(ctx, tx, root.ID)
+		row, err := libraryroots.ScanRow(ctx, tx, root.ID)
 		if err != nil {
 			return err
 		}
@@ -408,14 +410,6 @@ func (app *App) runScan(ctx context.Context, args scanArgs) error {
 		outcome.status = scanrow.StatusRootEmpty
 	}
 	return app.finishScan(ctx, root, args, outcome, dir, input.Known)
-}
-
-func (app *App) scanRow(ctx context.Context, tx *store.Tx, rootID string) (*ent.LibraryScan, error) {
-	row, err := tx.Catalog.LibraryScan.Get(ctx, rootID)
-	if ent.IsNotFound(err) {
-		return tx.Catalog.LibraryScan.Create().SetID(rootID).Save(ctx)
-	}
-	return row, err
 }
 
 // openScanRoot opens a root for reading and checks its marker, so an
@@ -554,7 +548,7 @@ func knownFile(file *ent.CatalogFile, owner int64) libraryscan.Known {
 func (app *App) finishScan(ctx context.Context, root *ent.RootFolder, args scanArgs, outcome scanOutcome, dir *os.Root, known []libraryscan.Known) error {
 	now := time.Now().UnixMilli()
 	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		row, err := app.scanRow(ctx, tx, root.ID)
+		row, err := libraryroots.ScanRow(ctx, tx, root.ID)
 		if err != nil {
 			return err
 		}

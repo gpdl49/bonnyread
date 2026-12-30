@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -269,7 +270,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 func authorizeMovieMonitor(ctx context.Context, catalog *ent.Client) error {
 	// The monitored movie imports into the default movie root (IAM-064).
 	target := access.Target{Kind: access.KindMovie}
-	if root, err := defaultMovieRoot(ctx, catalog); err == nil {
+	if root, err := libraryroots.DefaultMovieRoot(ctx, catalog); err == nil {
 		if target, err = rootTarget(ctx, catalog, root.ID); err != nil {
 			return err
 		}

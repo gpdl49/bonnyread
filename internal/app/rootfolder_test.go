@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
@@ -146,7 +148,7 @@ func TestRootFolderRemapPreservesReferencedPathsAndSurvivesRestart(t *testing.T)
 	defer func() { _ = core.Close() }()
 	send := namingRequest(t, core, config)
 	movie := newTestMovie(t, core.store, store.MovieInput{Title: "Harbor", Year: 2024})
-	root, err := defaultMovieRoot(ctx, core.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +207,7 @@ func TestRootFolderMarkerMismatchBlocksImportAndAdoption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := defaultMovieRoot(ctx, core.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,13 +229,13 @@ func TestRootFolderMarkerMismatchBlocksImportAndAdoption(t *testing.T) {
 		t.Fatalf("root issues = %+v", updated.Issues)
 	}
 	effect := placement.Effect{ID: uuid.NewString(), Source: "source.mkv", Destination: "new/movie.mkv"}
-	if _, err := (attempt{app: core}).placeImport(ctx, root, core.adoption, effect); !errors.Is(err, placement.ErrRootMarkerMismatch) {
+	if _, err := (attempt{app: core}).placeImport(ctx, root, core.rootMu.Adoption(), effect); !errors.Is(err, placement.ErrRootMarkerMismatch) {
 		t.Fatalf("import on mismatched root = %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(config.LibraryDir, "new")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("blocked import created a directory: %v", err)
 	}
-	scan, err := core.adoption.Scan(ctx)
+	scan, err := core.rootMu.Adoption().Scan(ctx)
 	if err != nil || len(scan.Issues) != 1 || scan.Issues[0].RootID != adopt.Id || scan.Issues[0].Code != "platform.root_unavailable" {
 		t.Fatalf("adoption mismatch = %+v, %v", scan, err)
 	}
@@ -248,7 +250,7 @@ func TestRootFolderAssignedImportAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = core.Close() }()
-	root, err := defaultMovieRoot(ctx, core.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -231,7 +233,7 @@ func (app *App) libraryShares(ctx context.Context, row *ent.Download) (bool, err
 	if row.RootFolderID != nil {
 		root, err = app.store.Catalog.RootFolder.Get(ctx, *row.RootFolderID)
 	} else {
-		root, err = defaultMovieRoot(ctx, app.store.Catalog)
+		root, err = libraryroots.DefaultMovieRoot(ctx, app.store.Catalog)
 	}
 	if ent.IsNotFound(err) {
 		return false, nil

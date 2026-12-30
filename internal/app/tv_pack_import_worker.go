@@ -411,7 +411,7 @@ func packCatalogPaths(ctx context.Context, catalog *ent.Client, rootID string) (
 }
 
 func (work tvPackImportAttempt) checkDestination(ctx context.Context, snapshot *tvPackImportSnapshot, destination string, paths []string) error {
-	if err := work.app.adoption.CheckWrite(ctx, filepath.Join(snapshot.root.Path, filepath.FromSlash(destination))); err != nil {
+	if err := work.app.rootMu.Adoption().CheckWrite(ctx, filepath.Join(snapshot.root.Path, filepath.FromSlash(destination))); err != nil {
 		return placement.ErrConflict
 	}
 	for _, other := range paths {

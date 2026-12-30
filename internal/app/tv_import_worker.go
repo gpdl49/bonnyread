@@ -104,7 +104,7 @@ func (work attempt) importTV(ctx context.Context) error {
 	}
 	// Root changes replace the adoption registry and never modify it.
 	work.app.rootMu.RLock()
-	adoption := work.app.adoption
+	adoption := work.app.rootMu.Adoption()
 	work.app.rootMu.RUnlock()
 	mode := importMode(false)
 	effect := placement.Effect{

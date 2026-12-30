@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -84,7 +86,7 @@ func TestTorrentAutograbDelayThenSeededImport(t *testing.T) {
 		libraryPath = row.LibraryPath
 		return true
 	})
-	root, err := defaultMovieRoot(ctx, h.app.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, h.app.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}

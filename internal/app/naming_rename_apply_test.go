@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -59,7 +61,7 @@ func exists(root, name string) bool {
 func TestRenamePlanApplyMovie(t *testing.T) {
 	core, config := openNamingTestApp(t, SettingsPreviewSource{}, false)
 	ctx := ownerContext(t)
-	library, err := defaultMovieRoot(ctx, core.store.Catalog)
+	library, err := libraryroots.DefaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
@@ -136,7 +138,7 @@ func (s *seedingHarness) importAndSeed() (string, string) {
 	row := s.waitFor(func(row *ent.Download) bool {
 		return row.Phase == download.PhaseImported && row.Retention == download.RetentionSeeding && row.TorrentObservation != nil
 	})
-	root, err := defaultMovieRoot(s.ctx, s.app.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(s.ctx, s.app.store.Catalog)
 	if err != nil {
 		s.t.Fatal(err)
 	}
