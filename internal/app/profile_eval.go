@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -115,13 +116,13 @@ func movieEvalTarget(ctx context.Context, engine releaseparser.Engine, client *e
 	if err != nil {
 		return target, err
 	}
-	imported := map[blockKey]bool{}
+	imported := map[downloads.BlockKey]bool{}
 	importedTitles := map[int64]string{} // library file → release title
 	for _, t := range targets {
 		d := t.Edges.Download
 		switch {
 		case d.Phase == download.PhaseImported:
-			imported[identityOf(d.ReleaseID, "")] = true
+			imported[downloads.BlockIdentity(d.ReleaseID, "")] = true
 			if t.MediaFileID != nil {
 				importedTitles[*t.MediaFileID] = d.ReleaseTitle
 			}
@@ -150,12 +151,12 @@ func movieEvalTarget(ctx context.Context, engine releaseparser.Engine, client *e
 		withProbe(ctx, client, f.CatalogFile, &incumbent)
 		target.Incumbents = append(target.Incumbents, incumbent)
 	}
-	target.Imported = func(r evaluate.Release) bool { return imported[identityOf(r.ID, r.IndexerID)] }
-	blocklist, err := loadBlocklist(ctx, client, now)
+	target.Imported = func(r evaluate.Release) bool { return imported[downloads.BlockIdentity(r.ID, r.IndexerID)] }
+	blocklist, err := downloads.LoadBlocklist(ctx, client, now)
 	if err != nil {
 		return target, err
 	}
-	target.Blocklisted = blocklist.lookup
+	target.Blocklisted = blocklist.Lookup
 	target.RuntimeMinutes = valueOf(movie.RuntimeMinutes)
 	target.SizeDefinitions, err = profiles.MovieSizeDefinitions(ctx, client)
 	return target, err

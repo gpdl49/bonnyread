@@ -421,7 +421,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 		return httpapi.Reply{}, err
 	}
 	if existing && candidate.Accepted {
-		blocked, err := releaseBlocked(ctx, tx.Catalog, candidate, "")
+		blocked, err := downloads.ReleaseBlocked(ctx, tx.Catalog, candidate, "")
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
@@ -473,7 +473,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 		obligation = &captured
 	}
 	// The blocklist may have grown since the search was evaluated (EVL-058).
-	blocked, err := releaseBlocked(ctx, tx.Catalog, candidate, "")
+	blocked, err := downloads.ReleaseBlocked(ctx, tx.Catalog, candidate, "")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -584,23 +584,23 @@ const (
 
 // The first-live River kind dispatches several logical job kinds by action.
 var workDedupePolicies = map[string]dedupePolicy{
-	"search":              whilePendingOrRunning,
-	tvSearchAction:        whilePendingOrRunning,
-	tvSeasonSearchAction:  whilePendingOrRunning,
-	tvSubmitAction:        whilePending,
-	tvObserveAction:       whilePending,
-	tvImportAction:        whilePendingOrRunning,
-	"submit":              whilePending,
-	"observe":             whilePending,
-	"import":              whilePendingOrRunning,
-	"reindex":             whilePendingOrRunning,
-	"seed":                whilePending,
-	releaseSourceAction:   whilePending,
-	tvReleaseSourceAction: whilePending,
-	writeMetadataAction:   whilePending,
-	clientCleanupAction:   whilePending,
-	retireCleanAction:     whilePending,
-	tvWriteMetadataAction: whilePending,
+	"search":                      whilePendingOrRunning,
+	tvSearchAction:                whilePendingOrRunning,
+	tvSeasonSearchAction:          whilePendingOrRunning,
+	tvSubmitAction:                whilePending,
+	tvObserveAction:               whilePending,
+	tvImportAction:                whilePendingOrRunning,
+	"submit":                      whilePending,
+	"observe":                     whilePending,
+	"import":                      whilePendingOrRunning,
+	"reindex":                     whilePendingOrRunning,
+	"seed":                        whilePending,
+	releaseSourceAction:           whilePending,
+	tvReleaseSourceAction:         whilePending,
+	writeMetadataAction:           whilePending,
+	downloads.ClientCleanupAction: whilePending,
+	retireCleanAction:             whilePending,
+	tvWriteMetadataAction:         whilePending,
 	// Extraction and the processing hold (05-downloads §10, §11).
 	extractAction:           whilePending,
 	processingResumeAction:  whilePending,
@@ -618,7 +618,7 @@ func workQueue(args workArgs) string {
 		return ioQueue
 	}
 	// A client_cleanup job of a TV download carries no item.
-	if args.Action == clientCleanupAction && args.ItemID == 0 {
+	if args.Action == downloads.ClientCleanupAction && args.ItemID == 0 {
 		return tvQueue
 	}
 	switch args.Action {
@@ -739,7 +739,7 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 	_ = json.Unmarshal(job.EncodedArgs, &args)
 	kind := "download"
 	switch args.Action {
-	case clientCleanupAction, retireCleanAction:
+	case downloads.ClientCleanupAction, retireCleanAction:
 		// A TV cleanup job carries no item.
 		if args.ItemID == 0 {
 			kind = "tv_download"
@@ -827,7 +827,7 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	policies, simulate, err := loadDownloadPolicies(ctx, app.store.Catalog)
+	policies, simulate, err := downloads.LoadPolicies(ctx, app.store.Catalog)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -853,11 +853,11 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 			body["torrent"] = torrent
 		}
 		// Running policy clocks with their thresholds (DLD-061).
-		subject := nzbfastPolicySubject("movie")
+		subject := downloads.NZBFastPolicySubject("movie")
 		if row.TorrentTarget != "" {
-			subject = policySubject{caps: dlclient.Caps{Protocol: dlclient.Torrent, Progress: true, SwarmCounts: true}, clientID: policyClientTorrent, mediaKind: "movie"}
+			subject = downloads.PolicySubject{Caps: dlclient.Caps{Protocol: dlclient.Torrent, Progress: true, SwarmCounts: true}, ClientID: downloads.PolicyClientTorrent, MediaKind: "movie"}
 		}
-		if clocks := runningPolicyClocks(row, policies, reasons, simulate, subject); len(clocks) > 0 {
+		if clocks := downloads.RunningPolicyClocks(row, policies, func(detail string) string { return string(reasons.DetailClass(detail)) }, simulate, subject); len(clocks) > 0 {
 			body["policyClocks"] = clocks
 		}
 		bodies = append(bodies, body)

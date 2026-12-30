@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -133,7 +134,7 @@ func (work attempt) submitTV(ctx context.Context, row *ent.Download, client tvDo
 		}
 		return retry("nzb_fetch_unavailable", delay)
 	}
-	reason, err := work.contentCheck(ctx, row, "tv", nzbFiles(nzb), dlclient.NZBFastAdapter{}.Caps())
+	reason, err := work.contentCheck(ctx, row, "tv", downloads.NZBFiles(nzb), dlclient.NZBFastAdapter{}.Caps())
 	if err != nil {
 		return err
 	}
@@ -208,13 +209,13 @@ func (work attempt) observeTV(ctx context.Context, row *ent.Download, client tvO
 		return work.recordTV(ctx, row, store.TVObservation{Phase: phase, Detail: "client_observation_unavailable"}, tvObserveAction, observationDelay)
 	}
 	if row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked {
-		updated, failure, err := work.applyDownloadPolicy(ctx, row, nzbfastPolicySubject("tv"), nil)
+		updated, failure, err := work.applyDownloadPolicy(ctx, row, downloads.NZBFastPolicySubject("tv"), nil)
 		if err != nil {
 			return err
 		}
 		row = updated
 		if failure != nil && found.Phase == string(row.Phase) {
-			found.Phase, found.Detail = string(download.PhaseFailed), failure.detail()
+			found.Phase, found.Detail = string(download.PhaseFailed), failure.Detail()
 		}
 	}
 	return work.recordTVClient(ctx, row, found)
@@ -343,12 +344,12 @@ func (app *App) tvGrabEnded(ctx context.Context, tx *store.Tx, after *ent.Downlo
 	}
 	if after.Phase == download.PhaseFailed && !slices.Contains(tvConfigurationFailures, after.Detail) && !slices.Contains(releaseNeutralFailures, after.Detail) {
 		// A policy failure follows its own action parameters (DLD-057).
-		_, fromPolicy, err := policyFailOptions(ctx, tx, after.ID, after.Detail)
+		_, fromPolicy, err := downloads.PolicyFailOptions(ctx, tx, after.ID, after.Detail)
 		if err != nil {
 			return err
 		}
 		if !fromPolicy {
-			if err := blocklistDownload(ctx, tx, after, after.Detail, after.TorrentTarget != ""); err != nil {
+			if err := downloads.BlocklistDownload(ctx, tx, after, after.Detail, after.TorrentTarget != ""); err != nil {
 				return err
 			}
 		}
@@ -364,7 +365,7 @@ func (app *App) tvRedownload(ctx context.Context, tx *store.Tx, after *ent.Downl
 	if after.Phase != download.PhaseFailed || requester != "" || slices.Contains(tvConfigurationFailures, after.Detail) {
 		return nil
 	}
-	if _, fromPolicy, err := policyFailOptions(ctx, tx, after.ID, after.Detail); err != nil || fromPolicy {
+	if _, fromPolicy, err := downloads.PolicyFailOptions(ctx, tx, after.ID, after.Detail); err != nil || fromPolicy {
 		return err
 	}
 	return app.requestTargetRedownloads(ctx, tx, after.ID, time.Now().UTC())

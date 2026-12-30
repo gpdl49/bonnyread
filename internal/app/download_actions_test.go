@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -192,7 +194,7 @@ func (f *tvWorkerFixture) cleanups() (count int) {
 	for _, job := range f.pending() {
 		var args workArgs
 		f.must(json.Unmarshal(job.EncodedArgs, &args))
-		if args.Action == clientCleanupAction {
+		if args.Action == downloads.ClientCleanupAction {
 			count++
 		}
 	}
@@ -212,7 +214,7 @@ func TestNZBFastRemovedAfterImport(t *testing.T) {
 				}
 				return
 			}
-			f.run(clientCleanupAction)
+			f.run(downloads.ClientCleanupAction)
 			f.wantDeletes("delete:history:NZB-tv:1")
 			row := f.app.store.Catalog.Download.GetX(f.Context(), f.row.ID)
 			if row.Retention != download.RetentionRemoved || !row.DataDeleted {
@@ -230,10 +232,10 @@ func TestNZBFastKeepsDataWithoutVerifiedImport(t *testing.T) {
 	f.run(tvImportAction)
 	row := f.want(download.PhaseImported, "library_file_recorded")
 	f.must(os.Remove(f.destination(row)))
-	f.run(clientCleanupAction)
+	f.run(downloads.ClientCleanupAction)
 	f.wantDeletes("delete:history:NZB-tv:0")
 	row = f.app.store.Catalog.Download.GetX(f.Context(), f.row.ID)
-	if row.DataDeleted || row.RetentionDetail != retentionKeptUnverified {
+	if row.DataDeleted || row.RetentionDetail != downloads.RetentionKeptUnverified {
 		t.Fatalf("data deleted %t detail %s", row.DataDeleted, row.RetentionDetail)
 	}
 }
@@ -257,7 +259,7 @@ func TestNZBFastRemovedAfterFailure(t *testing.T) {
 				}
 				return
 			}
-			f.run(clientCleanupAction)
+			f.run(downloads.ClientCleanupAction)
 			f.wantDeletes("delete:history:NZB-tv:1")
 			if row := f.app.store.Catalog.Download.GetX(f.Context(), f.row.ID); row.Retention != download.RetentionRemoved {
 				t.Fatalf("retention %s", row.Retention)
@@ -297,7 +299,7 @@ func TestUserActionsOnTVUsenetDownload(t *testing.T) {
 				f.wantDeletes()
 				return
 			}
-			f.run(clientCleanupAction)
+			f.run(downloads.ClientCleanupAction)
 			f.wantDeletes(test.delete)
 			if row = f.app.store.Catalog.Download.GetX(context.Background(), f.row.ID); row.Retention != download.RetentionRemoved {
 				t.Fatalf("retention %s", row.Retention)

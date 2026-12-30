@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -235,7 +237,7 @@ func TestTorrentClientLifecycle(t *testing.T) {
 		}
 		// The policy asks to remove data, but the library shares it.
 		h.fake.setRatio(1.5)
-		if detail := h.waitRetention(download.RetentionRemoved); detail != retentionKeptLinked {
+		if detail := h.waitRetention(download.RetentionRemoved); detail != downloads.RetentionKeptLinked {
 			t.Fatalf("retention detail = %q", detail)
 		}
 		assertFile(t, payload, true)
@@ -558,11 +560,11 @@ func TestRTorrentFreeSpace(t *testing.T) {
 func TestTorrentClientPollAndUnmanaged(t *testing.T) {
 	forEachClient(t, func(t *testing.T, db store.DatabaseConfig, open func(string) clientFake) {
 		h := newClientHarness(t, db, open, nil)
-		if _, err := h.app.store.Catalog.Schedule.Get(h.ctx, downloadClientPollKey(torrenttransport.MovieClientID)); err != nil {
+		if _, err := h.app.store.Catalog.Schedule.Get(h.ctx, downloads.ClientPollKey(torrenttransport.MovieClientID)); err != nil {
 			t.Fatalf("poll schedule: %v", err)
 		}
 		// A submitting Download keeps the client on the fast band.
-		if got := h.app.pollDownloadClient(h.ctx, torrenttransport.MovieClientID); got != dlclient.DefaultPollBands.Fast {
+		if got := h.app.downloadWorkers().Poll(h.ctx, torrenttransport.MovieClientID); got != dlclient.DefaultPollBands.Fast {
 			t.Fatalf("poll interval = %v", got)
 		}
 		items, err := h.app.ListUnmanagedDownloadItems(h.ctx)
@@ -575,7 +577,7 @@ func TestTorrentClientPollAndUnmanaged(t *testing.T) {
 		if err := h.app.DeleteTorrentClient(h.ctx); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.app.store.Catalog.Schedule.Get(h.ctx, downloadClientPollKey(torrenttransport.MovieClientID)); !ent.IsNotFound(err) {
+		if _, err := h.app.store.Catalog.Schedule.Get(h.ctx, downloads.ClientPollKey(torrenttransport.MovieClientID)); !ent.IsNotFound(err) {
 			t.Fatalf("poll schedule after delete: %v", err)
 		}
 	})

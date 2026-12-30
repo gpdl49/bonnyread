@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -54,7 +56,7 @@ func notifyTVObservation(ctx context.Context, tx *store.Tx, row *ent.Download, o
 		case "protocol_unsupported", "nzb_fetch_unavailable", "add_rejected", "native_failed", detailUserFailed:
 		default:
 			// A policy fail publishes download.failed too (DLD-089 step 5).
-			if !policyFailureReason(row.Detail) {
+			if !downloads.PolicyFailureReason(row.Detail) {
 				return nil
 			}
 		}

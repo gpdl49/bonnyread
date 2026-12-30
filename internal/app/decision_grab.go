@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -31,7 +33,7 @@ func (app *App) evaluateGrab(ctx context.Context, tx *store.Tx, movie *store.Mov
 	}
 	snapshot.torrentConfigured = torrentEnabled
 	release := acquisition.Release{Title: selected.Title, Protocol: selected.Protocol, Size: selected.SizeBytes, Download: selected.NZBURL}
-	checked := snapshot.searchVerdict(ctx, selected.ID, identityOf(selected.ID, "").indexer, release)
+	checked := snapshot.searchVerdict(ctx, selected.ID, downloads.BlockIdentity(selected.ID, "").Indexer, release)
 	if selected.Accepted && checked.Accepted {
 		// The seed policy came with the search result (DLD-011).
 		checked.Seed = selected.Seed

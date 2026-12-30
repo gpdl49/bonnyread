@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
@@ -60,7 +62,7 @@ import (
 
 const (
 	Slot                = "1080p"
-	IndexerID           = "fixture-newznab"
+	IndexerID           = downloads.FixtureIndexerID
 	BuildVersion        = "0.2.0"
 	MinClientAPIVersion = "0.1.0"
 )
@@ -155,7 +157,8 @@ type App struct {
 	downloader      downloader
 	keepCompleted   bool
 	keepFailed      bool
-	clientSnapshots clientSnapshots // each download client's last listing size
+	downloadJobs    *downloads.Jobs
+	clientSnapshots downloads.ClientSnapshots // each download client's last listing size
 	torrent         torrenttransport.Clients
 	files           mediaRoots
 	downloadDir     string
@@ -353,6 +356,8 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.managed.ImportIRCBaseline(ctx); err != nil {
 		return err
 	}
+	app.torrent.Register()
+	app.downloadJobs = app.newDownloadWorkers()
 	app.setupNotifications(config)
 	if app.plugins, err = pluginservice.New(app.store, app.stateDir, config.PluginsAllow, config.PluginMaxMemoryMiB, app.pluginOutbound, app.pluginParseRelease); err != nil {
 		return err

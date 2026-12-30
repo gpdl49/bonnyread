@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -114,13 +116,13 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 
 	var saved gen.TorrentSeedingSettings
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		values, err := torrenttransport.SaveSettings(ctx, tx, config, hole, seedInput, syncStallPolicies, syncBlackholeAgePolicy)
+		values, err := torrenttransport.SaveSettings(ctx, tx, config, hole, seedInput, downloads.SyncStallPolicies, syncBlackholeAgePolicy)
 		if err != nil {
 			return err
 		}
 		saved = seedSettingsResponse(values)
 
-		if err := app.syncDownloadClientPoll(ctx, tx); err != nil {
+		if err := app.downloadWorkers().SyncPollSchedules(ctx, tx); err != nil {
 			return err
 		}
 		return outboundSettingsChange(audit, "torrent_client", "updated", torrenttransport.MovieClientID)
@@ -139,7 +141,7 @@ func (app *App) DeleteTorrentClient(ctx context.Context) error {
 		if err != nil || count == 0 {
 			return err
 		}
-		if err := app.schedules().Delete(ctx, tx, downloadClientPollKey(torrenttransport.MovieClientID)); err != nil {
+		if err := app.schedules().Delete(ctx, tx, downloads.ClientPollKey(torrenttransport.MovieClientID)); err != nil {
 			return err
 		}
 		return outboundSettingsChange(audit, "torrent_client", "deleted", torrenttransport.MovieClientID)

@@ -8,6 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
@@ -136,9 +140,14 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	index, err := loadBlocklist(ctx, app.store.Catalog, now)
-	if err != nil || len(index.byKey) != 2 {
-		t.Fatalf("blocklist lookup failed to omit expired row: %+v %v", index, err)
+	index, err := downloads.LoadBlocklist(ctx, app.store.Catalog, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]bool{"expired": false, "permanent": true, "active": true} {
+		if _, got := index.Lookup(evaluate.Release{ID: key, IndexerID: "synthetic"}); got != want {
+			t.Errorf("blocklist lookup for %s = %t, want %t", key, got, want)
+		}
 	}
 	for _, row := range []struct {
 		key string

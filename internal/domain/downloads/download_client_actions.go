@@ -1,4 +1,4 @@
-package app
+package downloads
 
 import (
 	"context"
@@ -22,16 +22,16 @@ import (
 // decides them, instead of inside the per-download observation job. A client
 // that no longer has the item treats the action as done.
 const (
-	clientStop       = "stop"
-	clientRelabel    = "relabel"
-	clientReannounce = "reannounce"
-	clientSkipFiles  = "skip_files"
+	ClientStop       = "stop"
+	ClientRelabel    = "relabel"
+	ClientReannounce = "reannounce"
+	ClientSkipFiles  = "skip_files"
 )
 
-// clientActionAttempts bounds retries of an action the client rejects.
-const clientActionAttempts = 5
+// ClientActionAttempts bounds retries of an action the client rejects.
+const ClientActionAttempts = 5
 
-type clientActionArgs struct {
+type ClientActionArgs struct {
 	// Client is the download client's id (movieTorrentClientID).
 	Client   string `json:"client" river:"unique"`
 	Download string `json:"download" river:"unique"`
@@ -46,29 +46,29 @@ type clientActionArgs struct {
 	Policy    string `json:"policy,omitempty"`
 }
 
-func (clientActionArgs) Kind() string { return "client_action" }
+func (ClientActionArgs) Kind() string { return "client_action" }
 
-func (clientActionArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: river.QueueDefault, Priority: 1, MaxAttempts: clientActionAttempts,
+func (ClientActionArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: river.QueueDefault, Priority: 1, MaxAttempts: ClientActionAttempts,
 		// River requires Running among the unique states; an identical
 		// action already running covers a new request.
 		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{rivertype.JobStateAvailable,
 			rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateRunning, rivertype.JobStateScheduled}}}
 }
 
-// enqueueClientAction schedules a client action in the caller's transaction.
-func (app *App) enqueueClientAction(ctx context.Context, tx *store.Tx, args clientActionArgs) error {
-	_, err := app.store.Queue.InsertTx(ctx, tx.SQL, args, nil)
+// EnqueueClientAction schedules a client action in the caller's transaction.
+func (jobs *Jobs) EnqueueClientAction(ctx context.Context, tx *store.Tx, args ClientActionArgs) error {
+	_, err := jobs.store.Queue.InsertTx(ctx, tx.SQL, args, nil)
 	return err
 }
 
 type clientActionWorker struct {
-	river.WorkerDefaults[clientActionArgs]
-	app *App
+	river.WorkerDefaults[ClientActionArgs]
+	jobs *Jobs
 }
 
-func (w *clientActionWorker) Work(ctx context.Context, job *river.Job[clientActionArgs]) error {
-	err := w.app.runClientAction(ctx, job.Args)
+func (w *clientActionWorker) Work(ctx context.Context, job *river.Job[ClientActionArgs]) error {
+	err := w.jobs.runClientAction(ctx, job.Args)
 	switch {
 	case err == nil:
 		// Clients accept hash actions on items they no longer hold, so a
@@ -78,7 +78,7 @@ func (w *clientActionWorker) Work(ctx context.Context, job *river.Job[clientActi
 		// The client changed since the decision; nothing can apply it.
 		return river.JobCancel(err)
 	case job.Attempt >= job.MaxAttempts:
-		if recordErr := w.app.recordClientActionFailed(ctx, job.Args, err); recordErr != nil {
+		if recordErr := w.jobs.RecordClientActionFailed(ctx, job.Args, err); recordErr != nil {
 			return errors.Join(err, recordErr)
 		}
 		return river.JobCancel(err)
@@ -89,11 +89,11 @@ func (w *clientActionWorker) Work(ctx context.Context, job *river.Job[clientActi
 
 var errClientGone = errors.New("download client is no longer configured")
 
-func (app *App) runClientAction(ctx context.Context, args clientActionArgs) error {
+func (jobs *Jobs) runClientAction(ctx context.Context, args ClientActionArgs) error {
 	if args.Client != torrenttransport.MovieClientID {
 		return errClientGone
 	}
-	connection, err := app.torrentClient(ctx)
+	connection, err := jobs.connection(ctx)
 	if err != nil {
 		return err
 	}
@@ -102,24 +102,24 @@ func (app *App) runClientAction(ctx context.Context, args clientActionArgs) erro
 	}
 	adapter, ref := connection.Adapter, dlclient.ClientRef(args.Ref)
 	switch args.Action {
-	case clientStop:
+	case ClientStop:
 		return adapter.Stop(ctx, ref)
-	case clientRelabel:
+	case ClientRelabel:
 		return adapter.AddLabels(ctx, ref, []string{args.Label})
-	case clientReannounce:
+	case ClientReannounce:
 		return adapter.Reannounce(ctx, ref)
-	case clientSkipFiles:
+	case ClientSkipFiles:
 		return adapter.SkipFiles(ctx, ref, args.Files)
 	default:
 		return river.JobCancel(errors.New("unknown client action " + args.Action))
 	}
 }
 
-// recordClientActionFailed records a policy action the client kept
+// RecordClientActionFailed records a policy action the client kept
 // rejecting. Like a failed inline call before DLD-119, it ends the
 // condition's episode so the next observation may fire the policy again, and
 // a failed stop no longer counts as stopped by policy.
-func (app *App) recordClientActionFailed(ctx context.Context, args clientActionArgs, cause error) error {
+func (jobs *Jobs) RecordClientActionFailed(ctx context.Context, args ClientActionArgs, cause error) error {
 	if args.Condition == "" {
 		slog.WarnContext(ctx, "Download client action failed", "download", args.Download, "action", args.Action, "error", cause)
 		return nil
@@ -128,7 +128,7 @@ func (app *App) recordClientActionFailed(ctx context.Context, args clientActionA
 	if err != nil {
 		return err
 	}
-	return app.store.Transact(ctx, func(tx *store.Tx) error {
+	return jobs.store.Transact(ctx, func(tx *store.Tx) error {
 		row, err := tx.Catalog.Download.Get(ctx, args.Download)
 		if ent.IsNotFound(err) {
 			return nil
@@ -140,7 +140,7 @@ func (app *App) recordClientActionFailed(ctx context.Context, args clientActionA
 		// write does not move the row's version.
 		update := tx.Catalog.Download.UpdateOneID(row.ID).
 			SetPolicyEpisodes(slices.DeleteFunc(slices.Clone(row.PolicyEpisodes), func(c string) bool { return c == args.Condition }))
-		if args.Action == clientStop {
+		if args.Action == ClientStop {
 			update.SetStoppedByPolicy(false)
 		}
 		if err := update.Exec(ctx); err != nil {

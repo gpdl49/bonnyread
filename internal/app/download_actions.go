@@ -218,7 +218,7 @@ func (app *App) disposeForUser(ctx context.Context, tx *store.Tx, row *ent.Downl
 	case "failDownload":
 		// The DLD-058 default disposition.
 		options := policy.ActionParams{Blocklist: call.Blocklist, Search: call.Search, ClientDisposition: policy.DispositionKeep}
-		if torrent && knownPublic(row.Private) {
+		if torrent && downloads.KnownPublic(row.Private) {
 			options.ClientDisposition = policy.DispositionRemoveData
 		}
 		client := failureClient{torrent: torrent, blackhole: untouched}
@@ -231,7 +231,7 @@ func (app *App) disposeForUser(ctx context.Context, tx *store.Tx, row *ent.Downl
 		if !torrent {
 			return app.planFailedUsenetCleanup(ctx, tx, row.ID, detailUserFailed)
 		}
-		removal = removalFor(options.ClientDisposition)
+		removal = downloads.RemovalFor(options.ClientDisposition)
 		if row.ClientID != "" {
 			return nil
 		}
@@ -273,7 +273,7 @@ func (app *App) disposeForUser(ctx context.Context, tx *store.Tx, row *ent.Downl
 		}
 		return app.enqueueCleanup(ctx, tx, updated)
 	}
-	update.SetRetention(download.RetentionSeeding).SetRetentionDetail(retentionSeeding)
+	update.SetRetention(download.RetentionSeeding).SetRetentionDetail(downloads.RetentionSeeding)
 	updated, err := update.Save(ctx)
 	if err != nil {
 		return err

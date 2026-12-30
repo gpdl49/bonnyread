@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"fmt"
 	stdmaps "maps"
@@ -166,12 +167,12 @@ func TestDownloadMagnetContentAfterMetadata(t *testing.T) {
 	s := newSeedingHarness(t, nil, boolPointer(false), nil)
 	s.fake.SetState("metaDL", 0, 0)
 	time.Sleep(2 * observationDelay)
-	if n := len(s.events(contentAppliedEvent)); n != 0 {
+	if n := len(s.events(downloads.ContentAppliedEvent)); n != 0 {
 		t.Fatal("content applied before the metadata arrived")
 	}
 	s.fake.SetFiles([]qbittorrent.File{{Index: 0, Name: "Movie/Movie.mkv", Size: 1 << 30}, {Index: 1, Name: "Movie/Free Movies.lnk", Size: 5}})
 	s.fake.SetState("downloading", 0.1, 600)
-	s.waitEvent(contentAppliedEvent)
+	s.waitEvent(downloads.ContentAppliedEvent)
 	waitUntil(t, s.ctx, func() bool { _, _, _, skipped := s.fake.Actions(); return len(skipped) > 0 })
 	if _, _, _, skipped := s.fake.Actions(); !slices.Equal(skipped, []int{1}) {
 		t.Fatalf("skipped files = %v", skipped)
@@ -180,7 +181,7 @@ func TestDownloadMagnetContentAfterMetadata(t *testing.T) {
 		t.Fatalf("content_checked recorded %d times", n)
 	}
 	time.Sleep(2 * observationDelay)
-	if n := len(s.events(contentAppliedEvent)); n != 1 {
+	if n := len(s.events(downloads.ContentAppliedEvent)); n != 1 {
 		t.Fatalf("content applied %d times", n)
 	}
 	if row := s.row(); row.Phase != download.PhaseDownloading {
@@ -271,7 +272,7 @@ func TestDownloadContentCheckpoint(t *testing.T) {
 			return out
 		}
 
-		mixed := torrentFiles(bencodeTorrent("Show", map[string]int{"Show.S01E01.mkv": 1000, "Free Movies.lnk": 5, "Sample/show-sample.mkv": 10}))
+		mixed := downloads.TorrentFiles(bencodeTorrent("Show", map[string]int{"Show.S01E01.mkv": 1000, "Free Movies.lnk": 5, "Sample/show-sample.mkv": 10}))
 		reason, err := f.startTorrent(tvSubmitAction, claim.Target).contentCheck(ctx, f.row, "tv", mixed, dlclient.Caps{})
 		f.must(err)
 		if reason != "" {
@@ -285,10 +286,10 @@ func TestDownloadContentCheckpoint(t *testing.T) {
 
 		// A rule that blocks the only media file fails the grab.
 		f.must(f.app.store.Catalog.FileContentPolicy.UpdateOneID("tv").SetRules(append(slices.Clone(policy.DefaultContentRules), "*.CAM.*")).Exec(ctx))
-		blocked := torrentFiles(bencodeTorrent("Show", map[string]int{"Show.S01E01.CAM.mkv": 1000, "readme.lnk": 5}))
+		blocked := downloads.TorrentFiles(bencodeTorrent("Show", map[string]int{"Show.S01E01.CAM.mkv": 1000, "readme.lnk": 5}))
 		reason, err = f.startTorrent(tvSubmitAction, claim.Target).contentCheck(ctx, f.row, "tv", blocked, dlclient.Caps{})
 		f.must(err)
-		if reason != contentBlocked {
+		if reason != downloads.ContentBlocked {
 			t.Fatalf("all-blocked torrent reason = %q", reason)
 		}
 		want = map[string]downloadfile.Verdict{"Show/Show.S01E01.CAM.mkv": downloadfile.VerdictDeny, "Show/readme.lnk": downloadfile.VerdictDeny}
@@ -298,7 +299,7 @@ func TestDownloadContentCheckpoint(t *testing.T) {
 		if got := eventTypes(); !slices.Equal(got, []string{"content_checked", "content_blocked"}) {
 			t.Fatalf("content events = %v", got)
 		}
-		if got, ok, err := policyFailOptions(ctx, nil, f.row.ID, contentBlocked); err != nil || !ok || !got.Blocklist || !got.Search {
+		if got, ok, err := downloads.PolicyFailOptions(ctx, nil, f.row.ID, downloads.ContentBlocked); err != nil || !ok || !got.Blocklist || !got.Search {
 			t.Fatalf("content failure options = %+v %v %v", got, ok, err)
 		}
 	})

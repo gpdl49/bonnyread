@@ -1,7 +1,6 @@
-package app
+package downloads
 
 import (
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"context"
@@ -17,17 +16,14 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/metainfo"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
-	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 )
 
 // The policy evaluation hook (05-downloads §8). Each per-download
@@ -41,54 +37,54 @@ import (
 
 // Scope client identifiers (DownloadPolicyScope.clientIds).
 const (
-	policyClientTorrent = "torrent"
-	policyClientNZBFast = "nzbfast"
+	PolicyClientTorrent = "torrent"
+	PolicyClientNZBFast = "nzbfast"
 )
 
 // policySubject is what the evaluator needs to know about the client that
 // holds a download.
-type policySubject struct {
-	caps dlclient.Caps
-	// clientID is the scope client id; pollID the clientSnapshots key of
+type PolicySubject struct {
+	Caps dlclient.Caps
+	// ClientID is the scope client id; PollID the clientSnapshots key of
 	// the client-wide poll, if it has one.
-	clientID, pollID string
-	mediaKind        string
-	blackhole        bool
+	ClientID, PollID string
+	MediaKind        string
+	Blackhole        bool
 	stopper          dlclient.Stopper
 	labeler          dlclient.Labeler
 	reannouncer      dlclient.Reannouncer
 }
 
-func torrentPolicySubject(adapter dlclient.TorrentAdapter, mediaKind string) policySubject {
-	subject := policySubject{caps: adapter.Caps(), clientID: policyClientTorrent, pollID: torrenttransport.MovieClientID,
-		mediaKind: mediaKind, blackhole: adapter.Kind == dlclient.Blackhole}
+func TorrentPolicySubject(adapter dlclient.TorrentAdapter, MediaKind string) PolicySubject {
+	subject := PolicySubject{Caps: adapter.Caps(), ClientID: PolicyClientTorrent, PollID: torrenttransport.MovieClientID,
+		MediaKind: MediaKind, Blackhole: adapter.Kind == dlclient.Blackhole}
 	// The adapter implements every optional interface; Caps says which ones
 	// the transport behind it supports (DLD-017, DLD-018).
-	if subject.caps.Stop {
+	if subject.Caps.Stop {
 		subject.stopper = adapter
 	}
-	if subject.caps.Labels == dlclient.LabelTags {
+	if subject.Caps.Labels == dlclient.LabelTags {
 		subject.labeler = adapter
 	}
-	if subject.caps.Reannounce {
+	if subject.Caps.Reannounce {
 		subject.reannouncer = adapter
 	}
 	return subject
 }
 
-func nzbfastPolicySubject(mediaKind string) policySubject {
+func NZBFastPolicySubject(MediaKind string) PolicySubject {
 	// NZBFast's health poll marks it degraded while unreachable (DLD-053).
-	return policySubject{caps: dlclient.NZBFastAdapter{}.Caps(), clientID: policyClientNZBFast, pollID: torrenttransport.NZBFastClientID, mediaKind: mediaKind}
+	return PolicySubject{Caps: dlclient.NZBFastAdapter{}.Caps(), ClientID: PolicyClientNZBFast, PollID: torrenttransport.NZBFastClientID, MediaKind: MediaKind}
 }
 
 // policyFailure is a real fail decision for the caller to record.
-type policyFailure struct {
+type PolicyFailure struct {
 	condition policy.Condition
 	options   policy.ActionParams
 }
 
 // detail is the Download detail code of the failure: the condition.
-func (f *policyFailure) detail() string { return string(f.condition) }
+func (f *PolicyFailure) Detail() string { return string(f.condition) }
 
 func clocksOf(row *ent.Download) policy.Clocks {
 	clocks := policy.Clocks{NoProgress: row.NoProgressSeconds, ProgressMark: row.ProgressMarkBytes, Metadata: row.MetadataSeconds,
@@ -118,14 +114,7 @@ func episodeList(episodes policy.Episodes) []string {
 	return out
 }
 
-// importReasonClass maps an import_blocked detail to its DLD-084 reason
-// class under the reason policy, through the rejection code the detail
-// stands for.
-func importReasonClass(reasons importpipeline.Policy, detail string) string {
-	return string(reasons.DetailClass(detail))
-}
-
-func policyDownload(row *ent.Download, subject policySubject, obs *dlclient.Observation) (policy.Download, float64) {
+func PolicyDownload(row *ent.Download, subject PolicySubject, obs *dlclient.Observation) (policy.Download, float64) {
 	private := row.Private
 	var size int64
 	if row.ReleaseSizeBytes != nil {
@@ -133,7 +122,7 @@ func policyDownload(row *ent.Download, subject policySubject, obs *dlclient.Obse
 	}
 	var completion float64
 	if obs != nil {
-		private = mergePrivate(row.Private, obs.Private)
+		private = MergePrivate(row.Private, obs.Private)
 		if size == 0 {
 			size = obs.Total
 		}
@@ -141,8 +130,8 @@ func policyDownload(row *ent.Download, subject policySubject, obs *dlclient.Obse
 			completion = *obs.Progress * 100
 		}
 	}
-	d := policy.Download{Protocol: subject.caps.Protocol, Private: private, ClientID: subject.clientID,
-		Blackhole: subject.blackhole, MediaKind: subject.mediaKind, Size: size, Rates: subject.caps.Rates}
+	d := policy.Download{Protocol: subject.Caps.Protocol, Private: private, ClientID: subject.ClientID,
+		Blackhole: subject.Blackhole, MediaKind: subject.MediaKind, Size: size, Rates: subject.Caps.Rates}
 	if row.IndexerID != nil {
 		d.IndexerID = *row.IndexerID
 	}
@@ -157,8 +146,8 @@ func policyDownload(row *ent.Download, subject policySubject, obs *dlclient.Obse
 // memory.
 var (
 	reannounceWindow   = 10 * time.Minute
-	reannounceInterval = 7 * time.Second
-	reannounceLimit    = int64(50)
+	ReannounceInterval = 7 * time.Second
+	ReannounceLimit    = int64(50)
 	// reannounceGap is how stale the last attempt may be for the loop to
 	// continue past reannounceWindow.
 	reannounceGap = 30 * time.Second
@@ -174,11 +163,11 @@ type reannounceStep struct {
 }
 
 // reannounce advances the loop by one observation.
-func (work attempt) reannounce(ctx context.Context, row *ent.Download, subject policySubject, obs *dlclient.Observation, now time.Time) reannounceStep {
+func reannounce(ctx context.Context, row *ent.Download, subject PolicySubject, obs *dlclient.Observation, now time.Time) reannounceStep {
 	step := reannounceStep{attempts: row.ReannounceAttempts, at: row.ReannouncedAt}
-	private := mergePrivate(row.Private, obs.Private)
+	private := MergePrivate(row.Private, obs.Private)
 	if subject.reannouncer == nil || row.ClientID == "" || private == nil || !*private ||
-		obs.Tracker != dlclient.TrackerUnregistered || step.attempts >= reannounceLimit {
+		obs.Tracker != dlclient.TrackerUnregistered || step.attempts >= ReannounceLimit {
 		return step
 	}
 	fresh := row.CreatedAt != nil && now.Sub(*row.CreatedAt) <= reannounceWindow
@@ -186,7 +175,7 @@ func (work attempt) reannounce(ctx context.Context, row *ent.Download, subject p
 	if !fresh && !running {
 		return step
 	}
-	if step.at == nil || now.Sub(*step.at) >= reannounceInterval {
+	if step.at == nil || now.Sub(*step.at) >= ReannounceInterval {
 		// The reannounce runs as a client job (DLD-119). Its attempt counts
 		// whether or not the client accepts it, so a client that rejects
 		// reannounces cannot hold the clock forever.
@@ -196,7 +185,7 @@ func (work attempt) reannounce(ctx context.Context, row *ent.Download, subject p
 		step.at = &at
 	}
 	// The loop ends with its last attempt.
-	step.holding = step.attempts < reannounceLimit || (step.at != nil && now.Sub(*step.at) < reannounceInterval)
+	step.holding = step.attempts < ReannounceLimit || (step.at != nil && now.Sub(*step.at) < ReannounceInterval)
 	return step
 }
 
@@ -205,27 +194,27 @@ type policyAction struct {
 	decision    policy.Decision
 	unsupported bool
 	// client is the client job that applies a stop or relabel (DLD-119).
-	client *clientActionArgs
+	client *ClientActionArgs
 }
 
 // applyDownloadPolicy runs the policy engine for one observation. obs is
 // nil for clients without byte progress (NZBFast); then only wall-clock
 // conditions (max_age, import_blocked) can fire. It returns the updated row
 // and a real fail decision, if any.
-func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, subject policySubject, obs *dlclient.Observation) (*ent.Download, *policyFailure, error) {
+func (work *PolicyAttempt) Apply(ctx context.Context, row *ent.Download, subject PolicySubject, obs *dlclient.Observation) (*ent.Download, *PolicyFailure, error) {
 	now := time.Now().UTC()
-	policies, simulate, err := loadDownloadPolicies(ctx, work.app.store.Catalog)
+	policies, simulate, err := LoadPolicies(ctx, work.store.Catalog)
 	if err != nil {
 		return nil, nil, err
 	}
-	reasons, err := loadImportReasonPolicy(ctx, work.app.store.Catalog)
+	reasonClass, err := work.loadReasons(ctx, work.store.Catalog)
 	if err != nil {
 		return nil, nil, err
 	}
 	var updated *ent.Download
-	var failure *policyFailure
-	err = work.app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
+	var failure *PolicyFailure
+	err = work.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := work.store.CheckFence(ctx, tx, work.fence, work.attempt); err != nil {
 			return err
 		}
 		// Final client-action failures change policy state without moving the
@@ -235,8 +224,8 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 		if err != nil {
 			return err
 		}
-		d, completion := policyDownload(row, subject, obs)
-		sel := policy.Select(policies, d, subject.caps, completion)
+		d, completion := PolicyDownload(row, subject, obs)
+		sel := policy.Select(policies, d, subject.Caps, completion)
 		clocks := clocksOf(row)
 		downloading := row.Phase == download.PhaseDownloading
 		if obs != nil && downloading {
@@ -244,12 +233,12 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 			if row.ObservedAt != nil {
 				elapsed = now.Sub(*row.ObservedAt)
 			}
-			clocks = policy.Advance(clocks, policy.Step{Obs: *obs, Caps: subject.caps, Elapsed: elapsed, Poll: observationDelay,
-				Health: policy.Health{ClientDegraded: work.app.clientSnapshots.degraded(subject.pollID)}}, sel)
+			clocks = policy.Advance(clocks, policy.Step{Obs: *obs, Caps: subject.Caps, Elapsed: elapsed, Poll: work.pollDelay,
+				Health: policy.Health{ClientDegraded: work.snapshots.Degraded(subject.PollID)}}, sel)
 		}
 		loop := reannounceStep{attempts: row.ReannounceAttempts, at: row.ReannouncedAt}
 		if obs != nil && downloading {
-			loop = work.reannounce(ctx, row, subject, obs, now)
+			loop = reannounce(ctx, row, subject, obs, now)
 			if loop.holding {
 				// The unregistered clock starts only after the loop (DLD-102).
 				clocks.Unregistered = 0
@@ -263,7 +252,7 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 			blocked = &now
 		}
 		timing := policy.Timing{Now: now, Downloading: downloading, BlockedSince: blocked,
-			ReasonClass: importReasonClass(reasons, row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
+			ReasonClass: reasonClass(row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
 		if row.CreatedAt != nil {
 			timing.GrabbedAt = *row.CreatedAt
 		}
@@ -280,21 +269,21 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 		for _, decision := range result.Decisions {
 			action := policyAction{decision: decision}
 			if !decision.Simulated {
-				job := clientActionArgs{Client: subject.pollID, Download: row.ID, Ref: row.ClientID,
+				job := ClientActionArgs{Client: subject.PollID, Download: row.ID, Ref: row.ClientID,
 					Condition: string(decision.Condition), PolicyID: decision.Policy.ID, Policy: decision.Policy.Name}
 				switch decision.Action {
 				case policy.Stop:
 					if subject.stopper == nil || row.ClientID == "" {
 						action.unsupported = true
 					} else {
-						job.Action = clientStop
+						job.Action = ClientStop
 						action.client, stopped = &job, true
 					}
 				case policy.Relabel:
 					if subject.labeler == nil || row.ClientID == "" {
 						action.unsupported = true
 					} else {
-						job.Action, job.Label = clientRelabel, decision.Policy.ActionParams.Label
+						job.Action, job.Label = ClientRelabel, decision.Policy.ActionParams.Label
 						action.client = &job
 					}
 				}
@@ -302,7 +291,7 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 			actions = append(actions, action)
 		}
 		if decision, ok := result.Fail(); ok {
-			failure = &policyFailure{condition: decision.Condition, options: policy.FailOptions(decision.Policy, d)}
+			failure = &PolicyFailure{condition: decision.Condition, options: policy.FailOptions(decision.Policy, d)}
 		}
 		speed, err := json.Marshal(clocks.Speed)
 		if err != nil {
@@ -317,8 +306,8 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 			update.ClearBlockedSince()
 		}
 		if obs != nil {
-			update.SetObservedAt(now).SetTorrentObservation(observationOf(*obs))
-			if private := mergePrivate(row.Private, obs.Private); private != nil {
+			update.SetObservedAt(now).SetTorrentObservation(ObservationOf(*obs))
+			if private := MergePrivate(row.Private, obs.Private); private != nil {
 				update.SetPrivate(*private)
 			}
 			if row.Retention == download.RetentionNone {
@@ -333,14 +322,14 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 				return err
 			}
 			if action.client != nil {
-				if err := work.app.enqueueClientAction(ctx, tx, *action.client); err != nil {
+				if err := work.jobs.EnqueueClientAction(ctx, tx, *action.client); err != nil {
 					return err
 				}
 			}
 		}
 		if loop.fire {
-			return work.app.enqueueClientAction(ctx, tx, clientActionArgs{Client: subject.pollID, Download: row.ID,
-				Action: clientReannounce, Ref: row.ClientID})
+			return work.jobs.EnqueueClientAction(ctx, tx, ClientActionArgs{Client: subject.PollID, Download: row.ID,
+				Action: ClientReannounce, Ref: row.ClientID})
 		}
 		return nil
 	})
@@ -355,7 +344,7 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 
 // recordPolicyAction writes the DownloadEvent of one decision and, for a
 // real notify, publishes download.attention once per episode (DLD-057).
-func (work attempt) recordPolicyAction(ctx context.Context, tx *store.Tx, row *ent.Download, subject policySubject, action policyAction, failure *policyFailure) error {
+func (work *PolicyAttempt) recordPolicyAction(ctx context.Context, tx *store.Tx, row *ent.Download, subject PolicySubject, action policyAction, failure *PolicyFailure) error {
 	decision := action.decision
 	eventType := decision.EventType()
 	switch {
@@ -398,15 +387,15 @@ func (work attempt) recordPolicyAction(ctx context.Context, tx *store.Tx, row *e
 	// A delayed import_blocked policy is a reminder and still notifies.
 	duplicate := decision.Condition == policy.ImportBlocked && decision.Policy.AfterSeconds == 0
 	if decision.Action == policy.Notify && !decision.Simulated && !duplicate {
-		return notifyAttention(ctx, tx, row, subject.mediaKind, work.job.Args.Requester, decision.Condition)
+		return notifyAttention(ctx, tx, row, subject.MediaKind, work.requester, decision.Condition)
 	}
 	return nil
 }
 
 // publishProgress shares observation state ephemerally (PLT-071).
-func (work attempt) publishProgress(ctx context.Context, id string, obs dlclient.Observation, at time.Time) {
-	observation := observationOf(obs)
-	if err := work.app.store.PublishEphemeral(ctx, "activity", store.DownloadProgressKind, map[string]any{
+func (work *PolicyAttempt) publishProgress(ctx context.Context, id string, obs dlclient.Observation, at time.Time) {
+	observation := ObservationOf(obs)
+	if err := work.store.PublishEphemeral(ctx, "activity", store.DownloadProgressKind, map[string]any{
 		"type": store.DownloadProgressKind, "resource": "download", "id": id, "observedAt": at,
 		"state": observation.State, "progress": observation.Progress, "ratio": observation.Ratio,
 		"seeds": observation.Seeds, "peers": observation.Peers, "downRate": observation.DownRate,
@@ -417,14 +406,14 @@ func (work attempt) publishProgress(ctx context.Context, id string, obs dlclient
 }
 
 // downloadTargets returns a Download's (item, slot) pairs.
-func downloadTargets(ctx context.Context, tx *store.Tx, id string) ([]*ent.DownloadTarget, error) {
+func Targets(ctx context.Context, tx *store.Tx, id string) ([]*ent.DownloadTarget, error) {
 	return tx.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(id)).Order(ent.Asc(downloadtarget.FieldID)).All(ctx)
 }
 
 // notifyAttention publishes download.attention{condition} (DLD-057,
 // DLD-122) with the Download's targets.
 func notifyAttention(ctx context.Context, tx *store.Tx, row *ent.Download, mediaKind, owner string, condition policy.Condition) error {
-	targets, err := downloadTargets(ctx, tx, row.ID)
+	targets, err := Targets(ctx, tx, row.ID)
 	if err != nil || len(targets) == 0 {
 		return err
 	}
@@ -453,19 +442,19 @@ func notifyAttention(ctx context.Context, tx *store.Tx, row *ent.Download, media
 
 // contentBlocked is the failure reason of the grab-time content checkpoint
 // (DLD-015, DLD-063).
-const contentBlocked = "grab_content_blocked"
+const ContentBlocked = "grab_content_blocked"
 
 // policyFailureReason reports a failure the policy engine decided: a
 // condition, or the content checkpoint.
-func policyFailureReason(reason string) bool {
-	return reason == contentBlocked || slices.Contains(policy.Conditions, policy.Condition(reason))
+func PolicyFailureReason(reason string) bool {
+	return reason == ContentBlocked || slices.Contains(policy.Conditions, policy.Condition(reason))
 }
 
 // policyFailOptions returns the options of the policy fail decision that
 // moved a Download to failed with reason, if one did. A content-blocked
 // grab blocklists the release and searches again.
-func policyFailOptions(ctx context.Context, tx *store.Tx, id, reason string) (policy.ActionParams, bool, error) {
-	if reason == contentBlocked {
+func PolicyFailOptions(ctx context.Context, tx *store.Tx, id, reason string) (policy.ActionParams, bool, error) {
+	if reason == ContentBlocked {
 		return policy.ActionParams{Blocklist: true, Search: true}, true, nil
 	}
 	if !slices.Contains(policy.Conditions, policy.Condition(reason)) {
@@ -492,7 +481,7 @@ func policyFailOptions(ctx context.Context, tx *store.Tx, id, reason string) (po
 
 // removalFor maps a client disposition to the pending removal the seeding
 // manager applies. keep and stop leave the payload with the manager.
-func removalFor(disposition policy.Disposition) *download.Removal {
+func RemovalFor(disposition policy.Disposition) *download.Removal {
 	switch disposition {
 	case policy.DispositionRemove:
 		removal := download.RemovalRemove
@@ -505,119 +494,14 @@ func removalFor(disposition policy.Disposition) *download.Removal {
 	}
 }
 
-// policyFailed is the DLD-089 failure handler for a policy fail of a TV
-// download, or of a movie Usenet download. It runs in the transaction that
-// moved the Download to failed. Movie torrents use torrentFailed.
-func (work attempt) policyFailed(ctx context.Context, tx *store.Tx, row *ent.Download, subject policySubject, reason string, options policy.ActionParams) error {
-	// Automatic grabs search again if the policy asks for it.
-	options.Search = options.Search && work.job.Args.Requester == ""
-	return work.app.failDownload(ctx, tx, row, failureClient{
-		torrent: subject.caps.Protocol == dlclient.Torrent, blackhole: subject.blackhole,
-		torrentTarget: work.job.Args.TorrentTarget,
-	}, reason, options)
-}
-
-// failureClient says which client holds a failed Download.
-type failureClient struct {
-	torrent, blackhole bool
-	// torrentTarget fills in a torrent row that does not record its client.
-	torrentTarget string
-}
-
-// failDownload applies the DLD-089 options to a Download that the caller has
-// moved to failed, in the same transaction: the blocklist entry, the torrent
-// client disposition and the redownload. NZBFast removal is planned by
-// planFailedUsenetCleanup (DLD-104).
-func (app *App) failDownload(ctx context.Context, tx *store.Tx, row *ent.Download, client failureClient, reason string, options policy.ActionParams) error {
-	now := time.Now().UTC()
-	if options.Blocklist {
-		protocol := blocklist.ProtocolUsenet
-		if client.torrent {
-			protocol = blocklist.ProtocolTorrent
-		}
-		if err := blocklistRelease(ctx, tx, row, reason, protocol, knownPublic(row.Private), now); err != nil {
-			return err
-		}
-	}
-	update := tx.Catalog.Download.UpdateOneID(row.ID).SetFailedAt(now)
-	seed := false
-	if client.torrent && row.ClientID != "" && !client.blackhole {
-		// The torrent stays with the seeding manager, which applies any
-		// removal (DLD-058, DLD-089 step 3).
-		update.SetRetention(download.RetentionSeeding)
-		if removal := removalFor(options.ClientDisposition); removal != nil {
-			update.SetRemoval(*removal).SetRetentionDetail(retentionFailureRemoval)
-		} else {
-			update.SetRetentionDetail(retentionKeptFailure)
-		}
-		if row.TorrentTarget == "" && client.torrentTarget != "" {
-			update.SetTorrentTarget(client.torrentTarget)
-		}
-		seed = true
-	}
-	updated, err := update.Save(ctx)
-	if err != nil {
-		return err
-	}
-	if seed {
-		if err := app.enqueueSeed(ctx, tx, updated, 0); err != nil {
-			return err
-		}
-	}
-	if options.Search {
-		return app.requestTargetRedownloads(ctx, tx, row.ID, now)
-	}
-	return nil
-}
-
-// requestTargetRedownloads upserts a redownload-lane SearchIntent per
-// target that is not imported or not wanted (DLD-089 step 4), subject to the
-// per-(item, slot) recurrence guard (DLD-093).
-func (app *App) requestTargetRedownloads(ctx context.Context, tx *store.Tx, id string, now time.Time) error {
-	targets, err := downloadTargets(ctx, tx, id)
-	if err != nil {
-		return err
-	}
-	queued := false
-	for _, target := range targets {
-		if target.Outcome == downloadtarget.OutcomeImported || target.Outcome == downloadtarget.OutcomeNotWanted {
-			continue
-		}
-		recent, err := tx.Catalog.Download.Query().Where(download.PhaseEQ(download.PhaseFailed), download.FailedAtGT(now.Add(-redownloadWindow)),
-			download.HasTargetsWith(downloadtarget.ItemIDEQ(target.ItemID), downloadtarget.SlotDefinitionIDEQ(target.SlotDefinitionID))).Count(ctx)
-		if err != nil {
-			return err
-		}
-		if recent >= redownloadLimit {
-			if err := tx.Publish(ctx, "activity", "search.intent_dropped", map[string]any{"type": "search.intent_dropped", "reason": "recurrence",
-				"itemId": strconv.FormatInt(target.ItemID, 10), "slot": target.SlotDefinitionID}); err != nil {
-				return err
-			}
-			continue
-		}
-		ok, err := managed.EnqueueSearchIntent(ctx, tx, managed.SearchIntentInput{ItemID: target.ItemID, Slot: target.SlotDefinitionID,
-			Lane: searchintent.LaneRedownload, Reason: "redownload"})
-		if err != nil {
-			return err
-		}
-		queued = queued || ok
-	}
-	if queued {
-		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, managed.SearchQueueDispatchArgs{}, nil)
-	}
-	return err
-}
-
-// runningPolicyClocks lists a download's running clocks with the threshold
-// that would fire, for the queue API (DLD-061).
-func runningPolicyClocks(row *ent.Download, policies []policy.Policy, reasons importpipeline.Policy, simulate bool, subject policySubject) []map[string]any {
-	d, completion := policyDownload(row, subject, nil)
+func RunningPolicyClocks(row *ent.Download, policies []policy.Policy, reasonClass func(string) string, simulate bool, subject PolicySubject) []map[string]any {
+	d, completion := PolicyDownload(row, subject, nil)
 	if row.TorrentObservation != nil {
 		completion = row.TorrentObservation.Progress * 100
 	}
-	sel := policy.Select(policies, d, subject.caps, completion)
+	sel := policy.Select(policies, d, subject.Caps, completion)
 	timing := policy.Timing{Now: time.Now().UTC(), Downloading: row.Phase == download.PhaseDownloading, BlockedSince: row.BlockedSince,
-		ReasonClass: importReasonClass(reasons, row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
+		ReasonClass: reasonClass(row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
 	if row.CreatedAt != nil {
 		timing.GrabbedAt = *row.CreatedAt
 	}
@@ -630,30 +514,16 @@ func runningPolicyClocks(row *ent.Download, policies []policy.Policy, reasons im
 	return out
 }
 
-// tvPolicyFailed runs the failure handler when a policy failed a TV
-// download; other TV failures keep their existing handling.
-func (work attempt) tvPolicyFailed(ctx context.Context, tx *store.Tx, row *ent.Download) error {
-	options, fromPolicy, err := policyFailOptions(ctx, tx, row.ID, row.Detail)
-	if err != nil || !fromPolicy {
-		return err
-	}
-	subject := nzbfastPolicySubject("tv")
-	if work.job.Args.TorrentTarget != "" {
-		subject = policySubject{caps: dlclient.Caps{Protocol: dlclient.Torrent}, clientID: policyClientTorrent, mediaKind: "tv"}
-	}
-	return work.policyFailed(ctx, tx, row, subject, row.Detail, options)
-}
-
 // contentCheck runs the grab-time file-content checkpoint (DLD-063) and,
 // for clients without file selection, whose file list is known at add,
 // the post-metadata one (DLD-064). It records each file with its class and
 // verdict and returns the failure reason, or "". Rules that no longer
 // compile fail open: the importer's class checks still apply (DLD-065).
-func (work attempt) contentCheck(ctx context.Context, row *ent.Download, mediaKind string, files []dlclient.File, caps dlclient.Caps) (string, error) {
+func (work *PolicyAttempt) ContentCheck(ctx context.Context, row *ent.Download, mediaKind string, files []dlclient.File, caps dlclient.Caps) (string, error) {
 	if len(files) == 0 {
 		return "", nil
 	}
-	content, err := loadContentPolicy(ctx, work.app.store.Catalog, mediaKind)
+	content, err := LoadContentPolicy(ctx, work.store.Catalog, mediaKind)
 	if err != nil {
 		return "", err
 	}
@@ -665,11 +535,11 @@ func (work attempt) contentCheck(ctx context.Context, row *ent.Download, mediaKi
 	outcome := policy.Checkpoint1(check)
 	if outcome.Fail == "" {
 		if second := policy.Checkpoint2(content, check, caps.FileSelection); second.Fail != "" {
-			outcome.Fail = contentBlocked
+			outcome.Fail = ContentBlocked
 		}
 	}
-	err = work.app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
+	err = work.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := work.store.CheckFence(ctx, tx, work.fence, work.attempt); err != nil {
 			return err
 		}
 		if _, err := tx.Catalog.DownloadFile.Delete().Where(downloadfile.DownloadIDEQ(row.ID)).Exec(ctx); err != nil {
@@ -710,7 +580,7 @@ func (work attempt) contentCheck(ctx context.Context, row *ent.Download, mediaKi
 }
 
 // torrentFiles lists a fetched .torrent's files; a magnet has none yet.
-func torrentFiles(data []byte) []dlclient.File {
+func TorrentFiles(data []byte) []dlclient.File {
 	files, err := metainfo.Files(data)
 	if err != nil {
 		return nil
@@ -723,7 +593,7 @@ func torrentFiles(data []byte) []dlclient.File {
 }
 
 // nzbFiles lists the files an NZB names.
-func nzbFiles(document []byte) []dlclient.File {
+func NZBFiles(document []byte) []dlclient.File {
 	files, _ := policy.NZBFiles(document)
 	return files
 }

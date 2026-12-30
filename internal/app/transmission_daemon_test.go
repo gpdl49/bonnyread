@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/oapi-codegen/nullable"
@@ -268,7 +270,7 @@ func TestTransmissionDaemonLifecycle(t *testing.T) {
 		torrent.release()
 		path := filepath.Join(h.app.downloadDir, qbittorrent.Category, lifecycle.id, "movie.mp4")
 		lifecycle.waitPhase(download.PhaseImported, "")
-		if detail := lifecycle.waitRetention(download.RetentionRemoved); detail != retentionKeptLinked {
+		if detail := lifecycle.waitRetention(download.RetentionRemoved); detail != downloads.RetentionKeptLinked {
 			t.Fatalf("retention detail = %q", detail)
 		}
 		row, err := h.app.store.Catalog.Download.Get(ctx, lifecycle.id)

@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/riverqueue/river"
@@ -37,26 +39,26 @@ func TestNZBFastPollSchedule(t *testing.T) {
 	config.NZBFastOrigin = server.URL
 	app := openTestApp(t, config)
 	ctx := t.Context()
-	if _, err := app.store.Catalog.Schedule.Get(ctx, downloadClientPollKey(torrenttransport.NZBFastClientID)); err != nil {
+	if _, err := app.store.Catalog.Schedule.Get(ctx, downloads.ClientPollKey(torrenttransport.NZBFastClientID)); err != nil {
 		t.Fatalf("NZBFast poll schedule: %v", err)
 	}
-	if got := app.pollDownloadClient(ctx, torrenttransport.NZBFastClientID); got != dlclient.DefaultPollBands.Slow {
+	if got := app.downloadWorkers().Poll(ctx, torrenttransport.NZBFastClientID); got != dlclient.DefaultPollBands.Slow {
 		t.Fatalf("idle poll interval = %v", got)
 	}
-	if app.clientSnapshots.degraded(torrenttransport.NZBFastClientID) {
+	if app.clientSnapshots.Degraded(torrenttransport.NZBFastClientID) {
 		t.Fatal("reachable NZBFast marked degraded")
 	}
-	if subject := nzbfastPolicySubject("movie"); subject.pollID != torrenttransport.NZBFastClientID {
-		t.Fatalf("NZBFast policy subject reads degradation from %q", subject.pollID)
+	if subject := downloads.NZBFastPolicySubject("movie"); subject.PollID != torrenttransport.NZBFastClientID {
+		t.Fatalf("NZBFast policy subject reads degradation from %q", subject.PollID)
 	}
 	down.Store(true)
-	app.pollDownloadClient(ctx, torrenttransport.NZBFastClientID)
-	if !app.clientSnapshots.degraded(torrenttransport.NZBFastClientID) {
+	app.downloadWorkers().Poll(ctx, torrenttransport.NZBFastClientID)
+	if !app.clientSnapshots.Degraded(torrenttransport.NZBFastClientID) {
 		t.Fatal("unreachable NZBFast not marked degraded")
 	}
 	down.Store(false)
-	app.pollDownloadClient(ctx, torrenttransport.NZBFastClientID)
-	if app.clientSnapshots.degraded(torrenttransport.NZBFastClientID) {
+	app.downloadWorkers().Poll(ctx, torrenttransport.NZBFastClientID)
+	if app.clientSnapshots.Degraded(torrenttransport.NZBFastClientID) {
 		t.Fatal("NZBFast stayed degraded after it answered again")
 	}
 }
@@ -68,9 +70,9 @@ func TestClientActionFinalFailure(t *testing.T) {
 	ctx := t.Context()
 	app := openTestApp(t, rootFolderTestConfig(t, false))
 	id := newStoppedDownload(t, app).ID
-	args := clientActionArgs{Client: torrenttransport.MovieClientID, Download: id, Action: clientStop, Ref: "ref",
+	args := downloads.ClientActionArgs{Client: torrenttransport.MovieClientID, Download: id, Action: downloads.ClientStop, Ref: "ref",
 		Condition: "no_seeders", PolicyID: "seedless", Policy: "No seeders"}
-	if err := app.recordClientActionFailed(ctx, args, errors.New("synthetic rejection")); err != nil {
+	if err := app.downloadWorkers().RecordClientActionFailed(ctx, args, errors.New("synthetic rejection")); err != nil {
 		t.Fatal(err)
 	}
 	row, err := app.store.Catalog.Download.Get(ctx, id)
@@ -87,10 +89,10 @@ func TestClientActionFinalFailure(t *testing.T) {
 	}
 
 	// An action for a client that is gone is cancelled, not retried.
-	worker := &clientActionWorker{app: app}
+	worker := app.downloadWorkers().ClientActionWorker()
 	gone := args
 	gone.Client = "removed"
-	err = worker.Work(ctx, &river.Job[clientActionArgs]{JobRow: &rivertype.JobRow{Attempt: 1, MaxAttempts: clientActionAttempts}, Args: gone})
+	err = worker.Work(ctx, &river.Job[downloads.ClientActionArgs]{JobRow: &rivertype.JobRow{Attempt: 1, MaxAttempts: downloads.ClientActionAttempts}, Args: gone})
 	var cancel *river.JobCancelError
 	if !errors.As(err, &cancel) {
 		t.Fatalf("action on a removed client = %v, want a cancel", err)
@@ -109,13 +111,13 @@ func TestClientActionFinalFailureDuringObservation(t *testing.T) {
 
 		f := &tvWorkerFixture{tvImportFixture: tvImportFixture{T: t, app: app}, row: row}
 		work := f.startTorrent(tvObserveAction, torrenttransport.MovieClientID)
-		args := clientActionArgs{Client: torrenttransport.MovieClientID, Download: row.ID, Action: clientStop, Condition: "no_seeders"}
-		f.must(app.recordClientActionFailed(ctx, args, errors.New("synthetic rejection")))
+		args := downloads.ClientActionArgs{Client: torrenttransport.MovieClientID, Download: row.ID, Action: downloads.ClientStop, Condition: "no_seeders"}
+		f.must(app.downloadWorkers().RecordClientActionFailed(ctx, args, errors.New("synthetic rejection")))
 
 		// A paused observation freezes the clocks, so neither episode ends
 		// due to client progress. Only the failed stop ends its own episode.
 		obs := &dlclient.Observation{State: dlclient.StatePaused}
-		subject := policySubject{caps: dlclient.Caps{Protocol: dlclient.Torrent}, clientID: policyClientTorrent, mediaKind: "tv"}
+		subject := downloads.PolicySubject{Caps: dlclient.Caps{Protocol: dlclient.Torrent}, ClientID: downloads.PolicyClientTorrent, MediaKind: "tv"}
 		updated, _, err := work.applyDownloadPolicy(ctx, row, subject, obs)
 		f.must(err)
 		if updated.StoppedByPolicy || !slices.Equal(updated.PolicyEpisodes, []string{"no_progress"}) {

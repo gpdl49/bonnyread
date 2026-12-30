@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent/qbtest"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -233,7 +234,7 @@ func TestTorrentSeedGoalPerObligationMode(t *testing.T) {
 					continue
 				}
 				row = s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
-				if s.fake.Present() || row.DataDeleted || row.RetentionDetail != retentionRemoved || row.Phase != download.PhaseImported {
+				if s.fake.Present() || row.DataDeleted || row.RetentionDetail != downloads.RetentionRemoved || row.Phase != download.PhaseImported {
 					t.Fatalf("goal removal = %+v", row)
 				}
 			}
@@ -262,7 +263,7 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 		assertSameFile(t, payload, library)
 		s.fake.SetSeeding(1, 10)
 		row := s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
-		if s.fake.DataDeletes() != 0 || row.DataDeleted || row.RetentionDetail != retentionKeptLinked {
+		if s.fake.DataDeletes() != 0 || row.DataDeleted || row.RetentionDetail != downloads.RetentionKeptLinked {
 			t.Fatalf("hardlinked data removed: %+v", row)
 		}
 		assertFile(t, payload, true)
@@ -275,7 +276,7 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 		payload, library := s.importAndSeed()
 		s.fake.SetSeeding(1, 10)
 		row := s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
-		if s.fake.DataDeletes() != 1 || !row.DataDeleted || row.RetentionDetail != retentionRemovedData {
+		if s.fake.DataDeletes() != 1 || !row.DataDeleted || row.RetentionDetail != downloads.RetentionRemovedData {
 			t.Fatalf("data removal = %+v", row)
 		}
 		assertFile(t, payload, false)
@@ -331,7 +332,7 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 		}
 		s.fake.FailList(false)
 		row := s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
-		if !row.DataDeleted || row.RetentionDetail != retentionRemovedData {
+		if !row.DataDeleted || row.RetentionDetail != downloads.RetentionRemovedData {
 			t.Fatalf("recovered removal = %+v", row)
 		}
 		assertFile(t, library, true)
@@ -385,22 +386,22 @@ func TestTorrentFailuresBlocklistAndSearchAgain(t *testing.T) {
 		detail   string
 	}{
 		{name: "public stall", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("stalledDL", 0.4, 600) },
-			reason: "no_progress", expiring: true, removal: ptr(download.RemovalRemoveData), detail: retentionRemovedData},
+			reason: "no_progress", expiring: true, removal: ptr(download.RemovalRemoveData), detail: downloads.RetentionRemovedData},
 		{name: "private stall", private: boolPointer(true), fail: func(s *seedingHarness) { s.fake.SetState("stalledDL", 0.4, 600) },
 			reason: "no_progress", detail: retentionKeptFailure},
 		{name: "public errored torrent", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("error", 0.4, 600) },
-			reason: "torrent_error", removal: ptr(download.RemovalRemoveData), detail: retentionRemovedData},
+			reason: "torrent_error", removal: ptr(download.RemovalRemoveData), detail: downloads.RetentionRemovedData},
 		{name: "unknown privacy errored torrent", fail: func(s *seedingHarness) { s.fake.SetState("error", 0.4, 600) },
 			reason: "torrent_error", detail: retentionKeptFailure},
 		{name: "missing files", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("missingFiles", 0.4, 600) },
-			reason: "missing_files", removal: ptr(download.RemovalRemove), detail: retentionRemoved},
+			reason: "missing_files", removal: ptr(download.RemovalRemove), detail: downloads.RetentionRemoved},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newSeedingHarness(t, nil, tc.private, func(update *ent.TorrentClientUpdateOne) {
 				update.SetStallPublicSeconds(3).SetStallPrivateSeconds(3)
 			})
 			// The default no-progress policies carry the stall thresholds.
-			if err := s.app.store.Transact(t.Context(), func(tx *store.Tx) error { return syncStallPolicies(t.Context(), tx, 3, 3) }); err != nil {
+			if err := s.app.store.Transact(t.Context(), func(tx *store.Tx) error { return downloads.SyncStallPolicies(t.Context(), tx, 3, 3) }); err != nil {
 				t.Fatal(err)
 			}
 			autoSearchIndexer(t, s.app)
@@ -594,7 +595,7 @@ func TestTorrentPollAbsenceAbandonsDownload(t *testing.T) {
 		// listing is applied until the row reflects it.
 		var last *ent.Download
 		waitUntil(t, s.ctx, func() bool {
-			if err := s.app.recordClientAbsences(s.ctx, row.TorrentTarget, snapshot, at); err != nil {
+			if err := s.app.downloadWorkers().RecordClientAbsences(s.ctx, row.TorrentTarget, snapshot, at); err != nil {
 				t.Fatal(err)
 			}
 			last = s.row()

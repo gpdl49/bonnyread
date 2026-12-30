@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
@@ -62,9 +63,9 @@ func scheduledJobKinds() []schedule.Kind {
 		mappings.FollowKind(),
 		managed.BacklogRuleKind(),
 		managed.SearchQueueDispatchKind(),
-		{Name: downloadClientPollArgs{}.Kind(), Priority: schedule.PriorityHigh, MinInterval: time.Second},
+		downloads.PollKind(),
 		refresh.PlanKind(),
-		{Name: downloadOrphanArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: managed.IndexerPendingUnique()},
+		downloads.OrphanKind(),
 	}
 }
 
@@ -113,7 +114,7 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 		managed.DefinitionsFollowSchedule,
 		mappings.FollowSchedule,
 		refresh.PlanSchedule,
-		interval("system:downloads.orphans", downloadOrphanArgs{}.Kind(), nil, downloadOrphanInterval, false),
+		downloads.OrphanSchedule(),
 	}
 	// Seeding the default profile databases is idempotent; the daily run
 	// only matters when a first boot's seed failed (PRF-014).

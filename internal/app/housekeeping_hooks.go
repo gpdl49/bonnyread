@@ -80,10 +80,10 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 			if err := app.registerTorrentSeeding(register); err != nil {
 				return err
 			}
-			if err := app.registerClientCleanup(register); err != nil {
+			if err := app.downloadCleanup().Register(register); err != nil {
 				return err
 			}
-			if err := app.registerDownloadHousekeeping(register); err != nil {
+			if err := app.downloadWorkers().RegisterHousekeeping(register); err != nil {
 				return err
 			}
 			return nil

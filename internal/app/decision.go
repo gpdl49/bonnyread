@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
@@ -74,6 +76,6 @@ func (app *App) ListReleaseDecisions(ctx context.Context, itemID string, params 
 
 // R8 moves the movie decision adapter with movie acquisition.
 func writeReleaseDecision(ctx context.Context, tx *store.Tx, movie *store.Movie, source releasedecision.Source, indexerID string, release model.Release, downloadID *string) error {
-	identity := identityOf(release.ID, indexerID)
-	return evaluation.WriteReleaseDecision(ctx, tx, movie.ID, movie.Slot, identity.key, source, identity.indexer, release, downloadID)
+	identity := downloads.BlockIdentity(release.ID, indexerID)
+	return evaluation.WriteReleaseDecision(ctx, tx, movie.ID, movie.Slot, identity.Key, source, identity.Indexer, release, downloadID)
 }

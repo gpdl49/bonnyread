@@ -1,4 +1,4 @@
-package app
+package downloads
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 
 // contentAppliedEvent records that checkpoint 2 ran for a torrent: its
 // files were checked and the unwanted ones skipped in the client.
-const contentAppliedEvent = "content_applied"
+const ContentAppliedEvent = "content_applied"
 
 // torrentContentAfterMetadata is the post-metadata file checkpoint of
 // DLD-064 for clients with file selection. Once the client knows the
@@ -28,18 +28,18 @@ const contentAppliedEvent = "content_applied"
 // It runs once per Download and returns a failure reason when the content
 // is blocked. A client error listing files leaves it for the next
 // observation.
-func (work attempt) torrentContentAfterMetadata(ctx context.Context, row *ent.Download, adapter dlclient.TorrentAdapter, mediaKind string, match *dlclient.Observation) (string, error) {
+func (work *PolicyAttempt) TorrentContentAfterMetadata(ctx context.Context, row *ent.Download, adapter dlclient.TorrentAdapter, mediaKind string, match *dlclient.Observation) (string, error) {
 	caps := adapter.Caps()
 	if !caps.FileSelection || row.Phase != download.PhaseDownloading || match == nil || match.Ref == "" ||
 		match.State == dlclient.StateMetadata {
 		return "", nil
 	}
-	done, err := work.app.store.Catalog.DownloadEvent.Query().
-		Where(downloadevent.DownloadIDEQ(row.ID), downloadevent.TypeIn(contentAppliedEvent, "content_blocked")).Exist(ctx)
+	done, err := work.store.Catalog.DownloadEvent.Query().
+		Where(downloadevent.DownloadIDEQ(row.ID), downloadevent.TypeIn(ContentAppliedEvent, "content_blocked")).Exist(ctx)
 	if err != nil || done {
 		return "", err
 	}
-	recorded, err := work.app.store.Catalog.DownloadFile.Query().Where(downloadfile.DownloadIDEQ(row.ID)).
+	recorded, err := work.store.Catalog.DownloadFile.Query().Where(downloadfile.DownloadIDEQ(row.ID)).
 		Order(ent.Asc(downloadfile.FieldIdx)).All(ctx)
 	if err != nil {
 		return "", err
@@ -54,11 +54,11 @@ func (work attempt) torrentContentAfterMetadata(ctx context.Context, row *ent.Do
 			// The metadata is not in yet.
 			return "", nil
 		}
-		reason, err := work.contentCheck(ctx, row, mediaKind, files, caps)
+		reason, err := work.ContentCheck(ctx, row, mediaKind, files, caps)
 		if err != nil || reason != "" {
 			return reason, err
 		}
-		if recorded, err = work.app.store.Catalog.DownloadFile.Query().Where(downloadfile.DownloadIDEQ(row.ID)).
+		if recorded, err = work.store.Catalog.DownloadFile.Query().Where(downloadfile.DownloadIDEQ(row.ID)).
 			Order(ent.Asc(downloadfile.FieldIdx)).All(ctx); err != nil {
 			return "", err
 		}
@@ -73,11 +73,11 @@ func (work attempt) torrentContentAfterMetadata(ctx context.Context, row *ent.Do
 	if err != nil {
 		return "", err
 	}
-	return "", work.app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
+	return "", work.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := work.store.CheckFence(ctx, tx, work.fence, work.attempt); err != nil {
 			return err
 		}
-		if err := tx.Catalog.DownloadEvent.Create().SetDownloadID(row.ID).SetType(contentAppliedEvent).SetReason(mediaKind).
+		if err := tx.Catalog.DownloadEvent.Create().SetDownloadID(row.ID).SetType(ContentAppliedEvent).SetReason(mediaKind).
 			SetData(data).Exec(ctx); err != nil {
 			return err
 		}
@@ -86,7 +86,7 @@ func (work attempt) torrentContentAfterMetadata(ctx context.Context, row *ent.Do
 		}
 		// The client skips the files in its own job (DLD-119), which
 		// retries a rejected call.
-		return work.app.enqueueClientAction(ctx, tx, clientActionArgs{Client: torrenttransport.MovieClientID, Download: row.ID,
-			Action: clientSkipFiles, Ref: string(match.Ref), Files: skip})
+		return work.jobs.EnqueueClientAction(ctx, tx, ClientActionArgs{Client: torrenttransport.MovieClientID, Download: row.ID,
+			Action: ClientSkipFiles, Ref: string(match.Ref), Files: skip})
 	})
 }
