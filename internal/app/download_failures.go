@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 
 	"context"
 	"strconv"
@@ -145,7 +146,7 @@ func (work attempt) downloadPolicy() *downloads.PolicyAttempt {
 			if err != nil {
 				return nil, err
 			}
-			return func(detail string) string { return string(reasons.DetailClass(detail)) }, nil
+			return func(detail string) string { return importReasonClass(reasons, detail) }, nil
 		})
 }
 
@@ -162,4 +163,9 @@ func (work attempt) contentCheck(ctx context.Context, row *ent.Download, mediaKi
 
 func (work attempt) torrentContentAfterMetadata(ctx context.Context, row *ent.Download, adapter dlclient.TorrentAdapter, mediaKind string, match *dlclient.Observation) (string, error) {
 	return work.downloadPolicy().TorrentContentAfterMetadata(ctx, row, adapter, mediaKind, match)
+}
+
+// importReasonClass stays with the import reason callback until R7b.
+func importReasonClass(reasons importpipeline.Policy, detail string) string {
+	return string(reasons.DetailClass(detail))
 }

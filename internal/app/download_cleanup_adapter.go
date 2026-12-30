@@ -29,7 +29,7 @@ func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Downl
 			return err
 		}
 	}
-	_, err = app.enqueue(ctx, tx, workArgs{Action: ClientCleanupAction, ItemID: itemID, Target: row.ID,
+	_, err = app.enqueue(ctx, tx, workArgs{Action: downloads.ClientCleanupAction, ItemID: itemID, Target: row.ID,
 		Owner: app.server.OwnerName, TorrentTarget: row.TorrentTarget}, 0)
 	return err
 }
