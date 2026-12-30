@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -27,15 +28,15 @@ import (
 // Submit and observe run attempt.downloadTV. Import runs attempt.importTV,
 // which places a journaled payload and records the library file.
 const (
-	tvSubmitAction  = "tv_submit"
-	tvObserveAction = "tv_observe"
-	tvImportAction  = "tv_import"
+	tvSubmitAction  = workflow.TVSubmitAction
+	tvObserveAction = workflow.TVObserveAction
+	tvImportAction  = workflow.TVImportAction
 )
 
 // tvFileTimeout bounds a TV job that can hash or copy an episode, like library
 // scans and backups. Import does both. Observe hashes a finished payload, and
 // so does submit when the client already holds the download's marker.
-const tvFileTimeout = 30 * time.Minute
+const tvFileTimeout = workflow.TVFileTimeout
 
 // tvFetchTimeout keeps the NZB fetch at the default job timeout. The indexer
 // limiter reschedules a request whose slot is past the deadline and otherwise
@@ -47,7 +48,7 @@ const tvFetchTimeout = 30 * time.Second
 const tvPlanRetryDelay = 5 * time.Minute
 
 // tvDownloadSubject is the fence that every job for one TV download claims.
-func tvDownloadSubject(id string) string { return "tv_download:" + id }
+func tvDownloadSubject(id string) string { return workflow.TVDownloadSubject(id) }
 
 // tvDownloader is the part of the NZBFast client that names a category.
 // Observe finds the marker in every category.
@@ -230,7 +231,7 @@ func (work attempt) observeTV(ctx context.Context, row *ent.Download, client tvO
 	if err != nil {
 		return err
 	}
-	if row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked {
+	if found.Detail != nzbfast.DetailEncrypted && (row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked) {
 		updated, failure, err := work.applyDownloadPolicy(ctx, row, downloads.NZBFastPolicySubject("tv"), nil)
 		if err != nil {
 			return err

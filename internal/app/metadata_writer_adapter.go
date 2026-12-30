@@ -34,7 +34,7 @@ func (app *App) enqueueMetadata(ctx context.Context, tx *store.Tx, action string
 	return err
 }
 
-// R8c supplies the TV pack file lookup and R8a supplies the job envelope.
+// R8c supplies the TV pack file lookup.
 func (work attempt) importedFiles(ctx context.Context) ([]int64, error) {
 	args := work.job.Args
 	var packFiles func(context.Context, *ent.Client, string) ([]int64, error)

@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
@@ -38,7 +39,7 @@ import (
 )
 
 const (
-	tvSearchAction     = "tv_search"
+	tvSearchAction     = workflow.TVSearchAction
 	tvSearchPermission = "library:execute:search"
 	tvNewznabCategory  = 5000
 )
@@ -219,7 +220,7 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 		return work.failTVSearch(ctx, search.ID, nil)
 	}
 	if scope := work.job.Args.TVRequestScope; scope != nil {
-		valid, err := scope.matches(ctx, catalog, slot)
+		valid, err := matchesTVRequestSearchScope(ctx, catalog, slot, *scope)
 		if err != nil {
 			return err
 		}

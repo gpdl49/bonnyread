@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -23,7 +24,12 @@ import (
 
 func TestWorkerTimeoutByAction(t *testing.T) {
 	long := []string{tvSubmitAction, tvObserveAction, tvImportAction}
-	for action := range workDedupePolicies {
+	for _, fixture := range storedWorkflowJobs {
+		var args workArgs
+		if err := json.Unmarshal([]byte(fixture.encoded), &args); err != nil {
+			t.Fatal(err)
+		}
+		action := args.Action
 		var want time.Duration // the client's default
 		if slices.Contains(long, action) {
 			want = 30 * time.Minute

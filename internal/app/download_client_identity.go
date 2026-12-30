@@ -2,7 +2,8 @@ package app
 
 import (
 	"context"
-	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	"github.com/riverqueue/river"
 
@@ -41,8 +42,6 @@ func recordBlockedSubmission(ctx context.Context, tx *store.Tx, row *ent.Downloa
 	return publishDownloadRow(ctx, tx, updated, updated.Version)
 }
 
-const clientTargetRetry = time.Minute
-
 func (work attempt) blockClientSubmission(ctx context.Context, row *ent.Download) error {
 	return work.deferClientSubmission(ctx, row, false)
 }
@@ -66,16 +65,9 @@ func (work attempt) deferClientSubmission(ctx context.Context, row *ent.Download
 	})
 }
 
+// R8c switches the pack worker to workflow.WaitForClientTarget.
 func waitForClientTarget[T river.JobArgs](ctx context.Context, db *store.Store, fence store.Fence, job *river.Job[T], record func(*store.Tx) error) error {
-	if err := db.Transact(ctx, func(tx *store.Tx) error {
-		if err := db.CheckFence(ctx, tx, fence, job.JobRow); err != nil {
-			return err
-		}
-		return record(tx)
-	}); err != nil {
-		return err
-	}
-	return river.JobSnooze(clientTargetRetry)
+	return workflow.WaitForClientTarget(ctx, db, fence, job, record)
 }
 
 // Reconcile old job arguments with the Download. Some torrent jobs already

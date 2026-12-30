@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -25,6 +26,11 @@ type FailureClient struct {
 func FailDownload(ctx context.Context, tx *store.Tx, row *ent.Download, client FailureClient, reason string, options policy.ActionParams,
 	enqueueSeed func(context.Context, *store.Tx, *ent.Download, time.Duration) error,
 	requestSearch func(context.Context, *store.Tx, string, time.Time) error) error {
+	if !client.Torrent && reason == nzbfast.DetailEncrypted {
+		if err := tx.Catalog.DownloadEvent.Create().SetDownloadID(row.ID).SetType("failed").SetReason(reason).Exec(ctx); err != nil {
+			return err
+		}
+	}
 	now := time.Now().UTC()
 	if options.Blocklist {
 		protocol := blocklist.ProtocolUsenet

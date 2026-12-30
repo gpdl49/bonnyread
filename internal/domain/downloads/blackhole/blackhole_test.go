@@ -315,3 +315,31 @@ func TestPublishMagnetFile(t *testing.T) {
 		t.Fatal("published an unsupported kind")
 	}
 }
+
+func TestBlackholeClassification(t *testing.T) {
+	for _, tt := range []struct {
+		name                 string
+		entries              []string
+		closed               bool
+		wantEntry, wantError bool
+	}{
+		{name: "unavailable completed root", closed: true, wantError: true},
+		{name: "missing item"},
+		{name: "ambiguous item", entries: []string{".mkv", ".rar"}, wantError: true},
+		{name: "archive type does not report password status", entries: []string{".rar"}, wantEntry: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root, id := tempRoot(t), uuid.New()
+			for _, suffix := range tt.entries {
+				must(t, root.WriteFile(id.String()+suffix, []byte("fixture"), 0600))
+			}
+			if tt.closed {
+				must(t, root.Close())
+			}
+			observation, err := Observe(root, id, time.Now(), time.Second, Observation{})
+			if (err != nil) != tt.wantError || (observation.Entry != "") != tt.wantEntry || observation.Ready {
+				t.Fatalf("observation = %+v, %v", observation, err)
+			}
+		})
+	}
+}

@@ -139,6 +139,12 @@ func (c *Client) call(ctx context.Context, method string, args map[string]any, o
 		return ErrResponse
 	}
 	if reply.Result != "success" {
+		if method == "torrent-add" && reply.Result != "invalid or corrupt torrent file" {
+			// Transmission 4.0.6 rpcimpl.cc also returns configuration
+			// errors (for example an unusable download directory) here.
+			// Only the daemon's invalid-metainfo verdict implicates the release.
+			return ErrResponse
+		}
 		// The server's result can contain credentials, tracker URLs or paths.
 		return ErrRejected
 	}

@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -48,16 +49,19 @@ type tvWorkerFixture struct {
 	nzbfastOrigin string
 	workCtx       context.Context // River's context for a running worker
 
-	mu             sync.Mutex
-	requests       []string // every request that reached either service
-	category       string   // the TV category directory in the live settings
-	loseReply      bool     // accept the add, then drop the connection
-	state          string
-	nzbStatus      int
-	onFetch        func()
-	historyMarker  string
-	historyStorage string
-	historyStatus  string // the finished row's status, Completed by default
+	mu                  sync.Mutex
+	requests            []string // every request that reached either service
+	category            string   // the TV category directory in the live settings
+	loseReply           bool     // accept the add, then drop the connection
+	state               string
+	nzbStatus           int
+	onFetch             func()
+	historyMarker       string
+	historyStorage      string
+	historyStatus       string // the finished row's status, Completed by default
+	locked              bool
+	targetedHistoryDown bool
+	queuePasswordHint   bool
 }
 
 func newTVWorkerFixture(t *testing.T, database store.DatabaseConfig) *tvWorkerFixture {
@@ -119,11 +123,22 @@ func (gate *tvGateWorker) Work(ctx context.Context, _ *river.Job[tvGateArgs]) er
 	return nil
 }
 
+// The gate keeps search dispatch jobs queued so these tests can control
+// the download worker one observation at a time.
+type tvSearchDispatchStub struct {
+	river.WorkerDefaults[managed.SearchQueueDispatchArgs]
+}
+
+func (*tvSearchDispatchStub) Work(context.Context, *river.Job[managed.SearchQueueDispatchArgs]) error {
+	return nil
+}
+
 func (f *tvWorkerFixture) holdQueue(extraQueues ...string) {
 	f.Helper()
 	gate := &tvGateWorker{running: make(chan context.Context, 1), release: make(chan struct{})}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, gate)
+	river.AddWorker(workers, &tvSearchDispatchStub{})
 	river.AddWorker(workers, &worker{app: f.app})
 	river.AddWorker(workers, &tvImportRecoveryWorker{app: f.app})
 	river.AddWorker(workers, &tvPackWorker{app: f.app})
@@ -206,7 +221,7 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 	case "queue":
 		switch f.state {
 		case tvQueued:
-			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading"}],"noofslots":1,"noofslots_total":1}}`, f.marker())
+			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading","password_needed":%t}],"noofslots":1,"noofslots_total":1}}`, f.marker(), f.queuePasswordHint)
 		case tvAmbiguous:
 			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading"},{"nzo_id":"NZB-other","filename":%q,"status":"Downloading"}],"noofslots":2,"noofslots_total":2}}`, f.marker(), f.marker())
 		case tvHeld:
@@ -217,6 +232,10 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 	case "status":
 		fmt.Fprint(w, `{"status":{"diskspace1":100}}`)
 	case "history":
+		if f.targetedHistoryDown && r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		if f.state != tvFinished {
 			fmt.Fprint(w, `{"history":{"slots":[],"noofslots":0}}`)
 			return
@@ -231,6 +250,9 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 		history := tvNZBFastHistory(marker, storage)
 		if f.historyStatus != "" {
 			history = strings.Replace(history, `"Completed"`, strconv.Quote(f.historyStatus), 1)
+		}
+		if f.locked {
+			history = strings.Replace(history, `"password_required":false`, `"password_required":true,"fail_action":"password"`, 1)
 		}
 		fmt.Fprint(w, history)
 	default:
@@ -357,7 +379,7 @@ func (f *tvWorkerFixture) wantNext(action string) *rivertype.JobRow {
 	}
 	// Nodes from before the TV actions work only the default queue. Library
 	// file work runs in the io queue (IMP-093).
-	if jobs[0].Kind != "first_live" || jobs[0].Queue != workQueue(args) || libraryActions[args.Action] != (jobs[0].Queue == ioQueue) {
+	if jobs[0].Kind != "first_live" || jobs[0].Queue != workQueue(args) || workflow.IsLibraryAction(args.Action) != (jobs[0].Queue == ioQueue) {
 		f.Fatalf("%s waits as kind %q in queue %q", action, jobs[0].Kind, jobs[0].Queue)
 	}
 	return jobs[0]

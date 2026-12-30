@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/riverqueue/river"
@@ -125,7 +127,10 @@ func TestPlatformLibraryKeys(t *testing.T) {
 
 // TestLibraryActionsUseIOQueue checks IMP-093's queue placement.
 func TestLibraryActionsUseIOQueue(t *testing.T) {
-	for action := range libraryActions {
+	for _, action := range []string{
+		"import", tvImportAction, releaseSourceAction, tvReleaseSourceAction,
+		importing.RetireCleanAction, importing.WriteMetadataAction, importing.TVWriteMetadataAction, "reindex",
+	} {
 		if got := workQueue(workArgs{Action: action}); got != ioQueue {
 			t.Errorf("%s runs in %q, want %q", action, got, ioQueue)
 		}

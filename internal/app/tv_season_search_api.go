@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	"context"
 	"encoding/json"
@@ -26,9 +27,9 @@ import (
 )
 
 const (
-	tvSeasonSearchAction = "tv_season_search"
+	tvSeasonSearchAction = workflow.TVSeasonSearchAction
 	// Existing nodes can continue processing episode searches during an upgrade.
-	tvSeasonSearchQueue = "tv_season_search"
+	tvSeasonSearchQueue = workflow.TVSeasonSearchQueue
 )
 
 func tvSeasonSearchArgs(ctx context.Context, catalog *ent.Client, call httpapi.Call) (workArgs, error) {
