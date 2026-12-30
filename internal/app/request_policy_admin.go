@@ -3,8 +3,9 @@ package app
 import (
 	"context"
 	"fmt"
-	stdmaps "maps"
-	"slices"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/oapi-codegen/nullable"
 
@@ -67,7 +68,7 @@ func (app *App) WriteRequestQuotaSetting(ctx context.Context, target requestapi.
 	t := requestQuotaTarget(target)
 	var body gen.ConfiguredRequestQuota
 	const permission = "user:update"
-	err := app.userChange(ctx, permission, func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err := app.credentials.UserChange(ctx, permission, func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		if err := authorizeQuotaSetting(ctx, permission, t); err != nil {
 			return err
 		}
@@ -77,11 +78,11 @@ func (app *App) WriteRequestQuotaSetting(ctx context.Context, target requestapi.
 			return err
 		}
 		if target != nil {
-			if err := checkActsOn(actor, target); err != nil {
+			if err := identity.CheckActsOn(actor, target); err != nil {
 				return err
 			}
 		} else if t.Subject == string(user.RoleOwner) && actor.Role != user.RoleOwner {
-			return &deniedError{detail: "Only an Owner may change the Owner role's quota."}
+			return &identity.DeniedError{Detail: "Only an Owner may change the Owner role's quota."}
 		}
 		before, err := t.query(c).Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
@@ -112,13 +113,13 @@ func (app *App) WriteRequestQuotaSetting(ctx context.Context, target requestapi.
 		if target != nil {
 			targetType, name = "user_quota_override", target.Username
 		}
-		return log.record(auditRecord{
-			action: permission, outcome: auditevent.OutcomeOk,
-			targetType: targetType, targetID: t.Subject, targetName: name,
-			diff: map[string]any{"kind": t.Kind, "before": quotaSettingBody(before), "after": body},
+		return log.Record(identity.AuditRecord{
+			Action: permission, Outcome: auditevent.OutcomeOk,
+			TargetType: targetType, TargetID: t.Subject, TargetName: name,
+			Diff: map[string]any{"kind": t.Kind, "before": quotaSettingBody(before), "after": body},
 		})
 	})
-	return body, app.recordScopeDenied(ctx, err)
+	return body, app.recordScopeDenied(ctx, httpapi.IdentityProblem(err))
 }
 
 func authorizeQuotaSetting(ctx context.Context, permission string, t requestQuotaTarget) error {
@@ -127,7 +128,7 @@ func authorizeQuotaSetting(ctx context.Context, permission string, t requestQuot
 		subject = t.Subject
 	}
 	if !requestPrincipal(ctx).CanAccessWholeKindQuota(permission, string(t.Kind), subject) {
-		return &scopeDenied{permission: permission, detail: "This operation requires quota access across all library groups for this kind."}
+		return &access.ScopeDenied{Permission: permission, Detail: "This operation requires quota access across all library groups for this kind."}
 	}
 	return nil
 }
@@ -164,7 +165,7 @@ func saveQuotaSetting(ctx context.Context, c *ent.Client, t requestQuotaTarget, 
 }
 
 func roleCanCreateRequests(role user.Role) bool {
-	return role == user.RoleService || httpapi.Allows(roleGrants[role], "request:create")
+	return role == user.RoleService || access.RoleAllows(role, "request:create")
 }
 
 func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t requestQuotaTarget, q *request.Quota) error {
@@ -189,7 +190,7 @@ func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t requestQuotaT
 	// Any two create-capable roles can be assigned together for this kind.
 	// Validate this pair even if a third role or an override currently masks
 	// the ambiguity, or the pair has yet to be assigned to an account.
-	for _, role := range slices.Sorted(stdmaps.Keys(roleGrants)) {
+	for _, role := range access.BuiltinRoles() {
 		if string(role) == t.Subject || !roleCanCreateRequests(role) {
 			continue
 		}
@@ -221,7 +222,7 @@ func (app *App) ReadSlotRequestRights(ctx context.Context, id string) (gen.SlotR
 func (app *App) WriteSlotRequestRights(ctx context.Context, id string, setting gen.SlotRequestRightsSetting) (gen.SlotRequestRights, error) {
 	var body gen.SlotRequestRights
 	const permission = "library:update"
-	err := app.userChange(ctx, permission, func(tx *store.Tx, log *auditLog, _ *ent.User) error {
+	err := app.credentials.UserChange(ctx, permission, func(tx *store.Tx, log *identity.AuditSink, _ *ent.User) error {
 		slot, err := authorizedRequestSlot(ctx, tx.Catalog, permission, id)
 		if err != nil {
 			return err
@@ -243,10 +244,10 @@ func (app *App) WriteSlotRequestRights(ctx context.Context, id string, setting g
 			return err
 		}
 		body = slotRequestRightsBody(after)
-		return log.record(auditRecord{
-			action: permission, outcome: auditevent.OutcomeOk,
-			targetType: "slot_definition", targetID: slot.ID, targetName: slot.Name,
-			diff: map[string]any{"before": slotRequestRightsBody(slot).Configured, "after": body.Configured},
+		return log.Record(identity.AuditRecord{
+			Action: permission, Outcome: auditevent.OutcomeOk,
+			TargetType: "slot_definition", TargetID: slot.ID, TargetName: slot.Name,
+			Diff: map[string]any{"before": slotRequestRightsBody(slot).Configured, "after": body.Configured},
 		})
 	})
 	return body, app.recordScopeDenied(ctx, err)
@@ -261,7 +262,7 @@ func authorizedRequestSlot(ctx context.Context, c *ent.Client, permission, id st
 		return nil, err
 	}
 	// No library group on the target means rights that affect every group.
-	if err := authorizeTarget(ctx, permission, httpapi.Target{Kind: string(slot.MediaKind)}); err != nil {
+	if err := authorizeTarget(ctx, permission, access.Target{Kind: string(slot.MediaKind)}); err != nil {
 		return nil, err
 	}
 	return slot, nil

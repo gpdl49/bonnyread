@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
@@ -48,7 +50,7 @@ func tvTargetSlot(row *ent.Download) *ent.ItemSlot { return row.Edges.Targets[0]
 
 func (app *App) listTVDownloads(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
 	result := gen.TVDownloads{Items: []gen.TVDownload{}, NextCursor: nullable.NewNullNullable[string]()}
-	if !httpapi.ScopeFilter(requestPrincipal(ctx), "activity:read").Contains(httpapi.Target{Kind: httpapi.KindTV}) {
+	if !access.ScopeFilter(requestPrincipal(ctx), "activity:read").Contains(access.Target{Kind: access.KindTV}) {
 		return response(http.StatusOK, result)
 	}
 	limit := call.Limit

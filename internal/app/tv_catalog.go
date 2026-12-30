@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -25,7 +27,7 @@ import (
 )
 
 func (app *App) searchTVMetadata(ctx context.Context, title string) (httpapi.Reply, error) {
-	if err := authorizeTarget(ctx, "library:read", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
+	if err := authorizeTarget(ctx, "library:read", access.Target{Kind: access.KindTV}); err != nil {
 		return httpapi.Reply{}, err
 	}
 	title = strings.TrimSpace(title)
@@ -54,7 +56,7 @@ func (app *App) searchTVMetadata(ctx context.Context, title string) (httpapi.Rep
 }
 
 func (app *App) addTVSeries(ctx context.Context, id string) (httpapi.Reply, error) {
-	if err := authorizeTarget(ctx, "library:create", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
+	if err := authorizeTarget(ctx, "library:create", access.Target{Kind: access.KindTV}); err != nil {
 		return httpapi.Reply{}, err
 	}
 	series, tvdbID, err := app.ingestTVSeries(ctx, id)
@@ -121,7 +123,7 @@ func (app *App) ingestTVSeries(ctx context.Context, id string) (*ent.Entity, str
 }
 
 func (app *App) listTVSeries(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
-	if err := authorizeTarget(ctx, "library:read", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
+	if err := authorizeTarget(ctx, "library:read", access.Target{Kind: access.KindTV}); err != nil {
 		return httpapi.Reply{}, err
 	}
 	limit := call.Limit

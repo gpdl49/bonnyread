@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -247,7 +249,7 @@ func (app *App) ListProfileDatabaseDrafts(ctx context.Context, id int64) (gen.Pr
 }
 
 func (app *App) DiscardProfileDatabaseDrafts(ctx context.Context, id int64, input gen.ProfileDraftDiscardInput) (gen.ProfileDraftList, error) {
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.PcdDatabase.Get(ctx, id)
 		if err != nil {
 			return err
@@ -256,9 +258,9 @@ func (app *App) DiscardProfileDatabaseDrafts(ctx context.Context, id int64, inpu
 		if err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: profileDatabaseTarget + ".drafts_discarded", targetType: profileDatabaseTarget,
-			targetID: fmt.Sprint(id), targetName: row.Name, outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"patchIds": input.PatchIds, "discarded": n}})
+		return audit.Record(identity.AuditRecord{Action: profileDatabaseTarget + ".drafts_discarded", TargetType: profileDatabaseTarget,
+			TargetID: fmt.Sprint(id), TargetName: row.Name, Outcome: auditevent.OutcomeOk,
+			Diff: map[string]any{"patchIds": input.PatchIds, "discarded": n}})
 	})
 	if err != nil {
 		return gen.ProfileDraftList{}, publishProblem(err)
@@ -284,7 +286,7 @@ func (app *App) PublishProfileDatabase(ctx context.Context, id int64, input gen.
 	if _, err := app.store.PlanPcdPublish(ctx, id, patchIDs); err != nil {
 		return gen.ProfileDatabase{}, publishProblem(err)
 	}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.PcdDatabase.Get(ctx, id)
 		if err != nil {
 			return err
@@ -295,9 +297,9 @@ func (app *App) PublishProfileDatabase(ctx context.Context, id int64, input gen.
 		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, args, &river.InsertOpts{MaxAttempts: 1, UniqueOpts: pcdSyncUnique()}); err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: profileDatabaseTarget + ".publish_queued", targetType: profileDatabaseTarget,
-			targetID: fmt.Sprint(id), targetName: row.Name, outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"patchIds": patchIDs, "message": input.Message}})
+		return audit.Record(identity.AuditRecord{Action: profileDatabaseTarget + ".publish_queued", TargetType: profileDatabaseTarget,
+			TargetID: fmt.Sprint(id), TargetName: row.Name, Outcome: auditevent.OutcomeOk,
+			Diff: map[string]any{"patchIds": patchIDs, "message": input.Message}})
 	})
 	if err != nil {
 		return gen.ProfileDatabase{}, publishProblem(err)
@@ -379,10 +381,10 @@ func (app *App) PublishProfileDatabaseRepository(ctx context.Context, id int64, 
 	}
 	spec := store.PcdLinkSpec{Name: input.Name, ShortName: input.ShortName, RepoURL: input.RepoUrl, Branch: branch, Token: token,
 		AuthorName: valueOf(input.GitAuthorName), AuthorEmail: valueOf(input.GitAuthorEmail)}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
-		return audit.record(auditRecord{action: profileDatabaseTarget + ".published_repository", targetType: profileDatabaseTarget,
-			targetID: fmt.Sprint(id), targetName: input.Name, outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"repoUrl": input.RepoUrl, "branch": branch, "commit": result.Commit, "accessToken": token != ""}})
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
+		return audit.Record(identity.AuditRecord{Action: profileDatabaseTarget + ".published_repository", TargetType: profileDatabaseTarget,
+			TargetID: fmt.Sprint(id), TargetName: input.Name, Outcome: auditevent.OutcomeOk,
+			Diff: map[string]any{"repoUrl": input.RepoUrl, "branch": branch, "commit": result.Commit, "accessToken": token != ""}})
 	})
 	if err != nil {
 		return gen.ProfileDatabase{}, err

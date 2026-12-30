@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/deluge"
@@ -251,7 +253,7 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 	}
 
 	var saved gen.TorrentSeedingSettings
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		saved = defaultSeedingSettings()
 		if current, err := readTorrentSettings(ctx, tx.Catalog); err != nil {
 			return err
@@ -309,7 +311,7 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 }
 
 func (app *App) DeleteTorrentClient(ctx context.Context) error {
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		count, err := tx.Catalog.TorrentClient.Delete().Where(torrentclient.IDEQ(movieTorrentClientID)).Exec(ctx)
 		if err != nil || count == 0 {
 			return err

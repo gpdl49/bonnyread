@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 
@@ -23,7 +25,7 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 	f := newTVImportFixture(t, db)
 	app, c := f.app, f.app.store.Catalog
 	now := time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC)
-	app.now = func() time.Time { return now }
+	app.credentials.SetClockForTest(func() time.Time { return now })
 	for _, id := range []string{"alice", "bob"} {
 		c.User.Create().SetID(id).SetKind("human").SetUsername(id).SetUsernameFolded(id).SetRole("owner").SaveX(ctx)
 		c.RoleAssignment.Create().SetUserID(id).SetRole("requester").SetSource("manual").SaveX(ctx)
@@ -36,7 +38,7 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 	charge("alice", 7*24*time.Hour, 4, false)
 	charge("alice", 3*time.Hour, 5, true)
 	charge("bob", time.Hour, 9, false)
-	alice := httpapi.Principal{UserID: "alice", CredentialKind: httpapi.CredentialSession}
+	alice := access.Principal{UserID: "alice", CredentialKind: access.CredentialSession}
 	self := httpapi.WithPrincipal(ctx, alice)
 	read := func() gen.RequestQuotas {
 		t.Helper()
@@ -48,7 +50,7 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 	}
 	q := read()
 	readOnly := alice
-	readOnly.CredentialKind = httpapi.CredentialAPIKey
+	readOnly.CredentialKind = access.CredentialAPIKey
 	readOnly.Cap = []string{"request:read"}
 	own, err := app.GetMyRequestQuota(httpapi.WithPrincipal(ctx, readOnly))
 	if err != nil || own["tv"].Limit.MustGet() != 10 {
@@ -77,15 +79,15 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 	}
 
 	// The inspecting credential may read user quotas but cannot create requests.
-	reader := httpapi.Principal{UserID: "bob", CredentialKind: httpapi.CredentialAPIKey, Grants: []string{"*"}, Cap: []string{"user:read"}, Assignments: []httpapi.Assignment{{Role: "admin", Grants: []string{"user:read"}, Kinds: []string{"tv"}}}}
-	get := func(p httpapi.Principal, id string) (gen.RequestQuotas, error) {
+	reader := access.Principal{UserID: "bob", CredentialKind: access.CredentialAPIKey, Grants: []string{"*"}, Cap: []string{"user:read"}, Assignments: []access.Assignment{{Role: "admin", Grants: []string{"user:read"}, Kinds: []string{"tv"}}}}
+	get := func(p access.Principal, id string) (gen.RequestQuotas, error) {
 		return app.GetUserRequestQuota(httpapi.WithPrincipal(ctx, p), id)
 	}
 	q, err = get(reader, "alice")
 	if err != nil || len(q) != 1 || q["tv"].Limit.MustGet() != 4 || q["tv"].Used != 3 {
 		t.Fatalf("named read: %+v %v", q, err)
 	}
-	denied := func(p httpapi.Principal, id, code string) {
+	denied := func(p access.Principal, id, code string) {
 		t.Helper()
 		got, err := get(p, id)
 		if got != nil || requestProblemCode(t, err) != code {
@@ -99,13 +101,13 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 	capped.Cap = []string{"request:read"}
 	denied(capped, "alice", "forbidden")
 	groupReader := reader
-	groupReader.Assignments = []httpapi.Assignment{{Role: "admin", Grants: []string{"user:read"}, LibraryGroups: []string{"A"}}, {Role: "viewer", Grants: []string{"request:read"}}}
+	groupReader.Assignments = []access.Assignment{{Role: "admin", Grants: []string{"user:read"}, LibraryGroups: []string{"A"}}, {Role: "viewer", Grants: []string{"request:read"}}}
 	denied(groupReader, "alice", "forbidden")
 	denied(groupReader, "missing", "forbidden")
 	ownsOnly := reader
-	ownsOnly.Assignments = []httpapi.Assignment{{Grants: []string{"user:read"}, Ownership: httpapi.OwnershipOwn}}
+	ownsOnly.Assignments = []access.Assignment{{Grants: []string{"user:read"}, Ownership: access.OwnershipOwn}}
 	denied(ownsOnly, "alice", "forbidden")
-	denied(httpapi.Principal{}, "alice", "unauthenticated")
+	denied(access.Principal{}, "alice", "unauthenticated")
 	if got, err := app.GetMyRequestQuota(ctx); got != nil || requestProblemCode(t, err) != "unauthenticated" {
 		t.Fatal(got, err)
 	}

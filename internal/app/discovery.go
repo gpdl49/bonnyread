@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
@@ -27,13 +29,13 @@ const discoveryCacheEntries = 1024
 // library:read covers every library group of the kind; otherwise it is
 // withheld for every result, so the answer does not depend on scope (IAM-064).
 func (app *App) Discover(ctx context.Context, operation string, query requestapi.DiscoveryQuery) (gen.DiscoveryPage, error) {
-	kind := httpapi.KindMovie
+	kind := access.KindMovie
 	if query.Kind == metadata.Series {
-		kind = httpapi.KindTV
+		kind = access.KindTV
 	}
 	p := requestPrincipal(ctx)
 	if err := httpapi.AuthorizeDiscover(p, kind); err != nil {
-		return gen.DiscoveryPage{}, app.recordRequestDenied(ctx, operation, err)
+		return gen.DiscoveryPage{}, requestapi.RecordDenied(ctx, app.AuditDenied, operation, err)
 	}
 	if query.Page == 0 {
 		query.Page = 1
@@ -74,7 +76,7 @@ func (app *App) Discover(ctx context.Context, operation string, query requestapi
 		out.Results = append(out.Results, result)
 		ids = append(ids, item.Ref.ID)
 	}
-	if all, _ := httpapi.ScopeFilter(p, "library:read").LibraryGroups(kind); !all {
+	if all, _ := access.ScopeFilter(p, "library:read").LibraryGroups(kind); !all {
 		return out, nil
 	}
 	statuses, err := libraryStatus(ctx, app.store.Catalog, query.Kind, ids)

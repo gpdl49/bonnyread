@@ -8,12 +8,14 @@ import (
 	"os"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -75,7 +77,7 @@ func (app *App) ReplaceFreeSpaceSettings(ctx context.Context, input gen.FreeSpac
 	if input.MinimumFreeBytes < 0 || input.MinimumFreeBytes > 1<<53-1 {
 		return gen.FreeSpaceSettings{}, problem(http.StatusUnprocessableEntity, "invalid_free_space", "Enter a valid non-negative byte reserve.")
 	}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if _, err := tx.Catalog.EvaluationSettings.UpdateOneID(movieSpaceSettings).SetMinimumFreeBytes(input.MinimumFreeBytes).Save(ctx); ent.IsNotFound(err) {
 			if err := tx.Catalog.EvaluationSettings.Create().SetID(movieSpaceSettings).SetMinimumFreeBytes(input.MinimumFreeBytes).Exec(ctx); err != nil {
 				return err
@@ -83,8 +85,8 @@ func (app *App) ReplaceFreeSpaceSettings(ctx context.Context, input gen.FreeSpac
 		} else if err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: "free_space.updated", targetType: "evaluation_settings", targetID: movieSpaceSettings,
-			outcome: auditevent.OutcomeOk, diff: map[string]any{"minimumFreeBytes": input.MinimumFreeBytes}})
+		return audit.Record(identity.AuditRecord{Action: "free_space.updated", TargetType: "evaluation_settings", TargetID: movieSpaceSettings,
+			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"minimumFreeBytes": input.MinimumFreeBytes}})
 	})
 	return input, err
 }

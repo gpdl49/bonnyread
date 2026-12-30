@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
@@ -75,9 +77,9 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	wrongGroup := scoped("tv-grab-wrong-group", "tv", readGroup(otherGroup.Body.Bytes()), "manager")
 	wrongKind := scoped("tv-grab-wrong-kind", "movie", readGroup(tvGroup.Body.Bytes()), "manager")
 	readOnly := scoped("tv-grab-read-only", "tv", readGroup(tvGroup.Body.Bytes()), "viewer")
-	principal := func(cookie *http.Cookie) httpapi.Principal {
+	principal := func(cookie *http.Cookie) access.Principal {
 		t.Helper()
-		p, err := app.Authenticate(ctx, httpapi.CredentialSession, cookie.Value)
+		p, err := app.Authenticate(ctx, access.CredentialSession, cookie.Value)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -165,7 +167,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 
 	// Grab is exercised through the application dispatch until its worker can
 	// be exposed. Downloads, job lookup and the hidden route use real HTTP.
-	grab := func(p httpapi.Principal, search, result, key string) (httpapi.Reply, error) {
+	grab := func(p access.Principal, search, result, key string) (httpapi.Reply, error) {
 		return app.Execute(httpapi.WithPrincipal(ctx, p), httpapi.Call{
 			Operation: "grabTVRelease", SearchID: search, ResultID: result, IdempotencyKey: key, RequestHash: search + "/" + result,
 		})

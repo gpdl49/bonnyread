@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -454,7 +456,7 @@ func (app *App) LinkProfileDatabase(ctx context.Context, input gen.ProfileDataba
 		spec.Policy = pcddatabase.UpdatePolicy(*input.UpdatePolicy)
 	}
 	var id int64
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		var err error
 		if id, err = tx.LinkPcdDatabase(ctx, spec); err != nil {
 			return err
@@ -463,9 +465,9 @@ func (app *App) LinkProfileDatabase(ctx context.Context, input gen.ProfileDataba
 			&river.InsertOpts{UniqueOpts: pcdSyncUnique()}); err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: profileDatabaseTarget + ".linked", targetType: profileDatabaseTarget,
-			targetID: fmt.Sprint(id), targetName: name, outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"repoUrl": url, "branch": branch, "strategy": spec.Strategy, "updatePolicy": spec.Policy, "accessToken": token != ""}})
+		return audit.Record(identity.AuditRecord{Action: profileDatabaseTarget + ".linked", TargetType: profileDatabaseTarget,
+			TargetID: fmt.Sprint(id), TargetName: name, Outcome: auditevent.OutcomeOk,
+			Diff: map[string]any{"repoUrl": url, "branch": branch, "strategy": spec.Strategy, "updatePolicy": spec.Policy, "accessToken": token != ""}})
 	})
 	if ent.IsConstraintError(err) {
 		return gen.ProfileDatabase{}, problem(http.StatusConflict, "conflict", "The name, short name or priority is already used by another profile database.")
@@ -521,7 +523,7 @@ func (app *App) UpdateProfileDatabase(ctx context.Context, id int64, input gen.P
 		}
 		settings.Writable, diff["writable"] = input.Writable, *input.Writable
 	}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.PcdDatabase.Get(ctx, id)
 		if err != nil {
 			return err
@@ -529,8 +531,8 @@ func (app *App) UpdateProfileDatabase(ctx context.Context, id int64, input gen.P
 		if err := app.store.UpdatePcdSettingsTx(ctx, tx, id, settings); err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: profileDatabaseTarget + ".updated", targetType: profileDatabaseTarget,
-			targetID: fmt.Sprint(id), targetName: row.Name, outcome: auditevent.OutcomeOk, diff: diff})
+		return audit.Record(identity.AuditRecord{Action: profileDatabaseTarget + ".updated", TargetType: profileDatabaseTarget,
+			TargetID: fmt.Sprint(id), TargetName: row.Name, Outcome: auditevent.OutcomeOk, Diff: diff})
 	})
 	switch {
 	case ent.IsConstraintError(err):
@@ -552,7 +554,7 @@ func (app *App) CheckProfileDatabase(ctx context.Context, id int64) (gen.Profile
 }
 
 func (app *App) queueProfileDatabaseJob(ctx context.Context, id int64, action string, args pcdSyncArgs) (gen.ProfileDatabase, error) {
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.PcdDatabase.Get(ctx, id)
 		if err != nil {
 			return err
@@ -567,8 +569,8 @@ func (app *App) queueProfileDatabaseJob(ctx context.Context, id int64, action st
 		if args.Commit != "" {
 			diff["commit"] = args.Commit
 		}
-		return audit.record(auditRecord{action: profileDatabaseTarget + "." + action, targetType: profileDatabaseTarget,
-			targetID: fmt.Sprint(id), targetName: row.Name, outcome: auditevent.OutcomeOk, diff: diff})
+		return audit.Record(identity.AuditRecord{Action: profileDatabaseTarget + "." + action, TargetType: profileDatabaseTarget,
+			TargetID: fmt.Sprint(id), TargetName: row.Name, Outcome: auditevent.OutcomeOk, Diff: diff})
 	})
 	switch {
 	case errors.Is(err, store.ErrPcdUnsupported):
@@ -667,7 +669,7 @@ func (app *App) ListProfileDatabaseEvents(ctx context.Context, id int64, params 
 // entities to Local first when asked.
 func (app *App) UnlinkProfileDatabase(ctx context.Context, id int64, moveInUse bool) (gen.ProfileDatabaseUnlinkResult, error) {
 	var result store.PcdUnlinkResult
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		var err error
 		if result, err = tx.UnlinkPcdDatabase(ctx, id, moveInUse); err != nil {
 			return err
@@ -676,8 +678,8 @@ func (app *App) UnlinkProfileDatabase(ctx context.Context, id int64, moveInUse b
 		for i, m := range result.Moved {
 			moved[i] = map[string]any{"from": m.From, "to": m.To, "name": m.Name}
 		}
-		return audit.record(auditRecord{action: profileDatabaseTarget + ".unlinked", targetType: profileDatabaseTarget,
-			targetID: fmt.Sprint(id), targetName: result.Name, outcome: auditevent.OutcomeOk, diff: map[string]any{"moved": moved}})
+		return audit.Record(identity.AuditRecord{Action: profileDatabaseTarget + ".unlinked", TargetType: profileDatabaseTarget,
+			TargetID: fmt.Sprint(id), TargetName: result.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"moved": moved}})
 	})
 	var inUse *store.ErrPcdDatabaseInUse
 	switch {

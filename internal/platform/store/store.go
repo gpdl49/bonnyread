@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"entgo.io/ent/dialect"
@@ -47,6 +48,8 @@ type Store struct {
 	// Audience derives a change's ACL metadata when the publisher does not
 	// pass one (PLT-067). Set before workers start.
 	Audience func(topic, kind string, payload json.RawMessage) *Audience
+
+	queueCutoff atomic.Pointer[time.Time]
 
 	bells     doorbells
 	ephemeral ephemeralHub
@@ -142,7 +145,7 @@ func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string
 		Logger:                      slog.Default(),
 		Workers:                     workers,
 		Queues:                      queues,
-		Middleware:                  telemetry.RiverMiddleware(),
+		Middleware:                  append(telemetry.RiverMiddleware(), river.WorkerMiddlewareFunc(store.drainWorker)),
 		Hooks:                       telemetry.RiverHooks(),
 		JobTimeout:                  30 * time.Second,
 		RescueStuckJobsAfter:        45 * time.Second,
@@ -176,8 +179,9 @@ type Tx struct {
 	node           string
 	audience       func(topic, kind string, payload json.RawMessage) *Audience
 	// txid caches pg_current_xact_id() once the transaction publishes.
-	txid int64
-	rung bool
+	txid   int64
+	rung   bool
+	fenced bool
 }
 
 func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
@@ -197,14 +201,22 @@ func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
 		}
 	}
 	driver := transactionDriver{entsql.NewDriver(engine, entsql.Conn{ExecQuerier: tx})}
-	if err := work(&Tx{SQL: tx, Catalog: newCatalog(ent.Driver(driver)), onPublish: store.OnPublish, pcdFormatFacts: store.PcdFormatFacts,
-		postgres: store.IsPostgres(), node: store.NodeID, audience: store.Audience}); err != nil {
+	workTx := &Tx{SQL: tx, Catalog: newCatalog(ent.Driver(driver)), onPublish: store.OnPublish, pcdFormatFacts: store.PcdFormatFacts,
+		postgres: store.IsPostgres(), node: store.NodeID, audience: store.Audience}
+	if err := work(workTx); err != nil {
 		return err
+	}
+	if workTx.fenced && store.queueWorkExpired() {
+		return ErrStaleClaim
 	}
 	return tx.Commit()
 }
 
 func (store *Store) CheckAttempt(ctx context.Context, tx *Tx, attempt *rivertype.JobRow) error {
+	if store.queueWorkExpired() {
+		return ErrStaleClaim
+	}
+	tx.fenced = true
 	if store.IsPostgres() {
 		// Prevent River cancellation, rescue and completion from changing
 		// the attempt between the fence read and the transaction commit.

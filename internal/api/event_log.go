@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
@@ -16,7 +18,7 @@ import (
 // applies row scopes before a stream sends the change.
 func ChangeAudience(isScanEvent func(string) bool, kind string, payload json.RawMessage) *store.Audience {
 	if isScanEvent(kind) {
-		return &store.Audience{Permission: "library:read", Kind: KindMovie}
+		return &store.Audience{Permission: "library:read", Kind: access.KindMovie}
 	}
 	if kind == registry.EventChanged {
 		return &store.Audience{Permission: "system:manage"}
@@ -35,11 +37,11 @@ func ChangeAudience(isScanEvent func(string) bool, kind string, payload json.Raw
 	}
 	switch change.Resource {
 	case "download":
-		return &store.Audience{Permission: "activity:read", Kind: KindMovie}
+		return &store.Audience{Permission: "activity:read", Kind: access.KindMovie}
 	case "tv_download":
-		return &store.Audience{Permission: "activity:read", Kind: KindTV}
+		return &store.Audience{Permission: "activity:read", Kind: access.KindTV}
 	case "item":
-		return &store.Audience{Permission: "library:read", Kind: KindMovie}
+		return &store.Audience{Permission: "library:read", Kind: access.KindMovie}
 	}
 	return nil
 }
@@ -159,7 +161,7 @@ func (log *StoreEventLog) EventBounds(ctx context.Context) (int64, int64, error)
 // EventVisible hides `resource.changed` events about movies, downloads and TV
 // downloads outside the stream principal's scope (IAM-064, IAM-067). Other
 // events are not about scoped rows.
-func EventVisible(ctx context.Context, principal Principal, event Event, isScanEvent func(string) bool, scanVisible func(context.Context, Principal, Event) (bool, error), movieTarget func(context.Context, int64) (Target, bool, error)) (bool, error) {
+func EventVisible(ctx context.Context, principal access.Principal, event Event, isScanEvent func(string) bool, scanVisible func(context.Context, access.Principal, Event) (bool, error), movieTarget func(context.Context, int64) (access.Target, bool, error)) (bool, error) {
 	if isScanEvent(event.Type) {
 		return scanVisible(ctx, principal, event)
 	}
@@ -175,14 +177,14 @@ func EventVisible(ctx context.Context, principal Principal, event Event, isScanE
 	}
 	switch change.Resource {
 	case "download":
-		all, _ := ScopeFilter(principal, "activity:read").LibraryGroups(KindMovie)
+		all, _ := access.ScopeFilter(principal, "activity:read").LibraryGroups(access.KindMovie)
 		return all, nil
 	case "tv_download":
 		// The same scope as listTVDownloads.
-		return ScopeFilter(principal, "activity:read").Contains(Target{Kind: KindTV}), nil
+		return access.ScopeFilter(principal, "activity:read").Contains(access.Target{Kind: access.KindTV}), nil
 	case "item":
-		scope := ScopeFilter(principal, "library:read")
-		if all, _ := scope.LibraryGroups(KindMovie); all {
+		scope := access.ScopeFilter(principal, "library:read")
+		if all, _ := scope.LibraryGroups(access.KindMovie); all {
 			return true, nil
 		}
 		id, err := strconv.ParseInt(change.ID, 10, 64)

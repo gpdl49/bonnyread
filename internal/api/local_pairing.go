@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/platform/localpeer"
 	"github.com/gpdl49/bonnyread/internal/platform/logging"
 )
@@ -41,8 +43,8 @@ type LocalPairResult struct {
 
 type LocalPairingBackend interface {
 	LocalMeta(context.Context) (any, error)
-	BeginLocalPair(context.Context, LocalDevice) (LocalPairResult, error)
-	CompleteLocalPair(context.Context, LocalPairComplete) (LocalPairResult, error)
+	BeginLocalPair(context.Context, identity.LocalDevice) (identity.LocalPairResult, error)
+	CompleteLocalPair(context.Context, identity.LocalPairComplete) (identity.LocalPairResult, error)
 	AuditLocalPeerDenied(context.Context) error
 	// SetupURL returns a fresh first-Owner setup URL (`bonnyread setup-url`,
 	// API-094, API-100). Only break-glass peers reach it.
@@ -108,13 +110,22 @@ func NewLocalPairingHandler(backend LocalPairingBackend) http.Handler {
 			if !readLocalJSON(w, r, ctx, &input) {
 				return
 			}
-			body, err = backend.BeginLocalPair(ctx, input.Device)
+			result, pairErr := backend.BeginLocalPair(ctx, identity.LocalDevice(input.Device))
+			body, err = LocalPairResult(result), pairErr
 		case r.Method == http.MethodPost && operation == "/api/v1/local/pair/complete":
 			var input LocalPairComplete
 			if !readLocalJSON(w, r, ctx, &input) {
 				return
 			}
-			body, err = backend.CompleteLocalPair(ctx, input)
+			var proof *identity.LocalTOTP
+			if input.TOTP != nil {
+				proof = new(identity.LocalTOTP(*input.TOTP))
+			}
+			result, pairErr := backend.CompleteLocalPair(ctx, identity.LocalPairComplete{
+				PairingID: input.PairingID, Username: input.Username, Password: input.Password,
+				TOTP: proof, Device: identity.LocalDevice(input.Device),
+			})
+			body, err = LocalPairResult(result), pairErr
 		case r.Method == http.MethodPost && operation == "/api/v1/local/setup-url":
 			if !peer.BreakGlass {
 				if err := backend.AuditLocalPeerDenied(ctx); err != nil {

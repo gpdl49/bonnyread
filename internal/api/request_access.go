@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -13,31 +15,6 @@ const (
 	requestUpdate  = "request:update"
 	requestApprove = "request:approve"
 )
-
-// issueRead is own for Requesters and Viewers (10-identity-and-access.md).
-const issueRead = "issue:read"
-
-// forPermission intersects assignment ownership with the built-in role's
-// permission-specific ownership (IAM-071). In particular, a Member can read
-// other requests while only being able to withdraw their own. Returning a
-// value keeps other grants and parallel checks on the assignment unaffected.
-func (a Assignment) forPermission(perm string) Assignment {
-	switch gen.Role(a.Role) {
-	case gen.RoleRequester:
-		if perm == requestRead || perm == requestUpdate || perm == issueRead {
-			a.Ownership = OwnershipOwn
-		}
-	case gen.RoleViewer:
-		if perm == requestRead || perm == issueRead {
-			a.Ownership = OwnershipOwn
-		}
-	case gen.RoleMember:
-		if perm == requestUpdate {
-			a.Ownership = OwnershipOwn
-		}
-	}
-	return a
-}
 
 // RequestSlotRights are the resolved settings of the selected slot (IAM-068).
 // An explicitly empty role list grants no access.
@@ -69,8 +46,8 @@ type PermissionDenied struct {
 func (e *PermissionDenied) Unwrap() error { return e.Problem }
 
 // authorizeRequest is Authorize with a 403 that names the missing permission.
-func authorizeRequest(p Principal, perm string, t *Target) error {
-	err := Authorize(p, perm, t)
+func authorizeRequest(p access.Principal, perm string, t *access.Target) error {
+	err := AccessProblem(access.Authorize(p, perm, t))
 	var problem *Problem
 	if errors.As(err, &problem) && problem.Status == 403 {
 		return &PermissionDenied{Problem: problem, Permission: perm}
@@ -80,11 +57,11 @@ func authorizeRequest(p Principal, perm string, t *Target) error {
 
 // checkRequestGrant checks the principal before revealing whether a target
 // exists. A route guard will audit denials it makes before the handler runs.
-func checkRequestGrant(p Principal, perm string) error {
+func checkRequestGrant(p access.Principal, perm string) error {
 	if !p.Authenticated() {
 		return &Problem{Status: 401, Code: "unauthenticated", Detail: "Authentication required."}
 	}
-	if err := p.checkTOTPEnrolment(false); err != nil {
+	if err := checkTOTPEnrolment(p, false); err != nil {
 		return err
 	}
 	// The legacy CLI grants-only representation has no assignment roles or
@@ -96,23 +73,23 @@ func checkRequestGrant(p Principal, perm string) error {
 }
 
 // RequestReadScope is the scope to apply before list pagination (IAM-064).
-func RequestReadScope(p Principal) (Scope, error) {
+func RequestReadScope(p access.Principal) (access.Scope, error) {
 	if err := checkRequestGrant(p, requestRead); err != nil {
-		return Scope{}, err
+		return access.Scope{}, err
 	}
-	return ScopeFilter(p, requestRead), nil
+	return access.ScopeFilter(p, requestRead), nil
 }
 
 // AuthorizeRequestRead uses the original requester and current placement of
 // the resolved row. Pass nil for a missing row.
-func AuthorizeRequestRead(p Principal, target *Target) error {
+func AuthorizeRequestRead(p access.Principal, target *access.Target) error {
 	if err := checkRequestGrant(p, requestRead); err != nil {
 		return err
 	}
 	return authorizeRequestRow(p, requestRead, target)
 }
 
-func authorizeRequestRow(p Principal, perm string, target *Target) error {
+func authorizeRequestRow(p access.Principal, perm string, target *access.Target) error {
 	if target == nil || target.Kind == "" || target.OwnerID == "" {
 		return &Problem{Status: 404, Code: "not_found", Detail: "Not found."}
 	}
@@ -126,9 +103,9 @@ func authorizeRequestRow(p Principal, perm string, target *Target) error {
 // or the placement that a retried request was approved for.
 type RequestWrite struct {
 	Operation   string
-	Target      *Target
+	Target      *access.Target
 	SlotRights  RequestSlotRights
-	Replacement *Target
+	Replacement *access.Target
 	BypassQuota bool
 }
 
@@ -136,7 +113,7 @@ type RequestWrite struct {
 // permissions have passed. autoApprove reports slot eligibility at creation;
 // on a replay miss the callback calls the atomic quota/overlap store API
 // in the same transaction. Any returned existing row must remain in read scope.
-func WithAuthorizedRequestWrite(p Principal, w RequestWrite, work func(autoApprove bool) error) error {
+func WithAuthorizedRequestWrite(p access.Principal, w RequestWrite, work func(autoApprove bool) error) error {
 	var perm string
 	switch w.Operation {
 	case "createUserRequest":
@@ -175,11 +152,11 @@ func WithAuthorizedRequestWrite(p Principal, w RequestWrite, work func(autoAppro
 	}
 	autoApprove := false
 	if perm == requestCreate {
-		roles := ScopeFilter(p, perm)
-		if !roles.hasRole(*target, w.SlotRights.RequestableBy) {
+		roles := access.ScopeFilter(p, perm)
+		if !roles.HasRole(*target, w.SlotRights.RequestableBy) {
 			return &PermissionDenied{Problem: &Problem{Status: 403, Code: "slot_not_requestable", Detail: "This slot is not requestable by the principal."}, Permission: perm}
 		}
-		autoApprove = roles.hasRole(*target, w.SlotRights.AutoApproveFor)
+		autoApprove = roles.HasRole(*target, w.SlotRights.AutoApproveFor)
 	}
 	if w.BypassQuota {
 		if perm != requestCreate && w.Operation != "approveUserRequest" {
@@ -192,24 +169,7 @@ func WithAuthorizedRequestWrite(p Principal, w RequestWrite, work func(autoAppro
 	return work(autoApprove)
 }
 
-func (s Scope) hasRole(t Target, roles []string) bool {
-	for _, a := range s.rules {
-		if a.Role != "" && slices.Contains(roles, a.Role) && a.contains(s.resource, t, s.userID) {
-			return true
-		}
-	}
-	return false
-}
-
-// RequestCreateRoles lists the roles of the assignments that grant
-// request:create for a media kind, whatever their library groups. Role quota
-// defaults are resolved over these (IAM-081).
-func RequestCreateRoles(p Principal, kind string) []string {
-	var roles []string
-	for _, a := range p.assignments() {
-		if a.Role != "" && p.grants(a, requestCreate) && a.coversKind(kind) && !slices.Contains(roles, a.Role) {
-			roles = append(roles, a.Role)
-		}
-	}
-	return roles
+// RequestCreateRoles resolves the roles used for quota defaults (IAM-081).
+func RequestCreateRoles(p access.Principal, kind string) []string {
+	return access.RolesForKind(p, requestCreate, kind)
 }

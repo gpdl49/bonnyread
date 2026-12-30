@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
@@ -146,7 +148,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := core.Authenticate(ctx, httpapi.CredentialSession, login.Token)
+	principal, err := core.Authenticate(ctx, access.CredentialSession, login.Token)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +353,7 @@ func TestFailedGrabBlocklistsTheFixtureRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := core.Authenticate(ctx, httpapi.CredentialSession, login.Token)
+	principal, err := core.Authenticate(ctx, access.CredentialSession, login.Token)
 	if err != nil {
 		t.Fatal(err)
 	}

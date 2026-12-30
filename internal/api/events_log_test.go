@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 )
 
 // cursorBackend serves opaque change-log cursors through EventLog
@@ -22,7 +24,7 @@ type cursorBackend struct {
 }
 
 // Authenticate returns a principal limited to library:read.
-func (b *cursorBackend) Authenticate(ctx context.Context, kind CredentialKind, token string) (Principal, error) {
+func (b *cursorBackend) Authenticate(ctx context.Context, kind access.CredentialKind, token string) (access.Principal, error) {
 	principal, err := b.fakeBackend.Authenticate(ctx, kind, token)
 	if principal.Authenticated() {
 		principal.Role, principal.Grants = "viewer", []string{"library:read"}

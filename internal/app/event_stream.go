@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -37,18 +39,18 @@ func (app *App) EventBounds(ctx context.Context) (int64, int64, error) {
 	return app.events.EventBounds(ctx)
 }
 
-func (app *App) EventVisible(ctx context.Context, principal httpapi.Principal, event httpapi.Event) (bool, error) {
+func (app *App) EventVisible(ctx context.Context, principal access.Principal, event httpapi.Event) (bool, error) {
 	return httpapi.EventVisible(ctx, principal, event, isScanEvent, app.scanEventVisible, app.eventMovieTarget)
 }
 
-func (app *App) eventMovieTarget(ctx context.Context, id int64) (httpapi.Target, bool, error) {
+func (app *App) eventMovieTarget(ctx context.Context, id int64) (access.Target, bool, error) {
 	client := app.store.Catalog
 	movie, err := store.MovieByID(ctx, client, id)
 	if ent.IsNotFound(err) {
-		return httpapi.Target{}, false, nil
+		return access.Target{}, false, nil
 	}
 	if err != nil {
-		return httpapi.Target{}, false, err
+		return access.Target{}, false, err
 	}
 	target, err := movieTarget(ctx, client, movie)
 	return target, true, err

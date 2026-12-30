@@ -7,6 +7,11 @@ import (
 	"net/http"
 	"time"
 
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -26,7 +31,7 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params gen.Retr
 	var result RequestResult
 	var staleTag string
 	p := requestPrincipal(ctx)
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, target, err := requestRow(ctx, tx, id)
 		if err != nil {
 			return err
@@ -36,11 +41,11 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params gen.Retr
 		}
 		write := httpapi.RequestWrite{Operation: op, Target: target}
 		if row.FulfilmentRootID != nil {
-			groups, err := rootLibraryGroups(ctx, tx.Catalog, []string{*row.FulfilmentRootID})
+			groups, err := identity.RootLibraryGroups(ctx, tx.Catalog, []string{*row.FulfilmentRootID})
 			if err != nil {
 				return err
 			}
-			write.Replacement = &httpapi.Target{Kind: target.Kind, LibraryGroups: groups}
+			write.Replacement = &access.Target{Kind: target.Kind, LibraryGroups: groups}
 		}
 		return httpapi.WithAuthorizedRequestWrite(p, write, func(bool) error {
 			if err := requestWriteHeaders(params.IdempotencyKey, params.IfMatch); err != nil {
@@ -108,8 +113,8 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params gen.Retr
 				return err
 			}
 			result = RequestResult{Body: &resource, ETag: view.tag()}
-			if err := audit.record(auditRecord{action: "request:approve", operationID: op, targetType: "request", targetID: id, outcome: auditevent.OutcomeOk,
-				diff: map[string]any{"from": stopped, "to": reason, "jobId": *view.fulfilment.JobId}}); err != nil {
+			if err := audit.Record(identity.AuditRecord{Action: "request:approve", OperationID: op, TargetType: "request", TargetID: id, Outcome: auditevent.OutcomeOk,
+				Diff: map[string]any{"from": stopped, "to": reason, "jobId": *view.fulfilment.JobId}}); err != nil {
 				return err
 			}
 			snapshot, err := json.Marshal(result)
@@ -120,7 +125,7 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params gen.Retr
 		})
 	})
 	if err != nil {
-		return RequestResult{ETag: staleTag}, app.recordRequestDenied(ctx, op, err)
+		return RequestResult{ETag: staleTag}, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
 	}
 	return result, nil
 }

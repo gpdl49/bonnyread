@@ -8,6 +8,10 @@ import (
 	"strconv"
 	"time"
 
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/request"
@@ -34,7 +38,7 @@ func (app *App) ApproveUserRequest(ctx context.Context, id string, params gen.Ap
 	var staleTag string
 	p := requestPrincipal(ctx)
 	bypass := body != nil && body.BypassQuota != nil && *body.BypassQuota
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, target, err := requestRow(ctx, tx, id)
 		if err != nil {
 			return err
@@ -89,8 +93,8 @@ func (app *App) ApproveUserRequest(ctx context.Context, id string, params gen.Ap
 				return err
 			}
 			result = RequestResult{Body: &resource, ETag: view.tag()}
-			if err := audit.record(auditRecord{action: "request:approve", operationID: op, targetType: "request", targetID: id, outcome: auditevent.OutcomeOk,
-				diff: map[string]any{"from": request.Pending, "to": request.Approved, "fulfilled": current.FulfilledAt != nil, "bypassQuota": bypass}}); err != nil {
+			if err := audit.Record(identity.AuditRecord{Action: "request:approve", OperationID: op, TargetType: "request", TargetID: id, Outcome: auditevent.OutcomeOk,
+				Diff: map[string]any{"from": request.Pending, "to": request.Approved, "fulfilled": current.FulfilledAt != nil, "bypassQuota": bypass}}); err != nil {
 				return err
 			}
 			snapshot, err := json.Marshal(result)
@@ -101,7 +105,7 @@ func (app *App) ApproveUserRequest(ctx context.Context, id string, params gen.Ap
 		})
 	})
 	if err != nil {
-		return RequestResult{ETag: staleTag}, app.recordRequestDenied(ctx, op, err)
+		return RequestResult{ETag: staleTag}, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
 	}
 	return result, nil
 }

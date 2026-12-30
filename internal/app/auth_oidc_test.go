@@ -11,6 +11,10 @@ import (
 	"testing"
 	"time"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+
+	identityservice "github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/oidc/oidctest"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -25,7 +29,7 @@ const oidcClientID, oidcClientSecret = "bonnyread-fixture", "fixture-client-secr
 func newFixtureIdP(t *testing.T, h *identityHarness) *oidctest.Provider {
 	t.Helper()
 	idp := oidctest.New(oidcClientID, oidcClientSecret)
-	idp.Now = h.core.now
+	idp.Now = h.core.clock
 	t.Cleanup(idp.Server.Close)
 	return idp
 }
@@ -119,7 +123,7 @@ func (h *identityHarness) expectSignedIn(result oidcResult) *http.Cookie {
 
 func (h *identityHarness) userNamed(name string) *ent.User {
 	h.t.Helper()
-	u, err := h.core.store.Catalog.User.Query().Where(user.UsernameFoldedEQ(foldUsername(name))).Only(h.t.Context())
+	u, err := h.core.store.Catalog.User.Query().Where(user.UsernameFoldedEQ(identityservice.FoldUsername(name))).Only(h.t.Context())
 	if err != nil {
 		h.t.Fatalf("user %s: %v", name, err)
 	}
@@ -128,7 +132,7 @@ func (h *identityHarness) userNamed(name string) *ent.User {
 
 func (h *identityHarness) assignmentsOf(u *ent.User) []*ent.RoleAssignment {
 	h.t.Helper()
-	rows, err := loadAssignments(h.t.Context(), h.core.store.Catalog, u.ID)
+	rows, err := identityservice.LoadAssignments(h.t.Context(), h.core.store.Catalog, u.ID)
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -352,10 +356,10 @@ func TestOIDCBootstrapOwner(t *testing.T) {
 	}
 	seedJSON := `[{"slug":"sso","displayName":"SSO","issuer":"` + idp.Issuer() + `","clientId":"` + oidcClientID +
 		`","clientSecretFile":"` + secretFile + `","claims":{"groups":"groups"},"defaultRole":"requester"}]`
-	if _, err := ParseOIDCSeed(strings.Replace(seedJSON, `"clientSecretFile"`, `"clientSecret":"inline","clientSecretFile"`, 1), os.ReadFile); err == nil {
+	if _, err := httpapi.ParseOIDCSeed(strings.Replace(seedJSON, `"clientSecretFile"`, `"clientSecret":"inline","clientSecretFile"`, 1), os.ReadFile); err == nil {
 		t.Fatal("an inline seed secret was accepted")
 	}
-	seeds, err := ParseOIDCSeed(seedJSON, os.ReadFile)
+	seeds, err := httpapi.ParseOIDCSeed(seedJSON, os.ReadFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +367,7 @@ func TestOIDCBootstrapOwner(t *testing.T) {
 		c.OwnerName, c.OwnerPasswordFile, c.SetupURLLog = "", "", true
 		c.BootstrapOwnerOIDCGroup, c.OIDCSeed = "bonnyread-owners", seeds
 	})
-	idp.Now = h.core.now
+	idp.Now = h.core.clock
 	if h.core.setupURLs.enabled {
 		t.Fatal("the setup URL is enabled with BOOTSTRAP_OWNER_OIDC_GROUP")
 	}
@@ -388,7 +392,7 @@ func TestOIDCBootstrapOwner(t *testing.T) {
 	// A seed is applied only when its slug is absent (DEP-064).
 	h.config.OIDCSeed[0].DisplayName = "Changed"
 	h.reopen()
-	row, err := h.core.oidcProviderBySlug(t.Context(), "sso")
+	row, err := h.core.federation.OIDCProviderBySlug(t.Context(), "sso")
 	if err != nil || row.DisplayName != "SSO" || row.ClientSecret != oidcClientSecret {
 		t.Fatalf("seeded provider after restart: %v", err)
 	}

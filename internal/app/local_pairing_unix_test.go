@@ -16,9 +16,12 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/localpeer"
@@ -196,8 +199,8 @@ func TestLocalPairingConcurrentFirstOwner(t *testing.T) {
 			t.Fatal(err)
 		}
 		row, err := first.store.Catalog.DeviceCredential.Query().Only(t.Context())
-		_, secret, valid := parseBearer(token, devicePrefix)
-		if err != nil || !valid || row.UserID != owner.ID || !bytes.Equal(row.SecretHash, bearerSecretHash(secret)) {
+		_, secret, valid := identity.ParseBearer(token, devicePrefix)
+		if err != nil || !valid || row.UserID != owner.ID || !bytes.Equal(row.SecretHash, identity.BearerSecretHash(secret)) {
 			t.Fatalf("device credential verifier or ownership did not persist: %v", err)
 		}
 		assignment, err := first.store.Catalog.RoleAssignment.Query().Only(t.Context())
@@ -210,7 +213,7 @@ func TestLocalPairingConcurrentFirstOwner(t *testing.T) {
 				t.Fatalf("%s: count=%d error=%v", action, n, err)
 			}
 		}
-		principal, err := second.Authenticate(t.Context(), httpapi.CredentialDevice, token)
+		principal, err := second.Authenticate(t.Context(), access.CredentialDevice, token)
 		if err != nil || principal.UserID != owner.ID || !principal.Can("user:create") {
 			t.Fatalf("issued device did not resolve to Owner: %v", err)
 		}
@@ -309,7 +312,7 @@ func TestLocalPairingListenerAndDeviceLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := core.Authenticate(t.Context(), httpapi.CredentialSession, login.Token)
+	principal, err := core.Authenticate(t.Context(), access.CredentialSession, login.Token)
 	if err != nil || !principal.Authenticated() {
 		t.Fatalf("paired Owner could not sign in with its password: %v", err)
 	}
@@ -333,7 +336,7 @@ func TestLocalPairingTOTPAtomicity(t *testing.T) {
 	cfg.ListenAddress = "0.0.0.0:7979"
 	core := openLocalTestApp(t, cfg)
 	now := time.Now().UTC()
-	core.now = func() time.Time { return now }
+	core.credentials.SetClockForTest(func() time.Time { return now })
 	client := localTestClient(t, core)
 	device := httpapi.LocalDevice{Name: "Desktop"}
 	input := httpapi.LocalPairComplete{Username: "paired-owner", Password: identityPassword, Device: device}
@@ -346,58 +349,16 @@ func TestLocalPairingTOTPAtomicity(t *testing.T) {
 	if exists, err := core.store.Catalog.User.Query().Exist(t.Context()); err != nil || exists {
 		t.Fatalf("failed TOTP left an Owner: %t, %v", exists, err)
 	}
-	input.TOTP.Code = hotp(secret, uint64(totpStep(now)), totpDigits)
+	input.TOTP.Code = fixtureTOTPCode(secret, now)
 	requireLocalResult(t, client, localCompletePath, input, 401)
 	input.PairingID = beginTestPair(t, client, device)
 	result := requireLocalResult(t, client, localCompletePath, input, 200)
 	if len(result.RecoveryCodes) != recoveryCodeCount {
 		t.Fatal("expected one-time recovery codes after enrolling TOTP")
 	}
-	res, err := core.Authenticate(t.Context(), httpapi.CredentialDevice, result.DeviceCredential)
+	res, err := core.Authenticate(t.Context(), access.CredentialDevice, result.DeviceCredential)
 	if err != nil || !res.Authenticated() || res.TOTPEnrolmentRequired {
 		t.Fatalf("confirmed TOTP was not accepted for the device: %v", err)
-	}
-}
-
-func TestLocalPairingAuthorizationBindingAndExpiry(t *testing.T) {
-	var state localPairingState
-	now := time.Now()
-	device := httpapi.LocalDevice{Name: "test-device"}
-	pair, err := state.begin("peer-a", device, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		subject string
-		device  httpapi.LocalDevice
-		now     time.Time
-	}{
-		{"peer-b", device, now},
-		{"peer-a", httpapi.LocalDevice{Name: "other"}, now},
-		{"peer-a", device, now.Add(localPairingLifetime)},
-	} {
-		if _, err := state.claim(pair.PairingID, tc.subject, tc.device, tc.now); err == nil {
-			t.Fatal("accepted authorization with a mismatched peer, device or time")
-		}
-	}
-	var wait sync.WaitGroup
-	results := make(chan error, 16)
-	for range cap(results) {
-		wait.Go(func() {
-			_, err := state.claim(pair.PairingID, "peer-a", device, now.Add(localPairingLifetime-time.Nanosecond))
-			results <- err
-		})
-	}
-	wait.Wait()
-	close(results)
-	claims := 0
-	for err := range results {
-		if err == nil {
-			claims++
-		}
-	}
-	if claims != 1 {
-		t.Fatalf("authorization was consumed %d times", claims)
 	}
 }
 

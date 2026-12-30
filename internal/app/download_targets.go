@@ -9,10 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -35,9 +36,9 @@ const redownloadPermission = "library:execute:search"
 // TV rows listTVDownloads'.
 func (app *App) ListDownloadTargets(ctx context.Context, params gen.ListDownloadTargetsParams) (gen.DownloadTargetPage, error) {
 	result := gen.DownloadTargetPage{Items: []gen.DownloadTargetRow{}, NextCursor: nullable.NewNullNullable[string]()}
-	scope := httpapi.ScopeFilter(requestPrincipal(ctx), "activity:read")
-	movies, _ := scope.LibraryGroups(httpapi.KindMovie)
-	tv := scope.Contains(httpapi.Target{Kind: httpapi.KindTV})
+	scope := access.ScopeFilter(requestPrincipal(ctx), "activity:read")
+	movies, _ := scope.LibraryGroups(access.KindMovie)
+	tv := scope.Contains(access.Target{Kind: access.KindTV})
 	if !movies && !tv {
 		return result, nil
 	}

@@ -7,6 +7,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -43,12 +47,12 @@ func authorizeTVAcquisitionSlot(ctx context.Context, catalog *ent.Client, permis
 	return authorizeTarget(ctx, permission, target)
 }
 
-func tvAcquisitionTarget(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot) (httpapi.Target, error) {
-	target := httpapi.Target{Kind: httpapi.KindTV}
+func tvAcquisitionTarget(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot) (access.Target, error) {
+	target := access.Target{Kind: access.KindTV}
 	if slot == nil {
 		return target, nil
 	}
-	groups, err := rootLibraryGroups(ctx, catalog, []string{slot.Edges.TitleSlot.RootFolderID})
+	groups, err := identity.RootLibraryGroups(ctx, catalog, []string{slot.Edges.TitleSlot.RootFolderID})
 	target.LibraryGroups = groups
 	return target, err
 }

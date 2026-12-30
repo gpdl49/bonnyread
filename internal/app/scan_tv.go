@@ -8,9 +8,10 @@ import (
 	"slices"
 	"strconv"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -77,7 +78,7 @@ func notifyTVInPlaceImport(ctx context.Context, tx *store.Tx, file *ent.CatalogF
 		return err
 	}
 	return tx.Publish(ctx, "notifications", contract.FileImported, contract.Source{
-		Actor: actor, Subject: contract.Subject{Kind: httpapi.KindTV, ID: targets[0]["itemId"], Slot: slots[0].SlotDefinitionID},
+		Actor: actor, Subject: contract.Subject{Kind: access.KindTV, ID: targets[0]["itemId"], Slot: slots[0].SlotDefinitionID},
 		Data: payload,
 	})
 }

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
@@ -619,7 +621,7 @@ func (app *App) AcknowledgeSearchRecurrence(ctx context.Context, itemID, slot st
 	if err != nil {
 		return problem(http.StatusNotFound, "not_found", "Item slot not found.")
 	}
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		exists, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(id), itemslot.SlotDefinitionIDEQ(slot)).Exist(ctx)
 		if err != nil {
 			return err
@@ -641,7 +643,7 @@ func (app *App) AcknowledgeSearchRecurrence(ctx context.Context, itemID, slot st
 				return err
 			}
 		}
-		return audit.record(auditRecord{action: "search.recurrence_acknowledged", targetType: "item_slot",
-			targetID: itemID + ":" + slot, outcome: auditevent.OutcomeOk})
+		return audit.Record(identity.AuditRecord{Action: "search.recurrence_acknowledged", TargetType: "item_slot",
+			TargetID: itemID + ":" + slot, Outcome: auditevent.OutcomeOk})
 	})
 }

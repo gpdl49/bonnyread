@@ -15,13 +15,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -336,7 +338,7 @@ func scanOwnerContext(t *testing.T, core *App) context.Context {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := core.Authenticate(t.Context(), httpapi.CredentialSession, login.Token)
+	principal, err := core.Authenticate(t.Context(), access.CredentialSession, login.Token)
 	if err != nil {
 		t.Fatal(err)
 	}

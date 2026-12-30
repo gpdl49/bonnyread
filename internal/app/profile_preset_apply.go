@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -206,7 +208,7 @@ func (app *App) ApplyNamingPreset(ctx context.Context, id int64) (gen.NamingPres
 		app.rootMu.Lock()
 		defer app.rootMu.Unlock()
 	}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		preset, err := tx.Catalog.NamingPreset.Get(ctx, id)
 		if err != nil {
 			return presetNotFound(err)
@@ -257,8 +259,8 @@ func (app *App) ApplyNamingPreset(ctx context.Context, id int64) (gen.NamingPres
 			}
 		}
 		body = gen.NamingPresetApplyResult{Scheme: scheme, Assigned: assigned, Skipped: skipped}
-		return audit.record(auditRecord{action: "naming.preset_applied", targetType: "naming_scheme", targetID: row.ID,
-			targetName: row.Name, outcome: auditevent.OutcomeOk, diff: map[string]any{
+		return audit.Record(identity.AuditRecord{Action: "naming.preset_applied", TargetType: "naming_scheme", TargetID: row.ID,
+			TargetName: row.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{
 				"source": source.diff(),
 				"before": map[string]any{"schemeId": previous},
 				"after":  map[string]any{"templates": templates, "options": options, "assigned": assigned},
@@ -281,7 +283,7 @@ func storedPropers(policy evaluate.Propers) (mediasettings.PropersRepacks, bool)
 // into the media settings of its kind.
 func (app *App) ApplyMediaSettingsPreset(ctx context.Context, id int64) (gen.MediaSettingsPresetApplyResult, error) {
 	var body gen.MediaSettingsPresetApplyResult
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		preset, err := tx.Catalog.MediaSettingsPreset.Get(ctx, id)
 		if err != nil {
 			return presetNotFound(err)
@@ -310,8 +312,8 @@ func (app *App) ApplyMediaSettingsPreset(ctx context.Context, id int64) (gen.Med
 			after["propersRepacks"] = string(settings.PropersRepacks)
 		}
 		body = gen.MediaSettingsPresetApplyResult{Settings: settings, Skipped: skipped}
-		return audit.record(auditRecord{action: "media_settings.preset_applied", targetType: "media_settings", targetID: string(kind),
-			targetName: string(kind), outcome: auditevent.OutcomeOk, diff: map[string]any{
+		return audit.Record(identity.AuditRecord{Action: "media_settings.preset_applied", TargetType: "media_settings", TargetID: string(kind),
+			TargetName: string(kind), Outcome: auditevent.OutcomeOk, Diff: map[string]any{
 				"source": source.diff(),
 				"before": map[string]any{"propersRepacks": string(before.PropersRepacks)}, "after": after,
 			}})
@@ -324,7 +326,7 @@ func (app *App) ApplyMediaSettingsPreset(ctx context.Context, id int64) (gen.Med
 // MB per minute; a preset maximum of 0 is unlimited.
 func (app *App) ApplyQualitySizePreset(ctx context.Context, id int64) (gen.QualitySizePresetApplyResult, error) {
 	var body gen.QualitySizePresetApplyResult
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		preset, err := tx.Catalog.QualitySizePreset.Get(ctx, id)
 		if err != nil {
 			return presetNotFound(err)
@@ -352,9 +354,9 @@ func (app *App) ApplyQualitySizePreset(ctx context.Context, id int64) (gen.Quali
 			}
 			body.Items = append(body.Items, qualitySizeBody(row.Quality, def))
 		}
-		return audit.record(auditRecord{action: "quality_size.preset_applied", targetType: "quality_size_preset",
-			targetID: fmt.Sprint(preset.ID), targetName: preset.Name, outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"source": source.diff(), "after": body.Items}})
+		return audit.Record(identity.AuditRecord{Action: "quality_size.preset_applied", TargetType: "quality_size_preset",
+			TargetID: fmt.Sprint(preset.ID), TargetName: preset.Name, Outcome: auditevent.OutcomeOk,
+			Diff: map[string]any{"source": source.diff(), "after": body.Items}})
 	})
 	return body, err
 }

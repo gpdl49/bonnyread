@@ -9,6 +9,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
@@ -39,10 +43,10 @@ func (app *App) listTVPackReservations(ctx context.Context, call httpapi.Call) (
 		after = id
 	}
 	principal := requestPrincipal(ctx)
-	if !httpapi.ScopeFilter(principal, "activity:read").Contains(httpapi.Target{Kind: httpapi.KindTV}) {
+	if !access.ScopeFilter(principal, "activity:read").Contains(access.Target{Kind: access.KindTV}) {
 		return response(http.StatusOK, result)
 	}
-	all, groups := httpapi.ScopeFilter(principal, "library:read").LibraryGroups(httpapi.KindTV)
+	all, groups := access.ScopeFilter(principal, "library:read").LibraryGroups(access.KindTV)
 	if !all && len(groups) == 0 {
 		return response(http.StatusOK, result)
 	}
@@ -68,7 +72,7 @@ func (app *App) listTVPackReservations(ctx context.Context, call httpapi.Call) (
 	// phase, version and held claims (the pending targets) come from it.
 	query := catalog.Download.Query().Where(download.HasTvPack()).Order(download.ByID()).Limit(limit + 1)
 	if !all {
-		roots, err := groupRootFolders(ctx, catalog, groups)
+		roots, err := identity.GroupRootFolders(ctx, catalog, groups)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}

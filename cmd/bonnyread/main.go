@@ -9,13 +9,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/signal"
 	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/google/uuid"
 
@@ -32,7 +32,7 @@ import (
 
 func main() {
 	configureLogging(os.Args[1:])
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := terminationContext()
 	defer stop()
 	if err := run(ctx, os.Args[1:]); err != nil {
 		slog.Error("Bonnyread stopped", "error", err)
@@ -41,6 +41,10 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
+	return runWithShutdownGrace(ctx, args, defaultShutdownGrace)
+}
+
+func runWithShutdownGrace(ctx context.Context, args []string, defaultGrace time.Duration) error {
 	adoptionRoots := filepath.SplitList(os.Getenv("BONNYREAD_ADOPTION_ROOTS"))
 	if len(args) > 0 {
 		switch args[0] {
@@ -62,12 +66,23 @@ func run(ctx context.Context, args []string) error {
 		return runBackupCommand(ctx, args, adoptionRoots)
 	}
 
+	var watchdog *time.Timer
+	var closingDeadline time.Time
+	defer func() {
+		if watchdog != nil {
+			watchdog.Stop()
+		}
+	}()
 	shutdownTracing, err := telemetry.Configure(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() {
-		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		deadline := time.Now().Add(5 * time.Second)
+		if !closingDeadline.IsZero() && closingDeadline.Before(deadline) {
+			deadline = closingDeadline
+		}
+		shutdown, cancel := context.WithDeadline(context.Background(), deadline)
 		defer cancel()
 		if shutdownTracing(shutdown) != nil {
 			slog.Warn("Could not flush OpenTelemetry traces")
@@ -155,25 +170,25 @@ func run(ctx context.Context, args []string) error {
 	// API-101 and DEP-064: unattended first Owner through OIDC, and
 	// providers seeded at first start. Seed secrets come from files.
 	config.BootstrapOwnerOIDCGroup = os.Getenv("BOOTSTRAP_OWNER_OIDC_GROUP")
-	proxies, err := app.ParseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
+	proxies, err := identity.ParseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
 	if err != nil {
 		return err
 	}
 	config.TrustedProxies = proxies
 	if value := os.Getenv("OIDC_SEED"); value != "" {
-		seeds, err := app.ParseOIDCSeed(value, os.ReadFile)
+		seeds, err := httpapi.ParseOIDCSeed(value, os.ReadFile)
 		if err != nil {
 			return err
 		}
 		config.OIDCSeed = seeds
 	}
-	// READINESS_DRAIN: how long /readyz fails before shutdown proceeds
-	// (PLT-026 step 1); 0s on a single node.
-	var drain time.Duration
-	if value := bootstrapValue("READINESS_DRAIN"); value != "" {
-		if drain, err = time.ParseDuration(value); err != nil || drain < 0 {
-			return errors.New("READINESS_DRAIN must be a non-negative duration")
-		}
+	drain, err := shutdownDuration("READINESS_DRAIN", 0)
+	if err != nil {
+		return err
+	}
+	grace, err := shutdownDuration("SHUTDOWN_GRACE", defaultGrace)
+	if err != nil {
+		return err
 	}
 	// DLD-104: NZBFast items are removed after an import or a failure unless
 	// turned off.
@@ -233,7 +248,17 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	defer core.Close()
+	shutdownOwnsCore, coreStarted := false, false
+	defer func() {
+		if !shutdownOwnsCore {
+			if coreStarted {
+				stop, cancel := context.WithTimeout(context.Background(), shutdownClosingBudget)
+				defer cancel()
+				_ = core.Stop(stop)
+			}
+			_ = core.Close()
+		}
+	}()
 	api, err := newAPI(core, publicOrigin)
 	if err != nil {
 		return err
@@ -243,7 +268,8 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	surface := http.NewServeMux()
-	surface.Handle("/api/v1/", api)
+	apiStreams, endStreams := shutdownStreams(api)
+	surface.Handle("/api/v1/", apiStreams)
 	surface.Handle("/metrics", api)
 	surface.Handle("/metrics/cluster", api)
 	surface.Handle("/livez", api)
@@ -257,15 +283,24 @@ func run(ctx context.Context, args []string) error {
 		mux.Handle(base+"/", http.StripPrefix(base, httpapi.AtMount(surface, base)))
 		handler = mux
 	}
+	var listeners []func(context.Context) error
 	var local *localpeer.Endpoint
 	if localEndpoint != "" {
 		local, err = openLocalPairing(localEndpoint, config.StateDir, pairingPrincipals, core)
 		if err != nil {
 			return err
 		}
-		defer local.Close()
+		defer func() {
+			if !shutdownOwnsCore {
+				_ = local.Close()
+			}
+		}()
+		listeners = append(listeners, func(context.Context) error { return local.Close() })
 	}
-	if err := core.Start(ctx); err != nil {
+	coreStarted = true
+	// River's start context owns its workers. Shutdown stops fetching first,
+	// then cancels those workers when their grace expires.
+	if err := core.Start(context.WithoutCancel(ctx)); err != nil {
 		return err
 	}
 	var localDone <-chan error
@@ -289,7 +324,12 @@ func run(ctx context.Context, args []string) error {
 	if err := listener.Start(); err != nil {
 		return err
 	}
-	defer listener.Close()
+	defer func() {
+		if !shutdownOwnsCore {
+			_ = listener.Close()
+		}
+	}()
+	listeners = append(listeners, func(context.Context) error { return listener.Close() })
 	done := make(chan error, 2)
 	go func() {
 		if err, ok := <-listener.Errors(); ok {
@@ -301,7 +341,12 @@ func run(ctx context.Context, args []string) error {
 			Addr: adminAddress, Handler: adminHandler(api, core, enablePprof), ErrorLog: httpErrorLogger(),
 			ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second,
 		}
-		defer admin.Close()
+		listeners = append(listeners, func(ctx context.Context) error {
+			if err := admin.Shutdown(ctx); err != nil {
+				return admin.Close()
+			}
+			return nil
+		})
 		go func() {
 			if err := admin.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 				done <- fmt.Errorf("admin listener: %w", err)
@@ -310,26 +355,26 @@ func run(ctx context.Context, args []string) error {
 		slog.Info("Admin listener ready", "address", adminAddress, "pprof", enablePprof)
 	}
 	slog.Info("Bonnyread ready", "address", listener.Address(), "lan_access", listener.Enabled())
+	var serveErr error
 	select {
-	case err := <-done:
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		return errors.Join(err, core.Stop(shutdown))
-	case err := <-localDone:
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		return errors.Join(err, listener.Close(), core.Stop(shutdown))
+	case serveErr = <-done:
+	case serveErr = <-localDone:
 	case <-ctx.Done():
-		core.Drain()
-		if drain > 0 {
-			slog.Info("Draining before shutdown", "readiness_drain", drain)
-			time.Sleep(drain)
-		}
-		shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		// Closing client connections also releases live SSE handlers.
-		return errors.Join(listener.Close(), core.Stop(shutdown))
 	}
+	now := time.Now()
+	drainUntil := now.Add(drain)
+	workUntil := drainUntil.Add(grace)
+	closingDeadline = workUntil.Add(shutdownClosingBudget)
+	// Also bounds file I/O, database close and trace export if a dependency
+	// does not return in time. OS exit leaves the recovery marker intact
+	// whenever database cleanup could not be completed.
+	watchdog = time.AfterFunc(time.Until(closingDeadline), func() { os.Exit(1) })
+	shutdown, cancel := context.WithDeadline(context.Background(), closingDeadline)
+	defer cancel()
+	shutdownOwnsCore = true
+	return errors.Join(serveErr, core.Shutdown(shutdown, drainUntil, workUntil, func(ctx context.Context) error {
+		return closeListeners(ctx, endStreams, listeners...)
+	}))
 }
 
 func databaseConfig() (store.DatabaseConfig, error) {

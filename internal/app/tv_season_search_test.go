@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -96,7 +98,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 		}
 	})
 	app := h.core
-	ctx := httpapi.WithPrincipal(t.Context(), httpapi.Principal{UserID: "fixture-owner", Grants: []string{"*"}})
+	ctx := httpapi.WithPrincipal(t.Context(), access.Principal{UserID: "fixture-owner", Grants: []string{"*"}})
 	db := app.store.Catalog
 	aired := "2021-01-03"
 	series, _, err := app.store.IngestTVSeries(ctx, store.TVCatalogSeries{
@@ -280,8 +282,8 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 	}
 
 	before := requests.Load()
-	wrongScope := httpapi.WithPrincipal(ctx, httpapi.Principal{UserID: "other", Grants: []string{tvSearchPermission},
-		Assignments: []httpapi.Assignment{{Grants: []string{tvSearchPermission}, Kinds: []string{httpapi.KindTV}, LibraryGroups: []string{"other"}}}})
+	wrongScope := httpapi.WithPrincipal(ctx, access.Principal{UserID: "other", Grants: []string{tvSearchPermission},
+		Assignments: []access.Assignment{{Grants: []string{tvSearchPermission}, Kinds: []string{access.KindTV}, LibraryGroups: []string{"other"}}}})
 	requireNotFound := func(_ tvSeasonSearchResult, err error) {
 		t.Helper()
 		var p *httpapi.Problem

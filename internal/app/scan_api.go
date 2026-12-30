@@ -9,11 +9,13 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -71,10 +73,10 @@ func (app *App) ScanRootFolder(ctx context.Context, rootID string, mode gen.Libr
 
 // scanRootTarget is the scope target of a scanned root: the movie or TV
 // kind and the root's library groups.
-func scanRootTarget(ctx context.Context, client *ent.Client, root *ent.RootFolder) (httpapi.Target, error) {
+func scanRootTarget(ctx context.Context, client *ent.Client, root *ent.RootFolder) (access.Target, error) {
 	target, err := rootTarget(ctx, client, root.ID)
 	if root.MediaKind == rootfolder.MediaKindTv {
-		target.Kind = httpapi.KindTV
+		target.Kind = access.KindTV
 	}
 	return target, err
 }
@@ -82,7 +84,7 @@ func scanRootTarget(ctx context.Context, client *ent.Client, root *ent.RootFolde
 // visibleRoots returns the movie and TV roots whose rows are in the
 // caller's library:read scope for their kind (IAM-064), ordered by path.
 func (app *App) visibleRoots(ctx context.Context) ([]*ent.RootFolder, error) {
-	scope := httpapi.ScopeFilter(requestPrincipal(ctx), "library:read")
+	scope := access.ScopeFilter(requestPrincipal(ctx), "library:read")
 	roots, err := scanRoots(app.store.Catalog).Order(ent.Asc(rootfolder.FieldPath), ent.Asc(rootfolder.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
@@ -271,10 +273,10 @@ func (app *App) ListUnmappedFiles(ctx context.Context, rootID string) (gen.Unmap
 
 // scanEventVisible shows library events only to callers whose library:read
 // scope covers the event's root (IAM-064).
-func (app *App) scanEventVisible(ctx context.Context, principal httpapi.Principal, event httpapi.Event) (bool, error) {
-	scope := httpapi.ScopeFilter(principal, "library:read")
-	allMovies, _ := scope.LibraryGroups(httpapi.KindMovie)
-	allTV, _ := scope.LibraryGroups(httpapi.KindTV)
+func (app *App) scanEventVisible(ctx context.Context, principal access.Principal, event httpapi.Event) (bool, error) {
+	scope := access.ScopeFilter(principal, "library:read")
+	allMovies, _ := scope.LibraryGroups(access.KindMovie)
+	allTV, _ := scope.LibraryGroups(access.KindTV)
 	if allMovies && allTV {
 		return true, nil
 	}

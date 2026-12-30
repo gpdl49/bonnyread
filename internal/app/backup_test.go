@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
@@ -96,7 +98,7 @@ func TestRiverBackupScheduleAndSanitisedImport(t *testing.T) {
 			_ = core.Close()
 		}
 	}()
-	principal := httpapi.WithPrincipal(ctx, httpapi.Principal{UserID: "owner", Grants: []string{"*"}})
+	principal := httpapi.WithPrincipal(ctx, access.Principal{UserID: "owner", Grants: []string{"*"}})
 	def := backupservice.ScheduleDef(backup.DefaultInterval)
 	spec, err := schedule.ParseSpec(def.SpecKind, def.Spec, def.TZ, "")
 	if err != nil {

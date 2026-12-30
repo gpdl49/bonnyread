@@ -297,10 +297,7 @@ func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client acqui
 		if purpose == "rss" {
 			page, err = fetch()
 		} else {
-			now := time.Now()
-			if app.now != nil {
-				now = app.now()
-			}
+			now := app.clock()
 			page, err = app.queryMemo.do(ctx, indexerQueryKey(row, query, offset, limit), now, fetch)
 		}
 		if err != nil {

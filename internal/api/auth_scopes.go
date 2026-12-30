@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -24,7 +26,7 @@ type ScopeBackend interface {
 // principal's scope (IAM-064, IAM-067). Backends without it deliver every
 // event the topic filter admits.
 type EventScope interface {
-	EventVisible(context.Context, Principal, Event) (bool, error)
+	EventVisible(context.Context, access.Principal, Event) (bool, error)
 }
 
 func (s *server) scopeBackend() (ScopeBackend, error) {

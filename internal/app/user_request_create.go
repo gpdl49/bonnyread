@@ -9,6 +9,11 @@ import (
 	"strconv"
 	"time"
 
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -50,11 +55,11 @@ func (app *App) CreateUserRequest(ctx context.Context, params gen.CreateUserRequ
 	var resolved *resolvedExternalTarget
 	if external != nil {
 		if resolved, err = app.resolveExternalRequest(ctx, p, *external); err != nil {
-			return result, app.recordRequestDenied(ctx, op, err)
+			return result, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
 		}
 	}
 	bypass := body.BypassQuota != nil && *body.BypassQuota
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if resolved != nil {
 			if err := resolved.apply(ctx, tx, &scope); err != nil {
 				return err
@@ -126,8 +131,8 @@ func (app *App) CreateUserRequest(ctx context.Context, params gen.CreateUserRequ
 				return err
 			}
 			result = RequestResult{Body: &resource, ETag: view.tag()}
-			if err := audit.record(auditRecord{action: "request:create", operationID: op, targetType: "request", targetID: resource.Id, outcome: auditevent.OutcomeOk,
-				diff: map[string]any{"to": current.Status, "quotaUnits": current.QuotaUnits, "bypassQuota": bypass, "autoApproved": autoApprove, "fulfilled": current.FulfilledAt != nil}}); err != nil {
+			if err := audit.Record(identity.AuditRecord{Action: "request:create", OperationID: op, TargetType: "request", TargetID: resource.Id, Outcome: auditevent.OutcomeOk,
+				Diff: map[string]any{"to": current.Status, "quotaUnits": current.QuotaUnits, "bypassQuota": bypass, "autoApproved": autoApprove, "fulfilled": current.FulfilledAt != nil}}); err != nil {
 				return err
 			}
 			snapshot, err := json.Marshal(result)
@@ -138,7 +143,7 @@ func (app *App) CreateUserRequest(ctx context.Context, params gen.CreateUserRequ
 		})
 	})
 	if err != nil {
-		return RequestResult{}, app.recordRequestDenied(ctx, op, err)
+		return RequestResult{}, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
 	}
 	return result, nil
 }
@@ -194,7 +199,7 @@ func requestScope(body gen.CreateUserRequest) (request.Scope, *externalRequestTa
 		var id int64
 		if target.Provider == nil || target.ID == nil || target.MediaKind == nil || target.EntityID != nil || target.ItemID != nil ||
 			target.ChildEntityIDs != nil || !parse(*target.ID, &id) ||
-			(*target.Provider != "tmdb" && *target.Provider != "tvdb") || (*target.MediaKind != httpapi.KindMovie && *target.MediaKind != httpapi.KindTV) {
+			(*target.Provider != "tmdb" && *target.Provider != "tvdb") || (*target.MediaKind != access.KindMovie && *target.MediaKind != access.KindTV) {
 			return scope, nil, invalid
 		}
 		seen := map[int]bool{}
@@ -226,8 +231,8 @@ func requestScope(body gen.CreateUserRequest) (request.Scope, *externalRequestTa
 // target. It is nil, and so reported as not found, if the catalog node or the
 // slot is absent, or if they belong to different media kinds. A target that is
 // not placed in the slot has no library groups, as in requestRoots.
-func resolveRequestTarget(ctx context.Context, tx *store.Tx, scope *request.Scope) (*httpapi.Target, *ent.SlotDefinition, error) {
-	absent := func(err error) (*httpapi.Target, *ent.SlotDefinition, error) {
+func resolveRequestTarget(ctx context.Context, tx *store.Tx, scope *request.Scope) (*access.Target, *ent.SlotDefinition, error) {
+	absent := func(err error) (*access.Target, *ent.SlotDefinition, error) {
 		if ent.IsNotFound(err) {
 			err = nil
 		}
@@ -273,14 +278,14 @@ func resolveRequestTarget(ctx context.Context, tx *store.Tx, scope *request.Scop
 		return nil, nil, nil
 	}
 	scope.Kind = kind
-	target := &httpapi.Target{Kind: string(kind)}
+	target := &access.Target{Kind: string(kind)}
 	if kind == slotdefinition.MediaKindTv {
 		root, err := requestSeriesRoot(ctx, tx, seriesID, slot.ID)
 		if err != nil {
 			return nil, nil, err
 		}
 		if root != "" {
-			if target.LibraryGroups, err = rootLibraryGroups(ctx, tx.Catalog, []string{root}); err != nil {
+			if target.LibraryGroups, err = identity.RootLibraryGroups(ctx, tx.Catalog, []string{root}); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -360,7 +365,7 @@ func checkMovieRequestSupport(ctx context.Context, tx *store.Tx, scope request.S
 
 // requestQuota resolves the configured quota of a user (IAM-081). The quota
 // reads use it too, so that they report what creation enforces.
-func requestQuota(ctx context.Context, tx *store.Tx, p httpapi.Principal, kind slotdefinition.MediaKind) (request.Quota, error) {
+func requestQuota(ctx context.Context, tx *store.Tx, p access.Principal, kind slotdefinition.MediaKind) (request.Quota, error) {
 	overrides, err := tx.LoadRequestQuotas(ctx, p.UserID, kind, httpapi.RequestCreateRoles(p, string(kind)))
 	if err != nil {
 		return request.Quota{}, err
@@ -396,7 +401,7 @@ func (e *requestProblem) ProblemBody(instance string) any {
 // requestRefusal translates a store refusal. It names only those overlapping
 // requests that the principal may still read; they are the requester's own, but
 // the series may have moved to another library or the credential may be capped.
-func requestRefusal(ctx context.Context, tx *store.Tx, p httpapi.Principal, err error) error {
+func requestRefusal(ctx context.Context, tx *store.Tx, p access.Principal, err error) error {
 	var quota *request.QuotaError
 	if errors.As(err, &quota) {
 		return &requestProblem{Problem: &httpapi.Problem{Status: 403, Code: "quota_exceeded", Detail: "The request exceeds the remaining quota."}, quota: quota}

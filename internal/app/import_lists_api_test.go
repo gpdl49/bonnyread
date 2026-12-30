@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -31,7 +33,7 @@ func testImportListAPI(t *testing.T, config store.DatabaseConfig) {
 	db := f.app.store
 	c := db.Catalog
 	c.User.Create().SetID("boss").SetKind("human").SetUsername("boss").SetUsernameFolded("boss").SetRole("owner").SaveX(t.Context())
-	ctx := httpapi.WithPrincipal(t.Context(), httpapi.Principal{UserID: "boss", Grants: []string{"*"}, CredentialKind: httpapi.CredentialSession, CredentialID: "test"})
+	ctx := httpapi.WithPrincipal(t.Context(), access.Principal{UserID: "boss", Grants: []string{"*"}, CredentialKind: access.CredentialSession, CredentialID: "test"})
 	app := f.app
 	series, _, err := db.IngestTVSeries(ctx, store.TVCatalogSeries{TVDBID: 710, Title: "An API Series", Seasons: []store.TVCatalogSeason{
 		{TVDBID: 712, Number: 1, Episodes: []store.TVCatalogEpisode{{TVDBID: 801, Number: 1}}},
@@ -151,8 +153,8 @@ func testImportListAPI(t *testing.T, config store.DatabaseConfig) {
 	if err != nil || !containsRef(orphans, owner.ID) {
 		t.Fatalf("titles without intent = %+v, %v", orphans, err)
 	}
-	movieOnly := httpapi.WithPrincipal(t.Context(), httpapi.Principal{UserID: "boss", CredentialKind: httpapi.CredentialSession, CredentialID: "test", Assignments: []httpapi.Assignment{
-		{Grants: []string{"library:read", "library:delete"}, Kinds: []string{httpapi.KindMovie}, Ownership: httpapi.OwnershipAny}}})
+	movieOnly := httpapi.WithPrincipal(t.Context(), access.Principal{UserID: "boss", CredentialKind: access.CredentialSession, CredentialID: "test", Assignments: []access.Assignment{
+		{Grants: []string{"library:read", "library:delete"}, Kinds: []string{access.KindMovie}, Ownership: access.OwnershipAny}}})
 	if orphans, err := app.ListTitlesWithoutIntent(movieOnly); err != nil || containsRef(orphans, owner.ID) {
 		t.Fatalf("out-of-scope titles = %+v, %v", orphans, err)
 	}
