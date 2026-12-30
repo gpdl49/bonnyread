@@ -153,6 +153,12 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 	if err := importing.PrepareRetired(ctx, catalog, upgrade); err != nil {
 		return err
 	}
+	if err := importing.VerifyCommittedImportOps(ctx, catalog, row.ID); err != nil {
+		if errors.Is(err, placement.ErrConflict) {
+			return work.BlockImport(ctx, row, tvImportRefusal(tvcatalog.ErrTVImportPathTaken))
+		}
+		return err
+	}
 	var refused string
 	err = work.complete(ctx, func(tx *store.Tx) error {
 		retired, retiredSlots, err := importing.RecordRetired(ctx, tx, upgrade, work.search.clock(), work.ports.FileDeletedNotice)

@@ -51,6 +51,7 @@ type importOpEvidence struct {
 	Stage      placement.StagedTransfer
 	Attempt    uuid.UUID
 	Incomplete []uuid.UUID
+	Resume     importop.State
 }
 
 func importOperationID(owner, effectID string) string {
@@ -110,6 +111,23 @@ func (op *importOperation) advance(ctx context.Context, from, to importop.State)
 		op.row.State = to
 	}
 	return err
+}
+
+func (op *importOperation) resumePlacement(ctx context.Context) error {
+	if op.row.State != importop.StateFailed {
+		return nil
+	}
+	resume := op.evidence.Resume
+	if resume == "" || resume == importop.StateFailed {
+		return placement.ErrConflict
+	}
+	op.evidence.Resume = ""
+	return op.advance(ctx, importop.StateFailed, resume)
+}
+
+func (op *importOperation) blockPlacement(ctx context.Context) error {
+	op.evidence.Resume = op.row.State
+	return op.advance(ctx, op.row.State, importop.StateFailed)
 }
 
 func (op *importOperation) startPlacement(ctx context.Context, root *os.Root, effect *placement.Effect) error {
@@ -190,6 +208,25 @@ func (op *importOperation) transferJournal(ctx context.Context, effect *placemen
 	}
 	if op.row.State != importop.StatePlanned {
 		effect.Journal.Selected = &op.evidence.Stage
+	}
+	return nil
+}
+
+// VerifyCommittedImportOps verifies the saved publication after the other
+// targets have been placed and immediately before the caller enters Record.
+func VerifyCommittedImportOps(ctx context.Context, catalog *ent.Client, owner string) error {
+	rows, err := catalog.ImportOp.Query().Where(importop.OwnerEQ(owner), importop.StateEQ(importop.StateCommitted)).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		var plan ImportOpPlan
+		if err := json.Unmarshal(row.Plan, &plan); err != nil {
+			return err
+		}
+		if err := verifyImportPublication(ctx, plan); err != nil {
+			return err
+		}
 	}
 	return nil
 }

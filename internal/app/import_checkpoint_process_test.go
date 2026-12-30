@@ -21,7 +21,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
@@ -58,6 +60,10 @@ func TestImportCheckpointProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer app.Close()
+	if config.Checkpoint == "recorded" || config.Checkpoint == "cleaned" {
+		crashAfterRecord(t, app, config)
+		return
+	}
 	app.files = interruptedPlacement{mediaRoots: app.files, checkpoint: config.Checkpoint, method: config.Method,
 		afterPublication: config.Checkpoint == "committed"}
 	row, err := app.store.Queue.JobGet(ctx, config.JobID)
@@ -85,19 +91,61 @@ func TestImportCheckpointProcess(t *testing.T) {
 	t.Fatalf("child returned before its crash checkpoint: %v", err)
 }
 
+func crashAfterRecord(t *testing.T, app *App, config checkpointProcessConfig) {
+	t.Helper()
+	ctx := t.Context()
+	app.files = methodRoots{mediaRoots: app.files, methods: []placement.Method{config.Method}}
+	f := &tvWorkerFixture{tvImportFixture: tvImportFixture{T: t, app: app}}
+	if config.Pack {
+		job := startPackImport(t, app.store, config.JobID, config.DownloadID)
+		fence, err := app.store.Claim(ctx, "tv_pack_import:"+config.DownloadID, job.JobRow)
+		f.must(err)
+		row, err := downloadrow.ReadTVPack(ctx, app.store.Catalog, config.DownloadID)
+		f.must(err)
+		work := app.tvPacks().ImportAttempt(job, fence, row.Version)
+		legacy := app.store.Catalog.TVPackPlacement.Query().OnlyX(ctx)
+		f.must(work.Apply(ctx, legacy.ID, false))
+		if config.Checkpoint == "cleaned" {
+			plan, found, err := importing.LibraryMutation(ctx, app.store.Catalog, row.ID)
+			f.must(err)
+			if !found {
+				t.Fatal("pack placement was not journalled")
+			}
+			f.must(importing.CleanPackImportOp(ctx, app.store, func(ctx context.Context, tx *store.Tx) error {
+				return app.store.CheckFence(ctx, tx, fence, job.JobRow)
+			}, row.ID, plan, func() error { return nil }))
+		}
+	} else {
+		f.row = app.store.Catalog.Download.GetX(ctx, config.DownloadID)
+		f.holdQueue()
+		f.run(workflow.TVImportAction)
+		if config.Checkpoint == "cleaned" {
+			clean := f.start(importing.RetireCleanAction)
+			f.must(importing.CleanRetired(ctx, app.store, f.row.ID, true, app.files,
+				func(ctx context.Context, tx *store.Tx) error {
+					return app.store.CheckFence(ctx, tx, clean.fence, clean.job.JobRow)
+				}, func(context.Context, func(*store.Tx) error) error {
+					return syscall.Kill(os.Getpid(), syscall.SIGKILL)
+				}))
+		}
+	}
+	f.must(syscall.Kill(os.Getpid(), syscall.SIGKILL))
+	t.Fatal("child returned from SIGKILL")
+}
+
 func TestEpisodeAndPackJournalProcessReplay(t *testing.T) {
 	for _, kind := range []string{"episode", "pack"} {
 		t.Run(kind, func(t *testing.T) {
 			for _, engine := range []string{"sqlite", "postgres"} {
 				t.Run(engine, func(t *testing.T) {
-					for _, checkpoint := range []string{"planned", "staged", "transformed", "retired", "committed"} {
+					for _, checkpoint := range []string{"planned", "staged", "transformed", "retired", "committed", "recorded", "cleaned"} {
 						t.Run(checkpoint, func(t *testing.T) {
 							t.Parallel()
 							dsn := ""
 							if engine == "postgres" {
 								dsn = storetest.PostgresDSN(t)
 							}
-							runEpisodeOrPackCheckpoint(t, dsn, checkpoint, kind == "pack")
+							runEpisodeOrPackCheckpoint(t, dsn, checkpoint, placement.MethodCopy, kind == "pack", false)
 						})
 					}
 				})
@@ -106,7 +154,27 @@ func TestEpisodeAndPackJournalProcessReplay(t *testing.T) {
 	}
 }
 
-func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, pack bool) {
+func TestEpisodeReplacementJournalProcessReplay(t *testing.T) {
+	for _, engine := range []string{"sqlite", "postgres"} {
+		t.Run(engine, func(t *testing.T) {
+			t.Parallel()
+			for _, method := range []placement.Method{placement.MethodRename, placement.MethodHardlink, placement.MethodCopy} {
+				for _, checkpoint := range []string{"staged", "retired", "committed", "cleaned"} {
+					t.Run(string(method)+"/"+checkpoint, func(t *testing.T) {
+						t.Parallel()
+						dsn := ""
+						if engine == "postgres" {
+							dsn = storetest.PostgresDSN(t)
+						}
+						runEpisodeOrPackCheckpoint(t, dsn, checkpoint, method, false, true)
+					})
+				}
+			}
+		})
+	}
+}
+
+func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, method placement.Method, pack, replaces bool) {
 	t.Helper()
 	db, err := store.ParseDatabaseConfig(dsn)
 	if err != nil {
@@ -127,11 +195,14 @@ func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, pack bool)
 	} else {
 		fixture, _, row := journaledTVFixture(t, db)
 		f = fixture
+		if replaces {
+			f.seedEpisodeFile(row.LibraryPath, "HDTV-1080p")
+		}
 		jobID = f.start(workflow.TVImportAction).job.ID
 		dst = f.destination(row)
 	}
 	config := checkpointProcessConfig{App: f.web.config, DSN: dsn, Checkpoint: checkpoint,
-		Method: placement.MethodCopy, DownloadID: f.marker(), JobID: jobID, Pack: pack}
+		Method: method, DownloadID: f.marker(), JobID: jobID, Pack: pack}
 	config.App.NZBFastOrigin, config.App.NZBFastKey, config.App.NZBFastKeepCompleted = f.nzbfastOrigin, "fixture-key", true
 	raw, err := json.Marshal(config)
 	f.must(err)
@@ -152,6 +223,17 @@ func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, pack bool)
 	f.must(err)
 	f.app, f.web.core = reopened, reopened
 	f.holdQueue()
+	op := f.app.store.Catalog.ImportOp.Query().Where(importop.OwnerEQ(f.marker())).OnlyX(t.Context())
+	if string(op.State) != checkpoint {
+		t.Fatalf("process stopped at %s, want %s", op.State, checkpoint)
+	}
+
+	if replaces && (checkpoint == "retired" || checkpoint == "committed") {
+		old := filepath.Join(f.library, placement.RetiredName(filepath.FromSlash(f.app.store.Catalog.Download.GetX(t.Context(), f.marker()).LibraryPath), f.marker()))
+		if content, err := os.ReadFile(old); err != nil || string(content) != upgradeOldContent {
+			t.Fatalf("original payload at %s = %q, %v", checkpoint, content, err)
+		}
+	}
 
 	// The process is dead. Simulate expiry of only that attempt's keys to
 	// exercise its successor without waiting for the real lease interval.
@@ -161,7 +243,7 @@ func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, pack bool)
 	f.must(err)
 
 	f.app.keepCompleted = true
-	f.app.files = methodRoots{mediaRoots: f.app.files, methods: []placement.Method{placement.MethodCopy}}
+	f.app.files = methodRoots{mediaRoots: f.app.files, methods: []placement.Method{method}}
 	if pack {
 		job := startPackImport(t, f.app.store, jobID, f.pack.ID)
 		f.must(tv.NewPackImportWorker(f.app.tvPacks).Work(f.workCtx, job))

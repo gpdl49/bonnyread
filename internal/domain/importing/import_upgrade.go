@@ -72,6 +72,10 @@ import (
 
 const RetireCleanAction = "retire_clean"
 
+// CleanupConflictDetail identifies a recorded import whose publication needs
+// attention before cleanup may discard another copy.
+const CleanupConflictDetail = "library_cleanup_conflict"
+
 // UpgradePlan is a journaled retire set.
 type UpgradePlan struct {
 	target   *ent.DownloadTarget
@@ -553,7 +557,6 @@ func NotifyUpgraded(ctx context.Context, tx *store.Tx, subject contract.Subject,
 // its planned recycle-bin path, or is deleted when its root has no bin.
 // Files already cleaned are skipped, so the job is replay-safe.
 func CleanRetired(ctx context.Context, db *store.Store, targetID string, keepCompleted bool, files SourceReleaser, fence ImportFence, complete Completion) (result error) {
-	const cleanupConflict = "library_cleanup_conflict"
 	catalog := db.Catalog
 	row, err := catalog.Download.Get(ctx, targetID)
 	if ent.IsNotFound(err) {
@@ -566,7 +569,7 @@ func CleanRetired(ctx context.Context, db *store.Store, targetID string, keepCom
 		return complete(ctx, func(*store.Tx) error { return nil })
 	}
 	defer func() {
-		if !errors.Is(result, placement.ErrConflict) && !errors.Is(result, recycle.ErrConflict) || row.Detail == cleanupConflict {
+		if !errors.Is(result, placement.ErrConflict) && !errors.Is(result, recycle.ErrConflict) || row.Detail == CleanupConflictDetail {
 			return
 		}
 		result = errors.Join(result, db.Transact(ctx, func(tx *store.Tx) error {
@@ -574,7 +577,7 @@ func CleanRetired(ctx context.Context, db *store.Store, targetID string, keepCom
 				return err
 			}
 			updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
-				update.SetDetail(cleanupConflict)
+				update.SetDetail(CleanupConflictDetail)
 			})
 			if err != nil {
 				return err
@@ -644,8 +647,20 @@ func CleanRetired(ctx context.Context, db *store.Store, targetID string, keepCom
 		return err
 	}
 	return complete(ctx, func(tx *store.Tx) error {
-		return tx.Catalog.ImportOp.Update().Where(importop.OwnerEQ(row.ID), importop.StateEQ(importop.StateCleaned)).
-			SetState(importop.StateDone).Exec(ctx)
+		if err := tx.Catalog.ImportOp.Update().Where(importop.OwnerEQ(row.ID), importop.StateEQ(importop.StateCleaned)).
+			SetState(importop.StateDone).Exec(ctx); err != nil {
+			return err
+		}
+		if row.Detail != CleanupConflictDetail {
+			return nil
+		}
+		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
+			update.SetDetail("library_file_recorded")
+		})
+		if err != nil {
+			return err
+		}
+		return store.PublishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version)
 	})
 }
 
@@ -668,8 +683,4 @@ func UpgradeSubject(tv bool, itemID int64, slot string) contract.Subject {
 		kind = access.KindTV
 	}
 	return contract.Subject{Kind: kind, ID: strconv.FormatInt(itemID, 10), Slot: slot}
-}
-
-func (plan *UpgradePlan) HasRetiredFiles() bool {
-	return plan != nil && len(plan.files) != 0
 }

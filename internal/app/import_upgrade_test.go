@@ -6,12 +6,14 @@ import (
 	"errors"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
@@ -378,6 +380,7 @@ func TestTVRetireCleanKeepsOnlyCopyWhenPublicationDisappears(t *testing.T) {
 		if err := f.work(clean); !errors.Is(err, placement.ErrConflict) {
 			t.Fatalf("clean with missing publication: %v", err)
 		}
+		blocked := f.want(download.PhaseImported, importing.CleanupConflictDetail)
 		retired := filepath.Join(f.library, placement.RetiredName(filepath.FromSlash(old.Path), row.ID))
 		content, err := os.ReadFile(retired)
 		if err != nil || string(content) != upgradeOldContent {
@@ -387,6 +390,21 @@ func TestTVRetireCleanKeepsOnlyCopyWhenPublicationDisappears(t *testing.T) {
 		content, err = os.ReadFile(source)
 		if err != nil || string(content) != tvImportContent {
 			t.Fatalf("source file = %q, %v", content, err)
+		}
+		f.must(os.WriteFile(f.destination(row), content, 0600))
+		_, err = f.app.store.State.DB.ExecContext(t.Context(), store.Bind(database.IsPostgres(),
+			"UPDATE river_job SET state = 'retryable' WHERE id = ?"), clean.job.ID)
+		f.must(err)
+		web := f.http()
+		response := f.retry(web, blocked.Version, web.owner)
+		web.expect(response, http.StatusAccepted, "")
+		if job := decode[gen.Job](t, response); job.Type != importing.RetireCleanAction {
+			t.Fatalf("retry queued %s instead of journal cleanup", job.Type)
+		}
+		f.run(importing.RetireCleanAction)
+		f.want(download.PhaseImported, "library_file_recorded")
+		if _, err := os.Stat(retired); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("retired file after the user restored the publication: %v", err)
 		}
 	})
 }

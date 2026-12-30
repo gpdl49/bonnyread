@@ -455,6 +455,12 @@ func (work *DownloadAttempt) ImportFile(ctx context.Context) error {
 	if err := importing.PrepareRetired(ctx, work.db.Catalog, upgrade); err != nil {
 		return err
 	}
+	if err := importing.VerifyCommittedImportOps(ctx, work.db.Catalog, row.ID); err != nil {
+		if errors.Is(err, placement.ErrConflict) {
+			return work.refuseMovieImport(ctx, row, "library_path_conflict", false)
+		}
+		return err
+	}
 	return work.complete(ctx, func(tx *store.Tx) error {
 		retired, _, err := importing.RecordRetired(ctx, tx, upgrade, work.ports.Clock(), func(ctx context.Context, tx *store.Tx, file *ent.CatalogFile) (func() error, error) {
 			return MovieDeletedNotice(ctx, tx, file, movieID, contract.FileDeletedUpgrade)
