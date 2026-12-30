@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,6 +26,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 )
 
@@ -49,6 +52,97 @@ func (f *tvWorkerFixture) currentPack() *ent.Download {
 	row, err := downloadrow.ReadTVPack(f.Context(), f.app.store.Catalog, f.pack.ID)
 	f.must(err)
 	return row
+}
+
+func TestTVPackImportStartupRecovery(t *testing.T) {
+	for _, state := range []rivertype.JobState{"missing", rivertype.JobStateDiscarded, rivertype.JobStateCancelled, rivertype.JobStateRunning} {
+		t.Run(string(state), func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+				f, ctx := readyPackFixture(t, database, 4)
+				f.finish(packShared)
+				f.finish(packLast)
+				s := f.app.store
+				jobID := queueImportPack(t, f.app, ctx, f.pack.ID)
+				work, journal := f.planPackImport(jobID)
+				first := journal[0]
+				f.must(work.Apply(f.workCtx, first.ID, false))
+				f.must(work.Apply(f.workCtx, first.ID, true))
+				fileID := valueOf(s.Catalog.TVPackPlacement.GetX(ctx, first.ID).FileID)
+				if fileID == 0 {
+					t.Fatal("fixture did not record the first placement")
+				}
+				before := f.currentPack()
+				events := s.Catalog.Event.Query().Where(event.TopicEQ("activity")).CountX(ctx)
+				if state == "missing" {
+					_, err := s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(), "DELETE FROM river_job WHERE id = ?"), jobID)
+					f.must(err)
+				} else {
+					f.setJob(jobID, state)
+				}
+
+				f.must(f.recoverImports())
+				f.must(f.recoverImports())
+				row := f.currentPack()
+				jobs := f.packRecoveryJobs()
+				if len(jobs) != 1 {
+					t.Fatalf("expected one import job row, got %v", jobs)
+				}
+				eventCount := s.Catalog.Event.Query().Where(event.TopicEQ("activity")).CountX(ctx)
+				switch state {
+				case "missing":
+					if jobs[0].ID == jobID || row.Phase != before.Phase || row.Version != before.Version || eventCount != events {
+						t.Fatalf("missing handoff: row=%s/%d, job=%+v", row.Phase, row.Version, jobs[0])
+					}
+					jobID = jobs[0].ID
+				case rivertype.JobStateDiscarded:
+					if jobs[0].ID != jobID || jobs[0].State != state || row.Phase != download.PhaseImportBlocked ||
+						row.Detail != tv.ImportRetriesExhausted || row.Version != before.Version+1 || eventCount != events+1 {
+						t.Fatalf("discarded recovery: row=%s(%s)/%d, job=%+v, events=%d", row.Phase, row.Detail, row.Version, jobs[0], eventCount-events)
+					}
+					for _, target := range row.Edges.Targets {
+						if slices.Contains(first.ItemSlotIds, target.ItemSlotID) {
+							if target.Outcome != downloadtarget.OutcomeImported || valueOf(target.MediaFileID) != fileID {
+								t.Fatalf("recorded target %d: %s, file %v", target.ID, target.Outcome, target.MediaFileID)
+							}
+						} else if target.Outcome != downloadtarget.OutcomePending {
+							t.Fatalf("unrecorded target %d: %s", target.ID, target.Outcome)
+						}
+					}
+					path := filepath.Join(f.library, filepath.FromSlash(first.LibraryPath))
+					content, err := os.ReadFile(path)
+					if err != nil || string(content) != tvImportContent {
+						t.Fatalf("recorded file changed: %q, %v", content, err)
+					}
+					web := f.http()
+					web.expect(f.retryPack(web, row.Version, web.owner), http.StatusAccepted, "")
+					submission := f.packRecoveryJobs()[0]
+					observe := f.startPack(submission.ID)
+					f.must(json.Unmarshal(submission.EncodedArgs, &observe.Args))
+					f.must(tv.NewPackWorker(f.app.tvPacks).Work(f.workCtx, observe))
+					jobID = f.packRecoveryJobs()[0].ID
+				default:
+					if jobs[0].ID != jobID || jobs[0].State != state || row.Phase != before.Phase ||
+						row.Version != before.Version || eventCount != events {
+						t.Fatalf("recovery changed a %s import: row=%s/%d, job=%+v", state, row.Phase, row.Version, jobs[0])
+					}
+					if state == rivertype.JobStateRunning {
+						f.must(s.Transact(ctx, func(tx *store.Tx) error {
+							return s.CheckFence(ctx, tx, work.Fence, work.Job.JobRow)
+						}))
+					}
+					return
+				}
+
+				f.must(tv.NewPackImportWorker(f.app.tvPacks).Work(f.workCtx, startPackImport(t, s, jobID, row.ID)))
+				if got := f.currentPack().Phase; got != download.PhaseImported {
+					t.Fatalf("replayed pack phase = %s, want imported", got)
+				}
+				if got := valueOf(s.Catalog.TVPackPlacement.GetX(ctx, first.ID).FileID); got != fileID {
+					t.Fatalf("replay changed recorded file ID %d to %d", fileID, got)
+				}
+			})
+		})
+	}
 }
 
 func TestTVPackRetryObservationHTTP(t *testing.T) {

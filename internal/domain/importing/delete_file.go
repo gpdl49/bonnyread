@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/library/monitoring"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
@@ -26,12 +27,15 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackplacement"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 const deleteOwnerPrefix = "delete-file:"
 
 var ErrFileIsSeeding = errors.New("the library path is in use by a torrent")
+var ErrFileImporting = errors.New("an unfinished import uses this library file")
 
 // DeleteLibraryFile retires a mapped file and its unshared sidecars via the
 // import journal. The authorizer is also checked at Record, against the
@@ -76,6 +80,9 @@ func DeleteLibraryFile(ctx context.Context, db *store.Store, id int64, searchAga
 		if err := checkFileSeeding(ctx, tx.Catalog, file, plan.RootPath); err != nil {
 			return errors.Join(ErrMutationRejected, err)
 		}
+		if err := checkFileImports(ctx, tx.Catalog, file); err != nil {
+			return errors.Join(ErrMutationRejected, err)
+		}
 		if err := recordFileDeletion(ctx, tx, file, plan.Moves[0].SearchAgain); err != nil {
 			return err
 		}
@@ -103,6 +110,9 @@ func planFileDeletion(ctx context.Context, catalog *ent.Client, owner string, fi
 		return ImportOpPlan{}, placement.ErrConflict
 	}
 	if err := checkFileSeeding(ctx, catalog, file, root.Path); err != nil {
+		return ImportOpPlan{}, err
+	}
+	if err := checkFileImports(ctx, catalog, file); err != nil {
 		return ImportOpPlan{}, err
 	}
 	dir, err := placement.OpenLibrary(root.Path)
@@ -162,6 +172,54 @@ func planFileDeletion(ctx context.Context, catalog *ent.Client, owner string, fi
 		plan.Retire = append(plan.Retire, entry)
 	}
 	return plan, nil
+}
+
+func checkFileImports(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile) error {
+	if file.TitleSlotID != nil {
+		var packs []string
+		if err := catalog.TVPackDownload.Query().Where(tvpackdownload.TitleSlotIDEQ(*file.TitleSlotID)).
+			Select(tvpackdownload.FieldDownloadID).Scan(ctx, &packs); err != nil {
+			return err
+		}
+		mappingInUse, err := catalog.TVPackPlacement.Query().Where(tvpackplacement.DownloadIDIn(packs...),
+			tvpackplacement.HasDownloadWith(downloadrow.DownloadNonTerminal())).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if mappingInUse {
+			return ErrFileImporting
+		}
+		unfinished, err := catalog.ImportOp.Query().Where(importop.OwnerIn(packs...),
+			importop.StateNotIn(importop.StateDone, importop.StateFailed)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if unfinished {
+			return ErrFileImporting
+		}
+	}
+	var linkedSlots []int64
+	if err := catalog.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(file.ID)).
+		Select(catalogfilelink.FieldItemSlotID).Scan(ctx, &linkedSlots); err != nil {
+		return err
+	}
+	importing := downloadtarget.HasDownloadWith(download.PhaseEQ(download.PhaseImporting))
+	targets, err := catalog.DownloadTarget.Query().Where(importing, downloadtarget.OutcomeEQ(downloadtarget.OutcomePending),
+		downloadtarget.Or(downloadtarget.RetireNotNil(), downloadtarget.ItemSlotIDIn(linkedSlots...))).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, target := range targets {
+		if slices.ContainsFunc(target.Retire, func(retired model.RetiredFile) bool { return retired.FileID == file.ID }) {
+			return ErrFileImporting
+		}
+		// Before the retire set is planned, a pending target on a linked
+		// slot can still select this file as its incumbent.
+		if len(target.Retire) == 0 && slices.Contains(linkedSlots, target.ItemSlotID) {
+			return ErrFileImporting
+		}
+	}
+	return nil
 }
 
 func checkFileSeeding(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile, rootPath string) error {

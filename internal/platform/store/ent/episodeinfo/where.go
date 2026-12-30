@@ -80,6 +80,11 @@ func EpisodeNumber(v int) predicate.EpisodeInfo {
 	return predicate.EpisodeInfo(sql.FieldEQ(FieldEpisodeNumber, v))
 }
 
+// ProviderDeleted applies equality check predicate on the "provider_deleted" field. It's identical to ProviderDeletedEQ.
+func ProviderDeleted(v bool) predicate.EpisodeInfo {
+	return predicate.EpisodeInfo(sql.FieldEQ(FieldProviderDeleted, v))
+}
+
 // AbsoluteNumber applies equality check predicate on the "absolute_number" field. It's identical to AbsoluteNumberEQ.
 func AbsoluteNumber(v int) predicate.EpisodeInfo {
 	return predicate.EpisodeInfo(sql.FieldEQ(FieldAbsoluteNumber, v))
@@ -303,6 +308,16 @@ func EpisodeNumberLT(v int) predicate.EpisodeInfo {
 // EpisodeNumberLTE applies the LTE predicate on the "episode_number" field.
 func EpisodeNumberLTE(v int) predicate.EpisodeInfo {
 	return predicate.EpisodeInfo(sql.FieldLTE(FieldEpisodeNumber, v))
+}
+
+// ProviderDeletedEQ applies the EQ predicate on the "provider_deleted" field.
+func ProviderDeletedEQ(v bool) predicate.EpisodeInfo {
+	return predicate.EpisodeInfo(sql.FieldEQ(FieldProviderDeleted, v))
+}
+
+// ProviderDeletedNEQ applies the NEQ predicate on the "provider_deleted" field.
+func ProviderDeletedNEQ(v bool) predicate.EpisodeInfo {
+	return predicate.EpisodeInfo(sql.FieldNEQ(FieldProviderDeleted, v))
 }
 
 // AbsoluteNumberEQ applies the EQ predicate on the "absolute_number" field.

@@ -170,6 +170,15 @@ func executeLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 		// deletion. Read its state only after acquiring its root lock.
 		return recoverLibraryDeletion(ctx, db, root, plan, fence, recoveryID, suppress)
 	}
+	if strings.HasPrefix(owner, deleteOwnerPrefix) {
+		file, err := db.Catalog.CatalogFile.Get(ctx, plan.Moves[0].FileID)
+		if err != nil {
+			return err
+		}
+		if err := checkFileImports(ctx, db.Catalog, file); err != nil {
+			return err
+		}
+	}
 	op, err := openImportOperation(ctx, db, fence, owner, plan)
 	if err != nil {
 		return err

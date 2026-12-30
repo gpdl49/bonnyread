@@ -45,7 +45,7 @@ var (
 		{Name: "title", Type: field.TypeString},
 		{Name: "clean_title", Type: field.TypeString},
 		{Name: "language", Type: field.TypeString, Nullable: true},
-		{Name: "source", Type: field.TypeEnum, Enums: []string{"metadata", "scene_mapping", "xem", "user"}},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"metadata", "scene_mapping", "xem", "user", "merged"}},
 		{Name: "usage", Type: field.TypeEnum, Enums: []string{"display", "search", "parse", "all"}},
 		{Name: "season_scope", Type: field.TypeInt, Nullable: true},
 		{Name: "scene_mapping_id", Type: field.TypeInt64, Nullable: true},
@@ -1212,7 +1212,7 @@ var (
 				Unique:  true,
 				Columns: []*schema.Column{EntitiesColumns[13], EntitiesColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
-					Where: "kind = 'season'",
+					Where: "kind = 'season' AND catalog_state <> 'tombstoned'",
 				},
 			},
 		},
@@ -1224,6 +1224,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "season_number", Type: field.TypeInt},
 		{Name: "episode_number", Type: field.TypeInt},
+		{Name: "provider_deleted", Type: field.TypeBool, Default: false},
 		{Name: "absolute_number", Type: field.TypeInt, Nullable: true},
 		{Name: "scene_season", Type: field.TypeInt, Nullable: true},
 		{Name: "scene_episode", Type: field.TypeInt, Nullable: true},
@@ -1244,7 +1245,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "episode_infos_entities_season",
-				Columns:    []*schema.Column{EpisodeInfosColumns[15]},
+				Columns:    []*schema.Column{EpisodeInfosColumns[16]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -1259,7 +1260,10 @@ var (
 			{
 				Name:    "episodeinfo_season_id_episode_number",
 				Unique:  true,
-				Columns: []*schema.Column{EpisodeInfosColumns[15], EpisodeInfosColumns[4]},
+				Columns: []*schema.Column{EpisodeInfosColumns[16], EpisodeInfosColumns[4]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "NOT provider_deleted",
+				},
 			},
 			{
 				Name:    "episodeinfo_season_number_episode_number",
@@ -1269,17 +1273,17 @@ var (
 			{
 				Name:    "episodeinfo_absolute_number",
 				Unique:  false,
-				Columns: []*schema.Column{EpisodeInfosColumns[5]},
+				Columns: []*schema.Column{EpisodeInfosColumns[6]},
 			},
 			{
 				Name:    "episodeinfo_scene_season_scene_episode",
 				Unique:  false,
-				Columns: []*schema.Column{EpisodeInfosColumns[6], EpisodeInfosColumns[7]},
+				Columns: []*schema.Column{EpisodeInfosColumns[7], EpisodeInfosColumns[8]},
 			},
 			{
 				Name:    "episodeinfo_air_date",
 				Unique:  false,
-				Columns: []*schema.Column{EpisodeInfosColumns[13]},
+				Columns: []*schema.Column{EpisodeInfosColumns[14]},
 			},
 		},
 	}
@@ -2719,6 +2723,7 @@ var (
 		{Name: "root_source", Type: field.TypeString},
 		{Name: "root_kind", Type: field.TypeString},
 		{Name: "root_id", Type: field.TypeString, Size: 128},
+		{Name: "merge_target", Type: field.TypeString, Nullable: true},
 		{Name: "policy", Type: field.TypeEnum, Enums: []string{"tv_continuing", "tv_ended", "movie", "music_artist", "music_release_group", "book_author", "comic_volume"}},
 		{Name: "priority", Type: field.TypeEnum, Enums: []string{"interactive", "change", "due", "background"}, Default: "due"},
 		{Name: "next_due_at", Type: field.TypeTime, Nullable: true},
@@ -2738,13 +2743,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "metadata_refreshes_entities_entity",
-				Columns:    []*schema.Column{MetadataRefreshesColumns[14]},
+				Columns:    []*schema.Column{MetadataRefreshesColumns[15]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "metadata_refreshes_items_item",
-				Columns:    []*schema.Column{MetadataRefreshesColumns[15]},
+				Columns:    []*schema.Column{MetadataRefreshesColumns[16]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2758,22 +2763,22 @@ var (
 			{
 				Name:    "metadatarefresh_next_due_at_priority",
 				Unique:  false,
-				Columns: []*schema.Column{MetadataRefreshesColumns[8], MetadataRefreshesColumns[7]},
+				Columns: []*schema.Column{MetadataRefreshesColumns[9], MetadataRefreshesColumns[8]},
 			},
 			{
 				Name:    "metadatarefresh_terms_deadline",
 				Unique:  false,
-				Columns: []*schema.Column{MetadataRefreshesColumns[9]},
+				Columns: []*schema.Column{MetadataRefreshesColumns[10]},
 			},
 			{
 				Name:    "metadatarefresh_entity_id",
 				Unique:  false,
-				Columns: []*schema.Column{MetadataRefreshesColumns[14]},
+				Columns: []*schema.Column{MetadataRefreshesColumns[15]},
 			},
 			{
 				Name:    "metadatarefresh_item_id",
 				Unique:  false,
-				Columns: []*schema.Column{MetadataRefreshesColumns[15]},
+				Columns: []*schema.Column{MetadataRefreshesColumns[16]},
 			},
 		},
 	}
@@ -4480,7 +4485,7 @@ var (
 			},
 			{
 				Name:    "tvpackdownload_title_slot_id_release_id",
-				Unique:  true,
+				Unique:  false,
 				Columns: []*schema.Column{TvPackDownloadsColumns[9], TvPackDownloadsColumns[5]},
 			},
 		},

@@ -209,6 +209,9 @@ type TVPackOffer struct {
 	QualityProfileID int64
 	FullSeason       bool
 	Targets          []TVPackTarget
+	// IdentityFolded means the catalogue rewired a reservation after its grab.
+	IdentityFolded bool   `json:",omitempty"`
+	IdentityTitle  string `json:",omitempty"`
 
 	// Advertised facts used by the evaluator. Keep the rest of the provider payload out of the offer.
 	PublishedAt time.Time

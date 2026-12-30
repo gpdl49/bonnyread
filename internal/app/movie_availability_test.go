@@ -11,10 +11,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/riverqueue/river/rivertype"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
@@ -217,6 +220,19 @@ func TestMovieSearchHoldGatesQueueAndRSS(t *testing.T) {
 		intent := h.app.store.Catalog.SearchIntent.Query().OnlyX(ctx)
 		if intent.State != searchintent.StateDropped || intent.Outcome == nil || intent.Outcome.Reason != "search_hold" {
 			t.Fatalf("automatic search was not dropped for the hold: %+v", intent)
+		}
+		// Older request fulfilment jobs use the same envelope as a manual
+		// search, even though the requester did not clear the hold.
+		const searchID = "request-search"
+		db := h.app.store
+		db.Catalog.Search.Create().SetID(searchID).SetItemID(h.movie).ExecX(ctx)
+		queued, err := db.Queue.Insert(ctx, workflow.Args{Action: "search", Target: searchID, ItemID: h.movie, Requester: "requester"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runFoldedQueue(t, db, map[int64]rivertype.JobState{queued.Job.ID: rivertype.JobStateCompleted})
+		if search := db.Catalog.Search.GetX(ctx, searchID); search.State != "failed" {
+			t.Fatalf("request search ran for the held movie: %+v", search)
 		}
 		owner := httpapi.WithPrincipal(ctx, access.Principal{UserID: "fixture-owner", Grants: []string{"*"}})
 		if err := h.app.ClearLibrarySearchHold(owner, slot.ID); err != nil {

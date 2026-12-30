@@ -23,8 +23,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
@@ -68,24 +66,49 @@ func eligibleEpisodeSearch(slot *ent.ItemSlot, now time.Time, interactive bool) 
 		info.UnverifiedScene || row.CatalogState != item.CatalogStateComplete {
 		return false
 	}
-	if interactive && info.SeasonNumber == 0 {
-		return slot.Monitored && placement.Monitored && slot.Coverage != itemslot.CoverageComplete
+	if !slot.Monitored || !placement.Monitored {
+		return false
 	}
-	return EpisodeView(now, row, info, slot).Wanted
+	if interactive && info.SeasonNumber == 0 {
+		return true
+	}
+	return (info.SeasonNumber > 0 || placement.Edges.Title.IncludeSpecials) &&
+		row.ReleaseAt != nil && !row.ReleaseAt.Add(time.Duration(valueOf(row.RuntimeMin))*time.Minute).After(now)
 }
 
-func tvDailyAmbiguousProblem() error {
-	return problem(http.StatusConflict, "conflict", "Another episode of this daily series has the same air date.")
+// episodeSearchWanted applies the same file cutoff used by the movie search.
+func (s *Search) episodeSearchWanted(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot, now time.Time, interactive bool) (bool, error) {
+	if !eligibleEpisodeSearch(slot, now, interactive) {
+		return false, nil
+	}
+	if slot.Coverage != itemslot.CoverageComplete {
+		return true, nil
+	}
+	incumbents, err := loadTVIncumbents(ctx, s.engine, catalog, []int64{slot.ID}, "")
+	if err != nil {
+		return false, err
+	}
+	if incumbents.shared[slot.ID] {
+		return false, nil
+	}
+	profile, err := catalog.QualityProfile.Get(ctx, slot.Edges.TitleSlot.QualityProfileID)
+	if err != nil {
+		return false, err
+	}
+	compiled, err := evaluation.CompileProfileForDomain(ctx, s.engine, catalog, profile, "tv")
+	if err != nil {
+		return false, err
+	}
+	return compiled.Wanted(ctx, evaluate.Target{Incumbents: incumbents.bySlot[slot.ID]}), nil
 }
 
 func (s *Search) CreateEpisodeSearch(ctx context.Context, tx *store.Tx, slot *ent.ItemSlot, requester string) (string, error) {
-	if !eligibleEpisodeSearch(slot, s.clock(), true) {
-		return "", problem(http.StatusConflict, "conflict", "Search requires a wanted, aired standard or daily TV episode with verified numbering.")
-	}
-	if err := checkDailyIdentity(ctx, tx.Catalog, slot); errors.Is(err, ErrDailyAmbiguous) {
-		return "", tvDailyAmbiguousProblem()
-	} else if err != nil {
+	wanted, err := s.episodeSearchWanted(ctx, tx.Catalog, slot, s.clock(), true)
+	if err != nil {
 		return "", err
+	}
+	if !wanted {
+		return "", problem(http.StatusConflict, "conflict", "Search requires a wanted, aired standard or daily TV episode with verified numbering.")
 	}
 	if err := monitoring.ClearSearchHold(ctx, tx, slot.ID); err != nil {
 		return "", err
@@ -133,9 +156,13 @@ func (s *Search) ReadEpisodeSearchResults(ctx context.Context, search *ent.TVSea
 			return nil, problem(http.StatusNotFound, "not_found", "Indexer not found.")
 		}
 	}
+	torrentConfigured, err := tvTorrentConfigured(ctx, catalog)
+	if err != nil {
+		return nil, err
+	}
 	// These rows use UTC timestamps. SQLite compares its timestamp strings
 	// lexically, so the query must use the same time basis as the write.
-	releases, err := managed.ManagedSearchResultsAt(ctx, catalog, search.ID, indexerID, time.Now().UTC())
+	releases, err := managed.ManagedSearchResultsAt(ctx, catalog, search.ID, indexerID, time.Now().UTC(), torrentConfigured)
 	if err != nil {
 		return nil, err
 	}
@@ -162,6 +189,9 @@ func (work searchAttempt) episode(ctx context.Context) error {
 		return work.failTVSearch(ctx, search.ID, nil)
 	}
 	if scope := work.Job.Args.TVRequestScope; scope != nil {
+		if slot.Coverage == itemslot.CoverageComplete {
+			return work.failTVSearch(ctx, search.ID, nil)
+		}
 		valid, err := matchesRequestSearchScope(ctx, catalog, slot, *scope)
 		if err != nil {
 			return err
@@ -178,16 +208,14 @@ func (work searchAttempt) episode(ctx context.Context) error {
 	if err != nil || tvdbID <= 0 {
 		return work.failTVSearch(ctx, search.ID, nil)
 	}
-	if err := checkDailyIdentity(ctx, catalog, slot); errors.Is(err, ErrDailyAmbiguous) {
-		return work.failTVSearch(ctx, search.ID, nil)
-	} else if err != nil {
-		return err
-	}
 	criteria := episodeCriteria(slot, series.Edges.Entity.Title, tvdbID)
 	criteria.AllowSpecial = criteria.Season == 0
-	eval, err := loadEpisodeEvaluation(ctx, work.service.engine, catalog, slot, criteria, valueOf(series.Edges.Entity.Year))
+	eval, err := loadEpisodeEvaluation(ctx, work.service.engine, catalog, slot, criteria, valueOf(series.Edges.Entity.Year), "", work.service.clock())
 	if err != nil {
 		return err
+	}
+	if eval.target.PartialFileCoverage || !eval.compiled.Wanted(ctx, eval.target) {
+		return work.failTVSearch(ctx, search.ID, nil)
 	}
 	if _, criteria.Aliases, err = SceneTitles(ctx, catalog, series.Edges.Entity.ID, criteria.Season); err != nil {
 		return err
@@ -324,6 +352,9 @@ func (s *Search) searchIndexer(ctx context.Context, row *ent.Indexer, episode ac
 	}
 	categories := acquisition.ExpandCategories(acquisition.TVCategories(row), caps)
 	queries := acquisition.TVEpisodeQueries(episode, caps, row.SearchParameters, categories)
+	if episode.Daily {
+		queries = dailyEpisodeQueries(episode, eval.dailyIDs, row, caps, categories)
+	}
 	if len(queries) == 0 {
 		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "unsupported_tv_search"}
 		return result
@@ -349,7 +380,7 @@ func (s *Search) searchIndexer(ctx context.Context, row *ent.Indexer, episode ac
 			seen[release.Key] = true
 			verdict := eval.searchVerdict(ctx, managed.ManagedResultID(row.ID, release.Key), row.ID, release)
 			result.releases = append(result.releases, verdict)
-			if managed.AutomaticPurpose(purpose) && release.Title != "" && release.Size > 0 {
+			if managed.AutomaticPurpose(purpose) && release.Title != "" && release.Size > 0 && (!episode.Daily || verdict.Matched) {
 				result.candidates = append(result.candidates, NewCandidate(managed.ManagedResultID(row.ID, release.Key), row.ID,
 					release, pendinggrab.SourceAutomatic, time.Now()))
 			}
@@ -364,8 +395,7 @@ func (s *Search) searchIndexer(ctx context.Context, row *ent.Indexer, episode ac
 	return result
 }
 
-func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, slot *ent.ItemSlot, episode acquisition.TVEpisode, year int) (*episodeEvaluation, error) {
-	now := time.Now()
+func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, slot *ent.ItemSlot, episode acquisition.TVEpisode, year int, ownRelease string, now time.Time) (*episodeEvaluation, error) {
 	profile, err := catalog.QualityProfile.Get(ctx, slot.Edges.TitleSlot.QualityProfileID)
 	if err != nil {
 		return nil, err
@@ -387,27 +417,42 @@ func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, cat
 	if err != nil {
 		return nil, err
 	}
-	downloads, err := catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemSlotIDEQ(slot.ID))).All(ctx)
+	incumbents, err := loadTVIncumbents(ctx, engine, catalog, []int64{slot.ID}, ownRelease)
 	if err != nil {
 		return nil, err
 	}
-	imported := map[string]bool{}
-	for _, row := range downloads {
-		if row.Phase == download.PhaseImported {
-			imported[row.ReleaseID] = true
-		}
-	}
-	target.Imported = func(release evaluate.Release) bool { return imported[release.ID] }
+	target.Incumbents = incumbents.bySlot[slot.ID]
+	target.PartialFileCoverage = incumbents.shared[slot.ID]
+	target.Imported = incumbents.wasImported
 	options, err := EpisodeEvaluationOptions(ctx, catalog, slot.Edges.TitleSlot, now)
 	if err != nil {
 		return nil, err
 	}
-	settings, err := torrenttransport.ReadSettings(ctx, catalog)
+	torrentConfigured, err := tvTorrentConfigured(ctx, catalog)
 	if err != nil {
 		return nil, err
 	}
-	torrentConfigured := torrenttransport.HasCredentials(settings) && settings.Mode != torrentclient.Mode(torrenttransport.BlackholeMode)
-	return &episodeEvaluation{engine: engine, torrentConfigured: torrentConfigured, compiled: compiled, profile: profile, target: target, profileGen: profile.Version, options: options}, nil
+	var dates dailyDates
+	var dailyIDs map[string]string
+	if episode.Daily {
+		seriesID := valueOf(slot.Edges.TitleSlot.Edges.Title.EntityID)
+		dates, err = loadDailyDates(ctx, catalog, seriesID, episode.AirDate)
+		if err != nil {
+			return nil, err
+		}
+		if episode.TVDBID != 0 {
+			dailyIDs, err = dailySearchIDs(ctx, catalog, seriesID)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	return &episodeEvaluation{daily: dates, dailyIDs: dailyIDs, engine: engine, torrentConfigured: torrentConfigured, compiled: compiled, profile: profile, target: target, profileGen: profile.Version, options: options}, nil
+}
+
+func tvTorrentConfigured(ctx context.Context, catalog *ent.Client) (bool, error) {
+	settings, err := torrenttransport.ReadSettings(ctx, catalog)
+	return torrenttransport.HasCredentials(settings) && settings.Mode != torrentclient.Mode(torrenttransport.BlackholeMode), err
 }
 
 // EpisodeEvaluationOptions resolves the per-placement evaluation options of a

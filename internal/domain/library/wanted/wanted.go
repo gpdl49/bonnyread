@@ -92,6 +92,9 @@ type Cutoff struct {
 // app supplies it.
 type CutoffFunc func(ctx context.Context, row Row) (Cutoff, error)
 
+// CutoffBatch evaluates a bounded set of covered pairs, keyed by ItemSlot ID.
+type CutoffBatch func(context.Context, []Row) (map[int64]Cutoff, error)
+
 // Queries runs the derived queries.
 type Queries struct {
 	Client *ent.Client
@@ -101,7 +104,7 @@ type Queries struct {
 	MovieAvailabilityDelay time.Duration
 	// Cutoff is nil when no profile evaluation is wired; cutoff-unmet is
 	// then empty.
-	Cutoff CutoffFunc
+	Cutoff CutoffBatch
 }
 
 // Filter narrows a list. The zero value lists every media kind and slot.
@@ -264,6 +267,7 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 		if err != nil {
 			return Page{}, err
 		}
+		var evaluated, covered []Row
 		for _, slot := range rows {
 			after = slot.ID
 			row, ok := q.row(slot, now, delay)
@@ -277,19 +281,29 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 			} else if missing && slot.Coverage != itemslot.CoverageComplete && row.missing() {
 				row.Reasons = append(row.Reasons, Missing)
 			}
-			if cutoff && slot.Coverage == itemslot.CoverageComplete && q.Cutoff != nil && (row.MovieAvailability == nil || row.MovieAvailability.Available) {
-				state, err := q.Cutoff(ctx, row)
-				if err != nil {
-					return Page{}, err
-				}
-				if state.Quality {
-					row.Reasons = append(row.Reasons, CutoffUnmet)
-				}
-				if state.Format {
-					row.Reasons = append(row.Reasons, FormatBelowCutoff)
-				}
-				row.Score = state.Score
+			if cutoff && slot.Coverage == itemslot.CoverageComplete && q.Cutoff != nil &&
+				(row.MovieAvailability == nil || row.MovieAvailability.Available) &&
+				(row.ItemKind != string(item.KindEpisode) || row.missing()) {
+				covered = append(covered, row)
 			}
+			evaluated = append(evaluated, row)
+		}
+		var states map[int64]Cutoff
+		if len(covered) > 0 {
+			states, err = q.Cutoff(ctx, covered)
+			if err != nil {
+				return Page{}, err
+			}
+		}
+		for _, row := range evaluated {
+			state := states[row.ItemSlotID]
+			if state.Quality {
+				row.Reasons = append(row.Reasons, CutoffUnmet)
+			}
+			if state.Format {
+				row.Reasons = append(row.Reasons, FormatBelowCutoff)
+			}
+			row.Score = state.Score
 			if len(row.Reasons) == 0 {
 				continue
 			}
@@ -298,7 +312,7 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 				return page, nil
 			}
 			page.Items = append(page.Items, row)
-			last = slot.ID
+			last = row.ItemSlotID
 		}
 		if len(rows) < batchSize {
 			return page, nil

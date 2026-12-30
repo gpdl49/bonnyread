@@ -71,6 +71,9 @@ type Effect struct {
 	// the destination already published runs it again with published set,
 	// so a step that stopped halfway completes. It must be idempotent.
 	BeforePublish func(published bool) error
+	// ValidatePublish rechecks the claim and ownership immediately before
+	// linking a verified stage, after any preparation callbacks.
+	ValidatePublish func() error
 	// Journal selects a verified stage and checkpoints publication. Both
 	// callbacks run after the file work for that checkpoint has finished.
 	Journal *TransferJournal
@@ -272,7 +275,11 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 		if effect.Journal != nil && effect.Journal.Selected != nil {
 			publicationWitness = effect.Journal.Selected.Transfer.PublishedWitness
 		}
-		err = VerifyWitness(ctx, target, destination, effect.Fingerprint, &publicationWitness, false)
+		verify := VerifyWitness
+		if effect.RequireWitness {
+			verify = VerifyOwnedWitness
+		}
+		err = verify(ctx, target, destination, effect.Fingerprint, &publicationWitness, false)
 	}
 	switch {
 	case published != nil && effect.Replaces && (errors.Is(err, ErrConflict) || effect.Journal != nil && !effect.Journal.Retired):
@@ -329,7 +336,28 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 				return err
 			}
 		}
-		if err := publishStage(ctx, target, destination, stage, effect.Fingerprint, effect.BeforePublish, effect.Journal != nil); err != nil {
+		before := effect.BeforePublish
+		if effect.RequireWitness {
+			before = func(published bool) error {
+				if effect.BeforePublish != nil {
+					if err := effect.BeforePublish(published); err != nil {
+						return err
+					}
+				}
+				saved := transfer.PublishedWitness
+				if selected := effect.Journal.Selected; selected != nil {
+					saved = selected.Transfer.PublishedWitness
+				}
+				if err := VerifyOwnedWitness(ctx, target, stage, effect.Fingerprint, &saved, false); err != nil {
+					return err
+				}
+				if effect.ValidatePublish != nil {
+					return effect.ValidatePublish()
+				}
+				return nil
+			}
+		}
+		if err := publishStage(ctx, target, destination, stage, effect.Fingerprint, before, effect.Journal != nil); err != nil {
 			return err
 		}
 		if effect.Journal != nil {
@@ -343,7 +371,11 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 		if !component(stage) || !strings.HasPrefix(stage, ".bonnyread-import-"+effect.ID+".") || !strings.HasSuffix(stage, ".part") {
 			return Transfer{}, ErrConflict
 		}
-		if err := VerifyWitness(ctx, target, stage, effect.Fingerprint, &selected.Transfer.PublishedWitness, false); err != nil {
+		verify := VerifyWitness
+		if effect.RequireWitness {
+			verify = VerifyOwnedWitness
+		}
+		if err := verify(ctx, target, stage, effect.Fingerprint, &selected.Transfer.PublishedWitness, false); err != nil {
 			return Transfer{}, err
 		}
 		return selected.Transfer, publish()
@@ -454,7 +486,7 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 				return Transfer{}, err
 			}
 			if actual != effect.Fingerprint {
-				return Transfer{}, errors.New("source changed after import was planned")
+				return Transfer{}, ErrSourceChanged
 			}
 			err = selectAndPublish()
 			return transfer, err
@@ -544,6 +576,15 @@ func CleanSelectedStage(ctx context.Context, root *os.Root, effect Effect, stage
 		return err
 	}
 	defer target.Close()
+	if effect.RequireWitness {
+		saved := effect.PublishedWitness
+		if err := VerifyOwnedWitness(ctx, target, stage, effect.Fingerprint, &saved, false); errors.Is(err, fs.ErrNotExist) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		return errors.Join(ignoreMissing(target.Remove(stage)), syncDirectory(target))
+	}
 	return removePublishedStage(ctx, target, filepath.Base(effect.Destination), stage, effect.Fingerprint)
 }
 

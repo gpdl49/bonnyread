@@ -55,7 +55,7 @@ func (Entity) Indexes() []ent.Index {
 		index.Fields("kind", "clean_title"),
 		index.Fields("parent_id", "number"),
 		index.Fields("parent_id", "number").Unique().StorageKey("entity_season_number").
-			Annotations(entsql.IndexWhere("kind = 'season'")),
+			Annotations(entsql.IndexWhere("kind = 'season' AND catalog_state <> 'tombstoned'")),
 	}
 }
 

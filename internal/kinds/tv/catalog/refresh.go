@@ -8,10 +8,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
@@ -70,6 +72,10 @@ func tvRefreshConflict(format string, args ...any) error {
 // time, the stored series is returned and nothing is written: it is a replay, or
 // another node's fetch, and the first one applied wins.
 func RefreshTVSeries(ctx context.Context, db *store.Store, input model.TVCatalogSeries) (*ent.Entity, error) {
+	return RefreshTVSeriesWithVerdicts(ctx, db, input, TVChildVerdicts{})
+}
+
+func RefreshTVSeriesWithVerdicts(ctx context.Context, db *store.Store, input model.TVCatalogSeries, verdicts TVChildVerdicts) (*ent.Entity, error) {
 	if err := validateRefresh(input); err != nil {
 		return nil, err
 	}
@@ -101,6 +107,12 @@ func RefreshTVSeries(ctx context.Context, db *store.Store, input model.TVCatalog
 		if fetchedAt.Before(tvFetchTime(applied)) {
 			return fmt.Errorf("%w: TVDB series %d", model.ErrTVRefreshStale, input.TVDBID)
 		}
+		// Apply provider verdicts before taking the membership snapshot. A
+		// redirected child in this snapshot is existing follow membership.
+		retiredSeasons := map[int64]int64{}
+		if err := verdicts.apply(ctx, tx, retiredSeasons, fetchedAt); err != nil {
+			return err
+		}
 		refresh, err := loadTVRefresh(ctx, tx, row)
 		if err != nil {
 			return err
@@ -121,11 +133,37 @@ func RefreshTVSeries(ctx context.Context, db *store.Store, input model.TVCatalog
 		if err := refresh.applyEpisodes(ctx, seasons, rows); err != nil {
 			return err
 		}
-		if err := applyNewFollowMembers(ctx, tx, row.ID, refresh.delta.Seasons.Added, refresh.delta.Episodes.Added, len(refresh.episodes) != 0, fetchedAt); err != nil {
+		if err := finishSeasonRedirects(ctx, tx, retiredSeasons); err != nil {
+			return err
+		}
+		hadMembers := row.CatalogState != entity.CatalogStateStub && len(refresh.episodes) != 0
+		if err := applyNewFollowMembers(ctx, tx, row.ID, refresh.delta.Seasons.Added, refresh.delta.Episodes.Added, hadMembers, fetchedAt); err != nil {
 			return err
 		}
 		if series, err = refresh.applySeries(ctx, input, fetchedAt); err != nil {
 			return err
+		}
+		redirected := slices.ContainsFunc(verdicts.changes, func(change childVerdict) bool { return change.redirect != "" })
+		if redirected || len(refresh.delta.Seasons.Renumbered) != 0 || len(refresh.delta.Episodes.Renumbered) != 0 {
+			if err := metadatarepo.PreserveTVPackTitle(ctx, tx, series.ID, row.Title); err != nil {
+				return err
+			}
+			if err := metadatarepo.FenceTVFoldDownloads(ctx, tx, series.ID, series.ID); err != nil {
+				return err
+			}
+			if err := metadatarepo.ReanchorTVHolds(ctx, tx, series.ID); err != nil {
+				return err
+			}
+			if verdicts.Wake != nil {
+				if err := verdicts.Wake(ctx, tx, series.ID); err != nil {
+					return err
+				}
+			}
+		}
+		if redirected {
+			if err := metadatarepo.PublishRekey(ctx, tx, "tv", series.ID); err != nil {
+				return err
+			}
 		}
 		if delta := refresh.delta; delta.SeriesUpdated || !delta.Seasons.empty() || !delta.Episodes.empty() {
 			return tx.Publish(ctx, "tv", TVRefreshedEvent, delta)
@@ -256,14 +294,14 @@ type tvEpisodeSlot struct {
 func (refresh *tvRefresh) checkNumbers(seasons []resolvedTVSeason) error {
 	omittedSeasons := map[int]bool{}
 	for _, row := range refresh.seasons {
-		if !refresh.listedRow[row.ID] {
+		if !refresh.listedRow[row.ID] && row.CatalogState != entity.CatalogStateTombstoned {
 			omittedSeasons[*row.Number] = true
 		}
 	}
 	omittedEpisodes := map[tvEpisodeSlot]bool{}
 	omittedPlacements := map[int64]bool{}
 	for _, node := range refresh.episodes {
-		if info := node.Edges.EpisodeInfo; !refresh.listedNodeID[node.ID] {
+		if info := node.Edges.EpisodeInfo; !refresh.listedNodeID[node.ID] && node.CatalogState != item.CatalogStateTombstoned {
 			omittedEpisodes[tvEpisodeSlot{info.SeasonID, info.EpisodeNumber}] = true
 			if info.AiredBeforeSeason != nil || info.AiredBeforeEpisode != nil || info.AiredAfterSeason != nil {
 				omittedPlacements[info.SeasonID] = true
@@ -488,7 +526,7 @@ func (refresh *tvRefresh) applyEpisode(ctx context.Context, node *ent.Item, seas
 	}
 	// One statement, because placements are only valid in season 0.
 	numbers := refresh.tx.Catalog.EpisodeInfo.UpdateOneID(node.ID).SetSeasonID(season.ID).
-		SetSeasonNumber(*season.Number).SetEpisodeNumber(input.EpisodeNumber)
+		SetSeasonNumber(*season.Number).SetEpisodeNumber(input.EpisodeNumber).SetProviderDeleted(false)
 	setOrClear(input.AbsoluteNumber, numbers.SetAbsoluteNumber, numbers.ClearAbsoluteNumber)
 	setOrClear(input.AirDate, numbers.SetAirDate, numbers.ClearAirDate)
 	setOrClear(input.AiredBeforeSeason, numbers.SetAiredBeforeSeason, numbers.ClearAiredBeforeSeason)

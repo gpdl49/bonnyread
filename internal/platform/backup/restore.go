@@ -124,7 +124,7 @@ func StageRestore(ctx context.Context, options StageOptions) (Staged, error) {
 	if err != nil {
 		return Staged{}, err
 	}
-	defer lock.Close()
+	defer storage.UnlockStateDir(lock)
 
 	return stageRestore(ctx, stateDir, archive, options)
 }
@@ -392,7 +392,7 @@ func ApplyPendingRestore(ctx context.Context, stateDir string, now time.Time) (*
 	if err != nil {
 		return nil, err
 	}
-	defer lock.Close()
+	defer storage.UnlockStateDir(lock)
 	if err := removeGlob(stateDir, restoreStagingGlob); err != nil {
 		return nil, err
 	}

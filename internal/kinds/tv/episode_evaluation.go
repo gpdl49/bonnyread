@@ -18,6 +18,8 @@ import (
 // once, before any release is evaluated.
 type episodeEvaluation struct {
 	engine            releaseparser.Engine
+	daily             dailyDates
+	dailyIDs          map[string]string
 	torrentConfigured bool
 	profile           *ent.QualityProfile
 	compiled          *evaluate.Compiled
@@ -28,9 +30,29 @@ type episodeEvaluation struct {
 }
 
 func (e *episodeEvaluation) verdict(ctx context.Context, id, indexerID string, release acquisition.Release) model.Release {
-	return evaluation.ReleaseVerdict(ctx, id, indexerID, release, e.engine, e.profile, e.compiled, e.target, e.options, e.libraryGen, e.profileGen, e.torrentConfigured, downloads.TorrentEvaluationTarget)
+	target, err := e.dailyTarget(release.Title)
+	if err != nil {
+		result := evaluation.NewRelease(id, release, e.libraryGen, e.profileGen)
+		result.Reasons = []string{err.Error()}
+		return result
+	}
+	return evaluation.ReleaseVerdict(ctx, id, indexerID, release, e.engine, e.profile, e.compiled, target, e.options, e.libraryGen, e.profileGen, e.torrentConfigured, downloads.TorrentEvaluationTarget)
 }
 
 func (e *episodeEvaluation) searchVerdict(ctx context.Context, id, indexerID string, release acquisition.Release) model.Release {
 	return evaluation.SearchVerdict(e.verdict(ctx, id, indexerID, release), release, e.torrentConfigured)
+}
+
+func (e *episodeEvaluation) dailyTarget(name string) (evaluate.Target, error) {
+	target := e.target
+	if e.daily == nil {
+		return target, nil
+	}
+	episode := *target.Episode
+	parsed, err := resolveDailyEpisode(e.engine, name, acquisition.TVEpisode{
+		Title: episode.SeriesTitle, Season: episode.Season, Episode: episode.Episode, AirDate: episode.AirDate,
+	}, e.daily)
+	episode.Daily, episode.AirDatePart = parsed.AirDate != "", parsed.AirDatePart
+	target.Episode = &episode
+	return target, err
 }

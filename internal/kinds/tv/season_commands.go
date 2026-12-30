@@ -82,6 +82,9 @@ func (s *Search) AuthorizeSeasonSearchJob(ctx context.Context, catalog *ent.Clie
 	if err := AuthorizeSeasonPlacement(ctx, catalog, placement, s.authorize); err != nil {
 		return err
 	}
+	if valueOf(placement.Edges.Title.SeriesType) == title.SeriesTypeDaily {
+		return SeasonSearchNotFound()
+	}
 	return tvSeasonBelongsToSeries(ctx, catalog, valueOf(placement.Edges.Title.EntityID), season)
 }
 

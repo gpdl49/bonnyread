@@ -187,3 +187,17 @@ func TestSourceInfo(t *testing.T) {
 		t.Fatal("unexpected TMDb source information")
 	}
 }
+
+func TestMovieReplacementIsReportedWithoutFollowing(t *testing.T) {
+	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/3/movie/42" {
+			t.Errorf("redirect followed: %q", r.URL.Path)
+		}
+		w.Header().Set("Location", "/3/movie/43")
+		w.WriteHeader(http.StatusMovedPermanently)
+	})
+	_, err := client.Fetch(t.Context(), ref(metadata.Movie, 42), metadata.FetchOpts{})
+	if got, ok := errors.AsType[*metadata.RedirectedError](err); !ok || got.To != ref(metadata.Movie, 43) {
+		t.Fatalf("replacement: %v", err)
+	}
+}

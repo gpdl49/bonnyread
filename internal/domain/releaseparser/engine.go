@@ -93,8 +93,11 @@ type TVRelease struct {
 	// SpecialAbsoluteNumber is a fractional absolute number such as 12.5.
 	SpecialAbsoluteNumber string
 	// AirDate is yyyy-MM-dd for daily numbering.
-	AirDate       string
-	AirDatePart   int
+	AirDate     string
+	AirDatePart int
+	// AirDateOffset and AirDateSuffix delimit the date and optional part in the parsed name.
+	AirDateOffset int    `json:"-"`
+	AirDateSuffix string `json:"-"`
 	FullSeason    bool
 	PartialSeason bool
 	SeasonPart    int

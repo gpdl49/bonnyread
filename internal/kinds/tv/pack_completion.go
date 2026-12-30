@@ -3,6 +3,7 @@ package tv
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"slices"
 	"strings"
 
@@ -22,6 +23,21 @@ import (
 var ErrPackOwnership = errors.New("TV pack catalog ownership is incomplete")
 
 func (work PackImportAttempt) Complete(ctx context.Context) error {
+	work.app.runtime.Roots.RLock()
+	defer work.app.runtime.Roots.RUnlock()
+	catalog := work.app.store.Catalog
+	row, err := downloadrow.ReadTVPack(ctx, catalog, work.Job.Args.GrabID)
+	if err != nil {
+		return err
+	}
+	if row.Phase != download.PhaseImported {
+		if err := (PackEvidence{}).VerifyImportedPack(ctx, catalog, row); err != nil {
+			if errors.Is(err, placement.ErrConflict) {
+				return errors.Join(ErrPackOwnership, err)
+			}
+			return err
+		}
+	}
 	return store.Complete(ctx, work.app.store, work.Fence, work.Job, func(tx *store.Tx) error {
 		if err := work.keys.Check(ctx, tx.SQL); err != nil {
 			return err
@@ -63,8 +79,11 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 	if len(remaining) == 0 {
 		return ErrPackOwnership
 	}
-	bound, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(pack.TitleSlotID),
-		titleslot.RootFolderIDEQ(pack.RootFolderID), titleslot.PathEQ(pack.PlacementPath)).Exist(ctx)
+	binding := catalog.TitleSlot.Query().Where(titleslot.IDEQ(pack.TitleSlotID))
+	if !pack.OfferSnapshot.IdentityFolded {
+		binding.Where(titleslot.RootFolderIDEQ(pack.RootFolderID), titleslot.PathEQ(pack.PlacementPath))
+	}
+	bound, err := binding.Exist(ctx)
 	if err != nil {
 		return err
 	}
@@ -74,6 +93,9 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 	root, err := catalog.RootFolder.Get(ctx, pack.RootFolderID)
 	if err != nil {
 		return err
+	}
+	if pack.OfferSnapshot.IdentityFolded && root.Path != pack.OfferSnapshot.RootPath {
+		return ErrPackOwnership
 	}
 	journal, err := ReadPackJournal(ctx, catalog, row.ID)
 	if err != nil {
@@ -131,6 +153,9 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 	// (DLD-047), and the Download reaches imported through its
 	// compare-and-swap (DLD-043).
 	for _, target := range row.Edges.Targets {
+		if target.Outcome == downloadtarget.OutcomeImported && valueOf(target.MediaFileID) == fileOf[target.ItemSlotID] {
+			continue
+		}
 		if err := catalog.DownloadTarget.UpdateOneID(target.ID).Where(downloadtarget.OutcomeEQ(downloadtarget.OutcomePending)).
 			SetOutcome(downloadtarget.OutcomeImported).SetMediaFileID(fileOf[target.ItemSlotID]).Exec(ctx); err != nil {
 			if ent.IsNotFound(err) {
@@ -157,8 +182,7 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 	if err := PublishDownload(ctx, tx, imported, "updated"); err != nil {
 		return err
 	}
-	// NZBFast removal after import (DLD-104). Every pack file is a private
-	// copy or reflink verified at record time, so the client's data can go.
+	// NZBFast removal re-verifies every published file when it runs (DLD-104).
 	if err := work.app.ports.PlanImportedUsenetCleanup(ctx, tx, row.ID); err != nil {
 		return err
 	}

@@ -38,6 +38,10 @@ func IngestTVSeries(ctx context.Context, db *store.Store, input model.TVCatalogS
 		known, err := tx.Catalog.ExternalID.Query().Where(catalogrow.TVDBIdentity(entity.KindSeries.String(), input.TVDBID)).WithEntity().Only(ctx)
 		if err == nil {
 			series = known.Edges.Entity
+			if known.State == externalid.StateActive && series != nil && series.CatalogState == entity.CatalogStateStub {
+				created = true
+				return completeTVStub(ctx, tx, series, input, seasons)
+			}
 			if err := compareTVSeries(ctx, tx, known, input, seasons); err != nil {
 				return err
 			}
@@ -55,16 +59,8 @@ func IngestTVSeries(ctx context.Context, db *store.Store, input model.TVCatalogS
 		if err != nil {
 			return fmt.Errorf("TVDB series %d: %w", input.TVDBID, err)
 		}
-		for _, season := range seasons {
-			row, err := catalogrow.CreateTVSeason(ctx, tx.Catalog, series, season.TVSeasonInput)
-			if err != nil {
-				return fmt.Errorf("TVDB season %d: %w", season.TVDBID, err)
-			}
-			for _, episode := range season.episodes {
-				if _, err := catalogrow.CreateTVEpisode(ctx, tx.Catalog, row, episode); err != nil {
-					return fmt.Errorf("TVDB episode %d: %w", episode.TVDBID, err)
-				}
-			}
+		if _, err := addTVStructure(ctx, tx, series, seasons); err != nil {
+			return err
 		}
 		return addIMDbSeriesLink(ctx, tx, series.ID, input.IMDbID)
 	})
@@ -72,6 +68,43 @@ func IngestTVSeries(ctx context.Context, db *store.Store, input model.TVCatalogS
 		return nil, false, err
 	}
 	return series, created, nil
+}
+
+func addTVStructure(ctx context.Context, tx *store.Tx, series *ent.Entity, seasons []resolvedTVSeason) (TVRefreshDelta, error) {
+	var added TVRefreshDelta
+	for _, season := range seasons {
+		row, err := catalogrow.CreateTVSeason(ctx, tx.Catalog, series, season.TVSeasonInput)
+		if err != nil {
+			return added, fmt.Errorf("TVDB season %d: %w", season.TVDBID, err)
+		}
+		addTVRow(&added.Seasons.Added, row.ID)
+		for _, episode := range season.episodes {
+			info, err := catalogrow.CreateTVEpisode(ctx, tx.Catalog, row, episode)
+			if err != nil {
+				return added, fmt.Errorf("TVDB episode %d: %w", episode.TVDBID, err)
+			}
+			addTVRow(&added.Episodes.Added, info.ID)
+		}
+	}
+	return added, nil
+}
+
+func completeTVStub(ctx context.Context, tx *store.Tx, series *ent.Entity, input model.TVCatalogSeries, seasons []resolvedTVSeason) error {
+	refresh := &tvRefresh{tx: tx, series: series}
+	now := time.Now()
+	row, err := refresh.applySeries(ctx, input, now)
+	if err != nil {
+		return err
+	}
+	added, err := addTVStructure(ctx, tx, row, seasons)
+	if err != nil {
+		return err
+	}
+	if err := applyNewFollowMembers(ctx, tx, row.ID, added.Seasons.Added, added.Episodes.Added, false, now); err != nil {
+		return err
+	}
+	*series = *row
+	return addIMDbSeriesLink(ctx, tx, row.ID, input.IMDbID)
 }
 
 // A replay may fill a missing link. Either unique-key conflict means the

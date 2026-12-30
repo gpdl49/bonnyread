@@ -44,6 +44,8 @@ func LibraryDeletionProblem(err error) error {
 		return &Problem{Status: http.StatusNotFound, Code: "not_found", Detail: "Library file not found."}
 	case errors.Is(err, importing.ErrFileIsSeeding):
 		return &Problem{Status: http.StatusConflict, Code: "file_is_seeding", Detail: "A torrent is seeding directly from this library file."}
+	case errors.Is(err, importing.ErrFileImporting):
+		return &Problem{Status: http.StatusConflict, Code: "file_importing", Detail: "An unfinished import uses this library file. Retry after the import settles."}
 	case errors.Is(err, placement.ErrConflict), errors.Is(err, importing.ErrMutationRejected), errors.Is(err, fs.ErrNotExist):
 		return &Problem{Status: http.StatusConflict, Code: "file_changed", Detail: "The library file or its root changed. Refresh the library before retrying."}
 	default:

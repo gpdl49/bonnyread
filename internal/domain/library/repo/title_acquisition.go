@@ -3,6 +3,7 @@ package repo
 import (
 	"context"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -66,6 +67,9 @@ func clearTitleAcquisition(ctx context.Context, tx *store.Tx, title *ent.Title, 
 	}
 	if title.ItemID != nil {
 		items = append(items, *title.ItemID)
+	}
+	if err := metadatarepo.ResolveLibraryIdentityIssues(ctx, tx, items, entities, opts.Now.UTC()); err != nil {
+		return err
 	}
 	slots, err := c.ItemSlot.Query().Where(itemslot.TitleSlotIDIn(placements...)).IDs(ctx)
 	if err != nil {

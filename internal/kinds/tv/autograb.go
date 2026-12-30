@@ -15,18 +15,21 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -220,8 +223,12 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 			}
 		}
 		opt := tvOptions(base, j.source, now)
+		target, err := snapshot.releaseTarget(j.Release.Title)
+		if err != nil {
+			return result, err
+		}
 		j.decision = snapshot.compiled.Timing(j.decision, evaluation.EvaluateRelease(j.Key, j.IndexerID, j.Release),
-			snapshot.releaseTarget(j.Release.Title), policy, j.window, opt)
+			target, policy, j.window, opt)
 	}
 	for _, j := range judgedAll {
 		j.timed = j.decision
@@ -652,6 +659,21 @@ func (s *Search) ScheduleResolve(ctx context.Context, tx *store.Tx, titleSlotID,
 		return err
 	}
 	_, err = s.db.Queue.InsertTx(ctx, tx.SQL, args, &river.InsertOpts{ScheduledAt: time.Unix(args.Due, 0).UTC()})
+	return err
+}
+
+// WakeFold rechecks holds under their surviving season and title slot.
+func (s *Search) WakeFold(ctx context.Context, tx *store.Tx, seriesID int64) error {
+	seasons := item.HasContainerWith(entity.ParentIDEQ(seriesID))
+	if err := s.ResolveHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.HasItemWith(seasons))); err != nil {
+		return err
+	}
+	queued, err := tx.Catalog.SearchIntent.Query().Where(searchintent.HasItemWith(seasons),
+		searchintent.StateEQ(searchintent.StateQueued)).Exist(ctx)
+	if err != nil || !queued {
+		return err
+	}
+	_, err = s.db.Queue.InsertTx(ctx, tx.SQL, managed.SearchQueueDispatchArgs{}, nil)
 	return err
 }
 

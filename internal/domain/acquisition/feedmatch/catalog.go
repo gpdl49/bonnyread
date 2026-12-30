@@ -8,6 +8,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
@@ -101,7 +102,7 @@ func Lookup(ctx context.Context, db *ent.Client, tv bool, names []string, refs [
 	}
 	aliases := db.AltTitle.Query().Where(alttitle.UsageIn(alttitle.UsageParse, alttitle.UsageAll))
 	if tv {
-		aliases.Where(alttitle.EntityIDNotNil(), alttitle.SourceIn(alttitle.SourceSceneMapping, alttitle.SourceXem, alttitle.SourceUser)).
+		aliases.Where(alttitle.EntityIDNotNil(), alttitle.SourceIn(alttitle.SourceSceneMapping, alttitle.SourceXem, alttitle.SourceUser, alttitle.SourceMerged)).
 			Select(alttitle.FieldEntityID, alttitle.FieldTitle)
 	} else {
 		aliases.Where(alttitle.ItemIDNotNil()).Select(alttitle.FieldItemID, alttitle.FieldTitle)
@@ -129,11 +130,11 @@ func Lookup(ctx context.Context, db *ent.Client, tv bool, names []string, refs [
 				digits := strings.TrimPrefix(ref.Value, "tt")
 				values = append(values, digits, strings.TrimLeft(digits, "0"))
 			}
-			ids = append(ids, externalid.And(externalid.ProviderEQ(ref.Provider), externalid.NamespaceEQ(ref.Namespace), externalid.ValueIn(values...)))
+			ids = append(ids, catalogrow.ExternalIdentities(ref.Provider, []string{ref.Namespace}, values))
 		}
 	}
 	for batch := range slices.Chunk(ids, 100) {
-		rows, err := db.ExternalID.Query().Where(externalid.Or(batch...), externalid.StateEQ(externalid.StateActive)).
+		rows, err := db.ExternalID.Query().Where(externalid.Or(batch...)).
 			Select(externalid.FieldProvider, externalid.FieldNamespace, externalid.FieldValue, externalid.FieldItemID, externalid.FieldEntityID).All(ctx)
 		if err != nil {
 			return nil, err

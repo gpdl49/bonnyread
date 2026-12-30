@@ -10,11 +10,13 @@ import (
 	"testing"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
@@ -41,13 +43,41 @@ func TestRemovePopulatedTitle(t *testing.T) {
 					}
 					return create.SetKind(title.KindMovie).SetItemID(f.movie.ID).SaveX(ctx)
 				}
+				var aliasTitle *ent.Title
+				if kind == "movie" {
+					aliasTitle = c.Title.Create().SetKind(title.KindMovie).SetMediaKind(title.MediaKindMovie).
+						SetItemID(f.movie2.ID).SetCreatedAt(now.Add(-time.Hour)).SaveX(ctx)
+				}
 				owner := createTitle()
+				if aliasTitle != nil {
+					f.tx(t, func(tx *store.Tx) error {
+						if err := metadatarepo.FoldTitles(ctx, tx, "movie", f.movie2.ID, f.movie.ID); err != nil {
+							return err
+						}
+						return metadatarepo.FoldItem(ctx, tx, f.movie2.ID, f.movie.ID, now)
+					})
+					owner = c.Title.GetX(ctx, aliasTitle.ID)
+				}
 				row, root, slot := f.movie, f.root, f.movieSlot
 				if kind == "tv" {
 					row, root, slot = f.episode, "list-tv", f.tvSlot
 					c.Follow.Create().SetEntityID(f.series.ID).SetSlotDefinitionID(slot).SetAdmission("all").SetMonitor("all").SetSearchOnAdd(true).ExecX(ctx)
 					c.Follow.Create().SetEntityID(f.season.ID).SetSlotDefinitionID(slot).SetAdmission("all").SetMonitor("all").SetSearchOnAdd(true).ExecX(ctx)
 				}
+				provider, namespace := "tmdb", "movie"
+				if kind == "tv" {
+					provider, namespace = "tvdb", "episode"
+				}
+				tombstone := c.ExternalID.Create().SetItemID(row.ID).SetProvider(provider).SetNamespace(namespace).
+					SetValue("999").SetState("deleted").SetConfirmedAt(now).SaveX(ctx)
+				f.tx(t, func(tx *store.Tx) error {
+					for _, code := range []string{metadatarepo.RemovedUpstream, metadatarepo.MergeBlocked} {
+						if err := metadatarepo.IdentityIssue(ctx, tx, code, metadatarepo.IdentitySubject(tombstone), map[string]string{"fixture": "identity"}, now); err != nil {
+							return err
+						}
+					}
+					return nil
+				})
 				c.SlotDefinition.Create().SetID("second").SetName("Second").SetMediaKind(slotdefinition.MediaKind(kind)).
 					SetQualityFamily("video").SetScoreDomain(kind).SetDiscriminator("second").ExecX(ctx)
 				addPlacement := func(owner *ent.Title, id string) *ent.ItemSlot {
@@ -129,6 +159,16 @@ func TestRemovePopulatedTitle(t *testing.T) {
 				}
 				if c.CatalogFile.Query().CountX(ctx) != 2 {
 					t.Fatal("kept files were lost")
+				}
+				if c.HealthIssue.Query().Where(healthissue.ResolvedAtIsNil()).ExistX(ctx) ||
+					c.ExternalID.GetX(ctx, tombstone.ID).State != "deleted" {
+					t.Fatal("title removal must resolve library issues and preserve provider tombstones")
+				}
+				if kind == "movie" {
+					alias, err := metadatarepo.FindIdentity(ctx, c, "tmdb", "movie", "2")
+					if err != nil || alias == nil || alias.State != "merged" || *alias.ItemID != f.movie.ID {
+						t.Fatalf("title removal broke the folded alias: %+v, %v", alias, err)
+					}
 				}
 				withdrawn := c.Intent.GetX(ctx, req.ID)
 				if withdrawn.Status != intent.StatusWithdrawn || withdrawn.WithdrawalReason == nil || withdrawn.AvailabilityNotified != nil {

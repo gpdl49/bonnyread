@@ -27,12 +27,14 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
@@ -47,11 +49,17 @@ func (s *Search) GrabRelease(ctx context.Context, tx *store.Tx, search *ent.TVSe
 		return nil, err
 	}
 	slot := search.Edges.ItemSlot
-	if !eligibleEpisodeSearch(slot, s.clock(), true) {
-		return nil, problem(http.StatusConflict, "conflict", "This TV episode has no eligible acquisition slot.")
-	}
 	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, slot.ID); err != nil {
 		return nil, err
+	}
+	query := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(slot.ID))
+	WithSearchSlot(query)
+	slot, err = query.Only(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !eligibleEpisodeSearch(slot, s.clock(), true) {
+		return nil, problem(http.StatusConflict, "conflict", "This TV episode has no eligible acquisition slot.")
 	}
 	if err := s.revalidateTVGrab(ctx, tx.Catalog, slot, candidate, indexerID); err != nil {
 		return nil, err
@@ -279,15 +287,7 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 	if err != nil {
 		return err
 	}
-	// Revalidate the exact current identity: a refresh may have changed the
-	// numbers or the air date since the search, or added an episode that now
-	// shares the air date.
-	if err := checkDailyIdentity(ctx, catalog, slot); errors.Is(err, ErrDailyAmbiguous) {
-		return tvDailyAmbiguousProblem()
-	} else if err != nil {
-		return err
-	}
-	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0), valueOf(series.Edges.Entity.Year))
+	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0), valueOf(series.Edges.Entity.Year), candidate.ID, s.clock())
 	if err != nil {
 		return err
 	}
@@ -305,6 +305,9 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 		return problem(http.StatusConflict, "conflict", "The configured TV library directory is unavailable.")
 	}
 	eval.target.FreeSpace = []evaluate.Space{{Location: "library", Available: free}}
+	if _, err := eval.dailyTarget(candidate.Title); errors.Is(err, ErrDailyAmbiguous) || errors.Is(err, releaseparser.ErrAmbiguousTVDate) {
+		return problem(http.StatusConflict, "conflict", err.Error())
+	}
 	checked := eval.searchVerdict(ctx, candidate.ID, indexerID, acquisition.Release{
 		Title: candidate.Title, Size: candidate.SizeBytes, Protocol: candidate.Protocol, Download: candidate.NZBURL,
 	})
@@ -316,6 +319,9 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 	case evaluation.HasFailedFinding(checked, evaluate.FreeSpace):
 		return problem(http.StatusUnprocessableEntity, "minimum_free_space", "There is insufficient free space for this release.")
 	default:
+		if slices.ContainsFunc(eval.target.Incumbents, func(holder evaluate.Incumbent) bool { return holder.Kind == evaluate.InFlight }) {
+			return GrabClaimProblem(store.ErrTVSlotBusy)
+		}
 		return problem(http.StatusUnprocessableEntity, "release_rejected", "The current TV episode and profile rejected this release.")
 	}
 }

@@ -187,6 +187,9 @@ func TestTVImportUpgradeRetiresOldFile(t *testing.T) {
 				if content, err := os.ReadFile(retired); err != nil || string(content) != upgradeOldContent {
 					t.Fatalf("retired file after the interrupted attempt = %q, %v", content, err)
 				}
+				if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
+					t.Fatalf("old file still at its original path: %v", err)
+				}
 				if _, err := os.Stat(f.destination(row)); err != nil {
 					t.Fatalf("new file not published: %v", err)
 				}

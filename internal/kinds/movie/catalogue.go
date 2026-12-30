@@ -3,7 +3,6 @@ package movie
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
@@ -24,14 +23,15 @@ const Slot = "1080p"
 
 type Catalogue struct {
 	now             func() time.Time
+	db              *ent.Client
 	legacyIndexer   func() *acquisition.Client
 	tmdb            *tmdb.Client
 	queueItemSearch func(context.Context, *store.Tx, int64, searchintent.Lane, string, *string) (int, error)
 }
 
-func NewCatalogue(legacyIndexer func() *acquisition.Client, metadata *tmdb.Client,
+func NewCatalogue(db *ent.Client, legacyIndexer func() *acquisition.Client, metadata *tmdb.Client,
 	queueItemSearch func(context.Context, *store.Tx, int64, searchintent.Lane, string, *string) (int, error), now func() time.Time) *Catalogue {
-	return &Catalogue{now: now, legacyIndexer: legacyIndexer, tmdb: metadata, queueItemSearch: queueItemSearch}
+	return &Catalogue{db: db, now: now, legacyIndexer: legacyIndexer, tmdb: metadata, queueItemSearch: queueItemSearch}
 }
 
 type Problem struct {
@@ -66,44 +66,37 @@ func (s *Catalogue) Monitor(ctx context.Context, tx *store.Tx, principal access.
 	if err := AuthorizeMonitor(ctx, tx.Catalog, principal); err != nil {
 		return nil, err
 	}
-	// Adding a monitored movie again is idempotent; another movie is added
-	// beside it (multi-movie library).
-	movies, err := catalogrow.AllMovies(ctx, tx.Catalog)
+	// Resolve redirects before checking for an existing writable slot.
+	known, err := moviecatalog.MovieByExternalID(ctx, tx.Catalog, input.ID)
 	if err != nil {
 		return nil, err
 	}
-	if i := slices.IndexFunc(movies, func(m *catalogrow.Movie) bool { return m.SlotPath == "" && m.MetadataID == input.ID }); i >= 0 {
-		prior := movies[i]
-		if !prior.Monitored {
-			if err := moviecatalog.Authorize(ctx, tx.Catalog, principal, "library:update", prior); err != nil {
-				return nil, err
+	if known != nil {
+		prior, err := catalogrow.MovieByID(ctx, tx.Catalog, known.ID)
+		switch {
+		case err == nil && prior.SlotPath == "":
+			if !prior.Monitored {
+				if err := moviecatalog.Authorize(ctx, tx.Catalog, principal, "library:update", prior); err != nil {
+					return nil, err
+				}
+				slot, err := tx.Catalog.ItemSlot.UpdateOneID(prior.ItemSlotID).SetMonitored(true).AddVersion(1).Save(ctx)
+				if err != nil {
+					return nil, err
+				}
+				if err := monitoring.PublishChange(ctx, tx, slot, "manual"); err != nil {
+					return nil, err
+				}
+				prior.Monitored = true
 			}
-			slot, err := tx.Catalog.ItemSlot.UpdateOneID(prior.ItemSlotID).SetMonitored(true).AddVersion(1).Save(ctx)
-			if err != nil {
-				return nil, err
+			if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
+				if err := moviecatalog.SetMovieRuntime(ctx, tx, prior.ID, *input.RuntimeMinutes); err != nil {
+					return nil, err
+				}
+				return catalogrow.MovieByID(ctx, tx.Catalog, prior.ID)
 			}
-			if err := monitoring.PublishChange(ctx, tx, slot, "manual"); err != nil {
-				return nil, err
-			}
-			prior.Monitored = true
-		}
-		if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
-			if err := moviecatalog.SetMovieRuntime(ctx, tx, prior.ID, *input.RuntimeMinutes); err != nil {
-				return nil, err
-			}
-			if prior, err = catalogrow.MovieByID(ctx, tx.Catalog, prior.ID); err != nil {
-				return nil, err
-			}
-		}
-		return prior, nil
-	}
-	if strings.HasPrefix(input.ID, "tmdb:") {
-		adoptedIDs := make([]string, 0, len(input.ExternalIDs))
-		for _, id := range input.ExternalIDs {
-			adoptedIDs = append(adoptedIDs, "library:"+id)
-		}
-		if slices.ContainsFunc(movies, func(m *catalogrow.Movie) bool { return slices.Contains(adoptedIDs, m.MetadataID) }) {
-			return nil, problem(409, "title_exists", "This movie already exists in the library")
+			return prior, nil
+		case err != nil && !ent.IsNotFound(err):
+			return nil, err
 		}
 	}
 	var availability *titleslot.MinimumAvailability

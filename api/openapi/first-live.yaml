@@ -4431,6 +4431,26 @@ paths:
               schema: {$ref: '#/components/schemas/MetadataCredentialTest'}
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/metadata/relink:
+    post:
+      operationId: relinkMetadata
+      summary: Preview or apply a provider ID replacement
+      description: An administrator previews a removed title or blocked TV merge, then submits the preview and any individual episode confirmations.
+      x-permission: system:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetadataRelinkRequest'
+      responses:
+        '200':
+          description: The confirmed replacement, its episode mapping and whether it was applied.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetadataRelinkImpact'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/metadata/sources:
     get:
       operationId: listMetadataSources
@@ -8436,6 +8456,52 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/SlotRequestRights'}
   schemas:
+    MetadataRelinkRequest:
+      type: object
+      required: [kind, from, to]
+      properties:
+        kind:
+          type: string
+          enum: [movie, tv]
+          x-enum-varnames: [RelinkMovie, RelinkTV]
+        from: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+        to: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+        preview: {type: string, pattern: '^[0-9a-f]{64}$'}
+        confirmed:
+          type: array
+          maxItems: 10000
+          items: {$ref: '#/components/schemas/MetadataRelinkPair'}
+    MetadataRelinkPair:
+      type: object
+      required: [from, to]
+      properties:
+        from: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+        to: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+    MetadataRelinkImpact:
+      type: object
+      required: [from, to, fromTitle, toTitle, fold, blocked, applied, preview, episodes]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        fromTitle: {type: string}
+        toTitle: {type: string}
+        fold: {type: boolean}
+        blocked: {type: boolean}
+        applied: {type: boolean}
+        preview: {type: string}
+        episodes:
+          type: array
+          items: {$ref: '#/components/schemas/MetadataRelinkEpisode'}
+    MetadataRelinkEpisode:
+      type: object
+      required: [from, to, season, number, title, verdict]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        season: {type: integer}
+        number: {type: integer}
+        title: {type: string}
+        verdict: {type: string}
     ProfileTestDomain:
       type: string
       enum: [movie, tv]

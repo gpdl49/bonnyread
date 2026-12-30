@@ -14,6 +14,8 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
@@ -57,6 +59,19 @@ func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searc
 	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, slotIDs...); err != nil {
 		return nil, err
 	}
+	covered, err := tx.Catalog.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(gains...),
+		catalogfilelink.HasFileWith(catalogfile.StateEQ(catalogfile.StatePresent))).
+		Select(catalogfilelink.FieldItemSlotID).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	present := make(map[int64]bool, len(covered))
+	for _, link := range covered {
+		present[link.ItemSlotID] = true
+	}
+	if err := CheckTVPackGain(gains, func(slotID int64) bool { return present[slotID] }); err != nil {
+		return nil, err
+	}
 	busy, err := tx.Catalog.DownloadTarget.Query().Where(downloadrow.InFlightTargets(gains...)).Exist(ctx)
 	if err != nil {
 		return nil, err
@@ -91,6 +106,21 @@ func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searc
 		return nil, err
 	}
 	return downloadrow.ReadTVPack(ctx, tx.Catalog, row.ID)
+}
+
+const TVPackCoveredGain = "PackCoveredGain"
+
+var ErrTVPackCoveredGain = errors.New("This pack would replace an episode that already has a file.")
+
+// CheckTVPackGain enforces the missing-only pack import contract until V10.
+// A full pack can still include covered episodes outside its gain.
+func CheckTVPackGain[T ~int | ~int64](gains []T, hasFile func(T) bool) error {
+	for _, gain := range gains {
+		if hasFile(gain) {
+			return ErrTVPackCoveredGain
+		}
+	}
+	return nil
 }
 
 // TVPackGainSlots returns the ItemSlots of an offer's gain episodes in

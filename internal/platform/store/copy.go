@@ -39,7 +39,7 @@ func CopySQLiteToPostgres(ctx context.Context, path string, target DatabaseConfi
 	if err != nil {
 		return nil, err
 	}
-	defer lock.Close()
+	defer storage.UnlockStateDir(lock)
 	if backup.RestorePending(directory) {
 		return nil, backup.ErrRestorePending
 	}
