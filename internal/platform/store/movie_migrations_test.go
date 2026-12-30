@@ -229,7 +229,7 @@ func TestLegacyMovieDropProjectsEveryMovie(t *testing.T) {
 
 		adopted, err := catalogrow.MovieByID(ctx, c, 501)
 		if err != nil || adopted.Monitored || adopted.RootID != "adopted" || adopted.Folder != "Adopted (2001)" ||
-			adopted.SlotPath != "/adopted/Adopted (2001)" || adopted.MetadataID != LocalMovieMetadataID("Adopted", 2001) {
+			adopted.SlotPath != "/adopted/Adopted (2001)" || adopted.MetadataID != catalogrow.LocalMovieMetadataID("Adopted", 2001) {
 			t.Fatalf("adopted movie = %+v, %v", adopted, err)
 		}
 		missing, err := catalogrow.MovieFilesOf(ctx, c, 501)

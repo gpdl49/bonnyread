@@ -69,9 +69,9 @@ func RootTarget(ctx context.Context, client *ent.Client, root string) (access.Ta
 	return access.Target{Kind: access.KindMovie, LibraryGroups: groups}, err
 }
 
-// rootsInScope reports the RootFolders whose movie rows are in scope: all,
+// RootsInScope reports the RootFolders whose movie rows are in scope: all,
 // or the listed roots.
-func rootsInScope(ctx context.Context, client *ent.Client, scope access.Scope) (all bool, roots []string, err error) {
+func RootsInScope(ctx context.Context, client *ent.Client, scope access.Scope) (all bool, roots []string, err error) {
 	all, groups := scope.LibraryGroups(access.KindMovie)
 	if all {
 		return true, nil, nil
@@ -83,7 +83,7 @@ func rootsInScope(ctx context.Context, client *ent.Client, scope access.Scope) (
 // ScopeFilter is ScopeFilter as a movie query predicate (IAM-060). It
 // returns nil when every movie is in scope and none=true when no movie is.
 func ScopeFilter(ctx context.Context, client *ent.Client, scope access.Scope) (filter predicate.Item, none bool, err error) {
-	all, roots, err := rootsInScope(ctx, client, scope)
+	all, roots, err := RootsInScope(ctx, client, scope)
 	if err != nil || all {
 		return nil, false, err
 	}
