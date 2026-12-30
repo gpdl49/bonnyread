@@ -43,6 +43,9 @@ type Store struct {
 	Queue    *river.Client[*sql.Tx]
 	// OnPublish participates in the caller's outbox transaction. Set before workers start.
 	OnPublish func(context.Context, *Tx, *ent.Event) error
+	// AvailabilityObserver captures request availability before catalog writes.
+	// Set during application setup, before workers start.
+	AvailabilityObserver func(context.Context, *Tx, AvailabilityImpact) error
 	// NodeID is recorded as each change-log row's origin node (PLT-067).
 	NodeID string
 	// Audience derives a change's ACL metadata when the publisher does not
@@ -171,13 +174,16 @@ func (driver transactionDriver) Tx(context.Context) (dialect.Tx, error) {
 func (transactionDriver) Close() error { return nil }
 
 type Tx struct {
-	pcdFormatFacts func(domain, title string) (cond.Facts, error)
-	SQL            *sql.Tx
-	Catalog        *ent.Client
-	onPublish      func(context.Context, *Tx, *ent.Event) error
-	postgres       bool
-	node           string
-	audience       func(topic, kind string, payload json.RawMessage) *Audience
+	availabilityObserver func(context.Context, *Tx, AvailabilityImpact) error
+	availabilityObserved map[int64]struct{}
+	availabilityChecks   []func() error
+	pcdFormatFacts       func(domain, title string) (cond.Facts, error)
+	SQL                  *sql.Tx
+	Catalog              *ent.Client
+	onPublish            func(context.Context, *Tx, *ent.Event) error
+	postgres             bool
+	node                 string
+	audience             func(topic, kind string, payload json.RawMessage) *Audience
 	// txid caches pg_current_xact_id() once the transaction publishes.
 	txid   int64
 	rung   bool
@@ -202,9 +208,14 @@ func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
 	}
 	driver := transactionDriver{entsql.NewDriver(engine, entsql.Conn{ExecQuerier: tx})}
 	workTx := &Tx{SQL: tx, Catalog: newCatalog(ent.Driver(driver)), onPublish: store.OnPublish, pcdFormatFacts: store.PcdFormatFacts,
-		postgres: store.IsPostgres(), node: store.NodeID, audience: store.Audience}
+		postgres: store.IsPostgres(), node: store.NodeID, audience: store.Audience, availabilityObserver: store.AvailabilityObserver}
 	if err := work(workTx); err != nil {
 		return err
+	}
+	for _, check := range workTx.availabilityChecks {
+		if err := check(); err != nil {
+			return err
+		}
 	}
 	if workTx.fenced && store.queueWorkExpired() {
 		return ErrStaleClaim

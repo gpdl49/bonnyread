@@ -328,6 +328,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		return err
 	}
 	app.setupRequests()
+	if err := app.requests.SeedAvailabilityNotices(ctx); err != nil {
+		return fmt.Errorf("seed request availability notices: %w", err)
+	}
 	if err := app.credentials.RecoverSanitisedOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}

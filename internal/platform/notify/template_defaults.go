@@ -171,6 +171,11 @@ var defaultTemplates = map[string]contract.Template{
 		Text:    "A request is waiting for approval. Open Bonnyread for details.\n\nRequest {{data.requestId}} ({{data.mediaKind}}, slot {{data.slotId}}) is waiting for approval.\n" + textFooter,
 		HTML:    htmlPage("Request waiting for approval", `<p>Request {{data.requestId}} ({{data.mediaKind}}, slot {{data.slotId}}) is waiting for approval. Open Bonnyread for details.</p>`),
 	},
+	contract.RequestAvailable: {
+		Subject: "Request {{data.requestId}} is available",
+		Text:    "Your request is available. Open Bonnyread for details.\n\nRequest {{data.requestId}} in slot {{data.slotId}} is complete.\n" + textFooter,
+		HTML:    htmlPage("Request available", `<p>Your request {{data.requestId}} in slot {{data.slotId}} is complete. Open Bonnyread for details.</p>`),
+	},
 	contract.RequestApproved: {
 		Subject: "Request {{data.requestId}} approved",
 		Text:    "A request was approved. Open Bonnyread for details.\n\nRequest {{data.requestId}} ({{data.mediaKind}}, slot {{data.slotId}}) was approved.\n" + textFooter,
@@ -283,6 +288,10 @@ func SyntheticEvent(eventType string, instance contract.Instance, now time.Time)
 			profile["conflicts"], profile["entityId"], profile["entityKind"], profile["entityName"] = 1, "7", "quality_profile", "1080p Quality"
 		}
 		data = profile
+	case contract.RequestAvailable:
+		source.Actor = contract.Actor{Type: "system", ID: "request.availability_changed"}
+		source.Subject = contract.Subject{Kind: "request", ID: "5", Slot: "tv-hd"}
+		data = contract.RequestAvailabilityData{RequestID: "5", SlotID: "tv-hd", Status: "complete"}
 	case contract.RequestFulfilmentFailed:
 		source.Actor = contract.Actor{Type: "system", ID: "request_fulfil"}
 		source.Subject = contract.Subject{Kind: "request", ID: "5", Slot: "tv-hd"}

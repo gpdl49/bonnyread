@@ -74,7 +74,7 @@ func CreateUserRequest(ctx context.Context, tx *store.Tx, input UserRequestInput
 		return nil, errors.New("request slot media kind mismatch")
 	}
 	create := tx.Catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetCreatedAt(now).SetUpdatedAt(now).SetSlotDefinitionID(scope.SlotID).
-		SetRequestedBy(req.RequestedBy()).SetIncludeSpecials(scope.IncludeSpecials).
+		SetRequestedBy(req.RequestedBy()).SetIncludeSpecials(scope.IncludeSpecials).SetAvailabilityNotified(false).
 		SetIgnoreQuota(input.BypassQuota).SetNillablePreset(input.Preset).SetNillableSearchOnFulfil(input.SearchOnFulfil).
 		SetStatus(intent.Status(req.Status()))
 	var units int64
