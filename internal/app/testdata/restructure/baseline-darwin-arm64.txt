@@ -149,6 +149,8 @@
   TestCardigannIndexerSearchRSSAndGrab
   TestCardigannSharedSessionSingleFlight
   TestCatalogSubtitleRescan
+  TestCatalogueFoldQueuedMovieJobs
+  TestCatalogueFoldQueuedTVJobs
   TestClientActionFinalFailure
   TestClientActionFinalFailureDuringObservation
   TestConcurrentOwnerRemovalsKeepAnOwner
@@ -211,6 +213,7 @@
   TestHardRestartAfterSelectingMovieStage
   TestHardRestartAfterTVImportPublication
   TestHardRestartAfterTVSubmission
+  TestHardRestartAfterTVUpgradePublication
   TestHardRestartBeforeImportPublication
   TestHardRestartKeepsForeignTVFile
   TestHardRestartMovieUpgradeAfterRetirement
@@ -493,11 +496,22 @@
   TestTVCatalogAccessAndPagination
   TestTVCatalogTMDbIMDbLink
   TestTVCopyLeavesRootFoldersResponsive
+  TestTVDailyAdoptAndScan
+  TestTVDailyAutomaticIndexerImport
   TestTVDailyEpisodeWorkflow
+  TestTVDailyReservedDownloadSurvivesRenumberingAndTombstone
+  TestTVDailySeasonScale
   TestTVDelaySlotsAndEvaluationOptions
   TestTVDownloadCategoryHealth
   TestTVDownloadToJournaledImport
   TestTVEpisodeSearchHTTP
+  TestTVEpisodeUpgrade
+  TestTVEpisodeUpgradeFormat
+  TestTVEpisodeUpgradePreservesSharedFile
+  TestTVEpisodeUpgradePropers
+  TestTVEpisodeUpgradeRefusesLateEqualAndWorse
+  TestTVEpisodeUpgradeReservedAcrossFold
+  TestTVEpisodeUpgradeRevalidatesHoldsAndRaces
   TestTVEpisodeWorkflow
   TestTVFailedGrabPromotesFallback
   TestTVFetchPolicy
@@ -552,6 +566,7 @@
   TestTVMonitoringRootRejectsOverlap
   TestTVNamingSchemesHTTP
   TestTVOpenAPIExposureMatchesLiveRoutes
+  TestTVPackBlockedRetryAcrossFold
   TestTVPackCompletionFencesAndRollback
   TestTVPackContentChecks
   TestTVPackImportAdoptsLegacyPublishedStage
@@ -559,6 +574,8 @@
   TestTVPackImportPartialRestoreReplay
   TestTVPackImportRefusalFails
   TestTVPackImportRefusals
+  TestTVPackImportStartupRecovery
+  TestTVPackJournalDefersFold
   TestTVPackRechecksContentBeforeResumingSavedPlan
   TestTVPackReservationStatusHTTP
   TestTVPackRetryImportCompetingHTTP
@@ -590,6 +607,8 @@
   TestTVTorrentClaimNeedsClient
   TestTVTorrentDownloadToJournaledImport
   TestTVTorrentProcessingHoldReleasesToTheJournal
+  TestTVUpgradeRSSPackGain
+  TestTVUpgradeSearchRejectsPacksWithCoveredGain
   TestTVVanishedGrabResolvesHolds
   TestTorrentActivityBody
   TestTorrentAddUsesTypedPayloads
@@ -1417,6 +1436,7 @@
   TestTVIntervals
 [internal/domain/metadata/repo]
   TestCreateTVEpisodeFromAirSchedule
+  TestFoldCatalogueReferences
   TestTMDbTermsDeadlineAndPurge
   TestTVDBAiringReleaseAt
   TestTVDBCountryZonesLoad
@@ -1438,6 +1458,7 @@
   TestLiveTMDb
   TestLiveValidateTMDb
   TestMalformedResponse
+  TestMovieReplacementIsReportedWithoutFollowing
   TestMovieSearchExcludesAdult
   TestPurgeDocumentDropsTVContentRatings
   TestPurgeDocumentKeepsIdentityAndDropsDescriptions
@@ -1658,6 +1679,7 @@
 [internal/domain/releaseparser/arr]
   TestEngineJSON
   TestEngineSentinels
+  TestTVCutoffFactsUseFullParserQuality
 [internal/domain/releaseparser/arr/movie]
   FuzzDashGroupStart
   FuzzMovieParse
@@ -1690,8 +1712,10 @@
 [internal/domain/releaseparser/arr/tv]
   FuzzMatchCoverage
   FuzzTVParse
+  TestAmbiguousDailyDate
   TestCoverageExcludesSingleEpisode
   TestDailyNamesStayOutOfStandardMatching
+  TestDailyTitleEndingInYear
   TestIntegerFollowsDotNet
   TestMatchCoverage
   TestMatchCoverageSyntheticCorpus
@@ -1773,6 +1797,7 @@
   TestUnsupportedFieldsCarryNoValueOrTarget
 [internal/kinds/movie]
   TestMovieChangePlannerWith5000Movies
+  TestMovieIdentityFoldAndRelink
   TestMovieMetadataNotFoundAnd200DayOutage
   TestMovieRefreshFollowsAdoptionTitleAndYearOnceTheyMatchTMDb
 [internal/kinds/movie/catalog]
@@ -1780,6 +1805,7 @@
   TestCreateMovieWithoutRoot
   TestUpgradeOldCatalogForAdoption
 [internal/kinds/tv]
+  TestTVDailyIndexerQueries
   TestTVPayloadClaims
   TestTVPayloadDailyClaims
 [internal/kinds/tv/catalog]
@@ -1836,9 +1862,14 @@
   TestTVAcquisitionEligibility
   TestTVAddPathsRecordIntents
   TestTVFileLinksSeveralEpisodes
+  TestTVIdentityChildRedirectPublishesSeriesRekey
+  TestTVIdentityDeletionAndRekey
+  TestTVIdentityFold
+  TestTVIdentityFold1000EpisodesSQLite
   TestTVImportJournalIsWrittenOnce
   TestTVLibraryAndScopedTitles
   TestTVObservationSharesFenceAndQueue
+  TestTVPackClaimRefusesCoveredGain
   TestTVPackGrabExclusionAndRollback
   TestTVPackGrabLogicalBackup
   TestTrackAndRefresh
@@ -2162,6 +2193,7 @@
 [internal/platform/storage]
   TestBackupPublishesDurablyWithoutReplacing
   TestPublishAndSyncDir
+  TestSQLiteCloseUnlocksInheritedFile
   TestSQLiteConformanceWriterLockAndBusy
   TestSQLiteWriterLockAndRestore
 [internal/platform/store]
@@ -2170,6 +2202,7 @@
   TestBlackholeUpgradeOldDownload
   TestCatalogFileConstraints
   TestCatalogFilesMigrationIsExpandOnly
+  TestCatalogIdentityPopulatedUpgrade
   TestCatalogSubtitleUpgrade
   TestChangeCursorRoundTrip
   TestChangeLogSQLiteOrderAuditAndBounds

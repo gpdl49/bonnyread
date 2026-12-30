@@ -13,6 +13,7 @@ import (
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
@@ -29,6 +30,28 @@ type ResolvedRequestTarget struct {
 
 func (s *Catalogue) ResolveRequestTarget(ctx context.Context, target request.ExternalTarget, checkReference request.CheckExternalReference) (*ResolvedRequestTarget, error) {
 	ref := metadata.Ref{Source: tvdb.SourceID, Kind: metadata.Series, ID: target.ID}
+	namespace := "series"
+	if target.Provider == "tmdb" {
+		namespace = "tv"
+	}
+	known, err := metadatarepo.FindIdentity(ctx, s.db.Catalog, target.Provider, namespace, target.ID)
+	if err != nil {
+		return nil, err
+	}
+	if known != nil && known.EntityID != nil {
+		row, err := SeriesRecord(ctx, s.db.Catalog, *known.EntityID)
+		if err != nil {
+			return nil, err
+		}
+		if target.Provider == "tmdb" || row.Value != target.ID {
+			if err := checkReference(ctx, "tvdb", "series", row.Value); err != nil {
+				return nil, err
+			}
+		}
+		if row.Edges.Entity.CatalogState != entity.CatalogStateStub {
+			return &ResolvedRequestTarget{seriesID: *known.EntityID, seasons: target.SeasonNumbers}, nil
+		}
+	}
 	var imdbID string
 	var tmdbID int64
 	if target.Provider == "tmdb" {
@@ -79,7 +102,7 @@ func (r *ResolvedRequestTarget) Apply(ctx context.Context, tx *store.Tx, scope *
 	scope.EntityID = r.seriesID
 	for _, number := range r.seasons {
 		season, err := tx.Catalog.Entity.Query().Where(entity.KindEQ(entity.KindSeason), entity.ParentIDEQ(r.seriesID),
-			entity.NumberEQ(number)).Only(ctx)
+			entity.NumberEQ(number), entity.CatalogStateNEQ(entity.CatalogStateTombstoned)).Only(ctx)
 		if err != nil {
 			return problem(http.StatusUnprocessableEntity, "validation_failed", "The series has no season "+strconv.Itoa(number)+".")
 		}

@@ -276,7 +276,7 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 			return nil, importpipeline.AlreadyImported, nil
 		}
 		err = db.Transact(ctx, func(tx *store.Tx) error {
-			if err := checkFence(ctx, tx); err != nil {
+			if err := FenceDownloadVersion(checkFence, row.ID, row.Version)(ctx, tx); err != nil {
 				return err
 			}
 			if err := tx.Catalog.DownloadTarget.Update().Where(downloadtarget.IDEQ(target.ID),

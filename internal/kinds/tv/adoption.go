@@ -234,8 +234,7 @@ func catalogTVSeries(ctx context.Context, catalog *ent.Client, metadataID string
 	if source != string(tvdb.SourceID) {
 		return nil, nil
 	}
-	row, err := catalog.ExternalID.Query().Where(externalid.ProviderEQ(string(tvdb.SourceID)),
-		externalid.NamespaceEQ(string(metadata.Series)), externalid.ValueEQ(value), externalid.StateEQ(externalid.StateActive),
+	row, err := catalog.ExternalID.Query().Where(catalogrow.ExternalIdentity(string(tvdb.SourceID), string(metadata.Series), value),
 		externalid.HasEntityWith(entity.KindEQ(entity.KindSeries))).WithEntity().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil

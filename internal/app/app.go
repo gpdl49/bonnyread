@@ -414,6 +414,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	// Keep routing and the River insert inside the publisher's transaction.
 	naming := app.namingService()
 	app.store.OnPublish = func(ctx context.Context, tx *store.Tx, row *ent.Event) error {
+		if err := app.wakeIdentityWork(ctx, tx, row); err != nil {
+			return err
+		}
 		if err := naming.OnPublish(ctx, tx, row); err != nil {
 			return err
 		}

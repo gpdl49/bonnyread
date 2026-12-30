@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -191,6 +192,11 @@ func (c *Client) send(ctx context.Context, token, path string, query url.Values,
 		}
 		return result, nil
 	}
+	if res.StatusCode == http.StatusMovedPermanently || res.StatusCode == http.StatusPermanentRedirect {
+		if replacement := replacementRef(req, res, path); replacement.ID != "" {
+			return metadata.FetchResult{}, &metadata.RedirectedError{To: replacement}
+		}
+	}
 	if res.StatusCode != http.StatusOK {
 		err := c.statusError(res.StatusCode, res.Header.Get("Retry-After"))
 		if _, ok := errors.AsType[*metadata.AuthError](err); ok && path != "/authentication" && c.rejected != nil {
@@ -207,6 +213,30 @@ func (c *Client) send(ctx context.Context, token, path string, query url.Values,
 		return metadata.FetchResult{}, errors.New("invalid TMDb response JSON")
 	}
 	return result, nil
+}
+
+// replacementRef accepts only canonical IDs on the original API origin.
+// A redirect is never followed by the HTTP layer or given our credentials.
+func replacementRef(req *http.Request, res *http.Response, path string) metadata.Ref {
+	loc, err := res.Location()
+	if err != nil || loc.User != nil || loc.Scheme != req.URL.Scheme || loc.Host != req.URL.Host {
+		return metadata.Ref{}
+	}
+	for _, route := range []struct {
+		path string
+		kind metadata.EntityKind
+	}{{"/movie/", metadata.Movie}, {"/tv/", metadata.Series}} {
+		if _, ok := strings.CutPrefix(path, route.path); !ok {
+			continue
+		}
+		if value, ok := strings.CutPrefix(loc.Path, "/3"+route.path); ok && loc.Path != req.URL.Path {
+			id, err := strconv.ParseInt(value, 10, 64)
+			if err == nil && id > 0 && value == strconv.FormatInt(id, 10) {
+				return ref(route.kind, id)
+			}
+		}
+	}
+	return metadata.Ref{}
 }
 
 func (c *Client) statusError(status int, retryAfter string) error {

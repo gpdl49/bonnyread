@@ -36,15 +36,19 @@ func (work *DownloadAttempt) finishNotWanted(ctx context.Context, tx *store.Tx, 
 }
 
 func (work *DownloadAttempt) PlaceImport(ctx context.Context, root *ent.RootFolder, adoption *libraryadoption.Library, effect placement.Effect) (placement.Transfer, error) {
-	return work.placeImport(ctx, root, adoption, effect, nil)
+	return work.placeImport(ctx, nil, root, adoption, effect, nil)
 }
 
-func (work *DownloadAttempt) placeImport(ctx context.Context, root *ent.RootFolder, adoption *libraryadoption.Library, effect placement.Effect, upgrade *importing.UpgradePlan) (placement.Transfer, error) {
+func (work *DownloadAttempt) placeImport(ctx context.Context, row *ent.Download, root *ent.RootFolder, adoption *libraryadoption.Library, effect placement.Effect, upgrade *importing.UpgradePlan) (placement.Transfer, error) {
 	owner := effect.ID
 	if work.Job != nil {
 		owner = work.Job.Args.Target
 	}
-	return importing.PlaceImport(ctx, work.search.db, work.stateDir, owner, work.checkFence, root, effect, upgrade, adoption.CheckWrite, work.holdRoot,
+	fence := work.checkFence
+	if row != nil {
+		fence = importing.FenceDownloadVersion(fence, row.ID, row.Version)
+	}
+	return importing.PlaceImport(ctx, work.search.db, work.stateDir, owner, fence, root, effect, upgrade, adoption.CheckWrite, work.holdRoot,
 		work.ports.SuppressWatch, func(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
 			return work.files.Commit(ctx, effect)
 		})

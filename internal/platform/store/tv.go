@@ -92,6 +92,6 @@ func (store *Store) TVEpisodeByTVDBID(ctx context.Context, tvdbID int64) (*ent.E
 }
 
 func (store *Store) TVSeason(ctx context.Context, seriesID int64, number int) (*ent.Entity, error) {
-	return store.Catalog.Entity.Query().Where(entity.KindEQ(entity.KindSeason), entity.ParentIDEQ(seriesID), entity.NumberEQ(number),
+	return store.Catalog.Entity.Query().Where(entity.KindEQ(entity.KindSeason), entity.ParentIDEQ(seriesID), entity.NumberEQ(number), entity.CatalogStateNEQ(entity.CatalogStateTombstoned),
 		entity.HasParentWith(entity.KindEQ(entity.KindSeries))).Only(ctx)
 }

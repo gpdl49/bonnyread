@@ -24,6 +24,9 @@ type Attempt struct {
 	Fence store.Fence
 	// Keys holds a library action's concurrency keys (IMP-093, IMP-094).
 	Keys *jobkey.Ring
+	// The title key protects the current owner of a download's placement.
+	// A catalogue fold can retarget the download between attempts.
+	downloadTitleID int64
 }
 
 // IOQueue runs library file work: import, its Clean step, metadata writes,
@@ -58,6 +61,9 @@ func (work *Attempt) HoldLibraryKey(ctx context.Context, db *store.Store, nodeID
 	if err != nil || !ok {
 		return ctx, err
 	}
+	if work.Job.Args.Action != "reindex" {
+		work.downloadTitleID = titleID
+	}
 	return work.HoldTitle(ctx, db, nodeID, titleID)
 }
 
@@ -89,7 +95,19 @@ func (work Attempt) ReleaseKeys(ctx context.Context) {
 }
 
 func (work Attempt) CheckKeys(ctx context.Context, tx *store.Tx) error {
-	return libraryroots.CheckKeys(ctx, work.Keys, tx)
+	if err := libraryroots.CheckKeys(ctx, work.Keys, tx); err != nil {
+		return err
+	}
+	if work.downloadTitleID != 0 {
+		titleID, ok, err := downloadTitle(ctx, tx.Catalog, work.Job.Args.Target)
+		if err != nil {
+			return err
+		}
+		if ok && titleID != work.downloadTitleID {
+			return river.JobSnooze(time.Second)
+		}
+	}
+	return nil
 }
 
 // ReindexTitle resolves the title for a movie item.

@@ -79,8 +79,11 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 	if len(remaining) == 0 {
 		return ErrPackOwnership
 	}
-	bound, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(pack.TitleSlotID),
-		titleslot.RootFolderIDEQ(pack.RootFolderID), titleslot.PathEQ(pack.PlacementPath)).Exist(ctx)
+	binding := catalog.TitleSlot.Query().Where(titleslot.IDEQ(pack.TitleSlotID))
+	if !pack.OfferSnapshot.IdentityFolded {
+		binding.Where(titleslot.RootFolderIDEQ(pack.RootFolderID), titleslot.PathEQ(pack.PlacementPath))
+	}
+	bound, err := binding.Exist(ctx)
 	if err != nil {
 		return err
 	}
@@ -90,6 +93,9 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 	root, err := catalog.RootFolder.Get(ctx, pack.RootFolderID)
 	if err != nil {
 		return err
+	}
+	if pack.OfferSnapshot.IdentityFolded && root.Path != pack.OfferSnapshot.RootPath {
+		return ErrPackOwnership
 	}
 	journal, err := ReadPackJournal(ctx, catalog, row.ID)
 	if err != nil {

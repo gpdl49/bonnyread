@@ -2949,6 +2949,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metadata/relink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview or apply a provider ID replacement
+         * @description An administrator previews a removed title or blocked TV merge, then submits the preview and any individual episode confirmations.
+         */
+        post: operations["relinkMetadata"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/metadata/sources": {
         parameters: {
             query?: never;
@@ -5637,6 +5657,37 @@ export interface webhooks {
 }
 export interface components {
     schemas: {
+        MetadataRelinkRequest: {
+            /** @enum {string} */
+            kind: "movie" | "tv";
+            from: string;
+            to: string;
+            preview?: string;
+            confirmed?: components["schemas"]["MetadataRelinkPair"][];
+        };
+        MetadataRelinkPair: {
+            from: string;
+            to: string;
+        };
+        MetadataRelinkImpact: {
+            from: string;
+            to: string;
+            fromTitle: string;
+            toTitle: string;
+            fold: boolean;
+            blocked: boolean;
+            applied: boolean;
+            preview: string;
+            episodes: components["schemas"]["MetadataRelinkEpisode"][];
+        };
+        MetadataRelinkEpisode: {
+            from: string;
+            to: string;
+            season: number;
+            number: number;
+            title: string;
+            verdict: string;
+        };
         /**
          * @description Score domain; selects the parser and the domain-scoped scores and conditions.
          * @enum {string}
@@ -15798,6 +15849,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetadataCredentialTest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    relinkMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataRelinkRequest"];
+            };
+        };
+        responses: {
+            /** @description The confirmed replacement, its episode mapping and whether it was applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataRelinkImpact"];
                 };
             };
             default: components["responses"]["Problem"];
