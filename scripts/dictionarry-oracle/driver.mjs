@@ -55,6 +55,7 @@ output.on('line', (line) => {
     try {
         const result = JSON.parse(line);
         if (result.status !== 200 || result.value == null) {
+            if (result.failure === 'regex timeout') parserFailure ||= 'regex timeout';
             throw new Error('parser request failed');
         }
         resolve(result.value);

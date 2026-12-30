@@ -657,6 +657,9 @@ func runProfilarr(t *testing.T, ctx context.Context, dir string, data *pcd, patt
 	if err != nil {
 		var result struct{ Failure string }
 		_ = json.Unmarshal(output, &result)
+		if result.Failure == "regex timeout" {
+			t.Fatal("Profilarr regex timeout after three attempts")
+		}
 		if (result.Failure == "entity evaluation" || result.Failure == "batch pattern matching") || regexp.MustCompile(`^(pattern|release) [0-9]+( validation)?$`).MatchString(result.Failure) {
 			t.Fatalf("Profilarr failed during %s", result.Failure)
 		}
