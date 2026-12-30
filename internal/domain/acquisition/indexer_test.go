@@ -123,7 +123,9 @@ func TestZnabReleaseAttributes(t *testing.T) {
 				"magneturl":            "magnet:?xt=urn:btih:0123456789012345678901234567890123456789",
 				"downloadvolumefactor": "0.5", "uploadvolumefactor": "2", "minimumratio": "1.5",
 				"minimumseedtime": "3600", "imdb": "42", "imdbid": "tt42", "tmdbid": "12",
-				"tvdbid": "34", "tvmazeid": "56", "poster": "test", "group": "alt.example",
+				"tvdbid": "34", "tvmazeid": "56", "traktid": "78", "doubanid": "90",
+				"mbid": "00000000-0000-4000-8000-000000000000", "isbn": "9780000000000",
+				"poster": "test", "group": "alt.example",
 				"usenetdate": "Wed, 30 Dec 2026 00:00:00 +0000",
 			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -158,9 +160,11 @@ func TestZnabPayloadErrorsAndChallenge(t *testing.T) {
 					w.Header().Set("Server", "cloudflare")
 					w.WriteHeader(http.StatusForbidden)
 					fmt.Fprint(w, "<title>Just a moment</title>synthetic-cookie")
+				case "auth":
+					fmt.Fprint(w, `<error code="900" description="Login failed: synthetic-cookie"/>`)
 				case "limit":
 					w.Header().Set("Retry-After", "90")
-					fmt.Fprint(w, `<error code="900" description="API limit reached: synthetic-api-key"/>`)
+					fmt.Fprint(w, `<error code="900" description="API rate limit exceeded: synthetic-api-key"/>`)
 				default:
 					fmt.Fprint(w, "synthetic-passkey")
 				}
@@ -177,6 +181,7 @@ func TestZnabPayloadErrorsAndChallenge(t *testing.T) {
 			}
 			var unavailable *ErrReleaseUnavailable
 			var invalid *ErrPayloadInvalid
+			var auth *ErrAuthFailed
 			var backoff *ErrBackoff
 			for _, tc := range []struct {
 				id    string
@@ -185,6 +190,7 @@ func TestZnabPayloadErrorsAndChallenge(t *testing.T) {
 			}{
 				{"deleted", &unavailable, "release_unavailable"},
 				{"invalid", &invalid, "definition"},
+				{"auth", &auth, "auth"},
 				{"challenge", &backoff, "transient"},
 				{"limit", &backoff, "rate_limited"},
 			} {
@@ -199,5 +205,21 @@ func TestZnabPayloadErrorsAndChallenge(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestZnabAdvertisedDefaultPageSize(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<caps><limits default="25"/></caps>`)
+	}))
+	defer server.Close()
+	client, err := NewIndexer(server.URL, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.CloseIdleConnections()
+	caps, err := client.Capabilities(t.Context())
+	if err != nil || caps.MaxPage != 25 {
+		t.Fatalf("default page size = %d, error = %v", caps.MaxPage, err)
 	}
 }
