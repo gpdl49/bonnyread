@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
@@ -49,7 +51,7 @@ func namingFromPreset(p *ent.NamingPreset) (namingscheme.Kind, model.NamingTempl
 		skipped = append(skipped, skippedField(field, unknownPresetValue))
 		return builtin
 	}
-	builtin := builtinScheme(kind)
+	builtin := namingsvc.BuiltinScheme(kind)
 	options := model.NamingOptions{
 		Rename: p.Rename, ColonMode: string(builtin.Options.ColonMode), IllegalMode: string(naming.IllegalDelete),
 	}
@@ -79,18 +81,18 @@ func namingFromPreset(p *ent.NamingPreset) (namingscheme.Kind, model.NamingTempl
 // checkPresetNaming refuses a preset whose formats this server cannot render,
 // naming the tokens it does not have, so no broken template is written.
 func checkPresetNaming(kind namingscheme.Kind, templates model.NamingTemplates, options model.NamingOptions) error {
-	input := gen.NamingSchemeInput{Templates: namingTemplatesResource(templates), Options: gen.NamingOptions{
-		Rename: options.Rename, ColonMode: gen.NamingOptionsColonMode(options.ColonMode),
-		IllegalMode: gen.NamingOptionsIllegalMode(options.IllegalMode),
+	input := namingsvc.NamingSchemeInput{Templates: namingsvc.NamingTemplatesResource(templates), Options: namingsvc.NamingOptions{
+		Rename: options.Rename, ColonMode: namingsvc.NamingOptionsColonMode(options.ColonMode),
+		IllegalMode: namingsvc.NamingOptionsIllegalMode(options.IllegalMode),
 	}}
 	if options.ColonCustom != "" {
 		input.Options.ColonCustom = &options.ColonCustom
 	}
 	if options.RangeStyle != "" {
-		style := gen.NamingOptionsRangeStyle(options.RangeStyle)
+		style := namingsvc.NamingOptionsRangeStyle(options.RangeStyle)
 		input.Options.RangeStyle = &style
 	}
-	err := validateSchemeWrite(kind, input)
+	err := namingsvc.ValidateSchemeWrite(kind, input)
 	if err == nil {
 		return nil
 	}
@@ -111,7 +113,7 @@ func checkPresetNaming(kind namingscheme.Kind, templates model.NamingTemplates, 
 			}
 		}
 	}
-	refused, ok := err.(*httpapi.Problem)
+	refused, ok := err.(*namingsvc.Problem)
 	if !ok {
 		return err
 	}
@@ -155,7 +157,7 @@ func schemeForPreset(ctx context.Context, tx *store.Tx, kind namingscheme.Kind, 
 				Database: source.Database, PresetName: source.Name, EntityID: source.Entity, Commit: source.Commit,
 			}).Save(ctx)
 		if err != nil {
-			return nil, false, namingWriteError(err)
+			return nil, false, namingsvc.NamingWriteError(err)
 		}
 		return row, true, nil
 	}
@@ -182,15 +184,15 @@ func (app *App) ApplyNamingPreset(ctx context.Context, id int64) (gen.NamingPres
 		if err != nil {
 			return err
 		}
-		scheme := namingSchemeResource(row)
+		scheme := namingsvc.NamingSchemeResource(row)
 		if created {
-			if err := publishNaming(ctx, tx, gen.SchemeCreated, scheme); err != nil {
+			if err := namingsvc.PublishNaming(ctx, tx, namingsvc.SchemeCreated, scheme); err != nil {
 				return err
 			}
 		}
 		assigned := true
-		root, err := assignmentRoot(ctx, tx.Catalog, kind)
-		if refused, ok := err.(*httpapi.Problem); ok && refused.Status == http.StatusNotFound {
+		root, err := namingsvc.AssignmentRoot(ctx, tx.Catalog, kind)
+		if refused, ok := err.(*namingsvc.Problem); ok && refused.Status == http.StatusNotFound {
 			assigned = false
 			skipped = append(skipped, skippedField("assignment", refused.Detail))
 		} else if err != nil {
@@ -210,12 +212,12 @@ func (app *App) ApplyNamingPreset(ctx context.Context, id int64) (gen.NamingPres
 						return err
 					}
 				}
-				if err := publishNaming(ctx, tx, gen.AssignmentUpdated, scheme); err != nil {
+				if err := namingsvc.PublishNaming(ctx, tx, namingsvc.AssignmentUpdated, scheme); err != nil {
 					return err
 				}
 			}
 		}
-		body = gen.NamingPresetApplyResult{Scheme: scheme, Assigned: assigned, Skipped: skipped}
+		body = gen.NamingPresetApplyResult{Scheme: httpapi.NamingSchemeToWire(scheme), Assigned: assigned, Skipped: skipped}
 		return audit.Record(identity.AuditRecord{Action: "naming.preset_applied", TargetType: "naming_scheme", TargetID: row.ID,
 			TargetName: row.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{
 				"source": source.Diff(),
@@ -223,7 +225,7 @@ func (app *App) ApplyNamingPreset(ctx context.Context, id int64) (gen.NamingPres
 				"after":  map[string]any{"templates": templates, "options": options, "assigned": assigned},
 			}})
 	})
-	return body, httpapi.ProfileProblem(err)
+	return body, httpapi.NamingProblem(httpapi.ProfileProblem(err))
 }
 
 func (app *App) ApplyMediaSettingsPreset(ctx context.Context, id int64) (gen.MediaSettingsPresetApplyResult, error) {
@@ -244,7 +246,7 @@ func (app *App) ApplyQualitySizePreset(ctx context.Context, id int64) (gen.Quali
 	for _, item := range result.Items {
 		body.Items = append(body.Items, httpapi.QualitySizeBody(item.QualityID, evaluate.SizeDefinition{Min: item.Min, Preferred: item.Preferred, Max: item.Max}))
 	}
-	return body, httpapi.ProfileProblem(err)
+	return body, httpapi.NamingProblem(httpapi.ProfileProblem(err))
 }
 
 func presetSkips(skipped []profiles.PresetSkip) []gen.PresetSkippedField {

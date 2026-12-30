@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 
 	"context"
 	"io/fs"
@@ -91,11 +92,11 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 		preference = slot.Edges.SlotDefinition.SeasonFolder
 	}
 	// The TitleSlot's scheme, else the root's, else the built-in (DOM-044).
-	scheme, err := resolveTVScheme(ctx, catalog, slot)
+	scheme, err := namingsvc.ResolveTVScheme(ctx, catalog, slot)
 	if err != nil {
 		return nil, err
 	}
-	if hasNamingErrors(namingIssues(namingscheme.KindTv, scheme.Templates, scheme.Options)) {
+	if namingsvc.HasNamingErrors(namingsvc.NamingIssues(namingscheme.KindTv, scheme.Templates, scheme.Options)) {
 		return nil, errTVImportName
 	}
 	seriesType := naming.SeriesStandard
@@ -107,7 +108,7 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 		Series:   naming.Series{Type: seriesType, Title: series.Title, Year: valueOf(series.Year)},
 		SeasonID: pack.SeasonID, Season: offer.SeasonNumber, TitleSlotID: slot.ID,
 		RootID: root.ID, SeriesPath: slot.Path, SeasonFolder: preference == nil || *preference,
-		Templates: tvSchemeTemplates(scheme), Options: rendererOptions(scheme.Options), KeepFilename: !scheme.Options.Rename,
+		Templates: namingsvc.TVSchemeTemplates(scheme), Options: namingsvc.RendererOptions(scheme.Options), KeepFilename: !scheme.Options.Rename,
 	}
 	aliases, err := catalog.AltTitle.Query().Where(alttitle.EntityIDEQ(series.ID),
 		alttitle.Or(alttitle.SeasonScopeIsNil(), alttitle.SeasonScopeEQ(offer.SeasonNumber))).All(ctx)

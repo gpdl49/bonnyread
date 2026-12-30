@@ -508,7 +508,6 @@
   TestNamingAdoptionSubtitleTags
   TestNamingAssignmentAppliesToObservedDownload
   TestNamingConcurrentWrites
-  TestNamingMediaInfo
   TestNamingPreviewReadOnly
   TestNamingRadarrSettingsImport
   TestNamingRenamePlan
@@ -1294,6 +1293,7 @@
   TestInvalidExtensions
   TestInvalidUTF8AndControlsAreDeletedBeforeArgs
   TestMovieTokensReturnsCopy
+  TestNamingMediaInfo
   TestOptionDefaults
   TestParseIsLinear
   TestParseToken
@@ -1318,6 +1318,7 @@
   TestValidateTVSlots
   TestValueEdgesKeepDashAndUnderscore
   TestWrappers
+[internal/domain/naming/service]
 [internal/domain/downloads/nzbfast]
   TestAddLostReplyThenObserve
   TestDownloadClientCheck

@@ -1,10 +1,11 @@
-package app
+package service
 
 import (
 	"context"
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -12,8 +13,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -24,30 +23,28 @@ import (
 )
 
 const (
-	builtinMovieSchemeID = "builtin:movie"
-	builtinTVSchemeID    = "builtin:tv"
+	BuiltinMovieSchemeID = "builtin:movie"
+	BuiltinTVSchemeID    = "builtin:tv"
 )
 
-var _ httpapi.NamingBackend = (*App)(nil)
-
-func builtinMovieScheme() gen.NamingScheme {
-	return gen.NamingScheme{
-		Id: builtinMovieSchemeID, Kind: gen.Movie, Name: "Built-in", Builtin: true, Version: 1,
-		Templates: gen.NamingTemplates{ContainerFolder: naming.BuiltInMovieTemplate, File: naming.BuiltInMovieTemplate},
-		Options:   gen.NamingOptions{Rename: true, ColonMode: gen.NamingOptionsColonModeSmart, IllegalMode: gen.NamingOptionsIllegalModeReplace},
+func BuiltinMovieScheme() NamingScheme {
+	return NamingScheme{
+		Id: BuiltinMovieSchemeID, Kind: Movie, Name: "Built-in", Builtin: true, Version: 1,
+		Templates: NamingTemplates{ContainerFolder: naming.BuiltInMovieTemplate, File: naming.BuiltInMovieTemplate},
+		Options:   NamingOptions{Rename: true, ColonMode: NamingOptionsColonModeSmart, IllegalMode: NamingOptionsIllegalModeReplace},
 	}
 }
 
-func builtinTVScheme() gen.NamingScheme {
+func BuiltinTVScheme() NamingScheme {
 	templates := naming.BuiltInTVTemplates
 	season, specials := "Season {season}", "Specials"
-	return gen.NamingScheme{
-		Id: builtinTVSchemeID, Kind: gen.NamingSchemeKindTV, Name: "Built-in", Builtin: true, Version: 1,
-		Templates: gen.NamingTemplates{
+	return NamingScheme{
+		Id: BuiltinTVSchemeID, Kind: NamingSchemeKindTV, Name: "Built-in", Builtin: true, Version: 1,
+		Templates: NamingTemplates{
 			ContainerFolder: templates.ContainerFolder, File: templates.FileStandard,
 			FileDaily: &templates.FileDaily, FileAnime: &templates.FileAnime, SeasonFolder: &season, SpecialsFolder: &specials,
 		},
-		Options: gen.NamingOptions{Rename: true, ColonMode: gen.NamingOptionsColonModeSmart, IllegalMode: gen.NamingOptionsIllegalModeReplace},
+		Options: NamingOptions{Rename: true, ColonMode: NamingOptionsColonModeSmart, IllegalMode: NamingOptionsIllegalModeReplace},
 	}
 }
 
@@ -63,43 +60,39 @@ func namingKind(kind string) (namingscheme.Kind, error) {
 	}
 }
 
-func builtinScheme(kind namingscheme.Kind) gen.NamingScheme {
+func BuiltinScheme(kind namingscheme.Kind) NamingScheme {
 	if kind == namingscheme.KindTv {
-		return builtinTVScheme()
+		return BuiltinTVScheme()
 	}
-	return builtinMovieScheme()
+	return BuiltinMovieScheme()
 }
 
-func (app *App) ListNamingSchemes(ctx context.Context, kind string) (gen.NamingSchemes, error) {
+func (svc *Service) ListNamingSchemes(ctx context.Context, kind string) (NamingSchemes, error) {
 	stored, err := namingKind(kind)
 	if err != nil {
-		return gen.NamingSchemes{}, err
+		return NamingSchemes{}, err
 	}
-	rows, err := app.store.Catalog.NamingScheme.Query().Where(namingscheme.KindEQ(stored)).
+	rows, err := svc.store.Catalog.NamingScheme.Query().Where(namingscheme.KindEQ(stored)).
 		Order(ent.Asc(namingscheme.FieldName)).All(ctx)
 	if err != nil {
-		return gen.NamingSchemes{}, err
+		return NamingSchemes{}, err
 	}
-	schemes := make([]gen.NamingScheme, 1, 1+len(rows))
-	schemes[0] = builtinScheme(stored)
+	schemes := make([]NamingScheme, 1, 1+len(rows))
+	schemes[0] = BuiltinScheme(stored)
 	for _, row := range rows {
-		schemes = append(schemes, namingSchemeResource(row))
+		schemes = append(schemes, NamingSchemeResource(row))
 	}
-	return gen.NamingSchemes{Schemes: schemes}, nil
+	return NamingSchemes{Schemes: schemes}, nil
 }
 
-func (app *App) CreateNamingScheme(ctx context.Context, input gen.NamingSchemeInput) (gen.NamingScheme, error) {
-	return app.createNamingScheme(ctx, input, nil)
-}
-
-func (app *App) createNamingScheme(ctx context.Context, input gen.NamingSchemeInput, source *model.NamingPresetSource) (gen.NamingScheme, error) {
-	var result gen.NamingScheme
-	kind, err := namingKind(string(valueOf(input.Kind)))
+func (svc *Service) CreateScheme(ctx context.Context, input NamingSchemeInput, source *model.NamingPresetSource) (NamingScheme, error) {
+	var result NamingScheme
+	kind, err := namingKind(string(value(input.Kind)))
 	if err != nil {
 		return result, err
 	}
-	err = app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := validateSchemeWrite(kind, input); err != nil {
+	err = svc.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := ValidateSchemeWrite(kind, input); err != nil {
 			return err
 		}
 		now := time.Now().UTC()
@@ -111,53 +104,53 @@ func (app *App) createNamingScheme(ctx context.Context, input gen.NamingSchemeIn
 		}
 		row, err := create.Save(ctx)
 		if err != nil {
-			return namingWriteError(err)
+			return NamingWriteError(err)
 		}
-		result = namingSchemeResource(row)
-		return publishNaming(ctx, tx, gen.SchemeCreated, result)
+		result = NamingSchemeResource(row)
+		return PublishNaming(ctx, tx, SchemeCreated, result)
 	})
 	return result, err
 }
 
-func (app *App) GetNamingScheme(ctx context.Context, id string) (gen.NamingScheme, error) {
-	return getNamingScheme(ctx, app.store.Catalog, id)
+func (svc *Service) GetNamingScheme(ctx context.Context, id string) (NamingScheme, error) {
+	return GetNamingScheme(ctx, svc.store.Catalog, id)
 }
 
-func getNamingScheme(ctx context.Context, catalog *ent.Client, id string) (gen.NamingScheme, error) {
+func GetNamingScheme(ctx context.Context, catalog *ent.Client, id string) (NamingScheme, error) {
 	switch id {
-	case builtinMovieSchemeID:
-		return builtinMovieScheme(), nil
-	case builtinTVSchemeID:
-		return builtinTVScheme(), nil
+	case BuiltinMovieSchemeID:
+		return BuiltinMovieScheme(), nil
+	case BuiltinTVSchemeID:
+		return BuiltinTVScheme(), nil
 	}
 	row, err := catalog.NamingScheme.Get(ctx, id)
 	if ent.IsNotFound(err) {
-		return gen.NamingScheme{}, problem(http.StatusNotFound, "not_found", "Naming scheme not found.")
+		return NamingScheme{}, problem(http.StatusNotFound, "not_found", "Naming scheme not found.")
 	}
 	if err != nil {
-		return gen.NamingScheme{}, err
+		return NamingScheme{}, err
 	}
-	return namingSchemeResource(row), nil
+	return NamingSchemeResource(row), nil
 }
 
-func (app *App) ReplaceNamingScheme(ctx context.Context, id, ifMatch string, input gen.NamingSchemeInput) (gen.NamingScheme, error) {
-	if id == builtinMovieSchemeID || id == builtinTVSchemeID {
-		return gen.NamingScheme{}, builtinNamingWrite()
+func (svc *Service) ReplaceNamingScheme(ctx context.Context, id, ifMatch string, input NamingSchemeInput) (NamingScheme, error) {
+	if id == BuiltinMovieSchemeID || id == BuiltinTVSchemeID {
+		return NamingScheme{}, builtinNamingWrite()
 	}
-	var result gen.NamingScheme
-	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		current, err := getNamingScheme(ctx, tx.Catalog, id)
+	var result NamingScheme
+	err := svc.store.Transact(ctx, func(tx *store.Tx) error {
+		current, err := GetNamingScheme(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
 		}
-		if ifMatch != httpapi.NamingETag(current.Version) {
+		if ifMatch != strconv.Quote(strconv.Itoa(current.Version)) {
 			return staleNamingScheme()
 		}
 		kind := namingscheme.Kind(current.Kind)
 		if input.Kind != nil && string(*input.Kind) != string(kind) {
 			return problem(http.StatusUnprocessableEntity, "validation_failed", "A naming scheme's kind cannot change.")
 		}
-		if err := validateSchemeWrite(kind, input); err != nil {
+		if err := ValidateSchemeWrite(kind, input); err != nil {
 			return err
 		}
 		row, err := tx.Catalog.NamingScheme.UpdateOneID(id).Where(namingscheme.VersionEQ(current.Version)).
@@ -167,20 +160,20 @@ func (app *App) ReplaceNamingScheme(ctx context.Context, id, ifMatch string, inp
 			return staleNamingScheme()
 		}
 		if err != nil {
-			return namingWriteError(err)
+			return NamingWriteError(err)
 		}
-		result = namingSchemeResource(row)
-		return publishNaming(ctx, tx, gen.SchemeUpdated, result)
+		result = NamingSchemeResource(row)
+		return PublishNaming(ctx, tx, SchemeUpdated, result)
 	})
 	return result, err
 }
 
-func (app *App) DeleteNamingScheme(ctx context.Context, id string) error {
-	if id == builtinMovieSchemeID || id == builtinTVSchemeID {
+func (svc *Service) DeleteNamingScheme(ctx context.Context, id string) error {
+	if id == BuiltinMovieSchemeID || id == BuiltinTVSchemeID {
 		return builtinNamingWrite()
 	}
-	return app.store.Transact(ctx, func(tx *store.Tx) error {
-		scheme, err := getNamingScheme(ctx, tx.Catalog, id)
+	return svc.store.Transact(ctx, func(tx *store.Tx) error {
+		scheme, err := GetNamingScheme(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
 		}
@@ -200,7 +193,7 @@ func (app *App) DeleteNamingScheme(ctx context.Context, id string) error {
 		if err := tx.Catalog.NamingScheme.DeleteOneID(id).Exec(ctx); err != nil {
 			return err
 		}
-		return publishNaming(ctx, tx, gen.SchemeDeleted, scheme)
+		return PublishNaming(ctx, tx, SchemeDeleted, scheme)
 	})
 }
 
@@ -212,17 +205,17 @@ func staleNamingScheme() error {
 	return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not match the current naming scheme version.")
 }
 
-func namingWriteError(err error) error {
+func NamingWriteError(err error) error {
 	if ent.IsConstraintError(err) {
 		return problem(http.StatusConflict, "conflict", "A naming scheme of this kind with this name already exists.")
 	}
 	return err
 }
 
-func validateSchemeWrite(kind namingscheme.Kind, input gen.NamingSchemeInput) error {
-	issues := namingIssues(kind, input.Templates, input.Options)
-	if hasNamingErrors(issues) {
-		return &httpapi.Problem{
+func ValidateSchemeWrite(kind namingscheme.Kind, input NamingSchemeInput) error {
+	issues := NamingIssues(kind, input.Templates, input.Options)
+	if HasNamingErrors(issues) {
+		return &Problem{
 			Status: http.StatusUnprocessableEntity, Code: "invalid_naming_scheme",
 			Detail: "Correct the naming templates or options before saving.", Issues: issues,
 		}
@@ -231,79 +224,79 @@ func validateSchemeWrite(kind namingscheme.Kind, input gen.NamingSchemeInput) er
 }
 
 type namingFieldIssues struct {
-	name   gen.NamingIssueField
+	name   NamingIssueField
 	issues []naming.Issue
 }
 
-// namingIssues validates templates and options for a kind. Movie schemes
+// NamingIssues validates templates and options for a kind. Movie schemes
 // reject the TV-only fields; TV schemes validate them with the TV token set
 // when present (empty ones select the built-in templates).
-func namingIssues(kind namingscheme.Kind, templates gen.NamingTemplates, options gen.NamingOptions) []gen.NamingIssue {
-	issues := []gen.NamingIssue{}
+func NamingIssues(kind namingscheme.Kind, templates NamingTemplates, options NamingOptions) []NamingIssue {
+	issues := []NamingIssue{}
 	tvOnly := []struct {
-		name  gen.NamingIssueField
+		name  NamingIssueField
 		value *string
 		slot  naming.Slot
 	}{
-		{gen.SeasonFolder, templates.SeasonFolder, naming.SlotSubFolderSeason},
-		{gen.SpecialsFolder, templates.SpecialsFolder, naming.SlotSubFolderSpecials},
-		{gen.FileDaily, templates.FileDaily, naming.SlotFileDaily},
-		{gen.FileAnime, templates.FileAnime, naming.SlotFileAnime},
+		{SeasonFolder, templates.SeasonFolder, naming.SlotSubFolderSeason},
+		{SpecialsFolder, templates.SpecialsFolder, naming.SlotSubFolderSpecials},
+		{FileDaily, templates.FileDaily, naming.SlotFileDaily},
+		{FileAnime, templates.FileAnime, naming.SlotFileAnime},
 	}
 	var fields []namingFieldIssues
 	if kind == namingscheme.KindTv {
 		fields = append(fields,
-			namingFieldIssues{gen.ContainerFolder, naming.ValidateTV(templates.ContainerFolder, naming.SlotContainerFolder)},
-			namingFieldIssues{gen.File, naming.ValidateTV(templates.File, naming.SlotFileStandard)})
+			namingFieldIssues{ContainerFolder, naming.ValidateTV(templates.ContainerFolder, naming.SlotContainerFolder)},
+			namingFieldIssues{File, naming.ValidateTV(templates.File, naming.SlotFileStandard)})
 		for _, field := range tvOnly {
-			if valueOf(field.value) != "" {
+			if value(field.value) != "" {
 				fields = append(fields, namingFieldIssues{field.name, naming.ValidateTV(*field.value, field.slot)})
 			}
 		}
 	} else {
 		fields = append(fields,
-			namingFieldIssues{gen.ContainerFolder, naming.Validate(templates.ContainerFolder, naming.SlotContainerFolder)},
-			namingFieldIssues{gen.File, naming.Validate(templates.File, naming.SlotFile)})
+			namingFieldIssues{ContainerFolder, naming.Validate(templates.ContainerFolder, naming.SlotContainerFolder)},
+			namingFieldIssues{File, naming.Validate(templates.File, naming.SlotFile)})
 		for _, field := range tvOnly {
-			if valueOf(field.value) != "" {
+			if value(field.value) != "" {
 				fields = append(fields, namingFieldIssues{field.name, []naming.Issue{{Code: naming.CodeUnknownSlot, Severity: naming.SeverityError}}})
 			}
 		}
 		if options.RangeStyle != nil {
-			fields = append(fields, namingFieldIssues{gen.Options, []naming.Issue{{Code: naming.CodeUnknownRangeStyle, Severity: naming.SeverityError}}})
+			fields = append(fields, namingFieldIssues{Options, []naming.Issue{{Code: naming.CodeUnknownRangeStyle, Severity: naming.SeverityError}}})
 		}
 	}
-	fields = append(fields, namingFieldIssues{gen.Options, naming.ValidateOptions(rendererOptions(options))})
+	fields = append(fields, namingFieldIssues{Options, naming.ValidateOptions(RendererOptions(options))})
 	for _, field := range fields {
 		for _, issue := range field.issues {
-			issues = append(issues, gen.NamingIssue{Field: &field.name, Code: string(issue.Code), Severity: gen.NamingIssueSeverity(issue.Severity)})
+			issues = append(issues, NamingIssue{Field: &field.name, Code: string(issue.Code), Severity: NamingIssueSeverity(issue.Severity)})
 		}
 	}
 	return issues
 }
 
-func hasNamingErrors(issues []gen.NamingIssue) bool {
-	return slices.ContainsFunc(issues, func(issue gen.NamingIssue) bool { return issue.Severity == gen.Error })
+func HasNamingErrors(issues []NamingIssue) bool {
+	return slices.ContainsFunc(issues, func(issue NamingIssue) bool { return issue.Severity == Error })
 }
 
-func namingSchemeResource(row *ent.NamingScheme) gen.NamingScheme {
-	scheme := gen.NamingScheme{
-		Id: row.ID, Kind: gen.NamingSchemeKind(row.Kind), Name: row.Name, Version: row.Version,
-		Templates: namingTemplatesResource(row.Templates), CreatedAt: &row.CreatedAt, UpdatedAt: &row.UpdatedAt,
-		Options: gen.NamingOptions{
-			Rename: row.Options.Rename, ColonMode: gen.NamingOptionsColonMode(row.Options.ColonMode),
-			IllegalMode: gen.NamingOptionsIllegalMode(row.Options.IllegalMode),
+func NamingSchemeResource(row *ent.NamingScheme) NamingScheme {
+	scheme := NamingScheme{
+		Id: row.ID, Kind: NamingSchemeKind(row.Kind), Name: row.Name, Version: row.Version,
+		Templates: NamingTemplatesResource(row.Templates), CreatedAt: &row.CreatedAt, UpdatedAt: &row.UpdatedAt,
+		Options: NamingOptions{
+			Rename: row.Options.Rename, ColonMode: NamingOptionsColonMode(row.Options.ColonMode),
+			IllegalMode: NamingOptionsIllegalMode(row.Options.IllegalMode),
 		},
 	}
 	if row.Options.ColonCustom != "" {
 		scheme.Options.ColonCustom = &row.Options.ColonCustom
 	}
 	if row.Options.RangeStyle != "" {
-		style := gen.NamingOptionsRangeStyle(row.Options.RangeStyle)
+		style := NamingOptionsRangeStyle(row.Options.RangeStyle)
 		scheme.Options.RangeStyle = &style
 	}
 	if source := row.SourcePreset; source != nil {
-		scheme.SourcePreset = &gen.NamingPresetSource{Source: gen.NamingPresetSourceSource(source.Source)}
+		scheme.SourcePreset = &NamingPresetSource{Source: NamingPresetSourceSource(source.Source)}
 		if source.OriginHost != "" {
 			scheme.SourcePreset.OriginHost = &source.OriginHost
 		}
@@ -324,7 +317,7 @@ func namingSchemeResource(row *ent.NamingScheme) gen.NamingScheme {
 	return scheme
 }
 
-func namingStoredOptions(options gen.NamingOptions) model.NamingOptions {
+func namingStoredOptions(options NamingOptions) model.NamingOptions {
 	result := model.NamingOptions{Rename: options.Rename, ColonMode: string(options.ColonMode), IllegalMode: string(options.IllegalMode)}
 	if options.ColonCustom != nil {
 		result.ColonCustom = *options.ColonCustom
@@ -335,29 +328,29 @@ func namingStoredOptions(options gen.NamingOptions) model.NamingOptions {
 	return result
 }
 
-func namingStoredTemplates(templates gen.NamingTemplates) model.NamingTemplates {
+func namingStoredTemplates(templates NamingTemplates) model.NamingTemplates {
 	return model.NamingTemplates{
 		ContainerFolder: templates.ContainerFolder, File: templates.File,
-		SeasonFolder: valueOf(templates.SeasonFolder), SpecialsFolder: valueOf(templates.SpecialsFolder),
-		FileDaily: valueOf(templates.FileDaily), FileAnime: valueOf(templates.FileAnime),
+		SeasonFolder: value(templates.SeasonFolder), SpecialsFolder: value(templates.SpecialsFolder),
+		FileDaily: value(templates.FileDaily), FileAnime: value(templates.FileAnime),
 	}
 }
 
-func namingTemplatesResource(templates model.NamingTemplates) gen.NamingTemplates {
+func NamingTemplatesResource(templates model.NamingTemplates) NamingTemplates {
 	optional := func(value string) *string {
 		if value == "" {
 			return nil
 		}
 		return &value
 	}
-	return gen.NamingTemplates{
+	return NamingTemplates{
 		ContainerFolder: templates.ContainerFolder, File: templates.File,
 		SeasonFolder: optional(templates.SeasonFolder), SpecialsFolder: optional(templates.SpecialsFolder),
 		FileDaily: optional(templates.FileDaily), FileAnime: optional(templates.FileAnime),
 	}
 }
 
-func rendererOptions(options gen.NamingOptions) naming.Options {
+func RendererOptions(options NamingOptions) naming.Options {
 	result := naming.Options{Colon: naming.ColonMode(options.ColonMode), Illegal: naming.IllegalMode(options.IllegalMode)}
 	if options.ColonCustom != nil {
 		result.CustomColon = *options.ColonCustom
@@ -368,70 +361,70 @@ func rendererOptions(options gen.NamingOptions) naming.Options {
 	return result
 }
 
-// tvSchemeTemplates returns the renderer templates of a TV scheme, with the
+// TVSchemeTemplates returns the renderer templates of a TV scheme, with the
 // built-in daily, anime and series folder templates where it has none.
-func tvSchemeTemplates(scheme gen.NamingScheme) naming.TVTemplates {
+func TVSchemeTemplates(scheme NamingScheme) naming.TVTemplates {
 	return naming.TVTemplates{
 		ContainerFolder: scheme.Templates.ContainerFolder, FileStandard: scheme.Templates.File,
-		SeasonFolder: valueOf(scheme.Templates.SeasonFolder), SpecialsFolder: valueOf(scheme.Templates.SpecialsFolder),
-		FileDaily: valueOf(scheme.Templates.FileDaily), FileAnime: valueOf(scheme.Templates.FileAnime),
+		SeasonFolder: value(scheme.Templates.SeasonFolder), SpecialsFolder: value(scheme.Templates.SpecialsFolder),
+		FileDaily: value(scheme.Templates.FileDaily), FileAnime: value(scheme.Templates.FileAnime),
 	}.WithBuiltIn()
 }
 
-// resolveTVScheme returns the effective TV naming scheme of a TitleSlot
+// ResolveTVScheme returns the effective TV naming scheme of a TitleSlot
 // (DOM-044): the TitleSlot's override, else its root folder's default, else
 // the built-in TV scheme. Slot definitions carry no naming default in this
 // catalog, so that level is empty. It reads with the caller's client (use the
 // Tx client inside a transaction) and uses the slot's loaded root edge when
 // present. A stored scheme of another kind is refused.
-func resolveTVScheme(ctx context.Context, catalog *ent.Client, titleSlot *ent.TitleSlot) (gen.NamingScheme, error) {
+func ResolveTVScheme(ctx context.Context, catalog *ent.Client, titleSlot *ent.TitleSlot) (NamingScheme, error) {
 	id := titleSlot.NamingSchemeID
 	if id == nil {
 		root := titleSlot.Edges.RootFolder
 		if root == nil {
 			var err error
 			if root, err = catalog.RootFolder.Get(ctx, titleSlot.RootFolderID); err != nil {
-				return gen.NamingScheme{}, err
+				return NamingScheme{}, err
 			}
 		}
 		id = root.DefaultNamingSchemeID
 	}
 	if id == nil {
-		return builtinTVScheme(), nil
+		return BuiltinTVScheme(), nil
 	}
-	scheme, err := getNamingScheme(ctx, catalog, *id)
+	scheme, err := GetNamingScheme(ctx, catalog, *id)
 	if err != nil {
-		return gen.NamingScheme{}, err
+		return NamingScheme{}, err
 	}
-	if scheme.Kind != gen.NamingSchemeKindTV {
-		return gen.NamingScheme{}, fmt.Errorf("naming scheme %s is not a TV scheme", scheme.Id)
+	if scheme.Kind != NamingSchemeKindTV {
+		return NamingScheme{}, fmt.Errorf("naming scheme %s is not a TV scheme", scheme.Id)
 	}
 	return scheme, nil
 }
 
 // ResolveMovieScheme reads the default movie root using the caller's
 // transaction. This catalog has only the root and built-in levels of DOM-044.
-func ResolveMovieScheme(ctx context.Context, tx *store.Tx) (gen.NamingScheme, error) {
+func ResolveMovieScheme(ctx context.Context, tx *store.Tx) (NamingScheme, error) {
 	root, err := libraryroots.DefaultMovieRoot(ctx, tx.Catalog)
 	if ent.IsNotFound(err) {
-		return builtinMovieScheme(), nil
+		return BuiltinMovieScheme(), nil
 	}
 	if err != nil {
-		return gen.NamingScheme{}, err
+		return NamingScheme{}, err
 	}
-	return movieRootScheme(ctx, tx.Catalog, root)
+	return MovieRootScheme(ctx, tx.Catalog, root)
 }
 
-func movieRootScheme(ctx context.Context, catalog *ent.Client, root *ent.RootFolder) (gen.NamingScheme, error) {
+func MovieRootScheme(ctx context.Context, catalog *ent.Client, root *ent.RootFolder) (NamingScheme, error) {
 	if root.DefaultNamingSchemeID == nil {
-		return builtinMovieScheme(), nil
+		return BuiltinMovieScheme(), nil
 	}
-	return getNamingScheme(ctx, catalog, *root.DefaultNamingSchemeID)
+	return GetNamingScheme(ctx, catalog, *root.DefaultNamingSchemeID)
 }
 
-func namingAssignmentResource(scheme gen.NamingScheme) gen.NamingAssignment {
-	result := gen.NamingAssignment{
-		Scope: gen.RootFolder, EffectiveSchemeId: scheme.Id, SchemeId: nullable.NewNullNullable[string](),
+func namingAssignmentResource(scheme NamingScheme) NamingAssignment {
+	result := NamingAssignment{
+		Scope: RootFolder, EffectiveSchemeId: scheme.Id, SchemeId: nullable.NewNullNullable[string](),
 	}
 	if !scheme.Builtin {
 		result.SchemeId.Set(scheme.Id)
@@ -439,11 +432,11 @@ func namingAssignmentResource(scheme gen.NamingScheme) gen.NamingAssignment {
 	return result
 }
 
-// assignmentRoot returns the root whose default a kind's assignment selects:
+// AssignmentRoot returns the root whose default a kind's assignment selects:
 // the default movie import root, or the TV library root.
-func assignmentRoot(ctx context.Context, catalog *ent.Client, kind namingscheme.Kind) (*ent.RootFolder, error) {
+func AssignmentRoot(ctx context.Context, catalog *ent.Client, kind namingscheme.Kind) (*ent.RootFolder, error) {
 	if kind == namingscheme.KindTv {
-		root, err := catalog.RootFolder.Query().Where(rootfolder.IDEQ(tvMonitoringRootID), rootfolder.MediaKindEQ(rootfolder.MediaKindTv)).Only(ctx)
+		root, err := catalog.RootFolder.Query().Where(rootfolder.IDEQ(libraryroots.TVMonitoringRootID), rootfolder.MediaKindEQ(rootfolder.MediaKindTv)).Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil, problem(http.StatusNotFound, "not_found", "No TV library root is configured.")
 		}
@@ -456,29 +449,29 @@ func assignmentRoot(ctx context.Context, catalog *ent.Client, kind namingscheme.
 	return root, err
 }
 
-func (app *App) GetNamingAssignment(ctx context.Context, kind string) (gen.NamingAssignment, error) {
-	var result gen.NamingAssignment
+func (svc *Service) GetNamingAssignment(ctx context.Context, kind string) (NamingAssignment, error) {
+	var result NamingAssignment
 	stored, err := namingKind(kind)
 	if err != nil {
 		return result, err
 	}
 	if stored == namingscheme.KindTv {
-		root, err := app.store.Catalog.RootFolder.Query().Where(rootfolder.IDEQ(tvMonitoringRootID)).Only(ctx)
+		root, err := svc.store.Catalog.RootFolder.Query().Where(rootfolder.IDEQ(libraryroots.TVMonitoringRootID)).Only(ctx)
 		switch {
 		case ent.IsNotFound(err):
-			return namingAssignmentResource(builtinTVScheme()), nil
+			return namingAssignmentResource(BuiltinTVScheme()), nil
 		case err != nil:
 			return result, err
 		case root.DefaultNamingSchemeID == nil:
-			return namingAssignmentResource(builtinTVScheme()), nil
+			return namingAssignmentResource(BuiltinTVScheme()), nil
 		}
-		scheme, err := getNamingScheme(ctx, app.store.Catalog, *root.DefaultNamingSchemeID)
+		scheme, err := GetNamingScheme(ctx, svc.store.Catalog, *root.DefaultNamingSchemeID)
 		if err != nil {
 			return result, err
 		}
 		return namingAssignmentResource(scheme), nil
 	}
-	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+	err = svc.store.Transact(ctx, func(tx *store.Tx) error {
 		scheme, err := ResolveMovieScheme(ctx, tx)
 		if err == nil {
 			result = namingAssignmentResource(scheme)
@@ -488,28 +481,28 @@ func (app *App) GetNamingAssignment(ctx context.Context, kind string) (gen.Namin
 	return result, err
 }
 
-func (app *App) SetNamingAssignment(ctx context.Context, kind string, input gen.NamingAssignmentInput) (gen.NamingAssignment, error) {
-	var result gen.NamingAssignment
+func (svc *Service) SetNamingAssignment(ctx context.Context, kind string, input NamingAssignmentInput) (NamingAssignment, error) {
+	var result NamingAssignment
 	stored, err := namingKind(kind)
 	if err != nil {
 		return result, err
 	}
 	if stored == namingscheme.KindTv {
 		// The TV root is reserved; its row is guarded by rootMu like root edits.
-		app.rootMu.Lock()
-		defer app.rootMu.Unlock()
+		svc.rootWriteLock.Lock()
+		defer svc.rootWriteLock.Unlock()
 	}
-	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+	err = svc.store.Transact(ctx, func(tx *store.Tx) error {
 		if !input.SchemeId.IsSpecified() {
 			return problem(http.StatusUnprocessableEntity, "validation_failed", "A stored scheme ID or null is required.")
 		}
-		root, err := assignmentRoot(ctx, tx.Catalog, stored)
+		root, err := AssignmentRoot(ctx, tx.Catalog, stored)
 		if err != nil {
 			return err
 		}
 		id, err := libraryroots.RootSchemeID(ctx, tx.Catalog, stored, input.SchemeId, nil)
 		if err != nil {
-			return httpapi.RootProblem(err)
+			return err
 		}
 		update := root.Update().AddVersion(1)
 		if id == nil {
@@ -521,9 +514,9 @@ func (app *App) SetNamingAssignment(ctx context.Context, kind string, input gen.
 		if err != nil {
 			return err
 		}
-		scheme := builtinScheme(stored)
+		scheme := BuiltinScheme(stored)
 		if id != nil {
-			if scheme, err = getNamingScheme(ctx, tx.Catalog, *id); err != nil {
+			if scheme, err = GetNamingScheme(ctx, tx.Catalog, *id); err != nil {
 				return err
 			}
 		}
@@ -534,11 +527,11 @@ func (app *App) SetNamingAssignment(ctx context.Context, kind string, input gen.
 			}
 		}
 		result = namingAssignmentResource(scheme)
-		return publishNaming(ctx, tx, gen.AssignmentUpdated, scheme)
+		return PublishNaming(ctx, tx, AssignmentUpdated, scheme)
 	})
 	return result, err
 }
 
-func publishNaming(ctx context.Context, tx *store.Tx, kind gen.NamingEventType, scheme gen.NamingScheme) error {
-	return tx.Publish(ctx, "naming", string(kind), gen.NamingEvent{Type: kind, SchemeId: scheme.Id, Version: scheme.Version})
+func PublishNaming(ctx context.Context, tx *store.Tx, kind NamingEventType, scheme NamingScheme) error {
+	return tx.Publish(ctx, "naming", string(kind), NamingEvent{Type: kind, SchemeId: scheme.Id, Version: scheme.Version})
 }

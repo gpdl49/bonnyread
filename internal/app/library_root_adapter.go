@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 
+	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -18,11 +20,11 @@ var _ httpapi.RootFolderBackend = (*App)(nil)
 func (app *App) rootService() *libraryroots.Service {
 	return libraryroots.New(app.store, &app.rootMu, app.downloadDir, app.stateDir, availableDirectoryBytes,
 		app.refreshWatchers, func(ctx context.Context, tx *store.Tx, updated *ent.RootFolder) error {
-			scheme, err := movieRootScheme(ctx, tx.Catalog, updated)
+			scheme, err := namingsvc.MovieRootScheme(ctx, tx.Catalog, updated)
 			if err != nil {
 				return err
 			}
-			return publishNaming(ctx, tx, gen.AssignmentUpdated, scheme)
+			return namingsvc.PublishNaming(ctx, tx, namingsvc.AssignmentUpdated, scheme)
 		})
 }
 

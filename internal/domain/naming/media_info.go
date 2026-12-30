@@ -1,4 +1,4 @@
-package app
+package naming
 
 import (
 	"context"
@@ -10,7 +10,6 @@ import (
 	"golang.org/x/text/language"
 
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
-	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
@@ -30,8 +29,8 @@ var (
 
 // namingMediaInfo formats a probe for the {MediaInfo …} tokens. The audio
 // codec and channels are the default audio stream's, else the first's.
-func namingMediaInfo(info libraryscan.MediaInfo) *naming.MediaInfo {
-	out := &naming.MediaInfo{VideoBitDepth: info.BitDepth, VideoDynamicRangeType: info.HDR}
+func MediaInfoFromProbe(info libraryscan.MediaInfo) *MediaInfo {
+	out := &MediaInfo{VideoBitDepth: info.BitDepth, VideoDynamicRangeType: info.HDR}
 	if codec, ok := namingVideoCodecs[strings.ToLower(info.Codec)]; ok {
 		out.VideoCodec = codec
 	} else {
@@ -105,9 +104,9 @@ func twoLetter(tag string) string {
 
 // fileMediaInfo is the {MediaInfo …} naming input of a library file, nil
 // when it has no cached probe.
-func fileMediaInfo(ctx context.Context, client *ent.Client, file *ent.CatalogFile) *naming.MediaInfo {
+func FileMediaInfo(ctx context.Context, client *ent.Client, file *ent.CatalogFile) *MediaInfo {
 	if info := probe.Cached(ctx, client, file); info != nil {
-		return namingMediaInfo(*info)
+		return MediaInfoFromProbe(*info)
 	}
 	return nil
 }

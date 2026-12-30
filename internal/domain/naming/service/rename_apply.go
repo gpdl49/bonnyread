@@ -1,4 +1,4 @@
-package app
+package service
 
 import (
 	"context"
@@ -13,7 +13,6 @@ import (
 
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -41,15 +40,15 @@ type renameMove struct{ from, to string }
 // synchronously instead of as a lib:title job (IMP-093): the conditional
 // update on the file row serialises it with imports and scans of the same
 // file, and a file whose row changed is skipped.
-func (app *App) ApplyRenamePlan(ctx context.Context, input gen.RenamePlanApplyRequest) (gen.RenamePlanApplyResult, error) {
-	result := gen.RenamePlanApplyResult{Renamed: []gen.RenamedFile{}, Skipped: []gen.RenameSkip{}}
-	app.rootMu.RLock()
-	defer app.rootMu.RUnlock()
-	plan, err := app.renamePlan(ctx)
+func (svc *Service) ApplyRenamePlan(ctx context.Context, input RenamePlanApplyRequest) (RenamePlanApplyResult, error) {
+	result := RenamePlanApplyResult{Renamed: []RenamedFile{}, Skipped: []RenameSkip{}}
+	svc.rootReadLock.Lock()
+	defer svc.rootReadLock.Unlock()
+	plan, err := svc.renamePlan(ctx)
 	if err != nil {
 		return result, err
 	}
-	visible, err := renameScope(ctx, app.store.Catalog)
+	visible, err := svc.renameScope(ctx, svc.store.Catalog)
 	if err != nil {
 		return result, err
 	}
@@ -74,36 +73,36 @@ func (app *App) ApplyRenamePlan(ctx context.Context, input gen.RenamePlanApplyRe
 			continue
 		}
 		seen[entry.MediaFileId] = true
-		if entry.Status != gen.Rename {
+		if entry.Status != Rename {
 			if requested != nil {
-				result.Skipped = append(result.Skipped, gen.RenameSkip{MediaFileId: entry.MediaFileId, Reason: gen.RenameSkipNotPlanned})
+				result.Skipped = append(result.Skipped, RenameSkip{MediaFileId: entry.MediaFileId, Reason: RenameSkipNotPlanned})
 			}
 			continue
 		}
 		rootID := entry.RootId
 		root, ok := roots[rootID]
 		if !ok {
-			root = app.openRenameRoot(ctx, rootID)
+			root = svc.openRenameRoot(ctx, rootID)
 			roots[rootID] = root
 		}
 		if root == nil {
-			result.Skipped = append(result.Skipped, gen.RenameSkip{MediaFileId: entry.MediaFileId, Reason: gen.RenameSkipRootUnavailable})
+			result.Skipped = append(result.Skipped, RenameSkip{MediaFileId: entry.MediaFileId, Reason: RenameSkipRootUnavailable})
 			continue
 		}
-		extras, err := app.applyRename(ctx, root, entry)
+		extras, err := svc.applyRename(ctx, root, entry)
 		switch {
 		case err == nil:
-			result.Renamed = append(result.Renamed, gen.RenamedFile{MediaFileId: entry.MediaFileId, RootId: rootID,
+			result.Renamed = append(result.Renamed, RenamedFile{MediaFileId: entry.MediaFileId, RootId: rootID,
 				From: entry.CurrentPath, To: entry.ProposedPath, Extras: extras})
 		case errors.Is(err, errRenameChanged):
-			result.Skipped = append(result.Skipped, gen.RenameSkip{MediaFileId: entry.MediaFileId, Reason: gen.RenameSkipChanged})
+			result.Skipped = append(result.Skipped, RenameSkip{MediaFileId: entry.MediaFileId, Reason: RenameSkipChanged})
 		case errors.Is(err, errRenameOccupied):
-			result.Skipped = append(result.Skipped, gen.RenameSkip{MediaFileId: entry.MediaFileId, Reason: gen.RenameSkipOccupied})
+			result.Skipped = append(result.Skipped, RenameSkip{MediaFileId: entry.MediaFileId, Reason: RenameSkipOccupied})
 		case ctx.Err() != nil:
 			return result, ctx.Err()
 		default:
 			slog.Warn("Could not rename a library file", "root", rootID, "path", entry.CurrentPath, "error", err)
-			result.Skipped = append(result.Skipped, gen.RenameSkip{MediaFileId: entry.MediaFileId, Reason: gen.RenameSkipFailed})
+			result.Skipped = append(result.Skipped, RenameSkip{MediaFileId: entry.MediaFileId, Reason: RenameSkipFailed})
 		}
 	}
 	if requested != nil {
@@ -115,15 +114,15 @@ func (app *App) ApplyRenamePlan(ctx context.Context, input gen.RenamePlanApplyRe
 		}
 		slices.Sort(ids)
 		for _, id := range ids {
-			result.Skipped = append(result.Skipped, gen.RenameSkip{MediaFileId: id, Reason: gen.RenameSkipNotPlanned})
+			result.Skipped = append(result.Skipped, RenameSkip{MediaFileId: id, Reason: RenameSkipNotPlanned})
 		}
 	}
 	return result, nil
 }
 
 // openRenameRoot opens a writable root with a matching marker, or returns nil.
-func (app *App) openRenameRoot(ctx context.Context, rootID string) *os.Root {
-	row, err := app.store.Catalog.RootFolder.Get(ctx, rootID)
+func (svc *Service) openRenameRoot(ctx context.Context, rootID string) *os.Root {
+	row, err := svc.store.Catalog.RootFolder.Get(ctx, rootID)
 	if err != nil || row.ReadOnly {
 		return nil
 	}
@@ -140,12 +139,12 @@ func (app *App) openRenameRoot(ctx context.Context, rootID string) *os.Root {
 
 // applyRename renames one planned file and its extras and records the new
 // paths. It returns the number of extras moved.
-func (app *App) applyRename(ctx context.Context, root *os.Root, entry renamePlanEntry) (int, error) {
+func (svc *Service) applyRename(ctx context.Context, root *os.Root, entry RenamePlanEntry) (int, error) {
 	rootID, from, to := entry.RootId, entry.CurrentPath, entry.ProposedPath
 	var done []renameMove
 	var stops []renameMove // directories left behind, with where to stop removing
 	extrasMoved := 0
-	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+	err := svc.store.Transact(ctx, func(tx *store.Tx) error {
 		done, stops, extrasMoved = nil, nil, 0
 		file, err := tx.Catalog.CatalogFile.Get(ctx, int64(entry.MediaFileId))
 		if ent.IsNotFound(err) {
@@ -174,7 +173,7 @@ func (app *App) applyRename(ctx context.Context, root *os.Root, entry renamePlan
 			return errRenameChanged
 		}
 		stop := "."
-		if file.TitleSlotID != nil && entry.Kind == gen.RenamePlanEntryTV {
+		if file.TitleSlotID != nil && entry.Kind == RenamePlanEntryTV {
 			// A TV file stays below its series folder, which is kept.
 			if slot, err := tx.Catalog.TitleSlot.Get(ctx, *file.TitleSlotID); err == nil {
 				stop = slot.Path
@@ -184,8 +183,8 @@ func (app *App) applyRename(ctx context.Context, root *os.Root, entry renamePlan
 		if err != nil {
 			return err
 		}
-		app.SuppressWatch(rootID, from)
-		app.SuppressWatch(rootID, to)
+		svc.suppressWatch(rootID, from)
+		svc.suppressWatch(rootID, to)
 		if err := renameOnDisk(root, from, to); err != nil {
 			return err
 		}
@@ -197,8 +196,8 @@ func (app *App) applyRename(ctx context.Context, root *os.Root, entry renamePlan
 			if target == extra.Path {
 				continue
 			}
-			app.SuppressWatch(rootID, extra.Path)
-			app.SuppressWatch(rootID, target)
+			svc.suppressWatch(rootID, extra.Path)
+			svc.suppressWatch(rootID, target)
 			switch err := renameOnDisk(root, extra.Path, target); {
 			case errors.Is(err, fs.ErrNotExist):
 				// The sidecar is gone; the next scan forgets it.
@@ -223,17 +222,17 @@ func (app *App) applyRename(ctx context.Context, root *os.Root, entry renamePlan
 			return err
 		}
 		id := strconv.Itoa(entry.MediaFileId)
-		event := gen.LibraryEvent{Type: gen.FileMovedEvent, RootId: rootID, MediaFileId: &id, From: &from, To: &to}
+		event := fileMoveEvent{Type: FileMovedEvent, RootId: rootID, MediaFileId: &id, From: &from, To: &to}
 		if entry.MovieId != 0 {
 			movie := strconv.Itoa(entry.MovieId)
 			event.ItemId = &movie
 		}
-		if err := tx.Publish(ctx, "library", string(gen.FileMovedEvent), event); err != nil {
+		if err := tx.Publish(ctx, "library", string(FileMovedEvent), event); err != nil {
 			return err
 		}
 		if entry.MovieId != 0 {
 			// The monitored movie's placement follows its first file's folder.
-			return publishFiles(ctx, tx, int64(entry.MovieId))
+			return svc.publishFiles(ctx, tx, int64(entry.MovieId))
 		}
 		return nil
 	})
@@ -282,4 +281,15 @@ func extraDestination(extra, oldMedia, newMedia string) string {
 		base = newStem + rest
 	}
 	return path.Join(newDir, sub, base)
+}
+
+const FileMovedEvent = "file.moved"
+
+type fileMoveEvent struct {
+	From        *string `json:"from,omitempty"`
+	ItemId      *string `json:"itemId,omitempty"`
+	MediaFileId *string `json:"mediaFileId,omitempty"`
+	RootId      string  `json:"rootId"`
+	To          *string `json:"to,omitempty"`
+	Type        string  `json:"type"`
 }

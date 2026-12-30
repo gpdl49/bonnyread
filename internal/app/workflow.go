@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -494,11 +495,11 @@ func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *store.M
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	scheme, err := movieRootScheme(ctx, tx.Catalog, root)
+	scheme, err := namingsvc.MovieRootScheme(ctx, tx.Catalog, root)
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	destination, _ := renderMovieScheme(scheme, namingMovie(work.app.releaseParser, movie, releaseTitle), filepath.Base(effect.Source))
+	destination, _ := namingsvc.RenderMovieScheme(scheme, namingMovie(work.app.releaseParser, movie, releaseTitle), filepath.Base(effect.Source))
 	if destination == "" {
 		return placement.Effect{}, errUnsafeImportName
 	}
