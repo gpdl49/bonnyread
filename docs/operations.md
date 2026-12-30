@@ -115,3 +115,87 @@ For an existing PostgreSQL install, create a new DSN Secret for the recovered da
 - A pending job present in the backup can resume using its recorded client ID or submission marker. If the client finished while Bonnyread was stopped, keep the matching history and completed files so it can observe the result.
 - A grab made after the backup has no corresponding job in the restored database. Keep its client entry and files while you check. If it already made it into the library, run a scan from **Library scans** to reconcile the file in place. Review unmatched files before adopting them. For a completed file still outside the library, verify the title and destination. If you place the file yourself, copy it to the intended library path only after checking for an existing copy or conflicting file. Then scan the library and verify the match.
 - If Activity shows a missing source, changed root marker, or destination conflict, compare the existing file and its intended path before retrying. Keep the verified library copy, rescan it if its record is missing, and recover a missing source from storage backup if needed. Verify there is one intended library file and record before resuming normal grabs or re-enabling NZBFast cleanup.
+
+## Bootstrap environment
+
+Bonnyread reads these keys and built-in defaults at startup. Helm and the
+container image set deployment defaults where indicated. Direct environment
+variables and their file forms are mutually exclusive, even if one is empty.
+Secret files must exist and contain a value. Trailing line endings are removed.
+OpenTelemetry uses the standard [OpenTelemetry environment variables](spec/13-deployment.md#bootstrap-configuration).
+
+Set `BONNYREAD_BASE_URL` to the full browser-facing URL. For example,
+`https://media.example.org/bonnyread` sets the origin and the mount path
+together. When upgrading across the naming change, upgrade the chart and image
+together and replace any retired names in `extraEnv`. Startup errors identify
+the replacement names. Rollback requires the corresponding chart and image.
+
+On shutdown, running imports get up to 25 seconds to finish. Docker stops a
+container after 10 seconds by default, so set `stop_grace_period: 30s` in
+Compose or `--stop-timeout 30` for `docker run`. The Helm chart already sets
+matching values. An import that is cut off resumes after the restart.
+
+<!-- bootstrap reference -->
+| Variable | Default | Secret | File support | Description |
+| --- | --- | --- | --- | --- |
+| `BONNYREAD_ADMIN_ADDR` | Empty | false | — | Optional admin HTTP listener. |
+| `BONNYREAD_ADOPTION_ROOTS` | Empty | false | — | OS-separated list of additional writable library roots. |
+| `BONNYREAD_ALLOW_SCRIPTS` | `true` | false | — | Allow script notification targets. |
+| `BONNYREAD_ARGON2_MEMORY_KIB` | `65536` | false | — | Password hashing memory in KiB, at least 19456. |
+| `BONNYREAD_ARGON2_PARALLELISM` | `2` | false | — | Password hashing lanes. |
+| `BONNYREAD_ARGON2_TIME` | `3` | false | — | Password hashing iterations, at least 2. |
+| `BONNYREAD_AUDIT_RETENTION_DAYS` | `180` | false | — | Audit retention in days, at least 7. |
+| `BONNYREAD_BACKUP_DIR` | Empty | false | — | Archive directory. Defaults to the backups directory under the state directory. |
+| `BONNYREAD_BACKUP_IMPORT_MAX_BYTES` | `68719476736` | false | — | Maximum logical archive upload size in bytes. |
+| `BONNYREAD_BACKUP_INTERVAL` | Empty | false | — | Interval between automatic SQLite backups. Empty disables scheduling. |
+| `BONNYREAD_BACKUP_MAX_AGE` | Empty | false | — | Maximum automatic backup age. Empty disables this age check. |
+| `BONNYREAD_BACKUP_PASSPHRASE` | Empty | true | `BONNYREAD_BACKUP_PASSPHRASE_FILE` | Passphrase for encrypted backups. |
+| `BONNYREAD_BASE_URL` | `http://127.0.0.1:7979` | false | — | External HTTP or HTTPS URL, including the optional mount path. |
+| `BONNYREAD_BLACKHOLE_NAMESPACE_ID` | Empty | false | — | Torrent blackhole filesystem namespace UUID. |
+| `BONNYREAD_BLACKHOLE_NODE_ID` | Empty | false | — | Torrent blackhole node UUID. |
+| `BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP` | Empty | false | — | OIDC group whose first signing-in member becomes Owner. |
+| `BONNYREAD_BOOTSTRAP_OWNER_PASSWORD` | Empty | true | `BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE` | Initial Owner password. Set only the _FILE form. |
+| `BONNYREAD_BOOTSTRAP_OWNER_USERNAME` | Empty | false | — | Initial Owner username. |
+| `BONNYREAD_DATA_DIR` | `.` | false | — | Installation data directory. The image sets /data. |
+| `BONNYREAD_DB_DSN` | Empty | true | `BONNYREAD_DB_DSN_FILE` | PostgreSQL connection URL. Helm supplies it. Empty selects development SQLite. |
+| `BONNYREAD_DB_LISTEN_DSN` | Empty | true | `BONNYREAD_DB_LISTEN_DSN_FILE` | Direct or session-pooled PostgreSQL connection URL for LISTEN. Empty uses the main DSN. |
+| `BONNYREAD_DB_MAX_CONNS` | `20` | false | — | Maximum connections in the main PostgreSQL pool. At least 4 when it also serves LISTEN sessions, or 2 with a separate LISTEN pool. |
+| `BONNYREAD_DOWNLOAD_DIR` | Empty | false | — | Download directory. Empty uses the downloads directory under the state directory. |
+| `BONNYREAD_HTTP_ADDR` | `127.0.0.1:7979` | false | — | Main HTTP listener. The image sets 0.0.0.0:7979. |
+| `BONNYREAD_INDEXER_KEY` | Empty | true | `BONNYREAD_INDEXER_KEY_FILE` | Bootstrap indexer API key. |
+| `BONNYREAD_INDEXER_URL` | Empty | false | — | Bootstrap indexer URL. |
+| `BONNYREAD_LIBRARY_DIR` | Empty | false | — | Initial movie library directory. |
+| `BONNYREAD_LOCAL_ENDPOINT` | Empty | false | — | Local pairing socket or pipe. Use default for the OS default endpoint. |
+| `BONNYREAD_LOCAL_PAIRING_PRINCIPALS` | Empty | false | — | Comma-separated OS principals granted local pairing access. |
+| `BONNYREAD_LOG_FILE` | Empty | false | — | Optional additional process log file. |
+| `BONNYREAD_LOG_FORMAT` | Empty | false | — | Log format. Empty selects text on a terminal and JSON otherwise. |
+| `BONNYREAD_LOG_LEVEL` | `info` | false | — | Minimum log level. |
+| `BONNYREAD_MIGRATE` | `auto` | false | — | Startup database migrations (auto or off). |
+| `BONNYREAD_NODE_ID` | Empty | false | — | Stable node ID. Empty derives an ID from the host or uses the local fallback. |
+| `BONNYREAD_NZBFAST_KEY` | Empty | true | `BONNYREAD_NZBFAST_KEY_FILE` | Bootstrap NZBFast API key. |
+| `BONNYREAD_NZBFAST_REMOVE_COMPLETED` | `true` | false | — | Remove NZBFast data after successful import. |
+| `BONNYREAD_NZBFAST_REMOVE_FAILED` | `true` | false | — | Remove NZBFast data after failure. |
+| `BONNYREAD_NZBFAST_URL` | Empty | false | — | Bootstrap NZBFast URL. |
+| `BONNYREAD_OIDC_SEED` | Empty | true | — | JSON array of OIDC providers to seed. Set clientSecretFile for each provider that needs a secret. |
+| `BONNYREAD_PLUGINS_ALLOW` | `signed` | false | — | Third-party plug-in trust ceiling (none, signed or any). |
+| `BONNYREAD_PLUGINS_MAX_MEMORY_MIB` | `256` | false | — | Maximum plug-in memory request in MiB. |
+| `BONNYREAD_PPROF` | `false` | false | — | Enable authenticated debug profiles on the admin listener. |
+| `BONNYREAD_PROFILE_DEFAULTS` | `true` | false | — | Load default profiles from the database. |
+| `BONNYREAD_RADARR_PREVIEW_KEY` | Empty | true | `BONNYREAD_RADARR_PREVIEW_KEY_FILE` | Radarr settings preview API key. |
+| `BONNYREAD_RADARR_PREVIEW_ORIGIN` | Empty | false | — | Radarr settings preview origin. |
+| `BONNYREAD_READINESS_DRAIN` | `0s` | false | — | Time spent unready before shutdown. Helm sets 5s. |
+| `BONNYREAD_ROLES` | `api,worker` | false | — | Comma-separated node roles. |
+| `BONNYREAD_SETUP_URL_LOG` | `false` | false | — | Log the setup URL before the first Owner exists. The image enables this. |
+| `BONNYREAD_SHUTDOWN_GRACE` | Empty | false | — | Time for running jobs after the readiness drain, followed by a fixed closing budget. Defaults to 25s (20s for the Windows service). Helm sets 17s. Zero skips the wait. |
+| `BONNYREAD_SONARR_PREVIEW_KEY` | Empty | true | `BONNYREAD_SONARR_PREVIEW_KEY_FILE` | Sonarr settings preview API key. |
+| `BONNYREAD_SONARR_PREVIEW_ORIGIN` | Empty | false | — | Sonarr settings preview origin. |
+| `BONNYREAD_STATE_DIR` | Empty | false | — | Node-local state directory. Empty uses state under the data directory. |
+| `BONNYREAD_TLS_CERT_FILE` | Empty | false | — | TLS certificate path for files mode. |
+| `BONNYREAD_TLS_KEY_FILE` | Empty | true | — | TLS private key path for files mode. |
+| `BONNYREAD_TLS_MODE` | Empty | false | — | Main listener TLS mode. Empty starts with TLS off and allows the desktop LAN toggle. |
+| `BONNYREAD_TMDB_ORIGIN` | Empty | false | — | Override the TMDb service origin for fixtures. |
+| `BONNYREAD_TRUSTED_PROXIES` | Empty | false | — | CIDRs and IPs allowed to supply forwarded headers. |
+| `BONNYREAD_TVDB_ORIGIN` | Empty | false | — | Override the TVDB service origin for fixtures. |
+| `BONNYREAD_TV_LIBRARY_DIR` | Empty | false | — | Initial TV library directory. |
+
+<!-- end bootstrap reference -->

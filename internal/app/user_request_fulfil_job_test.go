@@ -12,16 +12,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
-	"github.com/gpdl49/bonnyread/internal/domain/library"
-
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/library"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -156,7 +156,7 @@ func (h *fulfilHarness) withdraw(id int64) error {
 
 func (h *fulfilHarness) jobs(id int64) (out []*rivertype.JobRow) {
 	h.t.Helper()
-	list, err := h.core.store.Queue.JobList(h.t.Context(), river.NewJobListParams().Kinds(requestFulfilArgs{}.Kind()).First(100))
+	list, err := h.core.store.Queue.JobList(h.t.Context(), river.NewJobListParams().Kinds(requestpolicy.FulfilArgs{}.Kind()).First(100))
 	h.must(err)
 	for _, job := range list.Jobs {
 		if jobRequest(h.t, job) == id {
@@ -276,17 +276,17 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonTemporaryError)
 		_, err = h.core.store.State.DB.ExecContext(ctx, "ALTER TABLE follows_away RENAME TO follows")
 		h.must(err)
-		tag := requestTag(h.row(id))
+		tag := requestapi.RequestTag(h.row(id), nil)
 		h.await(job.ID, job.AttemptedAt, rivertype.JobStateCompleted)
 		h.unchanged(sum(start, [6]int{1, 1, 4, 3, 4, 1}))
 		if got := h.read(id).Body.Fulfilment; got.State != gen.RequestFulfilmentFulfilled || got.Reason != nil || got.JobId != nil {
 			t.Fatalf("fulfilled request reports %+v", got)
 		}
-		if row := h.row(id); row.Status != "approved" || row.FulfilledAt == nil || requestTag(row) == tag {
+		if row := h.row(id); row.Status != "approved" || row.FulfilledAt == nil || requestapi.RequestTag(row, nil) == tag {
 			t.Fatalf("fulfilled request: %+v", row)
 		}
 		// A duplicate delivery finds the stamp and changes nothing.
-		again, err := h.core.store.Queue.Insert(ctx, requestFulfilArgs{Version: 1, RequestID: id}, nil)
+		again, err := h.core.store.Queue.Insert(ctx, requestpolicy.FulfilArgs{Version: 1, RequestID: id}, nil)
 		h.must(err)
 		done := h.effects()
 		h.await(again.Job.ID, nil, rivertype.JobStateCancelled)
@@ -307,7 +307,7 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 		id = h.request(two[1])
 		h.offline()
 		job = h.approve(id)
-		if dup, err := h.core.store.Queue.Insert(ctx, requestFulfilArgs{Version: 1, RequestID: id}, nil); err != nil || !dup.UniqueSkippedAsDuplicate || dup.Job.ID != job.ID {
+		if dup, err := h.core.store.Queue.Insert(ctx, requestpolicy.FulfilArgs{Version: 1, RequestID: id}, nil); err != nil || !dup.UniqueSkippedAsDuplicate || dup.Job.ID != job.ID {
 			t.Fatalf("a second job was accepted: %+v %v", dup, err)
 		}
 		job = h.run(job, rivertype.JobStateScheduled)
@@ -397,7 +397,7 @@ func TestDeferredRequestContention(t *testing.T) {
 		// Concurrent approvals produce one decision and one job.
 		id := h.request(h.ingest()[1])
 		h.offline()
-		tag, approvals := requestTag(h.row(id)), make([]func() error, 6)
+		tag, approvals := requestapi.RequestTag(h.row(id), nil), make([]func() error, 6)
 		for i := range approvals {
 			approvals[i] = func() error {
 				_, err := h.core.ApproveUserRequest(httpapi.WithPrincipal(ctx, h.mod), strconv.FormatInt(id, 10),
@@ -467,7 +467,7 @@ func TestDeferredRequestRestart(t *testing.T) {
 		dead, err := h.core.store.Queue.JobGet(ctx, interrupted.ID)
 		h.must(err)
 		id := jobRequest(t, interrupted)
-		late := &river.Job[requestFulfilArgs]{JobRow: dead, Args: requestFulfilArgs{Version: 1, RequestID: id}}
+		late := &river.Job[requestpolicy.FulfilArgs]{JobRow: dead, Args: requestpolicy.FulfilArgs{Version: 1, RequestID: id}}
 
 		h.reopen()
 		h.start()
@@ -481,7 +481,7 @@ func TestDeferredRequestRestart(t *testing.T) {
 		// The dead process's attempt cannot write, even if the stamp were absent.
 		h.catalog().Intent.UpdateOneID(id).ClearFulfilledAt().ExecX(ctx)
 		before[5]--
-		if err := (&requestFulfilWorker{app: h.core}).Work(ctx, late); !errors.Is(err, store.ErrStaleClaim) {
+		if err := h.core.requests.FulfilWorker().Work(ctx, late); !errors.Is(err, store.ErrStaleClaim) {
 			t.Fatalf("late attempt: %v", err)
 		}
 		h.unchanged(before)
@@ -512,7 +512,7 @@ func (h *fulfilHarness) refused(id int64) {
 
 func jobRequest(t *testing.T, job *rivertype.JobRow) int64 {
 	t.Helper()
-	var args requestFulfilArgs
+	var args requestpolicy.FulfilArgs
 	if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 		t.Fatal(err)
 	}

@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
@@ -159,7 +159,7 @@ func TestRequestRetry(t *testing.T) {
 		h.online()
 		h.must(err)
 		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonStorageUnavailable)
-		if err := (&requestFulfilWorker{app: h.core}).Work(ctx, &river.Job[requestFulfilArgs]{JobRow: dead, Args: requestFulfilArgs{Version: 1, RequestID: id}}); !errors.Is(err, store.ErrStaleClaim) {
+		if err := h.core.requests.FulfilWorker().Work(ctx, &river.Job[requestpolicy.FulfilArgs]{JobRow: dead, Args: requestpolicy.FulfilArgs{Version: 1, RequestID: id}}); !errors.Is(err, store.ErrStaleClaim) {
 			t.Fatalf("late attempt: %v", err)
 		}
 		h.unchanged(effects)

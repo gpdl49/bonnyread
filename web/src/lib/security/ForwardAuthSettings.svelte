@@ -87,7 +87,7 @@
     <h2 id="forward-auth-title">Reverse-proxy sign-in</h2>
     <p class="panel-intro">
       Forward-auth trusts the user headers set by an authenticating reverse proxy such as Authelia or Authentik. It is
-      off by default and only works from the proxies listed in <code>TRUSTED_PROXIES</code>
+      off by default and only works from the proxies listed in <code>BONNYREAD_TRUSTED_PROXIES</code>
       {settings.trustedProxies.length ? `(${settings.trustedProxies.join(', ')})` : '(none set, so it cannot be enabled)'}.
       It never signs in an Owner, and its rules cannot grant Owner or Admin.
     </p>

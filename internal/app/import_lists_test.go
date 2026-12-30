@@ -9,9 +9,10 @@ import (
 	"testing"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/library"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/exclusion"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importlist"
@@ -128,15 +129,15 @@ func testImportListSync(t *testing.T, config store.DatabaseConfig) {
 	}
 
 	// DOM-097: an exclusion for user requests refuses a request.
-	all, search := gen.RequestPresetAll, false
+	all, search := request.RequestPresetAll, false
 	if err := db.Transact(ctx, func(tx *store.Tx) error {
 		if _, err := tx.CreateExclusion(ctx, store.ExclusionInput{EntityID: series.ID, AppliesTo: exclusion.AppliesToUserRequests}); err != nil {
 			return err
 		}
-		err := checkRequestSupport(ctx, tx, "alice", request.Scope{Kind: "tv", SlotID: tvMonitoringSlotID, EntityID: series.ID},
-			gen.CreateUserRequest{Preset: &all, SearchOnFulfil: &search})
+		err := f.app.requests.CheckSupport(ctx, tx, "alice", request.Scope{Kind: "tv", SlotID: tvMonitoringSlotID, EntityID: series.ID},
+			requestpolicy.CreateUserRequest{Preset: &all, SearchOnFulfil: &search})
 		var p *httpapi.Problem
-		if !errors.As(err, &p) || p.Code != "request_excluded" {
+		if !errors.As(requestapi.DomainProblem(err), &p) || p.Code != "request_excluded" {
 			t.Errorf("excluded request = %v", err)
 		}
 		return nil

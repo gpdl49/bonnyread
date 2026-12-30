@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"time"
 )
 
@@ -16,7 +17,11 @@ func runHealthcheck(ctx context.Context, args []string) error {
 	if len(args) != 0 {
 		return errors.New("usage: bonnyread healthcheck")
 	}
-	target, err := livezURL(listenAddress())
+	listen, err := readBootstrap("BONNYREAD_HTTP_ADDR", os.LookupEnv)
+	if err != nil {
+		return err
+	}
+	target, err := livezURL(listen.value)
 	if err != nil {
 		return err
 	}

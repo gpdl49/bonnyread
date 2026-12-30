@@ -15,7 +15,7 @@ imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
-# External URL of the web UI and API (BONNYREAD_PUBLIC_ORIGIN), for example https://bonnyread.example.com.
+# External URL of the web UI and API (BONNYREAD_BASE_URL), for example https://bonnyread.example.com.
 publicOrigin: ""
 
 database:
@@ -26,7 +26,7 @@ database:
   # Secret with the PostgreSQL DSN. Required for postgres unless cnpg.enabled.
   existingSecret: ""
   dsnKey: dsn
-  # Optional key in existingSecret with DB_LISTEN_DSN: a direct or session-pooled connection for
+  # Optional key in existingSecret with BONNYREAD_DB_LISTEN_DSN: a direct or session-pooled connection for
   # LISTEN sessions when dsn goes through a transaction-pooling PgBouncer (DEP-018, DEP-052).
   listenDsnKey: ""
   # Creates a CloudNativePG Cluster and uses its generated app secret (needs the CNPG operator).
@@ -39,9 +39,9 @@ database:
     imageName: ""
 
 # Migrations run in a pre-install,pre-upgrade hook Job with `bonnyread migrate up` (DEP-053, PostgreSQL only),
-# and pods run with MIGRATE=off: they stay live but not ready while migrations they need are pending.
+# and pods run with BONNYREAD_MIGRATE=off: they stay live but not ready while migrations they need are pending.
 # With cnpg.enabled the cluster does not exist before install, so the hook runs on upgrade only and
-# pods keep MIGRATE=auto so the first pod migrates at startup.
+# pods keep BONNYREAD_MIGRATE=auto so the first pod migrates at startup.
 migrations:
   enabled: true
   backoffLimit: 1
@@ -74,10 +74,10 @@ auth:
     # Username of the first Owner, created only when no Owner exists (DEP-064). The password is
     # the secret key named in secrets.keys.ownerPassword.
     username: ""
-    # OIDC group whose first member to sign in becomes Owner (BOOTSTRAP_OWNER_OIDC_GROUP, API-101).
+    # OIDC group whose first member to sign in becomes Owner (BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP, API-101).
     oidcGroup: ""
   oidc:
-    # Providers seeded into the database at first start (OIDC_SEED, DEP-060, DEP-064); later edits
+    # Providers seeded into the database at first start (BONNYREAD_OIDC_SEED, DEP-060, DEP-064); later edits
     # in the UI win. Each entry takes the fields of the OIDC provider API (slug, displayName, issuer,
     # clientId, scopes, claims, groupRules, defaultRole, jit, ...) plus clientSecretRef, a secret
     # mounted as a file and never placed in the environment. Example:
@@ -132,9 +132,9 @@ service:
   port: 7979
   annotations: {}
 
-# The admin listener (ADMIN_ADDR, DEP-011) serves /metrics, /metrics/cluster, /livez and /readyz on its
+# The admin listener (BONNYREAD_ADMIN_ADDR, DEP-011) serves /metrics, /metrics/cluster, /livez and /readyz on its
 # own port; the Service exposes it and the monitors scrape it. The Ingress never routes to it.
-# pprof adds /debug/pprof (PPROF=true), which requires a system:manage credential.
+# pprof adds /debug/pprof (BONNYREAD_PPROF=true), which requires a system:manage credential.
 adminListener:
   enabled: true
   pprof: false
@@ -231,7 +231,7 @@ probes:
 
 terminationGracePeriodSeconds: 30
 # The load balancer stops routing before SSE streams close (DEP-056): after SIGTERM the core fails
-# /readyz for readinessDrain (READINESS_DRAIN) before it closes connections.
+# /readyz for readinessDrain (BONNYREAD_READINESS_DRAIN) before it closes connections.
 preStopSleepSeconds: 5
 readinessDrain: 5s
 # Budget for running jobs after the readiness drain. Allow 3s for closing

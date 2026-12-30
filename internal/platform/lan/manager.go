@@ -36,7 +36,7 @@ var (
 
 // Config describes the main listener.
 type Config struct {
-	// Address is the configured listen address (BONNYREAD_LISTEN).
+	// Address is the configured listen address (BONNYREAD_HTTP_ADDR).
 	Address string
 	Handler http.Handler
 	// DataDir holds tls/ and the LAN access state.
@@ -132,13 +132,13 @@ func New(cfg Config) (*Manager, error) {
 		}
 	case TLSFiles:
 		if cfg.CertFile == "" || cfg.KeyFile == "" {
-			return nil, errors.New("TLS_MODE=files needs TLS_CERT_FILE and TLS_KEY_FILE")
+			return nil, errors.New("BONNYREAD_TLS_MODE=files needs BONNYREAD_TLS_CERT_FILE and BONNYREAD_TLS_KEY_FILE")
 		}
 		if m.files, err = newFileCertificate(cfg.CertFile, cfg.KeyFile); err != nil {
-			return nil, fmt.Errorf("TLS certificate files: %w", err)
+			return nil, fmt.Errorf("BONNYREAD_TLS_CERT_FILE at %q or BONNYREAD_TLS_KEY_FILE at %q: %w", cfg.CertFile, cfg.KeyFile, err)
 		}
 	default:
-		return nil, errors.New("TLS_MODE must be off, self-signed or files")
+		return nil, errors.New("BONNYREAD_TLS_MODE must be off, self-signed or files")
 	}
 	m.names = m.hostNames()
 	m.handler = cfg.Handler
@@ -252,7 +252,7 @@ func (m *Manager) bind(lan bool) (*binding, error) {
 func (m *Manager) server() *http.Server {
 	return &http.Server{
 		Handler: m.handler, ReadHeaderTimeout: m.cfg.ReadHeaderTimeout, ReadTimeout: m.cfg.ReadTimeout,
-		IdleTimeout: m.cfg.IdleTimeout, ErrorLog: slog.NewLogLogger(m.cfg.Logger.Handler(), slog.LevelDebug),
+		IdleTimeout: m.cfg.IdleTimeout, ErrorLog: slog.NewLogLogger(m.cfg.Logger.Handler(), slog.LevelError),
 	}
 }
 

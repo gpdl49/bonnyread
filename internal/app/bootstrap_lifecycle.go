@@ -41,7 +41,7 @@ func (app *App) SetupURL(ctx context.Context) (string, error) {
 	return app.setupURL(secret), nil
 }
 
-// printSetupURL creates a secret and prints its URL when SETUP_URL_LOG is set.
+// printSetupURL creates a secret and prints its URL when BONNYREAD_SETUP_URL_LOG is set.
 func (app *App) printSetupURL(ctx context.Context) error {
 	secret, err := app.localSignIn.NewBootstrapSecret(ctx)
 	if err != nil {
@@ -50,7 +50,7 @@ func (app *App) printSetupURL(ctx context.Context) error {
 	if app.setupURLs.log {
 		// Losing the printed URL must not stop the core: `bonnyread
 		// setup-url` creates another (a Windows service has no stdout).
-		if _, err := fmt.Fprintln(app.setupURLs.out, app.setupURL(secret)); err != nil {
+		if err := writeSetupURLOperatorOutput(app.setupURLs.out, app.setupURL(secret)); err != nil {
 			slog.WarnContext(ctx, "No Owner exists, and the setup URL could not be printed; run `bonnyread setup-url` on the server", "error", err)
 			return nil
 		}
@@ -59,6 +59,13 @@ func (app *App) printSetupURL(ctx context.Context) error {
 		slog.InfoContext(ctx, "No Owner exists; run `bonnyread setup-url` on the server to create one")
 	}
 	return nil
+}
+
+// writeSetupURLOperatorOutput is the API-100 startup output. The URL is a
+// credential and goes directly to the operator as one plain line.
+func writeSetupURLOperatorOutput(out io.Writer, setupURL string) error {
+	_, err := fmt.Fprintln(out, setupURL)
+	return err
 }
 
 // startSetupURL keeps a bootstrap secret available while no Owner exists. A
@@ -122,7 +129,7 @@ func (app *App) replaceSetupURL(ctx context.Context) (bool, error) {
 }
 
 func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error {
-	// BOOTSTRAP_OWNER_OIDC_GROUP replaces the setup URL (API-101).
+	// BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP replaces the setup URL (API-101).
 	app.setupURLs.enabled = name == "" && passwordFile == "" && !app.federation.OIDCOwnerBootstrap()
 	return app.localSignIn.SetupOwner(ctx, name, passwordFile)
 }

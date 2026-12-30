@@ -188,7 +188,7 @@ func (p *Provider) fetchMetadata(ctx context.Context) (*Metadata, error) {
 func (p *Provider) getJSON(ctx context.Context, endpoint, bearer string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return err
+		return endpointFailure{"invalid provider request", err}
 	}
 	req.Header.Set("Accept", "application/json")
 	if bearer != "" {
@@ -196,21 +196,16 @@ func (p *Provider) getJSON(ctx context.Context, endpoint, bearer string, out any
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return err
+		return endpointFailure{"provider request failed", err}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("GET %s: HTTP %d", redact(endpoint), resp.StatusCode)
+		return fmt.Errorf("provider returned HTTP %d", resp.StatusCode)
 	}
-	return json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(out)
-}
-
-func redact(endpoint string) string {
-	if u, err := url.Parse(endpoint); err == nil {
-		u.RawQuery = ""
-		return u.String()
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(out); err != nil {
+		return endpointFailure{"invalid provider JSON response", err}
 	}
-	return "endpoint"
+	return nil
 }
 
 // PKCE holds the per-login secrets kept in the signed state cookie.
@@ -292,7 +287,7 @@ func (p *Provider) Exchange(ctx context.Context, code string, login PKCE, requir
 	form.Set("client_id", p.config.ClientID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, metadata.TokenEndpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		return nil, err
+		return nil, endpointFailure{"invalid token request", err}
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
@@ -301,7 +296,7 @@ func (p *Provider) Exchange(ctx context.Context, code string, login PKCE, requir
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("token request: %w", err)
+		return nil, endpointFailure{"token request failed", err}
 	}
 	defer resp.Body.Close()
 	var token struct {
@@ -310,7 +305,7 @@ func (p *Provider) Exchange(ctx context.Context, code string, login PKCE, requir
 		IDToken     string `json:"id_token"`
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%w: token endpoint returned HTTP %d", ErrInvalidToken, resp.StatusCode)
+		return nil, tokenEndpointError(resp)
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&token); err != nil || token.IDToken == "" {
 		return nil, fmt.Errorf("%w: the token response has no ID token", ErrInvalidToken)

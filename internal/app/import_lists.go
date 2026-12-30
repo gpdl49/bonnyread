@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"log/slog"
 	"time"
 
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/library"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -266,7 +267,7 @@ func (app *App) fulfilListSeries(ctx context.Context, tx *store.Tx, in *ent.Inte
 	if len(plan.Seasons) == 0 {
 		return waitFulfilment("the series has no known seasons")
 	}
-	root, err := requestSeriesRoot(ctx, tx, plan.SeriesID, in.SlotDefinitionID)
+	root, err := repo.SeriesRoot(ctx, tx, plan.SeriesID, in.SlotDefinitionID)
 	if err != nil {
 		return err
 	}

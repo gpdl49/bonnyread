@@ -168,7 +168,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if and .Values.migrations.enabled (eq .Values.database.driver "postgres") (not .Values.database.cnpg.enabled) }}true{{ end }}
 {{- end }}
 
-{{/* OIDC_SEED: the providers with clientSecretRef replaced by the mounted file (DEP-060). */}}
+{{/* BONNYREAD_OIDC_SEED: the providers with clientSecretRef replaced by the mounted file (DEP-060). */}}
 {{- define "bonnyread.oidcSeed" -}}
 {{- $seed := list }}
 {{- range .Values.auth.oidc.providers }}

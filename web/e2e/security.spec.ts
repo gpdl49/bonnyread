@@ -262,7 +262,7 @@ test('API keys are shown once, work only as headers and stop working when revoke
 test('on a server reachable from other devices an Owner must enrol TOTP before the dashboard loads', async ({ page, stack }) => {
   // Listening on all interfaces makes the server not loopback-only (IAM-024).
   await stack.kill();
-  stack['env'].BONNYREAD_LISTEN = `0.0.0.0:${new URL(stack.origin).port}`;
+  stack['env'].BONNYREAD_HTTP_ADDR = `0.0.0.0:${new URL(stack.origin).port}`;
   await stack.start();
 
   await page.goto('/');

@@ -5,9 +5,7 @@ import (
 	"errors"
 	"reflect"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/follow"
@@ -100,19 +98,19 @@ func resolveRequestTVPlacement(ctx context.Context, tx *store.Tx, plan *tvReques
 	switch {
 	case err == nil:
 		if current.RootFolderID != authorizedRoot {
-			return input, &blockedFulfilment{&httpapi.Problem{Status: 404, Code: "not_found", Detail: "Not found."}, gen.RequestFulfilmentReasonPlacementChanged}
+			return input, &request.BlockedFulfilment{Denial: request.Problem(404, "not_found", "Not found."), Reason: request.RequestFulfilmentReasonPlacementChanged}
 		}
 		if !current.Monitored {
-			return input, blockFulfilment(gen.RequestFulfilmentReasonPlacementPaused, "The series placement is paused.")
+			return input, request.BlockFulfilment(request.RequestFulfilmentReasonPlacementPaused, "The series placement is paused.")
 		}
 		input.RootFolderID, input.QualityProfileID, input.Path = current.RootFolderID, current.QualityProfileID, current.Path
 	case ent.IsNotFound(err):
 		if authorizedRoot != tvMonitoringRootID {
-			return input, &blockedFulfilment{&httpapi.Problem{Status: 404, Code: "not_found", Detail: "Not found."}, gen.RequestFulfilmentReasonPlacementChanged}
+			return input, &request.BlockedFulfilment{Denial: request.Problem(404, "not_found", "Not found."), Reason: request.RequestFulfilmentReasonPlacementChanged}
 		}
 		// Reuse the configured P1 monitoring policy for a new placement.
 		if plan.SlotID != tvMonitoringSlotID {
-			return input, blockFulfilment(gen.RequestFulfilmentReasonPlacementInvalid, "The series has no placement in this slot, and the slot has no placement defaults.")
+			return input, request.BlockFulfilment(request.RequestFulfilmentReasonPlacementInvalid, "The series has no placement in this slot, and the slot has no placement defaults.")
 		}
 		record, err := tvSeriesRecord(ctx, tx.Catalog, plan.SeriesID)
 		if err != nil {
@@ -138,7 +136,7 @@ func resolveRequestTVPlacement(ctx context.Context, tx *store.Tx, plan *tvReques
 		return input, err
 	}
 	if issue, _ := inspectRoot(root); issue != "" {
-		return input, deferFulfilment(gen.RequestFulfilmentReasonStorageUnavailable, "The series root is unavailable.")
+		return input, request.DeferFulfilment(request.RequestFulfilmentReasonStorageUnavailable, "The series root is unavailable.")
 	}
 	return input, nil
 }

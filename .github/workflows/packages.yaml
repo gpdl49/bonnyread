@@ -138,8 +138,8 @@ jobs:
           [ "$(sudo stat -c '%U:%G %a' /var/lib/bonnyread)" = "bonnyread:bonnyread 750" ]
           cat "$unit"
           for line in User=bonnyread NoNewPrivileges=yes ProtectSystem=full ProtectHome=read-only PrivateTmp=yes \
-              Restart=on-failure ReadWritePaths=/var/lib/bonnyread Environment=SETUP_URL_LOG=true \
-              "Environment=LOCAL_PAIRING_PRINCIPALS=$INSTALLER"; do
+              Restart=on-failure ReadWritePaths=/var/lib/bonnyread Environment=BONNYREAD_SETUP_URL_LOG=true \
+              "Environment=BONNYREAD_LOCAL_PAIRING_PRINCIPALS=$INSTALLER"; do
             grep -qxF "$line" "$unit" || { echo "unit lacks $line"; exit 1; }
           done
           live=
@@ -159,7 +159,7 @@ jobs:
       - name: Upgrade
         run: |
           set -eu
-          sudo sed -i 's/^Environment=SETUP_URL_LOG=true$/&\nEnvironment=BONNYREAD_SMOKE_KEPT=yes/' /etc/systemd/system/bonnyread.service
+          sudo sed -i 's/^Environment=BONNYREAD_SETUP_URL_LOG=true$/&\nEnvironment=BONNYREAD_SMOKE_KEPT=yes/' /etc/systemd/system/bonnyread.service
           sudo systemctl daemon-reload
           before=$(systemctl show -p MainPID --value bonnyread)
           dpkg-deb -R "$RUNNER_TEMP"/packages/*_amd64.deb "$RUNNER_TEMP/next"
@@ -245,7 +245,7 @@ jobs:
             if (-not (Test-Path $key)) { throw 'no uninstall entry' }
             $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
             $serviceEnv = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\bonnyread').Environment
-            if ($serviceEnv -notcontains "LOCAL_PAIRING_PRINCIPALS=$sid") { throw "the installer did not grant $sid local pairing: $serviceEnv" }
+            if ($serviceEnv -notcontains "BONNYREAD_LOCAL_PAIRING_PRINCIPALS=$sid") { throw "the installer did not grant $sid local pairing: $serviceEnv" }
             $live = $false
             for ($i = 0; $i -lt 90 -and -not $live; $i++) {
               try { $live = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:7979/livez).StatusCode -lt 300 } catch { Start-Sleep -Seconds 1 }

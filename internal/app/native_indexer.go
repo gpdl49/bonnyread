@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/native"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/native/drivers"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
@@ -63,8 +64,10 @@ func (app *App) nativeIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *http
 		client.CloseIdleConnections()
 		return nil, &acquisition.RequestError{Class: "definition"}
 	}
+	secrets := driver.Secrets(row.Settings)
+	metrics.Secrets.Add(secrets...)
 	return &nativeIndexer{driver: driver, tracker: tracker, http: client, solver: solver,
-		redact: httpx.Redactor(driver.Secrets(row.Settings)...)}, nil
+		redact: httpx.Redactor(secrets...)}, nil
 }
 
 func (n *nativeIndexer) Capabilities(context.Context) (acquisition.Caps, error) {

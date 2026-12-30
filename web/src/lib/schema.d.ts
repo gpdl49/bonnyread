@@ -466,12 +466,12 @@ export interface paths {
         };
         /**
          * Read forward-auth settings
-         * @description Forward-auth sign-in through an authenticating reverse proxy (IAM-045). `trustedProxies` shows `TRUSTED_PROXIES`, which only the deployment sets.
+         * @description Forward-auth sign-in through an authenticating reverse proxy (IAM-045). `trustedProxies` shows `BONNYREAD_TRUSTED_PROXIES`, which only the deployment sets.
          */
         get: operations["getForwardAuthSettings"];
         /**
          * Replace forward-auth settings
-         * @description Owner only (`auth_settings:manage`). Off by default (IAM-045). Enabling it while `TRUSTED_PROXIES` is empty returns 422 `validation_failed` (IAM-046). Group rules and the default role may not be Owner or Admin (IAM-048). Trusted headers are honoured only from peers inside `TRUSTED_PROXIES`; a request with both a trusted user header and a credential for a different user is rejected with 400 `ambiguous_credentials`.
+         * @description Owner only (`auth_settings:manage`). Off by default (IAM-045). Enabling it while `BONNYREAD_TRUSTED_PROXIES` is empty returns 422 `validation_failed` (IAM-046). Group rules and the default role may not be Owner or Admin (IAM-048). Trusted headers are honoured only from peers inside `BONNYREAD_TRUSTED_PROXIES`; a request with both a trusted user header and a credential for a different user is rejected with 400 `ambiguous_credentials`.
          */
         put: operations["replaceForwardAuthSettings"];
         post?: never;
@@ -2431,7 +2431,7 @@ export interface paths {
         };
         /**
          * Get "Allow access from other devices"
-         * @description Desktop LAN access (DEP-003). `available` is false when the listener is configured by the deployment (a non-loopback `BONNYREAD_LISTEN` or public origin, `TRUSTED_PROXIES` or an explicit `TLS_MODE`); then the toggle cannot be changed here.
+         * @description Desktop LAN access (DEP-003). `available` is false when the listener is configured by the deployment (a non-loopback `BONNYREAD_HTTP_ADDR` or non-loopback `BONNYREAD_BASE_URL`, `BONNYREAD_TRUSTED_PROXIES` or an explicit `BONNYREAD_TLS_MODE`); then the toggle cannot be changed here.
          */
         get: operations["getLanAccess"];
         /**
@@ -4430,7 +4430,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a .bnyplug package
-         * @description Verifies the package against the trust keys and PLUGINS_ALLOW. A first install and an upgrade that requests new capabilities, hosts or larger limits are held for approval while the running version continues. An upgrade within the approved grant replaces the running version.
+         * @description Verifies the package against the trust keys and BONNYREAD_PLUGINS_ALLOW. A first install and an upgrade that requests new capabilities, hosts or larger limits are held for approval while the running version continues. An upgrade within the approved grant replaces the running version.
          */
         post: operations["installPlugin"];
         delete?: never;
@@ -6054,7 +6054,7 @@ export interface components {
             defaultRole?: components["schemas"]["ForwardAuthRole"];
             defaultScope?: components["schemas"]["AssignmentScope"];
             groupRules: components["schemas"]["ForwardAuthGroupRule"][];
-            /** @description The `TRUSTED_PROXIES` CIDRs (DEP-061). */
+            /** @description The `BONNYREAD_TRUSTED_PROXIES` CIDRs (DEP-061). */
             trustedProxies: string[];
             version: number;
         };
@@ -7093,7 +7093,7 @@ export interface components {
         };
         PluginList: {
             /**
-             * @description PLUGINS_ALLOW for third-party plug-ins.
+             * @description BONNYREAD_PLUGINS_ALLOW for third-party plug-ins.
              * @enum {string}
              */
             policy: "none" | "signed" | "any";
@@ -18075,7 +18075,7 @@ export interface operations {
     installPlugin: {
         parameters: {
             query?: {
-                /** @description Accept an unsigned or untrusted package. Only honoured with PLUGINS_ALLOW=any. */
+                /** @description Accept an unsigned or untrusted package. Only honoured with BONNYREAD_PLUGINS_ALLOW=any. */
                 allowUnsigned?: boolean;
             };
             header?: never;

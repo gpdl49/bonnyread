@@ -270,7 +270,7 @@ func (tx *Tx) RemoveTitle(ctx context.Context, titleID int64, opts RemoveTitleOp
 		target = intent.Or(target, intent.ItemIDEQ(*owner.ItemID))
 	}
 	// Withdrawn requests stay, with their target, for history and quota.
-	if _, err := tx.Catalog.Intent.Delete().Where(target, intent.Not(IsRequest)).Exec(ctx); err != nil {
+	if _, err := tx.Catalog.Intent.Delete().Where(target, intent.OriginNEQ(intent.OriginUserRequest)).Exec(ctx); err != nil {
 		return err
 	}
 	// Cascades: TitleSlots → ItemSlots → FileLinks; files keep their rows

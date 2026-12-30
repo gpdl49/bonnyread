@@ -295,7 +295,7 @@ func (store *Store) TitlesWithoutActiveIntent(ctx context.Context) ([]int64, err
 func (tx *Tx) TitleIntents(ctx context.Context, owner *ent.Title) ([]*ent.Intent, error) {
 	// Requests are listed by activeTitleRequests, which also covers seasons
 	// and episodes.
-	q := tx.Catalog.Intent.Query().Where(intent.Not(IsRequest))
+	q := tx.Catalog.Intent.Query().Where(intent.OriginNEQ(intent.OriginUserRequest))
 	switch {
 	case owner.EntityID != nil:
 		q.Where(intent.Or(intent.TitleIDEQ(owner.ID), intent.EntityIDEQ(*owner.EntityID)))

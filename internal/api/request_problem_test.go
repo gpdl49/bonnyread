@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -9,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/platform/logging"
 )
 
 type extendedProblem struct{ *Problem }
@@ -19,7 +19,7 @@ func (e extendedProblem) ProblemBody(instance string) any {
 }
 
 func TestRequestProblemCodes(t *testing.T) {
-	ctx := context.WithValue(t.Context(), requestIDKey, "req-1")
+	ctx := logging.WithRequestID(t.Context(), "req-1")
 	write := func(err error) (*httptest.ResponseRecorder, string) {
 		w := httptest.NewRecorder()
 		writeError(w, ctx, err)

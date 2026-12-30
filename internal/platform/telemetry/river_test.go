@@ -1,10 +1,12 @@
 package telemetry_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +17,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/gpdl49/bonnyread/internal/platform/logging"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -29,10 +32,12 @@ func (traceJob) Kind() string { return "trace_test" }
 
 type traceWorker struct {
 	river.WorkerDefaults[traceJob]
-	work chan trace.SpanContext
+	work   chan trace.SpanContext
+	logger *slog.Logger
 }
 
 func (worker *traceWorker) Work(ctx context.Context, _ *river.Job[traceJob]) error {
+	worker.logger.InfoContext(ctx, "job fixture ran")
 	worker.work <- trace.SpanContextFromContext(ctx)
 	return nil
 }
@@ -50,7 +55,8 @@ func TestRiverTrace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	worker := &traceWorker{work: make(chan trace.SpanContext, 2)}
+	var logs bytes.Buffer
+	worker := &traceWorker{work: make(chan trace.SpanContext, 2), logger: logging.New(&logs, false, "test-node", nil)}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, worker)
 	if err := db.ConfigureQueue(workers); err != nil {
@@ -103,6 +109,27 @@ func TestRiverTrace(t *testing.T) {
 	}
 	if err := db.Queue.Stop(ctx); err != nil {
 		t.Fatal(err)
+	}
+	records := bytes.Split(bytes.TrimSpace(logs.Bytes()), []byte{'\n'})
+	if len(records) != 2 {
+		t.Fatalf("expected two JSON job records, got %d", len(records))
+	}
+	for _, line := range records {
+		var entry struct {
+			Node    string `json:"node"`
+			JobID   int64  `json:"job_id"`
+			Kind    string `json:"job_kind"`
+			Attempt int    `json:"attempt"`
+			TraceID string `json:"trace_id"`
+			SpanID  string `json:"span_id"`
+		}
+		err := json.Unmarshal(line, &entry)
+		spanID, spanErr := trace.SpanIDFromHex(entry.SpanID)
+		traceID, traceErr := trace.TraceIDFromHex(entry.TraceID)
+		if err != nil || spanErr != nil || traceErr != nil || !worked[spanID] || !traceID.IsValid() ||
+			entry.Node != "test-node" || entry.JobID <= 0 || entry.Kind != "trace_test" || entry.Attempt != 1 {
+			t.Fatal("job record missing JSON correlation fields")
+		}
 	}
 	var jobs, linked int
 	for _, span := range exporter.GetSpans() {

@@ -19,8 +19,8 @@ This file specifies how bonnyread is installed, configured, stored, backed up an
 | Core | The single `bonnyread` Go binary (API, workers, embedded web UI). |
 | Node | One running core process. In Kubernetes, one pod. |
 | Topology A / B / C | Desktop single-user; home server; Kubernetes HA (DEP-001). |
-| Data directory (`<data>`, `DATA_DIR`) | Holds development SQLite data, TLS material, the local endpoint and caches. In HA it is node-local and disposable (A2). |
-| State directory (`STATE_DIR`) | Node-local: lock file, compilation cache, temp and extraction scratch. Defaults to `<data>/state`. |
+| Data directory (`<data>`, `BONNYREAD_DATA_DIR`) | Holds development SQLite data, TLS material, the local endpoint and caches. In HA it is node-local and disposable (A2). |
+| State directory (`BONNYREAD_STATE_DIR`) | Node-local: lock file, compilation cache, temp and extraction scratch. Defaults to `<data>/state`. |
 | Bootstrap config | Values needed before the database is open or that differ per node (A8). Everything else is a database setting (D16). |
 | Admin listener | An optional second HTTP listener for metrics, probes and profiling. |
 | Local endpoint | The Unix socket or named pipe of `11-api-and-clients.md` API-091. |
@@ -46,19 +46,19 @@ _Source: D18; design/identity-api-deployment.md §3.10._
 
 **DEP-003** (MUST) [After P1, D35] Desktop "Allow access from other devices" (Owner only, `system:manage`): requires the Owner to have TOTP (IAM-024); sets TLS mode `self-signed` (DEP-013); binds `0.0.0.0:7979`; on Windows adds an inbound firewall rule through an elevated helper triggered from the tray app; starts mDNS `_bonnyread._tcp` advertisement. Disabling it reverses each step.
 
-The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the deployment leaves the listener to it: a loopback `HTTP_ADDR` and public origin, no `TRUSTED_PROXIES` and no explicit `TLS_MODE`. The choice is kept in `<data>/lan-access.json`. While TLS is on, plain HTTP on the same port is served to loopback peers only, so the desktop app and a local browser keep `http://127.0.0.1:7979`, and cookies set over TLS are `Secure`. The Windows rule pair is named `Bonnyread LAN access` (TCP on the listener port and UDP 5353, limited to the core executable and to private and domain networks); the helper is `bonnyread firewall add|remove|status`, and `service uninstall` removes the rules. In this topology the listener also refuses DNS rebinding: a `Host` that is neither an IP literal nor a name of this machine (`localhost`, the public origin's host, the OS host name and its `.local` names) gets 421 `host_not_allowed`, and an `Origin` naming any other host gets 403 `origin_not_allowed`.
+The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the deployment leaves the listener to it: a loopback `BONNYREAD_HTTP_ADDR` and public origin, no `BONNYREAD_TRUSTED_PROXIES` and no explicit `BONNYREAD_TLS_MODE`. The choice is kept in `<data>/lan-access.json`. While TLS is on, plain HTTP on the same port is served to loopback peers only, so the desktop app and a local browser keep `http://127.0.0.1:7979`, and cookies set over TLS are `Secure`. The Windows rule pair is named `Bonnyread LAN access` (TCP on the listener port and UDP 5353, limited to the core executable and to private and domain networks); the helper is `bonnyread firewall add|remove|status`, and `service uninstall` removes the rules. In this topology the listener also refuses DNS rebinding: a `Host` that is neither an IP literal nor a name of this machine (`localhost`, the public origin's host, the OS host name and its `.local` names) gets 421 `host_not_allowed`, and an `Origin` naming any other host gets 403 `origin_not_allowed`.
 
-**DEP-004** (SHOULD) The documentation provides reverse-proxy recipes for Caddy, Traefik and Nginx Proxy Manager: HTTP/2 to clients, response buffering off and read timeout ≥ 1 hour for `/api/v1/events`, `X-Forwarded-*` headers set, and `TRUSTED_PROXIES` configured to the proxy's address.
+**DEP-004** (SHOULD) The documentation provides reverse-proxy recipes for Caddy, Traefik and Nginx Proxy Manager: HTTP/2 to clients, response buffering off and read timeout ≥ 1 hour for `/api/v1/events`, `X-Forwarded-*` headers set, and `BONNYREAD_TRUSTED_PROXIES` configured to the proxy's address.
 
 ### Ports and listeners
 
-**DEP-010** (MUST) The main listener defaults to port **7979** and serves the web UI, `/api/v1` and SSE. Base-path hosting is set by `BASE_URL` (DEP-061).
+**DEP-010** (MUST) The main listener defaults to port **7979** and serves the web UI, `/api/v1` and SSE. Base-path hosting is set by `BONNYREAD_BASE_URL` (DEP-061).
 
-**DEP-011** (MUST) The admin listener (`ADMIN_ADDR`, default off; `:9979` in the Helm chart) serves `/metrics` (per-node process metrics), `/metrics/cluster` (database-derived gauges, identical from any node, A9), `/livez`, `/readyz`, and `/debug/pprof` only when `PPROF=true`. `/metrics` and `/metrics/cluster` require a credential with `metrics:read`; `/debug/pprof` requires `system:manage`. The Ingress never routes to the admin listener. [OPN-137]
+**DEP-011** (MUST) The admin listener (`BONNYREAD_ADMIN_ADDR`, default off; `:9979` in the Helm chart) serves `/metrics` (per-node process metrics), `/metrics/cluster` (database-derived gauges, identical from any node, A9), `/livez`, `/readyz`, and `/debug/pprof` only when `BONNYREAD_PPROF=true`. `/metrics` and `/metrics/cluster` require a credential with `metrics:read`; `/debug/pprof` requires `system:manage`. The Ingress never routes to the admin listener. [OPN-137]
 
 **DEP-012** (MUST) Probes are unauthenticated and return no detail beyond status: `/livez` is 200 while the process is responsive; `/readyz` is 200 only when the database is reachable, the schema is compatible (DEP-091), the Postgres LISTEN connection is subscribed (Postgres only) and the node is not draining. Both are served on the main listener and on the admin listener. Domain health (indexers, clients, storage) **MUST NOT** affect readiness. `bonnyread healthcheck` calls `/livez` for container health checks. [OPN-138]
 
-**DEP-013** (MUST) TLS mode (`TLS_MODE`) is `off`, `self-signed` or `files`. `self-signed` generates an ECDSA P-256 key and certificate in `<data>/tls/` (mode `0600`) on first use and exposes the SPKI SHA-256 fingerprint for pinning (`11-api-and-clients.md` API-082, API-099). `files` reads `TLS_CERT_FILE` and `TLS_KEY_FILE` and reloads them when they change.
+**DEP-013** (MUST) TLS mode (`BONNYREAD_TLS_MODE`) is `off`, `self-signed` or `files`. `self-signed` generates an ECDSA P-256 key and certificate in `<data>/tls/` (mode `0600`) on first use and exposes the SPKI SHA-256 fingerprint for pinning (`11-api-and-clients.md` API-082, API-099). `files` reads `BONNYREAD_TLS_CERT_FILE` and `BONNYREAD_TLS_KEY_FILE` and reloads them when they change.
 
 ### Databases
 
@@ -68,13 +68,13 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 
 **DEP-017** (MUST) The SQLite database **MUST** be on a local filesystem. The documentation states that NFS/SMB are unsupported, and the core **SHOULD** raise a health issue when the OS reports a network filesystem type for `<data>`.
 
-**DEP-018** (MUST) PgBouncer is supported only in **session** pooling mode. Transaction and statement pooling are unsupported. The LISTEN connection uses `DB_LISTEN_DSN` (default: `DB_DSN`), which **MUST** be a direct or session-pooled connection (A4).
+**DEP-018** (MUST) PgBouncer is supported only in **session** pooling mode. Transaction and statement pooling are unsupported. The LISTEN connection uses `BONNYREAD_DB_LISTEN_DSN` (default: `BONNYREAD_DB_DSN`), which **MUST** be a direct or session-pooled connection (A4).
 
 **DEP-019** (MUST) The core does not use read replicas in v1; every node reads and writes the primary.
 
 **DEP-020** (MUST) [Outside P1, D35] The existing `bonnyread db copy --from sqlite:<path> --to postgres:<dsn>` tool copies a stopped SQLite development database into an empty PostgreSQL database and verifies row counts.
 
-**DEP-021** (MUST) `DB_DSN` accepts `sqlite://<path>` (default `sqlite://$DATA_DIR/bonnyread.db`) and `postgres://…`/`postgresql://…` URLs.
+**DEP-021** (MUST) `BONNYREAD_DB_DSN` accepts `postgres://…` and `postgresql://…` URLs. An empty value selects SQLite in the state directory for development and tests.
 
 ### OS service installation
 
@@ -104,7 +104,7 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 
 **DEP-042** (MUST) The image runs as UID/GID 65532 and works under any arbitrary UID (OpenShift). It has **no** PUID/PGID/UMASK root entrypoint and never starts as root. Users set `user:` (Compose) or `runAsUser`/`fsGroup` (Kubernetes). The umask for created media files is an application setting.
 
-**DEP-043** (MUST) The root filesystem is read-only; `/data` and `/tmp` are writable. The image declares `EXPOSE 7979 9979`, `HEALTHCHECK CMD ["/bonnyread","healthcheck"]`, `DATA_DIR=/data`, `HTTP_ADDR=0.0.0.0:7979` and `SETUP_URL_LOG=true`.
+**DEP-043** (MUST) The root filesystem is read-only; `/data` and `/tmp` are writable. The image declares `EXPOSE 7979 9979`, `HEALTHCHECK CMD ["/bonnyread","healthcheck"]`, `BONNYREAD_DATA_DIR=/data`, `BONNYREAD_HTTP_ADDR=0.0.0.0:7979` and `BONNYREAD_SETUP_URL_LOG=true`.
 
 **DEP-044** (MUST) Images are multi-arch `linux/amd64` and `linux/arm64`, and **SHOULD** include `linux/arm/v7` when the pure-Go stack and bundled tools build for it.
 
@@ -120,13 +120,13 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 
 **DEP-052** (MUST) The chart **MUST** default to PostgreSQL and support both bundled and external PostgreSQL. For an external database, `database.existingSecret` provides `dsn` and optional `listenDsn` (D35).
 
-**DEP-053** (MUST) Migrations run in a `pre-install,pre-upgrade` hook Job executing `bonnyread migrate up`. Pods run with `MIGRATE=off` (DEP-061).
+**DEP-053** (MUST) Migrations run in a `pre-install,pre-upgrade` hook Job executing `bonnyread migrate up`. Pods run with `BONNYREAD_MIGRATE=off` (DEP-061).
 
 **DEP-054** (MUST) The PostgreSQL deployment **MUST** use `emptyDir` for node-local data. Fetched definitions, PCD data and plug-ins live in the database. The existing SQLite PVC path is for development and tests (D35).
 
 **DEP-055** (MUST) `media.volumes[]`: `{name, existingClaim, mountPath, subPath?}`, ReadWriteMany, mounted at the identical `mountPath` on every pod (D14). Storage layout follows DEP-070–DEP-073.
 
-**DEP-056** (MUST) Probes: `startupProbe` on `/livez` (tolerating a slow first boot), `livenessProbe` on `/livez`, `readinessProbe` on `/readyz`. `terminationGracePeriodSeconds: 30`, a `preStop` sleep of 5 s and `READINESS_DRAIN=5s`, so the load balancer stops routing before SSE streams close; the core's shutdown grace fits inside 30 s (`12-platform.md`).
+**DEP-056** (MUST) Probes: `startupProbe` on `/livez` (tolerating a slow first boot), `livenessProbe` on `/livez`, `readinessProbe` on `/readyz`. `terminationGracePeriodSeconds: 30`, a `preStop` sleep of 5 s and `BONNYREAD_READINESS_DRAIN=5s`, so the load balancer stops routing before SSE streams close; the core's shutdown grace fits inside 30 s (`12-platform.md`).
 
 **DEP-057** (MUST) Long-lived connections use database leases and periodic work uses schedule rows (A1; `12-platform.md` §5–§6), so the chart creates **no** Kubernetes RBAC: the ServiceAccount has no permissions and `automountServiceAccountToken: false`.
 
@@ -148,28 +148,29 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 
 | Key | Default | Notes |
 |---|---|---|
-| `DATA_DIR` | per OS (DEP-075) | |
-| `STATE_DIR` | `<data>/state` | node-local |
-| `DB_DSN` | PostgreSQL supplied by Helm | secret; SQLite fallback in development and tests |
-| `DB_LISTEN_DSN` | `DB_DSN` | Postgres LISTEN; secret |
-| `DB_MAX_CONNS` | 20 (PostgreSQL) | pool size (`12-platform.md` PLT-016) |
-| `HTTP_ADDR` | `127.0.0.1:7979` | container image sets `0.0.0.0:7979` |
-| `ADMIN_ADDR` | empty (off) | Helm: `:9979` |
-| `BASE_URL` | empty | external URL and sub-path |
-| `TLS_MODE`, `TLS_CERT_FILE`, `TLS_KEY_FILE` | `off` | key is secret |
-| `TRUSTED_PROXIES` | empty | CIDRs allowed to set `X-Forwarded-*` and forward-auth headers |
-| `LOG_LEVEL`, `LOG_FORMAT`, `LOG_FILE` | `info`, `json` in containers / `text` on a TTY, none | |
-| `NODE_ID`, `ROLES` | derived, `api,worker` | `12-platform.md` |
-| `MIGRATE` | `auto` | `auto` migrates at startup; `off` never migrates (Helm) |
-| `READINESS_DRAIN` | `0s` | Helm: `5s` |
-| `PPROF` | `false` | |
-| `ARGON2_MEMORY_KIB`, `ARGON2_TIME`, `ARGON2_PARALLELISM` | 65536, 3, 2 | floor 19456, 2 (IAM-020) |
-| `LOCAL_ENDPOINT` | `<data>/run/bonnyread.sock` or `\\.\pipe\bonnyread` | API-091 |
-| `LOCAL_PAIRING_PRINCIPALS` | empty | set by `--grant-pairing` |
-| `SETUP_URL_LOG` | `false` (`true` in the image and headless packages) | API-100 |
-| `BOOTSTRAP_OWNER_OIDC_GROUP`, `BOOTSTRAP_OWNER_USERNAME`, `BOOTSTRAP_OWNER_PASSWORD` | empty | password via `_FILE`; secret |
-| `OIDC_SEED` | empty | providers seeded into the database at first start: a JSON array of `OidcProviderInput` objects (`api/openapi.yaml`); each secret comes from its `clientSecretFile`, and an inline `clientSecret` is refused |
-| `PLUGINS_ALLOW`, `PLUGINS_MAX_MEMORY_MIB`, `ALLOW_SCRIPTS` | | `12-platform.md` |
+| `BONNYREAD_DATA_DIR` | current directory for direct execution (DEP-075 describes installers) | |
+| `BONNYREAD_STATE_DIR` | `<data>/state` | node-local |
+| `BONNYREAD_DB_DSN` | PostgreSQL supplied by Helm | secret; SQLite fallback in development and tests |
+| `BONNYREAD_DB_LISTEN_DSN` | `BONNYREAD_DB_DSN` | Postgres LISTEN; secret |
+| `BONNYREAD_DB_MAX_CONNS` | 20 (PostgreSQL) | pool size (`12-platform.md` PLT-016) |
+| `BONNYREAD_HTTP_ADDR` | `127.0.0.1:7979` | container image sets `0.0.0.0:7979` |
+| `BONNYREAD_ADMIN_ADDR` | empty (off) | Helm: `:9979` |
+| `BONNYREAD_BASE_URL` | `http://127.0.0.1:7979` | external URL and sub-path |
+| `BONNYREAD_TLS_MODE`, `BONNYREAD_TLS_CERT_FILE`, `BONNYREAD_TLS_KEY_FILE` | `off` | key is secret |
+| `BONNYREAD_TRUSTED_PROXIES` | empty | CIDRs allowed to set `X-Forwarded-*` and forward-auth headers |
+| `BONNYREAD_LOG_LEVEL`, `BONNYREAD_LOG_FORMAT`, `BONNYREAD_LOG_FILE` | `info`, `json` in containers / `text` on a TTY, none | |
+| `BONNYREAD_NODE_ID`, `BONNYREAD_ROLES` | derived, `api,worker` | `12-platform.md` |
+| `BONNYREAD_MIGRATE` | `auto` | `auto` migrates at startup; `off` never migrates (Helm) |
+| `BONNYREAD_READINESS_DRAIN` | `0s` | Helm sets `5s`. |
+| `BONNYREAD_SHUTDOWN_GRACE` | `25s` standalone, `20s` Windows service | Time for running jobs after the drain. Zero skips the wait. Helm sets `17s`. Closing has a separate fixed budget. |
+| `BONNYREAD_PPROF` | `false` | |
+| `BONNYREAD_ARGON2_MEMORY_KIB`, `BONNYREAD_ARGON2_TIME`, `BONNYREAD_ARGON2_PARALLELISM` | 65536, 3, 2 | floor 19456, 2 (IAM-020) |
+| `BONNYREAD_LOCAL_ENDPOINT` | empty | Set to `default` for `<state>/run/bonnyread.sock` or `\\.\pipe\bonnyread` (API-091). |
+| `BONNYREAD_LOCAL_PAIRING_PRINCIPALS` | empty | set by `--grant-pairing` |
+| `BONNYREAD_SETUP_URL_LOG` | `false` (`true` in the image and headless packages) | API-100 |
+| `BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP`, `BONNYREAD_BOOTSTRAP_OWNER_USERNAME`, `BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE` | empty | Supply the password through a file. |
+| `BONNYREAD_OIDC_SEED` | empty | providers seeded into the database at first start: a JSON array of `OidcProviderInput` objects (`api/openapi.yaml`); each secret comes from its `clientSecretFile`, and an inline `clientSecret` is refused |
+| `BONNYREAD_PLUGINS_ALLOW`, `BONNYREAD_PLUGINS_MAX_MEMORY_MIB`, `BONNYREAD_ALLOW_SCRIPTS` | | `12-platform.md` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | tracing off | Any shared or trace-specific OTLP exporter setting enables tracing. A shared HTTP endpoint appends `/v1/traces`. A trace-specific HTTP endpoint includes the full path. Use the environment names verbatim. PLT-104. |
 | `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` | `http/protobuf` | Also accepts `grpc`. The trace-specific setting takes precedence. |
 | `OTEL_EXPORTER_OTLP_*`, `OTEL_EXPORTER_OTLP_TRACES_*` | exporter defaults | Standard exporter transport settings for headers, timeout, compression and TLS. Trace-specific settings take precedence. |
@@ -178,13 +179,13 @@ The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the
 
 _Source: D41; PLT-014–021._
 
-_Status (2026-12-27), DEP-061:_ partial. Only environment variables are read. `DB_MAX_CONNS` (fixed at 20), `LOG_*` and `ARGON2_*` (fixed at the defaults above) are not read. `HTTP_ADDR` is `BONNYREAD_LISTEN`, and the external URL is split into `BONNYREAD_PUBLIC_ORIGIN` and the path-only `BASE_URL`. `BASE_URL`, `TRUSTED_PROXIES`, `LOCAL_*`, `SETUP_URL_LOG`, `BOOTSTRAP_OWNER_*`, `OIDC_SEED`, `PLUGINS_*` and `ALLOW_SCRIPTS` are read without the `BONNYREAD_` prefix. `_FILE` works for `DB_DSN`, `DB_LISTEN_DSN` and the owner password. The repository README lists the variables.
+_Status (2026-12-30), DEP-061:_ Bootstrap keys, defaults and file support are checked against the [operator reference](../operations.md#bootstrap-environment). Upgrade the chart and image together. A renamed variable causes startup to fail with the replacement name, and unknown prefixed variables produce startup warnings.
 
 **DEP-062** (MUST) The bootstrap keys above configure the process. Runtime settings are stored in the database (PLT-017, D41).
 
 **DEP-063** (MUST NOT) [P1, D41] The core **MUST NOT** read or write a bootstrap configuration file or accept command-line bootstrap overrides.
 
-**DEP-064** (MUST) Seeded values (`OIDC_SEED`, bootstrap owner, Helm `auth.*`) are applied only when the corresponding database rows do not exist; later edits in the UI win.
+**DEP-064** (MUST) Seeded values (`BONNYREAD_OIDC_SEED`, bootstrap owner, Helm `auth.*`) are applied only when the corresponding database rows do not exist; later edits in the UI win.
 
 ### Storage
 
@@ -194,13 +195,13 @@ _Status (2026-12-27), DEP-061:_ partial. Only environment variables are read. `D
 
 **DEP-072** (MUST) When hardlink or reflink imports are wanted (seeding torrents), the download paths **MUST** be on the same filesystem as the library roots. Otherwise imports fall back to copying; the fallback is shown in the import plan preview and raised as a health issue, never applied silently. In Kubernetes this means one RWX volume holding media, downloads and staging (as sub-paths); separate PVCs are separate filesystems.
 
-**DEP-073** (MUST) Health checks cover, per node: for each (download client, root folder) pair, a test hardlink and reflink at start-up and daily, reporting which transfer methods are available; each root's marker, mount and writability; free space in `STATE_DIR` temp and each staging root; SQLite on a network filesystem (DEP-017).
+**DEP-073** (MUST) Health checks cover, per node: for each (download client, root folder) pair, a test hardlink and reflink at start-up and daily, reporting which transfer methods are available; each root's marker, mount and writability; free space in `BONNYREAD_STATE_DIR` temp and each staging root; SQLite on a network filesystem (DEP-017).
 
-**DEP-074** (MUST) `STATE_DIR` is node-local and holds the lock file, the plug-in compilation cache, temp files and extraction scratch space not placed on a staging root.
+**DEP-074** (MUST) `BONNYREAD_STATE_DIR` is node-local and holds the lock file, the plug-in compilation cache, temp files and extraction scratch space not placed on a staging root.
 
 **DEP-075** (MUST) Data directory defaults and layout (single node; in HA only `cache/` and `state/` are used, and they are disposable):
 
-| OS / mode | `DATA_DIR` |
+| OS / mode | `BONNYREAD_DATA_DIR` |
 |---|---|
 | Linux system service | `/var/lib/bonnyread` |
 | Linux user unit (AppImage) | `$XDG_DATA_HOME/bonnyread` |
@@ -218,7 +219,7 @@ _Status (2026-12-27), DEP-061:_ partial. Only environment variables are read. `D
   backups/                         SQLite backups, including pre-migration snapshots
   restore-pending/                 staged restore (DEP-083)
   logs/                            optional rotating log file (desktop)
-  state/                           STATE_DIR default
+  state/                           BONNYREAD_STATE_DIR default
 ```
 
 Fetched indexer definitions, PCD data and plug-ins are in the database, not in the data directory (A2).
@@ -245,7 +246,7 @@ The P1 operator guide **MUST** cover PostgreSQL backup and restore and be rehear
 
 **DEP-091** (MUST) Schema changes are expand/contract with N-1 compatibility (A7), subject to pre-release D25 exceptions: release N may only add (tables, nullable or defaulted columns, indexes); removals and tightening happen in a later release once no supported binary uses the old shape. Compatibility uses the Atlas revision markers (PLT-009).
 
-**DEP-092** (MUST) Bonnyread and River migrations run under a shared deployment migration gate and take a migration lock (`pg_advisory_lock` on PostgreSQL; the SQLite `flock` suffices). With `MIGRATE=auto`, a node applies pending Bonnyread and River migrations at startup. With `MIGRATE=off` and pending migrations required by the binary, the node is not ready and logs the reason.
+**DEP-092** (MUST) Bonnyread and River migrations run under a shared deployment migration gate and take a migration lock (`pg_advisory_lock` on PostgreSQL; the SQLite `flock` suffices). With `BONNYREAD_MIGRATE=auto`, a node applies pending Bonnyread and River migrations at startup. With `BONNYREAD_MIGRATE=off` and pending migrations required by the binary, the node is not ready and logs the reason.
 
 **DEP-093** (MUST) [Outside P1 for SQLite backup and restore work, D35] On SQLite, before applying migrations the core runs `PRAGMA quick_check` and writes a pre-migration backup (`backups/pre-<version>-<timestamp>.db` via `VACUUM INTO`). On PostgreSQL it logs that the operator's backup is the safety net.
 
@@ -260,13 +261,13 @@ The P1 operator guide **MUST** cover PostgreSQL backup and restore and be rehear
 1. `bonnyread-setup.exe` (NSIS, per-machine, UAC). `NSIS_HOOK_POSTINSTALL` runs `service install --data "%ProgramData%\bonnyread" --grant-pairing <SID>` and starts the service.
 2. The core reads environment settings, migrates, and opens the named pipe. The desktop database is undecided (D35).
 3. The app pairs over the pipe and creates the Owner (`11-api-and-clients.md` F1).
-4. Failure: port 7979 in use → the service logs the error and exits non-zero; the app reports "service failed to start" with the log tail and a link to change `HTTP_ADDR`.
+4. Failure: port 7979 in use → the service logs the error and exits non-zero; the app reports "service failed to start" with the log tail and a link to change `BONNYREAD_HTTP_ADDR`.
 
 ### F2. Kubernetes HA install and upgrade (P2, D36)
 
 1. `helm install` with `replicaCount: 3`, `database.driver: postgres`, `database.existingSecret`, a media volume and `auth.bootstrapOwner.oidcGroup: media-admins`.
 2. The pre-install Job runs `bonnyread migrate up` under the advisory lock.
-3. Pods start with `MIGRATE=off`; `/readyz` turns true after the database check and LISTEN subscription. The post-install hook creates the Metrics scraper key for the PodMonitor and ServiceMonitor.
+3. Pods start with `BONNYREAD_MIGRATE=off`; `/readyz` turns true after the database check and LISTEN subscription. The post-install hook creates the Metrics scraper key for the PodMonitor and ServiceMonitor.
 4. The first member of `media-admins` to sign in with OIDC becomes Owner.
 5. Upgrade N → N+1: the pre-upgrade Job applies expand migrations; N pods keep working (DEP-091); pods roll one at a time with `preStop` 5 s, readiness drain and SSE `retry`.
 6. Failure: the migration Job fails → Helm aborts the upgrade; N pods keep running on the unchanged schema.
@@ -275,7 +276,7 @@ The P1 operator guide **MUST** cover PostgreSQL backup and restore and be rehear
 
 1. Stop the single node. Provision PostgreSQL ≥ 15 and run `bonnyread migrate up` against it.
 2. `bonnyread db copy --from sqlite:/data/bonnyread.db --to postgres:<dsn>`; it verifies row counts.
-3. Set `DB_DSN` to the PostgreSQL DSN and start. Scale up only after media, downloads and staging are on shared storage per DEP-070–DEP-072.
+3. Set `BONNYREAD_DB_DSN` to the PostgreSQL DSN and start. Scale up only after media, downloads and staging are on shared storage per DEP-070–DEP-072.
 4. Failure: copy target not empty → abort without writing.
 
 ## Non-goals

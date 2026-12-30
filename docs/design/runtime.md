@@ -302,16 +302,8 @@ _2026-12-29._ D41 uses environment-only P1 configuration with one naming scheme.
 
 There are two layers with no overlap:
 
-1. **Bootstrap config**: whatever is needed before the DB is open, or differs per node. Sources in precedence order: flags, then `BONNYREAD_<KEY>` env, then an optional YAML file (`--config`), then defaults. **Every key accepts `<KEY>_FILE`** (I12). The file is read at startup, with trailing newlines trimmed and an error if both forms are set. The keys:
-   - `DATA_DIR` (shared; D14), `STATE_DIR` (node-local: locks, compilation cache, temp);
-   - `DB_DSN`, `DB_LISTEN_DSN`, `DB_MAX_CONNS`;
-   - `HTTP_ADDR`, `BASE_URL`, `TRUSTED_PROXIES`, `METRICS_ADDR` (optional separate listener);
-   - `LOG_LEVEL`, `LOG_FORMAT` (json|text), `LOG_FILE` (optional rotating file);
-   - `NODE_ID`, `ROLES`;
-   - `PLUGINS_ALLOW`, `ALLOW_SCRIPTS`;
-   - the standard `OTEL_*` variables.
+1. **Bootstrap config** uses environment variables and built-in defaults. See [DEP-061](../spec/13-deployment.md) and the [operator reference](../operations.md#bootstrap-environment) for key names and file support.
 2. **Runtime settings in the DB**: typed structs registered per namespace (§3.1). Tags give the defaults, validation, bounds, `secret` (write-only through the API, redacted in logs and exports) and a description for the generated UI. They are stored in `setting (namespace, key, value JSON, version, updated_by, updated_at)` with optimistic concurrency. Each node holds an immutable snapshot behind `atomic.Pointer`; a change publishes `settings.changed`, and every node reloads (through NOTIFY). **No setting requires a restart**: subsystems read the snapshot per operation or subscribe to changes, for example resizing worker pools.
-   - **Pinned settings** (for GitOps and Kubernetes): `BONNYREAD_SET__<NAMESPACE>__<KEY>=<json>` (and `_FILE`) overrides the DB value. The API reports such settings as `managed: env` and read-only. This covers "config as code" for settings. Provisioning of *entities* (indexers, clients) is an open question (§6).
    - Secrets stay in the DB (D16). Entity settings (indexer keys, target tokens) live on their entities and are marked secret the same way.
 
 ### 3.11 Observability
@@ -373,7 +365,7 @@ No sockets, no filesystem and no process are available. **Notification-target pl
 
 On SIGTERM, with a default grace of 25 s so that it fits within Kubernetes' default 30 s `terminationGracePeriodSeconds` (the deployment document sets probes and the preStop hook):
 
-1. `/healthz/ready` returns 503, and the node waits `READINESS_DRAIN` (default 5 s in Kubernetes, 0 on a single node) so the load balancer stops routing.
+1. `/healthz/ready` returns 503, and the node waits `BONNYREAD_READINESS_DRAIN` (default 5 s in Kubernetes, 0 on a single node) so the load balancer stops routing.
 2. Stop the scheduler loop and **release all leases** (`expires_at = now()`, then `NOTIFY bonnyread_lease`): IRC fails over in under a second.
 3. Stop River fetching, let work drain during the grace period, then cancel remaining work and let River release or recover it. Guard domain commits by current ownership.
 4. Close SSE streams with a `retry: 1000` hint, then shut down the HTTP server (in-flight requests finish, bounded by grace).
@@ -434,7 +426,7 @@ Setup: three nodes A, B and C on Postgres. A holds the lease `irc:3` (token 41) 
 
 _2026-12-29._ D35 retains this SQLite flow for development and tests. Desktop deployment is deferred and its database is open.
 
-1. The service starts `bonnyread` (D12 OS service). Config: `DATA_DIR=~/…/bonnyread`, `DB_DSN` unset, so the default is `sqlite://$DATA_DIR/bonnyread.db`.
+1. The service starts `bonnyread` (D12 OS service). Config: `DATA_DIR=~/…/bonnyread`, `BONNYREAD_DB_DSN` unset, so the default is `sqlite://$DATA_DIR/bonnyread.db`.
 2. Take the `flock` on `bonnyread.lock`. If it is held, exit with "another instance is running".
 3. Open the `RW` (1 conn, immediate transactions) and `RO` pools with WAL, busy timeout and foreign keys. The unclean-shutdown marker is present from a crash, so run `PRAGMA quick_check` → ok.
 4. Pending migration 0042: `VACUUM INTO backups/pre-migrate-0041-<ts>.db`, then apply Atlas SQLite migrations 0042 inside a transaction.

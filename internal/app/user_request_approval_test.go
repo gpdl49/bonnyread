@@ -4,18 +4,16 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
-	"github.com/gpdl49/bonnyread/internal/domain/library"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
-
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 )
 
 func TestStagedRequestApproval(t *testing.T) {
@@ -37,8 +35,8 @@ func TestStagedRequestApproval(t *testing.T) {
 		moderator.CredentialKind = access.CredentialSession
 		acting := httpapi.WithPrincipal(ctx, moderator)
 		id := func(row *ent.Intent) string { return strconv.FormatInt(row.ID, 10) }
-		ap := gen.ApproveUserRequestParams{IfMatch: requestTag(a), IdempotencyKey: "approve-a"}
-		bp := gen.ApproveUserRequestParams{IfMatch: requestTag(b), IdempotencyKey: "approve-b"}
+		ap := gen.ApproveUserRequestParams{IfMatch: requestapi.RequestTag(a, nil), IdempotencyKey: "approve-a"}
+		bp := gen.ApproveUserRequestParams{IfMatch: requestapi.RequestTag(b, nil), IdempotencyKey: "approve-b"}
 		c.ItemSlot.UpdateOneID(f.slot.ID).SetMonitored(false).SetCoverage("partial").SaveX(ctx)
 		countChanges := func() int { return c.Event.Query().Where(event.TypeEQ("item_slot.monitoring_changed")).CountX(ctx) }
 		before := countChanges()

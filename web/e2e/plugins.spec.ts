@@ -8,7 +8,7 @@ test('an Owner can add and delete a plug-in trust key', async ({ page, stack }) 
   await signIn(page, stack);
   await page.getByRole('link', { name: 'Plug-ins', exact: true }).click();
   const plugins = region(page, 'Plug-ins');
-  await expect(plugins.getByText('PLUGINS_ALLOW=signed: third-party plug-ins need a signature from a trust key.')).toBeVisible();
+  await expect(plugins.getByText('BONNYREAD_PLUGINS_ALLOW=signed: third-party plug-ins need a signature from a trust key.')).toBeVisible();
   await expect(plugins.getByText('No plug-ins installed.')).toBeVisible();
   await expect(plugins.getByRole('checkbox', { name: 'Allow unsigned' })).toBeDisabled();
   await expect(plugins.getByRole('button', { name: 'Install' })).toBeDisabled();

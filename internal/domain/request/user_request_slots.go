@@ -1,0 +1,48 @@
+package request
+
+import (
+	"context"
+	"slices"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
+)
+
+// ListMyRequestSlots lists the slots of kind in which the caller may request:
+// those whose resolved requestableBy holds a role in which the caller has
+// request:create for the kind (IAM-068, IAM-069), the default slot first.
+// Library-group scope is left to creation, which checks the target.
+func (app *Service) ListMyRequestSlots(ctx context.Context, p access.Principal, kind string) (RequestSlotList, error) {
+
+	if err := AuthorizeRequestHandoff(p, kind); err != nil {
+		return RequestSlotList{}, err
+	}
+	roles := RequestCreateRoles(p, kind)
+	holds := func(allowed []string) bool {
+		return slices.ContainsFunc(roles, func(role string) bool { return slices.Contains(allowed, role) })
+	}
+	out := RequestSlotList{Items: []RequestSlot{}}
+	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		mediaKind := slotdefinition.MediaKind(kind)
+		slots, err := tx.Catalog.SlotDefinition.Query().Where(slotdefinition.MediaKindEQ(mediaKind)).
+			Order(ent.Desc(slotdefinition.FieldDefaultForRequests), ent.Asc(slotdefinition.FieldPosition), ent.Asc(slotdefinition.FieldID)).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, slot := range slots {
+			policy, err := repo.LoadRequestSlotPolicy(ctx, tx, slot.ID, mediaKind)
+			if err != nil {
+				return err
+			}
+			rights := ResolveRequestSlotRights(policy.DefaultForRequests, RequestSlotRights{RequestableBy: policy.RequestableBy, AutoApproveFor: policy.AutoApproveFor})
+			if holds(rights.RequestableBy) {
+				out.Items = append(out.Items, RequestSlot{Id: slot.ID, Name: slot.Name, Default: policy.DefaultForRequests, AutoApprove: holds(rights.AutoApproveFor)})
+			}
+		}
+		return nil
+	})
+	return out, err
+}

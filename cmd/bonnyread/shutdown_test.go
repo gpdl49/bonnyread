@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -151,13 +152,17 @@ func startShutdownCommand(t *testing.T, drain string) *shutdownProcess {
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestShutdownCommandChild$")
 	cmd.Dir = tmp
 	cmd.Stdout, cmd.Stderr = out, out
-	cmd.Env = append(os.Environ(),
+	environ := slices.DeleteFunc(os.Environ(), func(entry string) bool {
+		key, _, _ := strings.Cut(entry, "=")
+		return key == "BONNYREAD_DB_DSN" || key == "BONNYREAD_DB_DSN_FILE"
+	})
+	cmd.Env = append(environ,
 		shutdownChild+"=1", "GORACE=atexit_sleep_ms=0",
-		"BONNYREAD_LISTEN="+addr, "BONNYREAD_PUBLIC_ORIGIN=http://"+addr,
-		"BONNYREAD_DATA_DIR="+tmp, "BONNYREAD_DB_DSN=", "BONNYREAD_DB_DSN_FILE=",
+		"BONNYREAD_HTTP_ADDR="+addr, "BONNYREAD_BASE_URL=http://"+addr,
+		"BONNYREAD_DATA_DIR="+tmp,
 		"BONNYREAD_STATE_DIR="+filepath.Join(tmp, "state"), "BONNYREAD_NODE_ID=shutdown-command",
 		"BONNYREAD_READINESS_DRAIN="+drain, "BONNYREAD_SHUTDOWN_GRACE=2s",
-		"BOOTSTRAP_OWNER_USERNAME=fixture-owner", "BOOTSTRAP_OWNER_PASSWORD_FILE="+password,
+		"BONNYREAD_BOOTSTRAP_OWNER_USERNAME=fixture-owner", "BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE="+password,
 		"BONNYREAD_PROFILE_DEFAULTS=false",
 	)
 	if err := cmd.Start(); err != nil {

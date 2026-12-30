@@ -7,15 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/roleassignment"
@@ -31,6 +30,7 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 	}
 	defer db.Close()
 	app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, httpapi.AuditMetadata)}
+	app.setupRequests()
 	c := db.Catalog
 	for _, id := range []string{"alice", "bob"} {
 		c.User.Create().SetID(id).SetKind("human").SetRole("member").SetUsername(id).SetUsernameFolded(id).SaveX(ctx)
@@ -50,7 +50,7 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 		}
 		var id int64
 		err := db.Transact(ctx, func(tx *store.Tx) error {
-			row, err := tx.CreateUserRequest(ctx, store.UserRequestInput{Requester: owner, Scope: request.Scope{Kind: "movie", SlotID: "hd", ItemID: item.ID}, Quota: request.Quota{Days: 7}, Now: time.Now()})
+			row, err := repo.CreateUserRequest(ctx, tx, repo.UserRequestInput{Requester: owner, Scope: request.Scope{Kind: "movie", SlotID: "hd", ItemID: item.ID}, Quota: request.Quota{Days: 7}, Now: time.Now()})
 			if err == nil {
 				id = row.ID
 			}
@@ -206,7 +206,7 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 	c.TitleSlot.Create().SetTitleID(tv.ID).SetPath("tv").SetRootFolderID("tv-root").SetSlotDefinitionID("tv-hd").SetQualityProfileID(1).SaveX(ctx)
 	var seasonRequest string
 	if err := db.Transact(ctx, func(tx *store.Tx) error {
-		row, err := tx.CreateUserRequest(ctx, store.UserRequestInput{Requester: "bob", Scope: request.Scope{Kind: "tv", SlotID: "tv-hd", EntityID: season.ID}, Quota: request.Quota{Days: 7}, Now: time.Now()})
+		row, err := repo.CreateUserRequest(ctx, tx, repo.UserRequestInput{Requester: "bob", Scope: request.Scope{Kind: "tv", SlotID: "tv-hd", EntityID: season.ID}, Quota: request.Quota{Days: 7}, Now: time.Now()})
 		if err == nil {
 			seasonRequest = strconv.FormatInt(row.ID, 10)
 		}

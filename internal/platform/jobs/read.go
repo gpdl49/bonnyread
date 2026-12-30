@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/platform/metrics"
+	"github.com/gpdl49/bonnyread/internal/platform/logging"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/riverqueue/river/rivertype"
 )
@@ -272,5 +272,5 @@ func LastError(job *rivertype.JobRow) string {
 }
 
 func redactError(value string) string {
-	return redactShapes(metrics.Secrets.String(strings.TrimSpace(value)))
+	return redactShapes(logging.Scrub(strings.TrimSpace(value)))
 }

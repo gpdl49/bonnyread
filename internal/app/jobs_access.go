@@ -9,6 +9,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/jobs"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
@@ -110,22 +111,19 @@ func (app *App) jobAccess(ctx context.Context, catalog *ent.Client, p access.Pri
 			origin = append(origin, jobWhere("permission=? AND creator<>''", permission))
 		}
 	}
-	var requestRights []jobs.Predicate
-	predicate, args := requestListPredicate(p, access.ScopeFilter(p, "request:read"))
-	requestRead := jobWhere(predicate, args...)
+	requestRights := []jobs.Predicate{jobWhere("1=0")}
 	for _, permission := range []string{"request:create", "request:approve"} {
-		predicate, args := requestListPredicate(p, access.ScopeFilter(p, permission))
-		requestRights = append(requestRights, jobAnd(jobWhere("jobs.permission=? AND jobs.creator<>''", permission), jobWhere(predicate, args...)))
+		if p.Can(permission) {
+			ids, args := request.JobTargetIDs(p, permission)
+			requestRights = append(requestRights, jobWhere("permission=? AND creator<>'' AND target_id IN ("+ids+")",
+				append([]any{permission}, args...)...))
+		}
 	}
 	if p.Can("system:read:jobs") {
-		requestRights = append(requestRights, jobWhere("1=1"))
+		ids, args := request.JobTargetIDs(p, "")
+		requestRights = append(requestRights, jobWhere("target_id IN ("+ids+")", args...))
 	}
-	requestVisible := jobWhere("1=0")
-	if len(requestRights) > 0 {
-		f := jobAnd(requestRead, jobOr(requestRights...))
-		requestVisible = jobWhere("kind='request_fulfil' AND EXISTS (SELECT 1"+requestFrom+
-			"WHERE r.origin='user_request' AND CAST(r.id AS TEXT)=jobs.target_id AND "+f.SQL+")", f.Args...)
-	}
+	requestVisible := jobAnd(jobWhere("kind='request_fulfil'"), jobOr(requestRights...))
 	originRights := jobOr(origin...)
 	seasonVisible := jobAnd(jobWhere("kind='first_live' AND job_type='tv_season_search' AND creator=?", p.UserID), originRights)
 	generalRights := originRights

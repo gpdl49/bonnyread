@@ -10,9 +10,9 @@
   let { revision = 0 }: { revision?: number } = $props();
   const api = createAPI(base);
   const policies = {
-    none: 'PLUGINS_ALLOW=none: third-party plug-ins cannot run.',
-    signed: 'PLUGINS_ALLOW=signed: third-party plug-ins need a signature from a trust key.',
-    any: 'PLUGINS_ALLOW=any: unsigned or untrusted packages can be accepted explicitly.'
+    none: 'BONNYREAD_PLUGINS_ALLOW=none: third-party plug-ins cannot run.',
+    signed: 'BONNYREAD_PLUGINS_ALLOW=signed: third-party plug-ins need a signature from a trust key.',
+    any: 'BONNYREAD_PLUGINS_ALLOW=any: unsigned or untrusted packages can be accepted explicitly.'
   } satisfies Record<Schema['PluginList']['policy'], string>;
 
   let policy = $state<Schema['PluginList']['policy']>();

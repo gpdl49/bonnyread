@@ -9,12 +9,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
-	"github.com/gpdl49/bonnyread/internal/domain/library"
-
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -94,12 +93,12 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	create := func(p access.Principal, key string, body gen.CreateUserRequest) (RequestResult, error) {
 		return app.CreateUserRequest(httpapi.WithPrincipal(ctx, p), gen.CreateUserRequestParams{IdempotencyKey: key}, body)
 	}
-	fails := func(err error, code string) *requestProblem {
+	fails := func(err error, code string) httpapi.ExtendedProblem {
 		t.Helper()
 		if got := requestProblemCode(t, err); got != code {
 			t.Fatalf("error = %q (%v), want %q", got, err, code)
 		}
-		var detailed *requestProblem
+		var detailed httpapi.ExtendedProblem
 		errors.As(err, &detailed)
 		return detailed
 	}
@@ -210,14 +209,14 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	// Overlap names only requests the credential can read now, and a bypass
 	// does not lift it. The same season is free for another requester.
 	overlap := fails(errorOf(create(alice, "two", request(series))), "request_overlap")
-	if len(overlap.overlap) != 1 || overlap.overlap[0] != a.Id {
+	if len(overlap.ProblemBody("req").(gen.RequestOverlapProblem).RequestIds) != 1 || overlap.ProblemBody("req").(gen.RequestOverlapProblem).RequestIds[0] != a.Id {
 		t.Fatalf("overlap: %+v", overlap)
 	}
 	conforms("RequestOverlap", overlap.ProblemBody("req"))
 	capped := alice
 	capped.Cap = []string{"request:create"}
 	overlap = fails(errorOf(create(capped, "two", first)), "request_overlap")
-	if len(overlap.overlap) != 0 {
+	if len(overlap.ProblemBody("req").(gen.RequestOverlapProblem).RequestIds) != 0 {
 		t.Fatal("overlap disclosed an unreadable request")
 	}
 	conforms("RequestOverlap", overlap.ProblemBody("req"))
@@ -248,7 +247,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	conforms("QuotaExceeded", quota.ProblemBody("req"))
 
 	approve := func(p access.Principal, id, key string, body *gen.ApproveRequest) (RequestResult, error) {
-		return app.ApproveUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.ApproveUserRequestParams{IdempotencyKey: key, IfMatch: requestTag(row(id))}, body)
+		return app.ApproveUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.ApproveUserRequestParams{IdempotencyKey: key, IfMatch: requestapi.RequestTag(row(id), nil)}, body)
 	}
 	changes := func() int { return c.Event.Query().Where(event.TypeEQ("item_slot.monitoring_changed")).CountX(ctx) }
 	before, slots, follows := changes(), c.ItemSlot.Query().CountX(ctx), c.Follow.Query().CountX(ctx)

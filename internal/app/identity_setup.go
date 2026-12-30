@@ -59,7 +59,8 @@ func (app *App) setupIdentity(config Config) error {
 		return err
 	}
 	app.credentials = identity.NewService(app.store, app.auditTransact, identity.ServiceInputs{
-		Metadata: httpapi.AuditMetadata, Now: time.Now, LoopbackOnly: app.serverLoopbackOnly,
+		PasswordHash: config.PasswordHash,
+		Metadata:     httpapi.AuditMetadata, Now: time.Now, LoopbackOnly: app.serverLoopbackOnly,
 		CloseSessions: httpapi.CloseSessionStreams,
 	})
 	app.federation = identity.NewFederation(app.credentials, identity.FederationInputs{
