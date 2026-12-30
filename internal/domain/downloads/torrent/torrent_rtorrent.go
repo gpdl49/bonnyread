@@ -151,14 +151,14 @@ func (c rtorrentDownloader) Remove(ctx context.Context, hash string, deleteData 
 	}
 	content := filepath.Clean(filepath.FromSlash(c.paths.ToLocal(RTorrentSnapshot(status, qbittorrent.Category, time.Now()).ContentPath)))
 	managed := filepath.Join(c.root, qbittorrent.Category)
-	if c.root == "" || !filepath.IsAbs(content) || !pathWithin(managed, content) || content == managed {
+	if c.root == "" || !filepath.IsAbs(content) || !pathmap.Within(managed, content) || content == managed {
 		return nil
 	}
 	if err := os.RemoveAll(content); err != nil {
 		return err
 	}
 	// Remove the Download's directory too once it is empty.
-	if parent := filepath.Dir(content); parent != managed && pathWithin(managed, parent) {
+	if parent := filepath.Dir(content); parent != managed && pathmap.Within(managed, parent) {
 		_ = os.Remove(parent)
 	}
 	return nil

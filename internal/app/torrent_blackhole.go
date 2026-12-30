@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/pathmap"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/repo"
@@ -96,10 +98,10 @@ func (app *App) validateBlackhole(input gen.TorrentBlackholeSettings) (*model.Bl
 	if err != nil {
 		return nil, invalid("The completed folder must be an existing directory, given as an absolute path without symlinks.")
 	}
-	if completed == app.downloadDir || !pathWithin(app.downloadDir, completed) {
+	if completed == app.downloadDir || !pathmap.Within(app.downloadDir, completed) {
 		return nil, invalid("The completed folder must be inside the download folder.")
 	}
-	if watchPin == completedPin || pathWithin(watch, completed) || pathWithin(completed, watch) {
+	if watchPin == completedPin || pathmap.Within(watch, completed) || pathmap.Within(completed, watch) {
 		return nil, invalid("The watch and completed folders must not overlap.")
 	}
 	return &model.BlackholeClient{
