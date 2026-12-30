@@ -727,7 +727,7 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 
 **Status:** **Decided** (2026-12-27) by the user.
 
-- OPN-021: the Requester quota default of 10 movies and 10 seasons per rolling 7 days is confirmed.
+- OPN-021: the Requester quota default of 10 movies and 10 seasons per rolling 7 days is confirmed. Superseded by D41.
 - OPN-120: the `local_os` link with `allowLocalPairing` on by default is confirmed.
 - No separate scene-mapping repository for P1: TheXEM and the runtime-fetched mapping datasets (#283) cover it. _Implementation note (2026-12-27): this premise does not hold yet. The TheXEM client exists but nothing in the running application calls it, and the scene-mapping dataset has no default repository, so a default install has no scene mappings (`08-metadata.md` status notes, OPN-215)._
 - IAM-074/075 presets keep the phase the identity spec gives them (MUST, P1).

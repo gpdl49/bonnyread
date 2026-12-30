@@ -89,8 +89,8 @@
   {#if access.defaults !== 'none'}
     <section class="part" aria-labelledby="quota-defaults-title">
       <h3 id="quota-defaults-title">{policyKindLabels[policy.kind]} quota defaults</h3>
-      <p class="detail">A user's quota comes from their override, else the most generous default among their roles, else the global fallback.
-        Any two roles that can request must have defaults where one admits everything the other does.</p>
+      <p class="detail">Requests have no limit by default. The limit for everyone applies unless a user or role has its own setting.
+        A user override takes priority over role settings. Of the user's configured roles, the most generous limit applies.</p>
       {#if policy.errors.defaults}<p class="empty" role="alert">{policy.errors.defaults}</p>{/if}
       {#if policy.notices.defaults}<p class="empty" role="status">{policy.notices.defaults}</p>{/if}
       {#if policy.defaultsLoaded}
@@ -101,7 +101,7 @@
             <li class="record">
               <div>
                 <div class="record-top"><strong>{label}</strong></div>
-                <p class="detail">{describeQuota(policy.kind, configured)}</p>
+                <p class="detail">{subject === 'global' && !configured ? 'No limit (default)' : describeQuota(policy.kind, configured)}</p>
                 {#if editing === subject}
                   <QuotaForm label={`${label} quota`} {unit} initial={configured} busy={policy.busy !== ''}
                     saving={policy.busy === `default:${subject}`} save={(setting) => policy.saveDefault(subject, setting)}
@@ -114,8 +114,8 @@
                     aria-label={`Edit ${label} quota`} onclick={() => (editing = subject)}>Edit</button>
                   {#if configured}
                     <button type="button" class="button secondary" disabled={policy.busy !== ''}
-                      aria-label={`Restore inherited ${label} quota`} onclick={() => policy.saveDefault(subject, null)}>
-                      {policy.busy === `default:${subject}` ? 'Restoring…' : 'Restore inherited'}
+                      aria-label={subject === 'global' ? 'Clear quota for everyone' : `Restore inherited ${label} quota`} onclick={() => policy.saveDefault(subject, null)}>
+                      {policy.busy === `default:${subject}` ? 'Clearing…' : subject === 'global' ? 'Clear limit' : 'Restore inherited'}
                     </button>
                   {/if}
                 </div>
@@ -146,7 +146,7 @@
         </select>
       </div>
       {#if policy.user && policy.override !== undefined}
-        <p class="detail" aria-label="Current override">{policy.user.username}: {policy.override ? describeQuota(policy.kind, policy.override) : 'No override; inherits from roles'}</p>
+        <p class="detail" aria-label="Current override">{policy.user.username}: {policy.override ? describeQuota(policy.kind, policy.override) : 'Inherits from role settings or the limit for everyone'}</p>
         {#if editingOverride}
           <QuotaForm label={`Quota override for ${policy.user.username}`} {unit} initial={policy.override} busy={policy.busy !== ''}
             saving={policy.busy === 'override'} save={(setting) => policy.saveOverride(setting)} cancel={() => (editingOverride = false)} />

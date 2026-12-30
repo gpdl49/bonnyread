@@ -66,7 +66,7 @@ async function editDefault(panel: Locator, label: string, setting: { limit: numb
   const row = defaultRow(panel, label);
   await row.getByRole('button', { name: `Edit ${label} quota` }).click();
   const form = row.getByRole('form', { name: `${label} quota` });
-  const unlimited = form.getByLabel('Unlimited');
+  const unlimited = form.getByLabel('No limit');
   if (setting.limit === null) await unlimited.check();
   else {
     await unlimited.uncheck();
@@ -74,15 +74,15 @@ async function editDefault(panel: Locator, label: string, setting: { limit: numb
   }
   await form.getByLabel('Rolling window (days)').fill(String(setting.days));
   const answer = panel.page().waitForResponse((response) => response.request().method() === 'PUT' &&
-    new URL(response.url()).pathname.endsWith(`/request-quota-defaults/${label.toLowerCase()}/tv`));
+    new URL(response.url()).pathname.endsWith(`/request-quota-defaults/${label === 'Everyone' ? 'global' : label.toLowerCase()}/tv`));
   await form.getByRole('button', { name: 'Save quota' }).click();
   return (await answer).status();
 }
 
 async function restoreDefault(panel: Locator, label: string) {
   const answer = panel.page().waitForResponse((response) => response.request().method() === 'DELETE' &&
-    new URL(response.url()).pathname.endsWith(`/request-quota-defaults/${label.toLowerCase()}/tv`));
-  await defaultRow(panel, label).getByRole('button', { name: `Restore inherited ${label} quota` }).click();
+    new URL(response.url()).pathname.endsWith(`/request-quota-defaults/${label === 'Everyone' ? 'global' : label.toLowerCase()}/tv`));
+  await defaultRow(panel, label).getByRole('button', { name: label === 'Everyone' ? 'Clear quota for everyone' : `Restore inherited ${label} quota` }).click();
   return (await answer).status();
 }
 
@@ -91,19 +91,25 @@ test('an Admin sets, resets and is refused quota defaults and overrides; ambiguo
   const admin = await createUser(owner, 'ada', 'admin');
   const requester = await createUser(owner, 'rae', 'requester');
   const requesterAPI = await userAPI(playwright, stack, requester);
-  expect(await tvQuota(requesterAPI)).toMatchObject({ limit: 10, days: 7 });
+  expect(await tvQuota(requesterAPI)).toMatchObject({ limit: null, days: 7 });
 
   const { context, page: ada } = await signInAs(browser, stack, admin);
   const calls = recordPolicy(ada);
   const panel = await openPolicy(ada);
   const defaults = region(ada, 'TV quota defaults');
-  await expect(defaultRow(defaults, 'Requester').getByText('Not configured; inherited')).toBeVisible();
+  await expect(defaultRow(defaults, 'Requester').getByText('Inherits the limit for everyone')).toBeVisible();
   // IAM-073: an Admin reads the Owner default but cannot change it.
   await expect(defaultRow(defaults, 'Owner').getByRole('button')).toHaveCount(0);
   await expect(defaults.getByText('Only an Owner can change the Owner default.')).toBeVisible();
   await expectAccessible(ada, 'request policy');
 
-  // Set: the Requester default replaces the built-in 10 seasons per 7 days.
+  await expect(defaultRow(defaults, 'Everyone').getByText('No limit (default)', { exact: true })).toBeVisible();
+  expect(await editDefault(defaults, 'Everyone', { limit: 2, days: 14 })).toBe(200);
+  await expect(defaults.getByRole('status')).toHaveText('Saved the TV quota for everyone.');
+  expect(await configuredDefault(owner, 'global')).toEqual({ limit: 2, days: 14 });
+  expect(await tvQuota(requesterAPI)).toMatchObject({ limit: 2, days: 14 });
+
+  // A configured role takes precedence over the limit for everyone.
   expect(await editDefault(defaults, 'Requester', { limit: 4, days: 7 })).toBe(200);
   await expect(defaults.getByRole('status')).toHaveText('Saved the Requester TV quota.');
   await expect(defaultRow(defaults, 'Requester').getByText('4 seasons per 7 days')).toBeVisible();
@@ -116,54 +122,73 @@ test('an Admin sets, resets and is refused quota defaults and overrides; ambiguo
   expect(await editDefault(defaults, 'Member', { limit: 20, days: 30 })).toBe(409);
   await expect(defaults.getByRole('alert')).toContainText('Not saved: Quota defaults for roles');
   await expect(defaults.getByRole('alert')).toContainText('cannot be combined');
-  await expect(defaultRow(defaults, 'Member').getByText('Not configured; inherited')).toBeVisible();
+  await expect(defaultRow(defaults, 'Member').getByText('Inherits the limit for everyone')).toBeVisible();
   expect(await configuredDefault(owner, 'member')).toBeNull();
 
-  // Reset: restoring inheritance returns the Requester to the built-in quota.
+  // Clearing the role setting restores the limit for everyone.
   expect(await restoreDefault(defaults, 'Requester')).toBe(204);
   await expect(defaults.getByRole('status')).toHaveText('Requester now inherits its TV quota.');
-  await expect(defaultRow(defaults, 'Requester').getByText('Not configured; inherited')).toBeVisible();
+  await expect(defaultRow(defaults, 'Requester').getByText('Inherits the limit for everyone')).toBeVisible();
   await expect(defaultRow(defaults, 'Requester').getByRole('button', { name: 'Restore inherited Requester quota' })).toHaveCount(0);
   expect(await configuredDefault(owner, 'requester')).toBeNull();
-  expect(await tvQuota(requesterAPI)).toMatchObject({ limit: 10, days: 7 });
+  expect(await tvQuota(requesterAPI)).toMatchObject({ limit: 2, days: 14 });
 
-  // A reset can conflict too: with both roles at 20 per 30 days, restoring the
-  // Requester's built-in 10 per 7 days would leave the pair ambiguous.
+  // Clearing a role setting leaves the other role's configuration available.
   expect(await editDefault(defaults, 'Requester', { limit: 20, days: 30 })).toBe(200);
   expect(await editDefault(defaults, 'Member', { limit: 20, days: 30 })).toBe(200);
   await expect(defaultRow(defaults, 'Member').getByText('20 seasons per 30 days')).toBeVisible();
-  expect(await restoreDefault(defaults, 'Requester')).toBe(409);
-  await expect(defaults.getByRole('alert')).toContainText('cannot be combined');
-  await expect(defaultRow(defaults, 'Requester').getByText('20 seasons per 30 days')).toBeVisible();
-  expect(await configuredDefault(owner, 'requester')).toEqual({ limit: 20, days: 30 });
-  // Restoring the Member first leaves an unlimited Member, so both resets succeed.
-  expect(await restoreDefault(defaults, 'Member')).toBe(204);
   expect(await restoreDefault(defaults, 'Requester')).toBe(204);
+  expect(await configuredDefault(owner, 'requester')).toBeNull();
+  expect(await configuredDefault(owner, 'member')).toEqual({ limit: 20, days: 30 });
+  expect(await restoreDefault(defaults, 'Member')).toBe(204);
   expect(await configuredDefault(owner, 'member')).toBeNull();
 
   // Movie defaults are separate settings.
   await panel.getByRole('radio', { name: 'Movies' }).check();
   const movies = region(ada, 'Movies quota defaults');
-  await expect(defaultRow(movies, 'Global fallback').getByText('Not configured; inherited')).toBeVisible();
+  await expect(defaultRow(movies, 'Everyone').getByText('No limit (default)', { exact: true })).toBeVisible();
   await panel.getByRole('radio', { name: 'TV' }).check();
   await expect(defaultRow(region(ada, 'TV quota defaults'), 'Requester')).toBeVisible();
 
   // Override: one user's quota wins over their roles, and removing it restores them.
   const override = region(ada, 'TV quota override for one user');
   await override.getByLabel('User').selectOption({ label: `${requester.username} (Requester)` });
-  await expect(override.getByLabel('Current override')).toHaveText(`${requester.username}: No override; inherits from roles`);
+  await expect(override.getByLabel('Current override')).toHaveText(`${requester.username}: Inherits from role settings or the limit for everyone`);
   await override.getByRole('button', { name: 'Set override' }).click();
   const form = override.getByRole('form', { name: `Quota override for ${requester.username}` });
-  await form.getByLabel('Unlimited').check();
+  await form.getByLabel(/^Limit/).fill('1');
+  await form.getByLabel('Rolling window (days)').fill('7');
+  await form.getByRole('button', { name: 'Save quota' }).click();
+  await expect(override.getByLabel('Current override')).toHaveText(`${requester.username}: 1 season per 7 days`);
+  expect(await tvQuota(requesterAPI)).toMatchObject({ limit: 1, days: 7 });
+
+  await override.getByRole('button', { name: 'Edit override' }).click();
+  await form.getByLabel('No limit').check();
   await form.getByLabel('Rolling window (days)').fill('14');
   await form.getByRole('button', { name: 'Save quota' }).click();
   await expect(override.getByRole('status')).toHaveText(`Saved the TV quota override for ${requester.username}.`);
-  await expect(override.getByLabel('Current override')).toHaveText(`${requester.username}: Unlimited, reported over 14 days`);
+  await expect(override.getByLabel('Current override')).toHaveText(`${requester.username}: No limit, reported over 14 days`);
   expect(await configuredOverride(owner, requester)).toEqual({ limit: null, days: 14 });
   expect(await tvQuota(requesterAPI)).toMatchObject({ limit: null, days: 14 });
   await override.getByRole('button', { name: 'Remove override' }).click();
   await expect(override.getByRole('status')).toHaveText(`${requester.username} now inherits their TV quota.`);
   expect(await configuredOverride(owner, requester)).toBeNull();
+  expect(await tvQuota(requesterAPI)).toMatchObject({ limit: 2, days: 14 });
+
+  const { context: requesterContext, page: rae } = await signInAs(browser, stack, requester);
+  await openPolicy(rae);
+  await expect(rae.getByText('TV quota: 2 of 2 seasons left in a 14-day window.')).toBeVisible();
+  expect(await restoreDefault(defaults, 'Everyone')).toBe(204);
+  await expect(defaultRow(defaults, 'Everyone').getByText('No limit (default)', { exact: true })).toBeVisible();
+  expect(await configuredDefault(owner, 'global')).toBeNull();
+  expect(await tvQuota(requesterAPI)).toMatchObject({ limit: null, days: 7 });
+  const refreshed = rae.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/users/me/quota'));
+  await rae.getByRole('button', { name: 'Reload requests' }).click();
+  expect((await refreshed).status()).toBe(200);
+  await expect(rae.getByText(/^TV quota:/)).toHaveCount(0);
+  await expect(rae.getByText('You cannot request TV series.')).toHaveCount(0);
+  await requesterContext.close();
+
   // An Owner's override is read-only to an Admin.
   await override.getByLabel('User').selectOption({ label: `${stack.username} (Owner)` });
   await expect(override.getByText("Only an Owner can change an Owner's quota.")).toBeVisible();
@@ -188,7 +213,7 @@ test('an Admin sets, resets and is refused quota defaults and overrides; ambiguo
   const ownerDefaults = region(page, 'TV quota defaults');
   await openPolicy(page);
   expect(await editDefault(ownerDefaults, 'Owner', { limit: null, days: 7 })).toBe(200);
-  await expect(defaultRow(ownerDefaults, 'Owner').getByText('Unlimited, reported over 7 days')).toBeVisible();
+  await expect(defaultRow(ownerDefaults, 'Owner').getByText('No limit, reported over 7 days')).toBeVisible();
   expect(await configuredDefault(owner, 'owner')).toEqual({ limit: null, days: 7 });
 });
 
