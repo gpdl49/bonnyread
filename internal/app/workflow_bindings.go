@@ -3,6 +3,9 @@ package app
 import (
 	"context"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/movie"
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
@@ -12,8 +15,8 @@ import (
 
 const tvQueue = workflow.TVQueue
 
-// R8b and R8c replace the app attempt with shared attempt state in the kind
-// actions. The job, fence and ring are the same ones held by the dispatcher.
+// R8c replaces the remaining TV attempts with shared attempt state.
+// R8d removes the shared action adapters after the kind bindings land.
 type attempt struct {
 	app   *App
 	job   *river.Job[workArgs]
@@ -35,13 +38,19 @@ func (app *App) workflowWorker() *workflow.Worker {
 			return run(attempt{app: app, job: shared.Job, fence: shared.Fence, keys: shared.Keys}, ctx)
 		}
 	}
-	return workflow.NewWorker(app.store, app.nodeID, reindexTitle, workflow.Actions{
-		// R8b replaces the movie actions and the movie side of shared actions.
+	bindMovie := func(run func(*movie.DownloadAttempt, context.Context) error) workflow.Action {
+		return func(ctx context.Context, shared workflow.Attempt) error {
+			work := attempt{app: app, job: shared.Job, fence: shared.Fence, keys: shared.Keys}
+			return run(work.movieAttempt(), ctx)
+		}
+	}
+	return workflow.NewWorker(app.store, app.nodeID, moviecatalog.ReindexTitle, workflow.Actions{
+		// R8d composes the kind actions with the shared dispatcher.
 		SearchMovie:        app.movieSearch().Work,
-		DownloadMovie:      bind(attempt.download),
-		ImportMovie:        bind(attempt.importFile),
-		Reindex:            bind(attempt.reindex),
-		ReleaseMovieSource: bind(attempt.releaseMovieSource),
+		DownloadMovie:      bindMovie((*movie.DownloadAttempt).Download),
+		ImportMovie:        bindMovie((*movie.DownloadAttempt).ImportFile),
+		Reindex:            bindMovie((*movie.DownloadAttempt).Reindex),
+		ReleaseMovieSource: bindMovie((*movie.DownloadAttempt).ReleaseMovieSource),
 
 		// R8c replaces the episode and season actions and the TV side of shared actions.
 		SearchEpisode:        bind(attempt.searchTVEpisode),
@@ -50,8 +59,8 @@ func (app *App) workflowWorker() *workflow.Worker {
 		ImportEpisode:        bind(attempt.importTV),
 		ReleaseEpisodeSource: bind(attempt.releaseTVSource),
 
-		// R8b and R8c move the kind continuations; R8d removes these app bindings.
-		Seed:          bind(attempt.seed),
+		// R8d composes the actions that still dispatch to both kinds.
+		Seed:          bindMovie((*movie.DownloadAttempt).Seed),
 		CleanupClient: bind(attempt.cleanupClient),
 		CleanRetired:  bind(attempt.cleanRetired),
 		WriteMetadata: bind(attempt.writeMetadata),

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -132,7 +134,7 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 					return err
 				}
 				if scenario == "catalog conflict" {
-					if err := writeFile(ctx, tx, movie.ID, alias, int64(len(incumbent)), catalogfile.SourceReindex); err != nil {
+					if err := moviework.WriteFile(ctx, tx, movie.ID, alias, int64(len(incumbent)), catalogfile.SourceReindex); err != nil {
 						return err
 					}
 				}
@@ -141,7 +143,7 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 					// The slot's file is compared under the slot's profile
 					// (IMP-032): HDTV-720p < Bluray-1080p.
 					quality := "HDTV-720p"
-					if err := writeFile(ctx, tx, movie.ID, destination, int64(len(incumbent)), catalogfile.SourceReindex); err != nil {
+					if err := moviework.WriteFile(ctx, tx, movie.ID, destination, int64(len(incumbent)), catalogfile.SourceReindex); err != nil {
 						return err
 					}
 					tx.Catalog.CatalogFile.Update().Where(catalogfile.PathEQ(destination)).SetQuality(quality).ExecX(ctx)

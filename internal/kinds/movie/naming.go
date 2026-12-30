@@ -17,8 +17,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 )
 
-// R8b owns the movie rendering inputs and catalog lookup.
-func (app *App) moviePreviewInputs(ctx context.Context, client *ent.Client, catalog []*catalogrow.Movie) ([]namingsvc.MoviePreviewInput, error) {
+// MoviePreviewInputs reads the facts needed for movie naming previews.
+func MoviePreviewInputs(ctx context.Context, engine releaseparser.Engine, client *ent.Client, catalog []*catalogrow.Movie) ([]namingsvc.MoviePreviewInput, error) {
 	ids := make([]int64, 0, len(catalog))
 	for _, row := range catalog {
 		ids = append(ids, row.ID)
@@ -55,12 +55,12 @@ func (app *App) moviePreviewInputs(ctx context.Context, client *ent.Client, cata
 		if download := latest[row.ID]; download != nil {
 			name, title = namingsvc.NamingDownloadInputs(download)
 		}
-		inputs = append(inputs, namingsvc.MoviePreviewInput{Movie: namingMovie(app.releaseParser, row, title), OriginalName: name})
+		inputs = append(inputs, namingsvc.MoviePreviewInput{Movie: NamingMovie(engine, row, title), OriginalName: name})
 	}
 	return inputs, nil
 }
 
-func namingMovie(engine releaseparser.Engine, row *catalogrow.Movie, releaseTitle string) naming.Movie {
+func NamingMovie(engine releaseparser.Engine, row *catalogrow.Movie, releaseTitle string) naming.Movie {
 	movie := naming.Movie{Title: row.Title, Year: row.Year, OriginalReleaseTitle: releaseTitle}
 	setID := func(id string) {
 		switch {
@@ -91,6 +91,3 @@ func namingMovie(engine releaseparser.Engine, row *catalogrow.Movie, releaseTitl
 	}
 	return movie
 }
-
-// previewTVSamples renders built-in standard, daily, anime and multi-episode
-// samples with season folders on.

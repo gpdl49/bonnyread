@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
@@ -31,10 +33,12 @@ func (app *App) scanService() *scanning.Service {
 
 func (app *App) newScanService() *scanning.Service {
 	return scanning.New(app.store, app.rootMu.RLocker(), app.auditTransact, scanGrace, scanning.Hooks{
-		Parser:       func() releaseparser.Engine { return app.releaseParser },
-		MovieCatalog: app.movieScanCatalog, TVCatalog: app.tvScanCatalog, Subtitles: app.subtitleObserver,
-		EvidenceName: scanEvidenceName, ProbeFile: app.probeFile, FileQuality: fileQuality, FollowSlotPath: followSlotPath, FileDeletedNotice: fileDeletedNotice,
-		LinkTV: app.linkTVFile, LinkMovie: linkScannedMovie, PublishTVCoverage: publishTVCoverage, PublishFiles: publishFiles,
+		Parser: func() releaseparser.Engine { return app.releaseParser },
+		MovieCatalog: func(ctx context.Context, root *ent.RootFolder, input *libraryscan.Input) error {
+			return moviework.ScanCatalog(ctx, app.store.Catalog, root, input)
+		}, TVCatalog: app.tvScanCatalog, Subtitles: app.subtitleObserver,
+		EvidenceName: scanEvidenceName, ProbeFile: app.probeFile, FileQuality: fileQuality, FollowSlotPath: moviework.FollowSlotPath, FileDeletedNotice: fileDeletedNotice,
+		LinkTV: app.linkTVFile, LinkMovie: moviework.LinkScannedFile, PublishTVCoverage: publishTVCoverage, PublishFiles: moviework.PublishFiles,
 		ExtraDeleted: func(ctx context.Context, tx *store.Tx, row *ent.CatalogFileExtra, rootID string) error {
 			return importing.NotifyExtra(ctx, tx, contract.ExtraDeleted, "library_scan", row, rootID)
 		},

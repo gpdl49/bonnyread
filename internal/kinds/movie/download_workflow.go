@@ -2,10 +2,12 @@ package movie
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -34,12 +36,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 )
 
-const observationDelay = 2 * time.Second
+const ObservationDelay = 2 * time.Second
 
 var errUnsafeImportName = errors.New("movie naming produced no usable library path")
 
-func (work attempt) download(ctx context.Context) error {
-	row, err := work.app.store.Catalog.Download.Get(ctx, work.job.Args.Target)
+func (work *DownloadAttempt) Download(ctx context.Context) error {
+	row, err := work.db.Catalog.Download.Get(ctx, work.Job.Args.Target)
 	if err != nil {
 		return err
 	}
@@ -47,84 +49,84 @@ func (work attempt) download(ctx context.Context) error {
 		row.Phase == download.PhaseExtracting || row.Phase == download.PhaseProcessing {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
-	if row.TorrentTarget != "" || work.job.Args.TorrentTarget != "" {
-		row, err = work.restoreTorrentTarget(ctx, row)
+	if row.TorrentTarget != "" || work.Job.Args.TorrentTarget != "" {
+		row, err = work.ports.RestoreTorrentTarget(ctx, row)
 		if err != nil {
 			return err
 		}
-		if work.job.Args.TorrentTarget != "" && work.job.Args.TorrentTarget != row.TorrentTarget {
-			return work.blockClientSubmission(ctx, row)
+		if work.Job.Args.TorrentTarget != "" && work.Job.Args.TorrentTarget != row.TorrentTarget {
+			return work.ports.BlockClientSubmission(ctx, row)
 		}
 		// Jobs without a captured target use the one stored with the grab.
-		work.job.Args.TorrentTarget = row.TorrentTarget
+		work.Job.Args.TorrentTarget = row.TorrentTarget
 		return work.torrentDownload(ctx, row)
 	}
-	if (row.UsenetTarget != "" && row.UsenetTarget != work.app.nzbfastTarget) ||
-		(work.job.Args.UsenetTarget != "" && row.UsenetTarget != work.job.Args.UsenetTarget) {
-		return work.blockClientSubmission(ctx, row)
+	if (row.UsenetTarget != "" && row.UsenetTarget != work.usenetTarget) ||
+		(work.Job.Args.UsenetTarget != "" && row.UsenetTarget != work.Job.Args.UsenetTarget) {
+		return work.ports.BlockClientSubmission(ctx, row)
 	}
 	if row.AddIntent {
-		return work.observe(ctx, row, work.app.downloader)
+		return work.observe(ctx, row, work.downloader)
 	}
 	return work.submit(ctx, row)
 }
 
-func (work attempt) submit(ctx context.Context, row *ent.Download) error {
-	client := work.app.downloader
-	if err := client.Verify(ctx, work.app.downloadDir); err != nil {
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "downloader_settings_unverified"}, nil, "submit", observationDelay)
+func (work *DownloadAttempt) submit(ctx context.Context, row *ent.Download) error {
+	client := work.downloader
+	if err := client.Verify(ctx, work.downloadDir); err != nil {
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "downloader_settings_unverified"}, nil, "submit", ObservationDelay)
 	}
 	found, err := client.Observe(ctx, row.ID, "")
 	if err != nil {
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "client_observation_unavailable"}, nil, "submit", observationDelay)
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "client_observation_unavailable"}, nil, "submit", ObservationDelay)
 	}
 	if found.Phase != "submission_unknown" || found.Detail != "marker_absent" {
-		row, err = work.consumeIntent(ctx, row)
+		row, err = work.ConsumeIntent(ctx, row)
 		if err != nil {
 			return err
 		}
-		return work.recordObservation(ctx, row, found)
+		return work.RecordObservation(ctx, row, found)
 	}
-	nzb, err := work.app.managed.FetchIndexerNZB(ctx, row)
+	nzb, err := work.indexers.FetchIndexerNZB(ctx, row)
 	if errors.Is(err, managed.ErrTorrentClientUnavailable) {
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "protocol_unsupported"}, nil, "", 0)
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "protocol_unsupported"}, nil, "", 0)
 	}
 	if err != nil {
-		delay := observationDelay
+		delay := ObservationDelay
 		var upstream *acquisition.RequestError
 		if errors.As(err, &upstream) {
 			if upstream.Class == "auth" || upstream.Class == "definition" {
-				return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "nzb_fetch_unavailable"}, nil, "", 0)
+				return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "nzb_fetch_unavailable"}, nil, "", 0)
 			}
 			delay = max(delay, time.Until(upstream.RetryAt))
 		}
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "nzb_fetch_unavailable"}, nil, "submit", delay)
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "nzb_fetch_unavailable"}, nil, "submit", delay)
 	}
-	reason, err := work.contentCheck(ctx, row, "movie", downloads.NZBFiles(nzb), dlclient.NZBFastAdapter{}.Caps())
+	reason, err := work.ports.ContentCheck(ctx, row, "movie", downloads.NZBFiles(nzb), dlclient.NZBFastAdapter{}.Caps())
 	if err != nil {
 		return err
 	}
 	if reason != "" {
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: reason}, nil, "", 0)
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: reason}, nil, "", 0)
 	}
-	return work.sendDownload(ctx, row, client, nzb)
+	return work.SendDownload(ctx, row, client, nzb)
 }
 
-func (work attempt) sendDownload(ctx context.Context, row *ent.Download, client downloader, payload []byte) error {
+func (work *DownloadAttempt) SendDownload(ctx context.Context, row *ent.Download, client UsenetClient, payload []byte) error {
 	if row.TorrentTarget != "" {
-		if err := downloads.VerifyTorrentTarget(ctx, work.app.store.Catalog, row.TorrentTarget); errors.Is(err, downloads.ErrClientTargetChanged) {
-			return work.blockClientSubmission(ctx, row)
+		if err := downloads.VerifyTorrentTarget(ctx, work.db.Catalog, row.TorrentTarget); errors.Is(err, downloads.ErrClientTargetChanged) {
+			return work.ports.BlockClientSubmission(ctx, row)
 		} else if err != nil {
 			return err
 		}
 	}
-	row, err := work.consumeIntent(ctx, row)
+	row, err := work.ConsumeIntent(ctx, row)
 	if err != nil {
 		return err
 	}
 	if row.TorrentTarget != "" {
-		if err := downloads.VerifyTorrentTarget(ctx, work.app.store.Catalog, row.TorrentTarget); errors.Is(err, downloads.ErrClientTargetChanged) {
-			return work.deferClientSubmission(ctx, row, true)
+		if err := downloads.VerifyTorrentTarget(ctx, work.db.Catalog, row.TorrentTarget); errors.Is(err, downloads.ErrClientTargetChanged) {
+			return work.ports.DeferClientSubmission(ctx, row, true)
 		} else if err != nil {
 			return err
 		}
@@ -132,40 +134,40 @@ func (work attempt) sendDownload(ctx context.Context, row *ent.Download, client 
 	receipt, err := client.Add(ctx, row.ID, payload)
 	switch {
 	case errors.Is(err, nzbfast.ErrRejected):
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "add_rejected"}, nil, "", 0)
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "add_rejected"}, nil, "", 0)
 	case err != nil:
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submission_unknown", Detail: "add_response_unknown"}, nil, "observe", 0)
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "submission_unknown", Detail: "add_response_unknown"}, nil, "observe", 0)
 	case receipt.Held:
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "duplicate_held", Detail: "duplicate_acknowledged", HeldID: receipt.ClientID}, nil, "observe", 0)
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "duplicate_held", Detail: "duplicate_acknowledged", HeldID: receipt.ClientID}, nil, "observe", 0)
 	default:
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "downloading", Detail: "add_acknowledged", ClientID: receipt.ClientID}, nil, "observe", 0)
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "downloading", Detail: "add_acknowledged", ClientID: receipt.ClientID}, nil, "observe", 0)
 	}
 }
 
 // consumeIntent is committed before the network request. Once it returns a
 // successful claim, no future attempt can send another add for this Download.
-func (work attempt) consumeIntent(ctx context.Context, row *ent.Download) (*ent.Download, error) {
+func (work *DownloadAttempt) ConsumeIntent(ctx context.Context, row *ent.Download) (*ent.Download, error) {
 	var updated *ent.Download
-	err := work.app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
+	err := work.db.Transact(ctx, func(tx *store.Tx) error {
+		if err := work.db.CheckFence(ctx, tx, work.Fence, work.Job.JobRow); err != nil {
 			return err
 		}
 		var err error
 		updated, err = downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
 			update.Where(download.AddIntentEQ(false)).SetAddIntent(true).SetDetail("add_intent_persisted")
-			if row.TorrentTarget == "" && row.UsenetTarget == "" && work.app.nzbfastTarget != "" {
-				update.SetUsenetTarget(work.app.nzbfastTarget)
+			if row.TorrentTarget == "" && row.UsenetTarget == "" && work.usenetTarget != "" {
+				update.SetUsenetTarget(work.usenetTarget)
 			}
 		})
 		if err != nil {
 			return err
 		}
-		return publishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version)
+		return store.PublishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version)
 	})
 	return updated, err
 }
 
-func (work attempt) observe(ctx context.Context, row *ent.Download, client downloader) error {
+func (work *DownloadAttempt) observe(ctx context.Context, row *ent.Download, client UsenetClient) error {
 	known := row.ClientID
 	if known == "" {
 		known = row.HeldClientID
@@ -178,14 +180,14 @@ func (work attempt) observe(ctx context.Context, row *ent.Download, client downl
 		if row.Phase == "submitting" {
 			phase = "submission_unknown"
 		}
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: phase, Detail: "client_observation_unavailable"}, nil, "observe", observationDelay)
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: phase, Detail: "client_observation_unavailable"}, nil, "observe", ObservationDelay)
 	}
-	row, err = work.rememberObservedUsenetTarget(ctx, row, observation)
+	row, err = work.ports.RememberObservedUsenetTarget(ctx, row, observation)
 	if err != nil {
 		return err
 	}
 	if row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked {
-		updated, failure, err := work.applyDownloadPolicy(ctx, row, downloads.NZBFastPolicySubject("movie"), nil)
+		updated, failure, err := work.ports.ApplyDownloadPolicy(ctx, row, downloads.NZBFastPolicySubject("movie"), nil)
 		if err != nil {
 			return err
 		}
@@ -194,36 +196,36 @@ func (work attempt) observe(ctx context.Context, row *ent.Download, client downl
 			observation.Phase, observation.Detail = "failed", failure.Detail()
 		}
 	}
-	return work.recordObservation(ctx, row, observation)
+	return work.RecordObservation(ctx, row, observation)
 }
 
-func (work attempt) recordObservation(ctx context.Context, row *ent.Download, observation nzbfast.Observation) error {
+func (work *DownloadAttempt) RecordObservation(ctx context.Context, row *ent.Download, observation nzbfast.Observation) error {
 	switch observation.Phase {
 	case "failed":
-		return work.recordAndFollow(ctx, row, observation, nil, "", 0)
+		return work.RecordAndFollow(ctx, row, observation, nil, "", 0)
 	case "importing":
 		// Extraction and the processing hold come first (DLD-068, DLD-076).
-		if handled, err := work.settleCompletion(ctx, row, observation.Storage); handled {
+		if handled, err := work.ports.SettleCompletion(ctx, row, observation.Storage); handled {
 			return err
 		}
 		if row.LibraryPath != "" {
-			return work.recordAndFollow(ctx, row, observation, nil, "import", 0)
+			return work.RecordAndFollow(ctx, row, observation, nil, "import", 0)
 		}
 		effect, err := work.inspectDownloadImport(ctx, row.ID, observation.Storage)
 		if err != nil {
 			observation.Phase, observation.Detail = "import_blocked", "unsafe_or_missing_payload"
-			return work.recordAndFollow(ctx, row, observation, nil, "observe", observationDelay)
+			return work.RecordAndFollow(ctx, row, observation, nil, "observe", ObservationDelay)
 		}
-		return work.recordAndFollow(ctx, row, observation, &effect, "import", 0)
+		return work.RecordAndFollow(ctx, row, observation, &effect, "import", 0)
 	default:
-		return work.recordAndFollow(ctx, row, observation, nil, "observe", observationDelay)
+		return work.RecordAndFollow(ctx, row, observation, nil, "observe", ObservationDelay)
 	}
 }
 
-func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, observation nzbfast.Observation, effect *placement.Effect, next string, delay time.Duration) error {
-	outage := work.app.usenetOutage(ctx, row, observation.Detail)
+func (work *DownloadAttempt) RecordAndFollow(ctx context.Context, row *ent.Download, observation nzbfast.Observation, effect *placement.Effect, next string, delay time.Duration) error {
+	outage := work.ports.UsenetOutage(ctx, row, observation.Detail)
 	return work.complete(ctx, func(tx *store.Tx) error {
-		if err := rememberUsenetOutage(ctx, tx, row, outage); err != nil {
+		if err := work.ports.RememberUsenetOutage(ctx, tx, row, outage); err != nil {
 			return err
 		}
 		if effect != nil {
@@ -235,11 +237,11 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			if err != nil {
 				return err
 			}
-			planned, err := work.planImport(ctx, tx, movie, row.ReleaseTitle, *effect)
+			planned, err := work.PlanImport(ctx, tx, movie, row.ReleaseTitle, *effect)
 			switch {
 			case errors.Is(err, errUnsafeImportName):
 				observation.Phase, observation.Detail = "import_blocked", "unsafe_or_missing_payload"
-				effect, next, delay = nil, "observe", observationDelay
+				effect, next, delay = nil, "observe", ObservationDelay
 			case err != nil:
 				return err
 			default:
@@ -263,14 +265,14 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			}); err != nil {
 				return err
 			}
-			if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
+			if err := store.PublishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
 				return err
 			}
-			if err := downloads.PublishObservation(ctx, tx, row, work.job.Args.Requester, observation.Phase, observation.Detail, Slot); err != nil {
+			if err := downloads.PublishObservation(ctx, tx, row, work.Job.Args.Requester, observation.Phase, observation.Detail, Slot); err != nil {
 				return err
 			}
 			if row.Phase == download.PhaseImporting && observation.Phase == string(download.PhaseImportBlocked) {
-				if err := importing.NotifyImportRefused(ctx, tx, row, work.job.Args.Requester, observation.Detail, importpipeline.NextBlocked); err != nil {
+				if err := importing.NotifyImportRefused(ctx, tx, row, work.Job.Args.Requester, observation.Detail, importpipeline.NextBlocked); err != nil {
 					return err
 				}
 			}
@@ -281,31 +283,31 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 				observation.Detail != "protocol_unsupported" && observation.Detail != "nzb_fetch_unavailable" && observation.Detail != "torrent_fetch_unavailable" &&
 				!slices.Contains(downloads.ReleaseNeutralFailures, observation.Detail) {
 				var failed error
-				if work.job.Args.TorrentTarget != "" {
+				if work.Job.Args.TorrentTarget != "" {
 					failed = work.torrentFailed(ctx, tx, row, observation.Detail)
 				} else if options, fromPolicy, err := downloads.PolicyFailOptions(ctx, tx, row.ID, observation.Detail); err != nil {
 					failed = err
 				} else if fromPolicy {
-					failed = work.policyFailed(ctx, tx, row, downloads.NZBFastPolicySubject("movie"), observation.Detail, options)
+					failed = work.ports.PolicyFailed(ctx, tx, row, downloads.NZBFastPolicySubject("movie"), observation.Detail, options)
 				} else {
-					block, err := blocklistNativeFailure(ctx, tx, row.ID, observation.Detail)
+					block, err := work.ports.BlocklistNativeFailure(ctx, tx, row.ID, observation.Detail)
 					if err != nil {
 						return err
 					}
 					if block {
 						failed = downloads.BlocklistDownload(ctx, tx, row, observation.Detail)
 					}
-					if failed == nil && work.job.Args.Requester == "" {
+					if failed == nil && work.Job.Args.Requester == "" {
 						// Automatic grabs search again (DLD-089 step 4).
-						failed = work.app.requestTargetRedownloads(ctx, tx, row.ID, time.Now().UTC())
+						failed = work.ports.RedownloadTargets(ctx, tx, row.ID, time.Now().UTC())
 					}
 				}
 				if failed != nil {
 					return failed
 				}
 			}
-			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed && work.job.Args.TorrentTarget == "" {
-				if err := work.app.planFailedUsenetCleanup(ctx, tx, row.ID, observation.Detail); err != nil {
+			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed && work.Job.Args.TorrentTarget == "" {
+				if err := work.ports.PlanFailedCleanup(ctx, tx, row.ID, observation.Detail); err != nil {
 					return err
 				}
 			}
@@ -317,7 +319,7 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 					if err := importing.FailedImportTargets(ctx, tx, row, observation.Detail); err != nil {
 						return err
 					}
-					if err := importing.NotifyImportRefused(ctx, tx, row, work.job.Args.Requester, observation.Detail, importpipeline.NextFail); err != nil {
+					if err := importing.NotifyImportRefused(ctx, tx, row, work.Job.Args.Requester, observation.Detail, importpipeline.NextFail); err != nil {
 						return err
 					}
 				}
@@ -325,26 +327,26 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 				if err != nil {
 					return err
 				}
-				if err := work.app.movieSearch().PromoteFallback(ctx, tx, movieID, time.Now()); err != nil {
+				if err := work.search.PromoteFallback(ctx, tx, movieID, time.Now()); err != nil {
 					return err
 				}
 			}
 		}
 		if next != "" {
-			args := work.job.Args
+			args := work.Job.Args
 			args.Action = next
-			_, err := work.app.enqueue(ctx, tx, args, delay)
+			_, err := work.enqueue(ctx, tx, args, delay)
 			return err
 		}
 		return nil
 	})
 }
 
-func (work attempt) inspectImportPayload(ctx context.Context, id, storage string) (placement.Effect, error) {
-	return work.app.inspectPayload(ctx, nzbfast.MovieCategory, id, storage)
+func (work *DownloadAttempt) InspectImportPayload(ctx context.Context, id, storage string) (placement.Effect, error) {
+	return importing.InspectPayload(ctx, work.files, nzbfast.MovieCategory, id, storage)
 }
 
-func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *catalogrow.Movie, releaseTitle string, effect placement.Effect) (placement.Effect, error) {
+func (work *DownloadAttempt) PlanImport(ctx context.Context, tx *store.Tx, movie *catalogrow.Movie, releaseTitle string, effect placement.Effect) (placement.Effect, error) {
 	if !movie.Monitored {
 		return placement.Effect{}, errUnsafeImportName
 	}
@@ -359,7 +361,7 @@ func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *catalog
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	destination, _ := namingsvc.RenderMovieScheme(scheme, namingMovie(work.app.releaseParser, movie, releaseTitle), filepath.Base(effect.Source))
+	destination, _ := namingsvc.RenderMovieScheme(scheme, NamingMovie(work.engine, movie, releaseTitle), filepath.Base(effect.Source))
 	if destination == "" {
 		return placement.Effect{}, errUnsafeImportName
 	}
@@ -367,40 +369,40 @@ func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *catalog
 	return effect, nil
 }
 
-func (work attempt) importFile(ctx context.Context) error {
-	work.app.rootMu.RLock()
-	defer work.app.rootMu.RUnlock()
-	row, err := work.app.store.Catalog.Download.Get(ctx, work.job.Args.Target)
+func (work *DownloadAttempt) ImportFile(ctx context.Context) error {
+	work.roots.RLock()
+	defer work.roots.RUnlock()
+	row, err := work.db.Catalog.Download.Get(ctx, work.Job.Args.Target)
 	if err != nil {
 		return err
 	}
 	if row.Phase != "importing" {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
-	movieID, err := downloadrow.DownloadItemID(ctx, work.app.store.Catalog, row.ID)
+	movieID, err := downloadrow.DownloadItemID(ctx, work.db.Catalog, row.ID)
 	if err != nil {
 		return err
 	}
-	item, err := catalogrow.MovieByID(ctx, work.app.store.Catalog, movieID)
+	item, err := catalogrow.MovieByID(ctx, work.db.Catalog, movieID)
 	if err != nil {
 		return err
 	}
 	if !item.Monitored {
-		return river.JobCancel(adoptedReadOnly())
+		return river.JobCancel(work.search.refusals.AdoptedReadOnly())
 	}
 	if row.SourcePath == "" || row.LibraryPath == "" || row.Sha256 == "" {
 		return errors.New("missing journaled import information")
 	}
-	root, err := libraryroots.DefaultMovieRoot(ctx, work.app.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, work.db.Catalog)
 	if err != nil {
 		return err
 	}
 	effect := placement.Effect{
 		ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
-		Mode:        importing.ImportMode(work.job.Args.TorrentTarget != ""),
+		Mode:        importing.ImportMode(work.Job.Args.TorrentTarget != ""),
 	}
-	reserve, err := downloads.MinimumFreeBytes(ctx, work.app.store.Catalog)
+	reserve, err := downloads.MinimumFreeBytes(ctx, work.db.Catalog)
 	if err != nil {
 		return err
 	}
@@ -409,7 +411,7 @@ func (work attempt) importFile(ctx context.Context) error {
 	if item.RuntimeMinutes != nil {
 		runtime = *item.RuntimeMinutes
 	}
-	sample, err := work.app.checkSample(ctx, row, row.SourcePath, false, runtime)
+	sample, err := work.ports.CheckSample(ctx, row, row.SourcePath, false, runtime)
 	if err != nil {
 		return err
 	}
@@ -421,7 +423,7 @@ func (work attempt) importFile(ctx context.Context) error {
 	}
 	// An upgrade replaces the slot's files (IMP-032, IMP-044).
 	var upgrade *importing.UpgradePlan
-	if slotID, err := downloadrow.DownloadItemSlot(ctx, work.app.store.Catalog, row.ID); err == nil {
+	if slotID, err := downloadrow.DownloadItemSlot(ctx, work.db.Catalog, row.ID); err == nil {
 		var code importpipeline.Code
 		upgrade, code, err = work.planUpgrade(ctx, row, slotID, row.ID)
 		if err != nil {
@@ -434,8 +436,8 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	upgrade.Apply(root.ID, &effect)
-	effect.BeforeCopy = downloads.ImportSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
-	transfer, err := work.placeImport(ctx, root, work.app.rootMu.Adoption(), effect)
+	effect.BeforeCopy = downloads.ImportSpaceCheck(work.ports.AvailableBytes, effect.Fingerprint.Size, reserve)
+	transfer, err := work.placeImport(ctx, root, work.roots.Adoption(), effect)
 	if err != nil {
 		if err := importing.RestoreUpgrade(upgrade); err != nil {
 			return err
@@ -456,7 +458,9 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		retired, _, err := recordRetired(ctx, tx, upgrade, false, movieID, work.app.clock())
+		retired, _, err := importing.RecordRetired(ctx, tx, upgrade, work.ports.Clock(), func(ctx context.Context, tx *store.Tx, file *ent.CatalogFile) (func() error, error) {
+			return MovieDeletedNotice(ctx, tx, file, movieID, contract.FileDeletedUpgrade)
+		})
 		if err != nil {
 			return err
 		}
@@ -467,10 +471,10 @@ func (work attempt) importFile(ctx context.Context) error {
 		if err := work.enqueueRetireClean(ctx, tx, upgrade, movieID, row.ID); err != nil {
 			return err
 		}
-		if err := work.enqueueRelease(ctx, tx, effect.Mode, releaseSourceAction, movieID, row.ID, root.ID); err != nil {
+		if err := work.enqueueRelease(ctx, tx, effect.Mode, workflow.ReleaseSourceAction, movieID, row.ID, root.ID); err != nil {
 			return err
 		}
-		if err := work.app.enqueueMetadata(ctx, tx, importing.WriteMetadataAction, movieID, row.ID, work.job.Args.Owner, root.ID); err != nil {
+		if err := work.enqueueMetadata(ctx, tx, importing.WriteMetadataAction, movieID, row.ID, work.Job.Args.Owner, root.ID); err != nil {
 			return err
 		}
 		if err := importMovieTargets(ctx, tx, row.ID, fileID); err != nil {
@@ -482,13 +486,13 @@ func (work attempt) importFile(ctx context.Context) error {
 		if err := downloadrow.TransitionDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, download.PhaseImported, "library_file_recorded"); err != nil {
 			return err
 		}
-		if err := importing.NotifyImportCompleted(ctx, tx, row, work.job.Args.Requester, importing.ImportStatusImported, sample.Overrides...); err != nil {
+		if err := importing.NotifyImportCompleted(ctx, tx, row, work.Job.Args.Requester, importing.ImportStatusImported, sample.Overrides...); err != nil {
 			return err
 		}
-		if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
+		if err := store.PublishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
 			return err
 		}
-		if err := downloads.PublishImport(ctx, tx, row, work.job.Args.Requester, root.ID, Slot, importing.TransferMethod); err != nil {
+		if err := downloads.PublishImport(ctx, tx, row, work.Job.Args.Requester, root.ID, Slot, importing.TransferMethod); err != nil {
 			return err
 		}
 		if len(retired) > 0 {
@@ -496,26 +500,26 @@ func (work attempt) importFile(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			if err := importing.NotifyUpgraded(ctx, tx, importing.UpgradeSubject(false, movieID, item.Slot), row, work.job.Args.Requester, file, retired); err != nil {
+			if err := importing.NotifyUpgraded(ctx, tx, importing.UpgradeSubject(false, movieID, item.Slot), row, work.Job.Args.Requester, file, retired); err != nil {
 				return err
 			}
 		}
-		if work.job.Args.TorrentTarget != "" {
-			if err := work.startSeeding(ctx, tx, row); err != nil {
+		if work.Job.Args.TorrentTarget != "" {
+			if err := work.ports.StartSeeding(ctx, tx, row); err != nil {
 				return err
 			}
-		} else if err := work.app.planImportedUsenetCleanup(ctx, tx, row.ID); err != nil {
+		} else if err := work.ports.PlanImportedCleanup(ctx, tx, row.ID); err != nil {
 			return err
 		}
-		return publishFiles(ctx, tx, movieID)
+		return PublishFiles(ctx, tx, movieID)
 	})
 }
 
 // refuseMovieImport applies the reason policy to a movie import refusal
 // (DLD-086). retry says the refusal may clear by waiting; then a transient
 // class snoozes the job with the DLD-085 backoff.
-func (work attempt) refuseMovieImport(ctx context.Context, row *ent.Download, detail string, retry bool) error {
-	l, err := importing.DecideRefusal(ctx, work.app.store.Catalog, row, detail)
+func (work *DownloadAttempt) refuseMovieImport(ctx context.Context, row *ent.Download, detail string, retry bool) error {
+	l, err := importing.DecideRefusal(ctx, work.db.Catalog, row, detail)
 	if err != nil {
 		return err
 	}
@@ -523,33 +527,33 @@ func (work attempt) refuseMovieImport(ctx context.Context, row *ent.Download, de
 	case retry && l.Next == importpipeline.NextRetry:
 		return work.importRetry(ctx, row, detail)
 	case l.Next == importpipeline.NextFail:
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: detail}, nil, "", 0)
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: detail}, nil, "", 0)
 	case l.Next == importpipeline.NextImported:
 		return work.complete(ctx, func(tx *store.Tx) error {
-			updated, err := work.finishNotWanted(ctx, tx, row, l)
+			updated, err := importing.FinishNotWanted(ctx, tx, row, l, work.Job.Args.Requester, work.ports.StartSeeding)
 			if err != nil {
 				return err
 			}
-			return publishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version)
+			return store.PublishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version)
 		})
 	default:
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: detail}, nil, "", 0)
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: detail}, nil, "", 0)
 	}
 }
 
 // placeImport publishes a journaled file. The caller must ensure that root does
 // not change meanwhile: hold rootMu for a movie root.
-func (work attempt) reindex(ctx context.Context) error {
-	work.app.rootMu.RLock()
-	defer work.app.rootMu.RUnlock()
-	movie, err := catalogrow.MovieByID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
+func (work *DownloadAttempt) Reindex(ctx context.Context) error {
+	work.roots.RLock()
+	defer work.roots.RUnlock()
+	movie, err := catalogrow.MovieByID(ctx, work.db.Catalog, work.Job.Args.ItemID)
 	if err != nil {
 		return err
 	}
 	if !movie.Monitored {
-		return river.JobCancel(adoptedReadOnly())
+		return river.JobCancel(work.search.refusals.AdoptedReadOnly())
 	}
-	root, err := libraryroots.DefaultMovieRoot(ctx, work.app.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, work.db.Catalog)
 	if err != nil {
 		return err
 	}
@@ -561,7 +565,7 @@ func (work attempt) reindex(ctx context.Context) error {
 	if err := placement.VerifyMarker(dir, root.Marker); err != nil {
 		return err
 	}
-	title := movieBaseName(movie)
+	title := MovieBaseName(movie)
 	files, err := placement.LibraryFiles(dir, func(path string) bool {
 		base := filepath.Base(path)
 		ext := filepath.Ext(base)
@@ -577,37 +581,37 @@ func (work attempt) reindex(ctx context.Context) error {
 	sort.Strings(paths)
 	return work.complete(ctx, func(tx *store.Tx) error {
 		for _, path := range paths {
-			if _, err := writeRootFile(ctx, tx, root.ID, movie.ID, path, files[path], catalogfile.SourceReindex); err != nil {
+			if _, err := WriteRootFile(ctx, tx, root.ID, movie.ID, path, files[path], catalogfile.SourceReindex); err != nil {
 				return err
 			}
 		}
-		return publishFiles(ctx, tx, movie.ID)
+		return PublishFiles(ctx, tx, movie.ID)
 	})
 }
 
-func writeFile(ctx context.Context, tx *store.Tx, movieID int64, path string, size int64, source catalogfile.Source) error {
+func WriteFile(ctx context.Context, tx *store.Tx, movieID int64, path string, size int64, source catalogfile.Source) error {
 	root, err := libraryroots.DefaultMovieRoot(ctx, tx.Catalog)
 	if err != nil {
 		return err
 	}
-	_, err = writeRootFile(ctx, tx, root.ID, movieID, path, size, source)
+	_, err = WriteRootFile(ctx, tx, root.ID, movieID, path, size, source)
 	return err
 }
 
 // writeRootFile records a movie file in the catalog (RDM-005) and returns
 // its id.
-func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int64, path string, size int64, source catalogfile.Source) (int64, error) {
-	return writeMovieFile(ctx, tx, movieID, moviecatalog.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source})
+func WriteRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int64, path string, size int64, source catalogfile.Source) (int64, error) {
+	return WriteMovieFile(ctx, tx, movieID, moviecatalog.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source})
 }
 
 // writeImportedFile records an imported movie file with its transfer method
 // and source (IMP-055) and returns its id.
 func writeImportedFile(ctx context.Context, tx *store.Tx, rootID string, movieID int64, path string, size int64, transfer store.FileTransfer) (int64, error) {
-	return writeMovieFile(ctx, tx, movieID, moviecatalog.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size,
+	return WriteMovieFile(ctx, tx, movieID, moviecatalog.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size,
 		Source: catalogfile.SourceImport, Transfer: transfer.Method, TransferSourceKey: transfer.SourceKey})
 }
 
-func writeMovieFile(ctx context.Context, tx *store.Tx, movieID int64, input moviecatalog.MovieFileInput) (int64, error) {
+func WriteMovieFile(ctx context.Context, tx *store.Tx, movieID int64, input moviecatalog.MovieFileInput) (int64, error) {
 	rootID, path, size := input.RootID, input.Path, input.SizeBytes
 	existing, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(path)).Only(ctx)
 	switch {
@@ -649,7 +653,7 @@ func importMovieTargets(ctx context.Context, tx *store.Tx, downloadID string, fi
 	return downloadrow.ImportDownloadTarget(ctx, tx.Catalog, downloadID, slot, fileID)
 }
 
-func publishFiles(ctx context.Context, tx *store.Tx, id int64) error {
+func PublishFiles(ctx context.Context, tx *store.Tx, id int64) error {
 	if _, err := moviecatalog.MovieFilesChanged(ctx, tx, id); err != nil {
 		return err
 	}
@@ -658,9 +662,28 @@ func publishFiles(ctx context.Context, tx *store.Tx, id int64) error {
 		return err
 	}
 	item := strconv.FormatInt(id, 10)
-	return publishChange(ctx, tx, "items", "item", item, "updated", int64(len(files))+1)
+	return store.PublishChange(ctx, tx, "items", "item", item, "updated", int64(len(files))+1)
 }
 
-func movieBaseName(movie *catalogrow.Movie) string {
+func MovieBaseName(movie *catalogrow.Movie) string {
 	return fmt.Sprintf("%s (%d)", movie.Title, movie.Year)
+}
+
+// releaseMovieSource unlinks a movie import's released source.
+func (work *DownloadAttempt) ReleaseMovieSource(ctx context.Context) error {
+	work.roots.RLock()
+	defer work.roots.RUnlock()
+	row, err := work.db.Catalog.Download.Get(ctx, work.Job.Args.Target)
+	if ent.IsNotFound(err) {
+		return work.complete(ctx, func(*store.Tx) error { return nil })
+	}
+	if err != nil {
+		return err
+	}
+	if row.Phase != download.PhaseImported || row.SourcePath == "" || row.LibraryPath == "" {
+		return work.complete(ctx, func(*store.Tx) error { return nil })
+	}
+	effect := placement.Effect{ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
+		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256}}
+	return importing.ReleaseSource(ctx, work.db.Catalog, work.files, work.complete, work.Job.Args.RootID, effect)
 }

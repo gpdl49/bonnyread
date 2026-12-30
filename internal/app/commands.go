@@ -1,15 +1,10 @@
 package app
 
 import (
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
-	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
-	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/kinds/movie"
-	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
-	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"encoding/base64"
@@ -25,20 +20,15 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
-	"github.com/gpdl49/bonnyread/internal/domain/downloads"
-	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-// R8b and R8c switch kind callers to workflow.Args.
+// R8c switches the remaining TV callers to workflow.Args.
 type workArgs = workflow.Args
 
 // Execute runs a workflow operation. Operations on movies check the
@@ -129,7 +119,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		}
 		movie, metadataErr = app.lookupMovie(ctx, call.MetadataID)
 	}
-	// R8b and R8c replace the kind command bindings. R8d removes the temporary app bindings.
+	// R8d composes the kind command bindings at the API edge.
 	reply, err := workflow.RunCommand(ctx, app.auditTransact, func(ctx context.Context, tx *store.Tx) (workflow.Command, error) {
 		var tvSlot *ent.ItemSlot
 		var tvSearch *ent.TVSearch
@@ -219,7 +209,11 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	if err == workflow.ErrIdempotencyKeyReused {
 		err = problem(422, workflow.ErrIdempotencyKeyReused.Error(), "This idempotency key was used for another request")
 	}
-	return httpapi.Reply(reply), movieProblem(err)
+	switch call.Operation {
+	case "createSearch", "grabRelease", "reindexLibrary":
+		err = movieProblem(err)
+	}
+	return httpapi.Reply(reply), err
 }
 
 // R8d moves this HTTP principal and reply binding to the API edge.
@@ -261,22 +255,16 @@ var (
 	errDownloadExists       = problem(409, "conflict", "A Download already tracks this release")
 )
 
+// R8d moves this job reply binding to the API edge.
 func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error) {
-	movie, err := catalogrow.MonitoredMovie(ctx, tx.Catalog)
-	if err != nil {
-		return httpapi.Reply{}, notFound(err, "Monitor the movie before reindexing")
-	}
-	if err := authorizeMovie(ctx, tx.Catalog, "library:execute:import", movie); err != nil {
-		return httpapi.Reply{}, err
-	}
-	job, err := app.enqueue(ctx, tx, workArgs{Action: "reindex", ItemID: movie.ID, Target: movie.APIID(), Owner: app.server.OwnerName}, 0)
+	job, err := app.movieSearch().EnqueueReindex(ctx, tx, requestPrincipal(ctx))
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
 	return acceptedJob(job)
 }
 
-// R8b and R8c switch kind submissions to workflow.Enqueue. R8d removes the app enqueue bridge.
+// R8d removes this enqueue bridge after R8c moves the remaining TV callers.
 func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay time.Duration) (*rivertype.JobRow, error) {
 	return workflow.Enqueue(ctx, app.store, tx, args, delay, func(args workflow.Args) []byte {
 		return workflowJobMetadata(ctx, args)
@@ -316,35 +304,19 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 	}
 }
 
-// listItems lists the movies in the caller's library:read scope; the
-// cursor pages that filtered list (IAM-060).
+// R8d moves the catalogue response projection to the API edge.
 func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
-	filter, none, err := moviecatalog.ScopeFilter(ctx, app.store.Catalog, access.ScopeFilter(requestPrincipal(ctx), "library:read"))
-	if err != nil {
-		return httpapi.Reply{}, err
-	}
-	var preds []predicate.Item
-	if filter != nil {
-		preds = append(preds, filter)
-	}
-	var movies []*catalogrow.Movie
-	if !none {
-		movies, err = catalogrow.Movies(ctx, app.store.Catalog, preds...)
-	}
-	if err != nil {
-		return httpapi.Reply{}, err
-	}
-	bodies := make([]map[string]any, 0, len(movies))
-	for _, movie := range movies {
-		files, err := catalogrow.MovieFilesOf(ctx, app.store.Catalog, movie.ID)
+	bodies := []map[string]any{}
+	err := movie.VisitItems(ctx, app.store.Catalog, requestPrincipal(ctx), func(item *catalogrow.Movie, files []catalogrow.MovieFile) error {
+		body, err := catalogItemBody(ctx, app.store.Catalog, item, files)
 		if err != nil {
-			return httpapi.Reply{}, err
-		}
-		body, err := catalogItemBody(ctx, app.store.Catalog, movie, files)
-		if err != nil {
-			return httpapi.Reply{}, err
+			return err
 		}
 		bodies = append(bodies, body)
+		return nil
+	})
+	if err != nil {
+		return httpapi.Reply{}, err
 	}
 	return page(call, "items", bodies)
 }
@@ -365,28 +337,15 @@ func itemBody(movie *catalogrow.Movie, files []catalogrow.MovieFile) map[string]
 	return body
 }
 
-// listDownloads lists downloads when movies are in the caller's
-// activity:read scope; activity is scoped by media kind only (IAM-062).
+// R8d moves download response projection to the API edge.
 func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
-	var rows []*ent.Download
-	var err error
-	if all, _ := access.ScopeFilter(requestPrincipal(ctx), "activity:read").LibraryGroups(access.KindMovie); all {
-		// TV episode downloads are listed by listTVDownloads.
-		rows, err = app.store.Catalog.Download.Query().Where(downloadrow.NotTVDownload()).WithTargets().Order(ent.Asc("id")).All(ctx)
-	}
+	views, err := movie.DownloadViews(ctx, app.store.Catalog, requestPrincipal(ctx))
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	policies, simulate, err := downloads.LoadPolicies(ctx, app.store.Catalog)
-	if err != nil {
-		return httpapi.Reply{}, err
-	}
-	reasons, err := importing.LoadReasonPolicy(ctx, app.store.Catalog)
-	if err != nil {
-		return httpapi.Reply{}, err
-	}
-	bodies := make([]map[string]any, 0, len(rows))
-	for _, row := range rows {
+	bodies := make([]map[string]any, 0, len(views))
+	for _, view := range views {
+		row := view.Row
 		// A movie Download's item is its target's item (DLD-047).
 		itemID := ""
 		if len(row.Edges.Targets) > 0 {
@@ -399,59 +358,22 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 		if row.HeldClientID != "" {
 			body["heldClientId"] = row.HeldClientID
 		}
-		if torrent := downloads.TorrentBody(row, policies); torrent != nil {
-			body["torrent"] = torrent
+		if view.Torrent != nil {
+			body["torrent"] = view.Torrent
 		}
-		// Running policy clocks with their thresholds (DLD-061).
-		subject := downloads.NZBFastPolicySubject("movie")
-		if row.TorrentTarget != "" {
-			subject = downloads.PolicySubject{Caps: dlclient.Caps{Protocol: dlclient.Torrent, Progress: true, SwarmCounts: true}, ClientID: downloads.PolicyClientTorrent, MediaKind: "movie"}
-		}
-		if clocks := downloads.RunningPolicyClocks(row, policies, func(detail string) string { return string(reasons.DetailClass(detail)) }, simulate, subject); len(clocks) > 0 {
-			body["policyClocks"] = clocks
+		if len(view.PolicyClocks) > 0 {
+			body["policyClocks"] = view.PolicyClocks
 		}
 		bodies = append(bodies, body)
 	}
 	return page(call, "downloads", bodies)
 }
 
+// R8d moves search response pagination to the API edge.
 func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
-	if call.IndexerID != "" && call.IndexerID != IndexerID {
-		exists, err := app.store.Catalog.Indexer.Query().Where(indexer.IDEQ(call.IndexerID)).Exist(ctx)
-		if err != nil {
-			return httpapi.Reply{}, err
-		}
-		if !exists {
-			return httpapi.Reply{}, problem(404, "not_found", "Indexer not found")
-		}
-	}
-	search, err := app.store.Catalog.Search.Get(ctx, call.SearchID)
+	releases, err := app.movieSearch().Results(ctx, requestPrincipal(ctx), call.SearchID, call.IndexerID)
 	if err != nil {
-		return httpapi.Reply{}, notFound(err, "Search not found")
-	}
-	item, err := catalogrow.MovieByID(ctx, app.store.Catalog, search.ItemID)
-	if err != nil {
-		return httpapi.Reply{}, notFound(err, "Search not found")
-	}
-	if err := authorizeMovie(ctx, app.store.Catalog, "library:execute:search", item); err != nil {
-		return httpapi.Reply{}, err
-	}
-	if time.Since(search.CreatedAt) > time.Hour {
-		return httpapi.Reply{}, problem(422, "search_expired", "Search results have expired")
-	}
-	var releases []model.Release
-	if call.IndexerID != IndexerID {
-		enabled, err := torrenttransport.Configured(ctx, app.store.Catalog)
-		if err != nil {
-			return httpapi.Reply{}, err
-		}
-		releases, err = managed.ManagedSearchResults(ctx, app.store.Catalog, call.SearchID, call.IndexerID, enabled)
-		if err != nil {
-			return httpapi.Reply{}, err
-		}
-	}
-	if call.IndexerID == "" || call.IndexerID == IndexerID {
-		releases = append(releases, search.Releases...)
+		return httpapi.Reply{}, movieProblem(err)
 	}
 	return page(call, "search:"+call.SearchID+":"+call.IndexerID, searchResultBodies(releases, Slot))
 }

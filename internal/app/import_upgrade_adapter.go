@@ -28,7 +28,7 @@ func (work attempt) planUpgrade(ctx context.Context, row *ent.Download, itemSlot
 	}, row, itemSlotID, opID)
 }
 
-// R8b and R8c own the kind-specific deletion notice. It is prepared
+// R8c owns the remaining TV deletion notice. It is prepared
 // before deletion and published after it in this same transaction.
 func recordRetired(ctx context.Context, tx *store.Tx, plan *importing.UpgradePlan, tv bool, owner int64, now time.Time) ([]importing.RetiredRecord, []int64, error) {
 	return importing.RecordRetired(ctx, tx, plan, now, func(ctx context.Context, tx *store.Tx, row *ent.CatalogFile) (func() error, error) {
@@ -39,8 +39,7 @@ func recordRetired(ctx context.Context, tx *store.Tx, plan *importing.UpgradePla
 func (work attempt) cleanRetired(ctx context.Context) error {
 	if work.job.Args.ItemID != 0 {
 		// A movie root must not change meanwhile.
-		work.app.rootMu.RLock()
-		defer work.app.rootMu.RUnlock()
+		return work.movieAttempt().CleanRetired(ctx)
 	}
 	return importing.CleanRetired(ctx, work.app.store, work.job.Args.Target, work.complete)
 }

@@ -11,22 +11,11 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 )
 
 const ioQueue = workflow.IOQueue
 
 var rootSlotWait = workflow.RootSlotWait
-
-// R8b switches the reindex title callback to the movie catalogue.
-func reindexTitle(ctx context.Context, catalog *ent.Client, itemID int64) (int64, bool, error) {
-	id, err := catalog.Title.Query().Where(title.ItemIDEQ(itemID)).OnlyID(ctx)
-	if ent.IsNotFound(err) {
-		return 0, false, nil
-	}
-	return id, err == nil, err
-}
 
 func (work attempt) checkKeys(ctx context.Context, tx *store.Tx) error {
 	return work.shared().CheckKeys(ctx, tx)

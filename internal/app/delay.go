@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"strconv"
-	"time"
 
 	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
 
@@ -16,7 +15,6 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
@@ -115,25 +113,6 @@ func (app *App) ListGrabDecisions(ctx context.Context, itemID string) (gen.GrabD
 		body.Decisions = append(body.Decisions, httpapi.GrabDecisionBody(row))
 	}
 	return body, nil
-}
-
-// resolveSlotHolds re-evaluates the holds of the slots now (EVL-079): a
-// changed delay can release a hold early or keep it longer.
-func (app *App) resolveSlotHolds(ctx context.Context, tx *store.Tx, slots ...string) error {
-	if len(slots) == 0 {
-		return nil
-	}
-	holds, err := tx.Catalog.PendingGrab.Query().Where(pendinggrab.SlotIn(slots...), pendinggrab.ReasonEQ(pendinggrab.ReasonDelay)).All(ctx)
-	if err != nil {
-		return err
-	}
-	now := time.Now()
-	for _, hold := range holds {
-		if err := app.movieSearch().ScheduleResolve(ctx, tx, hold.ItemID, hold.Slot, now); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (app *App) CreateDelayProfile(ctx context.Context, input gen.DelayProfileInput) (gen.DelayProfile, error) {

@@ -275,7 +275,7 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 	}
 	// An import that rewrites the path drops the scan's quality.
 	if err := f.core.store.Transact(f.ctx, func(tx *store.Tx) error {
-		_, err := writeRootFile(f.ctx, tx, f.root.ID, m.ID, rel, 99, catalogfile.SourceImport)
+		_, err := moviework.WriteRootFile(f.ctx, tx, f.root.ID, m.ID, rel, 99, catalogfile.SourceImport)
 		return err
 	}); err != nil {
 		t.Fatal(err)

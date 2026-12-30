@@ -4,6 +4,10 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
@@ -48,4 +52,27 @@ func ProtocolOf(protocol model.ReleaseProtocol) string {
 		return string(model.ProtocolTorrent)
 	}
 	return string(model.ProtocolUsenet)
+}
+
+// ResolveHolds schedules the movie resolve job of each matching hold.
+func (s *Search) ResolveHolds(ctx context.Context, tx *store.Tx, query *ent.PendingGrabQuery) error {
+	holds, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	for _, hold := range holds {
+		if err := s.ScheduleResolve(ctx, tx, hold.ItemID, hold.Slot, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ResolveSlotHolds re-evaluates delay holds after their settings change.
+func (s *Search) ResolveSlotHolds(ctx context.Context, tx *store.Tx, slots ...string) error {
+	if len(slots) == 0 {
+		return nil
+	}
+	return s.ResolveHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.SlotIn(slots...), pendinggrab.ReasonEQ(pendinggrab.ReasonDelay)))
 }

@@ -17,8 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 )
 
-// setupSearchQueue supplies kind routes from app until R8 moves their
-// eligibility checks and workflow enqueue calls to kinds/movie and kinds/tv.
+// R8d composes the search queue routes. R8c owns the remaining TV implementation.
 func (app *App) setupSearchQueue() {
 	automatic := managed.DispatchRoute{ID: "movie:automatic", BudgetClass: "automatic", Start: app.movieSearch().Dispatch(false)}
 	backlogRoute := managed.DispatchRoute{ID: "movie:backlog", BudgetClass: "backlog", Start: app.movieSearch().Dispatch(true)}
