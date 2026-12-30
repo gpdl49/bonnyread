@@ -1,30 +1,29 @@
 package api
 
 import (
-	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
-	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
-	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
-	"time"
-
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
-	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/riverqueue/river/rivertype"
-
 	"context"
 	"net/http"
 	"path/filepath"
 	"strconv"
+	"time"
+
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 

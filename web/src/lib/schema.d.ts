@@ -941,7 +941,7 @@ export interface paths {
         };
         /**
          * List missing items per slot
-         * @description Monitored, released (item, slot) pairs without complete coverage, from the unified catalog (02-domain-model.md DOM-087, DOM-088). Monitoring requires both the item slot and its title slot (DOM-086). TV specials count only on a title with `includeSpecials` (DOM-053); a special monitored by hand on another title is not listed (DOM-054). Movies are released on their catalog release date, shifted by the movie availability delay (DOM-089). Rows are ordered by item slot and limited to the caller's library groups. A cursor is bound to its list and filter; another returns 400 `cursor_mismatch`.
+         * @description Monitored, released (item, slot) pairs without complete coverage, from the unified catalog (02-domain-model.md DOM-087, DOM-088). Monitoring requires both the item slot and its title slot (DOM-086). TV specials count only on a title with `includeSpecials` (DOM-053); a special monitored by hand on another title is not listed (DOM-054). Movie release eligibility uses the slot’s minimum availability and the movie availability delay (DOM-089). Rows are ordered by item slot and limited to the caller's library groups. A cursor is bound to its list and filter; another returns 400 `cursor_mismatch`.
          */
         get: operations["listWantedMissing"];
         put?: never;
@@ -12218,6 +12218,8 @@ export interface operations {
     listWantedMissing: {
         parameters: {
             query: {
+                /** @description Return only monitored, incompletely covered movies whose slot availability is in the future or unknown. */
+                awaitingAvailability?: boolean;
                 /** @description The media kind to list; the caller needs library:read for it. */
                 mediaKind: components["parameters"]["WantedMediaKind"];
                 /** @description Only this slot definition. */
@@ -12233,7 +12235,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A page of missing (item, slot) pairs. */
+            /** @description A page of missing or, when requested, waiting (item, slot) pairs. */
             200: {
                 headers: {
                     [name: string]: unknown;

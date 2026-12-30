@@ -3,29 +3,24 @@ package movie
 import (
 	"context"
 	"errors"
-	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
 	"slices"
 	"strconv"
 	"time"
-
-	"github.com/gpdl49/bonnyread/internal/platform/registry"
-
-	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
-
-	"github.com/gpdl49/bonnyread/internal/domain/downloads"
-
-	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
-
-	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabslot"

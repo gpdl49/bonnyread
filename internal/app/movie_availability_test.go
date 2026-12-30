@@ -100,7 +100,7 @@ func TestMovieAvailabilityGatesAutomaticSearchAndRSS(t *testing.T) {
 				if result := h.run(grabdecision.SourceRss, start, release); result.Held == "" || !result.DueAt.Equal(firstDue) {
 					t.Fatalf("RSS decision = %+v, want hold until %v", result, firstDue)
 				}
-				rows, err := h.app.wantedQueries(client).Missing(ctx, wanted.Filter{MediaKind: "movie", ShowUnavailableMovies: true})
+				rows, err := h.app.wantedQueries(client).WaitingMovies(ctx, wanted.Filter{})
 				if err != nil || len(rows.Items) != 1 || rows.Items[0].MovieAvailability.Available {
 					t.Fatalf("wanted movie is missing its availability explanation: %+v, %v", rows, err)
 				}
@@ -153,11 +153,17 @@ func TestMovieAvailabilityHTTP(t *testing.T) {
 		!*m.AvailabilityPending || m.AvailableOn != nil {
 		t.Fatalf("movie after edit = %+v", m)
 	}
-	wanted := h.send(http.MethodGet, "/api/v1/wanted/missing?mediaKind=movie", "", owner)
-	h.expect(wanted, http.StatusOK, "")
-	list := decode[gen.WantedPage](t, wanted)
-	if len(list.Items) != 1 || list.Items[0].AvailabilityPending == nil || !*list.Items[0].AvailabilityPending {
-		t.Fatalf("wanted movies after edit = %+v", list)
+	available := newTestMovie(t, h.core.store, moviecatalog.MovieInput{Title: "Already Released"})
+	missing := h.send(http.MethodGet, "/api/v1/wanted/missing?mediaKind=movie", "", owner)
+	h.expect(missing, http.StatusOK, "")
+	if list := decode[gen.WantedPage](t, missing); len(list.Items) != 1 || list.Items[0].ItemId != available.APIID() {
+		t.Fatalf("default missing list included unavailable movies: %+v", list)
 	}
-
+	waiting := h.send(http.MethodGet, "/api/v1/wanted/missing?mediaKind=movie&awaitingAvailability=true", "", owner)
+	h.expect(waiting, http.StatusOK, "")
+	list := decode[gen.WantedPage](t, waiting)
+	if len(list.Items) != 1 || list.Items[0].AvailabilityPending == nil || !*list.Items[0].AvailabilityPending ||
+		len(list.Items[0].Reasons) != 1 || string(list.Items[0].Reasons[0]) != "awaiting_availability" {
+		t.Fatalf("waiting movies after edit = %+v", list)
+	}
 }

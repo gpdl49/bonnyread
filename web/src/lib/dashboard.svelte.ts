@@ -28,6 +28,9 @@ export class Dashboard {
   items = $state<Schema['Item'][]>([]);
   downloads = $state<Schema['Download'][]>([]);
   waitingMovies = $state<Schema['WantedItem'][]>([]);
+  waitingMoviesCursor = $state<string | null>(null);
+  waitingMoviesLoading = $state(false);
+  waitingMoviesError = $state('');
   releases = $state<Schema['ReleaseResult'][]>([]);
   searchId = $state('');
   searchOutcome = $state<Schema['IndexerCompletedEvent']>();
@@ -472,6 +475,31 @@ export class Dashboard {
     return read(this.api.GET('/api/v1/jobs/{jobId}', { params: { path: { jobId } } }));
   }
 
+  private getWaitingMovies(cursor?: string) {
+    return read(this.api.GET('/api/v1/wanted/missing', {
+      params: { query: { mediaKind: 'movie', awaitingAvailability: true, limit: 25, cursor } }
+    }));
+  }
+
+  async showMoreWaitingMovies() {
+    const cursor = this.waitingMoviesCursor;
+    if (!cursor || this.waitingMoviesLoading) return;
+    const items = this.waitingMovies;
+    this.waitingMoviesLoading = true;
+    this.waitingMoviesError = '';
+    try {
+      const page = await this.getWaitingMovies(cursor);
+      if (this.disposed || this.session !== 'ready' || this.waitingMovies !== items) return;
+      this.waitingMovies = [...items, ...page.items];
+      this.waitingMoviesCursor = page.nextCursor;
+    } catch (error) {
+      if (error instanceof APIError && error.status === 401) this.signInRequired();
+      else this.waitingMoviesError = describe(error);
+    } finally {
+      this.waitingMoviesLoading = false;
+    }
+  }
+
   private async loadDashboard() {
     const searchId = this.searchId;
     const jobIds = [...this.jobIds];
@@ -479,9 +507,7 @@ export class Dashboard {
     const [items, downloads, wanted, results, ...jobs] = await Promise.allSettled([
       this.getItems().catch(withoutLibrary),
       this.getDownloads().catch(withoutLibrary),
-      readPages((cursor) => read(this.api.GET('/api/v1/wanted/missing', {
-        params: { query: { mediaKind: 'movie', limit: pageSize, cursor } }
-      }))).catch(withoutLibrary),
+      this.getWaitingMovies().catch((error) => ({ items: withoutLibrary(error), nextCursor: null })),
       searchId ? this.getReleases(searchId) : Promise.resolve([]),
       ...jobIds.map((id) => this.getJob(id))
     ]);
@@ -497,8 +523,12 @@ export class Dashboard {
     const errors = [];
     if (items.status === 'fulfilled') this.items = items.value;
     else errors.push(`Library · ${describe(items.reason)}`);
-    if (wanted.status === 'fulfilled') this.waitingMovies = wanted.value.filter((item) => item.availabilityPending);
-    else errors.push(`Wanted · ${describe(wanted.reason)}`);
+    if (wanted.status === 'fulfilled') {
+      this.waitingMovies = wanted.value.items;
+      this.waitingMoviesCursor = wanted.value.nextCursor;
+    } else {
+      errors.push(`Wanted · ${describe(wanted.reason)}`);
+    }
     if (downloads.status === 'fulfilled') this.downloads = downloads.value;
     else errors.push(`Activity · ${describe(downloads.reason)}`);
     if (searchId === this.searchId) {
@@ -584,6 +614,9 @@ export class Dashboard {
     this.session = 'sign-in';
     this.snapshotAt = undefined;
     this.items = [];
+    this.waitingMovies = [];
+    this.waitingMoviesCursor = null;
+    this.waitingMoviesError = '';
     this.downloads = [];
     this.jobs = [];
     this.jobIds = [];

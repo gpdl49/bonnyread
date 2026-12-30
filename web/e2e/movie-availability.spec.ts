@@ -18,3 +18,42 @@ test('sets movie minimum availability and restores it after reload', async ({ pa
     .getByText('Availability date unknown')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Search releases' })).toBeEnabled();
 });
+
+test('loads only the first waiting-movies page until Show more is clicked', async ({ page, stack }) => {
+  await signIn(page, stack);
+
+  // Isolate the initial dashboard refresh from stream-connect refreshes.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'EventSource', { value: undefined, configurable: true });
+  });
+  const cursors: (string | null)[] = [];
+  await page.route('**/api/v1/wanted/missing?*', async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    expect(query.get('awaitingAvailability')).toBe('true');
+    expect(query.get('mediaKind')).toBe('movie');
+    expect(query.get('limit')).toBe('25');
+    const cursor = query.get('cursor');
+    cursors.push(cursor);
+    const id = cursor ? '2' : '1';
+    await route.fulfill({ json: {
+      items: [{
+        itemSlotId: id, itemId: id, titleId: id, slot: 'movie-1080p', itemKind: 'movie', mediaKind: 'movie',
+        title: cursor ? 'Second waiting movie' : 'First waiting movie',
+        reasons: ['awaiting_availability'], availabilityPending: true, coverage: 'none'
+      }],
+      nextCursor: cursor ? null : 'waiting-next'
+    } });
+  });
+
+  await page.reload();
+  const waiting = page.getByRole('region', { name: 'Wanted movies awaiting availability' });
+  await expect(waiting.getByText('First waiting movie')).toBeVisible();
+  const more = waiting.getByRole('button', { name: 'Show more waiting movies' });
+  await expect(more).toBeVisible();
+  expect(cursors).toEqual([null]);
+  await more.click();
+  await expect(waiting.getByText('Second waiting movie')).toBeVisible();
+  await expect(waiting.getByText('First waiting movie')).toBeVisible();
+  await expect(more).toHaveCount(0);
+  expect(cursors).toEqual([null, 'waiting-next']);
+});

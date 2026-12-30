@@ -436,6 +436,11 @@
                   <li class="record"><strong>{item.title}</strong><span>{movieAvailabilityText(item.availableOn)}</span></li>
                 {/each}
               </ul>
+              {#if dashboard.waitingMoviesError}<p class="detail" role="alert">{dashboard.waitingMoviesError}</p>{/if}
+              {#if dashboard.waitingMoviesCursor}
+                <button class="button secondary" disabled={dashboard.waitingMoviesLoading}
+                  onclick={() => dashboard.showMoreWaitingMovies()}>Show more waiting movies</button>
+              {/if}
             </section>
           {/if}
 

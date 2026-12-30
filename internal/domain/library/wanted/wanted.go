@@ -112,10 +112,9 @@ type Filter struct {
 	// RootFolderIDs limits rows to TitleSlots under these roots, for a
 	// principal scoped to library groups (IAM-060). Nil means every root;
 	// an empty non-nil slice means none.
-	RootFolderIDs         []string
-	ShowUnavailableMovies bool
-	Limit                 int
-	Cursor                string
+	RootFolderIDs []string
+	Limit         int
+	Cursor        string
 }
 
 // Page is one page of rows.
@@ -170,6 +169,7 @@ func day(t time.Time) time.Time {
 
 const (
 	scopeMissing = "missing"
+	scopeWaiting = "awaiting_availability"
 	scopeCutoff  = "cutoff"
 	scopeWanted  = "wanted"
 	batchSize    = 200
@@ -181,6 +181,13 @@ const (
 // missing (DOM-054). search_hold (DOM-083) is not modelled yet.
 func (q *Queries) Missing(ctx context.Context, f Filter) (Page, error) {
 	return q.list(ctx, f, scopeMissing, true, false)
+}
+
+// WaitingMovies lists monitored, incompletely covered movies whose
+// minimum availability is still in the future or unknown.
+func (q *Queries) WaitingMovies(ctx context.Context, f Filter) (Page, error) {
+	f.MediaKind = "movie"
+	return q.list(ctx, f, scopeWaiting, true, false)
 }
 
 // CutoffUnmet lists the monitored, completely covered pairs whose files are
@@ -201,9 +208,6 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 		limit = 50
 	}
 	key := scope + "\x00" + f.MediaKind + "\x00" + f.SlotDefinitionID + "\x00" + strconv.FormatInt(f.TitleID, 10) + "\x00"
-	if f.ShowUnavailableMovies {
-		key += "show_unavailable\x00"
-	}
 	after, err := decodeCursor(f.Cursor, key)
 	if err != nil {
 		return Page{}, err
@@ -228,6 +232,9 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 		preds = append(preds, itemslot.CoverageNEQ(itemslot.CoverageComplete))
 	case cutoff && !missing:
 		preds = append(preds, itemslot.CoverageEQ(itemslot.CoverageComplete))
+	}
+	if scope == scopeWaiting {
+		preds = append(preds, itemslot.HasItemWith(item.KindEQ(item.KindMovie)))
 	}
 	if f.MediaKind != "" {
 		preds = append(preds, itemslot.HasSlotDefinitionWith(slotdefinition.MediaKindEQ(slotdefinition.MediaKind(f.MediaKind))))
@@ -263,10 +270,12 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 			if !ok {
 				continue
 			}
-			if missing && slot.Coverage != itemslot.CoverageComplete && row.missing() {
+			if scope == scopeWaiting {
+				if row.MovieAvailability != nil && !row.MovieAvailability.Available {
+					row.Reasons = append(row.Reasons, AwaitingAvailability)
+				}
+			} else if missing && slot.Coverage != itemslot.CoverageComplete && row.missing() {
 				row.Reasons = append(row.Reasons, Missing)
-			} else if missing && f.ShowUnavailableMovies && slot.Coverage != itemslot.CoverageComplete && row.MovieAvailability != nil && !row.MovieAvailability.Available {
-				row.Reasons = append(row.Reasons, AwaitingAvailability)
 			}
 			if cutoff && slot.Coverage == itemslot.CoverageComplete && q.Cutoff != nil && (row.MovieAvailability == nil || row.MovieAvailability.Available) {
 				state, err := q.Cutoff(ctx, row)

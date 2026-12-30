@@ -14782,6 +14782,9 @@ type ListWantedCutoffUnmetParamsMediaKind string
 
 // ListWantedMissingParams defines parameters for ListWantedMissing.
 type ListWantedMissingParams struct {
+	// AwaitingAvailability Return only monitored, incompletely covered movies whose slot availability is in the future or unknown.
+	AwaitingAvailability *bool `form:"awaitingAvailability,omitempty" json:"awaitingAvailability,omitempty"`
+
 	// MediaKind The media kind to list; the caller needs library:read for it.
 	MediaKind ListWantedMissingParamsMediaKind `form:"mediaKind" json:"mediaKind"`
 
@@ -28233,6 +28236,19 @@ func (siw *ServerInterfaceWrapper) ListWantedMissing(w http.ResponseWriter, r *h
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListWantedMissingParams
+
+	// ------------- Optional query parameter "awaitingAvailability" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "awaitingAvailability", r.URL.Query(), &params.AwaitingAvailability, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "awaitingAvailability"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "awaitingAvailability", Err: err})
+		}
+		return
+	}
 
 	// ------------- Required query parameter "mediaKind" -------------
 
@@ -57524,29 +57540,31 @@ var swaggerSpec = []string{
 	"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",
-	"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",
+	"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",
+	"AA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
