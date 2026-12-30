@@ -56,7 +56,7 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 		mappingHealthCheck{app: app},
 		libraryScanCheck{app: app},
 		metadataSourceCheck{app: app},
-		oidcHealthCheck{app: app},
+		app.federation.OIDCHealthCheck(),
 		metadataTermsCheck{app: app},
 		tvRootCheck{app: app, logged: new(atomic.Value)},
 		tvClientCheck{app: app},

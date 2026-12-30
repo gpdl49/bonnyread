@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+
 	identityservice "github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/oidc/oidctest"
@@ -354,10 +356,10 @@ func TestOIDCBootstrapOwner(t *testing.T) {
 	}
 	seedJSON := `[{"slug":"sso","displayName":"SSO","issuer":"` + idp.Issuer() + `","clientId":"` + oidcClientID +
 		`","clientSecretFile":"` + secretFile + `","claims":{"groups":"groups"},"defaultRole":"requester"}]`
-	if _, err := ParseOIDCSeed(strings.Replace(seedJSON, `"clientSecretFile"`, `"clientSecret":"inline","clientSecretFile"`, 1), os.ReadFile); err == nil {
+	if _, err := httpapi.ParseOIDCSeed(strings.Replace(seedJSON, `"clientSecretFile"`, `"clientSecret":"inline","clientSecretFile"`, 1), os.ReadFile); err == nil {
 		t.Fatal("an inline seed secret was accepted")
 	}
-	seeds, err := ParseOIDCSeed(seedJSON, os.ReadFile)
+	seeds, err := httpapi.ParseOIDCSeed(seedJSON, os.ReadFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +392,7 @@ func TestOIDCBootstrapOwner(t *testing.T) {
 	// A seed is applied only when its slug is absent (DEP-064).
 	h.config.OIDCSeed[0].DisplayName = "Changed"
 	h.reopen()
-	row, err := h.core.oidcProviderBySlug(t.Context(), "sso")
+	row, err := h.core.federation.OIDCProviderBySlug(t.Context(), "sso")
 	if err != nil || row.DisplayName != "SSO" || row.ClientSecret != oidcClientSecret {
 		t.Fatalf("seeded provider after restart: %v", err)
 	}

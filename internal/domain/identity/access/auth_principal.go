@@ -8,9 +8,10 @@ import (
 type CredentialKind string
 
 const (
-	CredentialSession CredentialKind = "session"
-	CredentialAPIKey  CredentialKind = "api_key"
-	CredentialDevice  CredentialKind = "device"
+	CredentialSession     CredentialKind = "session"
+	CredentialAPIKey      CredentialKind = "api_key"
+	CredentialDevice      CredentialKind = "device"
+	CredentialForwardAuth CredentialKind = "forward_auth"
 )
 
 // Principal is the authenticated subject of a request: a user plus the

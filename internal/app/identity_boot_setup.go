@@ -34,7 +34,7 @@ func pendingLocalServer(server *ent.Server) bool {
 // creates the first Owner (IAM-002).
 func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error {
 	// BOOTSTRAP_OWNER_OIDC_GROUP replaces the setup URL (API-101).
-	app.setupURLs.enabled = name == "" && passwordFile == "" && app.oidc.bootstrapGroup == ""
+	app.setupURLs.enabled = name == "" && passwordFile == "" && !app.federation.OIDCOwnerBootstrap()
 	return app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		server, err := tx.Catalog.Server.Query().Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {

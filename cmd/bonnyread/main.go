@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -166,13 +168,13 @@ func runWithShutdownGrace(ctx context.Context, args []string, defaultGrace time.
 	// API-101 and DEP-064: unattended first Owner through OIDC, and
 	// providers seeded at first start. Seed secrets come from files.
 	config.BootstrapOwnerOIDCGroup = os.Getenv("BOOTSTRAP_OWNER_OIDC_GROUP")
-	proxies, err := app.ParseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
+	proxies, err := identity.ParseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
 	if err != nil {
 		return err
 	}
 	config.TrustedProxies = proxies
 	if value := os.Getenv("OIDC_SEED"); value != "" {
-		seeds, err := app.ParseOIDCSeed(value, os.ReadFile)
+		seeds, err := httpapi.ParseOIDCSeed(value, os.ReadFile)
 		if err != nil {
 			return err
 		}

@@ -80,11 +80,12 @@ func (app *App) NativeDevice(ctx context.Context, sessionToken, device, method s
 }
 
 // StartNativeOIDC starts an OIDC sign-in whose callback answers the app.
-func (app *App) StartNativeOIDC(ctx context.Context, slug, redirect, codeChallenge string) (httpapi.OIDCStart, error) {
+func (app *App) StartNativeOIDC(ctx context.Context, slug, redirect, codeChallenge string) (identity.OIDCStart, error) {
 	if redirect == "" || codeChallenge == "" {
-		return httpapi.OIDCStart{}, problem(422, "validation_failed", "A native sign-in needs a redirect and a code challenge.")
+		return identity.OIDCStart{}, problem(422, "validation_failed", "A native sign-in needs a redirect and a code challenge.")
 	}
-	return app.startOIDC(ctx, slug, redirect, codeChallenge)
+	value, err := app.federation.StartOIDCWithRedirect(ctx, slug, redirect, codeChallenge)
+	return value, httpapi.IdentityProblem(err)
 }
 
 // NativeOIDCRedirect reads the native redirect from a valid state cookie.
@@ -92,11 +93,11 @@ func (app *App) NativeOIDCRedirect(ctx context.Context, cookie string) (string, 
 	if cookie == "" {
 		return "", ""
 	}
-	key, err := app.oidcStateKey(ctx)
+	key, err := app.federation.OIDCStateKey(ctx)
 	if err != nil {
 		return "", ""
 	}
-	login, ok := openOIDCLogin(key, cookie, app.now())
+	login, ok := identity.OpenOIDCLogin(key, cookie, app.now())
 	if !ok || login.Redirect == "" || login.Challenge == "" {
 		return "", ""
 	}
@@ -104,7 +105,7 @@ func (app *App) NativeOIDCRedirect(ctx context.Context, cookie string) (string, 
 }
 
 func (app *App) nativeExchangeAEAD(ctx context.Context) (cipher.AEAD, error) {
-	stateKey, err := app.oidcStateKey(ctx)
+	stateKey, err := app.federation.OIDCStateKey(ctx)
 	if err != nil {
 		return nil, err
 	}

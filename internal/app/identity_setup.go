@@ -51,8 +51,6 @@ func (app *App) setupIdentity(config Config) error {
 	app.localHTTPURL = strings.TrimRight(app.localHTTPURL, "/") + config.MountPath
 	app.now = time.Now
 	app.setupURLs.log, app.setupURLs.out = config.SetupURLLog, os.Stdout
-	app.oidc.bootstrapGroup, app.oidc.client = config.BootstrapOwnerOIDCGroup, config.OIDCHTTPClient
-	app.mediaServers.plexOrigin = config.PlexTVOrigin
 	var err error
 	app.auditRetentionDays, err = identity.AuditRetention(config.AuditRetentionDays)
 	if err != nil {
@@ -62,6 +60,11 @@ func (app *App) setupIdentity(config Config) error {
 		Metadata: httpapi.AuditMetadata, Now: app.clock, LoopbackOnly: app.serverLoopbackOnly,
 		CloseSessions: httpapi.CloseSessionStreams, UseTOTP: useTOTP, UseRecoveryCode: useRecoveryCode,
 		BreachedURL: func() string { return app.breachedOnlineURL },
+	})
+	app.federation = identity.NewFederation(app.credentials, identity.FederationInputs{
+		LocalHTTPURL: app.localHTTPURL, ServerID: app.ServerID, Version: BuildVersion,
+		BootstrapGroup: config.BootstrapOwnerOIDCGroup, OIDCHTTPClient: config.OIDCHTTPClient,
+		PlexTVOrigin: config.PlexTVOrigin, CallContext: callContext,
 	})
 	return nil
 }
