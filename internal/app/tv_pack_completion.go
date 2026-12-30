@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -146,7 +148,7 @@ func (work tvPackImportAttempt) finish(ctx context.Context, tx *store.Tx) error 
 		SetDownloadID(row.ID).Exec(ctx); err != nil {
 		return err
 	}
-	imported, err := tx.ChangeDownload(ctx, row.ID, work.version, download.PhaseImporting, download.PhaseImported, func(update *ent.DownloadUpdateOne) {
+	imported, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, work.version, download.PhaseImporting, download.PhaseImported, func(update *ent.DownloadUpdateOne) {
 		update.SetDetail("library_files_recorded")
 	})
 	if err != nil {

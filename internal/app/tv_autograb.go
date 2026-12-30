@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/riverqueue/river"
@@ -142,7 +144,7 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 	// EVL-093 steps 1 and 5: bump every ItemSlot of the season first, so a
 	// racing transaction serialises behind this one and then sees its
 	// Downloads as InFlight incumbents (04-evaluation §5.4).
-	if err := tx.LockItemSlots(ctx, slotIDs...); err != nil {
+	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, slotIDs...); err != nil {
 		return result, err
 	}
 	version, err := tvSlotVersion(ctx, tx.Catalog, slotIDs)

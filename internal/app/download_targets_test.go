@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -52,7 +54,7 @@ func checkDownloadTargetViews(t *testing.T, database store.DatabaseConfig) {
 		row := catalog.Download.Create().SetID(id).SetReleaseID("managed:fixture:" + id).SetReleaseTitle("Lantern.Harbor.2024." + id).
 			SetNzbURL("https://indexer.invalid/" + id).SetPhase(phase).SaveX(ctx)
 		if err := core.store.Transact(ctx, func(tx *store.Tx) error {
-			_, err := tx.AddDownloadTargets(ctx, id, slots...)
+			_, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, id, slots...)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -63,7 +65,7 @@ func checkDownloadTargetViews(t *testing.T, database store.DatabaseConfig) {
 		t.Helper()
 		row = catalog.Download.GetX(ctx, row.ID)
 		if err := core.store.Transact(ctx, func(tx *store.Tx) error {
-			return tx.TransitionDownload(ctx, row.ID, row.Version, row.Phase, download.PhaseFailed, "fixture_failure")
+			return downloadrow.TransitionDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, download.PhaseFailed, "fixture_failure")
 		}); err != nil {
 			t.Fatal(err)
 		}

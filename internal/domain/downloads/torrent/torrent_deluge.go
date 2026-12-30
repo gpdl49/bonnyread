@@ -1,4 +1,4 @@
-package app
+package torrent
 
 import (
 	"context"
@@ -13,11 +13,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 )
 
-// delugeMode selects the Deluge 2 Web JSON-RPC transport. The URL is the Web
+// DelugeMode selects the Deluge 2 Web JSON-RPC transport. The URL is the Web
 // UI base URL and the secret is the Web UI password.
-const delugeMode qbittorrent.AuthMode = "deluge"
+const DelugeMode qbittorrent.AuthMode = "deluge"
 
-func newDelugeDownloader(config qbittorrent.Config) (torrentDownloader, error) {
+func NewDelugeDownloader(config qbittorrent.Config) (*delugeDownloader, error) {
 	if config.Secret == "" || config.User != "" {
 		return nil, deluge.ErrConfig
 	}
@@ -112,7 +112,7 @@ func (c *delugeDownloader) List(ctx context.Context, category, hash string) ([]q
 	}
 	torrents := make([]qbittorrent.Torrent, 0, len(found))
 	for _, item := range found {
-		torrents = append(torrents, delugeTorrent(item, category))
+		torrents = append(torrents, DelugeSnapshot(item, category))
 	}
 	return torrents, nil
 }
@@ -166,7 +166,7 @@ func (c *delugeDownloader) SkipFiles(ctx context.Context, hash string, indexes [
 	return c.with(ctx, func(s *deluge.Session) error { return s.SkipFiles(ctx, hash, indexes) })
 }
 
-func delugeTorrent(item deluge.Status, category string) qbittorrent.Torrent {
+func DelugeSnapshot(item deluge.Status, category string) qbittorrent.Torrent {
 	finished := item.Finished != nil && *item.Finished
 	metadata := item.Private != nil
 	torrent := qbittorrent.Torrent{

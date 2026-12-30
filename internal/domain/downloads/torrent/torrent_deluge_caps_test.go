@@ -1,4 +1,4 @@
-package app
+package torrent
 
 import (
 	"slices"
@@ -40,11 +40,11 @@ func TestDelugeCapabilities(t *testing.T) {
 		"files":           []map[string]any{{"index": 0, "path": "movie/movie.mkv", "size": 10}, {"index": 1, "path": "movie/x.exe", "size": 1}},
 		"file_priorities": []int{4, 4},
 	})
-	transport, err := newDelugeDownloader(qbittorrent.Config{URL: fake.URL, Mode: delugeMode, Secret: delugetest.Secret})
+	transport, err := NewDelugeDownloader(qbittorrent.Config{URL: fake.URL, Mode: DelugeMode, Secret: delugetest.Secret})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(transport.(*delugeDownloader).CloseIdleConnections)
+	t.Cleanup(transport.CloseIdleConnections)
 	adapter := dlclient.TorrentAdapter{Transport: transport, Kind: dlclient.Deluge}
 	if caps := adapter.Caps(); !caps.Stop || !caps.FileSelection {
 		t.Fatalf("caps: %+v", caps)

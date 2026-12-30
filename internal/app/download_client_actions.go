@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"slices"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -88,7 +90,7 @@ func (w *clientActionWorker) Work(ctx context.Context, job *river.Job[clientActi
 var errClientGone = errors.New("download client is no longer configured")
 
 func (app *App) runClientAction(ctx context.Context, args clientActionArgs) error {
-	if args.Client != movieTorrentClientID {
+	if args.Client != torrenttransport.MovieClientID {
 		return errClientGone
 	}
 	connection, err := app.torrentClient(ctx)
@@ -98,7 +100,7 @@ func (app *App) runClientAction(ctx context.Context, args clientActionArgs) erro
 	if connection == nil {
 		return errClientGone
 	}
-	adapter, ref := connection.adapter, dlclient.ClientRef(args.Ref)
+	adapter, ref := connection.Adapter, dlclient.ClientRef(args.Ref)
 	switch args.Action {
 	case clientStop:
 		return adapter.Stop(ctx, ref)

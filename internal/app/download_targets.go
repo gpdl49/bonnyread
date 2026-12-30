@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"encoding/base64"
@@ -55,9 +56,9 @@ func (app *App) ListDownloadTargets(ctx context.Context, params gen.ListDownload
 	filters := []predicate.DownloadTarget{}
 	switch view {
 	case gen.DownloadTargetsViewQueue:
-		filters = append(filters, downloadtarget.HasDownloadWith(store.DownloadNonTerminal()))
+		filters = append(filters, downloadtarget.HasDownloadWith(downloadrow.DownloadNonTerminal()))
 	case gen.DownloadTargetsViewHistory:
-		filters = append(filters, downloadtarget.Not(downloadtarget.HasDownloadWith(store.DownloadNonTerminal())))
+		filters = append(filters, downloadtarget.Not(downloadtarget.HasDownloadWith(downloadrow.DownloadNonTerminal())))
 	default:
 		return result, problem(http.StatusBadRequest, "invalid_request", "view must be queue or history.")
 	}
@@ -155,7 +156,7 @@ func loadTargetState(ctx context.Context, client *ent.Client, target *ent.Downlo
 	if err != nil {
 		return targetState{}, err
 	}
-	inFlight, err := client.DownloadTarget.Query().Where(store.InFlightTargets(target.ItemSlotID)).Exist(ctx)
+	inFlight, err := client.DownloadTarget.Query().Where(downloadrow.InFlightTargets(target.ItemSlotID)).Exist(ctx)
 	return targetState{recentFailures: recent, inFlight: inFlight}, err
 }
 

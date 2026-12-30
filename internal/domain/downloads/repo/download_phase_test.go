@@ -1,9 +1,12 @@
-package store
+package repo
 
 import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
@@ -26,7 +29,7 @@ func TestDownloadPhaseTable(t *testing.T) {
 		{download.PhaseExtracting, download.PhaseAbandoned},
 	}
 	for _, pair := range allowed {
-		if !DownloadPhaseAllowed(pair[0], pair[1]) {
+		if !downloadrow.DownloadPhaseAllowed(pair[0], pair[1]) {
 			t.Errorf("%s → %s rejected", pair[0], pair[1])
 		}
 	}
@@ -40,7 +43,7 @@ func TestDownloadPhaseTable(t *testing.T) {
 		{download.PhaseDownloading, download.PhaseDownloading},
 	}
 	for _, pair := range rejected {
-		if DownloadPhaseAllowed(pair[0], pair[1]) {
+		if downloadrow.DownloadPhaseAllowed(pair[0], pair[1]) {
 			t.Errorf("%s → %s allowed", pair[0], pair[1])
 		}
 	}
@@ -67,9 +70,9 @@ func TestDownloadPhaseTable(t *testing.T) {
 // disallowed phase write on single and bulk updates, and TransitionDownload
 // is a CAS on (id, version, phase) that bumps version (DLD-043).
 func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachDatabase(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s, err := OpenConfigured(ctx, t.TempDir(), config, BackupOptions{})
+		s, err := store.OpenConfigured(ctx, t.TempDir(), config, store.BackupOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,10 +82,10 @@ func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
 				SetNzbURL("https://indexer.invalid/" + id).SetPhase(phase).SaveX(ctx)
 		}
 		done := create("done", download.PhaseImported)
-		if err := s.Catalog.Download.UpdateOne(done).SetPhase(download.PhaseImporting).Exec(ctx); !errors.Is(err, ErrDownloadTransition) {
+		if err := s.Catalog.Download.UpdateOne(done).SetPhase(download.PhaseImporting).Exec(ctx); !errors.Is(err, downloadrow.ErrDownloadTransition) {
 			t.Fatalf("imported → importing: %v", err)
 		}
-		if err := s.Catalog.Download.Update().Where(download.IDEQ("done")).SetPhase(download.PhaseDownloading).Exec(ctx); !errors.Is(err, ErrDownloadTransition) {
+		if err := s.Catalog.Download.Update().Where(download.IDEQ("done")).SetPhase(download.PhaseDownloading).Exec(ctx); !errors.Is(err, downloadrow.ErrDownloadTransition) {
 			t.Fatalf("bulk imported → downloading: %v", err)
 		}
 		// Rewriting the current phase is not a transition.
@@ -91,8 +94,8 @@ func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
 		}
 
 		active := create("active", download.PhaseDownloading)
-		err = s.Transact(ctx, func(tx *Tx) error {
-			return tx.TransitionDownload(ctx, active.ID, active.Version, download.PhaseDownloading, download.PhaseExtracting, "extraction_needed")
+		err = s.Transact(ctx, func(tx *store.Tx) error {
+			return downloadrow.TransitionDownload(ctx, tx.Catalog, active.ID, active.Version, download.PhaseDownloading, download.PhaseExtracting, "extraction_needed")
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -102,23 +105,23 @@ func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
 			t.Fatalf("after transition: %+v", row)
 		}
 		// The old version no longer matches.
-		err = s.Transact(ctx, func(tx *Tx) error {
-			return tx.TransitionDownload(ctx, active.ID, active.Version, download.PhaseExtracting, download.PhaseImporting, "")
+		err = s.Transact(ctx, func(tx *store.Tx) error {
+			return downloadrow.TransitionDownload(ctx, tx.Catalog, active.ID, active.Version, download.PhaseExtracting, download.PhaseImporting, "")
 		})
-		if !errors.Is(err, ErrDownloadMoved) {
+		if !errors.Is(err, downloadrow.ErrDownloadMoved) {
 			t.Fatalf("stale CAS: %v", err)
 		}
-		err = s.Transact(ctx, func(tx *Tx) error {
-			return tx.TransitionDownload(ctx, row.ID, row.Version, download.PhaseExtracting, download.PhaseDownloading, "")
+		err = s.Transact(ctx, func(tx *store.Tx) error {
+			return downloadrow.TransitionDownload(ctx, tx.Catalog, row.ID, row.Version, download.PhaseExtracting, download.PhaseDownloading, "")
 		})
-		if !errors.Is(err, ErrDownloadTransition) {
+		if !errors.Is(err, downloadrow.ErrDownloadTransition) {
 			t.Fatalf("extracting → downloading: %v", err)
 		}
 
 		// ChangeDownload: an observation keeps the phase and bumps version.
 		change := func(row *ent.Download, from, to download.Phase, set func(*ent.DownloadUpdateOne)) (got *ent.Download, err error) {
-			err = s.Transact(ctx, func(tx *Tx) error {
-				got, err = tx.ChangeDownload(ctx, row.ID, row.Version, from, to, set)
+			err = s.Transact(ctx, func(tx *store.Tx) error {
+				got, err = downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, from, to, set)
 				return err
 			})
 			return got, err
@@ -130,14 +133,14 @@ func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
 		// An extra predicate that no longer holds is a miss too.
 		if _, err := change(observed, download.PhaseExtracting, download.PhaseExtracting, func(u *ent.DownloadUpdateOne) {
 			u.Where(download.AddIntentEQ(true))
-		}); !errors.Is(err, ErrDownloadMoved) {
+		}); !errors.Is(err, downloadrow.ErrDownloadMoved) {
 			t.Fatalf("unmet predicate: %v", err)
 		}
 		// The CAS checks the phase as well as the version.
-		if _, err := change(observed, download.PhaseDownloading, download.PhaseFailed, nil); !errors.Is(err, ErrDownloadMoved) {
+		if _, err := change(observed, download.PhaseDownloading, download.PhaseFailed, nil); !errors.Is(err, downloadrow.ErrDownloadMoved) {
 			t.Fatalf("wrong from phase: %v", err)
 		}
-		if _, err := change(observed, download.PhaseExtracting, download.PhaseSubmitting, nil); !errors.Is(err, ErrDownloadTransition) {
+		if _, err := change(observed, download.PhaseExtracting, download.PhaseSubmitting, nil); !errors.Is(err, downloadrow.ErrDownloadTransition) {
 			t.Fatalf("extracting → submitting: %v", err)
 		}
 		failed, err := change(observed, download.PhaseExtracting, download.PhaseFailed, func(u *ent.DownloadUpdateOne) { u.SetDetail("bad_archive") })
@@ -151,9 +154,9 @@ func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
 // minutes vanishes: abandoned(vanished) while downloading, retention
 // vanished once past downloading. A sighting resets the counter (DLD-039).
 func TestDownloadVanishRule(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachDatabase(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s, err := OpenConfigured(ctx, t.TempDir(), config, BackupOptions{})
+		s, err := store.OpenConfigured(ctx, t.TempDir(), config, store.BackupOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -168,9 +171,9 @@ func TestDownloadVanishRule(t *testing.T) {
 		absent := func(id string, at time.Time) bool {
 			t.Helper()
 			var vanished bool
-			if err := s.Transact(ctx, func(tx *Tx) (err error) {
+			if err := s.Transact(ctx, func(tx *store.Tx) (err error) {
 				row := tx.Catalog.Download.GetX(ctx, id)
-				vanished, err = tx.RecordDownloadAbsence(ctx, id, row.Version, at)
+				vanished, err = RecordDownloadAbsence(ctx, tx, id, row.Version, at)
 				return err
 			}); err != nil {
 				t.Fatal(err)
@@ -198,7 +201,7 @@ func TestDownloadVanishRule(t *testing.T) {
 		// Past downloading only retention changes.
 		absent("seeding", start)
 		absent("seeding", start.Add(2*time.Minute))
-		if err := s.Transact(ctx, func(tx *Tx) error { return tx.ClearDownloadAbsence(ctx, "seeding") }); err != nil {
+		if err := s.Transact(ctx, func(tx *store.Tx) error { return ClearDownloadAbsence(ctx, tx, "seeding") }); err != nil {
 			t.Fatal(err)
 		}
 		if row := s.Catalog.Download.GetX(ctx, "seeding"); row.AbsentPolls != 0 || row.AbsentSince != nil {

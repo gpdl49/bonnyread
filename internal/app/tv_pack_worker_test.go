@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"bytes"
 	"context"
@@ -127,7 +128,7 @@ func (f *tvWorkerFixture) wantPack(phase download.Phase, detail string, intent b
 		f.Fatal("worker changed the pack footprint")
 	}
 	f.wantLibraryUntouched()
-	if db.CatalogFile.Query().CountX(ctx) != 1 || db.Download.Query().Where(store.NotTVPack()).ExistX(ctx) {
+	if db.CatalogFile.Query().CountX(ctx) != 1 || db.Download.Query().Where(downloadrow.NotTVPack()).ExistX(ctx) {
 		f.Fatal("worker created files or episode downloads")
 	}
 	return row

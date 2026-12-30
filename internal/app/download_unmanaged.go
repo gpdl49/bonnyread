@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
@@ -20,16 +22,16 @@ const maxUnmanagedItems = 1000
 func (app *App) ListUnmanagedDownloadItems(ctx context.Context) (gen.UnmanagedDownloadItems, error) {
 	out := gen.UnmanagedDownloadItems{Items: []gen.UnmanagedDownloadItem{}}
 	connection, err := app.torrentClient(ctx)
-	if err != nil || connection == nil || connection.blackhole != nil {
+	if err != nil || connection == nil || connection.Blackhole != nil {
 		// A blackhole has no listing; every completed entry is named by
 		// its Download.
 		return out, err
 	}
-	snapshot, err := connection.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs})
+	snapshot, err := connection.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs})
 	if err != nil {
 		return out, problem(http.StatusBadGateway, "provider_unavailable", "Could not list the torrent client.")
 	}
-	return unmanagedItems(snapshot, movieTorrentClientID), nil
+	return unmanagedItems(snapshot, torrenttransport.MovieClientID), nil
 }
 
 func unmanagedItems(snapshot dlclient.Snapshot, clientID string) gen.UnmanagedDownloadItems {

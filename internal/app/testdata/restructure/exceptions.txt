@@ -1,6 +1,5 @@
 internal/domain/settingspreview internal/api/gen production
 internal/domain/settingspreview internal/api/gen test
-internal/platform/health internal/domain/downloads/nzbfast test
 internal/platform/store internal/domain/acquisition test
 internal/platform/store internal/domain/downloads/blackhole production
 internal/platform/store internal/domain/downloads/blackhole test

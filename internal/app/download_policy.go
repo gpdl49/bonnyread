@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"context"
 	"encoding/json"
@@ -59,7 +60,7 @@ type policySubject struct {
 }
 
 func torrentPolicySubject(adapter dlclient.TorrentAdapter, mediaKind string) policySubject {
-	subject := policySubject{caps: adapter.Caps(), clientID: policyClientTorrent, pollID: movieTorrentClientID,
+	subject := policySubject{caps: adapter.Caps(), clientID: policyClientTorrent, pollID: torrenttransport.MovieClientID,
 		mediaKind: mediaKind, blackhole: adapter.Kind == dlclient.Blackhole}
 	// The adapter implements every optional interface; Caps says which ones
 	// the transport behind it supports (DLD-017, DLD-018).
@@ -77,7 +78,7 @@ func torrentPolicySubject(adapter dlclient.TorrentAdapter, mediaKind string) pol
 
 func nzbfastPolicySubject(mediaKind string) policySubject {
 	// NZBFast's health poll marks it degraded while unreachable (DLD-053).
-	return policySubject{caps: dlclient.NZBFastAdapter{}.Caps(), clientID: policyClientNZBFast, pollID: nzbfastClientID, mediaKind: mediaKind}
+	return policySubject{caps: dlclient.NZBFastAdapter{}.Caps(), clientID: policyClientNZBFast, pollID: torrenttransport.NZBFastClientID, mediaKind: mediaKind}
 }
 
 // policyFailure is a real fail decision for the caller to record.

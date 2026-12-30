@@ -17,6 +17,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/sources"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
@@ -134,7 +138,7 @@ type Config struct {
 	// (BONNYREAD_BLACKHOLE_NODE_ID, BONNYREAD_BLACKHOLE_NAMESPACE_ID). When it
 	// is unset, the identity derives from the node registry ID and a
 	// namespace kept in the state directory (node.BlackholeOwner).
-	BlackholeOwner store.BlackholeOwner
+	BlackholeOwner model.BlackholeOwner
 	// ProfileDatabaseDefaults creates the Local profile database and links
 	// Dictionarry on first boot (07-profiles PRF-014 to PRF-016). The
 	// binary enables it unless BONNYREAD_PROFILE_DEFAULTS=false.
@@ -152,10 +156,10 @@ type App struct {
 	keepCompleted   bool
 	keepFailed      bool
 	clientSnapshots clientSnapshots // each download client's last listing size
-	torrent         torrentSettings
+	torrent         torrenttransport.Clients
 	files           mediaRoots
 	downloadDir     string
-	blackholeOwner  store.BlackholeOwner
+	blackholeOwner  model.BlackholeOwner
 	stateDir        string
 	rootMu          sync.RWMutex
 	server          *ent.Server

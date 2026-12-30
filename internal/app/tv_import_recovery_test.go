@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -27,7 +29,7 @@ import (
 // wantFrozen checks that a transition kept the journal, slot and client IDs.
 func wantFrozen(t *testing.T, before, after *ent.Download) {
 	t.Helper()
-	if store.DownloadTerminal(after.Phase) || after.RootFolderID == nil ||
+	if downloadrow.DownloadTerminal(after.Phase) || after.RootFolderID == nil ||
 		*after.RootFolderID != *before.RootFolderID || after.SourcePath != before.SourcePath || after.LibraryPath != before.LibraryPath ||
 		after.Sha256 != before.Sha256 || after.SizeBytes != before.SizeBytes || after.ClientID != before.ClientID || !after.AddIntent {
 		t.Errorf("the journal or slot changed:\n%s\nwant\n%s", after, before)

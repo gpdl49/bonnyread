@@ -34,12 +34,12 @@ func (work attempt) downloadTVTorrent(ctx context.Context, row *ent.Download) er
 	if err != nil {
 		return err
 	}
-	if connection == nil || connection.target != work.job.Args.TorrentTarget || connection.blackhole != nil {
+	if connection == nil || connection.Target != work.job.Args.TorrentTarget || connection.Blackhole != nil {
 		return retry("torrent_client_configuration_changed", observationDelay)
 	}
-	client := torrentDownloadClient{adapter: connection.adapter}
+	client := torrentDownloadClient{adapter: connection.Adapter}
 	if row.AddIntent {
-		return work.observeTVTorrent(ctx, row, connection.adapter)
+		return work.observeTVTorrent(ctx, row, connection.Adapter)
 	}
 	if err := client.Verify(ctx, ""); err != nil {
 		return retry("downloader_settings_unverified", observationDelay)
@@ -75,7 +75,7 @@ func (work attempt) downloadTVTorrent(ctx context.Context, row *ent.Download) er
 			}
 			return retry("torrent_fetch_unavailable", delay)
 		}
-		reason, err := work.contentCheck(ctx, row, "tv", torrentFiles(data), connection.adapter.Caps())
+		reason, err := work.contentCheck(ctx, row, "tv", torrentFiles(data), connection.Adapter.Caps())
 		if err != nil {
 			return err
 		}

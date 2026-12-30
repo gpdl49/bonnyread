@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"time"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
@@ -73,7 +75,7 @@ func (app *App) setupUpstreams(config Config) error {
 		return err
 	}
 	// Remote path mappings apply to every NZBFast call (DLD-024).
-	app.downloader = mappedNZBFast{Client: nzb, catalog: app.store.Catalog}
+	app.downloader = torrenttransport.MappedNZBFast{Client: nzb, Catalog: app.store.Catalog}
 	return nil
 }
 

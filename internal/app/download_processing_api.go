@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -311,7 +313,7 @@ func (app *App) processingJobArgs(ctx context.Context, tx *store.Tx, row *ent.Do
 		return workArgs{}, err
 	}
 	if kind == extract.KindMovie {
-		if args.ItemID, err = store.DownloadItemID(ctx, tx.Catalog, row.ID); err != nil {
+		if args.ItemID, err = downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID); err != nil {
 			return workArgs{}, err
 		}
 	}

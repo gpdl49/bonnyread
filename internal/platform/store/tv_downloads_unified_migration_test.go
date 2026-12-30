@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 )
@@ -67,7 +69,7 @@ func TestTVDownloadsUnifiedMigration(t *testing.T) {
 			t.Error("tv_downloads still exists")
 		}
 		imported := c.Download.GetX(ctx, "tv-imported")
-		if items, err := DownloadItemIDs(ctx, c, imported.ID); err != nil || len(items) != 1 || items[0] != 200 {
+		if items, err := downloadrow.DownloadItemIDs(ctx, c, imported.ID); err != nil || len(items) != 1 || items[0] != 200 {
 			t.Errorf("imported download items = %v, %v", items, err)
 		}
 		if imported.Phase != download.PhaseImported || imported.Version != 5 || !imported.AddIntent ||
@@ -92,7 +94,7 @@ func TestTVDownloadsUnifiedMigration(t *testing.T) {
 		if f := c.CatalogFile.GetX(ctx, 500); f.DownloadID == nil || *f.DownloadID != "tv-imported" {
 			t.Errorf("file download = %v", f.DownloadID)
 		}
-		if n := c.DownloadTarget.Query().Where(InFlightTargets(420, 421)).CountX(ctx); n != 1 {
+		if n := c.DownloadTarget.Query().Where(downloadrow.InFlightTargets(420, 421)).CountX(ctx); n != 1 {
 			t.Errorf("in-flight targets = %d, want the active download only", n)
 		}
 	})

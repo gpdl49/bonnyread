@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"github.com/google/uuid"
@@ -179,7 +181,7 @@ func (f tvImportFixture) download(release string, names ...string) (*ent.Downloa
 	f.Helper()
 	ctx := f.Context()
 	// One download is active per slot; retire the previous one.
-	if err := f.app.store.Catalog.Download.Update().Where(store.DownloadNonTerminal()).
+	if err := f.app.store.Catalog.Download.Update().Where(downloadrow.DownloadNonTerminal()).
 		SetPhase(download.PhaseFailed).Exec(ctx); err != nil {
 		f.Fatal(err)
 	}

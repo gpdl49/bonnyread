@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"errors"
@@ -76,7 +77,7 @@ func (work attempt) downloadTV(ctx context.Context) error {
 		return river.JobCancel(err)
 	}
 	// A journaled import belongs to the import worker, whatever the client says.
-	if store.DownloadTerminal(row.Phase) || row.RootFolderID != nil {
+	if downloadrow.DownloadTerminal(row.Phase) || row.RootFolderID != nil {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
 	if work.job.Args.TorrentTarget != "" {

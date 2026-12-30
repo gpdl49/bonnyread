@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
@@ -170,12 +172,12 @@ var blackholeNodeSpace = uuid.MustParse("6f0e4c1a-0c55-4a39-9d0a-6a9a3c1d2b7e")
 // namespace UUID is random, kept in this node's state directory. Neither
 // comes from the shared database, so another node cannot claim the
 // blackhole; a node with a new state directory gets a new namespace.
-func BlackholeOwner(stateDir, nodeID string) (store.BlackholeOwner, error) {
+func BlackholeOwner(stateDir, nodeID string) (model.BlackholeOwner, error) {
 	path := filepath.Join(stateDir, blackholeNamespaceFile)
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		if err := os.MkdirAll(stateDir, 0o700); err != nil {
-			return store.BlackholeOwner{}, err
+			return model.BlackholeOwner{}, err
 		}
 		file, created := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if created == nil {
@@ -183,21 +185,21 @@ func BlackholeOwner(stateDir, nodeID string) (store.BlackholeOwner, error) {
 			created = errors.Join(created, file.Sync(), file.Close())
 		}
 		if created != nil && !errors.Is(created, fs.ErrExist) {
-			return store.BlackholeOwner{}, fmt.Errorf("persist the blackhole namespace: %w", created)
+			return model.BlackholeOwner{}, fmt.Errorf("persist the blackhole namespace: %w", created)
 		}
 		// Another process may have won the exclusive create; read its value.
 		data, err = os.ReadFile(path)
 	}
 	if err != nil {
-		return store.BlackholeOwner{}, err
+		return model.BlackholeOwner{}, err
 	}
 	namespace, err := uuid.Parse(strings.TrimSpace(string(data)))
 	if err != nil || namespace == uuid.Nil {
-		return store.BlackholeOwner{}, fmt.Errorf("%s does not hold a UUID", path)
+		return model.BlackholeOwner{}, fmt.Errorf("%s does not hold a UUID", path)
 	}
-	owner := store.BlackholeOwner{Node: uuid.NewSHA1(blackholeNodeSpace, []byte(nodeID)), Namespace: namespace}
+	owner := model.BlackholeOwner{Node: uuid.NewSHA1(blackholeNodeSpace, []byte(nodeID)), Namespace: namespace}
 	if owner.Node == owner.Namespace {
-		return store.BlackholeOwner{}, errors.New("blackhole node and namespace UUIDs collide")
+		return model.BlackholeOwner{}, errors.New("blackhole node and namespace UUIDs collide")
 	}
 	return owner, nil
 }

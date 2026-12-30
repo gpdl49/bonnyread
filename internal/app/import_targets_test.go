@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -49,7 +51,7 @@ func (f *tvWorkerFixture) attachTVSlot(row *ent.Download, path string) *ent.Item
 	slot := catalog.ItemSlot.Create().SetItemID(f.slot.ItemID).SetTitleSlotID(placed.ID).SetSlotDefinitionID(uhd).
 		SetMonitored(true).SaveX(ctx)
 	f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
-		_, err := tx.AddDownloadTargets(ctx, row.ID, slot.ID)
+		_, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, row.ID, slot.ID)
 		return err
 	}))
 	return slot

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -13,7 +15,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
@@ -53,10 +54,10 @@ func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCrea
 	}
 	gains := TVPackGainSlots(offer)
 	// The slot locks serialize grabs of these slots before the busy check.
-	if err := tx.LockItemSlots(ctx, slotIDs...); err != nil {
+	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, slotIDs...); err != nil {
 		return nil, err
 	}
-	busy, err := tx.Catalog.DownloadTarget.Query().Where(InFlightTargets(gains...)).Exist(ctx)
+	busy, err := tx.Catalog.DownloadTarget.Query().Where(downloadrow.InFlightTargets(gains...)).Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +87,7 @@ func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCrea
 	if err := pack.Exec(ctx); err != nil {
 		return nil, err
 	}
-	if _, err := tx.AddDownloadTargets(ctx, row.ID, gains...); err != nil {
+	if _, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, row.ID, gains...); err != nil {
 		return nil, err
 	}
 	return ReadTVPack(ctx, tx.Catalog, row.ID)
@@ -110,10 +111,6 @@ func ReadTVPack(ctx context.Context, client *ent.Client, id string) (*ent.Downlo
 	return client.Download.Query().Where(download.IDEQ(id), download.HasTvPack()).WithTvPack().
 		WithTargets(func(q *ent.DownloadTargetQuery) { q.Order(downloadtarget.ByItemSlotID()) }).Only(ctx)
 }
-
-// NotTVPack excludes season pack Downloads, which have their own submission
-// and import workers.
-func NotTVPack() predicate.Download { return download.Not(download.HasTvPack()) }
 
 // The store also guards the shape of the footprint supplied by the evaluator.
 // A malformed target cannot reserve a slot in another placement or season.
@@ -172,8 +169,8 @@ func (store *Store) RetryTVPackJob(ctx context.Context, tx *Tx, row *ent.Downloa
 	if len(jobs.Jobs) != 0 {
 		return nil, ErrTVPackJobActive
 	}
-	_, err = tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, row.Phase, nil)
-	if errors.Is(err, ErrDownloadMoved) {
+	_, err = downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, nil)
+	if errors.Is(err, downloadrow.ErrDownloadMoved) {
 		return nil, ErrTVPackVersionStale
 	}
 	if err != nil {

@@ -7,6 +7,10 @@ import (
 	"path/filepath"
 	"time"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/riverqueue/river"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
@@ -43,18 +47,18 @@ type usenetRemover interface {
 	Remove(ctx context.Context, marker, knownID string, deleteData bool) (bool, error)
 }
 
-var _ usenetRemover = mappedNZBFast{}
+var _ usenetRemover = torrenttransport.MappedNZBFast{}
 
 func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Download) error {
 	// A TV job runs under the download's own fence and carries no item; a
 	// season pack targets several items (D30).
-	movie, err := tx.Catalog.Download.Query().Where(download.IDEQ(row.ID), store.NotTVDownload()).Exist(ctx)
+	movie, err := tx.Catalog.Download.Query().Where(download.IDEQ(row.ID), downloadrow.NotTVDownload()).Exist(ctx)
 	if err != nil {
 		return err
 	}
 	var itemID int64
 	if movie {
-		if itemID, err = store.DownloadItemID(ctx, tx.Catalog, row.ID); err != nil {
+		if itemID, err = downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID); err != nil {
 			return err
 		}
 	}
@@ -123,7 +127,7 @@ func (work attempt) cleanupClient(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !store.DownloadTerminal(row.Phase) || row.Retention == download.RetentionRemoved || row.Retention == download.RetentionVanished {
+	if !downloadrow.DownloadTerminal(row.Phase) || row.Retention == download.RetentionRemoved || row.Retention == download.RetentionVanished {
 		return done()
 	}
 	if row.TorrentTarget != "" {
@@ -184,7 +188,7 @@ func (work attempt) cleanupClient(ctx context.Context) error {
 // Download's own resource.
 func (work attempt) recordCleanup(ctx context.Context, row *ent.Download, change func(*ent.DownloadUpdateOne)) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
-		updated, err := tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, row.Phase, change)
+		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, change)
 		if err != nil {
 			return err
 		}
@@ -311,13 +315,13 @@ func (work attempt) findUnacknowledgedTorrent(ctx context.Context, row *ent.Down
 	if err != nil {
 		return err
 	}
-	if connection == nil || connection.target != row.TorrentTarget {
+	if connection == nil || connection.Target != row.TorrentTarget {
 		return river.JobSnooze(cleanupRetry)
 	}
-	if connection.blackhole != nil {
+	if connection.Blackhole != nil {
 		return done()
 	}
-	found, err := connection.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Marker: row.ID})
+	found, err := connection.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Marker: row.ID})
 	if err != nil {
 		return river.JobSnooze(cleanupRetry)
 	}
@@ -329,7 +333,7 @@ func (work attempt) findUnacknowledgedTorrent(ctx context.Context, row *ent.Down
 		return done()
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		updated, err := tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
+		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
 			update.SetClientID(string(match.Ref)).SetRetention(download.RetentionSeeding).SetRetentionDetail(retentionSeeding)
 		})
 		if err != nil {
@@ -348,7 +352,7 @@ func (app *App) registerClientCleanup(register func(string, time.Duration, func(
 		err := app.store.Transact(ctx, func(tx *store.Tx) error {
 			rows, err := tx.Catalog.Download.Query().Where(download.RetentionEQ(download.RetentionActive), download.RemovalNotNil(),
 				download.Or(download.TorrentTargetIsNil(), download.TorrentTargetEQ("")),
-				download.PhaseIn(store.DownloadTerminalPhases...)).All(ctx)
+				download.PhaseIn(downloadrow.DownloadTerminalPhases...)).All(ctx)
 			if err != nil {
 				return err
 			}

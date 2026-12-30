@@ -1,14 +1,15 @@
-package store
+package downloadrow
 
 import (
 	"context"
 	"errors"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
@@ -41,21 +42,12 @@ func InFlightTargets(itemSlotIDs ...int64) predicate.DownloadTarget {
 		downloadtarget.HasDownloadWith(DownloadNonTerminal()))
 }
 
-// TargetsItemKind matches Downloads with a target of an item kind. A Download
-// feeds one Title, so all its targets share a kind.
-func TargetsItemKind(kind item.Kind) predicate.Download {
-	return download.HasTargetsWith(downloadtarget.HasItemWith(item.KindEQ(kind)))
-}
-
-// NotTVDownload excludes TV episode Downloads from movie-only paths.
-func NotTVDownload() predicate.Download { return download.Not(TargetsItemKind(item.KindEpisode)) }
-
 // LockItemSlots bumps the version of each ItemSlot in id order. A grab
 // touches its slots' incumbents (EVL-060, EVL-093), and on PostgreSQL the
 // row locks serialize concurrent grabs of the same slot.
-func (tx *Tx) LockItemSlots(ctx context.Context, ids ...int64) error {
+func LockItemSlots(ctx context.Context, catalog *ent.Client, ids ...int64) error {
 	for _, id := range slices.Compact(slices.Sorted(slices.Values(ids))) {
-		if err := tx.Catalog.ItemSlot.UpdateOneID(id).AddVersion(1).Exec(ctx); err != nil {
+		if err := catalog.ItemSlot.UpdateOneID(id).AddVersion(1).Exec(ctx); err != nil {
 			return err
 		}
 	}
@@ -64,16 +56,16 @@ func (tx *Tx) LockItemSlots(ctx context.Context, ids ...int64) error {
 
 // AddDownloadTargets records one pending target per ItemSlot for the
 // Download. A slot it already targets is skipped.
-func (tx *Tx) AddDownloadTargets(ctx context.Context, downloadID string, itemSlotIDs ...int64) ([]*ent.DownloadTarget, error) {
+func AddDownloadTargets(ctx context.Context, catalog *ent.Client, downloadID string, itemSlotIDs ...int64) ([]*ent.DownloadTarget, error) {
 	ids := slices.Compact(slices.Sorted(slices.Values(itemSlotIDs)))
-	slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDIn(ids...)).All(ctx)
+	slots, err := catalog.ItemSlot.Query().Where(itemslot.IDIn(ids...)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if len(slots) != len(ids) {
 		return nil, &ent.NotFoundError{}
 	}
-	existing, err := tx.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(downloadID)).All(ctx)
+	existing, err := catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(downloadID)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -82,13 +74,13 @@ func (tx *Tx) AddDownloadTargets(ctx context.Context, downloadID string, itemSlo
 		if slices.ContainsFunc(existing, func(t *ent.DownloadTarget) bool { return t.ItemSlotID == slot.ID }) {
 			continue
 		}
-		creates = append(creates, tx.Catalog.DownloadTarget.Create().SetDownloadID(downloadID).
+		creates = append(creates, catalog.DownloadTarget.Create().SetDownloadID(downloadID).
 			SetItemID(slot.ItemID).SetSlotDefinitionID(slot.SlotDefinitionID).SetItemSlotID(slot.ID))
 	}
 	if len(creates) == 0 {
 		return nil, nil
 	}
-	return tx.Catalog.DownloadTarget.CreateBulk(creates...).Save(ctx)
+	return catalog.DownloadTarget.CreateBulk(creates...).Save(ctx)
 }
 
 // DownloadItemSlotIDs returns the ItemSlots a Download targets, in id order.
@@ -154,8 +146,8 @@ func DownloadItemID(ctx context.Context, client *ent.Client, downloadID string) 
 // ImportDownloadTarget marks the Download's target for the ItemSlot imported
 // into file and records the Download on the file (DLD-047,
 // MediaFile.download_id).
-func (tx *Tx) ImportDownloadTarget(ctx context.Context, downloadID string, itemSlotID, fileID int64) error {
-	changed, err := tx.Catalog.DownloadTarget.Update().Where(downloadtarget.DownloadIDEQ(downloadID), downloadtarget.ItemSlotIDEQ(itemSlotID)).
+func ImportDownloadTarget(ctx context.Context, catalog *ent.Client, downloadID string, itemSlotID, fileID int64) error {
+	changed, err := catalog.DownloadTarget.Update().Where(downloadtarget.DownloadIDEQ(downloadID), downloadtarget.ItemSlotIDEQ(itemSlotID)).
 		SetOutcome(downloadtarget.OutcomeImported).SetMediaFileID(fileID).ClearReason().Save(ctx)
 	if err != nil {
 		return err
@@ -163,7 +155,7 @@ func (tx *Tx) ImportDownloadTarget(ctx context.Context, downloadID string, itemS
 	if changed == 0 {
 		return ErrDownloadTargetsMissing
 	}
-	return tx.Catalog.CatalogFile.UpdateOneID(fileID).SetDownloadID(downloadID).Exec(ctx)
+	return catalog.CatalogFile.UpdateOneID(fileID).SetDownloadID(downloadID).Exec(ctx)
 }
 
 // DownloadAttachPhases are the phases in which a new grab of the same
@@ -180,12 +172,12 @@ var ErrDownloadTitleMismatch = errors.New("a grab's targets must belong to one t
 // the slots first (EVL-093). It returns a nil Download when there is none to
 // attach to; the caller then creates one. Slots the Download already targets
 // are not added again.
-func (tx *Tx) AttachDownloadTargets(ctx context.Context, releaseID string, itemSlotIDs ...int64) (*ent.Download, []*ent.DownloadTarget, error) {
+func AttachDownloadTargets(ctx context.Context, catalog *ent.Client, releaseID string, itemSlotIDs ...int64) (*ent.Download, []*ent.DownloadTarget, error) {
 	if len(itemSlotIDs) == 0 {
 		return nil, nil, ErrDownloadTargetsMissing
 	}
 	var titles []int64
-	err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDIn(itemSlotIDs...)).QueryTitleSlot().
+	err := catalog.ItemSlot.Query().Where(itemslot.IDIn(itemSlotIDs...)).QueryTitleSlot().
 		Unique(true).Select(titleslot.FieldTitleID).Scan(ctx, &titles)
 	if err != nil {
 		return nil, nil, err
@@ -194,10 +186,10 @@ func (tx *Tx) AttachDownloadTargets(ctx context.Context, releaseID string, itemS
 	if len(titles) != 1 {
 		return nil, nil, ErrDownloadTitleMismatch
 	}
-	if err := tx.LockItemSlots(ctx, itemSlotIDs...); err != nil {
+	if err := LockItemSlots(ctx, catalog, itemSlotIDs...); err != nil {
 		return nil, nil, err
 	}
-	row, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID), download.PhaseIn(DownloadAttachPhases...), NotTVPack(),
+	row, err := catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID), download.PhaseIn(DownloadAttachPhases...), NotTVPack(),
 		download.HasTargetsWith(downloadtarget.HasItemSlotWith(itemslot.HasTitleSlotWith(titleslot.TitleIDEQ(titles[0]))))).
 		Order(ent.Asc(download.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {
@@ -206,9 +198,22 @@ func (tx *Tx) AttachDownloadTargets(ctx context.Context, releaseID string, itemS
 	if err != nil {
 		return nil, nil, err
 	}
-	added, err := tx.AddDownloadTargets(ctx, row.ID, itemSlotIDs...)
+	added, err := AddDownloadTargets(ctx, catalog, row.ID, itemSlotIDs...)
 	if err != nil {
 		return nil, nil, err
 	}
 	return row, added, nil
 }
+
+// NotTVPack excludes season pack Downloads, which have their own submission
+// and import workers.
+func NotTVPack() predicate.Download { return download.Not(download.HasTvPack()) }
+
+// TargetsItemKind matches Downloads with a target of an item kind. A Download
+// feeds one Title, so all its targets share a kind.
+func TargetsItemKind(kind item.Kind) predicate.Download {
+	return download.HasTargetsWith(downloadtarget.HasItemWith(item.KindEQ(kind)))
+}
+
+// NotTVDownload excludes TV episode Downloads from movie-only paths.
+func NotTVDownload() predicate.Download { return download.Not(TargetsItemKind(item.KindEpisode)) }

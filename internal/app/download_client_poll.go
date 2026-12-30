@@ -7,6 +7,11 @@ import (
 	"sync"
 	"time"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/repo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/riverqueue/river"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
@@ -70,9 +75,9 @@ func (w *downloadClientPollWorker) Work(ctx context.Context, job *river.Job[down
 func (app *App) pollDownloadClient(ctx context.Context, id string) time.Duration {
 	bands := dlclient.DefaultPollBands
 	switch id {
-	case nzbfastClientID:
+	case torrenttransport.NZBFastClientID:
 		return app.pollNZBFast(ctx)
-	case movieTorrentClientID:
+	case torrenttransport.MovieClientID:
 	default:
 		return bands.Slow
 	}
@@ -80,18 +85,18 @@ func (app *App) pollDownloadClient(ctx context.Context, id string) time.Duration
 	if err != nil || connection == nil {
 		return bands.Slow
 	}
-	if connection.blackhole != nil {
+	if connection.Blackhole != nil {
 		return app.pollBlackhole(ctx, id, connection)
 	}
-	load, err := app.torrentPollLoad(ctx, connection.target)
+	load, err := app.torrentPollLoad(ctx, connection.Target)
 	if err != nil {
 		return bands.Slow
 	}
 	started := time.Now()
-	snapshot, err := connection.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs})
-	series.DownloadClientPolled(string(connection.config.Mode), time.Since(started), err)
+	snapshot, err := connection.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs})
+	series.DownloadClientPolled(string(connection.Mode()), time.Since(started), err)
 	if app.recordClientSnapshot(ctx, id, snapshot, err, time.Since(started)) {
-		if err := app.recordClientAbsences(ctx, connection.target, snapshot, app.clock()); err != nil {
+		if err := app.recordClientAbsences(ctx, connection.Target, snapshot, app.clock()); err != nil {
 			slog.WarnContext(ctx, "Download absence check failed", "client", id, "error", err)
 		}
 	}
@@ -111,7 +116,7 @@ func (app *App) pollNZBFast(ctx context.Context) time.Duration {
 	}
 	started := time.Now()
 	err := client.CheckVersion(ctx)
-	app.recordClientReachable(ctx, nzbfastClientID, string(dlclient.Usenet), time.Since(started), err)
+	app.recordClientReachable(ctx, torrenttransport.NZBFastClientID, string(dlclient.Usenet), time.Since(started), err)
 	load, loadErr := app.nzbfastPollLoad(ctx)
 	if err != nil || loadErr != nil {
 		return bands.Slow
@@ -120,7 +125,7 @@ func (app *App) pollNZBFast(ctx context.Context) time.Duration {
 }
 
 func nzbfastHealth(d downloader) (healthChecker, bool) {
-	mapped, ok := d.(mappedNZBFast)
+	mapped, ok := d.(torrenttransport.MappedNZBFast)
 	if !ok || mapped.Client == nil {
 		return nil, false
 	}
@@ -130,10 +135,10 @@ func nzbfastHealth(d downloader) (healthChecker, bool) {
 // pollBlackhole checks the blackhole's folders. A blackhole is observed per
 // Download from its completed folder; the poll records whether the folders
 // are usable (DLD-053) and the poll metrics (DLD-123).
-func (app *App) pollBlackhole(ctx context.Context, id string, connection *torrentConnection) time.Duration {
+func (app *App) pollBlackhole(ctx context.Context, id string, connection *torrenttransport.Connection) time.Duration {
 	started := time.Now()
-	err := connection.adapter.Health(ctx)
-	app.recordClientReachable(ctx, id, string(connection.config.Mode), time.Since(started), err)
+	err := connection.Adapter.Health(ctx)
+	app.recordClientReachable(ctx, id, string(connection.Mode()), time.Since(started), err)
 	return dlclient.DefaultPollBands.Slow
 }
 
@@ -172,7 +177,7 @@ func (app *App) recordClientAbsences(ctx context.Context, target string, snapsho
 	rows, err := app.store.Catalog.Download.Query().Where(download.TorrentTargetEQ(target), download.RemovalIsNil(),
 		download.RetentionNotIn(download.RetentionVanished, download.RetentionRemoved),
 		download.Or(download.PhaseEQ(download.PhaseDownloading),
-			download.And(download.PhaseIn(store.DownloadTerminalPhases...), download.RetentionEQ(download.RetentionSeeding)))).
+			download.And(download.PhaseIn(downloadrow.DownloadTerminalPhases...), download.RetentionEQ(download.RetentionSeeding)))).
 		All(ctx)
 	if err != nil {
 		return err
@@ -182,14 +187,14 @@ func (app *App) recordClientAbsences(ctx context.Context, target string, snapsho
 		// absent; reconciling its identity is the observer's work.
 		if match, ambiguous := snapshot.Match("", row.ID); match != nil || ambiguous {
 			if row.AbsentPolls > 0 {
-				if err := app.store.Transact(ctx, func(tx *store.Tx) error { return tx.ClearDownloadAbsence(ctx, row.ID) }); err != nil {
+				if err := app.store.Transact(ctx, func(tx *store.Tx) error { return repo.ClearDownloadAbsence(ctx, tx, row.ID) }); err != nil {
 					return err
 				}
 			}
 			continue
 		}
 		err := app.store.Transact(ctx, func(tx *store.Tx) error {
-			vanished, err := tx.RecordDownloadAbsence(ctx, row.ID, row.Version, at)
+			vanished, err := repo.RecordDownloadAbsence(ctx, tx, row.ID, row.Version, at)
 			if err != nil || !vanished {
 				return err
 			}
@@ -203,7 +208,7 @@ func (app *App) recordClientAbsences(ctx context.Context, target string, snapsho
 			}
 			return publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1)
 		})
-		if err != nil && !errors.Is(err, store.ErrDownloadMoved) {
+		if err != nil && !errors.Is(err, downloadrow.ErrDownloadMoved) {
 			return err
 		}
 	}
@@ -214,7 +219,7 @@ func (app *App) recordClientAbsences(ctx context.Context, target string, snapsho
 func (app *App) torrentPollLoad(ctx context.Context, target string) (dlclient.PollLoad, error) {
 	var load dlclient.PollLoad
 	rows, err := app.store.Catalog.Download.Query().Where(download.TorrentTargetEQ(target),
-		download.Or(download.PhaseNotIn(store.DownloadTerminalPhases...),
+		download.Or(download.PhaseNotIn(downloadrow.DownloadTerminalPhases...),
 			download.RetentionIn(download.RetentionActive, download.RetentionSeeding))).
 		Select(download.FieldPhase, download.FieldRetention).All(ctx)
 	if err != nil {
@@ -297,18 +302,18 @@ func (app *App) recordClientSnapshot(ctx context.Context, id string, snapshot dl
 // is configured at start-up.
 func (app *App) syncDownloadClientPoll(ctx context.Context, tx *store.Tx) error {
 	if _, ok := nzbfastHealth(app.downloader); ok {
-		if err := app.schedules().Put(ctx, tx, downloadClientPollSchedule(nzbfastClientID)); err != nil {
+		if err := app.schedules().Put(ctx, tx, downloadClientPollSchedule(torrenttransport.NZBFastClientID)); err != nil {
 			return err
 		}
-	} else if err := app.schedules().Delete(ctx, tx, downloadClientPollKey(nzbfastClientID)); err != nil {
+	} else if err := app.schedules().Delete(ctx, tx, downloadClientPollKey(torrenttransport.NZBFastClientID)); err != nil {
 		return err
 	}
-	settings, err := readTorrentSettings(ctx, tx.Catalog)
+	settings, err := torrenttransport.ReadSettings(ctx, tx.Catalog)
 	if err != nil {
 		return err
 	}
-	if !hasTorrentCredentials(settings) {
-		return app.schedules().Delete(ctx, tx, downloadClientPollKey(movieTorrentClientID))
+	if !torrenttransport.HasCredentials(settings) {
+		return app.schedules().Delete(ctx, tx, downloadClientPollKey(torrenttransport.MovieClientID))
 	}
-	return app.schedules().Put(ctx, tx, downloadClientPollSchedule(movieTorrentClientID))
+	return app.schedules().Put(ctx, tx, downloadClientPollSchedule(torrenttransport.MovieClientID))
 }

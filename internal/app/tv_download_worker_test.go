@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"encoding/json"
@@ -376,7 +377,7 @@ func TestTVDownloadToJournaledImport(t *testing.T) {
 		f.finish(tvImportFile)
 		f.run(tvObserveAction)
 		row := f.want(download.PhaseImporting, "history_settled")
-		if row.LibraryPath == "" || row.LibraryPath != "shows/tvdb-101/Season 1/"+tvImportName || store.DownloadTerminal(row.Phase) {
+		if row.LibraryPath == "" || row.LibraryPath != "shows/tvdb-101/Season 1/"+tvImportName || downloadrow.DownloadTerminal(row.Phase) {
 			t.Fatalf("unexpected journal %+v", row)
 		}
 		f.wantLibraryUntouched()
@@ -529,7 +530,7 @@ func TestTVFetchPolicy(t *testing.T) {
 			f := newTVWorkerFixture(t, store.DatabaseConfig{})
 			prepare(f)
 			f.run(tvSubmitAction)
-			if row := f.want(download.PhaseFailed, "nzb_fetch_unavailable"); row.AddIntent || !store.DownloadTerminal(row.Phase) {
+			if row := f.want(download.PhaseFailed, "nzb_fetch_unavailable"); row.AddIntent || !downloadrow.DownloadTerminal(row.Phase) {
 				t.Errorf("unexpected failed row %+v", row)
 			}
 			f.wantNext("")

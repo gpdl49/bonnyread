@@ -52,10 +52,10 @@ func TestDownloadOrphanCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := connection.adapter.Prepare(ctx); err != nil {
+	if err := connection.Adapter.Prepare(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := connection.client.Add(ctx, qbittorrent.AddRequest{URL: "magnet:?xt=urn:btih:" + qbtest.Hash,
+	if _, err := connection.Client.Add(ctx, qbittorrent.AddRequest{URL: "magnet:?xt=urn:btih:" + qbtest.Hash,
 		Category: qbittorrent.Category, SavePath: filepath.Dir(heldFile)}); err != nil {
 		t.Fatal(err)
 	}

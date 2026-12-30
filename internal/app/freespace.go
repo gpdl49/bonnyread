@@ -8,6 +8,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/riverqueue/river"
@@ -117,7 +119,7 @@ func (work attempt) importRetry(ctx context.Context, row *ent.Download, detail s
 			if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 				return err
 			}
-			if _, err := tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
+			if _, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
 				update.SetDetail(detail)
 			}); err != nil {
 				return err

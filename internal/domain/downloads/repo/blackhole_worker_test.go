@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package store
+package repo
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
@@ -30,14 +32,14 @@ func fixtureBlackholeRoot(t *testing.T) blackholeRoot {
 }
 
 func TestBlackholeWorkerProtocol(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, cfg DatabaseConfig) {
+	eachDatabase(t, func(t *testing.T, cfg store.DatabaseConfig) {
 		ctx := t.Context()
 		dir := t.TempDir()
-		open := func() *Store {
-			db, err := OpenConfigured(ctx, dir, cfg, BackupOptions{})
+		open := func() *store.Store {
+			db, err := store.OpenConfigured(ctx, dir, cfg, store.BackupOptions{})
 			bhCheck(t, err)
 			workers := river.NewWorkers()
-			river.AddWorker(workers, &conformanceWorker{})
+			river.AddWorker(workers, &blackholeTestWorker{})
 			bhCheck(t, db.ConfigureQueue(workers))
 			return db
 		}
@@ -45,9 +47,9 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 		defer func() { db.Close() }()
 		owner := blackholeOwner{uuid.New(), uuid.New()}
 		config := blackholeConfig{owner, fixtureBlackholeRoot(t), fixtureBlackholeRoot(t)}
-		_, err := db.Queue.Insert(ctx, conformanceJob{}, nil)
+		_, err := db.Queue.Insert(ctx, blackholeTestJob{}, nil)
 		bhCheck(t, err)
-		job := claimConformanceJob(t, ctx, db)
+		job := claimBlackholeJob(t, ctx, db)
 		binding := func() localBlackholeStore {
 			id := uuid.New()
 			bhCheck(t, db.Catalog.Download.Create().SetID(id.String()).SetReleaseTitle("fixture").SetReleaseID(id.String()).SetNzbURL("fixture").Exec(ctx))
@@ -92,7 +94,7 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 		_, err = db.State.DB.ExecContext(ctx, `CREATE TABLE fixture_handoffs(download_id TEXT PRIMARY KEY, entry TEXT NOT NULL, revision BIGINT NOT NULL)`)
 		bhCheck(t, err)
 		calls := 0
-		sink := func(ctx context.Context, tx *Tx, h blackholeHandoff) error {
+		sink := func(ctx context.Context, tx *store.Tx, h blackholeHandoff) error {
 			row, err := tx.Catalog.BlackholeState.Query().Where(blackholestate.DownloadID(b.id.String())).Only(ctx)
 			if err != nil {
 				return err
@@ -136,7 +138,7 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 		// observation is already durable and a later poll can deliver it.
 		w.now = func() time.Time { return start.Add(191 * time.Second) }
 		rejected := errors.New("fixture import queue unavailable")
-		err = w.poll(ctx, func(ctx context.Context, tx *Tx, h blackholeHandoff) error {
+		err = w.poll(ctx, func(ctx context.Context, tx *store.Tx, h blackholeHandoff) error {
 			_, err := tx.SQL.ExecContext(ctx, Bind(tx.IsPostgres(), "INSERT INTO fixture_handoffs VALUES (?,?,?)"), h.Download.String(), h.Entry, h.Revision)
 			return errors.Join(err, rejected)
 		})
@@ -216,7 +218,7 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 			if resetRev != revision+1 || state.Baseline != (blackhole.Baseline{Last: w.now()}) {
 				t.Fatal("settle reset was not committed", resetRev, state.Baseline)
 			}
-			if err := w.handoff(ctx, entry, revision, sink); !errors.Is(err, ErrStaleClaim) || calls != 0 {
+			if err := w.handoff(ctx, entry, revision, sink); !errors.Is(err, store.ErrStaleClaim) || calls != 0 {
 				t.Fatal("superseded revision reached the sink", calls, err)
 			}
 			restore()
@@ -234,10 +236,10 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 		revision := observeReady()
 		_, err = db.Claim(ctx, b.fence.Subject, job.JobRow)
 		bhCheck(t, err)
-		if err := w.handoff(ctx, entry, revision, sink); !errors.Is(err, ErrStaleClaim) || calls != 2 {
+		if err := w.handoff(ctx, entry, revision, sink); !errors.Is(err, store.ErrStaleClaim) || calls != 2 {
 			t.Fatal("superseded claim reached the sink", calls, err)
 		}
-		if err := w.poll(ctx, sink); !errors.Is(err, ErrStaleClaim) || calls != 2 {
+		if err := w.poll(ctx, sink); !errors.Is(err, store.ErrStaleClaim) || calls != 2 {
 			t.Fatal(calls, err)
 		}
 		parent, err := db.Catalog.Download.Get(ctx, b.id.String())
@@ -302,7 +304,7 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 			return err
 		}}
 		_, err = blackhole.Submit(ctx, stale, roots, b.id, data, time.Minute)
-		if !errors.Is(err, ErrStaleClaim) || !errors.Is(err, blackhole.ErrIndeterminate) {
+		if !errors.Is(err, store.ErrStaleClaim) || !errors.Is(err, blackhole.ErrIndeterminate) {
 			t.Fatal("publication escaped a stale fence", err)
 		}
 		if _, err := roots.Watch.Lstat(b.id.String() + ".torrent"); !errors.Is(err, os.ErrNotExist) {

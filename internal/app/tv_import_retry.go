@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -23,7 +25,7 @@ const tvImportPermission = "library:execute:import"
 // current root and, if the series has moved since, also on the journaled root
 // that the import writes to.
 func authorizeTVImportRetry(ctx context.Context, catalog *ent.Client, id string) error {
-	row, err := catalog.Download.Query().Where(download.IDEQ(id), store.TargetsItemKind(item.KindEpisode)).
+	row, err := catalog.Download.Query().Where(download.IDEQ(id), downloadrow.TargetsItemKind(item.KindEpisode)).
 		WithTargets(withTVTargetSlot(func(slot *ent.ItemSlotQuery) { slot.WithTitleSlot() })).Only(ctx)
 	if err != nil {
 		return notFound(err, "TV download not found.")
@@ -51,7 +53,7 @@ func (app *App) retryTVImport(ctx context.Context, tx *store.Tx, audit *identity
 	if err != nil {
 		return httpapi.Reply{}, tvImportRetryProblem(err)
 	}
-	slotID, err := store.DownloadItemSlot(ctx, tx.Catalog, row.ID)
+	slotID, err := downloadrow.DownloadItemSlot(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}

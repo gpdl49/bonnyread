@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -371,7 +373,7 @@ func renameScope(ctx context.Context, catalog *ent.Client) (func(renamePlanEntry
 }
 
 func importedNamingDownloads(catalog *ent.Client) *ent.DownloadQuery {
-	return catalog.Download.Query().Where(download.PhaseEQ(download.PhaseImported), download.LibraryPathNEQ(""), download.SourcePathNEQ(""), store.NotTVDownload()).
+	return catalog.Download.Query().Where(download.PhaseEQ(download.PhaseImported), download.LibraryPathNEQ(""), download.SourcePathNEQ(""), downloadrow.NotTVDownload()).
 		Order(ent.Desc(download.FieldID))
 }
 

@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/riverqueue/river"
@@ -323,7 +325,7 @@ func checkTVEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 		link.ItemSlotID != tvDownloadSlotID(t, catalog, row.ID) || link.Edges.ItemSlot.Coverage != itemslot.CoverageComplete || catalog.CatalogFile.Query().CountX(ctx) != 1 {
 		t.Errorf("unexpected file link %+v to %+v", link, file)
 	}
-	if movies, files := catalog.Download.Query().Where(store.NotTVDownload()).CountX(ctx), len(testMovieFiles(t, f.core.store, 0)); movies != 0 || files != 0 {
+	if movies, files := catalog.Download.Query().Where(downloadrow.NotTVDownload()).CountX(ctx), len(testMovieFiles(t, f.core.store, 0)); movies != 0 || files != 0 {
 		t.Errorf("the TV workflow wrote %d movie downloads and %d movie files", movies, files)
 	}
 

@@ -6,6 +6,8 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -168,8 +170,8 @@ func workTitle(ctx context.Context, catalog *ent.Client, args workArgs) (int64, 
 // downloadTitle is the title of a Download's targets. Every target of one
 // Download belongs to one title (EVL-091).
 func downloadTitle(ctx context.Context, catalog *ent.Client, downloadID string) (int64, bool, error) {
-	slotID, err := store.DownloadItemSlot(ctx, catalog, downloadID)
-	if errors.Is(err, store.ErrDownloadTargetsMissing) {
+	slotID, err := downloadrow.DownloadItemSlot(ctx, catalog, downloadID)
+	if errors.Is(err, downloadrow.ErrDownloadTargetsMissing) {
 		return 0, false, nil
 	}
 	if err != nil {

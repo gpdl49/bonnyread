@@ -9,6 +9,10 @@ import (
 	"strings"
 	"time"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/riverqueue/river"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
@@ -17,7 +21,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 )
 
@@ -115,16 +118,16 @@ func (app *App) listDownloadClients(ctx context.Context) ([]string, error) {
 		snapshots = append(snapshots, snapshot)
 	}
 	if connection != nil {
-		if connection.blackhole != nil {
+		if connection.Blackhole != nil {
 			return nil, errors.Join(dlhousekeeping.ErrIncomplete, errors.New("a torrent blackhole cannot be listed"))
 		}
-		snapshot, err := connection.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeAll})
+		snapshot, err := connection.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeAll})
 		if err != nil {
 			return nil, errors.Join(dlhousekeeping.ErrIncomplete, err)
 		}
 		// A listing that collapsed, or the first after a restart, proves no
 		// absence (DLD-020).
-		if !app.clientSnapshots.observe(movieTorrentClientID+":all", snapshot) {
+		if !app.clientSnapshots.observe(torrenttransport.MovieClientID+":all", snapshot) {
 			return nil, errors.Join(dlhousekeeping.ErrIncomplete, errors.New("the torrent listing has no comparable predecessor"))
 		}
 		snapshots = append(snapshots, snapshot)
@@ -166,7 +169,7 @@ func (app *App) claimedDownloadPaths(ctx context.Context, listed []string) ([]st
 		}
 	}
 	rows, err := app.store.Catalog.Download.Query().Where(download.Or(
-		download.PhaseNotIn(store.DownloadTerminalPhases...),
+		download.PhaseNotIn(downloadrow.DownloadTerminalPhases...),
 		download.RetentionIn(download.RetentionActive, download.RetentionSeeding, download.RetentionStopped),
 	)).Select(download.FieldID, download.FieldSourcePath).All(ctx)
 	if err != nil {

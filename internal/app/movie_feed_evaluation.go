@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"context"
 	"strconv"
@@ -27,7 +28,7 @@ func (app *App) prepareMovieFeedEvaluation(ctx context.Context) (context.Context
 		if err != nil {
 			return err
 		}
-		torrentEnabled, err := torrentConfigured(ctx, tx.Catalog)
+		torrentEnabled, err := torrenttransport.Configured(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}

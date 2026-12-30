@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"entgo.io/ent/dialect"
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/riverdriver/riverdatabasesql"
@@ -395,7 +397,7 @@ func TestTVDownloadReferences(t *testing.T) {
 		if row.RootFolderID == nil || *row.RootFolderID != tvAcquisitionRoot || row.IndexerID == nil || *row.IndexerID != tvAcquisitionIndexer {
 			t.Fatalf("journal or provenance changed: %+v", row)
 		}
-		if slots, err := DownloadItemSlotIDs(ctx, db.Catalog, row.ID); err != nil || len(slots) != 1 || slots[0] != db.first.ID {
+		if slots, err := downloadrow.DownloadItemSlotIDs(ctx, db.Catalog, row.ID); err != nil || len(slots) != 1 || slots[0] != db.first.ID {
 			t.Fatalf("download slots = %v, %v", slots, err)
 		}
 

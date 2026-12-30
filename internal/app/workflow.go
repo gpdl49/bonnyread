@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"encoding/json"
@@ -22,9 +23,9 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -228,7 +229,7 @@ func (work attempt) download(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if store.DownloadTerminal(row.Phase) || row.Phase == download.PhaseImporting ||
+	if downloadrow.DownloadTerminal(row.Phase) || row.Phase == download.PhaseImporting ||
 		row.Phase == download.PhaseExtracting || row.Phase == download.PhaseProcessing {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
@@ -309,7 +310,7 @@ func (work attempt) consumeIntent(ctx context.Context, row *ent.Download) (*ent.
 			return err
 		}
 		var err error
-		updated, err = tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
+		updated, err = downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
 			update.Where(download.AddIntentEQ(false)).SetAddIntent(true).SetDetail("add_intent_persisted")
 		})
 		if err != nil {
@@ -374,7 +375,7 @@ func (work attempt) recordObservation(ctx context.Context, row *ent.Download, ob
 func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, observation nzbfast.Observation, effect *placement.Effect, next string, delay time.Duration) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
 		if effect != nil {
-			movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
+			movieID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID)
 			if err != nil {
 				return err
 			}
@@ -401,7 +402,7 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			heldID = observation.HeldID
 		}
 		if string(row.Phase) != observation.Phase || row.Detail != observation.Detail || clientID != row.ClientID || heldID != row.HeldClientID {
-			if _, err := tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, download.Phase(observation.Phase), func(update *ent.DownloadUpdateOne) {
+			if _, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, download.Phase(observation.Phase), func(update *ent.DownloadUpdateOne) {
 				update.SetDetail(observation.Detail).SetClientID(clientID).SetHeldClientID(heldID)
 				if effect != nil {
 					update.SetSourcePath(effect.Source).SetLibraryPath(effect.Destination).
@@ -459,7 +460,7 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 						return err
 					}
 				}
-				movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
+				movieID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID)
 				if err != nil {
 					return err
 				}
@@ -533,7 +534,7 @@ func (work attempt) importFile(ctx context.Context) error {
 	if row.Phase != "importing" {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
-	movieID, err := store.DownloadItemID(ctx, work.app.store.Catalog, row.ID)
+	movieID, err := downloadrow.DownloadItemID(ctx, work.app.store.Catalog, row.ID)
 	if err != nil {
 		return err
 	}
@@ -577,7 +578,7 @@ func (work attempt) importFile(ctx context.Context) error {
 	}
 	// An upgrade replaces the slot's files (IMP-032, IMP-044).
 	var upgrade *upgradePlan
-	if slotID, err := store.DownloadItemSlot(ctx, work.app.store.Catalog, row.ID); err == nil {
+	if slotID, err := downloadrow.DownloadItemSlot(ctx, work.app.store.Catalog, row.ID); err == nil {
 		var code importpipeline.Code
 		upgrade, code, err = work.planUpgrade(ctx, row, slotID, row.ID)
 		if err != nil {
@@ -586,7 +587,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		if code != "" {
 			return work.refuseMovieImport(ctx, row, string(code), false)
 		}
-	} else if !errors.Is(err, store.ErrDownloadTargetsMissing) {
+	} else if !errors.Is(err, downloadrow.ErrDownloadTargetsMissing) {
 		return err
 	}
 	upgrade.apply(root.ID, &effect)
@@ -635,7 +636,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		if err := recordMovieTargets(ctx, tx, row, movieID, placed); err != nil {
 			return err
 		}
-		if err := tx.TransitionDownload(ctx, row.ID, row.Version, row.Phase, download.PhaseImported, "library_file_recorded"); err != nil {
+		if err := downloadrow.TransitionDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, download.PhaseImported, "library_file_recorded"); err != nil {
 			return err
 		}
 		if err := notifyImportCompleted(ctx, tx, row, work.job.Args.Requester, importStatusImported, sample.overrides...); err != nil {
@@ -827,14 +828,14 @@ func writeMovieFile(ctx context.Context, tx *store.Tx, movieID int64, input stor
 // library file (DLD-047); each other target has its own file (EVL-090). A
 // Download from before targets has none and is left as it is.
 func importMovieTargets(ctx context.Context, tx *store.Tx, downloadID string, fileID int64) error {
-	slot, err := store.DownloadItemSlot(ctx, tx.Catalog, downloadID)
-	if errors.Is(err, store.ErrDownloadTargetsMissing) {
+	slot, err := downloadrow.DownloadItemSlot(ctx, tx.Catalog, downloadID)
+	if errors.Is(err, downloadrow.ErrDownloadTargetsMissing) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	return tx.ImportDownloadTarget(ctx, downloadID, slot, fileID)
+	return downloadrow.ImportDownloadTarget(ctx, tx.Catalog, downloadID, slot, fileID)
 }
 
 func publishFiles(ctx context.Context, tx *store.Tx, id int64) error {

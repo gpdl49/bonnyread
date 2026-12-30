@@ -1,24 +1,24 @@
-package store
+package repo
 
 import (
 	"bytes"
-	"database/sql"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
-	"entgo.io/ent/dialect"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/blackhole"
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
-	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
@@ -31,100 +31,18 @@ func bhCheck(t *testing.T, err error) {
 	}
 }
 
-func TestBlackholeUpgradeOldDownload(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, cfg DatabaseConfig) {
-		ctx, stateDir := t.Context(), t.TempDir()
-		var db *sql.DB
-		var closeOld func()
-		engine := dialect.SQLite
-		if cfg.IsPostgres() {
-			engine = dialect.Postgres
-			conn, closeDB, err := cfg.OpenPostgresDB(ctx)
-			bhCheck(t, err)
-			db, closeOld = conn, closeDB
-		} else {
-			state, err := storage.Open(ctx, stateDir)
-			bhCheck(t, err)
-			db = state.DB
-			closeOld = func() { bhCheck(t, state.Close()) }
-		}
-		defer func() {
-			if closeOld != nil {
-				closeOld()
-			}
-		}()
-		dir, err := catalogMigrationDir(engine)
-		bhCheck(t, err)
-		files, err := dir.Files()
-		bhCheck(t, err)
-		var previous, pending string
-		for i, file := range files {
-			if i > 0 && strings.HasSuffix(file.Name(), "_blackhole_state.sql") {
-				previous, pending = files[i-1].Version(), file.Version()
-				bhCheck(t, LintCatalogMigration(file.Name(), file.Bytes(), false))
-				break
-			}
-		}
-		if previous == "" {
-			t.Fatal("missing blackhole migration or predecessor")
-		}
-		bhCheck(t, migrateCatalogDialect(ctx, db, engine, previous))
-		bhCheck(t, migrateTestRiver(ctx, db, cfg.IsPostgres()))
-		_, err = db.ExecContext(ctx, `INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (1, 'tmdb:1', 'Fixture', 2024, '1080p')`)
-		bhCheck(t, err)
-		_, err = db.ExecContext(ctx, `INSERT INTO downloads (id,movie_id,release_title,release_id,nzb_url,phase,retention,version)
-			VALUES ('old',1,'fixture','r1','fixture','imported','none',7)`)
-		bhCheck(t, err)
-		// The legacy movie drop needs a root and a profile to place the movie.
-		bootstrapLegacyMovieRoot(t, db, cfg.IsPostgres())
-		previous, pending = legacyDropPredecessor(t, engine), dropLegacyMoviesVersion
-		closeOld()
-		closeOld = nil
-		upgraded, err := OpenConfigured(ctx, stateDir, cfg, BackupOptions{})
-		bhCheck(t, err)
-		defer upgraded.Close()
-		var version, count int
-		err = upgraded.State.DB.QueryRowContext(ctx, `SELECT version,(SELECT count(*) FROM blackhole_states) FROM downloads WHERE id='old' AND phase='imported' AND retention='none' AND NOT add_intent AND removal IS NULL AND NOT data_deleted`).Scan(&version, &count)
-		bhCheck(t, err)
-		if version != 7 || count != 0 {
-			t.Fatal(version, count)
-		}
-		if cfg.IsPostgres() {
-			if err := upgraded.State.Backup(ctx, filepath.Join(stateDir, "physical.db")); !errors.Is(err, ErrExternalBackup) {
-				t.Fatal("PostgreSQL physical backup contract", err)
-			}
-			return
-		}
-		snapshots, err := filepath.Glob(filepath.Join(backup.BackupsDir(stateDir), "pre-"+pending+"-*.db"))
-		bhCheck(t, err)
-		if len(snapshots) != 1 {
-			t.Fatal("expected one pre-migration SQLite snapshot", snapshots)
-		}
-		snapshot, err := sql.Open("sqlite", snapshots[0])
-		bhCheck(t, err)
-		defer snapshot.Close()
-		bhCheck(t, backup.QuickCheck(ctx, snapshot))
-		versionBefore, err := backup.CurrentSchemaVersion(ctx, snapshot)
-		bhCheck(t, err)
-		bhCheck(t, snapshot.QueryRowContext(ctx, "SELECT version FROM downloads WHERE id='old'").Scan(&version))
-		if versionBefore != previous || version != 7 {
-			t.Fatal("snapshot does not contain pre-migration catalog", versionBefore, version)
-		}
-	})
-}
-
 func TestBlackholeStoreRestartAndFences(t *testing.T) {
 	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
 		t.Skip("blackhole publication requires Darwin or Linux")
 	}
-	eachTVAcquisitionEngine(t, func(t *testing.T, cfg DatabaseConfig) {
+	eachDatabase(t, func(t *testing.T, cfg store.DatabaseConfig) {
 		ctx := t.Context()
 		dir := t.TempDir()
-		open := func() *Store {
-			s, err := OpenConfigured(ctx, dir, cfg, BackupOptions{})
+		open := func() *store.Store {
+			s, err := store.OpenConfigured(ctx, dir, cfg, store.BackupOptions{})
 			bhCheck(t, err)
 			workers := river.NewWorkers()
-			river.AddWorker(workers, &conformanceWorker{})
+			river.AddWorker(workers, &blackholeTestWorker{})
 			bhCheck(t, s.ConfigureQueue(workers))
 			return s
 		}
@@ -132,9 +50,9 @@ func TestBlackholeStoreRestartAndFences(t *testing.T) {
 		defer func() { s.Close() }()
 		id := uuid.New()
 		bhCheck(t, s.Catalog.Download.Create().SetID(id.String()).SetReleaseTitle("fixture").SetReleaseID("release").SetNzbURL("fixture").Exec(ctx))
-		_, err := s.Queue.Insert(ctx, conformanceJob{}, nil)
+		_, err := s.Queue.Insert(ctx, blackholeTestJob{}, nil)
 		bhCheck(t, err)
-		job := claimConformanceJob(t, ctx, s)
+		job := claimBlackholeJob(t, ctx, s)
 		subject := "download:" + id.String()
 		f, err := s.Claim(ctx, subject, job.JobRow)
 		bhCheck(t, err)
@@ -177,7 +95,7 @@ func TestBlackholeStoreRestartAndFences(t *testing.T) {
 		}
 		_, _, err = b.observeAt(ctx, roots, time.Now())
 		bhCheck(t, err)
-		if err := b.save(ctx, intent, rev); !errors.Is(err, ErrStaleClaim) {
+		if err := b.save(ctx, intent, rev); !errors.Is(err, store.ErrStaleClaim) {
 			t.Fatal("stale revision", err)
 		}
 		published, _, err := b.load(ctx)
@@ -194,7 +112,7 @@ func TestBlackholeStoreRestartAndFences(t *testing.T) {
 			go func() { results <- b.save(ctx, published, revision) }()
 		}
 		a, c = <-results, <-results
-		if (a == nil) == (c == nil) || (a != nil && !errors.Is(a, ErrStaleClaim)) || (c != nil && !errors.Is(c, ErrStaleClaim)) {
+		if (a == nil) == (c == nil) || (a != nil && !errors.Is(a, store.ErrStaleClaim)) || (c != nil && !errors.Is(c, store.ErrStaleClaim)) {
 			t.Fatal("concurrent observation commits", a, c)
 		}
 		name := id.String() + ".mkv"
@@ -239,7 +157,7 @@ func TestBlackholeStoreRestartAndFences(t *testing.T) {
 		bhCheck(t, err)
 		_, rev, err = b.load(ctx)
 		bhCheck(t, err)
-		if entry, _, err := old.observeAt(ctx, roots, start.Add(time.Hour)); entry != "" || !errors.Is(err, ErrStaleClaim) {
+		if entry, _, err := old.observeAt(ctx, roots, start.Add(time.Hour)); entry != "" || !errors.Is(err, store.ErrStaleClaim) {
 			t.Fatal("stale fence", entry, err)
 		}
 		other := b
@@ -293,9 +211,9 @@ func TestBlackholeStoreRestartAndFences(t *testing.T) {
 }
 
 func TestBlackholeBackupRoundTrip(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, cfg DatabaseConfig) {
+	eachDatabase(t, func(t *testing.T, cfg store.DatabaseConfig) {
 		ctx := t.Context()
-		source, err := OpenConfigured(ctx, t.TempDir(), cfg, BackupOptions{})
+		source, err := store.OpenConfigured(ctx, t.TempDir(), cfg, store.BackupOptions{})
 		bhCheck(t, err)
 		defer source.Close()
 		id := uuid.NewString()
@@ -308,7 +226,7 @@ func TestBlackholeBackupRoundTrip(t *testing.T) {
 		version, err := backup.CurrentSchemaVersion(ctx, source.State.DB)
 		bhCheck(t, err)
 		meta := backup.Meta{AppVersion: "test", Node: "test", SchemaVersion: version, CreatedAt: now}
-		check := func(target *Store) {
+		check := func(target *store.Store) {
 			t.Helper()
 			got, err := target.Catalog.BlackholeState.Query().WithDownload().Only(ctx)
 			bhCheck(t, err)
@@ -321,15 +239,15 @@ func TestBlackholeBackupRoundTrip(t *testing.T) {
 			}
 		}
 		for _, sanitised := range []bool{false, true} {
-			engine, targetConfig := backup.DialectSQLite, DatabaseConfig{}
+			engine, targetConfig := backup.DialectSQLite, store.DatabaseConfig{}
 			if cfg.IsPostgres() {
-				engine, targetConfig = backup.DialectPostgres, PostgreSQL(storetest.PostgresDSN(t))
+				engine, targetConfig = backup.DialectPostgres, store.PostgreSQL(storetest.PostgresDSN(t))
 			}
 			options := backup.LogicalOptions{Meta: meta, Dialect: engine, Sanitised: sanitised, ConfirmSanitised: sanitised}
 			archive := filepath.Join(t.TempDir(), "logical.tar.zst")
 			_, err := backup.ExportLogical(ctx, source.State.DB, archive, options)
 			bhCheck(t, err)
-			target, err := OpenConfigured(ctx, t.TempDir(), targetConfig, BackupOptions{})
+			target, err := store.OpenConfigured(ctx, t.TempDir(), targetConfig, store.BackupOptions{})
 			bhCheck(t, err)
 			defer target.Close()
 			file, err := os.Open(archive)
@@ -342,14 +260,14 @@ func TestBlackholeBackupRoundTrip(t *testing.T) {
 		if !cfg.IsPostgres() {
 			archive := filepath.Join(t.TempDir(), "physical.tar.zst")
 			bhCheck(t, backup.CreatePhysicalSQLite(ctx, source.State.DB, archive, meta))
-			versions, err := SchemaVersions()
+			versions, err := store.SchemaVersions()
 			bhCheck(t, err)
 			stateDir := t.TempDir()
-			_, err = backup.StageRestore(ctx, backup.StageOptions{StateDir: stateDir, Archive: archive, SchemaVersions: versions})
+			_, err = backup.StageRestore(ctx, backup.StageOptions{StateDir: stateDir, Archive: archive, store.SchemaVersions: versions})
 			bhCheck(t, err)
 			_, err = backup.ApplyPendingRestore(ctx, stateDir, now)
 			bhCheck(t, err)
-			target, err := Open(ctx, stateDir)
+			target, err := store.Open(ctx, stateDir)
 			bhCheck(t, err)
 			defer target.Close()
 			check(target)
@@ -358,38 +276,38 @@ func TestBlackholeBackupRoundTrip(t *testing.T) {
 }
 
 func TestBlackholeAcceptsOwningMovieFence(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, cfg DatabaseConfig) {
+	eachDatabase(t, func(t *testing.T, cfg store.DatabaseConfig) {
 		ctx := t.Context()
-		s, err := OpenConfigured(ctx, t.TempDir(), cfg, BackupOptions{})
+		s, err := store.OpenConfigured(ctx, t.TempDir(), cfg, store.BackupOptions{})
 		bhCheck(t, err)
 		defer s.Close()
 		workers := river.NewWorkers()
-		river.AddWorker(workers, &conformanceWorker{})
+		river.AddWorker(workers, &blackholeTestWorker{})
 		bhCheck(t, s.ConfigureQueue(workers))
 		id := uuid.New()
 		bhCheck(t, s.Catalog.RootFolder.Create().SetID("movies").SetPath("/library/movies").SetMediaKind(rootfolder.MediaKindMovie).
 			SetMarker(uuid.New()).SetDefaultImport(true).Exec(ctx))
-		var movie *Movie
-		bhCheck(t, s.Transact(ctx, func(tx *Tx) (err error) {
-			if movie, err = CreateMovie(ctx, tx, MovieInput{Title: "Fenced", Year: 2024, Slot: "1080p"}); err != nil {
+		var movie *store.Movie
+		bhCheck(t, s.Transact(ctx, func(tx *store.Tx) (err error) {
+			if movie, err = store.CreateMovie(ctx, tx, store.MovieInput{Title: "Fenced", Year: 2024, Slot: "1080p"}); err != nil {
 				return err
 			}
 			if err := tx.Catalog.Download.Create().SetID(id.String()).SetReleaseTitle("fixture").SetReleaseID("release").
 				SetNzbURL("fixture").SetTorrentTarget("target").Exec(ctx); err != nil {
 				return err
 			}
-			_, err = tx.AddDownloadTargets(ctx, id.String(), movie.ItemSlotID)
+			_, err = downloadrow.AddDownloadTargets(ctx, tx.Catalog, id.String(), movie.ItemSlotID)
 			return err
 		}))
-		_, err = s.Queue.Insert(ctx, conformanceJob{}, nil)
+		_, err = s.Queue.Insert(ctx, blackholeTestJob{}, nil)
 		bhCheck(t, err)
-		job := claimConformanceJob(t, ctx, s)
+		job := claimBlackholeJob(t, ctx, s)
 		owner, other := fmt.Sprintf("movie:%d", movie.ID), fmt.Sprintf("movie:%d", movie.ID+1)
 		for subject, ok := range map[string]bool{owner: true, other: false, "download:" + uuid.NewString(): false} {
 			f, err := s.Claim(ctx, subject, job.JobRow)
 			bhCheck(t, err)
 			b := localBlackholeStore{db: s, namespace: uuid.New(), id: id, fence: f, attempt: job.JobRow}
-			err = s.Transact(ctx, func(tx *Tx) error {
+			err = s.Transact(ctx, func(tx *store.Tx) error {
 				if err := b.check(ctx, tx); err != nil {
 					return err
 				}

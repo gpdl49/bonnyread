@@ -3,13 +3,15 @@ package app
 import (
 	"context"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // targetMovie gives a fixture Download its one target: the movie in its
 // slot (D20, DLD-047).
 func targetMovie(ctx context.Context, tx *store.Tx, downloadID string, movie *store.Movie) error {
-	_, err := tx.AddDownloadTargets(ctx, downloadID, movie.ItemSlotID)
+	_, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, downloadID, movie.ItemSlotID)
 	return err
 }
 

@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
@@ -96,7 +98,7 @@ func TestDownloadPathMappingsValidateAndRoundTrip(t *testing.T) {
 				}
 			}
 		}
-		paths, err := loadPathMap(ctx, app.store.Catalog, pathClientTorrent)
+		paths, err := torrenttransport.LoadPathMap(ctx, app.store.Catalog, torrenttransport.PathClientTorrent)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -158,7 +160,7 @@ func TestNZBFastPathMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mapped := mappedNZBFast{Client: client, catalog: app.store.Catalog}
+	mapped := torrenttransport.MappedNZBFast{Client: client, Catalog: app.store.Catalog}
 	if err := mapped.Verify(ctx, app.downloadDir); err == nil {
 		t.Fatal("verified an unmapped download root against another output directory")
 	}

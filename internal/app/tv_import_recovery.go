@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"encoding/json"
@@ -100,7 +101,7 @@ type tvImportRecoveryWorker struct {
 
 func (w *tvImportRecoveryWorker) Work(ctx context.Context, job *river.Job[tvImportRecoveryArgs]) error {
 	rows, err := w.app.store.Catalog.Download.Query().
-		Where(download.PhaseEQ(download.PhaseImporting), download.NzbURLNEQ(""), store.NotTVPack()).All(ctx)
+		Where(download.PhaseEQ(download.PhaseImporting), download.NzbURLNEQ(""), downloadrow.NotTVPack()).All(ctx)
 	if err != nil {
 		return err
 	}

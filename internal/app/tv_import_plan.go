@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
@@ -90,7 +92,7 @@ func planTVImport(ctx context.Context, tx *store.Tx, payload placement.Effect) (
 	if err := checkTVImportPlannable(row); err != nil {
 		return none, err
 	}
-	slotID, err := store.DownloadItemSlot(ctx, tx.Catalog, row.ID)
+	slotID, err := downloadrow.DownloadItemSlot(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return none, err
 	}
@@ -184,7 +186,7 @@ func checkTVImportPlannable(row *ent.Download) error {
 	if err := store.CheckTVDownloadResumable(row); err != nil {
 		return err
 	}
-	if store.DownloadTerminal(row.Phase) {
+	if downloadrow.DownloadTerminal(row.Phase) {
 		return store.ErrTVTransitionForbidden
 	}
 	if row.RootFolderID != nil {

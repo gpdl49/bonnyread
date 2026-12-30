@@ -9,6 +9,11 @@ import (
 	"strings"
 	"time"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/repo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
@@ -111,7 +116,7 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 	if known == "" {
 		known = row.HeldClientID
 	}
-	found, err := client.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(known), Marker: row.ID})
+	found, err := client.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(known), Marker: row.ID})
 	if err != nil {
 		phase := string(row.Phase)
 		if row.Phase == download.PhaseSubmitting {
@@ -124,7 +129,7 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 	if match == nil || ambiguous {
 		return work.recordObservation(ctx, row, observation)
 	}
-	row, failure, err := work.applyDownloadPolicy(ctx, row, torrentPolicySubject(client.adapter, "movie"), match)
+	row, failure, err := work.applyDownloadPolicy(ctx, row, torrentPolicySubject(client.Adapter, "movie"), match)
 	if err != nil {
 		return err
 	}
@@ -133,7 +138,7 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 		observation.Phase, observation.Detail = "failed", failure.detail()
 	}
 	if failure == nil && observation.Phase == string(row.Phase) {
-		reason, err := work.torrentContentAfterMetadata(ctx, row, client.adapter, "movie", match)
+		reason, err := work.torrentContentAfterMetadata(ctx, row, client.Adapter, "movie", match)
 		if err != nil {
 			return err
 		}
@@ -201,7 +206,7 @@ func (work attempt) torrentFailed(ctx context.Context, tx *store.Tx, failed *ent
 	if work.job.Args.Requester != "" || (fromPolicy && !options.Search) {
 		return nil
 	}
-	movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
+	movieID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return err
 	}
@@ -245,7 +250,7 @@ func (work attempt) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Down
 }
 
 func (app *App) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay time.Duration) error {
-	movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
+	movieID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return err
 	}
@@ -284,10 +289,10 @@ func (work attempt) seed(ctx context.Context) error {
 	}
 	// The manager acts only on the torrents it still owns: imported, failed,
 	// or abandoned by a user action (DLD-094, DLD-095).
-	if row.Retention != download.RetentionSeeding || !store.DownloadTerminal(row.Phase) || row.ClientID == "" {
+	if row.Retention != download.RetentionSeeding || !downloadrow.DownloadTerminal(row.Phase) || row.ClientID == "" {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
-	settings, err := readTorrentSettings(ctx, work.app.store.Catalog)
+	settings, err := torrenttransport.ReadSettings(ctx, work.app.store.Catalog)
 	if err != nil {
 		return err
 	}
@@ -296,17 +301,17 @@ func (work attempt) seed(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if connection == nil || connection.target != row.TorrentTarget {
+	if connection == nil || connection.Target != row.TorrentTarget {
 		// The owning client is not configured now. Check again later.
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, poll) })
 	}
 	polled := time.Now()
-	found, err := connection.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(row.ClientID), Marker: row.ID})
+	found, err := connection.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(row.ClientID), Marker: row.ID})
 	series.DownloadClientPolled(torrentClientLabel(settings), time.Since(polled), err)
 	if err != nil {
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(poll, time.Minute)) })
 	}
-	savePath := connection.adapter.SavePath(row.ID)
+	savePath := connection.Adapter.SavePath(row.ID)
 	match, _ := found.Match(dlclient.ClientRef(row.ClientID), row.ID)
 	if match == nil {
 		if row.Removal != nil {
@@ -334,7 +339,7 @@ func (work attempt) seed(ctx context.Context) error {
 	}
 	observed := observationOf(*match)
 	now := time.Now().UTC()
-	caps := connection.adapter.Caps()
+	caps := connection.Adapter.Caps()
 	private := mergePrivate(row.Private, match.Private)
 	rule, err := work.app.seedingRuleFor(ctx, row, private, settings)
 	if err != nil {
@@ -415,7 +420,7 @@ func (app *App) seedingRuleFor(ctx context.Context, row *ent.Download, private *
 	if err != nil || len(rules) == 0 {
 		return fallback, err
 	}
-	movie, err := app.store.Catalog.Download.Query().Where(download.IDEQ(row.ID), store.NotTVDownload()).Exist(ctx)
+	movie, err := app.store.Catalog.Download.Query().Where(download.IDEQ(row.ID), downloadrow.NotTVDownload()).Exist(ctx)
 	if err != nil {
 		return fallback, err
 	}
@@ -461,8 +466,8 @@ func (l downloadLinks) unlinked(mode string) bool {
 
 // stopSeeding stops a torrent whose rule's action is stop. The manager no
 // longer owns it once stopped (retention stopped).
-func (work attempt) stopSeeding(ctx context.Context, row *ent.Download, connection *torrentConnection, verdict seeding.Verdict, observed *model.TorrentObservation, now time.Time) error {
-	if err := connection.adapter.Stop(ctx, dlclient.ClientRef(row.ClientID)); err != nil {
+func (work attempt) stopSeeding(ctx context.Context, row *ent.Download, connection *torrenttransport.Connection, verdict seeding.Verdict, observed *model.TorrentObservation, now time.Time) error {
+	if err := connection.Adapter.Stop(ctx, dlclient.ClientRef(row.ClientID)); err != nil {
 		// An adapter without Stop, or a failed call: check again later.
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, time.Minute) })
 	}
@@ -526,9 +531,9 @@ func (work attempt) updateSeeding(ctx context.Context, row *ent.Download, change
 // when the CAS misses, so the check reruns at once with a fresh read.
 func (work attempt) recordSeedAbsence(ctx context.Context, row *ent.Download, next time.Duration) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
-		vanished, err := tx.RecordDownloadAbsence(ctx, row.ID, row.Version, work.app.clock())
+		vanished, err := repo.RecordDownloadAbsence(ctx, tx, row.ID, row.Version, work.app.clock())
 		switch {
-		case errors.Is(err, store.ErrDownloadMoved):
+		case errors.Is(err, downloadrow.ErrDownloadMoved):
 			return work.enqueueSeed(ctx, tx, row, 0)
 		case err != nil:
 			return err
@@ -544,11 +549,11 @@ func (work attempt) recordSeedAbsence(ctx context.Context, row *ent.Download, ne
 // to remove (DLD-100) while a library file shares the data (unless the
 // client policy allows it), and while another torrent in the client lists an
 // overlapping content path (cross-seed).
-func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connection *torrentConnection, settings *ent.TorrentClient, observed dlclient.Observation) error {
+func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connection *torrenttransport.Connection, settings *ent.TorrentClient, observed dlclient.Observation) error {
 	deleteData := *row.Removal == download.RemovalRemoveData
 	detail := removalDetail(deleteData)
 	if deleteData {
-		savePath := connection.adapter.SavePath(row.ID)
+		savePath := connection.Adapter.SavePath(row.ID)
 		content := filepath.Clean(observed.OutputPath)
 		linked, err := work.app.libraryShares(ctx, row)
 		if err != nil {
@@ -558,7 +563,7 @@ func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connec
 		if err != nil {
 			return err
 		}
-		crossSeeded, err := crossSeeded(ctx, connection.adapter, row.ClientID, content)
+		crossSeeded, err := crossSeeded(ctx, connection.Adapter, row.ClientID, content)
 		if err != nil {
 			// Without a complete listing the overlap is unknown: retry.
 			poll := seedPoll(settings)
@@ -573,7 +578,7 @@ func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connec
 			deleteData, detail = false, retentionKeptCrossSeed
 		}
 	}
-	if err := connection.adapter.Remove(ctx, dlclient.ClientRef(row.ClientID), deleteData); err != nil {
+	if err := connection.Adapter.Remove(ctx, dlclient.ClientRef(row.ClientID), deleteData); err != nil {
 		settingsPoll := seedPoll(settings)
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(settingsPoll, time.Minute)) })
 	}
@@ -678,7 +683,7 @@ func (app *App) registerTorrentSeeding(register func(string, time.Duration, func
 	return register("downloads.torrent_seeding", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 		err := app.store.Transact(ctx, func(tx *store.Tx) error {
 			rows, err := tx.Catalog.Download.Query().Where(download.RetentionEQ(download.RetentionSeeding),
-				download.PhaseIn(store.DownloadTerminalPhases...)).All(ctx)
+				download.PhaseIn(downloadrow.DownloadTerminalPhases...)).All(ctx)
 			if err != nil {
 				return err
 			}

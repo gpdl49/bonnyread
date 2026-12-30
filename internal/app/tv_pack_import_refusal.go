@@ -5,9 +5,11 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/riverqueue/river"
 
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -145,7 +147,7 @@ func (work tvPackImportAttempt) refuse(ctx context.Context, code importpipeline.
 // runs then in the same transaction.
 func (work tvPackImportAttempt) changePack(ctx context.Context, tx *store.Tx, phase download.Phase, detail string,
 	then func(*store.Tx, *ent.Download) error) error {
-	updated, err := tx.ChangeDownload(ctx, work.job.Args.GrabID, work.version, download.PhaseImporting, phase,
+	updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, work.job.Args.GrabID, work.version, download.PhaseImporting, phase,
 		func(update *ent.DownloadUpdateOne) { update.SetDetail(detail) })
 	if err != nil {
 		return err

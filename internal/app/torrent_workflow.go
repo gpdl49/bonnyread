@@ -20,13 +20,13 @@ func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) erro
 	if err != nil {
 		return err
 	}
-	if connection == nil || connection.target != work.job.Args.TorrentTarget {
+	if connection == nil || connection.Target != work.job.Args.TorrentTarget {
 		return work.torrentRetry(ctx, row, "torrent_client_configuration_changed", observationDelay)
 	}
-	if connection.blackhole != nil {
+	if connection.Blackhole != nil {
 		return work.blackholeDownload(ctx, row, connection)
 	}
-	client := torrentDownloadClient{adapter: connection.adapter}
+	client := torrentDownloadClient{adapter: connection.Adapter}
 	if row.AddIntent {
 		return work.observeTorrent(ctx, row, client)
 	}
@@ -151,8 +151,8 @@ func (work attempt) inspectDownloadImport(ctx context.Context, id, storage strin
 		return placement.Effect{}, err
 	}
 	var source string
-	if connection != nil && connection.blackhole != nil && connection.target == work.job.Args.TorrentTarget {
-		source, err = roots.BlackholeEntry(connection.blackhole.Completed, storage, id)
+	if connection != nil && connection.Blackhole != nil && connection.Target == work.job.Args.TorrentTarget {
+		source, err = roots.BlackholeEntry(connection.Blackhole.Completed, storage, id)
 	} else {
 		source, err = roots.TorrentFile(storage, qbittorrent.Category, id)
 	}

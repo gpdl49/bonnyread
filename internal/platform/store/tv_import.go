@@ -5,6 +5,8 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
@@ -42,7 +44,7 @@ func (tx *Tx) RetryTVImport(ctx context.Context, id string, version int64) (*ent
 		return nil, ErrTVJournalRequired
 	}
 	// The import would only refuse these again.
-	slotID, err := DownloadItemSlot(ctx, tx.Catalog, row.ID)
+	slotID, err := downloadrow.DownloadItemSlot(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -56,10 +58,10 @@ func (tx *Tx) RetryTVImport(ctx context.Context, id string, version int64) (*ent
 	case slot.Coverage == itemslot.CoverageComplete:
 		return nil, ErrTVImportSlotCovered
 	}
-	updated, err := tx.ChangeDownload(ctx, id, version, row.Phase, download.PhaseImporting, func(update *ent.DownloadUpdateOne) {
+	updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, id, version, row.Phase, download.PhaseImporting, func(update *ent.DownloadUpdateOne) {
 		update.Where(download.NzbURLNEQ("")).SetDetail("operator_retry")
 	})
-	if errors.Is(err, ErrDownloadMoved) {
+	if errors.Is(err, downloadrow.ErrDownloadMoved) {
 		return nil, ErrTVDownloadStale
 	}
 	return updated, err
@@ -90,7 +92,7 @@ func (tx *Tx) CompleteTVImport(ctx context.Context, id string, version int64, tr
 	if row.Phase != download.PhaseImporting {
 		return nil, nil, ErrTVTransitionForbidden
 	}
-	slotID, err := DownloadItemSlot(ctx, tx.Catalog, row.ID)
+	slotID, err := downloadrow.DownloadItemSlot(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -99,7 +101,7 @@ func (tx *Tx) CompleteTVImport(ctx context.Context, id string, version int64, tr
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := tx.ImportDownloadTarget(ctx, row.ID, slotID, file.ID); err != nil {
+	if err := downloadrow.ImportDownloadTarget(ctx, tx.Catalog, row.ID, slotID, file.ID); err != nil {
 		return nil, nil, err
 	}
 	updated, err := tx.finishTVImport(ctx, id, version)
@@ -112,10 +114,10 @@ func (tx *Tx) CompleteTVImport(ctx context.Context, id string, version int64, tr
 // finishTVImport is the only transition to imported. Call it only from
 // CompleteTVImport, in the Tx that records the library file.
 func (tx *Tx) finishTVImport(ctx context.Context, id string, version int64) (*ent.Download, error) {
-	updated, err := tx.ChangeDownload(ctx, id, version, download.PhaseImporting, download.PhaseImported, func(update *ent.DownloadUpdateOne) {
+	updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, id, version, download.PhaseImporting, download.PhaseImported, func(update *ent.DownloadUpdateOne) {
 		update.Where(download.NzbURLNEQ("")).SetDetail("library_file_recorded")
 	})
-	if errors.Is(err, ErrDownloadMoved) {
+	if errors.Is(err, downloadrow.ErrDownloadMoved) {
 		return nil, ErrTVDownloadStale
 	}
 	return updated, err

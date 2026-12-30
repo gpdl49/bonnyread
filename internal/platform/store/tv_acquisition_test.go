@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -266,7 +268,7 @@ func TestClaimTVGrab(t *testing.T) {
 		}
 		row := rows[0]
 		if row.Phase != download.PhaseSubmitting || row.AddIntent || row.Version != 1 || row.IndexerID == nil || *row.IndexerID != tvAcquisitionIndexer ||
-			row.ReleaseSizeBytes == nil || *row.ReleaseSizeBytes != 1234 || DownloadTerminal(row.Phase) {
+			row.ReleaseSizeBytes == nil || *row.ReleaseSizeBytes != 1234 || downloadrow.DownloadTerminal(row.Phase) {
 			t.Fatalf("claimed download: %+v", row)
 		}
 		if _, _, err := db.claimGrab(ctx, db.first.ID, tvTestRelease("other")); !errors.Is(err, ErrTVSlotBusy) {
@@ -283,7 +285,7 @@ func TestClaimTVGrab(t *testing.T) {
 
 		// Failure releases the slot for another release, not for the same one.
 		row = db.mustObserve(t, row, TVObservation{Phase: download.PhaseFailed, Detail: "nzb_fetch_unavailable"})
-		if !DownloadTerminal(row.Phase) {
+		if !downloadrow.DownloadTerminal(row.Phase) {
 			t.Fatalf("failed download holds its slot")
 		}
 		if _, _, err := db.claimGrab(ctx, db.first.ID, tvTestRelease("chosen")); !errors.Is(err, ErrTVReleaseUsed) {
@@ -386,7 +388,7 @@ func TestRecordTVObservation(t *testing.T) {
 			t.Error("an unknown phase was recorded")
 		}
 		row = db.mustObserve(t, row, TVObservation{Phase: download.PhaseFailed, Detail: "history_failed"})
-		if !DownloadTerminal(row.Phase) {
+		if !downloadrow.DownloadTerminal(row.Phase) {
 			t.Errorf("failed download holds its slot")
 		}
 		for _, phase := range []download.Phase{download.PhaseFailed, download.PhaseDownloading, download.PhaseImporting} {
@@ -448,7 +450,7 @@ func TestTVImportJournalIsWrittenOnce(t *testing.T) {
 			t.Errorf("another journal after a block: %v", err)
 		}
 		row = db.mustObserve(t, row, importing(nil))
-		if DownloadTerminal(row.Phase) {
+		if downloadrow.DownloadTerminal(row.Phase) {
 			t.Error("import released the slot early")
 		}
 		// Only CompleteTVImport finishes an import.
@@ -460,7 +462,7 @@ func TestTVImportJournalIsWrittenOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !DownloadTerminal(row.Phase) || row.RootFolderID == nil || *row.RootFolderID != journal.RootFolderID || row.SourcePath != journal.SourcePath ||
+		if !downloadrow.DownloadTerminal(row.Phase) || row.RootFolderID == nil || *row.RootFolderID != journal.RootFolderID || row.SourcePath != journal.SourcePath ||
 			row.LibraryPath != journal.LibraryPath || row.Sha256 != journal.SHA256 || row.SizeBytes != 0 || row.ClientID != "NZB-1" {
 			t.Fatalf("imported download: %+v", row)
 		}

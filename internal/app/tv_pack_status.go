@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -18,7 +20,6 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
@@ -180,7 +181,7 @@ func tvPackReservationPhase(row *ent.Download) gen.TVPackReservationPhase {
 // episode (D30).
 func tvPackHeldClaims(row *ent.Download) []gen.TVPackHeldClaim {
 	claims := []gen.TVPackHeldClaim{}
-	if store.DownloadTerminal(row.Phase) {
+	if downloadrow.DownloadTerminal(row.Phase) {
 		return claims
 	}
 	episodes := tvPackEpisodes(row.Edges.TvPack)

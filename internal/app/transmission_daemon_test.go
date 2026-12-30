@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -53,9 +55,9 @@ func openTransmissionDaemon(t *testing.T) transmissionDaemon {
 }
 
 // client opens a transport with no session, so its first call negotiates one.
-func (d transmissionDaemon) client(t *testing.T) torrentDownloader {
+func (d transmissionDaemon) client(t *testing.T) torrenttransport.Downloader {
 	t.Helper()
-	client, err := newTorrentDownloader(qbittorrent.Config{URL: d.url, Mode: transmissionMode, User: d.user, Secret: d.secret}, "")
+	client, err := torrenttransport.NewTransports().Open(qbittorrent.Config{URL: d.url, Mode: torrenttransport.TransmissionMode, User: d.user, Secret: d.secret}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

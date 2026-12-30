@@ -7,13 +7,14 @@ import (
 	"os"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 func serverConfig(cfg bootstrapConfig, adoptionRoots []string) (app.Config, error) {
@@ -122,18 +123,18 @@ func splitBaseURL(raw string) (string, string, error) {
 // blackholeOwnerConfig reads this node's torrent blackhole identity. Both
 // variables are UUIDs provisioned for this node and its local filesystem;
 // neither may be copied to another node.
-func blackholeOwnerConfig(cfg bootstrapConfig) (store.BlackholeOwner, error) {
+func blackholeOwnerConfig(cfg bootstrapConfig) (model.BlackholeOwner, error) {
 	node, namespace := cfg.value("BONNYREAD_BLACKHOLE_NODE_ID"), cfg.value("BONNYREAD_BLACKHOLE_NAMESPACE_ID")
 	if node == "" && namespace == "" {
-		return store.BlackholeOwner{}, nil
+		return model.BlackholeOwner{}, nil
 	}
 	nodeID, err := uuid.Parse(node)
 	if err != nil || nodeID == uuid.Nil {
-		return store.BlackholeOwner{}, errors.New("BONNYREAD_BLACKHOLE_NODE_ID must be a UUID")
+		return model.BlackholeOwner{}, errors.New("BONNYREAD_BLACKHOLE_NODE_ID must be a UUID")
 	}
 	namespaceID, err := uuid.Parse(namespace)
 	if err != nil || namespaceID == uuid.Nil || namespaceID == nodeID {
-		return store.BlackholeOwner{}, errors.New("BONNYREAD_BLACKHOLE_NAMESPACE_ID must be a different UUID")
+		return model.BlackholeOwner{}, errors.New("BONNYREAD_BLACKHOLE_NAMESPACE_ID must be a different UUID")
 	}
-	return store.BlackholeOwner{Node: nodeID, Namespace: namespaceID}, nil
+	return model.BlackholeOwner{Node: nodeID, Namespace: namespaceID}, nil
 }
