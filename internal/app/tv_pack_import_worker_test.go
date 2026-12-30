@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -33,6 +34,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importreasonpolicy"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
@@ -509,11 +511,23 @@ func TestTVPackCompletionFencesAndRollback(t *testing.T) {
 				t.Fatal("completion did not invalidate the released slot version")
 			}
 		}
-		// Both the gaining and non-gaining slots can be reserved again.
+		// Terminal replay must leave a new pack's claim alone. A later
+		// episode is missing while the original two retain their files.
+		missingItem := db.Item.Create().SetKind(item.KindEpisode).SetTitle("Third").SetCleanTitle("third").
+			SetSortKey(3).SetContainerID(f.info.SeasonID).SetCatalogState(item.CatalogStateComplete).SaveX(ctx)
+		db.EpisodeInfo.Create().SetItemID(missingItem.ID).SetSeasonID(f.info.SeasonID).SetSeasonNumber(1).SetEpisodeNumber(3).ExecX(ctx)
+		missing := db.ItemSlot.Create().SetItemID(missingItem.ID).SetTitleSlotID(f.slot.TitleSlotID).
+			SetSlotDefinitionID(f.slot.SlotDefinitionID).SetMonitored(true).SaveX(ctx)
+		offer := *done.Edges.TvPack.OfferSnapshot
+		offer.Targets = slices.Clone(offer.Targets)
+		for i := range offer.Targets {
+			offer.Targets[i].Gain = false
+		}
+		offer.Targets = append(offer.Targets, model.TVPackTarget{ItemSlotID: missing.ID, Episode: 3, Gain: true})
 		f.must(s.Transact(ctx, func(tx *store.Tx) error {
 			_, err := tvcatalog.ClaimTVPackGrab(ctx, tx, 43, time.Now(), *done.Edges.TvPack.RequesterID, model.Release{
 				ID: managed.ManagedResultID(f.indexerID, strings.Repeat("b", 64)), Title: done.ReleaseTitle,
-				Protocol: model.ProtocolUsenet, NZBURL: done.NzbURL, TVPack: done.Edges.TvPack.OfferSnapshot,
+				Protocol: model.ProtocolUsenet, NZBURL: done.NzbURL, TVPack: &offer,
 			})
 			return err
 		}))

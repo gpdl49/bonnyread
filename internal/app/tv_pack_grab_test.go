@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,7 +95,11 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	db.CatalogFileLink.Create().SetFileID(lower.ID).SetItemSlotID(slot.ID).ExecX(ctx)
 	refuse(managerCtx, ref, tvcatalog.ErrTVPackCoveredGain)
 	blockedGrab := "/api/v1/tv/season-searches/" + strconv.FormatInt(job.ID, 10) + "/candidates/" + ref.ReleaseID + "/grab"
-	f.expect(f.call(http.MethodPost, blockedGrab, "", member), http.StatusConflict, "pack_covered_gain")
+	blocked := f.call(http.MethodPost, blockedGrab, "", member)
+	f.expect(blocked, http.StatusConflict, "conflict")
+	if !strings.Contains(blocked.Body.String(), tvcatalog.ErrTVPackCoveredGain.Error()) {
+		t.Fatalf("pack refusal lacked its coverage explanation: %s", blocked.Body)
+	}
 	db.CatalogFile.DeleteOneID(lower.ID).ExecX(ctx)
 
 	original := source.Releases[0]

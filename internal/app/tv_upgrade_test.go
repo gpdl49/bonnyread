@@ -166,6 +166,7 @@ func checkTVEpisodeUpgrade(t *testing.T, database store.DatabaseConfig, protocol
 		t.Fatalf("720p grab missing: %v", catalog.GrabDecision.Query().AllX(ctx))
 	}
 	old, oldSource := install(tvUpgradeBaseline, upgradeOldContent)
+	runJob(importing.RetireCleanAction)
 	bin := f.setRecycleBin()
 	page, err := f.app.wantedQueries(catalog).CutoffUnmet(ctx, wanted.Filter{MediaKind: "tv"})
 	f.must(err)

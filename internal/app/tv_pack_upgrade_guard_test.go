@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -38,7 +40,7 @@ func TestTVUpgradeSearchRejectsPacksWithCoveredGain(t *testing.T) {
 		}))
 		t.Cleanup(upstream.Close)
 		f := newTVGrabFixture(t, db, upstream.URL)
-		seedPackIncumbent(f, "720p")
+		seedPackIncumbent(t, f, "720p")
 		f.app.managed.SetBudgetForTest(func(context.Context, string, string) (int, time.Time, error) { return -1, time.Time{}, nil })
 		budgets, err := f.app.managed.SearchBudgets(f.ctx)
 		if err != nil {
@@ -77,7 +79,7 @@ func TestTVUpgradeRSSPackGain(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			checkPlatformEngines(t, func(t *testing.T, config store.DatabaseConfig) {
 				f, upstream := newTVRSSFixture(t, config, "newznab")
-				seedPackIncumbent(f, tc.incumbent)
+				seedPackIncumbent(t, f, tc.incumbent)
 				c := f.app.store.Catalog
 				if tc.incumbent == "1080p" {
 					c.TitleSlot.Update().SetPackPolicyOverride(map[string]any{"policy": "any"}).ExecX(f.ctx)
@@ -119,11 +121,22 @@ func TestTVUpgradeRSSPackGain(t *testing.T) {
 	}
 }
 
-func seedPackIncumbent(f *tvGrabFixture, resolution string) {
+func seedPackIncumbent(t *testing.T, f *tvGrabFixture, resolution string) {
+	t.Helper()
 	c := f.app.store.Catalog
 	placement := c.TitleSlot.Query().OnlyX(f.ctx)
+	rel := filepath.Join(placement.Path, "Quiet.Harbor.S01E01."+resolution+".WEB-DL.mkv")
+	root := c.RootFolder.GetX(f.ctx, placement.RootFolderID)
+	destination := filepath.Join(root.Path, rel)
+	if err := os.MkdirAll(filepath.Dir(destination), 0700); err != nil {
+		t.Fatal(err)
+	}
+	content := []byte("synthetic incumbent episode")
+	if err := os.WriteFile(destination, content, 0600); err != nil {
+		t.Fatal(err)
+	}
 	file := c.CatalogFile.Create().SetTitleSlotID(placement.ID).SetRootFolderID(placement.RootFolderID).
-		SetPath("Quiet.Harbor.S01E01." + resolution + ".WEB-DL.mkv").SetSizeBytes(1_000_000_000).SaveX(f.ctx)
+		SetPath(filepath.ToSlash(rel)).SetSizeBytes(int64(len(content))).SaveX(f.ctx)
 	c.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(f.slots[1]).ExecX(f.ctx)
 	c.ItemSlot.UpdateOneID(f.slots[1]).SetCoverage(itemslot.CoverageComplete).ExecX(f.ctx)
 }
