@@ -68,7 +68,7 @@ func missingJob() error {
 	return problem(http.StatusNotFound, "not_found", "Job not found.")
 }
 
-func (app *App) readJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
+func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
 	id, err := getJobID(call.JobID)
 	if err != nil {
 		return httpapi.Reply{}, err

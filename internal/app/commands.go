@@ -102,7 +102,7 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 	case "listTVWanted":
 		return app.listTVWanted(ctx, call)
 	case "getJob":
-		return app.readJob(ctx, call)
+		return app.getJob(ctx, call)
 	case "listJobs":
 		return app.listJobs(ctx, call)
 	case "cancelJob":
