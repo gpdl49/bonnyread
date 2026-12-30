@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/pathmap"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/repo"
@@ -342,7 +344,7 @@ func (work *SeedingAttempt) removeTorrent(ctx context.Context, row *ent.Download
 			return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(poll, time.Minute)) })
 		}
 		switch {
-		case !filepath.IsAbs(content) || !PathWithin(savePath, content) || work.overlapsLibrary(ctx, savePath):
+		case !filepath.IsAbs(content) || !pathmap.Within(savePath, content) || work.overlapsLibrary(ctx, savePath):
 			deleteData, detail = false, RetentionKeptOutside
 		case (linked || links.hardlink > 0) && (settings == nil || !settings.RemoveLinkedData):
 			deleteData, detail = false, RetentionKeptLinked
@@ -372,7 +374,7 @@ func CrossSeeded(ctx context.Context, adapter dlclient.TorrentAdapter, own, cont
 			continue
 		}
 		other := filepath.Clean(item.OutputPath)
-		if other == content || PathWithin(content, other) || PathWithin(other, content) {
+		if other == content || pathmap.Within(content, other) || pathmap.Within(other, content) {
 			return true, nil
 		}
 	}
@@ -383,11 +385,6 @@ func (work *SeedingAttempt) recordRemoval(ctx context.Context, row *ent.Download
 	return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
 		update.SetRetention(download.RetentionRemoved).SetDataDeleted(deleteData).SetRetentionDetail(detail)
 	}, -1)
-}
-
-func PathWithin(parent, child string) bool {
-	rel, err := filepath.Rel(parent, child)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
 func RegisterSeeding(db *store.Store, enqueue func(context.Context, *store.Tx, *ent.Download, time.Duration) error, register func(string, time.Duration, func(context.Context) (housekeeping.Result, error)) error) error {
