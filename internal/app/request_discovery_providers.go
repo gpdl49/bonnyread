@@ -11,7 +11,7 @@ import (
 )
 
 func (app *App) searchRequestMetadata(ctx context.Context, kind, query string) ([]requestpolicy.DiscoveryCandidate, error) {
-	page, err := app.tmdb.SearchTV(ctx, query, 1)
+	page, err := app.metadataSources.TMDb().SearchTV(ctx, query, 1)
 	if err != nil {
 		return nil, tvProviderProblem(err)
 	}
@@ -23,7 +23,7 @@ func (app *App) searchRequestMetadata(ctx context.Context, kind, query string) (
 }
 
 func (app *App) resolveRequestMetadata(ctx context.Context, kind, id string) (requestpolicy.DiscoveryReference, bool, error) {
-	resolved, err := tvresolve.Resolve(ctx, app.tmdb, app.tvdb, metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Series, ID: id})
+	resolved, err := tvresolve.Resolve(ctx, app.metadataSources.TMDb(), app.metadataSources.TVDB(), metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Series, ID: id})
 	if _, ok := errors.AsType[*tvresolve.SelectionRequired](err); ok {
 		return requestpolicy.DiscoveryReference{}, true, nil
 	}

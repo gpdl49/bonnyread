@@ -1,83 +1,106 @@
-package app
+package sources
 
 import (
 	"context"
 	"errors"
-	"net/http"
+	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/credentials"
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 )
 
-// Metadata source credentials (MET-085, MET-086). Values are write-only;
-// responses carry presence flags and the origin in use.
-
-// Credentials returns the metadata credential resolver over the catalog,
-// for the metadata source clients.
-func (app *App) Credentials() *credentials.Resolver {
-	return credentials.NewResolver(app.store.Catalog)
+// Settings operates on metadata settings and uses the caller's audit transaction.
+type Settings struct {
+	resolver  func() *credentials.Resolver
+	sources   *Sources
+	audit     identity.AuditTransaction
+	runHealth func(context.Context)
 }
 
-func (app *App) ListMetadataCredentials(ctx context.Context) (gen.MetadataCredentials, error) {
-	resolver := app.Credentials()
-	result := gen.MetadataCredentials{Sources: make([]gen.MetadataSourceCredentials, 0, len(projectkeys.Sources))}
+func NewSettings(resolver func() *credentials.Resolver, sources *Sources, audit identity.AuditTransaction, runHealth func(context.Context)) *Settings {
+	return &Settings{resolver: resolver, sources: sources, audit: audit, runHealth: runHealth}
+}
+
+type CredentialStatus struct {
+	Source       projectkeys.Source
+	Attribution  projectkeys.Attribution
+	Status       credentials.Status
+	PINSupported bool
+}
+
+func (settings *Settings) Credentials(ctx context.Context) ([]CredentialStatus, error) {
+	resolver := settings.resolver()
+	result := make([]CredentialStatus, 0, len(projectkeys.Sources))
 	for _, source := range projectkeys.Sources {
-		body, err := metadataSourceCredentials(ctx, resolver, source)
+		status, err := readCredentialStatus(ctx, resolver, source)
 		if err != nil {
-			return gen.MetadataCredentials{}, err
+			return nil, err
 		}
-		result.Sources = append(result.Sources, body)
+		result = append(result, status)
 	}
 	return result, nil
 }
 
-func metadataSourceCredentials(ctx context.Context, resolver *credentials.Resolver, source projectkeys.Source) (gen.MetadataSourceCredentials, error) {
+func readCredentialStatus(ctx context.Context, resolver *credentials.Resolver, source projectkeys.Source) (CredentialStatus, error) {
 	status, err := resolver.Status(ctx, source)
 	if err != nil {
-		return gen.MetadataSourceCredentials{}, err
+		return CredentialStatus{}, err
 	}
 	attribution, _ := projectkeys.AttributionFor(source)
-	return gen.MetadataSourceCredentials{
-		Source:          gen.MetadataCredentialSource(source),
-		Attribution:     gen.MetadataAttribution{Name: attribution.Name, Url: attribution.URL, Notice: attribution.Notice},
-		ProjectKey:      status.ProjectKey,
-		UserKey:         status.UserKey,
-		PinSupported:    credentials.Supported(source, credentials.KindPIN),
-		Pin:             status.PIN,
-		Origin:          originBody(status.Origin),
-		Validation:      gen.MetadataCredentialValidation(status.Validation),
-		LastValidatedAt: status.LastValidatedAt,
-	}, nil
+	return CredentialStatus{Source: source, Attribution: attribution, Status: status, PINSupported: credentials.Supported(source, credentials.KindPIN)}, nil
 }
 
-func (app *App) ReplaceMetadataCredential(ctx context.Context, source gen.MetadataCredentialSource, kind httpapi.MetadataCredentialKind, secret string) (gen.MetadataSourceCredentials, error) {
-	key := projectkeys.Source(source)
-	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		if err := credentials.SetUser(ctx, tx.Catalog, key, credentials.Kind(kind), secret); err != nil {
-			return metadataCredentialProblem(err)
+type TestOutcome string
+
+const (
+	TestNotConfigured TestOutcome = "not_configured"
+	TestOk            TestOutcome = "ok"
+	TestRejected      TestOutcome = "rejected"
+	TestUnreachable   TestOutcome = "unreachable"
+)
+
+type CredentialTest struct {
+	Source    projectkeys.Source
+	Outcome   TestOutcome
+	Origin    credentials.Origin
+	CheckedAt time.Time
+}
+
+var ErrNoCredentialTest = errors.New("metadata source has no credential test")
+
+// OriginLabel is the credential origin used in status, events and audit rows.
+func OriginLabel(origin credentials.Origin) string {
+	switch origin {
+	case credentials.OriginUser, credentials.OriginProject:
+		return string(origin)
+	default:
+		return "none"
+	}
+}
+
+func (settings *Settings) ReplaceCredential(ctx context.Context, key projectkeys.Source, kind credentials.Kind, secret string) (CredentialStatus, error) {
+	err := settings.audit(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
+		if err := credentials.SetUser(ctx, tx.Catalog, key, kind, secret); err != nil {
+			return err
 		}
 		return metadataCredentialAudit(ctx, tx, audit, "updated", key, kind)
 	})
 	if err != nil {
-		return gen.MetadataSourceCredentials{}, err
+		return CredentialStatus{}, err
 	}
-	app.runMetadataHealth(ctx)
-	return metadataSourceCredentials(ctx, app.Credentials(), key)
+	settings.runHealth(ctx)
+	return readCredentialStatus(ctx, settings.resolver(), key)
 }
 
-func (app *App) DeleteMetadataCredential(ctx context.Context, source gen.MetadataCredentialSource, kind httpapi.MetadataCredentialKind) error {
-	key := projectkeys.Source(source)
+func (settings *Settings) DeleteCredential(ctx context.Context, key projectkeys.Source, kind credentials.Kind) error {
 	changed := false
-	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		removed, err := credentials.DeleteUser(ctx, tx.Catalog, key, credentials.Kind(kind))
+	err := settings.audit(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
+		removed, err := credentials.DeleteUser(ctx, tx.Catalog, key, kind)
 		if err != nil {
-			return metadataCredentialProblem(err)
+			return err
 		}
 		if !removed {
 			return nil
@@ -86,15 +109,12 @@ func (app *App) DeleteMetadataCredential(ctx context.Context, source gen.Metadat
 		return metadataCredentialAudit(ctx, tx, audit, "deleted", key, kind)
 	})
 	if err == nil && changed {
-		app.runMetadataHealth(ctx)
+		settings.runHealth(ctx)
 	}
 	return err
 }
 
-// metadataCredentialAudit records the change without the value (IAM-092)
-// and publishes it, so every node re-evaluates the degraded-source issue:
-// a change resets the stored test verdict.
-func metadataCredentialAudit(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, action string, source projectkeys.Source, kind httpapi.MetadataCredentialKind) error {
+func metadataCredentialAudit(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, action string, source projectkeys.Source, kind credentials.Kind) error {
 	if err := audit.Record(identity.AuditRecord{Action: "metadata_credential." + action, Outcome: auditevent.OutcomeOk,
 		TargetType: "metadata_credential", TargetID: string(source) + ":" + string(kind)}); err != nil {
 		return err
@@ -104,15 +124,48 @@ func metadataCredentialAudit(ctx context.Context, tx *store.Tx, audit *identity.
 	})
 }
 
-func metadataCredentialProblem(err error) error {
-	switch {
-	case errors.Is(err, credentials.ErrUnknownSource):
-		return problem(http.StatusNotFound, "not_found", "That metadata source has no credentials.")
-	case errors.Is(err, credentials.ErrUnsupportedKind):
-		return problem(http.StatusUnprocessableEntity, "validation_failed", "This metadata source does not take a PIN.")
-	case errors.Is(err, credentials.ErrInvalidSecret):
-		return problem(http.StatusUnprocessableEntity, "validation_failed", "Enter a value of printable characters, up to 1024 long.")
-	default:
-		return err
+func (settings *Settings) TestCredential(ctx context.Context, key projectkeys.Source) (CredentialTest, error) {
+	if !projectkeys.Known(key) {
+		return CredentialTest{}, credentials.ErrUnknownSource
 	}
+	var validate metadataValidator
+	if settings.sources != nil {
+		validate = settings.sources.validators[key]
+	}
+	if validate == nil {
+		return CredentialTest{}, ErrNoCredentialTest
+	}
+	check, err := validate(ctx)
+	if err != nil {
+		return CredentialTest{}, err
+	}
+	checkedAt := time.Now().UTC().Truncate(time.Millisecond)
+	result := CredentialTest{Source: key, Outcome: check.outcome, Origin: check.origin, CheckedAt: checkedAt}
+	err = settings.audit(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
+		verdict := credentials.ValidationUnknown
+		switch check.outcome {
+		case TestOk:
+			verdict = credentials.ValidationValid
+		case TestRejected:
+			verdict = credentials.ValidationInvalid
+		}
+		if verdict != credentials.ValidationUnknown {
+			if _, err := credentials.RecordValidation(ctx, tx.Catalog, key, check.origin, check.key, verdict, checkedAt); err != nil {
+				return err
+			}
+		}
+		if err := audit.Record(identity.AuditRecord{Action: "metadata_credential.tested", Outcome: auditevent.OutcomeOk,
+			TargetType: "metadata_credential", TargetID: string(key) + ":api_key",
+			Diff: map[string]any{"outcome": string(check.outcome), "origin": OriginLabel(result.Origin)}}); err != nil {
+			return err
+		}
+		return tx.Publish(ctx, "health", eventCredentialTested, map[string]string{
+			"type": eventCredentialTested, "source": string(key), "origin": OriginLabel(result.Origin), "outcome": string(check.outcome),
+		})
+	})
+	if err != nil {
+		return CredentialTest{}, err
+	}
+	settings.runHealth(ctx)
+	return result, nil
 }

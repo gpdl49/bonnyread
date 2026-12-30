@@ -1,16 +1,10 @@
-package app
+package sources
 
 import (
 	"context"
 	"errors"
-	"net/http"
 	"strconv"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
-	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -20,25 +14,24 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
-// discoveryCacheEntries bounds the per-node discovery LRU (MET-101).
-const discoveryCacheEntries = 1024
+type DiscoveryQuery struct {
+	Kind     metadata.EntityKind
+	List     metadata.DiscoverList
+	Filter   *metadata.DiscoverFilter
+	Related  string // TMDb ID
+	Relation metadata.Relation
+	Page     int
+}
 
-// Discover runs a discovery read for a principal with discover:read for the
-// kind (MET-100) and joins the results' TMDb IDs against the catalog for
-// library status (MET-102). Status is given only when the principal's
-// library:read covers every library group of the kind; otherwise it is
-// withheld for every result, so the answer does not depend on scope (IAM-064).
-func (app *App) Discover(ctx context.Context, operation string, query requestapi.DiscoveryQuery) (gen.DiscoveryPage, error) {
-	kind := access.KindMovie
-	if query.Kind == metadata.Series {
-		kind = access.KindTV
-	}
-	p := requestPrincipal(ctx)
-	if err := httpapi.AuthorizeDiscover(p, kind); err != nil {
-		return gen.DiscoveryPage{}, requestapi.RecordDenied(ctx, app.AuditDenied, operation, err)
-	}
+var ErrInvalidRelatedID = errors.New("invalid related TMDb ID")
+
+func (sources *Sources) Discover(ctx context.Context, query DiscoveryQuery) (metadata.DiscoverPage, error) {
 	if query.Page == 0 {
 		query.Page = 1
+	}
+	var discoverer metadata.Discoverer
+	if sources != nil {
+		discoverer = sources.discoverer
 	}
 	var page metadata.DiscoverPage
 	var err error
@@ -46,73 +39,32 @@ func (app *App) Discover(ctx context.Context, operation string, query requestapi
 	case query.Filter != nil:
 		filter := *query.Filter
 		filter.Page = query.Page
-		page, err = app.discoverer.Discover(ctx, query.Kind, filter)
+		page, err = discoverer.Discover(ctx, query.Kind, filter)
 	case query.Related != "":
 		id, parseErr := strconv.ParseInt(query.Related, 10, 64)
 		if parseErr != nil || id <= 0 {
-			return gen.DiscoveryPage{}, problem(http.StatusBadRequest, "validation_failed", "Choose a valid TMDb ID.")
+			return metadata.DiscoverPage{}, ErrInvalidRelatedID
 		}
 		ref := metadata.Ref{Source: tmdb.SourceID, Kind: query.Kind, ID: query.Related}
-		page, err = app.discoverer.Related(ctx, ref, query.Relation, query.Page)
+		page, err = discoverer.Related(ctx, ref, query.Relation, query.Page)
 	default:
-		page, err = app.discoverer.List(ctx, query.Kind, query.List, query.Page)
+		page, err = discoverer.List(ctx, query.Kind, query.List, query.Page)
 	}
-	if err != nil {
-		return gen.DiscoveryPage{}, discoveryProblem(err)
-	}
-	out := gen.DiscoveryPage{Page: max(page.Page, 1), TotalPages: page.TotalPages, LibraryStatus: gen.Withheld,
-		Results: make([]gen.DiscoveryResult, 0, len(page.Items))}
-	ids := make([]string, 0, len(page.Items))
-	for _, item := range page.Items {
-		result := gen.DiscoveryResult{TmdbId: item.Ref.ID, Title: item.Title}
-		if item.Year > 0 {
-			year := item.Year
-			result.Year = &year
-		}
-		if item.Overview != "" {
-			overview := item.Overview
-			result.Overview = &overview
-		}
-		out.Results = append(out.Results, result)
-		ids = append(ids, item.Ref.ID)
-	}
-	if all, _ := access.ScopeFilter(p, "library:read").LibraryGroups(kind); !all {
-		return out, nil
-	}
-	statuses, err := libraryStatus(ctx, app.store.Catalog, query.Kind, ids)
-	if err != nil {
-		return gen.DiscoveryPage{}, err
-	}
-	out.LibraryStatus = gen.Included
-	for i := range out.Results {
-		slots := statuses[out.Results[i].TmdbId]
-		if slots == nil {
-			slots = []gen.DiscoverySlotStatus{}
-		}
-		out.Results[i].Library = &slots
-	}
-	return out, nil
+	return page, err
 }
 
-func discoveryProblem(err error) error {
-	if errors.Is(err, metadata.ErrNotFound) {
-		return problem(http.StatusNotFound, "not_found", "TMDb could not find this title.")
-	}
-	if _, ok := errors.AsType[*metadata.AuthError](err); ok {
-		return problem(http.StatusBadGateway, "upstream_auth_failed", "TMDb needs a valid credential.")
-	}
-	if errors.Is(err, context.Canceled) {
-		return err
-	}
-	return problem(http.StatusServiceUnavailable, "provider_unavailable", "TMDb is unavailable.")
+type SlotStatus struct {
+	SlotID    string
+	Monitored bool
+	Status    string
 }
 
-// libraryStatus maps TMDb IDs to the slots their catalog title is in. The
+// LibraryStatus maps TMDb IDs to the slots their catalog title is in. The
 // join is ExternalID(provider tmdb) → item (movie) or entity (series) →
 // Title → TitleSlot, with each slot's status counted over its ItemSlots
 // (DOM-090 without the released refinement). No status is stored (MET-102).
-func libraryStatus(ctx context.Context, client *ent.Client, kind metadata.EntityKind, ids []string) (map[string][]gen.DiscoverySlotStatus, error) {
-	out := map[string][]gen.DiscoverySlotStatus{}
+func LibraryStatus(ctx context.Context, client *ent.Client, kind metadata.EntityKind, ids []string) (map[string][]SlotStatus, error) {
+	out := map[string][]SlotStatus{}
 	if len(ids) == 0 {
 		return out, nil
 	}
@@ -182,15 +134,15 @@ func libraryStatus(ctx context.Context, client *ent.Client, kind metadata.Entity
 				monitored = true
 			}
 		}
-		status := gen.DiscoverySlotStatusStatusPartial
+		status := "partial"
 		switch {
 		case covered == 0:
-			status = gen.DiscoverySlotStatusStatusNone
+			status = "none"
 		case covered == len(items):
-			status = gen.DiscoverySlotStatusStatusComplete
+			status = "complete"
 		}
 		tmdbID := byTitle[slot.TitleID]
-		out[tmdbID] = append(out[tmdbID], gen.DiscoverySlotStatus{SlotId: slot.SlotDefinitionID, Monitored: monitored, Status: status})
+		out[tmdbID] = append(out[tmdbID], SlotStatus{SlotID: slot.SlotDefinitionID, Monitored: monitored, Status: status})
 	}
 	return out, nil
 }

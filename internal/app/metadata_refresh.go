@@ -74,10 +74,10 @@ func (app *App) addMetadataRefreshWorkers(workers *river.Workers) {
 
 func (app *App) refreshPlanner() *refresh.Planner {
 	feeds := []refresh.Feed{{
-		Source: tvdb.SourceID, Feed: app.tvdb, Kinds: []metadata.EntityKind{metadata.Series, metadata.Episode},
+		Source: tvdb.SourceID, Feed: app.metadataSources.TVDB(), Kinds: []metadata.EntityKind{metadata.Series, metadata.Episode},
 		Namespaces: []string{string(metadata.Series)}, Window: 90 * 24 * time.Hour, WindowError: tvdb.ErrChangeWindow,
 	}, {
-		Source: tmdb.SourceID, Feed: app.tmdb, Kinds: []metadata.EntityKind{metadata.Series},
+		Source: tmdb.SourceID, Feed: app.metadataSources.TMDb(), Kinds: []metadata.EntityKind{metadata.Series},
 		Namespaces: []string{refresh.TMDbNamespace, string(metadata.Series)}, Window: 14 * 24 * time.Hour,
 		WindowError: tmdb.ErrChangeWindow, Spread: true,
 	}}
@@ -85,7 +85,7 @@ func (app *App) refreshPlanner() *refresh.Planner {
 }
 
 func (app *App) tvRefresher() *refresh.TV {
-	return &refresh.TV{Store: app.store, Assembler: app.tvAssembler, TMDb: app.tmdb, Now: app.clock}
+	return &refresh.TV{Store: app.store, Assembler: app.metadataSources.Assembler(), TMDb: app.metadataSources.TMDb(), Now: app.clock}
 }
 
 type metadataRefreshPlanWorker struct {
@@ -115,7 +115,7 @@ func (app *App) planMetadataRefresh(ctx context.Context) error {
 		priorities[i] = string(priority)
 	}
 	for source, budget := range refreshBudget {
-		if gate := app.metadataGates[source]; gate != nil {
+		if gate := app.metadataSources.Gate(source); gate != nil {
 			left, _, err := gate.CoolingDown(ctx)
 			if err != nil {
 				return err

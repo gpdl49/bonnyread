@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/sources"
+
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
@@ -33,12 +35,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
-	"github.com/gpdl49/bonnyread/internal/domain/metadata"
-	"github.com/gpdl49/bonnyread/internal/domain/metadata/cooldown"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
-	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
-	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
-	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
@@ -51,7 +48,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
 	pluginservice "github.com/gpdl49/bonnyread/internal/platform/plugins/service"
-	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -186,17 +182,11 @@ type App struct {
 	federation  *identity.Federation
 	localSignIn *identity.LocalSignIn
 
-	scans *scanService // library scan and watch (scan.go)
-	// Metadata sources (metadata_sources.go).
-	tvdb               *tvdb.Client
-	tmdb               *tmdb.Client
-	metadataGates      map[metadata.SourceID]*cooldown.Gate
-	discoverer         metadata.Discoverer // TMDb behind a per-node cache (MET-101)
-	tvAssembler        *tvassemble.Assembler
-	metadataValidators map[projectkeys.Source]metadataValidator
-	tailer             *store.ChangeTailer
-	events             *httpapi.StoreEventLog
-	node               *node.Service
+	scans           *scanService // library scan and watch (scan.go)
+	metadataSources *sources.Sources
+	tailer          *store.ChangeTailer
+	events          *httpapi.StoreEventLog
+	node            *node.Service
 
 	draining atomic.Bool
 	started  atomic.Bool

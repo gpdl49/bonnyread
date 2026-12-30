@@ -1179,6 +1179,8 @@
   TestXEMPreservesPriorMappings
   TestXEMRejectsMappingAcrossRenumber
   TestXEMRejectsMappingAcrossSceneUpdate
+[internal/domain/metadata/sources]
+  TestTVDBClientFollowsCredentialChanges
 [internal/domain/metadata/tmdb]
   TestChangeCursorBoundaries
   TestChangesDiscardPartialBatch
@@ -1411,7 +1413,6 @@
   TestConformancePostgres
   TestConformanceSQLite
   TestResolvedValuesAreRedacted
-  TestTVDBClientFollowsCredentialChanges
   TestValuesNeverFormat
 [internal/platform/dotnetregex]
   FuzzPrefilter
