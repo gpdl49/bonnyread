@@ -32,7 +32,7 @@ func TestIndexerCatalogueHTTP(t *testing.T) {
 		"a.yml":   tracker("a", "Albatross", "public", "en-US"),
 		"b.yml":   tracker("b", "Bluebird", "semi-private", "fr-FR"),
 		"c.yml":   tracker("c", "Curlew", "private", "en-GB"),
-		"yts.yml": tracker("yts", "YTS", "public", "en-US"),
+		"yts.yml": strings.Replace(tracker("yts", "YTS", "public", "en-US"), "path: browse", "path: https://separate.invalid/search", 1),
 	})
 	for _, tc := range []struct {
 		query string

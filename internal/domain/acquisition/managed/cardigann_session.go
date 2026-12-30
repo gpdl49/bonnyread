@@ -93,8 +93,10 @@ func (s *cardigannSession) restore(client *engine.Client, row *ent.IndexerSessio
 	}
 }
 
-// withClaim makes session creation mutually exclusive with deleting the
-// indexer. A subsequent claim can only update the row created here.
+// withClaim uses the same writer transaction as indexer deletion. On
+// PostgreSQL Store.Transact locks the first migration-ledger row before
+// either transaction reads the indexer. On SQLite it starts an immediate
+// writer transaction. The claim itself can only update an existing row.
 func (s *cardigannSession) withClaim(ctx context.Context, done func(context.Context) (bool, error), work func(context.Context, claim.Claim) error) error {
 	if err := s.app.store.Transact(ctx, func(tx *store.Tx) error {
 		exists, err := tx.Catalog.Indexer.Query().Where(indexer.IDEQ(s.indexerID)).Exist(ctx)

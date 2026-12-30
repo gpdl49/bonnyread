@@ -71,6 +71,27 @@ func TestPinnedPublicFixtures(t *testing.T) {
 	t.Logf("%d supported public definitions have a recorded fixture, %d lack one", recorded, missing)
 }
 
+// TestPinnedSeparateSearchAddresses verifies OPN-142 using the feed's
+// definitions and the general search request check, without network I/O.
+func TestPinnedSeparateSearchAddresses(t *testing.T) {
+	dir := os.Getenv("BONNYREAD_CARDIGANN_VERIFIED_DIR")
+	if dir == "" {
+		t.Skip("run scripts/check-cardigann-golden for the pinned feed")
+	}
+	for _, name := range []string{"thepiratebay.yml", "yts.yml"} {
+		t.Run(name, func(t *testing.T) {
+			body, err := os.ReadFile(filepath.Join(dir, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, reason := Inspect(name, body)
+			if reason != separateSearchAddress {
+				t.Errorf("support reason %q, want %q", reason, separateSearchAddress)
+			}
+		})
+	}
+}
+
 // The build and image take their application inputs from the checkout. Keep
 // the verified feed outside those inputs, even under a different file name.
 func TestPinnedDefinitionsAreNotBuildInputs(t *testing.T) {

@@ -13,10 +13,6 @@ const separateSearchAddress = "searches through a separate address"
 // UnsupportedReason checks the constructs the engine needs to run a
 // definition using its advertised default site. This makes no HTTP requests.
 func (d *Definition) UnsupportedReason() string {
-	switch d.ID {
-	case "thepiratebay", "yts": // OPN-142
-		return separateSearchAddress
-	}
 	if len(d.Links) == 0 {
 		return "does not provide a usable tracker address"
 	}

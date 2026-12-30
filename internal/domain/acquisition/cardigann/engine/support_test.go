@@ -25,8 +25,6 @@ search:
 		{name: "post-with-selector", login: "login: {method: post, selectorinputs: {token: {selector: input}}}", reason: "uses sign-in form fields"},
 		{name: "external-login", login: "login: {method: post, path: 'https://elsewhere.invalid/'}", reason: "signs in through a separate address"},
 		{name: "external-search", path: "https://elsewhere.invalid/", reason: separateSearchAddress},
-		{name: "thepiratebay", reason: separateSearchAddress},
-		{name: "yts", reason: separateSearchAddress},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			body := "id: " + tc.name + "\nname: Fixture\nlinks: [https://tracker.invalid/]\ncaps: {}\nsettings: [{name: cookie, type: text}, {name: oneurl, type: text}]\n" + tc.login + search
