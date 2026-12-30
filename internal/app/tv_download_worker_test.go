@@ -121,11 +121,22 @@ func (gate *tvGateWorker) Work(ctx context.Context, _ *river.Job[tvGateArgs]) er
 	return nil
 }
 
+// The gate keeps search dispatch jobs queued so these tests can control
+// the download worker one observation at a time.
+type tvSearchDispatchStub struct {
+	river.WorkerDefaults[managed.SearchQueueDispatchArgs]
+}
+
+func (*tvSearchDispatchStub) Work(context.Context, *river.Job[managed.SearchQueueDispatchArgs]) error {
+	return nil
+}
+
 func (f *tvWorkerFixture) holdQueue(extraQueues ...string) {
 	f.Helper()
 	gate := &tvGateWorker{running: make(chan context.Context, 1), release: make(chan struct{})}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, gate)
+	river.AddWorker(workers, &tvSearchDispatchStub{})
 	river.AddWorker(workers, &worker{app: f.app})
 	river.AddWorker(workers, &tvImportRecoveryWorker{app: f.app})
 	river.AddWorker(workers, &tvPackWorker{app: f.app})
