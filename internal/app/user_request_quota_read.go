@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 
@@ -63,7 +64,7 @@ func (app *App) readRequestQuota(ctx context.Context, actor access.Principal, su
 			if err != nil {
 				return err
 			}
-			usage, err := tx.UserRequestQuota(ctx, subjectID, kind, quota, now)
+			usage, err := repo.UserRequestQuota(ctx, tx, subjectID, kind, quota, now)
 			if err != nil {
 				return err
 			}

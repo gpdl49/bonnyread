@@ -1,65 +1,63 @@
-package app
+package request
 
 import (
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"math"
 	"slices"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
-// quotaOverrides contains backend-selected settings for one user and media kind.
+// repo.RequestQuotaOverrides contains backend-selected settings for one user and media kind.
 // A missing row inherits. A present row with a nil Limit explicitly grants unlimited.
-type quotaOverrides = store.RequestQuotaOverrides
 
-func resolveRequestQuota(p access.Principal, kind slotdefinition.MediaKind, overrides quotaOverrides) (request.Quota, error) {
+func ResolveRequestQuota(p access.Principal, kind slotdefinition.MediaKind, overrides repo.RequestQuotaOverrides) (request.Quota, error) {
 	if err := slotdefinition.MediaKindValidator(kind); err != nil {
 		return request.Quota{}, err
 	}
-	roles := httpapi.RequestCreateRoles(p, string(kind))
+	roles := RequestCreateRoles(p, string(kind))
 	if len(roles) == 0 {
 		return request.Quota{}, errors.New("no role grants request creation for kind")
 	}
 	if overrides.User != nil {
-		return checkedRequestQuota(*overrides.User)
+		return CheckRequestQuota(*overrides.User)
 	}
 
 	var candidates []request.Quota
 	for _, role := range roles {
-		q, ok, err := roleRequestQuota(kind, role, overrides.Roles)
+		q, ok, err := RoleRequestQuota(kind, role, overrides.Roles)
 		if err != nil {
 			return request.Quota{}, err
 		}
 		if !ok {
 			continue
 		}
-		if _, err := checkedRequestQuota(q); err != nil {
+		if _, err := CheckRequestQuota(q); err != nil {
 			return request.Quota{}, fmt.Errorf("role %q: %w", role, err)
 		}
 		candidates = append(candidates, q)
 	}
 	if len(candidates) == 0 {
 		if overrides.Global != nil {
-			return checkedRequestQuota(*overrides.Global)
+			return CheckRequestQuota(*overrides.Global)
 		}
 		// Built-in global fallback is unlimited, measured over seven days.
 		return request.Quota{Days: 7}, nil
 	}
 
-	return mostGenerousRoleQuota(candidates)
+	return MostGenerousRoleQuota(candidates)
 }
 
-// roleRequestQuota returns the configured policy or the built-in role fallback.
+// RoleRequestQuota returns the configured policy or the built-in role fallback.
 // A Requester's other kinds and custom roles without defaults inherit global.
-func roleRequestQuota(kind slotdefinition.MediaKind, role string, configured map[string]request.Quota) (request.Quota, bool, error) {
+func RoleRequestQuota(kind slotdefinition.MediaKind, role string, configured map[string]request.Quota) (request.Quota, bool, error) {
 	if q, ok := configured[role]; ok {
 		return q, true, nil
 	}
@@ -72,7 +70,7 @@ func roleRequestQuota(kind slotdefinition.MediaKind, role string, configured map
 	return q, true, err
 }
 
-func mostGenerousRoleQuota(candidates []request.Quota) (request.Quota, error) {
+func MostGenerousRoleQuota(candidates []request.Quota) (request.Quota, error) {
 	// Check all candidates: an unlimited third role may dominate two
 	// otherwise incomparable finite windows. Equivalent admission rules with
 	// different reporting windows still leave IAM-084 usage ambiguous.
@@ -91,7 +89,7 @@ func mostGenerousRoleQuota(candidates []request.Quota) (request.Quota, error) {
 	return *best, nil
 }
 
-func checkedRequestQuota(q request.Quota) (request.Quota, error) {
+func CheckRequestQuota(q request.Quota) (request.Quota, error) {
 	if err := q.Validate(); err != nil {
 		return request.Quota{}, err
 	}
@@ -111,11 +109,11 @@ func allowsQuota(a, b request.Quota) bool {
 	return b.Limit != nil && (*b.Limit == 0 || (a.Days <= b.Days && *a.Limit >= *b.Limit))
 }
 
-// resolveRequestSlotRights resolves one selected slot. A nil list inherits
+// ResolveRequestSlotRights resolves one selected slot. A nil list inherits
 // its IAM-069 default; an explicitly empty list grants no roles. The write
 // authorizer still matches each list against create grants on the target.
-func resolveRequestSlotRights(defaultSlot bool, overrides httpapi.RequestSlotRights) httpapi.RequestSlotRights {
-	rights := httpapi.DefaultRequestSlotRights(defaultSlot)
+func ResolveRequestSlotRights(defaultSlot bool, overrides RequestSlotRights) RequestSlotRights {
+	rights := DefaultRequestSlotRights(defaultSlot)
 	if overrides.RequestableBy != nil {
 		rights.RequestableBy = overrides.RequestableBy
 	}

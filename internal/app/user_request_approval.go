@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"net/http"
 	"strconv"
 	"time"
@@ -14,7 +15,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -74,7 +75,7 @@ func (app *App) ApproveUserRequest(ctx context.Context, id string, params gen.Ap
 				return problem(409, "conflict", "Only pending requests can be approved.")
 			}
 			if bypass {
-				if err := tx.BypassUserRequestQuota(ctx, row.ID); err != nil {
+				if err := repo.BypassUserRequestQuota(ctx, tx, row.ID); err != nil {
 					return err
 				}
 			}
@@ -147,8 +148,8 @@ func (app *App) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent.Int
 	if err != nil {
 		return nil, requestFulfilmentProblem(err)
 	}
-	if err := tx.TransitionUserRequest(ctx, row.ID, request.Pending, request.Approved, actor); err != nil {
-		if errors.Is(err, store.ErrRequestStateConflict) {
+	if err := repo.TransitionUserRequest(ctx, tx, row.ID, request.Pending, request.Approved, actor); err != nil {
+		if errors.Is(err, repo.ErrRequestStateConflict) {
 			return nil, problem(409, "conflict", "Request state has changed.")
 		}
 		return nil, err

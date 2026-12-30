@@ -608,8 +608,6 @@
   TestRequestTVSearchImmediate
   TestRequestWorkflowOverHTTP
   TestRescueHonorsTVFileTimeout
-  TestResolveRequestQuota
-  TestResolveRequestSlotRights
   TestRestoredTVDownloadHasNoEffects
   TestRestoredTVJournalIsNotPlaced
   TestRestructureSnapshot
@@ -1784,12 +1782,23 @@
   TestUpstreamIssueReferences
   TestUpstreamProvenanceRequiresPinnedAttribution
 [internal/domain/request]
+  TestResolveRequestQuota
+  TestResolveRequestSlotRights
+[internal/domain/request/model]
   TestBuiltInQuota
   TestLifecycle
   TestNormalizeDeclineReason
   TestQuotaMeasure
   TestSeasonSets
   TestValidation
+[internal/domain/request/repo]
+  TestDeclineUserRequest
+  TestRequestPolicyStorage
+  TestUserRequestContention
+  TestUserRequestOverlap
+  TestUserRequestQuota
+  TestUserRequestQuotaWindow
+  TestUserRequestStorage
 [internal/domain/settingspreview]
   TestCanceledContext
   TestDeadlineKeepsCompletedFields
@@ -1991,7 +2000,6 @@
   TestCreateTVEpisodeFromAirSchedule
   TestCredentialUpgradeFromPreviousSchema
   TestDatabaseConfigHidesCredentials
-  TestDeclineUserRequest
   TestDownloadPhaseTable
   TestDownloadPhaseWritesFollowTheTable
   TestDownloadPolicyMigrationSeedsDefaults
@@ -2095,7 +2103,6 @@
   TestRefreshTVSeriesUpdatesAndAdds
   TestRemoveAdultCatalogUpgrade
   TestRemoveTitle
-  TestRequestPolicyStorage
   TestRestoredTVDownloadIsFrozen
   TestRetractImportLists
   TestSQLiteConformanceBackupWhileRunning
@@ -2140,12 +2147,7 @@
   TestUpgradeOldCatalogForAdoption
   TestUpgradeToIdentityScopes
   TestUpgradeToLoginThrottles
-  TestUserRequestContention
   TestUserRequestMigration
-  TestUserRequestOverlap
-  TestUserRequestQuota
-  TestUserRequestQuotaWindow
-  TestUserRequestStorage
   TestUserRequestUpgradeKeepsRows
   TestWatcherNodesMigrationUpgrade
   TestXEMPreservesPriorMappings

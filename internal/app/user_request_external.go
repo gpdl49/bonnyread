@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,7 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvresolve"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
@@ -124,7 +125,7 @@ func (app *App) resolveExternalRequest(ctx context.Context, p access.Principal, 
 func (app *App) refuseExcludedRef(ctx context.Context, provider, namespace, value string) error {
 	var excluded bool
 	err := app.store.Transact(ctx, func(tx *store.Tx) (err error) {
-		excluded, err = tx.RequestExcludedRef(ctx, provider, namespace, value)
+		excluded, err = repo.RequestExcludedRef(ctx, tx, provider, namespace, value)
 		return err
 	})
 	if err == nil && excluded {

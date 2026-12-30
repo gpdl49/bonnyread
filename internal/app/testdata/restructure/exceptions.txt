@@ -18,5 +18,3 @@ internal/platform/store internal/domain/profiles/merge test
 internal/platform/store internal/domain/profiles/pcdcodec production
 internal/platform/store internal/domain/profiles/validate production
 internal/platform/store internal/domain/profiles/validate test
-internal/platform/store internal/domain/request production
-internal/platform/store internal/domain/request test

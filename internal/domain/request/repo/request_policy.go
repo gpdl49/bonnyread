@@ -1,4 +1,4 @@
-package store
+package repo
 
 import (
 	"context"
@@ -8,7 +8,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
@@ -21,13 +22,13 @@ type RequestQuotaOverrides struct {
 	Global *request.Quota
 }
 
-func (tx *Tx) LoadRequestQuotas(ctx context.Context, userID string, kind slotdefinition.MediaKind, roleIDs []string) (RequestQuotaOverrides, error) {
+func LoadRequestQuotas(ctx context.Context, tx *store.Tx, userID string, kind slotdefinition.MediaKind, roleIDs []string) (RequestQuotaOverrides, error) {
 	var empty RequestQuotaOverrides
 	if err := slotdefinition.MediaKindValidator(kind); err != nil {
 		return empty, err
 	}
 	var found int
-	if err := tx.SQL.QueryRowContext(ctx, Bind(tx.postgres, "SELECT 1 FROM users WHERE id = ?"), userID).Scan(&found); err != nil {
+	if err := tx.SQL.QueryRowContext(ctx, store.Bind(tx.IsPostgres(), "SELECT 1 FROM users WHERE id = ?"), userID).Scan(&found); err != nil {
 		return empty, err
 	}
 
@@ -43,7 +44,7 @@ func (tx *Tx) LoadRequestQuotas(ctx context.Context, userID string, kind slotdef
 		scope += " OR default_subject IN (?" + strings.Repeat(",?", len(roleIDs)-1) + ")"
 	}
 	query := "SELECT user_id, default_subject, days, unit_limit FROM request_quota WHERE media_kind = ? AND (" + scope + ")"
-	rows, err := tx.SQL.QueryContext(ctx, Bind(tx.postgres, query), args...)
+	rows, err := tx.SQL.QueryContext(ctx, store.Bind(tx.IsPostgres(), query), args...)
 	if err != nil {
 		return empty, err
 	}
@@ -83,11 +84,11 @@ type RequestSlotPolicy struct {
 	AutoApproveFor     []string
 }
 
-func (tx *Tx) LoadRequestSlotPolicy(ctx context.Context, id string, kind slotdefinition.MediaKind) (RequestSlotPolicy, error) {
+func LoadRequestSlotPolicy(ctx context.Context, tx *store.Tx, id string, kind slotdefinition.MediaKind) (RequestSlotPolicy, error) {
 	var p RequestSlotPolicy
 	var allowed, auto []byte
 	const query = "SELECT default_for_requests, requestable_by, auto_approve_for FROM slot_definitions WHERE id = ? AND media_kind = ?"
-	if err := tx.SQL.QueryRowContext(ctx, Bind(tx.postgres, query), id, kind).Scan(&p.DefaultForRequests, &allowed, &auto); err != nil {
+	if err := tx.SQL.QueryRowContext(ctx, store.Bind(tx.IsPostgres(), query), id, kind).Scan(&p.DefaultForRequests, &allowed, &auto); err != nil {
 		return RequestSlotPolicy{}, err
 	}
 	var err error
