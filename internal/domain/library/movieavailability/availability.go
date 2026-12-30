@@ -19,15 +19,19 @@ type Dates struct {
 
 // ReleaseDates reads the projection M1 already writes and retains during a
 // terms purge. Prefer the earliest US date per type, then the earliest date
-// worldwide. Limited and wide theatrical dates both count as cinema.
+// worldwide. Limited and wide theatrical dates both count as cinema, and a
+// TV release counts as digital. A movie with no dated release at all uses its
+// main release date as the cinema date; otherwise it would wait for ever.
 func ReleaseDates(doc json.RawMessage) Dates {
 	var projection struct {
 		Releases []tmdb.CountryReleases `json:"release_dates"`
+		Main     string                 `json:"release_date"`
 	}
 	if json.Unmarshal(doc, &projection) != nil {
 		return Dates{}
 	}
 	var us, worldwide Dates
+	listed := false
 	for _, country := range projection.Releases {
 		for _, release := range country.ReleaseDates {
 			at, err := time.Parse(time.RFC3339, release.ReleaseDate)
@@ -37,12 +41,16 @@ func ReleaseDates(doc json.RawMessage) Dates {
 			if err != nil || at.IsZero() {
 				continue
 			}
+			listed = true
 			date := time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, time.UTC)
 			worldwide.add(release.Type, &date)
 			if country.Country == "US" {
 				us.add(release.Type, &date)
 			}
 		}
+	}
+	if main, err := time.Parse(time.DateOnly, projection.Main); err == nil && !listed {
+		worldwide.Cinema = &main
 	}
 	return Dates{Cinema: prefer(us.Cinema, worldwide.Cinema), Digital: prefer(us.Digital, worldwide.Digital),
 		Physical: prefer(us.Physical, worldwide.Physical)}
@@ -52,7 +60,7 @@ func (d *Dates) add(kind int, date *time.Time) {
 	switch kind {
 	case 2, 3:
 		d.Cinema = earlier(d.Cinema, date)
-	case 4:
+	case 4, 6:
 		d.Digital = earlier(d.Digital, date)
 	case 5:
 		d.Physical = earlier(d.Physical, date)
