@@ -168,6 +168,8 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 				removal = download.RemovalRemoveData
 			}
 			update.SetRemoval(removal).SetRetentionDetail(seedRetentionDetail(verdict.Reason))
+		} else if row.RetentionDetail == DetailClientTargetChanged {
+			update.SetRetentionDetail(RetentionSeeding)
 		}
 	}, next)
 }

@@ -81,13 +81,13 @@ func TestQueuedTorrentActionsRequireCapturedClient(t *testing.T) {
 					db.TorrentClient.Create().SetID(torrenttransport.MovieClientID).SetURL(original.URL).
 						SetMode(torrentclient.ModeCookie).SetUsername("downloader").SetSecret(originalSecret).SaveX(ctx)
 					create := db.Download.Create().SetID("fixture-download").SetReleaseID("fixture-torrent").
-						SetReleaseTitle("Fixture").SetClientID(qbtest.Hash)
+						SetReleaseTitle("Fixture").SetNzbURL("magnet:?xt=urn:btih:" + qbtest.Hash).SetClientID(qbtest.Hash)
 					if variant != "legacy_unbound" {
 						create.SetTorrentTarget(target)
 					}
 					row := create.SaveX(ctx)
 					err := first.store.Transact(ctx, func(tx *store.Tx) error {
-						for _, action := range []string{downloads.ClientStop, downloads.ClientStart, downloads.ClientRelabel, downloads.ClientReannounce, downloads.ClientSkipFiles} {
+						for _, action := range []string{downloads.ClientStop, downloads.ClientRelabel, downloads.ClientReannounce, downloads.ClientSkipFiles} {
 							args := downloads.ClientActionArgs{Client: torrenttransport.MovieClientID, Download: row.ID, Action: action,
 								Ref: qbtest.Hash, Label: "fixture", Files: []int{0}}
 							if variant == "legacy" || variant == "legacy_unbound" {
@@ -116,8 +116,8 @@ func TestQueuedTorrentActionsRequireCapturedClient(t *testing.T) {
 					}
 					return list.Jobs
 				}()
-				if len(jobs) != 5 {
-					t.Fatalf("queued %d actions, want five", len(jobs))
+				if len(jobs) != 4 {
+					t.Fatalf("queued %d actions, want four", len(jobs))
 				}
 
 				app := openTestApp(t, config)
@@ -277,8 +277,11 @@ func startIdentityTestJob(t *testing.T, app *App, target, action string) attempt
 }
 
 func TestQueuedTorrentAddAndRemovalRequireCapturedClient(t *testing.T) {
-	for _, action := range []string{"submit", "seed_remove", "seed_stop"} {
+	for _, action := range []string{"submit", "seed_remove", "seed_stop", "seed_poll"} {
 		for _, variant := range []string{"unchanged", "password", "replacement"} {
+			if action == "seed_poll" && variant != "replacement" {
+				continue
+			}
 			t.Run(action+"/"+variant, func(t *testing.T) {
 				checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
 					ctx := t.Context()
@@ -302,12 +305,13 @@ func TestQueuedTorrentAddAndRemovalRequireCapturedClient(t *testing.T) {
 						if err := submit.run(rivertest.WorkContext(ctx, app.store.Queue)); err != nil {
 							t.Fatal(err)
 						}
-						fake.SetSeeding(10, 360000)
-						update := app.store.Catalog.Download.UpdateOneID(row.ID).SetPhase(download.PhaseImported).
-							SetRetention(download.RetentionSeeding).SetClientID(qbtest.Hash)
-						if action == "seed_remove" {
+						update := app.store.Catalog.Download.UpdateOneID(row.ID).SetPhase(download.PhaseAbandoned).
+							SetRetention(download.RetentionSeeding).SetRetentionDetail(downloads.RetentionSeeding).SetClientID(qbtest.Hash)
+						switch action {
+						case "seed_remove":
 							update.SetRemoval(download.RemovalRemove)
-						} else {
+						case "seed_stop":
+							fake.SetSeeding(10, 360000)
 							rule := seedingRule("fixture-stop", 1, gen.SeedingRuleActionStop)
 							rule.MaxRatio = nullable.NewNullableWithValue(2.0)
 							setSeedingRules(t, &seedingHarness{autograbHarness: h, t: t, ctx: ctx, id: row.ID, fake: fake}, rule)
@@ -366,6 +370,20 @@ func TestQueuedTorrentAddAndRemovalRequireCapturedClient(t *testing.T) {
 						}
 						_, adds, removes = fake.Counts()
 						stops, _, _, _ = fake.Actions()
+					}
+					if action == "seed_poll" {
+						recovered := app.store.Catalog.Download.GetX(ctx, row.ID)
+						if recovered.RetentionDetail != downloads.RetentionSeeding || recovered.ObservedAt == nil {
+							t.Fatalf("restored seeding detail = %q, observed = %v", recovered.RetentionDetail, recovered.ObservedAt)
+						}
+						app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL("http://127.0.0.1:1").ExecX(ctx)
+						if err := startIdentityTestJob(t, app, row.ID, "seed").run(workCtx); err != nil {
+							t.Fatal(err)
+						}
+						if got := app.store.Catalog.Download.GetX(ctx, row.ID).RetentionDetail; got != downloads.DetailClientTargetChanged {
+							t.Fatalf("second blocked seeding detail = %q", got)
+						}
+						assertClientTargetEvents(t, app, row.ID, 2)
 					}
 					if adds != 1 || action == "seed_remove" && removes != 1 || action == "seed_stop" && stops != 1 {
 						t.Fatalf("successful %s had adds=%d removes=%d stops=%d", action, adds, removes, stops)
@@ -494,14 +512,17 @@ func TestNZBFastPackResumesAfterClientRestore(t *testing.T) {
 			t.Fatal("a blocked pack observation contacted NZBFast")
 		}
 		f.app.nzbfastTarget = target
+		// The import validates the whole season, including episodes whose
+		// existing library files will be kept.
+		f.finish(packFirst)
 		f.finish("Harbor.Signal.S01E02.mkv")
 		f.must(worker.Work(f.workCtx, f.startPack(jobID)))
 		f.wantPack(download.PhaseImporting, "history_settled", true)
 		importID := queueImportPack(t, f.app, ctx, f.pack.ID)
 		importer := &tvPackImportWorker{app: f.app}
 		f.must(importer.Work(f.workCtx, startPackImport(t, f.app.store, importID, f.pack.ID)))
-		if got := f.app.store.Catalog.Download.GetX(ctx, f.pack.ID).Phase; got != download.PhaseImported {
-			t.Fatalf("recovered pack phase = %s", got)
+		if imported := f.app.store.Catalog.Download.GetX(ctx, f.pack.ID); imported.Phase != download.PhaseImported {
+			t.Fatalf("recovered pack phase = %s (%s)", imported.Phase, imported.Detail)
 		}
 		if f.count("addfile") != 1 {
 			t.Fatal("pack recovery must preserve the single add")
@@ -607,7 +628,7 @@ func TestMovieResumesAfterClientRestore(t *testing.T) {
 				h := newAutograbHarnessFor(t, app)
 				if protocol == model.ProtocolUsenet {
 					indexer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-						_, _ = w.Write([]byte("<nzb><file><segments><segment>fixture</segment></segments></file></nzb>"))
+						_, _ = w.Write([]byte(`<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file><segments><segment>fixture</segment></segments></file></nzb>`))
 					}))
 					defer indexer.Close()
 					settings, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "Movie fixture", Driver: gen.IndexerDriver("newznab"),
@@ -648,6 +669,9 @@ func runMovieIdentityRecovery(t *testing.T, app *App, h *autograbHarness, releas
 	workCtx := rivertest.WorkContext(ctx, app.store.Queue)
 	if err := startIdentityTestJob(t, app, row.ID, "submit").run(workCtx); err != nil {
 		t.Fatal(err)
+	}
+	if submitted := app.store.Catalog.Download.GetX(ctx, row.ID); submitted.Phase != download.PhaseDownloading || !submitted.AddIntent {
+		t.Fatalf("movie submit phase = %s (%s), intent = %t", submitted.Phase, submitted.Detail, submitted.AddIntent)
 	}
 	payload := filepath.Join(app.downloadDir, nzbfast.MovieCategory, row.ID)
 	if protocol == model.ProtocolTorrent {

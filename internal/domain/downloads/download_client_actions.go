@@ -23,7 +23,6 @@ import (
 // that no longer has the item treats the action as done.
 const (
 	ClientStop       = "stop"
-	ClientStart      = "start"
 	ClientRelabel    = "relabel"
 	ClientReannounce = "reannounce"
 	ClientSkipFiles  = "skip_files"
@@ -130,8 +129,6 @@ func (jobs *Jobs) runClientAction(ctx context.Context, args ClientActionArgs) er
 	switch args.Action {
 	case ClientStop:
 		return adapter.Stop(ctx, ref)
-	case ClientStart:
-		return adapter.Start(ctx, ref)
 	case ClientRelabel:
 		return adapter.AddLabels(ctx, ref, []string{args.Label})
 	case ClientReannounce:
