@@ -44,7 +44,7 @@ func TestCreateMovie(t *testing.T) {
 			SetMarker(uuid.New()).SetReadOnly(true).ExecX(ctx)
 
 		// A movie request already created the catalog item for TMDb 7.
-		requested := c.Item.Create().SetKind(item.KindMovie).SetTitle("Synthetic catalogrow.Movie").SetCleanTitle("synthetic movie").
+		requested := c.Item.Create().SetKind(item.KindMovie).SetTitle("Synthetic Movie").SetCleanTitle("synthetic movie").
 			SetSortKey(0).SaveX(ctx)
 		c.ExternalID.Create().SetItemID(requested.ID).SetProvider("tmdb").SetNamespace("movie").SetValue("7").ExecX(ctx)
 
@@ -56,7 +56,7 @@ func TestCreateMovie(t *testing.T) {
 			})
 			return m, err
 		}
-		monitored, err := create(MovieInput{Title: "Synthetic catalogrow.Movie", Year: 2024, Slot: "1080p", ExternalIDs: []string{"tmdb:7", "imdb:tt0000007", "other:1"}})
+		monitored, err := create(MovieInput{Title: "Synthetic Movie", Year: 2024, Slot: "1080p", ExternalIDs: []string{"tmdb:7", "imdb:tt0000007", "other:1"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,7 +67,7 @@ func TestCreateMovie(t *testing.T) {
 		if _, err := create(MovieInput{Title: "Again", Year: 2024, Slot: "1080p", ExternalIDs: []string{"imdb:tt0000007"}}); !errors.Is(err, ErrMovieExists) {
 			t.Fatalf("same movie again: %v", err)
 		}
-		adopted, err := create(MovieInput{Title: "Adopted catalogrow.Movie", Year: 2020, Slot: "720p", ExternalIDs: []string{"library:tmdb:8"},
+		adopted, err := create(MovieInput{Title: "Adopted Movie", Year: 2020, Slot: "720p", ExternalIDs: []string{"library:tmdb:8"},
 			Placement: &MoviePlacement{RootID: "adopted", Folder: "Adopted Movie (2020)"}})
 		if err != nil {
 			t.Fatal(err)
@@ -122,7 +122,7 @@ func TestCreateMovie(t *testing.T) {
 
 		// The catalog view reads the item, ids and slots.
 		view, err := catalogrow.MonitoredMovie(ctx, c)
-		if err != nil || view.ID != requested.ID || view.Title != "Synthetic catalogrow.Movie" ||
+		if err != nil || view.ID != requested.ID || view.Title != "Synthetic Movie" ||
 			view.Year != 2024 || view.MetadataID != "tmdb:7" || view.Slot != "1080p" || !view.Monitored || view.SlotPath != "" ||
 			view.RootID != "movies" || view.Folder != "Synthetic Movie (2024)" || view.ItemSlotID != slot.ID || view.TitleID != owner.ID ||
 			strings.Join(view.ExternalIds, ",") != "tmdb:7,imdb:tt0000007" {
@@ -165,7 +165,7 @@ func TestCreateMovie(t *testing.T) {
 		}
 		files, err := catalogrow.MovieFilesOf(ctx, c, requested.ID)
 		if err != nil || len(files) != 1 || files[0].ID != added.ID {
-			t.Errorf("catalogrow.MovieFilesOf = %+v, %v", files, err)
+			t.Errorf("MovieFilesOf = %+v, %v", files, err)
 		}
 		all, err := catalogrow.MovieFiles(ctx, c)
 		if err != nil || len(all) != 1 {
