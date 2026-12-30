@@ -91,7 +91,7 @@ func TestJobsListScopeAndPagination(t *testing.T) {
 		}
 		web.expect(web.call(http.MethodGet, fmt.Sprintf("%s/%d", root, hidden.ID), "", member), 404, "not_found")
 		web.expect(web.call(http.MethodPost, fmt.Sprintf("%s/%d/cancel", root, hidden.ID), "", member), 404, "not_found")
-		web.expect(web.call(http.MethodPost, fmt.Sprintf("%s/%d/cancel", root, old.ID), "", member), 409, "job_finished")
+		web.expect(web.call(http.MethodPost, fmt.Sprintf("%s/%d/cancel", root, old.ID), "", member), 409, "conflict")
 	})
 }
 
@@ -221,7 +221,7 @@ func TestJobsCancelTVImportRetainsJournal(t *testing.T) {
 func TestJobsCancelRacesWithCompletion(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f := newTVWorkerFixture(t, database)
-		ctx, stop := context.WithTimeout(t.Context(), 15*time.Second)
+		ctx, stop := context.WithTimeout(f.workCtx, 15*time.Second)
 		defer stop()
 		running := f.start("reindex")
 		path := fmt.Sprintf("/api/v1/jobs/%d/cancel", running.job.ID)
@@ -237,7 +237,7 @@ func TestJobsCancelRacesWithCompletion(t *testing.T) {
 		err := <-completed
 		switch {
 		case err == nil:
-			web.expect(w, http.StatusConflict, "job_finished")
+			web.expect(w, http.StatusConflict, "conflict")
 		case errors.Is(err, store.ErrStaleClaim):
 			web.expect(w, http.StatusOK, "")
 			if body := decode[gen.Job](t, w); body.CancellationRequested == nil || !*body.CancellationRequested {
@@ -414,7 +414,7 @@ func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
 					"UPDATE river_job SET state='cancelled', finalized_at=CURRENT_TIMESTAMP WHERE id=?"), work.job.ID)
 				f.must(err)
 				adds := daemon.adds.Load()
-				f.must(enqueue("observe", downloadID, true).download(ctx))
+				f.must(enqueue("observe", downloadID, true).download(f.workCtx))
 				if daemon.adds.Load() != adds {
 					t.Fatal("observation repeated the movie client's add")
 				}

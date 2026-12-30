@@ -207,10 +207,10 @@ func (app *App) cancelJob(ctx context.Context, call httpapi.Call) (httpapi.Reply
 			return err
 		}
 		if jobs.Finished(job.State) {
-			return refuse(call.JobID, problem(http.StatusConflict, "job_finished", reason))
+			return refuse(call.JobID, problem(http.StatusConflict, "conflict", reason))
 		}
 		if reason != "" && !jobs.CancellationRequested(job.JobRow) {
-			return refuse(call.JobID, problem(http.StatusConflict, "job_not_cancellable", reason))
+			return refuse(call.JobID, problem(http.StatusConflict, "conflict", reason))
 		}
 		if !jobs.CancellationRequested(job.JobRow) {
 			job.JobRow, err = app.store.Queue.JobCancelTx(ctx, tx.SQL, id)

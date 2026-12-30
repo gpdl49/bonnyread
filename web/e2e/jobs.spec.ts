@@ -27,11 +27,13 @@ test('the jobs page filters and cancels a scheduled River job', async ({ page, s
   const records = page.getByRole('region', { name: 'Job history' }).getByRole('listitem');
   await page.getByLabel('Started by', { exact: true }).fill('job-e2e-operator');
   await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(records).toHaveCount(2);
   await expect(records.getByText('Run health check', { exact: true })).toBeVisible();
   await expect(records.getByText('Housekeeping', { exact: true })).toBeVisible();
 
   await page.getByLabel('State', { exact: true }).selectOption('scheduled');
   await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(records).toHaveCount(1);
   await expect(records.getByText('Run health check', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: `Cancel job ${id}` }).click();
   await expect(page.getByRole('button', { name: 'Keep job' })).toBeFocused();
