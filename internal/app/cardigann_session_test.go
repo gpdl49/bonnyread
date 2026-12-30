@@ -279,7 +279,9 @@ func TestCardigannCaptchaFlow(t *testing.T) {
 		t.Fatalf("captcha = %+v, %v", captcha, err)
 	}
 	// While the captcha waits, requests do not log in again.
-	if _, err := cardigannSearch(t, app, id); err == nil || site.logins.Load() != 0 {
+	_, err = cardigannSearch(t, app, id)
+	var needsUser *acquisition.ErrNeedsUser
+	if !errors.As(err, &needsUser) || needsUser.ChallengeID == "" || site.logins.Load() != 0 {
 		t.Fatalf("search during captcha: logins=%d err=%v", site.logins.Load(), err)
 	}
 	// A wrong answer is rejected and a new captcha is fetched.

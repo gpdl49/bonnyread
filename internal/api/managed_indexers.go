@@ -88,6 +88,19 @@ func indexerResource(row *ent.Indexer) gen.Indexer {
 			GrabLimit: row.Limits.GrabLimit, GrabWindow: gen.IndexerLimitsGrabWindow(row.Limits.GrabWindow),
 			MinIntervalSeconds: row.Limits.MinIntervalSeconds},
 	}
+	tvCategories := acquisition.TVCategories(row)
+	result.TvCategories = &tvCategories
+	if policy := acquisition.SeedPolicy(row); policy != nil {
+		result.TorrentPolicy = nullable.NewNullableWithValue(gen.IndexerTorrentPolicy{
+			MinSeeders: policy.MinSeeders, SeedRatio: policy.SeedRatio,
+			SeedSeconds: policy.SeedSeconds, PackSeedSeconds: policy.PackSeedSeconds,
+			PreferMagnet: policy.PreferMagnet, RejectBlockedExtensions: policy.RejectBlockedExt,
+		})
+	}
+	if hint := acquisition.ClientHint(row); hint != "" {
+		result.DownloadClientHint = nullable.NewNullableWithValue(hint)
+	}
+
 	if row.Driver == indexer.DriverRss {
 		settings := slices.Sorted(stdmaps.Keys(row.Settings))
 		result.SettingsSet = &settings
@@ -125,6 +138,13 @@ func indexerResource(row *ent.Indexer) gen.Indexer {
 				items = append(items, gen.IndexerSearchParametersMovie(value))
 			}
 			params.Movie = &items
+		}
+		if values, ok := row.SearchParameters["tv"]; ok {
+			items := make([]gen.IndexerSearchParametersTv, 0, len(values))
+			for _, value := range values {
+				items = append(items, gen.IndexerSearchParametersTv(value))
+			}
+			params.Tv = &items
 		}
 		if values, ok := row.SearchParameters["search"]; ok {
 			items := make([]gen.IndexerSearchParametersSearch, 0, len(values))
@@ -173,6 +193,12 @@ func indexerOverrides(input *gen.IndexerSearchParameters) map[string][]string {
 		out["movie"] = []string{}
 		for _, value := range *input.Movie {
 			out["movie"] = append(out["movie"], string(value))
+		}
+	}
+	if input.Tv != nil {
+		out["tv"] = []string{}
+		for _, value := range *input.Tv {
+			out["tv"] = append(out["tv"], string(value))
 		}
 	}
 	if input.Search != nil {
@@ -243,8 +269,9 @@ func ManagedIndexerCreate(in gen.IndexerCreate) managed.IndexerInput {
 	return ManagedIndexerUpdate(gen.IndexerUpdate{
 		Name: &in.Name, BaseUrl: &in.BaseUrl, Driver: &in.Driver, ApiKey: in.ApiKey,
 		Priority: in.Priority, EnableInteractiveSearch: in.EnableInteractiveSearch, EnableAutoSearch: in.EnableAutoSearch,
-		EnableRss: in.EnableRss, MovieCategories: in.MovieCategories, Tags: in.Tags, RssIntervalMinutes: in.RssIntervalMinutes,
+		EnableRss: in.EnableRss, MovieCategories: in.MovieCategories, TvCategories: in.TvCategories, Tags: in.Tags, RssIntervalMinutes: in.RssIntervalMinutes,
 		SearchParameters: in.SearchParameters, Limits: in.Limits, DefinitionId: in.DefinitionId,
+		TorrentPolicy: in.TorrentPolicy, DownloadClientHint: in.DownloadClientHint,
 		Settings: in.Settings, DefinitionPin: in.DefinitionPin, IrcDefinitionId: in.IrcDefinitionId,
 		EnableIrc: in.EnableIrc, IrcSettings: in.IrcSettings,
 	})
@@ -253,11 +280,30 @@ func ManagedIndexerCreate(in gen.IndexerCreate) managed.IndexerInput {
 func ManagedIndexerUpdate(in gen.IndexerUpdate) managed.IndexerInput {
 	input := managed.IndexerInput{
 		Name: in.Name, BaseURL: in.BaseUrl, Priority: in.Priority, EnableInteractiveSearch: in.EnableInteractiveSearch,
-		EnableAutoSearch: in.EnableAutoSearch, EnableRss: in.EnableRss, MovieCategories: in.MovieCategories,
+		EnableAutoSearch: in.EnableAutoSearch, EnableRss: in.EnableRss, MovieCategories: in.MovieCategories, TVCategories: in.TvCategories,
 		Tags: in.Tags, RssIntervalMinutes: in.RssIntervalMinutes, DefinitionID: in.DefinitionId,
 		Settings: in.Settings, DefinitionPin: in.DefinitionPin, IrcDefinitionID: in.IrcDefinitionId,
 		EnableIrc: in.EnableIrc, IrcSettings: in.IrcSettings,
 	}
+	if in.TorrentPolicy.IsSpecified() {
+		var configured *model.TorrentPolicy
+		if policy, err := in.TorrentPolicy.Get(); err == nil {
+			configured = &model.TorrentPolicy{
+				MinSeeders: policy.MinSeeders, SeedRatio: policy.SeedRatio,
+				SeedSeconds: policy.SeedSeconds, PackSeedSeconds: policy.PackSeedSeconds,
+				PreferMagnet: policy.PreferMagnet, RejectBlockedExt: policy.RejectBlockedExtensions,
+			}
+		}
+		input.TorrentPolicy = &configured
+	}
+	if in.DownloadClientHint.IsSpecified() {
+		var configured *string
+		if hint, err := in.DownloadClientHint.Get(); err == nil {
+			configured = &hint
+		}
+		input.DownloadClientHint = &configured
+	}
+
 	if in.Driver != nil {
 		driver := indexer.Driver(*in.Driver)
 		input.Driver = &driver

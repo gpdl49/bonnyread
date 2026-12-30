@@ -5,6 +5,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"context"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"slices"
 	"strconv"
 	"time"
 
@@ -35,6 +37,10 @@ func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt 
 		}
 		var offers []model.Release
 		for _, candidate := range source.Candidates {
+			if slices.Contains(candidate.Decision.Reasons(), tvcatalog.TVPackCoveredGain) {
+				offers = append(offers, model.Release{ID: candidate.Decision.ReleaseID, Reasons: []string{tvcatalog.TVPackCoveredGain}})
+				continue
+			}
 			if candidate.PackRelease == nil || !selected[candidate.Decision.ReleaseID] {
 				continue
 			}

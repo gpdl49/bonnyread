@@ -36,7 +36,7 @@ var (
 // specials (season 0), episode 0, gaps, descending or mixed episode forms,
 // multi-season and partial-season packs, second coordinates, dates, extras
 // and suffixes that could extend the coordinate.
-func MatchCoverage(release, seriesTitle string) (Coverage, int, bool) {
+func MatchCoverage(release, seriesTitle string, seriesYear ...int) (Coverage, int, bool) {
 	if len(release) > maxTitleBytes || len(seriesTitle) > maxTitleBytes ||
 		!utf8.ValidString(release) || !utf8.ValidString(seriesTitle) || strings.ContainsAny(release, "/\\\x00") {
 		return Coverage{}, 0, false
@@ -52,8 +52,7 @@ func MatchCoverage(release, seriesTitle string) (Coverage, int, bool) {
 	}
 	prefix := release[:start]
 	last, _ := utf8.DecodeLastRuneInString(prefix)
-	title := normalizedTitle(seriesTitle)
-	if !titleSeparator(last) || title == "" || !matchesSeriesPrefix(prefix, title) {
+	if !titleSeparator(last) || !matchesSeriesPrefix(prefix, seriesTitle, seriesYear) {
 		return Coverage{}, 0, false
 	}
 

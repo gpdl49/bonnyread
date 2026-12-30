@@ -21,11 +21,21 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+	"github.com/oapi-codegen/nullable"
 )
 
 // The daily fixture's episode airs at 23:30 New York time on 2021-03-04, which
@@ -222,9 +232,6 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 		}
 	})
 
-	// An air date shared by two episodes is refused before any search.
-	f.expect(f.call(http.MethodPost, seriesPath+"/episodes/"+episodes[2].Id+"/searches", "", f.owner), http.StatusConflict, "conflict")
-
 	episodePath := seriesPath + "/episodes/" + episodes[0].Id
 	search := f.call(http.MethodPost, episodePath+"/searches", "", f.owner)
 	f.expect(search, http.StatusAccepted, "")
@@ -246,16 +253,19 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 			accepted = append(accepted, result.Title)
 		}
 	}
-	if len(results.Items) != 5 || !slices.Equal(accepted, []string{tvDailyLocal}) {
-		t.Fatalf("accepted %q of %d results, want only the local-date release", accepted, len(results.Items))
+	if len(results.Items) != 5 || (!slices.Contains(accepted, tvDailyLocal) || !slices.Contains(accepted, tvDailyStandard) || len(accepted) != 2) {
+		t.Fatalf("accepted %q of %d results, want the local-date and canonical numbered releases", accepted, len(results.Items))
 	}
-	i := slices.IndexFunc(results.Items, func(result gen.ReleaseResult) bool { return result.Accepted })
+	i := slices.IndexFunc(results.Items, func(result gen.ReleaseResult) bool { return result.Accepted && result.Title == tvDailyLocal })
 	grabPath := resultsPath + "/" + results.Items[i].Id + "/grab"
 
 	// The grab revalidates the current air date. A refresh that moved the
 	// episode to its UTC date makes the stored result name another day.
-	must(catalog.EpisodeInfo.UpdateOneID(first).SetAirDate(utcDate).Exec(ctx))
-	f.expect(f.call(http.MethodPost, grabPath, "", f.owner), http.StatusConflict, "conflict") // now shares episode 2's date
+	second, err := strconv.ParseInt(episodes[1].Id, 10, 64)
+	must(err)
+	must(catalog.EpisodeInfo.UpdateOneID(second).SetAirDate(local).Exec(ctx))
+	f.expect(f.call(http.MethodPost, grabPath, "", f.owner), http.StatusConflict, "conflict")
+	must(catalog.EpisodeInfo.UpdateOneID(second).SetAirDate(utcDate).Exec(ctx))
 	must(catalog.EpisodeInfo.UpdateOneID(first).SetAirDate("2021-03-03").Exec(ctx))
 	f.expect(f.call(http.MethodPost, grabPath, "", f.owner), http.StatusUnprocessableEntity, "release_rejected")
 	must(catalog.EpisodeInfo.UpdateOneID(first).SetAirDate(local).Exec(ctx))
@@ -286,6 +296,7 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	back := f.call(http.MethodPut, typePath, `{"seriesType":"standard"}`, f.owner)
 	f.expect(back, http.StatusOK, "")
 	checkTVSeriesTypeState(t, decode[gen.TVSeriesDetails](t, back).SeriesType, gen.TVSeriesTypeStateSelectedStandard)
+	f.expect(f.call(http.MethodGet, resultsPath, "", f.owner), http.StatusNotFound, "not_found")
 	if content, err := os.ReadFile(filepath.Join(library, filepath.FromSlash(want))); err != nil || !bytes.Equal(content, services.payload) {
 		t.Fatalf("the daily file changed after choosing standard: %d bytes, %v", len(content), err)
 	}
@@ -305,4 +316,141 @@ func checkTVSeriesTypeState(t *testing.T, state gen.TVSeriesTypeState, selected 
 		state.SuggestionOrigin == nil || *state.SuggestionOrigin != gen.TVSeriesTypeStateSuggestionOriginDailyHeuristic {
 		t.Fatalf("series type %+v (origin %v), want %s with the daily heuristic suggestion", state, state.SuggestionOrigin, selected)
 	}
+}
+
+// Exercise a full daily year with every episode monitored and a page of
+// fresh RSS candidates. Log the read-side matching and lock/hold transaction
+// separately so a database round-trip regression is visible.
+func TestTVDailySeasonScale(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		ctx := t.Context()
+		firstDay := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+		var extra []model.TVCatalogEpisode
+		for n := 1; n <= 366; n++ {
+			if n == 2 {
+				continue
+			}
+			date := firstDay.AddDate(0, 0, n-1).Format(time.DateOnly)
+			extra = append(extra, model.TVCatalogEpisode{TVDBID: int64(5000 + n), Number: n, Title: fmt.Sprintf("Episode %d", n), AirDate: &date})
+		}
+		f := newTVImportFixture(t, database, extra...)
+		db := f.app.store.Catalog
+		db.Entity.UpdateOneID(f.info.SeasonID).SetNumber(2024).ExecX(ctx)
+		db.Item.Update().Where(item.ContainerIDEQ(f.info.SeasonID)).SetRuntimeMin(42).ExecX(ctx)
+		db.EpisodeInfo.Update().Where(episodeinfo.SeasonIDEQ(f.info.SeasonID)).SetSeasonNumber(2024).ExecX(ctx)
+		db.EpisodeInfo.UpdateOneID(f.info.ID).SetAirDate("2024-01-02").ExecX(ctx)
+		db.Item.UpdateOneID(f.info.ID).SetReleaseAt(firstDay.AddDate(0, 0, 1)).ExecX(ctx)
+		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
+			_, err := tvcatalog.SetTVSeriesType(ctx, tx, f.series, title.SeriesTypeDaily)
+			return err
+		}))
+		infos := db.EpisodeInfo.Query().Where(episodeinfo.SeasonIDEQ(f.info.SeasonID), episodeinfo.IDNEQ(f.info.ID)).AllX(ctx)
+		slots := make([]*ent.ItemSlotCreate, 0, len(infos))
+		for _, row := range infos {
+			slots = append(slots, db.ItemSlot.Create().SetItemID(row.ID).SetTitleSlotID(f.place.ID).
+				SetSlotDefinitionID(f.place.SlotDefinitionID).SetMonitored(true))
+		}
+		db.ItemSlot.CreateBulk(slots...).SaveX(ctx)
+		profile, err := f.app.CreateDelayProfile(ctx, gen.DelayProfileInput{Name: "Daily delay", PreferredProtocol: "usenet", UsenetDelaySeconds: 3600})
+		f.must(err)
+		_, err = f.app.ReplaceTVDelaySlot(ctx, f.place.SlotDefinitionID, gen.DelaySlotInput{DelayProfileId: nullable.NewNullableWithValue(profile.Id)})
+		f.must(err)
+		server := httptest.NewServer(http.NotFoundHandler())
+		t.Cleanup(server.Close)
+		index, _, err := f.app.CreateIndexer(ctx, gen.IndexerCreate{Name: "Daily RSS", EnableRss: new(true),
+			Driver: "newznab", BaseUrl: server.URL, ApiKey: nullable.NewNullableWithValue(syntheticIndexerKey)})
+		f.must(err)
+		row := db.Indexer.GetX(ctx, index.Id.String())
+		var offers []*ent.IndexerDiscoveredRelease
+		links := map[string]string{}
+		now := time.Now().UTC()
+		for n := 1; n <= 100; n++ {
+			date := firstDay.AddDate(0, 0, 366-n).Format("2006.01.02")
+			offer, link := tvRSSOffer(row, n, "Harbor.Signal."+date+".1080p.WEB-DL", 1_500_000_000, server.URL)
+			offer.Release.PublishedAt = now
+			offers = append(offers, offer)
+			links[strconv.Itoa(n)] = link
+		}
+		start := time.Now()
+		plan, err := f.app.tvSearch().PrepareFeed(ctx, offers, links)
+		f.must(err)
+		readTime := time.Since(start)
+		start = time.Now()
+		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error { return plan.Commit(ctx, tx) }))
+		holdTime := time.Since(start)
+		if count := db.PendingGrab.Query().CountX(ctx); count != len(offers) {
+			decision := db.GrabDecision.Query().FirstX(ctx)
+			t.Fatalf("held %d of %d releases; first decision %s %v", count, len(offers), decision.Verdict, decision.Codes)
+		}
+		start = time.Now()
+		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
+			result, err := f.app.tvSearch().Autograb(tv.WithAutomaticEvaluation(ctx), tx, f.place.ID, f.info.SeasonID,
+				grabdecision.SourceResolve, nil, now.Add(time.Minute))
+			if err == nil && len(result.Held) != len(offers) {
+				return fmt.Errorf("resolve kept %d of %d holds", len(result.Held), len(offers))
+			}
+			return err
+		}))
+		t.Logf("366 slots, 100 releases: feed %s, lock and persist holds %s, resolve holds %s", readTime, holdTime, time.Since(start))
+
+		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
+			_, err := tvcatalog.QueueTVSearch(ctx, tx, f.slot.ID)
+			return err
+		}))
+		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
+			_, err := tvcatalog.SetTVSeriesType(ctx, tx, f.series, title.SeriesTypeStandard)
+			return err
+		}))
+		if db.PendingGrab.Query().CountX(ctx) != 0 || db.TVSearch.Query().CountX(ctx) != 0 {
+			t.Fatal("changing series type left holds or episode searches")
+		}
+	})
+}
+
+func TestTVDailyAdoptAndScan(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		ctx := t.Context()
+		f := newTVImportFixture(t, database)
+		core := f.app
+		firstDate, nextDate := "2024-12-21", "2024-12-22"
+		series, _, err := tvcatalog.IngestTVSeries(ctx, core.store, model.TVCatalogSeries{TVDBID: 202, Title: "Quiet Coast",
+			Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "23:30"},
+			Seasons: []model.TVCatalogSeason{{TVDBID: 401, Number: 2024, Episodes: []model.TVCatalogEpisode{
+				{TVDBID: 501, Title: "Arrival", Number: 1, AirDate: &firstDate},
+				{TVDBID: 502, Title: "Fog", Number: 2, AirDate: &nextDate},
+			}}}})
+		f.must(err)
+		f.must(core.store.Transact(ctx, func(tx *store.Tx) error {
+			_, err := tvcatalog.SetTVSeriesType(ctx, tx, series.ID, title.SeriesTypeDaily)
+			return err
+		}))
+		adopted := "Quiet Coast/Quiet.Coast.21.12.2024.720p.mkv"
+		writeTree(t, f.library, map[string]string{adopted: "episode one"})
+		scan := func() {
+			t.Helper()
+			f.must(core.scanService().Run(ctx, scanning.Args{RootID: tv.MonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}))
+		}
+		scan()
+		confirm := gen.TVLibraryImportConfirmation{RootId: tv.MonitoringRootID, Folder: "Quiet Coast", MetadataId: "tvdb:202"}
+		result, err := core.ConfirmTVLibraryImport(scanOwnerContext(t, core), confirm)
+		f.must(err)
+		if len(result.Adopted) != 1 || result.Adopted[0].Path != adopted {
+			t.Fatalf("daily adoption: %+v", result)
+		}
+		discovered := "Quiet Coast/Quiet Coast - 2024 12 22 - Fog.mkv"
+		writeTree(t, f.library, map[string]string{discovered: "episode two"})
+		before := diskState(t, f.library)
+		scan()
+		if !maps(diskState(t, f.library), before) {
+			t.Fatal("daily scan changed files on disk")
+		}
+		catalog := core.store.Catalog
+		for date, path := range map[string]string{firstDate: adopted, nextDate: discovered} {
+			file := catalog.CatalogFile.Query().Where(catalogfile.PathEQ(path)).OnlyX(ctx)
+			link := catalog.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(file.ID)).WithItemSlot().OnlyX(ctx)
+			if info := catalog.EpisodeInfo.GetX(ctx, link.Edges.ItemSlot.ItemID); valueOf(info.AirDate) != date {
+				t.Fatalf("%s linked to air date %v, want %s", path, info.AirDate, date)
+			}
+		}
+	})
 }

@@ -226,9 +226,18 @@ test('the naming page explains when the server has no naming support yet', async
   await expect(page.getByRole('button', { name: 'New scheme' })).toHaveCount(0);
   await expectAccessible(page, 'naming unavailable');
 
-  // The rest of the dashboard is unaffected.
+  // The rest of the dashboard is unaffected, and the section stays in place
+  // while the panels above it load.
+  await page.route('**/api/v1/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.fallback();
+  });
+  const lastPanel = page.waitForResponse((response) => response.url().includes('/api/v1/audit-events'));
   await page.getByRole('navigation', { name: 'Dashboard sections' }).getByRole('link', { name: 'Library files' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Movie operations' })).toBeVisible();
+  await lastPanel;
+  await page.waitForLoadState('networkidle');
+  await expect.poll(async () => Math.round((await region(page, 'Library files').boundingBox())?.y ?? -1)).toBeLessThan(100);
   await expect(region(page, 'Library files')).toBeInViewport();
   await expect(page.getByText('Some data could not be refreshed.')).toHaveCount(0);
 });

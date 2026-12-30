@@ -19,6 +19,7 @@ func TestIdentifyEpisodes(t *testing.T) {
 		{ItemID: 1, Season: 1, Number: 1}, {ItemID: 2, Season: 1, Number: 2}, {ItemID: 3, Season: 2, Number: 1},
 	}}
 	daily := &Series{Type: "daily", Episodes: []Episode{
+		{ItemID: 12, Season: 2024, Number: 7, AirDate: "2024-03-05"},
 		{ItemID: 10, Season: 2024, Number: 5, AirDate: "2024-03-05"}, {ItemID: 11, Season: 2024, Number: 6, AirDate: "2024-03-06"},
 	}}
 	anime := &Series{Type: "anime", Episodes: []Episode{
@@ -36,6 +37,9 @@ func TestIdentifyEpisodes(t *testing.T) {
 		{standard, "Show/Extras/behind the scenes.mkv", nil},
 		{daily, "Talk Show/Talk.Show.2024.03.06.Guest.mkv", []int64{11}},
 		{daily, "Talk Show/Talk.Show.2024.03.07.mkv", nil},
+		{daily, "Talk Show/Talk.Show.2024.03.05.mkv", nil},
+		{daily, "Talk Show/Talk.Show.2024.03.05.Part.1.mkv", []int64{10}},
+		{daily, "Talk Show/Talk.Show.2024.03.05.Part.2.mkv", []int64{12}},
 		{anime, "Anime/[Group] Anime - 13 [1080p].mkv", []int64{21}},
 		{anime, "Anime/Anime - S01E12.mkv", []int64{20}},
 	} {

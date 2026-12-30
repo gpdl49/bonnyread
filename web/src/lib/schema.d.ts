@@ -941,7 +941,7 @@ export interface paths {
         };
         /**
          * List missing items per slot
-         * @description Monitored, released (item, slot) pairs without complete coverage, from the unified catalog (02-domain-model.md DOM-087, DOM-088). Monitoring requires both the item slot and its title slot (DOM-086). TV specials count only on a title with `includeSpecials` (DOM-053); a special monitored by hand on another title is not listed (DOM-054). Movies are released on their catalog release date, shifted by the movie availability delay (DOM-089). Rows are ordered by item slot and limited to the caller's library groups. A cursor is bound to its list and filter; another returns 400 `cursor_mismatch`.
+         * @description Monitored, released (item, slot) pairs without complete coverage, from the unified catalog (02-domain-model.md DOM-087, DOM-088). Monitoring requires both the item slot and its title slot (DOM-086). TV specials count only on a title with `includeSpecials` (DOM-053); a special monitored by hand on another title is not listed (DOM-054). Movie release eligibility uses the slot’s minimum availability and the movie availability delay (DOM-089). Rows are ordered by item slot and limited to the caller's library groups. A cursor is bound to its list and filter; another returns 400 `cursor_mismatch`.
          */
         get: operations["listWantedMissing"];
         put?: never;
@@ -1321,9 +1321,31 @@ export interface paths {
         put?: never;
         /**
          * Retry a planned TV import
-         * @description Runs the recorded import of a finished download again, for example after a conflicting library file was moved. The download must have a recorded import plan, be `import_blocked` or `importing`, and have no import job that is waiting or running. The retry keeps the plan. It does not contact the indexer or the download client, and never replaces a library file. Access is scoped to the episode's current TV library target and to the target of the recorded plan. The accepted job uses target.type `tv_download` and target.id identifies the TV download.
+         * @description Resumes a recorded episode import or retries cleanup after a library conflict is resolved. The download version must match. Access covers both the episode's current library target and the journalled root.
          */
         post: operations["retryTVImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/downloads/{downloadId}/retry-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry a planned movie import
+         * @description Resumes the recorded movie import or its cleanup after the operator resolves a library conflict. The download version must match and the caller must have import permission on every affected library.
+         */
+        post: operations["retryMovieImport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2967,6 +2989,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/indexer-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the active Prowlarr tracker catalogue
+         * @description Lists definitions in the enabled Prowlarr feed, including unsupported definitions and their reasons.
+         */
+        get: operations["listIndexerCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/indexers": {
         parameters: {
             query?: never;
@@ -3355,6 +3397,23 @@ export interface paths {
         get: operations["getFreeSpaceSettings"];
         /** Set the movie free space reserve */
         put: operations["replaceFreeSpaceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{itemId}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a movie slot's minimum availability */
+        put: operations["setMovieAvailability"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6334,7 +6393,10 @@ export interface components {
             items: components["schemas"]["AuditEvent"][];
             nextCursor: string | null;
         };
+        /** @enum {string} */
+        MovieMinimumAvailability: "announced" | "in_cinemas" | "released";
         MonitorMovie: {
+            minimumAvailability?: components["schemas"]["MovieMinimumAvailability"];
             metadataId: string;
             /** @description Queue a search for the movie's slots in the `added` lane once it is monitored. Omitted means false. */
             searchOnAdd?: boolean;
@@ -6529,6 +6591,10 @@ export interface components {
             nextCursor: string | null;
         };
         WantedItem: {
+            minimumAvailability?: components["schemas"]["MovieMinimumAvailability"];
+            /** Format: date-time */
+            availableOn?: string;
+            availabilityPending?: boolean;
             itemSlotId: string;
             itemId: string;
             titleId: string;
@@ -6551,7 +6617,7 @@ export interface components {
             releasedAt?: string;
             /** @enum {string} */
             coverage: "none" | "partial" | "complete";
-            reasons: ("missing" | "cutoff_unmet" | "cf_below_cutoff")[];
+            reasons: ("missing" | "cutoff_unmet" | "cf_below_cutoff" | "awaiting_availability")[];
             seriesId?: components["schemas"]["TVCatalogID"];
             seriesTitle?: string;
             seasonNumber?: number;
@@ -6580,6 +6646,10 @@ export interface components {
             itemId: string;
         };
         Item: {
+            minimumAvailability?: components["schemas"]["MovieMinimumAvailability"];
+            /** Format: date-time */
+            availableOn?: string;
+            availabilityPending?: boolean;
             id: string;
             /** @description The library Title of the movie, which issue reports name (createIssue). */
             titleId?: components["schemas"]["LocalID"];
@@ -6752,7 +6822,7 @@ export interface components {
          *     A generic phase-specific code is used when a stored detail is unrecognized.
          * @enum {string}
          */
-        TVPackRecoveryReason: "awaiting_submission" | "release_url_unavailable" | "offer_snapshot_unavailable" | "placement_changed" | "add_intent_persisted" | "add_response_unknown" | "marker_absent" | "client_identity_changed" | "conflicting_history" | "ambiguous_marker" | "unexpected_client_observation" | "client_observation_unavailable" | "submission_unconfirmed" | "duplicate_acknowledged" | "external_or_unresolved_original" | "duplicate_unresolved" | "password_required" | "unpack_blocked" | "move_failed" | "incomplete_history" | "payload_requires_review" | "payload_identity_unavailable" | "awaiting_import" | "import_placement_pending" | "import_cleanup_pending" | "import_completion_pending" | "add_rejected" | "native_failed" | "submission_revalidation_refused" | "submission_failed" | "downloader_settings_unverified" | "indexer_settings_changed" | "indexer_budget_denied" | "nzb_fetch_unavailable" | "download_space_insufficient";
+        TVPackRecoveryReason: "awaiting_submission" | "release_url_unavailable" | "offer_snapshot_unavailable" | "placement_changed" | "add_intent_persisted" | "add_response_unknown" | "marker_absent" | "client_identity_changed" | "conflicting_history" | "ambiguous_marker" | "unexpected_client_observation" | "client_observation_unavailable" | "submission_unconfirmed" | "duplicate_acknowledged" | "external_or_unresolved_original" | "duplicate_unresolved" | "password_required" | "unpack_blocked" | "move_failed" | "incomplete_history" | "payload_requires_review" | "payload_identity_unavailable" | "awaiting_import" | "import_placement_pending" | "import_cleanup_pending" | "import_completion_pending" | "add_rejected" | "native_failed" | "submission_revalidation_refused" | "submission_failed" | "downloader_settings_unverified" | "indexer_settings_changed" | "indexer_budget_denied" | "nzb_fetch_unavailable" | "release_unavailable" | "download_space_insufficient";
         TVDownloads: {
             items: components["schemas"]["TVDownload"][];
             nextCursor: string | null;
@@ -7410,6 +7480,11 @@ export interface components {
             priority?: number;
             /** @description Movie categories. An empty list disables the movie scope. */
             movieCategories?: number[];
+            /** @description TV categories. Defaults to 5000 and its subcategories. An empty list disables the TV scope. */
+            tvCategories?: number[];
+            torrentPolicy?: components["schemas"]["IndexerTorrentPolicy"];
+            /** @description Optional torrent client ID. Send null to clear it. Removing the client clears this hint. */
+            downloadClientHint?: string | null;
             tags?: string[];
             searchParameters?: components["schemas"]["IndexerSearchParameters"];
             limits?: components["schemas"]["IndexerLimits"];
@@ -7423,6 +7498,18 @@ export interface components {
             /** @description Take announces from the indexer's IRC channels. */
             enableIrc?: boolean;
         };
+        /** @description Optional torrent policy. Send null to clear it. Missing fields retain the default behaviour. */
+        IndexerTorrentPolicy: {
+            minSeeders?: number;
+            /** Format: double */
+            seedRatio?: number;
+            /** Format: int64 */
+            seedSeconds?: number;
+            /** Format: int64 */
+            packSeedSeconds?: number;
+            preferMagnet?: boolean;
+            rejectBlockedExtensions?: boolean;
+        } | null;
         /**
          * @description The rss driver reads one generic torrent or Usenet RSS or Atom feed (ACQ-021); its settings are `url` (the feed URL, on the base URL's host or a subdomain), optional `cookie` and `protocol` (`torrent`, the default, or `usenet`).
          * @enum {string}
@@ -7452,6 +7539,7 @@ export interface components {
         /** @description Per-mode parameter overrides. An empty object uses the advertised capabilities. */
         IndexerSearchParameters: {
             movie?: ("q" | "year" | "imdbid" | "tmdbid")[];
+            tv?: ("q" | "season" | "ep" | "tvdbid")[];
             search?: "q"[];
         };
         IndexerLimits: {
@@ -7464,6 +7552,30 @@ export interface components {
             /** @enum {string} */
             grabWindow: "hour" | "day";
             minIntervalSeconds: number;
+        };
+        IndexerCataloguePage: {
+            /** @description Whether the enabled Prowlarr feed has an active set. */
+            feedAvailable: boolean;
+            feedEnabled: boolean;
+            items: components["schemas"]["IndexerCatalogueEntry"][];
+            totalCount: number;
+        };
+        IndexerCatalogueEntry: {
+            id: string;
+            name: string;
+            language: string;
+            type: string;
+            categories: number[];
+            supported: boolean;
+            unsupportedReason?: string;
+            /** Format: uri */
+            baseUrl?: string;
+            requiredSettings: components["schemas"]["IndexerCatalogueSetting"][];
+        };
+        IndexerCatalogueSetting: {
+            name: string;
+            label: string;
+            secret: boolean;
         };
         IndexerCreate: components["schemas"]["IndexerFields"] & {
             apiKey?: string | null;
@@ -9738,9 +9850,13 @@ export interface components {
          */
         PropersRepacks: "preferAndUpgrade" | "doNotUpgrade" | "doNotPrefer";
         MediaSettingsInput: {
+            /** @description Global movie availability delay (library.movie_availability_delay_days), in days. */
+            movieAvailabilityDelayDays?: number;
             propersRepacks: components["schemas"]["PropersRepacks"];
         };
         MediaSettings: {
+            /** @description Global movie availability delay (library.movie_availability_delay_days), in days. */
+            movieAvailabilityDelayDays?: number;
             mediaKind: components["schemas"]["LibraryMediaKind"];
             propersRepacks: components["schemas"]["PropersRepacks"];
             /** @description Zero for a kind that was never saved. */
@@ -10339,7 +10455,7 @@ export interface components {
             includeSpecials?: boolean;
             bypassQuota?: boolean;
             preset?: components["schemas"]["RequestPreset"];
-            /** @description Queue exact episode searches for eligible episodes in scope when the request is fulfilled. */
+            /** @description When true, queue a search after the request is approved and fulfilled. For TV requests, each missing, aired regular episode in scope gets an exact search that can automatically grab a release that meets the slot's quality profile. */
             searchOnFulfil?: boolean;
         };
         /**
@@ -12186,6 +12302,8 @@ export interface operations {
     listWantedMissing: {
         parameters: {
             query: {
+                /** @description Return only monitored, incompletely covered movies whose slot availability is in the future or unknown. */
+                awaitingAvailability?: boolean;
                 /** @description The media kind to list; the caller needs library:read for it. */
                 mediaKind: components["parameters"]["WantedMediaKind"];
                 /** @description Only this slot definition. */
@@ -12201,7 +12319,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A page of missing (item, slot) pairs. */
+            /** @description A page of missing or, when requested, waiting (item, slot) pairs. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -12810,6 +12928,54 @@ export interface operations {
         };
     };
     retryTVImport: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetryTVImport"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            /** @description The download has no import that can be retried, or an import job is still active. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The download changed since the given version. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The idempotency key was reused with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    retryMovieImport: {
         parameters: {
             query?: never;
             header: {
@@ -15679,6 +15845,39 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listIndexerCatalogue: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive substring of the tracker name. */
+                q?: string;
+                /** @description A language tag or its primary language, such as en. */
+                language?: string;
+                type?: "public" | "semi-private" | "private";
+                kind?: "movie" | "tv";
+                /** @description A parent or leaf Torznab category ID. */
+                category?: number;
+                supported?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A name-ordered page of definitions. Feed availability is independent of the filters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexerCataloguePage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listIndexers: {
         parameters: {
             query?: {
@@ -16454,6 +16653,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FreeSpaceSettings"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setMovieAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Slot definition ID. Omit to edit the movie's displayed slot. */
+                    slotId?: string;
+                    minimumAvailability: components["schemas"]["MovieMinimumAvailability"];
+                };
+            };
+        };
+        responses: {
+            /** @description Availability updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

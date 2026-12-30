@@ -202,7 +202,7 @@ func (c *Client) Query(ctx context.Context, values url.Values, offset, _ int) (a
 	if offset > 0 || !Recent(values) {
 		return acquisition.Page{}, nil
 	}
-	data, err := c.get(ctx, c.feed, "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.1")
+	data, err := c.get(ctx, c.feed, "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.1", false)
 	if err != nil {
 		return acquisition.Page{}, err
 	}
@@ -241,15 +241,15 @@ func (c *Client) Fetch(ctx context.Context, raw string, torrent bool) ([]byte, e
 	if torrent {
 		accept = "application/x-bittorrent, */*;q=0.1"
 	}
-	data, err := c.get(ctx, target, accept)
+	data, err := c.get(ctx, target, accept, true)
 	if err != nil {
 		return nil, err
 	}
 	if torrent && (len(data) < 2 || data[0] != 'd' || data[len(data)-1] != 'e') {
-		return nil, &acquisition.RequestError{Class: "definition"}
+		return nil, &acquisition.ErrPayloadInvalid{}
 	}
 	if !torrent && !acquisition.ValidNZB(data) {
-		return nil, &acquisition.RequestError{Class: "definition"}
+		return nil, &acquisition.ErrPayloadInvalid{}
 	}
 	return data, nil
 }
@@ -267,7 +267,7 @@ func (c *Client) resolve(raw string) (*url.URL, error) {
 	return target, nil
 }
 
-func (c *Client) get(ctx context.Context, target *url.URL, accept string) ([]byte, error) {
+func (c *Client) get(ctx context.Context, target *url.URL, accept string, payload bool) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
 		return nil, &acquisition.RequestError{Class: "definition"}
@@ -289,6 +289,10 @@ func (c *Client) get(ctx context.Context, target *url.URL, accept string) ([]byt
 	}
 	defer resp.Body.Close()
 	switch {
+	case acquisition.IsChallenge(resp):
+		return nil, &acquisition.RequestError{Class: "transient"}
+	case payload && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone):
+		return nil, &acquisition.RequestError{Class: "release_unavailable"}
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return nil, &acquisition.RequestError{Class: "auth"}
 	case resp.StatusCode == http.StatusTooManyRequests:

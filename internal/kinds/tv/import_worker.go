@@ -1,7 +1,6 @@
 package tv
 
 import (
-	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"context"
@@ -81,19 +80,16 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 	case sample.Detail != "":
 		return work.BlockImport(ctx, row, sample.Detail)
 	}
-	// An upgrade replaces the episode's file (IMP-032, IMP-044).
-	var upgrade *importing.UpgradePlan
-	if slot.Coverage == itemslot.CoverageComplete {
-		var code importpipeline.Code
-		upgrade, code, err = work.planUpgrade(ctx, row, slotID, row.ID)
-		switch {
-		case err != nil:
-			return err
-		case code != "":
-			return work.BlockImport(ctx, row, string(code))
-		case upgrade == nil:
-			return work.BlockImport(ctx, row, tvImportRefusal(tvcatalog.ErrTVImportSlotCovered))
-		}
+	// A restart-time scan can mark a retired file missing. Reopen the
+	// retire journal even when that scan changed the slot's coverage.
+	upgrade, code, err := work.planUpgrade(ctx, row, slotID, row.ID)
+	switch {
+	case err != nil:
+		return err
+	case code != "":
+		return work.BlockImport(ctx, row, string(code))
+	case upgrade == nil && slot.Coverage == itemslot.CoverageComplete:
+		return work.BlockImport(ctx, row, tvImportRefusal(tvcatalog.ErrTVImportSlotCovered))
 	}
 
 	// The importing phase guarantees a complete journal.
@@ -115,20 +111,15 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 	work.roots.RLock()
 	adoption := work.roots.Adoption()
 	work.roots.RUnlock()
-	mode := importing.ImportMode(false)
+	mode := importing.ImportMode(row.TorrentTarget != "" || work.keepCompleted)
 	effect := placement.Effect{
 		ID: row.ID, Source: filepath.FromSlash(row.SourcePath), Destination: filepath.FromSlash(row.LibraryPath),
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
 		BeforeCopy:  downloads.ImportSpaceCheck(work.ports.AvailableBytes, row.SizeBytes, reserve),
 		Mode:        mode,
 	}
-	upgrade.Apply(root.ID, &effect)
-	transfer, err := work.PlaceImport(ctx, root, adoption, effect)
-	if err != nil {
-		if err := importing.RestoreUpgrade(upgrade); err != nil {
-			return err
-		}
-	}
+	upgrade.Apply(ctx, root.ID, &effect)
+	transfer, err := work.placeImport(ctx, root, adoption, effect, upgrade)
 	switch {
 	case errors.Is(err, downloads.ErrMinimumFreeSpace):
 		return work.retryTVImport(ctx, row, downloads.ErrMinimumFreeSpace.Error())
@@ -155,6 +146,15 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 	if unavailable == "" {
 		defer dir.Close()
 		subtitles = work.ports.ObserveImportedSubtitles(ctx, root, dir, row.LibraryPath, row.SizeBytes)
+	}
+	if err := importing.PrepareRetired(ctx, catalog, upgrade); err != nil {
+		return err
+	}
+	if err := importing.VerifyCommittedImportOps(ctx, work.search.db, work.checkFence, row.ID); err != nil {
+		if errors.Is(err, placement.ErrConflict) {
+			return work.BlockImport(ctx, row, tvImportRefusal(tvcatalog.ErrTVImportPathTaken))
+		}
+		return err
 	}
 	var refused string
 	err = work.complete(ctx, func(tx *store.Tx) error {
@@ -188,29 +188,28 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 		if err := importing.NotifyImportCompleted(ctx, tx, updated, work.Job.Args.Requester, importing.ImportStatusImported, sample.Overrides...); err != nil {
 			return err
 		}
-		if err := work.enqueueRetireClean(ctx, tx, upgrade, 0, row.ID); err != nil {
+		if err := work.enqueueRetireClean(ctx, tx, 0, row.ID); err != nil {
 			return err
 		}
 		if err := importing.NotifyUpgraded(ctx, tx, importing.UpgradeSubject(true, slot.ItemID, slot.SlotDefinitionID), updated, work.Job.Args.Requester, file, retired); err != nil {
 			return err
 		}
 		if dir != nil {
-			if err := libraryscan.ApplyCatalogSubtitles(ctx, tx, dir, file, subtitles, false); err != nil {
+			if err := libraryscan.RecordImportedSubtitles(ctx, tx, file, subtitles); err != nil {
 				return err
 			}
 		}
 		if err := PublishDownload(ctx, tx, updated, "updated"); err != nil {
 			return err
 		}
-		if err := work.enqueueRelease(ctx, tx, mode, workflow.TVReleaseSourceAction, 0, row.ID, root.ID); err != nil {
-			return err
-		}
 		if err := work.ports.EnqueueMetadata(ctx, tx, importing.TVWriteMetadataAction, 0, row.ID, work.Job.Args.Owner, root.ID); err != nil {
 			return err
 		}
 		owner := work.Job.Args.Requester
-		if err := NotifyDownload(ctx, tx, contract.FileImported, updated, slot, owner, file); err != nil {
-			return err
+		if len(retired) == 0 {
+			if err := NotifyDownload(ctx, tx, contract.FileImported, updated, slot, owner, file); err != nil {
+				return err
+			}
 		}
 		if updated.TorrentTarget != "" {
 			// An imported TV torrent goes to the seeding manager (DLD-095).
@@ -224,8 +223,17 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 		if err := work.search.ResolveDownloadHolds(ctx, tx, updated.ID); err != nil {
 			return err
 		}
+		if err := importing.RecordImportOps(ctx, tx, row.ID); err != nil {
+			return err
+		}
 		return NotifyDownload(ctx, tx, contract.DownloadImported, updated, slot, owner, nil)
 	})
+	if errors.Is(err, importing.ErrSharedRetirement) {
+		if err := importing.RestoreSharedUpgrade(ctx, upgrade); err != nil {
+			return err
+		}
+		return work.BlockImport(ctx, row, string(importpipeline.AlreadyImported))
+	}
 	if errors.Is(err, errTVUpgradeRefused) {
 		if err := importing.RestoreUpgrade(upgrade); err != nil {
 			return err

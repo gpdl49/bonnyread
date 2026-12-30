@@ -50,8 +50,10 @@ type MetadataDoc struct {
 	// RedirectID holds the value of the "redirect_id" field.
 	RedirectID *string `json:"redirect_id,omitempty"`
 	// PurgedAt holds the value of the "purged_at" field.
-	PurgedAt     *time.Time `json:"purged_at,omitempty"`
-	selectValues sql.SelectValues
+	PurgedAt *time.Time `json:"purged_at,omitempty"`
+	// PendingImageEvictions holds the value of the "pending_image_evictions" field.
+	PendingImageEvictions []string `json:"pending_image_evictions,omitempty"`
+	selectValues          sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -59,7 +61,7 @@ func (*MetadataDoc) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case metadatadoc.FieldDoc, metadatadoc.FieldDocHash:
+		case metadatadoc.FieldDoc, metadatadoc.FieldDocHash, metadatadoc.FieldPendingImageEvictions:
 			values[i] = new([]byte)
 		case metadatadoc.FieldID:
 			values[i] = new(sql.NullInt64)
@@ -193,6 +195,14 @@ func (_m *MetadataDoc) assignValues(columns []string, values []any) error {
 				_m.PurgedAt = new(time.Time)
 				*_m.PurgedAt = value.Time
 			}
+		case metadatadoc.FieldPendingImageEvictions:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field pending_image_evictions", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.PendingImageEvictions); err != nil {
+					return fmt.Errorf("unmarshal field pending_image_evictions: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -290,6 +300,9 @@ func (_m *MetadataDoc) String() string {
 		builder.WriteString("purged_at=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("pending_image_evictions=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PendingImageEvictions))
 	builder.WriteByte(')')
 	return builder.String()
 }

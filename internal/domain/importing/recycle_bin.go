@@ -285,9 +285,11 @@ type RecycleBinRootSettings struct {
 	RootID        string
 }
 
-func RegisterRecyclePurge(register housekeeping.RegisterTask, db *store.Store, now func() time.Time) error {
+func RegisterRecyclePurge(register housekeeping.RegisterTask, db *store.Store, now func() time.Time, recoverRenames func(context.Context) error) error {
 	return register("import.recycle_bin", 10*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		recoveryErr := recoverRenames(ctx)
 		purged, err := PurgeRecycleBins(ctx, db, now())
-		return housekeeping.Result{Deleted: purged}, err
+		pruned, pruneErr := PruneFinishedImportOps(ctx, db, now())
+		return housekeeping.Result{Deleted: purged + pruned}, errors.Join(recoveryErr, err, pruneErr)
 	})
 }

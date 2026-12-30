@@ -16,7 +16,7 @@ import (
 func (work *DownloadAttempt) CleanRetired(ctx context.Context) error {
 	work.roots.RLock()
 	defer work.roots.RUnlock()
-	return importing.CleanRetired(ctx, work.db, work.Job.Args.Target, work.complete)
+	return importing.CleanRetired(ctx, work.db, work.Job.Args.Target, work.keepCompleted, work.files, work.checkFence, work.complete)
 }
 
 // CleanupClient uses the movie publication path while keeping pack evidence

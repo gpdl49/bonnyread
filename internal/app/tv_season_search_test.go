@@ -232,6 +232,20 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 		}
 	}
 
+	// A pack that would upgrade the first episode is no longer a season
+	// recommendation. The equivalent single remains available.
+	lower := db.CatalogFile.Create().SetTitleSlotID(placement.ID).SetRootFolderID(placement.RootFolderID).
+		SetPath("Quiet.Harbor.S01E01.720p.WEB-DL.mkv").SetSizeBytes(1000000).SaveX(ctx)
+	db.CatalogFileLink.Create().SetFileID(lower.ID).SetItemSlotID(slot(1)).ExecX(ctx)
+	upgrade := search()
+	requireFinding(candidate(upgrade, bestID, pack), tvcatalog.TVPackCoveredGain, evaluate.Fail)
+	if slices.ContainsFunc(upgrade.Selection, func(pick evaluate.TVSelection) bool {
+		return pick.Selected && pick.Decision.ReleaseID == bestPack.ReleaseID
+	}) {
+		t.Fatal("a pack with a covered gain was recommended")
+	}
+	db.CatalogFile.DeleteOneID(lower.ID).ExecX(ctx)
+
 	// A catalog file and an active TV download independently constrain gains.
 	file := db.CatalogFile.Create().SetTitleSlotID(placement.ID).SetRootFolderID(placement.RootFolderID).
 		SetPath(pilot + ".mkv").SetSizeBytes(1000000).SaveX(ctx)

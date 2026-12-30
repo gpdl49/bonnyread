@@ -1,6 +1,7 @@
 package movie
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
@@ -141,7 +142,13 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 	var obligation *model.SeedObligation
 	if candidate.Protocol == model.ProtocolTorrent {
 		// Client selection (DLD-023) orders the torrent clients.
-		clients, err := torrenttransport.SelectClients(ctx, tx.Catalog, candidate.Protocol, dlclient.Routing{})
+		indexer, err := managed.ReleaseIndexer(ctx, tx.Catalog, candidate.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		clients, err := torrenttransport.SelectClients(ctx, tx.Catalog, candidate.Protocol, dlclient.Routing{
+			Override: acquisition.ClientHint(indexer),
+		})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -149,6 +156,7 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 			return nil, nil, s.refusals.TorrentNotConfigured
 		}
 		clientTarget = clients[0].Target
+		candidate.Seed = acquisition.ApplySeedPolicy(indexer, candidate.Seed, false)
 		captured := downloads.CaptureSeedObligation(candidate.Seed, clients[0].Settings)
 		obligation = &captured
 	}
@@ -166,6 +174,9 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 	}
 	if projection.ItemSlotID == 0 {
 		return nil, nil, moviecatalog.ErrMovieHasNoSlot
+	}
+	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, projection.ItemSlotID); err != nil {
+		return nil, nil, err
 	}
 	// A Download of the same release for this movie that is still fetching
 	// takes the slot as a new target instead of a second grab (EVL-091).
@@ -194,16 +205,14 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 	}
 	if obligation != nil {
 		create.SetTorrentTarget(clientTarget).SetSeedObligation(obligation)
+		if candidate.Seed != nil {
+			create.SetNillablePrivate(candidate.Seed.Private)
+		}
 	} else if usenetTarget := s.usenetTarget(); usenetTarget != "" {
 		create.SetUsenetTarget(usenetTarget)
 	}
 	row, err := create.Save(ctx)
 	if err != nil {
-		return nil, nil, err
-	}
-	// The grab's one target is the movie in its slot (D20, DLD-008),
-	// committed with the ItemSlot's version bump (EVL-093).
-	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, projection.ItemSlotID); err != nil {
 		return nil, nil, err
 	}
 	if _, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, row.ID, projection.ItemSlotID); err != nil {

@@ -94,3 +94,9 @@ func databaseURLPath(path string) string {
 	// SQLite file URIs use forward slashes and an absolute drive path.
 	return "/" + filepath.ToSlash(path)
 }
+
+// UnlockStateDir releases the lock. Windows does not share the handle with
+// programs that Bonnyread starts.
+func UnlockStateDir(lock *os.File) error {
+	return lock.Close()
+}

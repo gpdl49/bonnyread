@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
 type MediaCommands struct {
@@ -86,6 +87,11 @@ func (api *MediaCommands) Mutate(ctx context.Context, call Call) (Reply, error) 
 				return workflow.Command{}, err
 			}
 		}
+		if call.Operation == "retryMovieImport" {
+			if err := api.movie.AuthorizeImportRetry(ctx, tx.Catalog, call.DownloadID); err != nil {
+				return workflow.Command{}, err
+			}
+		}
 		if call.Operation == "retryTVImport" {
 			if err := api.tv.AuthorizeImportRetry(ctx, tx.Catalog, call.DownloadID); err != nil {
 				return workflow.Command{}, err
@@ -111,7 +117,11 @@ func (api *MediaCommands) Mutate(ctx context.Context, call Call) (Reply, error) 
 				var err error
 				switch call.Operation {
 				case "monitorMovie":
-					reply, err = api.movie.Monitor(ctx, tx, movie, call.SearchOnAdd, metadataErr)
+					reply, err = api.movie.Monitor(ctx, tx, movie, call.SearchOnAdd, metadataErr, call.MinimumAvailability)
+				case "setMovieAvailability":
+					err = api.movie.search().SetAvailability(ctx, tx, RequestPrincipal(ctx), call.ItemID, call.SlotID,
+						titleslot.MinimumAvailability(call.MinimumAvailability))
+					reply = Reply{Status: 204, Body: []byte("null")}
 				case "createSearch":
 					reply, err = api.movie.CreateSearch(ctx, tx, call.ItemID)
 				case "createTVEpisodeSearch":
@@ -124,6 +134,8 @@ func (api *MediaCommands) Mutate(ctx context.Context, call Call) (Reply, error) 
 					reply, err = api.tv.GrabRelease(ctx, tx, tvSearch, call.ResultID)
 				case "grabTVSeasonPack":
 					reply, err = api.tv.GrabSeasonPack(ctx, tx, seasonJob, call.ResultID)
+				case "retryMovieImport":
+					reply, err = api.movie.RetryImport(ctx, tx, audit, call.DownloadID, call.Version)
 				case "retryTVImport":
 					reply, err = api.tv.RetryImport(ctx, tx, audit, call.DownloadID, call.Version)
 				case "retryTVPackReservation":
@@ -141,7 +153,7 @@ func (api *MediaCommands) Mutate(ctx context.Context, call Call) (Reply, error) 
 		err = &Problem{Status: 422, Code: workflow.ErrIdempotencyKeyReused.Error(), Detail: "This idempotency key was used for another request"}
 	}
 	switch call.Operation {
-	case "createSearch", "grabRelease", "reindexLibrary":
+	case "createSearch", "grabRelease", "reindexLibrary", "setMovieAvailability":
 		err = api.movie.problem(err)
 	}
 	return Reply(reply), err

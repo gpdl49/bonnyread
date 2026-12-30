@@ -48,6 +48,27 @@ func (_u *MediaSettingsUpdate) SetNillablePropersRepacks(v *mediasettings.Proper
 	return _u
 }
 
+// SetMovieAvailabilityDelayDays sets the "movie_availability_delay_days" field.
+func (_u *MediaSettingsUpdate) SetMovieAvailabilityDelayDays(v int) *MediaSettingsUpdate {
+	_u.mutation.ResetMovieAvailabilityDelayDays()
+	_u.mutation.SetMovieAvailabilityDelayDays(v)
+	return _u
+}
+
+// SetNillableMovieAvailabilityDelayDays sets the "movie_availability_delay_days" field if the given value is not nil.
+func (_u *MediaSettingsUpdate) SetNillableMovieAvailabilityDelayDays(v *int) *MediaSettingsUpdate {
+	if v != nil {
+		_u.SetMovieAvailabilityDelayDays(*v)
+	}
+	return _u
+}
+
+// AddMovieAvailabilityDelayDays adds value to the "movie_availability_delay_days" field.
+func (_u *MediaSettingsUpdate) AddMovieAvailabilityDelayDays(v int) *MediaSettingsUpdate {
+	_u.mutation.AddMovieAvailabilityDelayDays(v)
+	return _u
+}
+
 // SetVersion sets the "version" field.
 func (_u *MediaSettingsUpdate) SetVersion(v int64) *MediaSettingsUpdate {
 	_u.mutation.ResetVersion()
@@ -143,6 +164,12 @@ func (_u *MediaSettingsUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.PropersRepacks(); ok {
 		_spec.SetField(mediasettings.FieldPropersRepacks, field.TypeEnum, value)
 	}
+	if value, ok := _u.mutation.MovieAvailabilityDelayDays(); ok {
+		_spec.SetField(mediasettings.FieldMovieAvailabilityDelayDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMovieAvailabilityDelayDays(); ok {
+		_spec.AddField(mediasettings.FieldMovieAvailabilityDelayDays, field.TypeInt, value)
+	}
 	if value, ok := _u.mutation.Version(); ok {
 		_spec.SetField(mediasettings.FieldVersion, field.TypeInt64, value)
 	}
@@ -186,6 +213,27 @@ func (_u *MediaSettingsUpdateOne) SetNillablePropersRepacks(v *mediasettings.Pro
 	if v != nil {
 		_u.SetPropersRepacks(*v)
 	}
+	return _u
+}
+
+// SetMovieAvailabilityDelayDays sets the "movie_availability_delay_days" field.
+func (_u *MediaSettingsUpdateOne) SetMovieAvailabilityDelayDays(v int) *MediaSettingsUpdateOne {
+	_u.mutation.ResetMovieAvailabilityDelayDays()
+	_u.mutation.SetMovieAvailabilityDelayDays(v)
+	return _u
+}
+
+// SetNillableMovieAvailabilityDelayDays sets the "movie_availability_delay_days" field if the given value is not nil.
+func (_u *MediaSettingsUpdateOne) SetNillableMovieAvailabilityDelayDays(v *int) *MediaSettingsUpdateOne {
+	if v != nil {
+		_u.SetMovieAvailabilityDelayDays(*v)
+	}
+	return _u
+}
+
+// AddMovieAvailabilityDelayDays adds value to the "movie_availability_delay_days" field.
+func (_u *MediaSettingsUpdateOne) AddMovieAvailabilityDelayDays(v int) *MediaSettingsUpdateOne {
+	_u.mutation.AddMovieAvailabilityDelayDays(v)
 	return _u
 }
 
@@ -313,6 +361,12 @@ func (_u *MediaSettingsUpdateOne) sqlSave(ctx context.Context) (_node *MediaSett
 	}
 	if value, ok := _u.mutation.PropersRepacks(); ok {
 		_spec.SetField(mediasettings.FieldPropersRepacks, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.MovieAvailabilityDelayDays(); ok {
+		_spec.SetField(mediasettings.FieldMovieAvailabilityDelayDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMovieAvailabilityDelayDays(); ok {
+		_spec.AddField(mediasettings.FieldMovieAvailabilityDelayDays, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.Version(); ok {
 		_spec.SetField(mediasettings.FieldVersion, field.TypeInt64, value)

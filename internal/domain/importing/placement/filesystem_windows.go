@@ -2,6 +2,7 @@ package placement
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -312,3 +313,15 @@ func AvailableBytes(root *os.Root) (*int64, error) {
 // fileKey is empty: os.FileInfo carries no file ID on Windows, as in
 // libraryscan.
 func fileKey(os.FileInfo) string { return "" }
+
+func tryMutationLock(*os.File) (acquired, supported bool, err error) {
+	return false, false, nil
+}
+
+func handleFileKey(file *os.File) (string, error) {
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(windows.Handle(file.Fd()), &info); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x:%x", info.VolumeSerialNumber, uint64(info.FileIndexHigh)<<32|uint64(info.FileIndexLow)), nil
+}

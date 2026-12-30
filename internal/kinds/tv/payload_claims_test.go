@@ -1,16 +1,23 @@
 package tv
 
-import "testing"
+import (
+	"errors"
+	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
+)
 
 func TestTVPayloadClaims(t *testing.T) {
 	identity := tvPayloadIdentity{
-		titles: map[string]bool{"harborsignal": true, "harborsignal2019": true, "cafeanddawn": true},
+		titles: map[string]bool{"harborsignal": true, "harborsignal2019": true, "cafedawn": true},
 		season: 1, episode: 2, absolute: 14, airDate: "2021-01-10",
 	}
 	for want, names := range map[tvNameClaim][]string{
 		tvNameConfirms: {
 			"Harbor.Signal.S01E02.1080p.WEB-DL-GROUP", "harbor_signal s1e2 [720p]", "[Group] Harbor Signal - 1x02 - Pilot",
-			"Harbor Signal (2019) - S01E02", "Café & Dawn S01E02", "Harbor.Signal.S01E02-720p", "Harbor.Signal.S01E02v2",
+			"Harbor Signal (2019) - S01E02", "Café & Dawn S01E02", "Cafe.and.Dawn.S01E02", "Harbor.Signal.S01E02-720p", "Harbor.Signal.S01E02v2",
 			"Harbor Signal S01E02 - 24 Hours", "Harbor Signal Season 1 Episode 2", "Harbor.Signal.S01E02.1920x1080",
 			"Harbor.Signal.S01E02.2021.01.10",
 		},
@@ -35,43 +42,38 @@ func TestTVPayloadClaims(t *testing.T) {
 	}
 }
 
-// TestTVPayloadDailyClaims checks a daily episode that aired at 23:30 New
-// York time on 2026-12-20, which is 04:30 UTC on 2026-12-21. Only the local
-// date names it.
 func TestTVPayloadDailyClaims(t *testing.T) {
-	identity := tvPayloadIdentity{
-		titles: map[string]bool{"eveningledger": true, "theeveningledger": true},
-		season: 2026, episode: 140, airDate: "2026-12-20", daily: true,
-	}
-	for want, names := range map[tvNameClaim][]string{
-		tvNameConfirms: {
-			"Evening.Ledger.2026.12.20.1080p.WEB-DL-GROUP", "evening ledger 2026-12-20 [720p]", "The.Evening.Ledger.2026.12.20",
-			"Evening.Ledger.2026.12.20.Guest.Night.1080p", "Evening.Ledger.S2026E140.2026.12.20",
-			"Evening Ledger - 2026-12-20 - 12 Angry Guests",
-		},
-		tvNameContradicts: {
-			"Evening.Ledger.2026.12.21.1080p", "Evening.Ledger.2026.12.19", "Evening.Ledger.Weekend.2026.12.20",
-			"Morning.Ledger.2026.12.20", "Evening.Ledger.2026.12.20.2026.12.21", "Evening.Ledger.2026.12.20.Part.2",
-			"Evening.Ledger.2026.12.20.pt1", "Evening.Ledger.S2026E141.2026.12.20", "Evening.Ledger.2026.12.20.sample",
-			// Day and episode ranges name more than this episode.
-			"Evening.Ledger.2026.12.20-21.1080p", "Evening.Ledger.2026.12.20+21", "Evening.Ledger.2026.12.20.to.21",
-			"Evening Ledger 2026-12-20 and 21", "Evening.Ledger.2026.12.20.Ep.140-141", "Evening.Ledger.2026.12.20.E140&E141",
-			// The date names the episode, so another series is a contradiction
-			// even when a season or episode marker agrees.
-			"Morning.Ledger.2026.12.20.E140", "Morning.Ledger.E140.2026.12.20", "Morning Ledger 2026-12-20 Episode 140",
-			"Morning.Ledger.S2026E140.2026.12.20",
-		},
-		tvNameUnparseable: {"", "2026.12.20.1080p", "b7e2f9047c1d4a5e9f3056a8c2d1e0f4", "Guest Night", "Evening.Ledger.2026.12.20.E140"},
+	const date = "2024-01-05"
+	episode := acquisition.TVEpisode{Title: "Evening Ledger 2024", AirDate: date, Season: 2024, Episode: 6}
+	dates := dailyDates{date: {
+		{SeasonNumber: 2024, EpisodeNumber: 5},
+		{SeasonNumber: 2024, EpisodeNumber: 6},
+	}}
+	for _, tt := range []struct {
+		name  string
+		match bool
+		err   error
+	}{
+		{"Evening.Ledger.2024.2024.01.05.Part.2.1080p", true, nil},
+		{"Evening Ledger 2024 2024 01 05 Part 1 1080p", false, errDailyMismatch},
+		{"Evening.Ledger.2024.2024-01-05.Part.3.1080p", false, releaseparser.ErrMissingTVAirDatePart},
+		{"Evening.Ledger.2024.20240105.1080p", false, ErrDailyAmbiguous},
+		{"Evening.Ledger.2024.01.02.2027.1080p", false, releaseparser.ErrAmbiguousTVDate},
+		{"Evening.Ledger.2024.2024.01.06.1080p", false, errDailyMismatch},
+		{"Evening.Ledger.Extra.2024.2024.01.05.Part.2.1080p", false, errDailyMismatch},
+		{"Evening.Ledger.2024.2024.01.05.2024.01.06.1080p", false, errDailyMismatch},
+		{"Evening.Ledger.2024.2024.01.05-06.1080p", false, errDailyMismatch},
+		{"Evening.Ledger.2024.2024.01.05.Part.2.sample", false, errDailyMismatch},
+		{"Evening.Ledger.2024.2024.01.05.E05-E06", false, errDailyMismatch},
+		{"Morning.Ledger.2024.2024.01.05.Part.2.1080p", false, errDailyMismatch},
 	} {
-		for _, name := range names {
-			if got := identity.claim(name); got != want {
-				t.Errorf("claim(%q) = %d, want %d", name, got, want)
-			}
+		engine := arr.Engine{}
+		parsed, err := resolveDailyEpisode(engine, tt.name, episode, dates)
+		if err == nil && !matchesDailySeries(engine, tt.name, episode.Title, parsed.AirDate, nil, 0) {
+			err = errDailyMismatch
 		}
-	}
-	// A standard series keeps treating a bare matching date as unparseable.
-	identity.daily = false
-	if got := identity.claim("Evening.Ledger.2026.12.20.1080p"); got != tvNameUnparseable {
-		t.Errorf("standard claim of a date = %d", got)
+		if got := err == nil && parsed.AirDate != ""; got != tt.match || !errors.Is(err, tt.err) {
+			t.Errorf("%q: matched=%v, error=%v; want %v, %v", tt.name, got, err, tt.match, tt.err)
+		}
 	}
 }

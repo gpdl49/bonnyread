@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { APIError, createAPI, read, readPages, type Schema } from '$lib/api';
-  import { downloadPhases } from '$lib/workflow-labels';
+  import { downloadPhases, releaseUnavailableLabel } from '$lib/workflow-labels';
   import { acquisitionError, episodeLabel, supportsTVCommand, tvCommand, tvRetryImportPath } from './tv-acquisition';
 
   let { details, queuedId, canRetryImport, unauthenticated }: {
@@ -78,7 +78,8 @@
 
   function canRetry(download: Download, retry?: Retry) {
     // The list cannot distinguish a stranded import from an active one.
-    return canRetryImport && retrySupported && download.phase === 'import_blocked' &&
+    return canRetryImport && retrySupported && (download.phase === 'import_blocked' ||
+      (download.phase === 'imported' && download.detail === 'library_cleanup_conflict')) &&
       !['unsafe_or_missing_payload', 'payload_mismatch', 'library_path_unusable', 'episode_unavailable',
         'episode_already_imported'].includes(download.detail) && retry?.state !== 'unavailable' &&
       (!(retry?.state === 'accepted' || retry?.state === 'stale') || download.version > retry.version);
@@ -155,7 +156,9 @@
           </div>
           <strong>{download.releaseTitle}</strong>
           <p class="detail">{episodeNames.get(download.episodeId) ?? `Episode ID ${download.episodeId}`}</p>
-          {#if download.detail}<p class="detail"><code>{download.detail}</code></p>{/if}
+          {#if download.detail === 'release_unavailable'}
+            <p class="detail">{releaseUnavailableLabel}</p>
+          {:else if download.detail}<p class="detail"><code>{download.detail}</code></p>{/if}
           {#if retry?.state === 'error' || retry?.state === 'unavailable'}
             <p class="detail" role="alert">{retry.message}</p>
           {:else if retry?.state === 'stale'}
@@ -163,12 +166,13 @@
           {:else if retry?.state === 'accepted'}
             <p class="detail" role="status">{download.version <= retry.version ? 'Import retry queued.' :
               download.phase === 'import_blocked' ? 'Import blocked again.' :
+              download.phase === 'imported' && download.detail === 'library_cleanup_conflict' ? 'Cleanup still needs attention.' :
               download.phase === 'imported' ? 'Import completed.' : 'Import retry accepted.'}</p>
           {/if}
           {#if canRetry(download, retry)}
             <button type="button" class="button secondary" disabled={busy || Boolean(retrying)}
               aria-label={`Retry import for ${download.releaseTitle}`} onclick={() => retryImport(download)}>
-              {retrying === download.id ? 'Requesting retry…' : 'Retry import'}
+              {retrying === download.id ? 'Requesting retry…' : download.phase === 'imported' ? 'Retry cleanup' : 'Retry import'}
             </button>
           {/if}
         </li>

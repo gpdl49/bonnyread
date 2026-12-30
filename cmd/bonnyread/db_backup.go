@@ -124,7 +124,7 @@ func runDatabaseCommand(ctx context.Context, args, adoptionRoots []string, out i
 	if err != nil {
 		return err
 	}
-	defer lock.Close()
+	defer storage.UnlockStateDir(lock)
 	manifest, counts, err := store.StageLogicalImport(ctx, stateDir, file, backup.LogicalOptions{Meta: meta, ConfirmSanitised: *confirm}, true, "")
 	if err != nil {
 		return err

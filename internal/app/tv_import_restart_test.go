@@ -404,6 +404,11 @@ func (h *tvRestart) call(method, path, body string, status int, headers ...strin
 // accepted grab through the API.
 func (h *tvRestart) grab(kill bool) {
 	h.Helper()
+	h.grabEpisode(h.prepareEpisode(kill))
+}
+
+func (h *tvRestart) prepareEpisode(kill bool) string {
+	h.Helper()
 	indexer := httptest.NewServer(http.HandlerFunc(h.services.serveIndexer))
 	h.Cleanup(indexer.Close)
 	h.launch(kill)
@@ -417,6 +422,11 @@ func (h *tvRestart) grab(kill bool) {
 	h.call(http.MethodPut, episodePath+"/monitoring", `{"monitored":true}`, http.StatusOK)
 	h.call(http.MethodPost, "/api/v1/indexers", fmt.Sprintf(`{"name":"Synthetic TV","driver":"newznab","baseUrl":%q,"apiKey":%q}`,
 		indexer.URL, syntheticIndexerKey), http.StatusCreated, "Idempotency-Key", "tv-restart-indexer")
+	return episodePath
+}
+
+func (h *tvRestart) grabEpisode(episodePath string) {
+	h.Helper()
 	search := h.call(http.MethodPost, episodePath+"/searches", "", http.StatusAccepted, "Idempotency-Key", "tv-restart-search")
 	resultsPath := "/api/v1/tv/searches/" + decode[gen.SearchAccepted](h.T, search).SearchId.String() + "/results"
 	var results gen.TVSearchResults

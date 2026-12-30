@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,17 +25,23 @@ import (
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/recycle"
+	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/subtitle"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -65,12 +73,17 @@ import (
 
 const RetireCleanAction = "retire_clean"
 
+// CleanupConflictDetail identifies a recorded import whose publication needs
+// attention before cleanup may discard another copy.
+const CleanupConflictDetail = "library_cleanup_conflict"
+
 // UpgradePlan is a journaled retire set.
 type UpgradePlan struct {
-	target *ent.DownloadTarget
-	opID   string
-	files  []model.RetiredFile
-	roots  map[string]*ent.RootFolder
+	target   *ent.DownloadTarget
+	opID     string
+	files    []model.RetiredFile
+	roots    map[string]*ent.RootFolder
+	prepared []model.RetiredFile
 }
 
 // replaces reports whether rel in rootID is a file of the retire set.
@@ -90,12 +103,12 @@ func (plan *UpgradePlan) replaces(rootID, rel string) bool {
 // retire is the Retire step, run by placement after staging. When the
 // destination is already published, the file that was at the destination
 // is retired already, and the name now holds the new file.
-func (plan *UpgradePlan) retire(rootID, destination string, published bool) error {
+func (plan *UpgradePlan) retire(ctx context.Context, rootID, destination string, published bool) error {
 	if plan == nil {
 		return nil
 	}
 	key := placement.LibraryPathKey(destination)
-	for _, f := range plan.files {
+	for i, f := range plan.files {
 		if published && f.RootID == rootID && placement.LibraryPathKey(f.RelPath) == key {
 			continue
 		}
@@ -103,7 +116,30 @@ func (plan *UpgradePlan) retire(rootID, destination string, published bool) erro
 		if root == nil {
 			return errors.New("a replaced file's root folder no longer exists")
 		}
-		err := placement.Retire(root.Path, root.Marker, filepath.FromSlash(f.RelPath), plan.opID)
+		rel := filepath.FromSlash(f.RelPath)
+		if f.Witness != nil || f.SHA256 != "" {
+			library, err := placement.OpenLibrary(root.Path)
+			if err != nil {
+				return err
+			}
+			seen := model.FileWitness{}
+			if f.Witness != nil {
+				seen = *f.Witness
+			}
+			if err = placement.VerifyMarker(library, root.Marker); err == nil {
+				want := placement.Fingerprint{Size: f.SizeBytes, SHA256: f.SHA256}
+				err = placement.VerifyWitness(ctx, library, rel, want, &seen, false)
+				if errors.Is(err, fs.ErrNotExist) {
+					err = placement.VerifyWitness(ctx, library, placement.RetiredName(rel, plan.opID), want, &seen, true)
+				}
+			}
+			library.Close()
+			if err != nil {
+				return err
+			}
+			plan.files[i].Witness = &seen
+		}
+		err := placement.Retire(root.Path, root.Marker, rel, plan.opID)
 		if errors.Is(err, placement.ErrRetiredMissing) {
 			continue // already gone from disk; Record removes its row
 		}
@@ -129,14 +165,58 @@ func (plan *UpgradePlan) restore() error {
 	return errors.Join(errs...)
 }
 
+// RestoreSharedUpgrade uses G3's verified undo when a new slot link makes
+// a pending retirement unsafe. Legacy entries retain the no-overwrite undo.
+func RestoreSharedUpgrade(ctx context.Context, plan *UpgradePlan) error {
+	ctx = context.WithoutCancel(ctx)
+	var errs []error
+	for _, f := range plan.files {
+		root := plan.roots[f.RootID]
+		if root == nil {
+			continue
+		}
+		rel := filepath.FromSlash(f.RelPath)
+		if f.Witness != nil || f.SHA256 != "" {
+			errs = append(errs, undoWitnessedRetirement(ctx, root, plan.opID, rel, f))
+		} else {
+			errs = append(errs, placement.Unretire(root.Path, root.Marker, rel, plan.opID))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return river.JobCancel(errors.Join(errors.New("a shared file could not be restored"), err))
+	}
+	return nil
+}
+
+func undoWitnessedRetirement(ctx context.Context, root *ent.RootFolder, opID, rel string, f model.RetiredFile) error {
+	library, err := placement.OpenLibrary(root.Path)
+	if err != nil {
+		return err
+	}
+	defer library.Close()
+	if err := placement.VerifyMarker(library, root.Marker); err != nil {
+		return err
+	}
+	var witness model.FileWitness
+	if f.Witness != nil {
+		witness = *f.Witness
+	}
+	if _, err := library.Lstat(placement.RetiredName(rel, opID)); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	return placement.UndoLibraryMove(ctx, library, opID, rel, "", placement.Fingerprint{Size: f.SizeBytes, SHA256: f.SHA256}, witness)
+}
+
 // apply sets the effect's retire hook.
-func (plan *UpgradePlan) Apply(rootID string, effect *placement.Effect) {
+func (plan *UpgradePlan) Apply(ctx context.Context, rootID string, effect *placement.Effect) {
 	if plan == nil {
 		return
 	}
 	destination := effect.Destination
 	effect.Replaces = plan.replaces(rootID, destination)
-	effect.BeforePublish = func(published bool) error { return plan.retire(rootID, destination, published) }
+	effect.BeforePublish = func(published bool) error { return plan.retire(ctx, rootID, destination, published) }
 }
 
 // planUpgrade decides and journals the retire set of the Download's first
@@ -163,7 +243,37 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 		}
 		set := make([]model.RetiredFile, 0, len(files))
 		for _, f := range files {
-			set = append(set, model.RetiredFile{FileID: f.ID, RootID: f.RootFolderID, RelPath: filepath.ToSlash(f.Path), SizeBytes: f.SizeBytes})
+			retire := model.RetiredFile{FileID: f.ID, RootID: f.RootFolderID, RelPath: filepath.ToSlash(f.Path), SizeBytes: f.SizeBytes}
+			root, err := catalog.RootFolder.Get(ctx, f.RootFolderID)
+			if err != nil {
+				return nil, "", err
+			}
+			evidence, err := placement.ReadLibraryWitness(root.Path, root.Marker, filepath.FromSlash(f.Path))
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return nil, "", err
+			}
+			if err == nil {
+				if evidence.Size != f.SizeBytes {
+					return nil, importpipeline.DestinationOccupied, nil
+				}
+				retire.Witness = &evidence
+				if f.Sha256 != nil {
+					retire.SHA256 = *f.Sha256
+				}
+			}
+			set = append(set, retire)
+			extras, err := retirementExtras(ctx, catalog, root, f)
+			if err != nil {
+				return nil, "", err
+			}
+			set = append(set, extras...)
+		}
+		shared, err := hasOtherFileLinks(ctx, catalog, itemSlotID, set)
+		if err != nil {
+			return nil, "", err
+		}
+		if shared {
+			return nil, importpipeline.AlreadyImported, nil
 		}
 		err = db.Transact(ctx, func(tx *store.Tx) error {
 			if err := checkFence(ctx, tx); err != nil {
@@ -191,7 +301,72 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 		}
 		plan.roots[f.RootID] = root
 	}
+	shared, err := hasOtherFileLinks(ctx, catalog, itemSlotID, plan.files)
+	if err != nil {
+		return nil, "", err
+	}
+	if shared {
+		if err := RestoreSharedUpgrade(ctx, plan); err != nil {
+			return nil, "", err
+		}
+		return nil, importpipeline.AlreadyImported, nil
+	}
 	return plan, "", nil
+}
+
+// retirementExtras snapshots files that belong only to the replaced media
+// file. Shared or missing extras are left in place.
+func retirementExtras(ctx context.Context, catalog *ent.Client, root *ent.RootFolder, file *ent.CatalogFile) ([]model.RetiredFile, error) {
+	paths, err := catalog.CatalogFileExtra.Query().Where(catalogfileextra.FileIDEQ(file.ID)).
+		Select(catalogfileextra.FieldPath).Strings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	subtitles, err := catalog.CatalogExtraFile.Query().Where(catalogextrafile.HasSubtitleWith(subtitle.MediaFileIDEQ(file.ID))).
+		Select(catalogextrafile.FieldPath).Strings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	paths = append(paths, subtitles...)
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	videoPaths, err := catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID)).Select(catalogfile.FieldPath).Strings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(paths)
+	moves := make([]model.RetiredFile, 0, len(paths))
+	for _, name := range slices.Compact(paths) {
+		shared, err := catalog.CatalogFileExtra.Query().Where(catalogfileextra.PathEQ(name),
+			catalogfileextra.FileIDNEQ(file.ID)).Exist(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if shared || slices.ContainsFunc(videoPaths, func(video string) bool {
+			return placement.LibraryPathKey(video) == placement.LibraryPathKey(name)
+		}) {
+			continue
+		}
+		shared, err = catalog.CatalogExtraFile.Query().Where(catalogextrafile.PathEQ(name),
+			catalogextrafile.HasSubtitleWith(subtitle.MediaFileIDNEQ(file.ID))).Exist(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if shared {
+			continue
+		}
+		evidence, err := placement.ReadLibraryWitness(root.Path, root.Marker, filepath.FromSlash(name))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		moves = append(moves, model.RetiredFile{FileID: file.ID, Extra: true, RootID: root.ID,
+			RelPath: filepath.ToSlash(name), SizeBytes: evidence.Size, Witness: &evidence})
+	}
+	return moves, nil
 }
 
 // slotFiles returns the present library files of an ItemSlot.
@@ -218,26 +393,15 @@ func TVFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, f
 
 // FileHolder uses the same release-name and probe evidence as a TV rescan.
 func FileHolder(ctx context.Context, engine releaseparser.Engine, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
-	id := strconv.FormatInt(f.ID, 10)
+	var name string
 	if mediaKind == "tv" {
-		name, err := TVFileEvidenceName(ctx, client, f.ID, f.Path)
+		var err error
+		name, err = TVFileEvidenceName(ctx, client, f.ID, f.Path)
 		if err != nil {
 			return evaluate.Incumbent{}, err
 		}
-		holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, f.CreatedAt, facts.Item{})
-		info := evaluation.WithProbe(ctx, client, f, &holder)
-		ApplyTVFileQuality(&holder, f.Quality, info)
-		return holder, nil
 	}
-
-	name := strings.TrimSuffix(path.Base(filepath.ToSlash(f.Path)), path.Ext(f.Path))
-	holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, time.Time{}, facts.Item{})
-	if f.Quality != "" {
-		holder.Quality.Quality = f.Quality
-		holder.Facts.Quality = cond.Is(f.Quality)
-	}
-	evaluation.WithProbe(ctx, client, f, &holder)
-	return holder, nil
+	return makeFileHolder(engine, f, mediaKind, name, probe.Cached(ctx, client, f)), nil
 }
 
 // ApplyTVFileQuality uses the named release's source and modifier when
@@ -325,6 +489,45 @@ type RetiredRecord struct {
 	binPath string
 }
 
+// PrepareRetired captures the facts Record needs without holding a database
+// transaction open on the library or recycle mount.
+func PrepareRetired(ctx context.Context, catalog *ent.Client, plan *UpgradePlan) error {
+	if plan == nil {
+		return nil
+	}
+	roots, global, err := recycleBins(ctx, catalog)
+	if err != nil {
+		return err
+	}
+	plan.prepared = append([]model.RetiredFile(nil), plan.files...)
+	for i := range plan.prepared {
+		f := &plan.prepared[i]
+		root := plan.roots[f.RootID]
+		if root == nil {
+			return placement.ErrConflict
+		}
+		retired := placement.RetiredName(filepath.FromSlash(f.RelPath), plan.opID)
+		size, key, err := recycle.Stat(root.Path, retired)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		f.RetiredSize, f.RetiredKey = &size, key
+		bin := binFor(roots, global, f.RootID)
+		if bin.path == "" {
+			continue
+		}
+		target, err := recycle.Plan(bin.path, root.ID, filepath.FromSlash(f.RelPath), plan.opID)
+		if err != nil {
+			return err
+		}
+		f.Bin, f.BinPath = bin.path, target
+	}
+	return nil
+}
+
 // RecordRetired is the Record step of the retire set, in the import's
 // Record Tx and before the new file is recorded: it deletes the replaced
 // MediaFiles (their links, extras and subtitles cascade), publishes
@@ -334,15 +537,26 @@ func RecordRetired(ctx context.Context, tx *store.Tx, plan *UpgradePlan, now tim
 	if plan == nil {
 		return nil, nil, nil
 	}
-	roots, global, err := recycleBins(ctx, tx.Catalog)
+	var out []RetiredRecord
+	var slots []int64
+	journal := plan.prepared
+	if len(journal) != len(plan.files) {
+		return nil, nil, errors.New("retirement was not verified before Record")
+	}
+	shared, err := hasOtherFileLinks(ctx, tx.Catalog, plan.target.ItemSlotID, journal)
 	if err != nil {
 		return nil, nil, err
 	}
-	var out []RetiredRecord
-	var slots []int64
-	journal := make([]model.RetiredFile, len(plan.files))
-	copy(journal, plan.files)
-	for i, f := range journal {
+	if shared {
+		return nil, nil, ErrSharedRetirement
+	}
+	for _, f := range journal {
+		if f.Extra {
+			if err := recordRecycleEntry(ctx, tx, f, now); err != nil {
+				return nil, nil, err
+			}
+			continue
+		}
 		row, err := tx.Catalog.CatalogFile.Get(ctx, f.FileID)
 		if ent.IsNotFound(err) {
 			continue
@@ -367,32 +581,23 @@ func RecordRetired(ctx context.Context, tx *store.Tx, plan *UpgradePlan, now tim
 		if err := notice(); err != nil {
 			return nil, nil, err
 		}
-		record := RetiredRecord{file: row}
-		root := plan.roots[f.RootID]
-		bin := binFor(roots, global, f.RootID)
-		if root != nil && bin.path != "" && f.BinPath == "" {
-			retired := placement.RetiredName(filepath.FromSlash(f.RelPath), plan.opID)
-			size, key, err := recycle.Stat(root.Path, retired)
-			if err == nil {
-				target, err := recycle.Plan(bin.path, root.ID, filepath.FromSlash(f.RelPath), plan.opID)
-				if err != nil {
-					return nil, nil, err
-				}
-				if err := tx.Catalog.RecycleEntry.Create().SetRootFolderID(root.ID).SetRelPath(f.RelPath).SetBin(bin.path).
-					SetBinPath(target).SetSizeBytes(size).SetContentKey(key).SetRetiredAt(now.UTC()).Exec(ctx); err != nil {
-					return nil, nil, err
-				}
-				journal[i].Bin, journal[i].BinPath = bin.path, target
-			}
+		if err := recordRecycleEntry(ctx, tx, f, now); err != nil {
+			return nil, nil, err
 		}
-		record.binPath = journal[i].BinPath
-		out = append(out, record)
+		out = append(out, RetiredRecord{file: row, binPath: f.BinPath})
 	}
 	if err := tx.Catalog.DownloadTarget.UpdateOneID(plan.target.ID).SetRetire(journal).Exec(ctx); err != nil {
 		return nil, nil, err
 	}
-	plan.files = journal
 	return out, slots, nil
+}
+
+func recordRecycleEntry(ctx context.Context, tx *store.Tx, f model.RetiredFile, now time.Time) error {
+	if f.BinPath == "" || f.RetiredSize == nil {
+		return nil
+	}
+	return tx.Catalog.RecycleEntry.Create().SetRootFolderID(f.RootID).SetRelPath(f.RelPath).SetBin(f.Bin).
+		SetBinPath(f.BinPath).SetSizeBytes(*f.RetiredSize).SetContentKey(f.RetiredKey).SetRetiredAt(now.UTC()).Exec(ctx)
 }
 
 // NotifyUpgraded publishes file.upgraded (IMP-095) for a recorded upgrade.
@@ -425,7 +630,7 @@ func NotifyUpgraded(ctx context.Context, tx *store.Tx, subject contract.Subject,
 // cleanRetired is the Clean step of an upgrade: each retired file goes to
 // its planned recycle-bin path, or is deleted when its root has no bin.
 // Files already cleaned are skipped, so the job is replay-safe.
-func CleanRetired(ctx context.Context, db *store.Store, targetID string, complete Completion) error {
+func CleanRetired(ctx context.Context, db *store.Store, targetID string, keepCompleted bool, files SourceReleaser, fence ImportFence, complete Completion) (result error) {
 	catalog := db.Catalog
 	row, err := catalog.Download.Get(ctx, targetID)
 	if ent.IsNotFound(err) {
@@ -436,6 +641,26 @@ func CleanRetired(ctx context.Context, db *store.Store, targetID string, complet
 	}
 	if row.Phase != download.PhaseImported {
 		return complete(ctx, func(*store.Tx) error { return nil })
+	}
+	defer func() {
+		if !errors.Is(result, placement.ErrConflict) && !errors.Is(result, recycle.ErrConflict) || row.Detail == CleanupConflictDetail {
+			return
+		}
+		result = errors.Join(result, db.Transact(ctx, func(tx *store.Tx) error {
+			if err := fence(ctx, tx); err != nil {
+				return err
+			}
+			updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
+				update.SetDetail(CleanupConflictDetail)
+			})
+			if err != nil {
+				return err
+			}
+			return store.PublishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version)
+		}))
+	}()
+	if err := cleanImportSources(ctx, db, fence, row, keepCompleted, files); err != nil {
+		return err
 	}
 	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID),
 		downloadtarget.OutcomeEQ(downloadtarget.OutcomeImported), downloadtarget.RetireNotNil()).All(ctx)
@@ -456,6 +681,35 @@ func CleanRetired(ctx context.Context, db *store.Store, targetID string, complet
 				return err
 			}
 			rel := filepath.FromSlash(f.RelPath)
+			if f.RetiredSize != nil {
+				retired := placement.RetiredName(rel, opID)
+				size, key, err := recycle.Stat(root.Path, retired)
+				if err != nil && !errors.Is(err, fs.ErrNotExist) {
+					return err
+				}
+				if err == nil {
+					if f.Witness != nil || f.SHA256 != "" {
+						library, err := placement.OpenLibrary(root.Path)
+						if err != nil {
+							return err
+						}
+						seen := model.FileWitness{}
+						if f.Witness != nil {
+							seen = *f.Witness
+						}
+						if err = placement.VerifyMarker(library, root.Marker); err == nil {
+							err = placement.VerifyWitness(ctx, library, retired,
+								placement.Fingerprint{Size: f.SizeBytes, SHA256: f.SHA256}, &seen, true)
+						}
+						library.Close()
+						if err != nil {
+							return err
+						}
+					} else if size != *f.RetiredSize || key != f.RetiredKey {
+						return placement.ErrConflict
+					}
+				}
+			}
 			destination := "deleted"
 			if f.BinPath != "" {
 				destination = "recycle_bin"
@@ -469,7 +723,30 @@ func CleanRetired(ctx context.Context, db *store.Store, targetID string, complet
 			series.ImportRetired(destination)
 		}
 	}
-	return complete(ctx, func(*store.Tx) error { return nil })
+	if err := db.Transact(ctx, func(tx *store.Tx) error {
+		if err := fence(ctx, tx); err != nil {
+			return err
+		}
+		return tx.Catalog.ImportOp.Update().Where(importop.OwnerEQ(row.ID), importop.StateEQ(importop.StateRecorded)).
+			SetState(importop.StateCleaned).Exec(ctx)
+	}); err != nil {
+		return err
+	}
+	return complete(ctx, func(tx *store.Tx) error {
+		if err := finishImportOps(ctx, tx, importop.OwnerEQ(row.ID)); err != nil {
+			return err
+		}
+		if row.Detail != CleanupConflictDetail {
+			return nil
+		}
+		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
+			update.SetDetail("library_file_recorded")
+		})
+		if err != nil {
+			return err
+		}
+		return store.PublishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version)
+	})
 }
 
 // RestoreUpgrade compensates a journaled retire set when the import stops
@@ -491,8 +768,4 @@ func UpgradeSubject(tv bool, itemID int64, slot string) contract.Subject {
 		kind = access.KindTV
 	}
 	return contract.Subject{Kind: kind, ID: strconv.FormatInt(itemID, 10), Slot: slot}
-}
-
-func (plan *UpgradePlan) HasRetiredFiles() bool {
-	return plan != nil && len(plan.files) != 0
 }

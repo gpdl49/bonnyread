@@ -101,3 +101,25 @@ func fileKey(info os.FileInfo) string {
 	}
 	return fmt.Sprintf("%x:%x", stat.Dev, stat.Ino)
 }
+
+func tryMutationLock(file *os.File) (acquired, supported bool, err error) {
+	err = unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB)
+	switch {
+	case err == nil:
+		return true, true, nil
+	case errors.Is(err, unix.EWOULDBLOCK), errors.Is(err, unix.EINTR):
+		return false, true, nil
+	case errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.ENOSYS), errors.Is(err, unix.ENOLCK), errors.Is(err, unix.EBADF), errors.Is(err, unix.EOPNOTSUPP):
+		return false, false, nil
+	default:
+		return false, true, err
+	}
+}
+
+func handleFileKey(file *os.File) (string, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return "", err
+	}
+	return fileKey(info), nil
+}

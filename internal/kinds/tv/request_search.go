@@ -44,7 +44,7 @@ func (s *Search) QueueRequestSearch(ctx context.Context, tx *store.Tx, id int64)
 	if err != nil {
 		return err
 	}
-	if !EligibleSearch(slot, s.clock()) {
+	if slot.Coverage == itemslot.CoverageComplete || !EligibleSearch(slot, s.clock()) {
 		return nil
 	}
 	scope := RequestSearchScope(slot)
@@ -59,7 +59,7 @@ func (s *Search) QueueRequestSearch(ctx context.Context, tx *store.Tx, id int64)
 		return err
 	}
 	_, err = s.enqueue(ctx, tx, workflow.Args{Action: tvSearchAction, Target: search.ID,
-		Owner: s.owner(), TVRequestScope: &scope}, 0)
+		Owner: s.owner(), Automatic: true, TVRequestScope: &scope}, 0)
 	return err
 }
 

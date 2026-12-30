@@ -2,6 +2,8 @@ package tv
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"path/filepath"
 	"slices"
 
@@ -12,6 +14,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/kinds/tv/importplan"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 )
 
 type packSampleInput struct {
@@ -57,6 +62,14 @@ func (work PackImportAttempt) checkPackSamples(ctx context.Context, row *ent.Dow
 func recordPackOverrides(ctx context.Context, tx *store.Tx, id string, overrides []importpipeline.Code) error {
 	slices.Sort(overrides)
 	for _, code := range slices.Compact(overrides) {
+		exists, err := tx.Catalog.DownloadEvent.Query().Where(downloadevent.DownloadIDEQ(id),
+			downloadevent.TypeEQ(packOverrideEvent), downloadevent.ReasonEQ(string(code))).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
 		if err := tx.Catalog.DownloadEvent.Create().SetDownloadID(id).SetType(packOverrideEvent).SetReason(string(code)).Exec(ctx); err != nil {
 			return err
 		}
@@ -83,6 +96,17 @@ func (PackEvidence) VerifyImportedPack(ctx context.Context, catalog *ent.Client,
 	if len(journal) == 0 {
 		return placement.ErrConflict
 	}
+	targets, err := row.QueryTargets().All(ctx)
+	if err != nil {
+		return err
+	}
+	if len(targets) == 0 {
+		return placement.ErrConflict
+	}
+	expected := make(map[int64]*ent.DownloadTarget, len(targets))
+	for _, target := range targets {
+		expected[target.ItemSlotID] = target
+	}
 	root, err := catalog.RootFolder.Get(ctx, pack.RootFolderID)
 	if ent.IsNotFound(err) {
 		return placement.ErrConflict
@@ -92,6 +116,9 @@ func (PackEvidence) VerifyImportedPack(ctx context.Context, catalog *ent.Client,
 	}
 	library, err := placement.OpenLibrary(root.Path)
 	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return errors.Join(ErrImportRoot, err)
+		}
 		return err
 	}
 	defer library.Close()
@@ -102,9 +129,24 @@ func (PackEvidence) VerifyImportedPack(ctx context.Context, catalog *ent.Client,
 		if !op.Cleaned || op.FileID == nil || op.RootMarker != root.Marker {
 			return placement.ErrConflict
 		}
-		if err := placement.VerifyPublishedFile(library, filepath.FromSlash(op.LibraryPath), op.SizeBytes); err != nil {
+		for _, slot := range op.ItemSlotIds {
+			target := expected[slot]
+			if target == nil || row.Phase == download.PhaseImported &&
+				(target.Outcome != downloadtarget.OutcomeImported || valueOf(target.MediaFileID) != *op.FileID) {
+				return placement.ErrConflict
+			}
+			delete(expected, slot)
+		}
+		witness, err := importing.PlacementWitness(ctx, catalog, row.ID, packEffectID(op))
+		if err != nil {
 			return err
 		}
+		if err := placement.VerifyOwnedWitness(ctx, library, filepath.FromSlash(op.LibraryPath), placement.Fingerprint{Size: op.SizeBytes, SHA256: op.Sha256}, &witness.PublishedWitness, false); err != nil {
+			return err
+		}
+	}
+	if len(expected) != 0 {
+		return placement.ErrConflict
 	}
 	return nil
 }

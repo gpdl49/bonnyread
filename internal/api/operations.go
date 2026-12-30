@@ -30,7 +30,17 @@ func (s *server) ListItems(ctx context.Context, req gen.ListItemsRequestObject) 
 }
 
 func (s *server) MonitorMovie(ctx context.Context, req gen.MonitorMovieRequestObject) (gen.MonitorMovieResponseObject, error) {
-	return s.execute(ctx, Call{MetadataID: req.Body.MetadataId, SearchOnAdd: deref(req.Body.SearchOnAdd), IdempotencyKey: deref(req.Params.IdempotencyKey)}, 201, false, false)
+	return s.execute(ctx, Call{MetadataID: req.Body.MetadataId, SearchOnAdd: deref(req.Body.SearchOnAdd), MinimumAvailability: string(deref(req.Body.MinimumAvailability)), IdempotencyKey: deref(req.Params.IdempotencyKey)}, 201, false, false)
+}
+
+func (s *server) SetMovieAvailability(ctx context.Context, req gen.SetMovieAvailabilityRequestObject) (gen.SetMovieAvailabilityResponseObject, error) {
+	return s.execute(ctx, Call{ItemID: req.ItemId, SlotID: deref(req.Body.SlotId),
+		MinimumAvailability: string(req.Body.MinimumAvailability)}, http.StatusNoContent, false, false)
+}
+
+func (r replyResponse) VisitSetMovieAvailabilityResponse(w http.ResponseWriter) error {
+	w.WriteHeader(r.reply.Status)
+	return nil
 }
 
 func (s *server) SearchMovieMetadata(ctx context.Context, req gen.SearchMovieMetadataRequestObject) (gen.SearchMovieMetadataResponseObject, error) {
@@ -106,6 +116,10 @@ func (s *server) RetryTVPackReservation(ctx context.Context, req gen.RetryTVPack
 
 func (s *server) ListTVDownloads(ctx context.Context, req gen.ListTVDownloadsRequestObject) (gen.ListTVDownloadsResponseObject, error) {
 	return s.execute(ctx, Call{Cursor: deref(req.Params.Cursor), Limit: deref(req.Params.Limit)}, http.StatusOK, false, false)
+}
+
+func (s *server) RetryMovieImport(ctx context.Context, req gen.RetryMovieImportRequestObject) (gen.RetryMovieImportResponseObject, error) {
+	return s.execute(ctx, Call{DownloadID: req.DownloadId.String(), Version: req.Body.Version, IdempotencyKey: req.Params.IdempotencyKey}, http.StatusAccepted, true, true)
 }
 
 func (s *server) RetryTVImport(ctx context.Context, req gen.RetryTVImportRequestObject) (gen.RetryTVImportResponseObject, error) {
@@ -243,6 +257,7 @@ func (r replyResponse) VisitRetryTVPackReservationResponse(w http.ResponseWriter
 
 func (r replyResponse) VisitGrabTVSeasonPackResponse(w http.ResponseWriter) error { return r.write(w) }
 func (r replyResponse) VisitListTVDownloadsResponse(w http.ResponseWriter) error  { return r.write(w) }
+func (r replyResponse) VisitRetryMovieImportResponse(w http.ResponseWriter) error { return r.write(w) }
 func (r replyResponse) VisitRetryTVImportResponse(w http.ResponseWriter) error    { return r.write(w) }
 func (r replyResponse) VisitFailDownloadResponse(w http.ResponseWriter) error     { return r.write(w) }
 func (r replyResponse) VisitRemoveDownloadResponse(w http.ResponseWriter) error   { return r.write(w) }

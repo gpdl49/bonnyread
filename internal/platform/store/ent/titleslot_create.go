@@ -138,6 +138,20 @@ func (_c *TitleSlotCreate) SetNillableSeasonFolder(v *bool) *TitleSlotCreate {
 	return _c
 }
 
+// SetMinimumAvailability sets the "minimum_availability" field.
+func (_c *TitleSlotCreate) SetMinimumAvailability(v titleslot.MinimumAvailability) *TitleSlotCreate {
+	_c.mutation.SetMinimumAvailability(v)
+	return _c
+}
+
+// SetNillableMinimumAvailability sets the "minimum_availability" field if the given value is not nil.
+func (_c *TitleSlotCreate) SetNillableMinimumAvailability(v *titleslot.MinimumAvailability) *TitleSlotCreate {
+	if v != nil {
+		_c.SetMinimumAvailability(*v)
+	}
+	return _c
+}
+
 // SetPackPolicyOverride sets the "pack_policy_override" field.
 func (_c *TitleSlotCreate) SetPackPolicyOverride(v map[string]interface{}) *TitleSlotCreate {
 	_c.mutation.SetPackPolicyOverride(v)
@@ -275,6 +289,11 @@ func (_c *TitleSlotCreate) check() error {
 	if _, ok := _c.mutation.Monitored(); !ok {
 		return &ValidationError{Name: "monitored", err: errors.New(`ent: missing required field "TitleSlot.monitored"`)}
 	}
+	if v, ok := _c.mutation.MinimumAvailability(); ok {
+		if err := titleslot.MinimumAvailabilityValidator(v); err != nil {
+			return &ValidationError{Name: "minimum_availability", err: fmt.Errorf(`ent: validator failed for field "TitleSlot.minimum_availability": %w`, err)}
+		}
+	}
 	if len(_c.mutation.TitleIDs()) == 0 {
 		return &ValidationError{Name: "title", err: errors.New(`ent: missing required edge "TitleSlot.title"`)}
 	}
@@ -343,6 +362,10 @@ func (_c *TitleSlotCreate) createSpec() (*TitleSlot, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SeasonFolder(); ok {
 		_spec.SetField(titleslot.FieldSeasonFolder, field.TypeBool, value)
 		_node.SeasonFolder = &value
+	}
+	if value, ok := _c.mutation.MinimumAvailability(); ok {
+		_spec.SetField(titleslot.FieldMinimumAvailability, field.TypeEnum, value)
+		_node.MinimumAvailability = &value
 	}
 	if value, ok := _c.mutation.PackPolicyOverride(); ok {
 		_spec.SetField(titleslot.FieldPackPolicyOverride, field.TypeJSON, value)

@@ -99,7 +99,7 @@ func TestBody(t *testing.T) {
 
 func TestStatusesAreClassified(t *testing.T) {
 	for status, class := range map[string]string{`{"status":5,"message":"Auth failed"}`: "auth", `{"status":1,"message":"Too many requests"}`: "rate_limited",
-		`{"status":1,"message":"Failure"}`: "transient", `not json`: "transient"} {
+		`{"status":1,"message":"Failure"}`: "transient", `not json`: "definition"} {
 		_, tracker := server(t, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, status) })
 		var requestErr *acquisition.RequestError
 		if err := tracker.Test(context.Background()); !errors.As(err, &requestErr) || requestErr.Class != class {

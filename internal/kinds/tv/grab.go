@@ -25,12 +25,15 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
@@ -44,63 +47,93 @@ func (s *Search) GrabRelease(ctx context.Context, tx *store.Tx, search *ent.TVSe
 		return nil, err
 	}
 	slot := search.Edges.ItemSlot
-	if !EligibleSearch(slot, s.clock()) {
+	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, slot.ID); err != nil {
+		return nil, err
+	}
+	query := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(slot.ID))
+	WithSearchSlot(query)
+	slot, err = query.Only(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !eligibleEpisodeSearch(slot, s.clock(), true) {
 		return nil, problem(http.StatusConflict, "conflict", "This TV episode has no eligible acquisition slot.")
 	}
 	if err := s.revalidateTVGrab(ctx, tx.Catalog, slot, candidate, indexerID); err != nil {
 		return nil, err
 	}
-	attached, err := tvcatalog.AttachTVGrab(ctx, tx, slot.ID, candidate.ID)
+	row, job, _, err := s.reserveEpisodeGrab(ctx, tx, slot.ID, candidate, owner, nil)
 	if err != nil {
 		return nil, GrabClaimProblem(err)
 	}
+	if _, err := tx.Catalog.PendingGrab.Delete().Where(pendinggrab.TitleSlotIDEQ(slot.TitleSlotID),
+		pendinggrab.ItemIDEQ(slot.ItemID), pendinggrab.ReleaseKeyEQ(candidate.ID)).Exec(ctx); err != nil {
+		return nil, err
+	}
+	if job != nil {
+		return job, nil
+	}
+	return s.activeTVSubmitJob(ctx, tx, row.ID)
+}
+
+// reserveEpisodeGrab commits the reservation and submission job for every
+// single-episode grab. A nil job means the release was already reserved.
+func (s *Search) reserveEpisodeGrab(ctx context.Context, tx *store.Tx, slotID int64, candidate model.Release,
+	requester string, admit func() error) (*ent.Download, *rivertype.JobRow, bool, error) {
+	attached, err := tvcatalog.AttachTVGrab(ctx, tx, slotID, candidate.ID)
+	if err != nil {
+		return nil, nil, false, err
+	}
 	if attached != nil {
-		// The slot joins a Download that is already fetching the release
-		// (EVL-091); its submit job is the grab's job.
-		if err := s.tvTargetAttached(ctx, tx, attached, slot.ID, owner); err != nil {
-			return nil, err
+		err := s.tvTargetAttached(ctx, tx, attached, slotID, requester)
+		return attached, nil, true, err
+	}
+	var claim tvcatalog.TVTorrentClaim
+	if candidate.Protocol == model.ProtocolTorrent {
+		claim, err = s.TorrentClaim(ctx, tx.Catalog, candidate)
+		if err != nil {
+			return nil, nil, false, err
 		}
-		return s.activeTVSubmitJob(ctx, tx, attached.ID)
+	}
+	if admit != nil {
+		if err := admit(); err != nil {
+			return nil, nil, false, err
+		}
 	}
 	var row *ent.Download
 	var created bool
-	var torrentTarget string
 	if candidate.Protocol == model.ProtocolTorrent {
-		// Client selection (DLD-023) routes a TV torrent like a movie one.
-		var claim tvcatalog.TVTorrentClaim
-		if claim, err = s.TorrentClaim(ctx, tx.Catalog, candidate); err != nil {
-			return nil, err
+		row, created, err = tvcatalog.ClaimTVTorrentGrab(ctx, tx, slotID, candidate, claim)
+		if err != nil {
+			return nil, nil, false, err
 		}
-		torrentTarget = claim.Target
-		row, created, err = tvcatalog.ClaimTVTorrentGrab(ctx, tx, slot.ID, candidate, claim)
 	} else {
-		row, created, err = tvcatalog.ClaimTVGrab(ctx, tx, slot.ID, candidate)
-	}
-	if err != nil {
-		return nil, GrabClaimProblem(err)
+		row, created, err = tvcatalog.ClaimTVGrab(ctx, tx, slotID, candidate)
+		if err != nil {
+			return nil, nil, false, err
+		}
 	}
 	if !created {
-		// Never enqueue another submission for an active download. The first
-		// job may already have completed while observation is still running.
-		return s.activeTVSubmitJob(ctx, tx, row.ID)
+		return row, nil, false, nil
 	}
 	if candidate.Protocol != model.ProtocolTorrent {
 		if err := s.captureNZBFastTarget(ctx, tx, row); err != nil {
-			return nil, err
+			return nil, nil, false, err
 		}
 	}
 	if err := PublishDownload(ctx, tx, row, "created"); err != nil {
-		return nil, err
+		return nil, nil, false, err
 	}
-	job, err := s.enqueue(ctx, tx, workflow.Args{Action: workflow.TVSubmitAction, Target: row.ID, Owner: s.owner(), Requester: owner,
-		TorrentTarget: torrentTarget, UsenetTarget: row.UsenetTarget}, 0)
+	job, err := s.enqueue(ctx, tx, workflow.Args{Action: workflow.TVSubmitAction, Target: row.ID, Owner: s.owner(),
+		Requester: requester, TorrentTarget: row.TorrentTarget, UsenetTarget: row.UsenetTarget}, 0)
 	if err != nil {
-		return nil, err
+		return nil, nil, false, err
 	}
-	if err := NotifyDownload(ctx, tx, contract.Grabbed, row, slot, owner, nil); err != nil {
-		return nil, err
+	slot, err := tx.Catalog.ItemSlot.Get(ctx, slotID)
+	if err != nil {
+		return nil, nil, false, err
 	}
-	return job, nil
+	return row, job, true, NotifyDownload(ctx, tx, contract.Grabbed, row, slot, requester, nil)
 }
 
 // activeTVSubmitJob replies with the submit job of a Download that is
@@ -146,9 +179,9 @@ func readTVGrabResult(ctx context.Context, catalog *ent.Client, search *ent.TVSe
 	result := stored.Releases[i]
 	torrent := stored.Edges.Indexer != nil && result.Protocol == model.ProtocolTorrent &&
 		managed.IndexerProtocol(stored.Edges.Indexer) == model.ProtocolTorrent
-	usenet := stored.Edges.Indexer != nil && stored.Edges.Indexer.Driver == indexer.DriverNewznab && result.Protocol == model.ProtocolUsenet
+	usenet := stored.Edges.Indexer != nil && managed.IndexerProtocol(stored.Edges.Indexer) == model.ProtocolUsenet && result.Protocol == model.ProtocolUsenet
 	if !torrent && !usenet {
-		return empty, "", problem(http.StatusConflict, "protocol_unsupported", "TV grab requires a managed Newznab or torrent indexer release.")
+		return empty, "", problem(http.StatusConflict, "protocol_unsupported", "TV grab requires a managed release matching the indexer protocol.")
 	}
 	if !result.Accepted {
 		return empty, "", problem(http.StatusUnprocessableEntity, "release_rejected", "The search rejected this release.")
@@ -219,7 +252,13 @@ func SafeTorrentURL(row *ent.Indexer, raw string) (string, error) {
 // TorrentClaim selects the torrent client for a TV grab and captures the
 // seed obligation (DLD-011, DLD-023). The blackhole serves movies only.
 func (s *Search) TorrentClaim(ctx context.Context, catalog *ent.Client, candidate model.Release) (tvcatalog.TVTorrentClaim, error) {
-	clients, err := torrenttransport.SelectClients(ctx, catalog, model.ProtocolTorrent, dlclient.Routing{})
+	indexer, err := managed.ReleaseIndexer(ctx, catalog, candidate.ID)
+	if err != nil {
+		return tvcatalog.TVTorrentClaim{}, err
+	}
+	clients, err := torrenttransport.SelectClients(ctx, catalog, model.ProtocolTorrent, dlclient.Routing{
+		Override: acquisition.ClientHint(indexer),
+	})
 	if err != nil {
 		return tvcatalog.TVTorrentClaim{}, err
 	}
@@ -227,9 +266,14 @@ func (s *Search) TorrentClaim(ctx context.Context, catalog *ent.Client, candidat
 		return tvcatalog.TVTorrentClaim{}, s.refusals.TorrentNotConfigured
 	}
 	if clients[0].Settings.Mode == torrentclient.Mode(torrenttransport.BlackholeMode) {
-		return tvcatalog.TVTorrentClaim{}, problem(http.StatusConflict, "protocol_unsupported", "The torrent blackhole accepts movie grabs only.")
+		return tvcatalog.TVTorrentClaim{}, s.refusals.TorrentNotConfigured
 	}
-	return tvcatalog.TVTorrentClaim{Target: clients[0].Target, Obligation: downloads.CaptureSeedObligation(candidate.Seed, clients[0].Settings)}, nil
+	policy := acquisition.ApplySeedPolicy(indexer, candidate.Seed, false)
+	claim := tvcatalog.TVTorrentClaim{Target: clients[0].Target, Obligation: downloads.CaptureSeedObligation(policy, clients[0].Settings)}
+	if policy != nil {
+		claim.Private = policy.Private
+	}
+	return claim, nil
 }
 
 func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot, candidate model.Release, indexerID string) error {
@@ -238,15 +282,7 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 	if err != nil {
 		return err
 	}
-	// Revalidate the exact current identity: a refresh may have changed the
-	// numbers or the air date since the search, or added an episode that now
-	// shares the air date.
-	if err := checkDailyIdentity(ctx, catalog, slot); errors.Is(err, ErrDailyAmbiguous) {
-		return tvDailyAmbiguousProblem()
-	} else if err != nil {
-		return err
-	}
-	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0))
+	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0), valueOf(series.Edges.Entity.Year), candidate.ID, s.clock())
 	if err != nil {
 		return err
 	}
@@ -264,6 +300,9 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 		return problem(http.StatusConflict, "conflict", "The configured TV library directory is unavailable.")
 	}
 	eval.target.FreeSpace = []evaluate.Space{{Location: "library", Available: free}}
+	if _, err := eval.dailyTarget(candidate.Title); errors.Is(err, ErrDailyAmbiguous) || errors.Is(err, releaseparser.ErrAmbiguousTVDate) {
+		return problem(http.StatusConflict, "conflict", err.Error())
+	}
 	checked := eval.searchVerdict(ctx, candidate.ID, indexerID, acquisition.Release{
 		Title: candidate.Title, Size: candidate.SizeBytes, Protocol: candidate.Protocol, Download: candidate.NZBURL,
 	})
@@ -275,6 +314,9 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 	case evaluation.HasFailedFinding(checked, evaluate.FreeSpace):
 		return problem(http.StatusUnprocessableEntity, "minimum_free_space", "There is insufficient free space for this release.")
 	default:
+		if slices.ContainsFunc(eval.target.Incumbents, func(holder evaluate.Incumbent) bool { return holder.Kind == evaluate.InFlight }) {
+			return GrabClaimProblem(store.ErrTVSlotBusy)
+		}
 		return problem(http.StatusUnprocessableEntity, "release_rejected", "The current TV episode and profile rejected this release.")
 	}
 }

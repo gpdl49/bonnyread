@@ -73,13 +73,18 @@ func testMovieRequestsOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	s.fails(s.send(alice, "POST", "/api/v1/requests", movie("42", "")), 409, "request_overlap")
 	s.fails(s.send(alice, "POST", "/api/v1/requests", movie("42", `,"preset":"all"`)), 422, "validation_failed")
 
-	// Approval places, monitors and searches the movie in the same transaction.
+	// Approval places and monitors the movie and queues its search in the same
+	// transaction. The search waits for the first metadata refresh, which
+	// brings the release dates (DOM-043).
 	approved := s.ok(s.act(mod, pending.Id, "approve", res.Header.Get("ETag"), ""), 200)
 	if approved.Status != gen.UserRequestStatusApproved || approved.FulfilledAt == nil {
 		t.Fatalf("approved movie request: %+v", approved)
 	}
-	if monitored() != 1 || s.count("SELECT COUNT(*) FROM searches") != 1 {
-		t.Fatalf("approval effects: monitored=%d searches=%d", monitored(), s.count("SELECT COUNT(*) FROM searches"))
+	queued := func() int {
+		return s.count("SELECT COUNT(*) FROM search_intents WHERE reason = 'request_fulfilled' AND state = 'queued'")
+	}
+	if monitored() != 1 || queued() != 1 || s.count("SELECT COUNT(*) FROM searches") != 0 {
+		t.Fatalf("approval effects: monitored=%d queued=%d searches=%d", monitored(), queued(), s.count("SELECT COUNT(*) FROM searches"))
 	}
 	// The request is the Title's Intent: no other one was written (DOM-052).
 	if n := s.count("SELECT COUNT(*) FROM intents WHERE origin <> 'user_request'"); n != 0 {
@@ -89,7 +94,7 @@ func testMovieRequestsOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	// A member is auto-approved on the default slot; a monitored movie cannot
 	// be requested again by anyone.
 	auto := s.ok(s.send(bob, "POST", "/api/v1/requests", movie("43", `,"searchOnFulfil":false`)), 201)
-	if auto.Status != gen.UserRequestStatusApproved || auto.FulfilledAt == nil || monitored() != 2 || s.count("SELECT COUNT(*) FROM searches") != 1 {
+	if auto.Status != gen.UserRequestStatusApproved || auto.FulfilledAt == nil || monitored() != 2 || queued() != 1 {
 		t.Fatalf("auto-approved movie request: %+v", auto)
 	}
 	s.fails(s.send(bob, "POST", "/api/v1/requests", movie("42", "")), 409, "already_in_library")

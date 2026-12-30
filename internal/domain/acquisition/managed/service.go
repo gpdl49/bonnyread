@@ -22,11 +22,11 @@ type Service struct {
 	auditTransact     identity.AuditTransaction
 	schedules         func() *schedule.Scheduler
 	resolveOutbound   func(context.Context, settings.RequestKind, *string, *string) (*httpx.Proxy, *httpx.Solver, string, error)
-	torrentConfigured func(context.Context, *ent.Client) (bool, error)
 	irc               *ircService
 	ircNodeID         string
 	limits            indexerLimiter
 	queryMemo         indexerQueryMemo
+	catalogue         definitionCatalogue
 	legacy            *acquisition.Client
 	drivers           map[indexer.Driver]driverFactory
 	driverError       error
@@ -39,11 +39,10 @@ type Service struct {
 func New(db *store.Store, clock func() time.Time, audit identity.AuditTransaction,
 	schedules func() *schedule.Scheduler,
 	resolveOutbound func(context.Context, settings.RequestKind, *string, *string) (*httpx.Proxy, *httpx.Solver, string, error),
-	torrentConfigured func(context.Context, *ent.Client) (bool, error),
 ) *Service {
 	service := &Service{
 		store: db, clock: clock, auditTransact: audit, schedules: schedules,
-		resolveOutbound: resolveOutbound, torrentConfigured: torrentConfigured,
+		resolveOutbound: resolveOutbound,
 	}
 	service.drivers, service.driverError = service.registerDrivers()
 	return service

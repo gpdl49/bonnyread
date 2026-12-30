@@ -3,6 +3,7 @@
 package titleslot
 
 import (
+	"fmt"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -36,6 +37,8 @@ const (
 	FieldMonitored = "monitored"
 	// FieldSeasonFolder holds the string denoting the season_folder field in the database.
 	FieldSeasonFolder = "season_folder"
+	// FieldMinimumAvailability holds the string denoting the minimum_availability field in the database.
+	FieldMinimumAvailability = "minimum_availability"
 	// FieldPackPolicyOverride holds the string denoting the pack_policy_override field in the database.
 	FieldPackPolicyOverride = "pack_policy_override"
 	// EdgeTitle holds the string denoting the title edge name in mutations.
@@ -92,6 +95,7 @@ var Columns = []string{
 	FieldNamingSchemeID,
 	FieldMonitored,
 	FieldSeasonFolder,
+	FieldMinimumAvailability,
 	FieldPackPolicyOverride,
 }
 
@@ -127,6 +131,30 @@ var (
 	// DefaultMonitored holds the default value on creation for the "monitored" field.
 	DefaultMonitored bool
 )
+
+// MinimumAvailability defines the type for the "minimum_availability" enum field.
+type MinimumAvailability string
+
+// MinimumAvailability values.
+const (
+	MinimumAvailabilityAnnounced MinimumAvailability = "announced"
+	MinimumAvailabilityInCinemas MinimumAvailability = "in_cinemas"
+	MinimumAvailabilityReleased  MinimumAvailability = "released"
+)
+
+func (ma MinimumAvailability) String() string {
+	return string(ma)
+}
+
+// MinimumAvailabilityValidator is a validator for the "minimum_availability" field enum values. It is called by the builders before save.
+func MinimumAvailabilityValidator(ma MinimumAvailability) error {
+	switch ma {
+	case MinimumAvailabilityAnnounced, MinimumAvailabilityInCinemas, MinimumAvailabilityReleased:
+		return nil
+	default:
+		return fmt.Errorf("titleslot: invalid enum value for minimum_availability field: %q", ma)
+	}
+}
 
 // OrderOption defines the ordering options for the TitleSlot queries.
 type OrderOption func(*sql.Selector)
@@ -189,6 +217,11 @@ func ByMonitored(opts ...sql.OrderTermOption) OrderOption {
 // BySeasonFolder orders the results by the season_folder field.
 func BySeasonFolder(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSeasonFolder, opts...).ToFunc()
+}
+
+// ByMinimumAvailability orders the results by the minimum_availability field.
+func ByMinimumAvailability(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMinimumAvailability, opts...).ToFunc()
 }
 
 // ByTitleField orders the results by title field.

@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
@@ -60,7 +59,7 @@ func (s *Search) ResolveHolds(ctx context.Context, tx *store.Tx, query *ent.Pend
 	if err != nil {
 		return err
 	}
-	now := time.Now()
+	now := s.clock()
 	for _, hold := range holds {
 		if err := s.ScheduleResolve(ctx, tx, hold.ItemID, hold.Slot, now); err != nil {
 			return err

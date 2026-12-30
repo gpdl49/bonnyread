@@ -6,12 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
+
+	"github.com/google/uuid"
 	"testing"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
-
-	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -22,6 +23,7 @@ type pausedPackIO struct {
 	mediaRoots
 	phase           string
 	paused, release chan struct{}
+	published       atomic.Bool
 }
 
 func (roots *pausedPackIO) pause(ctx context.Context) error {
@@ -43,7 +45,7 @@ func (roots *pausedPackIO) Inspect(ctx context.Context, path string) (placement.
 	return roots.mediaRoots.Inspect(ctx, path)
 }
 
-func (roots *pausedPackIO) PreparePack(ctx context.Context, target *os.Root, id uuid.UUID, effect placement.Effect) (*placement.PreparedPack, error) {
+func (roots *pausedPackIO) Commit(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
 	if roots.phase == "copy" {
 		effect.Methods = []placement.Method{placement.MethodCopy}
 		check := effect.BeforeCopy
@@ -54,7 +56,29 @@ func (roots *pausedPackIO) PreparePack(ctx context.Context, target *os.Root, id 
 			return roots.pause(ctx)
 		}
 	}
-	return roots.mediaRoots.PreparePack(ctx, target, id, effect)
+	if roots.phase == "publication" {
+		before := effect.BeforePublish
+		effect.BeforePublish = func(published bool) error {
+			if err := before(published); err != nil {
+				return err
+			}
+			return roots.pause(ctx)
+		}
+	}
+	transfer, err := roots.mediaRoots.Commit(ctx, effect)
+	if err == nil {
+		roots.published.Store(true)
+	}
+	return transfer, err
+}
+
+func (roots *pausedPackIO) OpenPackLibrary(path string, marker uuid.UUID) (*os.Root, error) {
+	if roots.phase == "cleanup" && roots.published.Load() {
+		if err := roots.pause(context.Background()); err != nil {
+			return nil, err
+		}
+	}
+	return roots.mediaRoots.OpenPackLibrary(path, marker)
 }
 
 func TestTVPackImportLeavesCatalogWritable(t *testing.T) {
@@ -64,7 +88,10 @@ func TestTVPackImportLeavesCatalogWritable(t *testing.T) {
 	}{
 		{name: "hash", phase: "hash"},
 		{name: "copy", phase: "copy"},
+		{name: "publication", phase: "publication"},
+		{name: "cleanup", phase: "cleanup"},
 		{name: "superseded during copy", phase: "copy", supersede: true},
+		{name: "superseded during publication", phase: "publication", supersede: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
@@ -120,7 +147,9 @@ func TestTVPackImportLeavesCatalogWritable(t *testing.T) {
 					dst := filepath.Join(f.library, filepath.FromSlash(op.LibraryPath))
 					entries, err := os.ReadDir(filepath.Dir(dst))
 					f.must(err)
-					if len(entries) != 0 || op.FileID != nil || pendingPackClaims(ctx, s.Catalog) != 1 {
+					_, destinationErr := os.Lstat(dst)
+					if test.phase == "copy" && len(entries) != 0 || !errors.Is(destinationErr, os.ErrNotExist) ||
+						op.FileID != nil || pendingPackClaims(ctx, s.Catalog) != 1 {
 						t.Fatalf("stale import changed the placement or its claims: %v, %v", entries, op)
 					}
 					return

@@ -10,19 +10,16 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode"
 
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
-	"golang.org/x/text/cases"
-	"golang.org/x/text/unicode/norm"
-
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
@@ -125,23 +122,21 @@ func (work *DownloadAttempt) planSlot(ctx context.Context, catalog *ent.Client, 
 	}
 	series := info.Edges.Season.Edges.Parent
 
-	identity, err := LoadPayloadIdentity(ctx, catalog, series, info)
-	if err != nil {
-		return none, err
-	}
-	if *library.SeriesType == title.SeriesTypeDaily {
-		// The air date must still name exactly this episode (IMP-098).
-		if err := CheckAirDateUnique(ctx, catalog, series.ID, info); errors.Is(err, ErrDailyAmbiguous) {
-			return none, fmt.Errorf("%w: %w", ErrImportMismatch, err)
-		} else if err != nil {
-			return none, err
-		}
-		identity.daily = true
-	}
 	filename := filepath.Base(payload.Source)
 	extension := filepath.Ext(filename)
-	if err := identity.check(strings.TrimSuffix(filename, extension), row.ReleaseTitle); err != nil {
-		return none, err
+	stem := strings.TrimSuffix(filename, extension)
+	if *library.SeriesType == title.SeriesTypeDaily {
+		if err := checkDailyPayload(ctx, work.search.engine, catalog, series, info, stem, row.ReleaseTitle); err != nil {
+			return none, err
+		}
+	} else {
+		identity, err := LoadPayloadIdentity(ctx, catalog, series, info)
+		if err != nil {
+			return none, err
+		}
+		if err := identity.check(stem, row.ReleaseTitle); err != nil {
+			return none, err
+		}
 	}
 
 	root := titleSlot.Edges.RootFolder
@@ -243,15 +238,10 @@ func RenderDestination(titleSlot *ent.TitleSlot, scheme namingsvc.NamingScheme, 
 // content is not probed, so a mislabelled obfuscated release is not detected.
 // If the episode was renumbered after the grab, both names carry the old
 // numbers and the import is refused instead of filed under a guess.
-//
-// For a daily series an air date is a full claim: the date must be the
-// episode's local air date, every date in the name must agree, a part number
-// contradicts, and the text before the date must be a known series title.
 type tvPayloadIdentity struct {
 	titles                    map[string]bool
 	season, episode, absolute int
 	airDate                   string
-	daily                     bool
 }
 
 type tvNameClaim int
@@ -280,7 +270,7 @@ func LoadPayloadIdentity(ctx context.Context, catalog *ent.Client, series *ent.E
 		names = append(names, alias.Title)
 	}
 	for _, name := range names {
-		if key := tvTitleKey(name); key != "" {
+		if key := titlekey.Key(name); key != "" {
 			identity.titles[key] = true
 			if series.Year != nil {
 				identity.titles[key+strconv.Itoa(*series.Year)] = true
@@ -339,11 +329,6 @@ func (identity tvPayloadIdentity) claim(name string) tvNameClaim {
 	if tvEpisodeRange.MatchString(name) {
 		return tvNameContradicts
 	}
-	if identity.daily {
-		if claim, decided := identity.dailyClaim(name); decided {
-			return claim
-		}
-	}
 	if first := tvCoordinate.FindStringSubmatchIndex(name); first != nil {
 		return identity.coordinateClaim(name, first[0])
 	}
@@ -362,7 +347,7 @@ func (identity tvPayloadIdentity) claim(name string) tvNameClaim {
 	}
 	// "Series - 07" may use the episode, absolute or compact (107) number.
 	for _, number := range tvBareNumber.FindAllStringSubmatchIndex(name, -1) {
-		if !identity.titles[tvTitleKey(name[:number[0]])] {
+		if !identity.titles[titlekey.Key(name[:number[0]])] {
 			continue
 		}
 		text := name[number[2]:number[3]]
@@ -376,54 +361,8 @@ func (identity tvPayloadIdentity) claim(name string) tvNameClaim {
 	return tvNameUnparseable
 }
 
-var (
-	tvNamePart = regexp.MustCompile(tvNameStart + `(?:part|pt)[-._ ]*[0-9ivx]+` + tvNameEnd)
-	// A day range after a date, as in 2026.12.20-21 or 2026.12.20.to.21. A
-	// spaced number, as in "2026-12-20 - 12 Angry Men", is title text.
-	tvNameDayRange = regexp.MustCompile(`(?i)^(?:[-+&]|[-._ ]+(?:to|and|thru|through)[-._ ]+)[0-9]{1,2}(?:$|[^\p{L}\p{N}])`)
-	// An episode range, as in E140-141, Ep.140&E141 or Episode 2+3.
-	tvEpisodeRange = regexp.MustCompile(tvNameStart + `(?:e|ep[-._ ]*|episode[-._ ]*)[0-9]{1,4}[-+&]e?[0-9]{1,4}` + tvNameEnd)
-)
-
-// dailyClaim decides a name that carries an air date. The date names the
-// episode on its own, so a series title before the date or before any season
-// or episode marker must be known, and a day range or part contradicts. A name
-// that also has a season or episode marker under a known title is left to the
-// standard checks, which compare it with the canonical numbers.
-func (identity tvPayloadIdentity) dailyClaim(name string) (tvNameClaim, bool) {
-	first := -1
-	for offset := 0; offset < len(name); {
-		date := tvNameDate.FindStringSubmatchIndex(name[offset:])
-		if date == nil {
-			break
-		}
-		if strings.Join([]string{name[offset+date[2] : offset+date[3]], name[offset+date[4] : offset+date[5]],
-			name[offset+date[6] : offset+date[7]]}, "-") != identity.airDate || tvNameDayRange.MatchString(name[offset+date[7]:]) {
-			return tvNameContradicts, true
-		}
-		if first < 0 {
-			first = offset + date[2]
-		}
-		offset += date[3] // Rescan from the month so adjacent dates are found.
-	}
-	if first < 0 {
-		return tvNameUnparseable, false
-	}
-	if tvNamePart.MatchString(name[first:]) {
-		return tvNameContradicts, true
-	}
-	prefix, marked := first, false
-	for _, marker := range []*regexp.Regexp{tvCoordinate, tvSeasonOnly, tvEpisodeOnly} {
-		if at := marker.FindStringIndex(name); at != nil {
-			marked, prefix = true, min(prefix, at[0])
-		}
-	}
-	claim := identity.titleClaim(name[:prefix])
-	if marked && claim != tvNameContradicts {
-		return tvNameUnparseable, false
-	}
-	return claim, true
-}
+// An episode range, as in E140-141, Ep.140&E141 or Episode 2+3.
+var tvEpisodeRange = regexp.MustCompile(tvNameStart + `(?:e|ep[-._ ]*|episode[-._ ]*)[0-9]{1,4}[-+&]e?[0-9]{1,4}` + tvNameEnd)
 
 // coordinateClaim checks each coordinate in the name and the title before the
 // first one.
@@ -442,7 +381,7 @@ func (identity tvPayloadIdentity) coordinateClaim(name string, first int) tvName
 }
 
 func (identity tvPayloadIdentity) titleClaim(prefix string) tvNameClaim {
-	key := tvTitleKey(prefix)
+	key := titlekey.Key(prefix)
 	switch {
 	case key == "":
 		return tvNameUnparseable // The numbers agree, but no series is named.
@@ -456,16 +395,4 @@ func (identity tvPayloadIdentity) titleClaim(prefix string) tvNameClaim {
 func tvNumberIs(text string, want int) bool {
 	number, err := strconv.Atoi(text)
 	return err == nil && number == want
-}
-
-// tvTitleKey keeps only folded letters and digits, so that "Café & Harbor:
-// Dawn" and "cafe.and.harbor.dawn" are equal.
-func tvTitleKey(value string) string {
-	folded := norm.NFKD.String(cases.Fold().String(strings.ReplaceAll(value, "&", " and ")))
-	return strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) || unicode.IsNumber(r) {
-			return r
-		}
-		return -1
-	}, folded)
 }

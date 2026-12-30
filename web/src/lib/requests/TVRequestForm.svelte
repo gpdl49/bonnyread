@@ -109,9 +109,8 @@
       <div>
         <label><input type="checkbox" bind:checked={searchOnFulfil} aria-describedby="tv-request-search-scope" /> Search when fulfilled</label>
         <p class="detail" id="tv-request-search-scope">
-          When the request is fulfilled, search indexers once for each regular episode in scope that has already aired
-          and is not yet complete in this slot. Specials and episodes that have not aired yet are not searched. Results are listed for
-          review; nothing is downloaded automatically.
+          When the request is approved and fulfilled, the app searches for aired regular episodes in scope that are still missing.
+          If a release meets the quality profile, the app downloads it automatically.
         </p>
       </div>
       {#if book.quota && book.quota.limit !== null}

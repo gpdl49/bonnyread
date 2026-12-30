@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
@@ -28,7 +29,8 @@ type Reason string
 
 const (
 	// Missing: monitored, released and not completely covered (DOM-088).
-	Missing Reason = "missing"
+	Missing              Reason = "missing"
+	AwaitingAvailability Reason = "awaiting_availability"
 	// CutoffUnmet: a present file is below the profile's quality cutoff.
 	CutoffUnmet Reason = "cutoff_unmet"
 	// FormatBelowCutoff: a present file's custom-format score is below the
@@ -52,12 +54,13 @@ type Row struct {
 	ItemTitle        string
 	// ReleaseAt is the catalog release instant; ReleasedAt is when the item
 	// became released by its kind's rule (null while unknown).
-	ReleaseAt        *time.Time
-	ReleasedAt       *time.Time
-	Coverage         string
-	Monitored        bool
-	Special          bool
-	QualityProfileID int64
+	ReleaseAt         *time.Time
+	ReleasedAt        *time.Time
+	MovieAvailability *movieavailability.Status
+	Coverage          string
+	Monitored         bool
+	Special           bool
+	QualityProfileID  int64
 	// TV only.
 	SeriesID       int64
 	SeriesTitle    string
@@ -89,6 +92,9 @@ type Cutoff struct {
 // app supplies it.
 type CutoffFunc func(ctx context.Context, row Row) (Cutoff, error)
 
+// CutoffBatch evaluates a bounded set of covered pairs, keyed by ItemSlot ID.
+type CutoffBatch func(context.Context, []Row) (map[int64]Cutoff, error)
+
 // Queries runs the derived queries.
 type Queries struct {
 	Client *ent.Client
@@ -98,7 +104,7 @@ type Queries struct {
 	MovieAvailabilityDelay time.Duration
 	// Cutoff is nil when no profile evaluation is wired; cutoff-unmet is
 	// then empty.
-	Cutoff CutoffFunc
+	Cutoff CutoffBatch
 }
 
 // Filter narrows a list. The zero value lists every media kind and slot.
@@ -130,11 +136,8 @@ func (q *Queries) now() time.Time {
 // Released reports whether the row's item has reached its kind's release
 // condition at now, and since when (DOM-088, DOM-089).
 //
-// Movies: MovieInfo (in_cinemas_at, digital_at, physical_at, status) and
-// TitleSlot.minimum_availability are not modelled yet, so a movie is
-// released on the date of its catalog release_at, shifted by the
-// availability delay. A movie without a release date is treated as
-// announced, which Radarr's "announced" availability accepts.
+// Movie slot queries use movieavailability.Evaluate. The movie branch here
+// retains the legacy release-date rule for callers without slot metadata.
 func (q *Queries) Released(kind string, releaseAt *time.Time, runtimeMin *int, now time.Time) (bool, *time.Time) {
 	switch kind {
 	case string(item.KindEpisode):
@@ -169,6 +172,7 @@ func day(t time.Time) time.Time {
 
 const (
 	scopeMissing = "missing"
+	scopeWaiting = "awaiting_availability"
 	scopeCutoff  = "cutoff"
 	scopeWanted  = "wanted"
 	batchSize    = 200
@@ -180,6 +184,13 @@ const (
 // missing (DOM-054). search_hold (DOM-083) is not modelled yet.
 func (q *Queries) Missing(ctx context.Context, f Filter) (Page, error) {
 	return q.list(ctx, f, scopeMissing, true, false)
+}
+
+// WaitingMovies lists monitored, incompletely covered movies whose
+// minimum availability is still in the future or unknown.
+func (q *Queries) WaitingMovies(ctx context.Context, f Filter) (Page, error) {
+	f.MediaKind = "movie"
+	return q.list(ctx, f, scopeWaiting, true, false)
 }
 
 // CutoffUnmet lists the monitored, completely covered pairs whose files are
@@ -205,6 +216,14 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 		return Page{}, err
 	}
 	now := q.now()
+	delay := int(q.MovieAvailabilityDelay / (24 * time.Hour))
+	if f.MediaKind == "" || f.MediaKind == "movie" {
+		days, err := movieavailability.DelayDays(ctx, q.Client)
+		if err != nil {
+			return Page{}, err
+		}
+		delay += days
+	}
 	page := Page{Items: []Row{}}
 	if cutoff && !missing && q.Cutoff == nil {
 		return page, nil
@@ -216,6 +235,9 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 		preds = append(preds, itemslot.CoverageNEQ(itemslot.CoverageComplete))
 	case cutoff && !missing:
 		preds = append(preds, itemslot.CoverageEQ(itemslot.CoverageComplete))
+	}
+	if scope == scopeWaiting {
+		preds = append(preds, itemslot.HasItemWith(item.KindEQ(item.KindMovie)))
 	}
 	if f.MediaKind != "" {
 		preds = append(preds, itemslot.HasSlotDefinitionWith(slotdefinition.MediaKindEQ(slotdefinition.MediaKind(f.MediaKind))))
@@ -245,28 +267,43 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 		if err != nil {
 			return Page{}, err
 		}
+		var evaluated, covered []Row
 		for _, slot := range rows {
 			after = slot.ID
-			row, ok := q.row(slot, now)
+			row, ok := q.row(slot, now, delay)
 			if !ok {
 				continue
 			}
-			if missing && slot.Coverage != itemslot.CoverageComplete && row.missing() {
+			if scope == scopeWaiting {
+				if row.MovieAvailability != nil && !row.MovieAvailability.Available {
+					row.Reasons = append(row.Reasons, AwaitingAvailability)
+				}
+			} else if missing && slot.Coverage != itemslot.CoverageComplete && row.missing() {
 				row.Reasons = append(row.Reasons, Missing)
 			}
-			if cutoff && slot.Coverage == itemslot.CoverageComplete && q.Cutoff != nil {
-				state, err := q.Cutoff(ctx, row)
-				if err != nil {
-					return Page{}, err
-				}
-				if state.Quality {
-					row.Reasons = append(row.Reasons, CutoffUnmet)
-				}
-				if state.Format {
-					row.Reasons = append(row.Reasons, FormatBelowCutoff)
-				}
-				row.Score = state.Score
+			if cutoff && slot.Coverage == itemslot.CoverageComplete && q.Cutoff != nil &&
+				(row.MovieAvailability == nil || row.MovieAvailability.Available) &&
+				(row.ItemKind != string(item.KindEpisode) || row.missing()) {
+				covered = append(covered, row)
 			}
+			evaluated = append(evaluated, row)
+		}
+		var states map[int64]Cutoff
+		if len(covered) > 0 {
+			states, err = q.Cutoff(ctx, covered)
+			if err != nil {
+				return Page{}, err
+			}
+		}
+		for _, row := range evaluated {
+			state := states[row.ItemSlotID]
+			if state.Quality {
+				row.Reasons = append(row.Reasons, CutoffUnmet)
+			}
+			if state.Format {
+				row.Reasons = append(row.Reasons, FormatBelowCutoff)
+			}
+			row.Score = state.Score
 			if len(row.Reasons) == 0 {
 				continue
 			}
@@ -275,7 +312,7 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 				return page, nil
 			}
 			page.Items = append(page.Items, row)
-			last = slot.ID
+			last = row.ItemSlotID
 		}
 		if len(rows) < batchSize {
 			return page, nil
@@ -289,7 +326,7 @@ func (r Row) missing() bool {
 	return r.ReleasedAt != nil && r.releasedFlag && !(r.Special && !r.includeSpecials)
 }
 
-func (q *Queries) row(slot *ent.ItemSlot, now time.Time) (Row, bool) {
+func (q *Queries) row(slot *ent.ItemSlot, now time.Time, delayDays int) (Row, bool) {
 	it, ts := slot.Edges.Item, slot.Edges.TitleSlot
 	if it == nil || ts == nil || ts.Edges.Title == nil {
 		return Row{}, false
@@ -308,6 +345,11 @@ func (q *Queries) row(slot *ent.ItemSlot, now time.Time) (Row, bool) {
 		}
 	}
 	released, at := q.Released(string(it.Kind), it.ReleaseAt, it.RuntimeMin, now)
+	if it.Kind == item.KindMovie {
+		status := movieavailability.Evaluate(it, ts, delayDays, now)
+		row.MovieAvailability = &status
+		released, at = status.Available, status.On
+	}
 	row.releasedFlag = released
 	if released {
 		if at == nil {
@@ -419,7 +461,20 @@ func (q *Queries) Availability(ctx context.Context, t Target) (Availability, err
 	for _, m := range members {
 		ids = append(ids, m.ID)
 		out.Total++
-		if released, _ := q.Released(string(m.Kind), m.ReleaseAt, m.RuntimeMin, now); released {
+		released, _ := q.Released(string(m.Kind), m.ReleaseAt, m.RuntimeMin, now)
+		if m.Kind == item.KindMovie {
+			ts, err := q.Client.TitleSlot.Query().Where(titleslot.SlotDefinitionIDEQ(t.SlotDefinitionID),
+				titleslot.HasTitleWith(title.ItemIDEQ(m.ID))).Only(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return Availability{}, err
+			}
+			delay, err := movieavailability.DelayDays(ctx, q.Client)
+			if err != nil {
+				return Availability{}, err
+			}
+			released = movieavailability.Evaluate(m, ts, delay+int(q.MovieAvailabilityDelay/(24*time.Hour)), now).Available
+		}
+		if released {
 			out.Released++
 		}
 	}

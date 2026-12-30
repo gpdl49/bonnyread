@@ -1757,6 +1757,32 @@ var (
 			},
 		},
 	}
+	// ImportOpsColumns holds the columns for the "import_ops" table.
+	ImportOpsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "owner", Type: field.TypeString},
+		{Name: "plan", Type: field.TypeJSON},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"planned", "staged", "transformed", "retired", "committed", "recorded", "cleaned", "done", "failed"}},
+		{Name: "evidence", Type: field.TypeJSON, Nullable: true},
+	}
+	// ImportOpsTable holds the schema information for the "import_ops" table.
+	ImportOpsTable = &schema.Table{
+		Name:       "import_ops",
+		Columns:    ImportOpsColumns,
+		PrimaryKey: []*schema.Column{ImportOpsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "importop_owner",
+				Unique:  false,
+				Columns: []*schema.Column{ImportOpsColumns[1]},
+			},
+			{
+				Name:    "importop_state",
+				Unique:  false,
+				Columns: []*schema.Column{ImportOpsColumns[3]},
+			},
+		},
+	}
 	// ImportReasonPoliciesColumns holds the columns for the "import_reason_policies" table.
 	ImportReasonPoliciesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1784,6 +1810,8 @@ var (
 		{Name: "enable_rss", Type: field.TypeBool, Default: false},
 		{Name: "priority", Type: field.TypeInt, Default: 25},
 		{Name: "movie_categories", Type: field.TypeJSON},
+		{Name: "tv_categories", Type: field.TypeJSON, Nullable: true},
+		{Name: "torrent_policy", Type: field.TypeJSON, Nullable: true},
 		{Name: "tags", Type: field.TypeJSON},
 		{Name: "search_parameters", Type: field.TypeJSON},
 		{Name: "limits", Type: field.TypeJSON},
@@ -1795,12 +1823,21 @@ var (
 		{Name: "irc_definition_id", Type: field.TypeString, Default: ""},
 		{Name: "enable_irc", Type: field.TypeBool, Default: false},
 		{Name: "irc_settings", Type: field.TypeJSON, Nullable: true},
+		{Name: "download_client_hint", Type: field.TypeString, Nullable: true},
 	}
 	// IndexersTable holds the schema information for the "indexers" table.
 	IndexersTable = &schema.Table{
 		Name:       "indexers",
 		Columns:    IndexersColumns,
 		PrimaryKey: []*schema.Column{IndexersColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "indexers_torrent_clients_hinted_client",
+				Columns:    []*schema.Column{IndexersColumns[25]},
+				RefColumns: []*schema.Column{TorrentClientsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 	}
 	// IndexerDiscoveredReleasesColumns holds the columns for the "indexer_discovered_releases" table.
 	IndexerDiscoveredReleasesColumns = []*schema.Column{
@@ -2276,6 +2313,7 @@ var (
 		{Name: "release_at", Type: field.TypeTime, Nullable: true},
 		{Name: "release_precision", Type: field.TypeEnum, Enums: []string{"instant", "day", "month", "year", "unknown"}, Default: "unknown"},
 		{Name: "runtime_min", Type: field.TypeInt, Nullable: true},
+		{Name: "tmdb_metadata", Type: field.TypeJSON, Nullable: true},
 		{Name: "sort_key", Type: field.TypeFloat64},
 		{Name: "catalog_state", Type: field.TypeEnum, Enums: []string{"stub", "complete", "tombstoned"}, Default: "stub"},
 		{Name: "container_id", Type: field.TypeInt64, Nullable: true},
@@ -2288,7 +2326,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "items_entities_container",
-				Columns:    []*schema.Column{ItemsColumns[11]},
+				Columns:    []*schema.Column{ItemsColumns[12]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -2297,7 +2335,7 @@ var (
 			{
 				Name:    "item_container_id_sort_key",
 				Unique:  false,
-				Columns: []*schema.Column{ItemsColumns[11], ItemsColumns[9]},
+				Columns: []*schema.Column{ItemsColumns[12], ItemsColumns[10]},
 			},
 			{
 				Name:    "item_kind_release_at",
@@ -2585,6 +2623,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv"}},
 		{Name: "propers_repacks", Type: field.TypeEnum, Enums: []string{"prefer_and_upgrade", "do_not_upgrade", "do_not_prefer"}, Default: "prefer_and_upgrade"},
+		{Name: "movie_availability_delay_days", Type: field.TypeInt, Default: 0},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 	}
 	// MediaSettingsTable holds the schema information for the "media_settings" table.
@@ -2650,6 +2689,7 @@ var (
 		{Name: "redirect_kind", Type: field.TypeString, Nullable: true},
 		{Name: "redirect_id", Type: field.TypeString, Nullable: true},
 		{Name: "purged_at", Type: field.TypeTime, Nullable: true},
+		{Name: "pending_image_evictions", Type: field.TypeJSON, Nullable: true},
 	}
 	// MetadataDocsTable holds the schema information for the "metadata_docs" table.
 	MetadataDocsTable = &schema.Table{
@@ -3326,7 +3366,7 @@ var (
 		{Name: "title", Type: field.TypeString},
 		{Name: "release", Type: field.TypeJSON},
 		{Name: "source", Type: field.TypeEnum, Enums: []string{"rss", "automatic"}},
-		{Name: "reason", Type: field.TypeEnum, Enums: []string{"delay", "fallback"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"delay", "fallback", "client_unavailable", "grab_budget"}},
 		{Name: "reason_params", Type: field.TypeJSON, Nullable: true},
 		{Name: "first_seen_at", Type: field.TypeTime},
 		{Name: "window_start", Type: field.TypeTime},
@@ -4571,6 +4611,7 @@ var (
 		{Name: "delay_profile_override_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "monitored", Type: field.TypeBool, Default: true},
 		{Name: "season_folder", Type: field.TypeBool, Nullable: true},
+		{Name: "minimum_availability", Type: field.TypeEnum, Nullable: true, Enums: []string{"announced", "in_cinemas", "released"}},
 		{Name: "pack_policy_override", Type: field.TypeJSON, Nullable: true},
 		{Name: "title_id", Type: field.TypeInt64},
 		{Name: "slot_definition_id", Type: field.TypeString},
@@ -4585,25 +4626,25 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "title_slots_titles_title",
-				Columns:    []*schema.Column{TitleSlotsColumns[9]},
+				Columns:    []*schema.Column{TitleSlotsColumns[10]},
 				RefColumns: []*schema.Column{TitlesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "title_slots_slot_definitions_slot_definition",
-				Columns:    []*schema.Column{TitleSlotsColumns[10]},
+				Columns:    []*schema.Column{TitleSlotsColumns[11]},
 				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "title_slots_root_folders_root_folder",
-				Columns:    []*schema.Column{TitleSlotsColumns[11]},
+				Columns:    []*schema.Column{TitleSlotsColumns[12]},
 				RefColumns: []*schema.Column{RootFoldersColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "title_slots_naming_schemes_naming_scheme",
-				Columns:    []*schema.Column{TitleSlotsColumns[12]},
+				Columns:    []*schema.Column{TitleSlotsColumns[13]},
 				RefColumns: []*schema.Column{NamingSchemesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -4612,17 +4653,17 @@ var (
 			{
 				Name:    "titleslot_title_id_slot_definition_id",
 				Unique:  true,
-				Columns: []*schema.Column{TitleSlotsColumns[9], TitleSlotsColumns[10]},
+				Columns: []*schema.Column{TitleSlotsColumns[10], TitleSlotsColumns[11]},
 			},
 			{
 				Name:    "titleslot_slot_definition_id",
 				Unique:  false,
-				Columns: []*schema.Column{TitleSlotsColumns[10]},
+				Columns: []*schema.Column{TitleSlotsColumns[11]},
 			},
 			{
 				Name:    "titleslot_root_folder_id",
 				Unique:  false,
-				Columns: []*schema.Column{TitleSlotsColumns[11]},
+				Columns: []*schema.Column{TitleSlotsColumns[12]},
 			},
 		},
 	}
@@ -4835,6 +4876,7 @@ var (
 		IdentitiesTable,
 		IdentitySettingsTable,
 		ImportListsTable,
+		ImportOpsTable,
 		ImportReasonPoliciesTable,
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,
@@ -5018,6 +5060,7 @@ func init() {
 	ImportListsTable.Annotation.Checks = map[string]string{
 		"import_list_interval": "sync_interval_s > 0",
 	}
+	IndexersTable.ForeignKeys[0].RefTable = TorrentClientsTable
 	IndexerDiscoveredReleasesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSearchesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerStatesTable.ForeignKeys[0].RefTable = IndexersTable

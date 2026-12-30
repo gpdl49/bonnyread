@@ -2,6 +2,7 @@ package tvimportplan
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 	"path"
 	"regexp"
 	"slices"
@@ -25,9 +26,9 @@ func withBareCoordinate(name string, titles []string) (string, []string) {
 	return name, titles
 }
 
-func videoEpisodes(engine releaseparser.Engine, name string, titles []string, season int) ([]int, bool) {
+func videoEpisodes(engine releaseparser.Engine, name string, titles []string, season, year int) ([]int, bool) {
 	name, titles = withBareCoordinate(name, titles)
-	if coverage, ok := namedCoverage(engine, name, titles); ok {
+	if coverage, ok := namedCoverage(engine, name, titles, year); ok {
 		return coverage.Episodes, coverage.Season == season && !coverage.FullSeason
 	}
 	// Extract a candidate number, then let the existing single matcher
@@ -38,30 +39,30 @@ func videoEpisodes(engine releaseparser.Engine, name string, titles []string, se
 	}
 	number, _ := strconv.Atoi(name[match[2]:match[3]])
 	for _, title := range titles {
-		if engine.MatchTVSingleEpisode(name, title, season, number) {
+		if engine.MatchTVSingleEpisode(name, title, season, number, year) {
 			return []int{number}, true
 		}
 	}
 	return nil, false
 }
 
-func foldersAgree(engine releaseparser.Engine, dir string, titles []string, season int, numbers []int, release map[int]Episode) bool {
+func foldersAgree(engine releaseparser.Engine, dir string, titles []string, season, year int, numbers []int, release map[int]Episode) bool {
 	if dir == "." {
 		return true
 	}
 	for _, folder := range strings.Split(dir, "/") {
-		if slices.ContainsFunc(titles, func(title string) bool { return strings.EqualFold(title, folder) }) {
+		if slices.ContainsFunc(titles, func(title string) bool { return titlekey.MatchSeries(folder, title, year) }) {
 			continue
 		}
 		name, candidates := withBareCoordinate(folder, titles)
-		coverage, matched := namedCoverage(engine, name, candidates)
+		coverage, matched := namedCoverage(engine, name, candidates, year)
 		if matched && coverage.FullSeason {
 			if coverage.Season != season {
 				return false
 			}
 			continue
 		}
-		episodes, ok := videoEpisodes(engine, folder, titles, season)
+		episodes, ok := videoEpisodes(engine, folder, titles, season, year)
 		if !ok {
 			return false
 		}

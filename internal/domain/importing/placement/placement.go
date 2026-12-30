@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
@@ -42,12 +43,13 @@ type Effect struct {
 	// ID is the alphanumeric identifier of the durable import effect.
 	ID string
 	// AttemptID identifies one placement invocation and is never journaled.
-	AttemptID   uuid.UUID
-	Source      string
-	Destination string
-	RootPath    string
-	RootMarker  uuid.UUID
-	Fingerprint Fingerprint
+	AttemptID                       uuid.UUID
+	Source                          string
+	Destination                     string
+	RootPath                        string
+	RootMarker                      uuid.UUID
+	Fingerprint                     Fingerprint
+	SourceWitness, PublishedWitness model.FileWitness
 	// BeforeCopy checks the opened destination directory for a fresh copy.
 	BeforeCopy func(*os.Root) error
 	// Mode keeps or gives up the source and so picks the transfer order
@@ -69,6 +71,34 @@ type Effect struct {
 	// the destination already published runs it again with published set,
 	// so a step that stopped halfway completes. It must be idempotent.
 	BeforePublish func(published bool) error
+	// ValidatePublish rechecks the claim and ownership immediately before
+	// linking a verified stage, after any preparation callbacks.
+	ValidatePublish func() error
+	// Journal selects a verified stage and checkpoints publication. Both
+	// callbacks run after the file work for that checkpoint has finished.
+	Journal *TransferJournal
+	// RequireWitness allows adopting an existing destination only if either
+	// journal provides publication evidence.
+	RequireWitness    bool
+	LegacyPublication bool
+}
+
+// StagedTransfer identifies the selected stage across successive attempts.
+type StagedTransfer struct {
+	Name     string
+	Transfer Transfer
+}
+
+// ErrStageUnselected proves the journal rejected a stage without committing it.
+var ErrStageUnselected = errors.New("import journal did not select the stage")
+
+type TransferJournal struct {
+	Retired     bool
+	KeepStage   bool
+	Selected    *StagedTransfer
+	Select      func(StagedTransfer) error
+	Transformed func() error
+	Published   func() error
 }
 
 // skipMethod lets tests force a fallback. It is nil in production.
@@ -239,20 +269,36 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 		return Transfer{}, err
 	}
 
-	got, err := inspect(ctx, target, destination)
+	published, err := target.Lstat(destination)
+	var publicationWitness model.FileWitness
+	if err == nil && !(effect.Replaces && effect.Journal != nil && !effect.Journal.Retired) {
+		if effect.Journal != nil && effect.Journal.Selected != nil {
+			publicationWitness = effect.Journal.Selected.Transfer.PublishedWitness
+		}
+		verify := VerifyWitness
+		if effect.RequireWitness {
+			verify = VerifyOwnedWitness
+		}
+		err = verify(ctx, target, destination, effect.Fingerprint, &publicationWitness, false)
+	}
 	switch {
-	case err == nil && got != effect.Fingerprint && effect.Replaces:
+	case published != nil && effect.Replaces && (errors.Is(err, ErrConflict) || effect.Journal != nil && !effect.Journal.Retired):
 		// The replaced file is retired before the link.
-	case err == nil && got != effect.Fingerprint:
+	case err == nil && effect.Journal != nil && !effect.Journal.Retired &&
+		(effect.Journal.Selected != nil || effect.RequireWitness && !effect.LegacyPublication):
 		return Transfer{}, ErrConflict
 	case err == nil:
-		published, err := target.Lstat(destination)
-		if err != nil {
-			return Transfer{}, err
-		}
 		var original os.FileInfo
+		var sourceWitness model.FileWitness
 		if source, err := openDirectory(roots.downloads, filepath.Dir(effect.Source), false); err == nil {
 			original, _ = source.Lstat(filepath.Base(effect.Source))
+			if original != nil {
+				sourceWitness, err = ReadWitness(source, filepath.Base(effect.Source))
+				if err != nil {
+					source.Close()
+					return Transfer{}, err
+				}
+			}
 			source.Close()
 		}
 		if effect.BeforePublish != nil {
@@ -260,12 +306,79 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 				return Transfer{}, err
 			}
 		}
-		return replayedTransfer(effect, original, published), syncDirectory(target)
+		if err := syncDirectory(target); err != nil {
+			return Transfer{}, err
+		}
+		if effect.Journal != nil {
+			if selected := effect.Journal.Selected; selected != nil {
+				selected.Transfer.PublishedWitness = publicationWitness
+				return selected.Transfer, finishJournalPublication(ctx, target, destination, selected.Name, effect.Fingerprint, effect.Journal)
+			}
+			transfer := replayedTransfer(effect, original, published)
+			transfer.SourceWitness, transfer.PublishedWitness = sourceWitness, publicationWitness
+			if err := effect.Journal.Select(StagedTransfer{Transfer: transfer}); err != nil {
+				return Transfer{}, err
+			}
+			if err := effect.Journal.Transformed(); err != nil {
+				return Transfer{}, err
+			}
+			return transfer, effect.Journal.Published()
+		}
+		transfer := replayedTransfer(effect, original, published)
+		transfer.SourceWitness, transfer.PublishedWitness = sourceWitness, publicationWitness
+		return transfer, nil
 	case !errors.Is(err, fs.ErrNotExist):
 		return Transfer{}, err
 	}
 	publish := func() error {
-		return publishStage(ctx, target, destination, stage, effect.Fingerprint, effect.BeforePublish)
+		if effect.Journal != nil {
+			if err := effect.Journal.Transformed(); err != nil {
+				return err
+			}
+		}
+		before := effect.BeforePublish
+		if effect.RequireWitness {
+			before = func(published bool) error {
+				if effect.BeforePublish != nil {
+					if err := effect.BeforePublish(published); err != nil {
+						return err
+					}
+				}
+				saved := transfer.PublishedWitness
+				if selected := effect.Journal.Selected; selected != nil {
+					saved = selected.Transfer.PublishedWitness
+				}
+				if err := VerifyOwnedWitness(ctx, target, stage, effect.Fingerprint, &saved, false); err != nil {
+					return err
+				}
+				if effect.ValidatePublish != nil {
+					return effect.ValidatePublish()
+				}
+				return nil
+			}
+		}
+		if err := publishStage(ctx, target, destination, stage, effect.Fingerprint, before, effect.Journal != nil); err != nil {
+			return err
+		}
+		if effect.Journal != nil {
+			return finishJournalPublication(ctx, target, destination, stage, effect.Fingerprint, effect.Journal)
+		}
+		return nil
+	}
+	if effect.Journal != nil && effect.Journal.Selected != nil {
+		selected := effect.Journal.Selected
+		stage = selected.Name
+		if !component(stage) || !strings.HasPrefix(stage, ".bonnyread-import-"+effect.ID+".") || !strings.HasSuffix(stage, ".part") {
+			return Transfer{}, ErrConflict
+		}
+		verify := VerifyWitness
+		if effect.RequireWitness {
+			verify = VerifyOwnedWitness
+		}
+		if err := verify(ctx, target, stage, effect.Fingerprint, &selected.Transfer.PublishedWitness, false); err != nil {
+			return Transfer{}, err
+		}
+		return selected.Transfer, publish()
 	}
 
 	source, err := openDirectory(roots.downloads, filepath.Dir(effect.Source), false)
@@ -284,10 +397,41 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 		return Transfer{}, err
 	}
 	transfer.SourceKey = fileKey(original)
+	transfer.SourceWitness = witness(original)
+	if transfer.SourceWitness.Key == "" {
+		transfer.SourceWitness.Key, err = handleFileKey(reader)
+		if err != nil {
+			return Transfer{}, err
+		}
+	}
 
 	// Register cleanup only after an exclusive create, clone or link succeeds.
+	selected := false
 	cleanup := func() {
+		if selected {
+			return
+		}
 		commitErr = errors.Join(commitErr, target.Remove(stage), syncDirectory(target))
+	}
+	selectAndPublish := func() error {
+		verified, err := ReadWitness(target, stage)
+		if err != nil {
+			return err
+		}
+		transfer.PublishedWitness = verified
+		if effect.Journal != nil {
+			if err := syncDirectory(target); err != nil {
+				return err
+			}
+			// The database commit can have an uncertain outcome. Leave the
+			// stage for recovery once we ask the journal to select it.
+			selected = true
+			if err := effect.Journal.Select(StagedTransfer{Name: stage, Transfer: transfer}); err != nil {
+				selected = !errors.Is(err, ErrStageUnselected)
+				return err
+			}
+		}
+		return publish()
 	}
 	for _, method := range effect.methods() {
 		if skipMethod != nil && skipMethod(method) {
@@ -307,7 +451,8 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 			if err := verifyStagedClone(ctx, target, stage, original, effect.Fingerprint); err != nil {
 				return Transfer{}, err
 			}
-			return transfer, publish()
+			err = selectAndPublish()
+			return transfer, err
 		case MethodHardlink, MethodRename:
 			// A same-filesystem move links the stage and keeps the source
 			// until Clean, so both names exist until the file is recorded.
@@ -322,7 +467,8 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 			if err := verifyStagedHardlink(ctx, target, stage, reader, effect.Fingerprint); err != nil {
 				return Transfer{}, err
 			}
-			return transfer, publish()
+			err = selectAndPublish()
+			return transfer, err
 		case MethodCopy:
 			if effect.BeforeCopy != nil {
 				if err := effect.BeforeCopy(target); err != nil {
@@ -340,15 +486,109 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 				return Transfer{}, err
 			}
 			if actual != effect.Fingerprint {
-				return Transfer{}, errors.New("source changed after import was planned")
+				return Transfer{}, ErrSourceChanged
 			}
-			return transfer, publish()
+			err = selectAndPublish()
+			return transfer, err
 		}
 	}
 	return Transfer{}, errors.New("no transfer method is available")
 }
 
-func publishStage(ctx context.Context, target *os.Root, destination, stage string, fingerprint Fingerprint, before func(bool) error) error {
+// RemoveIncompleteStage removes the unselected stage named by the former
+// attempt. The planned state guarantees that retirement never used this name.
+func RemoveIncompleteStage(root *os.Root, effect Effect, attempt uuid.UUID) error {
+	if !effectID(effect.ID) || !safeRelative(effect.Destination) || attempt == uuid.Nil {
+		return ErrConflict
+	}
+	target, err := openDirectory(root, filepath.Dir(effect.Destination), false)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer target.Close()
+	stage := ".bonnyread-import-" + effect.ID + "." + attempt.String() + ".part"
+	info, err := target.Lstat(stage)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return ErrConflict
+	}
+	return errors.Join(ignoreMissing(target.Remove(stage)), syncDirectory(target))
+}
+
+// finishJournalPublication records publication before dropping the stage's
+// extra name. Keep an unexpected inode intact, even when the final content
+// can be recognised by fingerprint after a remount.
+func finishJournalPublication(ctx context.Context, target *os.Root, destination, stage string, fingerprint Fingerprint, journal *TransferJournal) error {
+	if err := syncDirectory(target); err != nil {
+		return err
+	}
+	if err := journal.Published(); err != nil || journal.KeepStage {
+		return err
+	}
+	return removePublishedStage(ctx, target, destination, stage, fingerprint)
+}
+
+func removePublishedStage(ctx context.Context, target *os.Root, destination, stage string, fingerprint Fingerprint) error {
+	if stage == "" {
+		return nil
+	}
+	staged, err := target.Lstat(stage)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	published, err := target.Lstat(destination)
+	if err != nil {
+		return err
+	}
+	if !staged.Mode().IsRegular() {
+		return ErrConflict
+	}
+	if !os.SameFile(staged, published) {
+		if err := VerifyFingerprint(ctx, target, stage, fingerprint); err != nil {
+			return err
+		}
+	}
+	return errors.Join(ignoreMissing(target.Remove(stage)), syncDirectory(target))
+}
+
+// CleanSelectedStage removes the stage chosen by the journal after Record.
+func CleanSelectedStage(ctx context.Context, root *os.Root, effect Effect, stage string) error {
+	if stage == "" {
+		return nil
+	}
+	if !safeRelative(effect.Destination) || !component(stage) ||
+		!strings.HasPrefix(stage, ".bonnyread-import-"+effect.ID+".") || !strings.HasSuffix(stage, ".part") {
+		return ErrConflict
+	}
+	target, err := openDirectory(root, filepath.Dir(effect.Destination), false)
+	if err != nil {
+		return err
+	}
+	defer target.Close()
+	if effect.RequireWitness {
+		saved := effect.PublishedWitness
+		if err := VerifyOwnedWitness(ctx, target, stage, effect.Fingerprint, &saved, false); errors.Is(err, fs.ErrNotExist) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		return errors.Join(ignoreMissing(target.Remove(stage)), syncDirectory(target))
+	}
+	return removePublishedStage(ctx, target, filepath.Base(effect.Destination), stage, effect.Fingerprint)
+}
+
+func publishStage(ctx context.Context, target *os.Root, destination, stage string, fingerprint Fingerprint, before func(bool) error, journaled bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -367,6 +607,20 @@ func publishStage(ctx context.Context, target *os.Root, destination, stage strin
 		}
 		if err := checkLibraryEntry(target, destination, false); err != nil {
 			return err
+		}
+		if journaled {
+			prepared, err := target.Lstat(stage)
+			if err != nil {
+				return err
+			}
+			published, err := target.Lstat(destination)
+			if err != nil {
+				return err
+			}
+			if !os.SameFile(prepared, published) {
+				return ErrConflict
+			}
+			return nil
 		}
 		got, err := inspect(ctx, target, destination)
 		if err != nil {
@@ -490,16 +744,22 @@ func inspect(ctx context.Context, root *os.Root, name string) (Fingerprint, erro
 	return copyFingerprint(ctx, io.Discard, reader)
 }
 
+type contentReadCounterKey struct{}
+
 func copyFingerprint(ctx context.Context, target io.Writer, source io.Reader) (Fingerprint, error) {
 	digest := sha256.New()
 	destination := io.MultiWriter(target, digest)
 	buffer := make([]byte, 128<<10)
 	var size int64
+	countRead, _ := ctx.Value(contentReadCounterKey{}).(func(int))
 	for {
 		if err := ctx.Err(); err != nil {
 			return Fingerprint{}, err
 		}
 		count, readErr := source.Read(buffer)
+		if countRead != nil {
+			countRead(count)
+		}
 		written, err := destination.Write(buffer[:count])
 		if err != nil {
 			return Fingerprint{}, err

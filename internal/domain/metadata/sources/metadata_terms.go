@@ -14,8 +14,9 @@ import (
 
 // TMDb 180-day rule health (MET-066, MET-098).
 const (
-	TermsCheckID        = "metadata_terms"
-	CodeTMDbTermsPurged = "metadata.tmdb_terms_purged"
+	TermsCheckID          = "metadata_terms"
+	CodeTMDbTermsPurged   = "metadata.tmdb_terms_purged"
+	CodeTMDbMoviesMissing = "metadata.tmdb_movies_missing"
 )
 
 // metadataTermsCheck reports cached TMDb documents that the daily terms sweep
@@ -32,16 +33,28 @@ func (TermsCheck) Interval() time.Duration { return time.Hour }
 func (TermsCheck) Triggers() []string      { return nil }
 
 func (check TermsCheck) Run(ctx context.Context) ([]health.Issue, error) {
-	count, err := check.Repository.CountPurgedMetadataDocs(ctx, string(tmdb.SourceID))
-	if err != nil || count == 0 {
-		return nil, err
-	}
-	status, err := check.Resolver().Status(ctx, projectkeys.TMDb)
+	purged, err := check.Repository.CountPurgedMetadataDocs(ctx, string(tmdb.SourceID))
 	if err != nil {
 		return nil, err
 	}
-	return []health.Issue{{Code: CodeTMDbTermsPurged, Severity: health.SeverityWarning, Subject: string(tmdb.SourceID),
-		Args: map[string]any{"source": string(tmdb.SourceID), "count": count, "cause": termsPurgeCause(status)}}}, nil
+	missing, err := check.Repository.CountMissingMovies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var issues []health.Issue
+	if purged > 0 {
+		status, err := check.Resolver().Status(ctx, projectkeys.TMDb)
+		if err != nil {
+			return nil, err
+		}
+		issues = append(issues, health.Issue{Code: CodeTMDbTermsPurged, Severity: health.SeverityWarning, Subject: string(tmdb.SourceID),
+			Args: map[string]any{"source": string(tmdb.SourceID), "count": purged, "cause": termsPurgeCause(status)}})
+	}
+	if missing > 0 {
+		issues = append(issues, health.Issue{Code: CodeTMDbMoviesMissing, Severity: health.SeverityWarning, Subject: string(tmdb.SourceID),
+			Args: map[string]any{"source": string(tmdb.SourceID), "count": missing}})
+	}
+	return issues, nil
 }
 
 // termsPurgeCause names why TMDb data could not be refreshed in time

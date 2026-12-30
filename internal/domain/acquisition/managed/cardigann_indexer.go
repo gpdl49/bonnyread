@@ -5,12 +5,12 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/engine"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/egress"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -45,17 +45,21 @@ func (app *Service) cardigannIndexer(ctx context.Context, row *ent.Indexer, prox
 	if err != nil {
 		return nil, &acquisition.RequestError{Class: "definition"}
 	}
-	client, err := httpx.New(httpx.Policy{
+	client, err := egress.NewTrackerHTTP(httpx.Policy{
 		Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured, Timeout: 30 * time.Second,
-		MaxResponseBytes: 8 << 20, DisableRetries: true, Proxy: proxy, EnvironmentProxy: proxy == nil && solver == nil,
+		MaxResponseBytes: 8 << 20, DisableRetries: true, Proxy: proxy,
 		UserAgent: "Mozilla/5.0 (compatible; bonnyread)",
-	})
+	}, solver)
 	if err != nil {
 		return nil, err
 	}
 	doer := doerFunc(func(req *http.Request) (*http.Response, error) {
 		if solver == nil {
 			return client.Do(req)
+		}
+		// The engine represents an empty GET body as http.NoBody.
+		if req.Body == http.NoBody {
+			req.Body = nil
 		}
 		resp, _, err := solver.Do(client, req, acquisition.IsChallenge, beforeReplay)
 		return resp, err
@@ -113,6 +117,12 @@ func (c *cardigannIndexer) Query(ctx context.Context, values url.Values, offset,
 		// A magnet's tracker URLs can carry a passkey, and only Download is
 		// kept from view (ACQ-062).
 		delete(r.Attributes, "magneturl")
+		if c.client.Def.Private() {
+			if r.Attributes == nil {
+				r.Attributes = make(map[string]string)
+			}
+			r.Attributes["private"] = "true"
+		}
 		for name, value := range r.Attributes {
 			r.Attributes[name] = c.redact(value)
 		}
@@ -151,11 +161,12 @@ func cardigannError(err error) error {
 		return nil
 	}
 	var requestErr *acquisition.RequestError
-	if errors.As(err, &requestErr) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if errors.As(err, &requestErr) || errors.Is(err, ErrIndexerChanged) ||
+		errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
 	var definitionErr *engine.DefinitionError
-	if errors.As(err, &definitionErr) || strings.Contains(err.Error(), "cardigann") {
+	if errors.As(err, &definitionErr) || errors.Is(err, engine.ErrUnsupported) {
 		return &acquisition.RequestError{Class: "definition"}
 	}
 	return &acquisition.RequestError{Class: "transient"}

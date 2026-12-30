@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importreasonpolicy"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 )
@@ -137,12 +138,8 @@ func TestTVPackContentChecks(t *testing.T) {
 					if !db.Blocklist.Query().ExistX(ctx) {
 						t.Fatal("failed release was not blocklisted")
 					}
-					wantSearch := 0 // interactive grabs are not re-searched
-					if test.detail == importing.SampleOnlyDetail {
-						wantSearch = 2 // the automatic pack released two wanted targets
-					}
-					if count := db.SearchIntent.Query().Where(searchintent.LaneEQ(searchintent.LaneRedownload)).CountX(ctx); count != wantSearch {
-						t.Fatalf("redownload search intents = %d, want %d", count, wantSearch)
+					if count := db.SearchIntent.Query().Where(searchintent.LaneEQ(searchintent.LaneRedownload)).CountX(ctx); count != 2 {
+						t.Fatalf("redownload search intents = %d, want two released targets", count)
 					}
 				case download.PhaseImportBlocked:
 					// Accept the cached no-duration result and retry through the
@@ -167,6 +164,55 @@ func TestTVPackContentChecks(t *testing.T) {
 					}
 				}
 			})
+		})
+	}
+}
+
+func TestTVPackRechecksContentBeforeResumingSavedPlan(t *testing.T) {
+	const second = "Harbor.Signal.S01E02.mkv"
+	const third = "Harbor.Signal.S01E03.mkv"
+	for _, tc := range []struct {
+		name   string
+		detail string
+	}{
+		{name: "dangerous sidecar", detail: string(importpipeline.DangerousFile)},
+		{name: "short replacement video", detail: importing.SampleOnlyDetail},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, ctx := readyPackFixture(t, store.DatabaseConfig{}, 3)
+			f.finish(second)
+			f.finish(third)
+			probeRuntime := float64(2520)
+			f.app.scans.SetImportProber(catalogSubtitleProber(func(context.Context, string) (libraryscan.MediaInfo, error) {
+				return libraryscan.MediaInfo{RuntimeSeconds: probeRuntime}, nil
+			}))
+			id := queueImportPack(t, f.app, ctx, f.pack.ID)
+			_, saved := f.planPackImport(id)
+			if len(saved) != 2 {
+				t.Fatalf("saved placements = %d, want 2", len(saved))
+			}
+			if tc.detail == importing.SampleOnlyDetail {
+				probeRuntime = 60
+				f.must(os.WriteFile(filepath.Join(f.storage(), third), []byte("replacement source video"), 0600))
+			} else {
+				f.must(os.WriteFile(filepath.Join(f.storage(), "sidecar.lnk"), []byte("unexpected file"), 0600))
+			}
+			worker := tv.NewPackImportWorker(f.app.tvPacks)
+			f.must(worker.Work(f.workCtx, startPackImport(t, f.app.store, id, f.pack.ID)))
+			row := f.currentPack()
+			if row.Phase != download.PhaseFailed || row.Detail != tc.detail {
+				t.Fatalf("pack is %s(%s), want failed(%s)", row.Phase, row.Detail, tc.detail)
+			}
+			journal := f.app.store.Catalog.ImportOp.Query().Where(importop.OwnerEQ(row.ID)).AllX(ctx)
+			if len(journal) != len(saved) {
+				t.Fatalf("import operations = %d, want %d", len(journal), len(saved))
+			}
+			for _, op := range journal {
+				if op.State != importop.StatePlanned || len(op.Evidence) != 0 {
+					t.Fatalf("refused content advanced the filesystem journal: %s/%s", op.ID, op.State)
+				}
+			}
+			f.wantLibraryUntouched()
 		})
 	}
 }

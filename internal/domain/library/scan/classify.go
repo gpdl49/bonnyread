@@ -11,10 +11,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/text/language"
+
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 )
 
 // Class is the FileClass of a discovered file (06-import.md Concepts),
@@ -196,16 +197,8 @@ func cleanTitle(value string) string {
 	return strings.Join(strings.Fields(value), " ")
 }
 
-// SameTitle compares titles ignoring case, punctuation and spacing.
+// SameTitle compares a parsed filename title with its catalogue title.
 func SameTitle(a, b string) bool {
-	normal := func(value string) string {
-		var out strings.Builder
-		for _, r := range strings.ToLower(value) {
-			if unicode.IsLetter(r) || unicode.IsDigit(r) {
-				out.WriteRune(r)
-			}
-		}
-		return out.String()
-	}
-	return normal(a) != "" && normal(a) == normal(b)
+	key := titlekey.Key(a)
+	return key != "" && key == titlekey.Key(b)
 }

@@ -196,6 +196,26 @@ func (_u *TitleSlotUpdate) ClearSeasonFolder() *TitleSlotUpdate {
 	return _u
 }
 
+// SetMinimumAvailability sets the "minimum_availability" field.
+func (_u *TitleSlotUpdate) SetMinimumAvailability(v titleslot.MinimumAvailability) *TitleSlotUpdate {
+	_u.mutation.SetMinimumAvailability(v)
+	return _u
+}
+
+// SetNillableMinimumAvailability sets the "minimum_availability" field if the given value is not nil.
+func (_u *TitleSlotUpdate) SetNillableMinimumAvailability(v *titleslot.MinimumAvailability) *TitleSlotUpdate {
+	if v != nil {
+		_u.SetMinimumAvailability(*v)
+	}
+	return _u
+}
+
+// ClearMinimumAvailability clears the value of the "minimum_availability" field.
+func (_u *TitleSlotUpdate) ClearMinimumAvailability() *TitleSlotUpdate {
+	_u.mutation.ClearMinimumAvailability()
+	return _u
+}
+
 // SetPackPolicyOverride sets the "pack_policy_override" field.
 func (_u *TitleSlotUpdate) SetPackPolicyOverride(v map[string]interface{}) *TitleSlotUpdate {
 	_u.mutation.SetPackPolicyOverride(v)
@@ -325,6 +345,11 @@ func (_u *TitleSlotUpdate) check() error {
 			return &ValidationError{Name: "naming_scheme_id", err: fmt.Errorf(`ent: validator failed for field "TitleSlot.naming_scheme_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.MinimumAvailability(); ok {
+		if err := titleslot.MinimumAvailabilityValidator(v); err != nil {
+			return &ValidationError{Name: "minimum_availability", err: fmt.Errorf(`ent: validator failed for field "TitleSlot.minimum_availability": %w`, err)}
+		}
+	}
 	if _u.mutation.TitleCleared() && len(_u.mutation.TitleIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "TitleSlot.title"`)
 	}
@@ -378,6 +403,12 @@ func (_u *TitleSlotUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.SeasonFolderCleared() {
 		_spec.ClearField(titleslot.FieldSeasonFolder, field.TypeBool)
+	}
+	if value, ok := _u.mutation.MinimumAvailability(); ok {
+		_spec.SetField(titleslot.FieldMinimumAvailability, field.TypeEnum, value)
+	}
+	if _u.mutation.MinimumAvailabilityCleared() {
+		_spec.ClearField(titleslot.FieldMinimumAvailability, field.TypeEnum)
 	}
 	if value, ok := _u.mutation.PackPolicyOverride(); ok {
 		_spec.SetField(titleslot.FieldPackPolicyOverride, field.TypeJSON, value)
@@ -685,6 +716,26 @@ func (_u *TitleSlotUpdateOne) ClearSeasonFolder() *TitleSlotUpdateOne {
 	return _u
 }
 
+// SetMinimumAvailability sets the "minimum_availability" field.
+func (_u *TitleSlotUpdateOne) SetMinimumAvailability(v titleslot.MinimumAvailability) *TitleSlotUpdateOne {
+	_u.mutation.SetMinimumAvailability(v)
+	return _u
+}
+
+// SetNillableMinimumAvailability sets the "minimum_availability" field if the given value is not nil.
+func (_u *TitleSlotUpdateOne) SetNillableMinimumAvailability(v *titleslot.MinimumAvailability) *TitleSlotUpdateOne {
+	if v != nil {
+		_u.SetMinimumAvailability(*v)
+	}
+	return _u
+}
+
+// ClearMinimumAvailability clears the value of the "minimum_availability" field.
+func (_u *TitleSlotUpdateOne) ClearMinimumAvailability() *TitleSlotUpdateOne {
+	_u.mutation.ClearMinimumAvailability()
+	return _u
+}
+
 // SetPackPolicyOverride sets the "pack_policy_override" field.
 func (_u *TitleSlotUpdateOne) SetPackPolicyOverride(v map[string]interface{}) *TitleSlotUpdateOne {
 	_u.mutation.SetPackPolicyOverride(v)
@@ -827,6 +878,11 @@ func (_u *TitleSlotUpdateOne) check() error {
 			return &ValidationError{Name: "naming_scheme_id", err: fmt.Errorf(`ent: validator failed for field "TitleSlot.naming_scheme_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.MinimumAvailability(); ok {
+		if err := titleslot.MinimumAvailabilityValidator(v); err != nil {
+			return &ValidationError{Name: "minimum_availability", err: fmt.Errorf(`ent: validator failed for field "TitleSlot.minimum_availability": %w`, err)}
+		}
+	}
 	if _u.mutation.TitleCleared() && len(_u.mutation.TitleIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "TitleSlot.title"`)
 	}
@@ -897,6 +953,12 @@ func (_u *TitleSlotUpdateOne) sqlSave(ctx context.Context) (_node *TitleSlot, er
 	}
 	if _u.mutation.SeasonFolderCleared() {
 		_spec.ClearField(titleslot.FieldSeasonFolder, field.TypeBool)
+	}
+	if value, ok := _u.mutation.MinimumAvailability(); ok {
+		_spec.SetField(titleslot.FieldMinimumAvailability, field.TypeEnum, value)
+	}
+	if _u.mutation.MinimumAvailabilityCleared() {
+		_spec.ClearField(titleslot.FieldMinimumAvailability, field.TypeEnum)
 	}
 	if value, ok := _u.mutation.PackPolicyOverride(); ok {
 		_spec.SetField(titleslot.FieldPackPolicyOverride, field.TypeJSON, value)

@@ -38,24 +38,8 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 				t.Fatalf("%s exists before its migration", table)
 			}
 		}
-		// The fixture uses today's client, which also reads slot columns that a
-		// later migration adds. They exist only while it runs.
-		later := func(change string) {
-			t.Helper()
-			for _, column := range []string{"requestable_by", "auto_approve_for"} {
-				if _, err := old.State.DB.ExecContext(ctx, "ALTER TABLE slot_definitions "+strings.ReplaceAll(change, "?", column)); err != nil {
-					t.Fatal(err)
-				}
-			}
-		}
-		later("ADD COLUMN ? json")
-		dropItemSlotColumns := storetest.AddLaterItemSlotColumns(t, old.State.DB)
-		fixture := seedTVAcquisition(t, old)
-		// Seed the historical grab row directly. Today's grab command also
-		// consults the pack reservation tables added later.
-		pending := insertLegacyTVImport(t, old.State.DB, config.IsPostgres(), fixture.first.ID, "chosen")
-		later("DROP COLUMN ?")
-		dropItemSlotColumns()
+		fixture := storetest.SeedLegacyTVAcquisition(t, old.State.DB, config.IsPostgres(), tvAcquisitionRoot)
+		pending := insertLegacyTVImport(t, old.State.DB, config.IsPostgres(), fixture.FirstItemSlotID, "chosen")
 		for _, statement := range []string{
 			`INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (1, 'tmdb:7', 'Synthetic Movie', 2024, '1080p')`,
 			`INSERT INTO media_files (id, movie_id, path, root_id, size_bytes, source)
@@ -120,8 +104,7 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 		if n := upgraded.Catalog.CatalogFileExtra.Query().CountX(ctx); n != 1 {
 			t.Errorf("movie subtitle extras after the upgrade = %d", n)
 		}
-		fixture.Store = upgraded
-		done, file, err := fixture.completeImport(ctx, pending, 2)
+		done, file, err := (tvAcquisitionFixture{Store: upgraded}).completeImport(ctx, pending, 2)
 		if err != nil || done.Phase != download.PhaseImported || file.Path != tvTestJournal.LibraryPath {
 			t.Fatalf("pending import after the upgrade: %+v, %+v, %v", done, file, err)
 		}

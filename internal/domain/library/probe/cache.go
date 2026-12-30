@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
@@ -130,15 +131,56 @@ func storeProbe(ctx context.Context, catalog *ent.Client, key string, cached *en
 // is its stored file key, size and mtime (IMP-011). It returns nil when the
 // file has no stable key or no current result is cached.
 func Cached(ctx context.Context, client *ent.Client, file *ent.CatalogFile) *libraryscan.MediaInfo {
+	if key := fileContentKey(file); key != "" {
+		row, err := client.ProbeResult.Query().Where(proberesult.ContentKeyEQ(key)).Only(ctx)
+		if err == nil {
+			return cachedInfo(row)
+		}
+	}
+	return nil
+}
+
+// CachedFiles reads cached probes for a batch of library files without probing them.
+func CachedFiles(ctx context.Context, client *ent.Client, files []*ent.CatalogFile) (map[int64]*libraryscan.MediaInfo, error) {
+	keys := make(map[string][]int64)
+	for _, file := range files {
+		if key := fileContentKey(file); key != "" {
+			keys[key] = append(keys[key], file.ID)
+		}
+	}
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	unique := make([]string, 0, len(keys))
+	for key := range keys {
+		unique = append(unique, key)
+	}
+	out := make(map[int64]*libraryscan.MediaInfo, len(files))
+	for batch := range slices.Chunk(unique, 500) {
+		rows, err := client.ProbeResult.Query().Where(proberesult.ContentKeyIn(batch...)).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			info := cachedInfo(row)
+			for _, id := range keys[row.ContentKey] {
+				out[id] = info
+			}
+		}
+	}
+	return out, nil
+}
+
+func fileContentKey(file *ent.CatalogFile) string {
 	if file == nil || file.FileKey == nil || *file.FileKey == "" {
-		return nil
+		return ""
 	}
-	key, err := libraryscan.ContentKey("", libraryscan.Entry{Key: *file.FileKey, Size: file.SizeBytes, MtimeNs: file.MtimeNs})
-	if err != nil {
-		return nil
-	}
-	row, err := client.ProbeResult.Query().Where(proberesult.ContentKeyEQ(key)).Only(ctx)
-	if err != nil || row.SchemaVersion < libraryscan.ProbeSchemaVersion {
+	key, _ := libraryscan.ContentKey("", libraryscan.Entry{Key: *file.FileKey, Size: file.SizeBytes, MtimeNs: file.MtimeNs})
+	return key
+}
+
+func cachedInfo(row *ent.ProbeResult) *libraryscan.MediaInfo {
+	if row.SchemaVersion < libraryscan.ProbeSchemaVersion {
 		return nil
 	}
 	var info libraryscan.MediaInfo

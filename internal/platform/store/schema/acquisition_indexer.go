@@ -28,6 +28,9 @@ func (Indexer) Fields() []ent.Field {
 		field.Bool("enable_rss").Default(false),
 		field.Int("priority").Min(1).Max(50).Default(25),
 		field.JSON("movie_categories", []int{}),
+		field.JSON("tv_categories", []int{}).Optional(),
+		field.JSON("torrent_policy", &model.TorrentPolicy{}).Optional(),
+		field.String("download_client_hint").Optional().Nillable(),
 		field.JSON("tags", []string{}),
 		field.JSON("search_parameters", map[string][]string{}),
 		field.JSON("limits", model.Limits{}),
@@ -58,6 +61,8 @@ func (Indexer) Edges() []ent.Edge {
 	cascade := entsql.OnDelete(entsql.Cascade)
 	return []ent.Edge{
 		edge.To("state", IndexerState.Type).Unique().Annotations(cascade),
+		edge.To("hinted_client", TorrentClient.Type).Field("download_client_hint").Unique().
+			Annotations(entsql.OnDelete(entsql.SetNull)),
 		edge.To("releases", IndexerDiscoveredRelease.Type).Annotations(cascade),
 		edge.To("searches", IndexerSearch.Type).Annotations(cascade),
 		edge.To("irc_channels", IrcChannel.Type).Annotations(cascade),

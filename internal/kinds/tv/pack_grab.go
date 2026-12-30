@@ -121,10 +121,16 @@ func (s *Search) PreparePackGrabTx(ctx context.Context, tx *store.Tx, ref PackRe
 		return nil, false, ErrPackStale
 	}
 	idx := slices.IndexFunc(source.Releases, func(r model.Release) bool { return r.ID == releaseID })
-	if idx < 0 || source.Releases[idx].TVPack == nil {
+	if idx < 0 {
 		return nil, false, ErrPackUnavailable
 	}
 	release := source.Releases[idx]
+	if slices.Contains(release.Reasons, tvcatalog.TVPackCoveredGain) {
+		return nil, false, tvcatalog.ErrTVPackCoveredGain
+	}
+	if release.TVPack == nil {
+		return nil, false, ErrPackUnavailable
+	}
 	if err := s.RevalidatePackOffer(ctx, tx, placement, season, source.Edges.Indexer, release, ""); err != nil {
 		return nil, false, err
 	}
@@ -238,6 +244,9 @@ func (s *Search) RevalidatePackOffer(ctx context.Context, tx *store.Tx, placemen
 		Protocol: release.Protocol, Download: link, Priority: row.Priority, PublishedAt: release.TVPack.PublishedAt,
 		Attributes: map[string]string{"seeders": release.TVPack.Seeders, "peers": release.TVPack.Peers},
 	})
+	if slices.Contains(decision.Reasons(), tvcatalog.TVPackCoveredGain) {
+		return fmt.Errorf("%w: %w", ErrPackStale, tvcatalog.ErrTVPackCoveredGain)
+	}
 	current := snapshot.PackOffer(decision)
 	if decision.ReleaseID != release.ID || current == nil || !SamePackOffer(*release.TVPack, *current) {
 		return ErrPackStale
@@ -245,13 +254,13 @@ func (s *Search) RevalidatePackOffer(ctx context.Context, tx *store.Tx, placemen
 	return nil
 }
 
-// PackIndexerEnabled reports whether a pack's Newznab indexer may still
+// PackIndexerEnabled reports whether a pack's Usenet indexer may still
 // serve it. An automatic pack came from the server's own search, an
 // interactive one from a user's season search: each needs its indexer's
 // matching use.
 func PackIndexerEnabled(ctx context.Context, row *ent.Indexer) bool {
-	return row != nil && row.Driver == indexer.DriverNewznab && (row.EnableInteractiveSearch ||
-		AutomaticEvaluation(ctx) && (row.EnableAutoSearch || row.EnableRss || row.EnableIrc))
+	return row != nil && managed.IndexerProtocol(row) == model.ProtocolUsenet && (row.Driver == indexer.DriverNewznab && row.EnableInteractiveSearch ||
+		AutomaticEvaluation(ctx) && (row.EnableAutoSearch || row.EnableRss))
 }
 
 func SamePackOffer(old, current model.TVPackOffer) bool {
