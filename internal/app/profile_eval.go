@@ -16,7 +16,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
@@ -164,24 +163,16 @@ func movieEvalTarget(ctx context.Context, engine releaseparser.Engine, client *e
 // verdict evaluates one release into the stored record (RSS verdicts carry
 // no NZB link).
 func (e *movieEvaluation) verdict(ctx context.Context, id, indexerID string, release acquisition.Release) model.Release {
-	result := model.Release{ID: id, Title: release.Title, Protocol: release.Protocol, Reasons: []string{}, SizeBytes: release.Size, LibraryGeneration: e.libraryGen, ProfileGeneration: e.profileGen}
-	if result.Protocol == "" {
-		result.Protocol = model.ProtocolUsenet
-	}
+	result := evaluation.NewRelease(id, release, e.libraryGen, e.profileGen)
 	if e.compiled == nil {
 		result.Reasons = []string{evaluation.ProfileMissing}
 		result.Matched = evaluate.MatchesMovie(e.engine, release.Title, e.target)
 	} else {
 		target := torrentEvaluationTarget(ctx, e.target, string(result.Protocol))
 		d := e.compiled.Evaluate(ctx, evaluation.EvaluateRelease(id, indexerID, release), target, e.options)
-		result.Matched = d.Matched
-		result.Accepted = d.Verdict == evaluate.Accept
-		result.Reasons = d.Reasons()
-		result.Evaluation = e.record(d)
+		evaluation.ApplyVerdict(&result, e.profile, d)
 	}
-	if !result.Matched && len(result.Reasons) > 0 {
-		metrics.Default.ObserveUnmatchedRelease(result.Reasons[0])
-	}
+	evaluation.ObserveUnmatched(result)
 	if result.Protocol == model.ProtocolTorrent {
 		result.Seed = seeding.PolicyFromAttributes(release.Attributes)
 		if !e.torrentConfigured {

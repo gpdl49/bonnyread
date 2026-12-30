@@ -2,22 +2,14 @@ package app
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
-	stdmaps "maps"
 	"net/http"
-	"slices"
-	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
-	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
 )
 
 // PCD profile entities over HTTP (07-profiles §3.6, §3.7, PRF-107). Reads
@@ -37,26 +29,9 @@ import (
 func (app *App) GetProfileEntity(ctx context.Context, id int64) (gen.ProfileEntity, error) {
 	state, err := app.pcdRepository().ReadPcdEntity(ctx, id)
 	if err != nil {
-		return gen.ProfileEntity{}, profileEntityProblem(err, "")
+		return gen.ProfileEntity{}, httpapi.ProfileEntityProblem(err, "")
 	}
-	return profileEntityBody(state)
-}
-
-func parseDoc(doc map[string]json.RawMessage) (map[string]merge.Value, error) {
-	candidate := make(map[string]merge.Value, len(doc))
-	var fields []httpapi.FieldError
-	for _, path := range slices.Sorted(stdmaps.Keys(doc)) {
-		v, err := merge.ParseValue(doc[path])
-		if err != nil {
-			fields = append(fields, httpapi.FieldError{Pointer: "/doc/" + pointerToken(path), Code: "value_type", Message: "The value is not valid JSON."})
-			continue
-		}
-		candidate[path] = v
-	}
-	if len(fields) > 0 {
-		return nil, invalidProfileEntity(fields)
-	}
-	return candidate, nil
+	return httpapi.ProfileEntityBody(state)
 }
 
 // writeLayer maps the layer query parameter; draft needs the publish facet.
@@ -71,7 +46,7 @@ func writeLayer(ctx context.Context, layer *string) (merge.Layer, error) {
 }
 
 func (app *App) ReplaceProfileEntity(ctx context.Context, id int64, ifMatch string, layer *string, input gen.ProfileEntityInput) (gen.ProfileEntityWrite, error) {
-	candidate, err := parseDoc(input.Doc)
+	candidate, err := httpapi.ParseDoc(input.Doc)
 	if err != nil {
 		return gen.ProfileEntityWrite{}, err
 	}
@@ -104,140 +79,11 @@ func (app *App) ResolveProfileEntityConflicts(ctx context.Context, id int64, ifM
 	})
 }
 
-func profileEntityBody(state pcdstore.PcdEntityState) (gen.ProfileEntity, error) {
-	if state.Origin == pcdentity.OriginUpstream && !state.UpstreamPresent {
-		return gen.ProfileEntity{}, problem(http.StatusConflict, "profile_entity_unsupported",
-			"Upstream removed this entity; it is no longer served.")
-	}
-	base := state.Upstream
-	if state.Create != nil {
-		base = state.Create.Doc
-	}
-	merged, err := merge.Merge(base, state.Patches, state.Strategy)
-	if err != nil {
-		return gen.ProfileEntity{}, err
-	}
-	body := gen.ProfileEntity{
-		Id: state.ID, DatabaseId: state.DatabaseID, Kind: gen.ProfileAggregate(state.Kind), Name: state.Name,
-		Origin: gen.ProfileEntityOrigin(state.Origin), Revision: state.Revision,
-		Strategy: gen.ProfileEntityStrategy(state.Strategy), Writable: state.Writable,
-		Deleted:   new(state.Delete != nil && state.Delete.Patch.State != merge.StatePending),
-		Effective: make(map[string]any, len(merged.Effective)),
-		Patches:   make([]gen.ProfilePatch, 0, len(state.Patches)+2),
-	}
-	for _, entry := range []*pcdstore.PcdEntityPatch{state.Create, state.Delete} {
-		if entry != nil {
-			body.Patches = append(body.Patches, patchBody(entry.Patch))
-		}
-	}
-	paths := map[string]*gen.ProfileEntityPath{}
-	at := func(path string) *gen.ProfileEntityPath {
-		if p, ok := paths[path]; ok {
-			return p
-		}
-		p := &gen.ProfileEntityPath{Path: path, State: gen.ProfileEntityPathStateClean}
-		paths[path] = p
-		return p
-	}
-	for path, v := range state.Upstream {
-		at(path).Upstream = jsonValue(v)
-	}
-	for path, v := range merged.Effective {
-		body.Effective[path] = jsonValue(v)
-		at(path).Effective = jsonValue(v)
-	}
-	for _, p := range state.Patches {
-		patch := patchBody(p)
-		body.Patches = append(body.Patches, patch)
-		entry := at(p.Path)
-		if p.Layer == merge.LayerDraft {
-			entry.Draft = &patch
-		} else {
-			entry.Local = &patch
-		}
-		switch {
-		case p.State == merge.StatePending:
-			entry.State = gen.ProfileEntityPathStatePending
-		case entry.State == gen.ProfileEntityPathStateClean && p.State == merge.StateActive:
-			entry.State = gen.ProfileEntityPathStateOverridden
-		}
-	}
-	body.Paths = make([]gen.ProfileEntityPath, 0, len(paths))
-	for _, path := range slices.Sorted(stdmaps.Keys(paths)) {
-		body.Paths = append(body.Paths, *paths[path])
-	}
-	return body, nil
-}
-
-func patchBody(p merge.Patch) gen.ProfilePatch {
-	body := gen.ProfilePatch{
-		Layer: gen.ProfilePatchLayer(p.Layer), Op: gen.ProfilePatchOp(p.Op), Path: p.Path, State: gen.ProfilePatchState(p.State),
-		Base: jsonValue(p.Base), Value: jsonValue(p.Value), PendingUpstream: jsonValue(p.PendingUpstream),
-	}
-	if p.Conflict != "" {
-		conflict := gen.ProfilePatchConflict(p.Conflict)
-		body.Conflict = &conflict
-	}
-	return body
-}
-
-// jsonValue returns the canonical JSON of a present value, which encodes
-// verbatim (so JSON null stays null), and nil for an absent one, which
-// omitempty drops.
-func jsonValue(v merge.Value) any {
-	if v.IsAbsent() {
-		return nil
-	}
-	return json.RawMessage(v.JSON())
-}
-
-func profileEntityProblem(err error, pointer string) error {
-	var problemErr *httpapi.Problem
-	var invalid *validate.Error
-	switch {
-	case errors.As(err, &problemErr):
-		return err
-	case ent.IsNotFound(err):
-		return problem(http.StatusNotFound, "not_found", "Profile entity not found")
-	case errors.Is(err, pcdstore.ErrPcdStaleRevision):
-		return problem(http.StatusPreconditionFailed, "precondition_failed", "The profile entity changed. Reload it and try again.")
-	case errors.Is(err, pcdstore.ErrPcdUnsupported):
-		return problem(http.StatusConflict, "profile_entity_unsupported", "This profile entity cannot be changed this way.")
-	case errors.As(err, new(*pcdstore.ErrPcdReferenced)):
-		var referenced *pcdstore.ErrPcdReferenced
-		errors.As(err, &referenced)
-		return problem(http.StatusConflict, "profile_entity_in_use", referenced.Error())
-	case errors.Is(err, merge.ErrStaleConflict):
-		return problem(http.StatusConflict, "conflict_not_pending", "A selected path has no pending conflict. Reload the entity and try again.")
-	case errors.As(err, &invalid):
-		fields := make([]httpapi.FieldError, len(invalid.Problems))
-		for i, p := range invalid.Problems {
-			fields[i] = httpapi.FieldError{Pointer: pointer + pointerToken(p.Path), Code: string(p.Code), Message: p.Message}
-		}
-		return invalidProfileEntity(fields)
-	case errors.Is(err, merge.ErrInvalidPatch):
-		// Merge messages name paths and operations, never values.
-		return &httpapi.Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_profile_entity",
-			Detail: strings.TrimPrefix(err.Error(), merge.ErrInvalidPatch.Error()+": ")}
-	}
-	return err
-}
-
-func invalidProfileEntity(fields []httpapi.FieldError) error {
-	return &httpapi.Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_profile_entity",
-		Detail: "The profile entity is not valid.", Errors: fields}
-}
-
-// pointerToken escapes a path as one JSON pointer token (RFC 6901).
-func pointerToken(path string) string {
-	return strings.NewReplacer("~", "~0", "/", "~1").Replace(path)
-}
-
 // CreateProfileEntity creates a local entity (PRF-035): in the local layer
 // by default, in the draft layer for publishing. The Local database always
 // takes drafts (PRF-016).
 func (app *App) CreateProfileEntity(ctx context.Context, databaseID int64, input gen.ProfileEntityCreateInput) (gen.ProfileEntityWrite, error) {
-	doc, err := parseDoc(input.Doc)
+	doc, err := httpapi.ParseDoc(input.Doc)
 	if err != nil {
 		return gen.ProfileEntityWrite{}, err
 	}
@@ -254,14 +100,14 @@ func (app *App) CreateProfileEntity(ctx context.Context, databaseID int64, input
 	var body gen.ProfileEntityWrite
 	err = app.profileService().CreateProfileEntity(ctx, databaseID, merge.Aggregate(input.Kind), layer, doc, author,
 		requirePublishPermission, func(after pcdstore.PcdEntityState) error {
-			entity, err := profileEntityBody(after)
+			entity, err := httpapi.ProfileEntityBody(after)
 			if err == nil {
 				body = gen.ProfileEntityWrite{Entity: entity, Changed: true, Shadowed: []string{}}
 			}
 			return err
 		})
 	if err != nil {
-		return gen.ProfileEntityWrite{}, profileEntityProblem(err, "/doc/")
+		return gen.ProfileEntityWrite{}, httpapi.ProfileEntityProblem(err, "/doc/")
 	}
 	return body, nil
 }
@@ -280,7 +126,7 @@ func (app *App) DeleteProfileEntity(ctx context.Context, id int64, ifMatch strin
 	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
 	err = app.profileService().DeleteProfileEntity(ctx, id, revision, target, author)
 	if err != nil {
-		return profileEntityProblem(err, "")
+		return httpapi.ProfileEntityProblem(err, "")
 	}
 	return nil
 }
@@ -300,14 +146,14 @@ func (app *App) writeProfileEntity(ctx context.Context, id int64, ifMatch, actio
 	err := app.profileService().WriteProfileEntity(ctx, id, action, func(repo *pcdstore.Repository, tx *store.Tx) (pcdstore.PcdWriteResult, error) {
 		return write(repo, tx, revision, author)
 	}, func(after pcdstore.PcdEntityState, result pcdstore.PcdWriteResult) error {
-		entity, err := profileEntityBody(after)
+		entity, err := httpapi.ProfileEntityBody(after)
 		if err == nil {
 			body = gen.ProfileEntityWrite{Entity: entity, Changed: result.Changed, Shadowed: append([]string{}, result.Shadowed...)}
 		}
 		return err
 	})
 	if err != nil {
-		return gen.ProfileEntityWrite{}, profileEntityProblem(err, pointer)
+		return gen.ProfileEntityWrite{}, httpapi.ProfileEntityProblem(err, pointer)
 	}
 	return body, nil
 }

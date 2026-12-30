@@ -4,6 +4,9 @@ import (
 	"context"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -83,4 +86,27 @@ func StoredPropers(policy evaluate.Propers) (mediasettings.PropersRepacks, bool)
 		}
 	}
 	return "", false
+}
+
+// ReplaceMediaSettings saves a kind's settings. Delay holds of the kind are
+// re-evaluated under the new policy (EVL-079).
+func (app *Service) ReplaceMediaSettings(ctx context.Context, stored mediasettings.MediaKind, propers mediasettings.PropersRepacks, policy string) (*ent.MediaSettings, error) {
+	var body *ent.MediaSettings
+	err := app.transact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
+		if mediasettings.MediaKindValidator(stored) != nil {
+			return profileError("not_found", "Media kind not found.")
+		}
+		if propers == "" {
+			return profileError("validation_failed", "Unknown propers and repacks policy.")
+		}
+		row, err := app.SaveMediaSettings(ctx, tx, stored, propers)
+		if err != nil {
+			return err
+		}
+		body = row
+		return audit.Record(identity.AuditRecord{Action: "media_settings.updated", TargetType: "media_settings", TargetID: string(stored),
+			TargetName: string(stored), Outcome: auditevent.OutcomeOk,
+			Diff: map[string]any{"after": map[string]any{"propersRepacks": policy}}})
+	})
+	return body, err
 }

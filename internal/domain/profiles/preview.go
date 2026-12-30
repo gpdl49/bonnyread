@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/riverqueue/river"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
@@ -160,4 +162,25 @@ func (p *previewSlots) result() []model.PcdPreviewProfileSlot {
 	}
 	slices.SortFunc(out, func(a, b model.PcdPreviewProfileSlot) int { return int(a.ProfileID - b.ProfileID) })
 	return out
+}
+
+func (app *Service) RequestUpdatePreview(ctx context.Context, id int64, commit string) (*model.PcdUpdatePreview, string, error) {
+
+	row, err := app.store.Catalog.PcdDatabase.Get(ctx, id)
+	if err != nil {
+		return nil, "", err
+	}
+	if row.RepoURL == nil || row.Kind == pcddatabase.KindLocal {
+		return nil, "", profileError("not_found", "Profile database has no repository to preview")
+	}
+	pinned := valueOf(row.PinnedCommit)
+	if stored := row.UpdatePreview; stored != nil && stored.FromCommit == pinned &&
+		((commit == "" && stored.Commit != pinned) || (commit != "" && stored.Commit == commit)) {
+		return stored, pinned, nil
+	}
+	if _, err := app.store.Queue.Insert(ctx, PreviewArgs{DatabaseID: id, Commit: commit},
+		&river.InsertOpts{UniqueOpts: SyncUnique()}); err != nil {
+		return nil, "", err
+	}
+	return nil, pinned, nil
 }

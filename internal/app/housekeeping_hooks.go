@@ -67,15 +67,7 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 			}); err != nil {
 				return err
 			}
-			if err := register("evaluation.history", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
-				var deleted int
-				err := db.Transact(ctx, func(tx *store.Tx) error {
-					n, err := evaluation.PruneEvaluationHistory(ctx, tx, now())
-					deleted = n
-					return err
-				})
-				return housekeeping.Result{Deleted: deleted}, err
-			}); err != nil {
+			if err := evaluation.RegisterHistoryPrune(register, db, now); err != nil {
 				return err
 			}
 			if app.backups != nil {

@@ -580,6 +580,7 @@
   TestProfilePullNotifications
   TestProfileRegexTestHTTP
   TestProfileTestEndpointsHTTP
+  TestProfilesWithPartialApp
   TestPromoteFallbackNeedsAnUnexpiredHold
   TestProvisionServiceAccountKey
   TestPublishedNamingPresetsRoundTrip
@@ -968,6 +969,7 @@
   TestRejectsUnscopedWrites
   TestSessionChallengeAndRotation
   TestVersionCompatibility
+[internal/domain/evaluation]
 [internal/domain/evaluation/cftest]
   TestRun
   TestTVFacts
@@ -1629,6 +1631,7 @@
   TestRiverTrace
   TestStatementShape
   TestTracingOffByDefault
+[internal/domain/profiles]
 [internal/domain/profiles/merge]
   FuzzParsePath
   FuzzPathText

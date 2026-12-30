@@ -5,10 +5,6 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettingspreset"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/namingpreset"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualitysizepreset"
 	"github.com/oapi-codegen/nullable"
 )
 
@@ -28,11 +24,7 @@ func presetText(value string) nullable.Nullable[string] {
 
 func (app *App) ListNamingPresets(ctx context.Context, mediaKind *string) (gen.NamingPresets, error) {
 	body := gen.NamingPresets{Items: []gen.NamingPreset{}}
-	query := app.store.Catalog.NamingPreset.Query()
-	if mediaKind != nil {
-		query.Where(namingpreset.KindEQ(namingpreset.Kind(*mediaKind)))
-	}
-	rows, err := query.Order(ent.Asc(namingpreset.FieldKind, namingpreset.FieldName)).All(ctx)
+	rows, err := app.profileService().ListNamingPresets(ctx, mediaKind)
 	if err != nil {
 		return body, err
 	}
@@ -53,11 +45,7 @@ func (app *App) ListNamingPresets(ctx context.Context, mediaKind *string) (gen.N
 
 func (app *App) ListMediaSettingsPresets(ctx context.Context, mediaKind *string) (gen.MediaSettingsPresets, error) {
 	body := gen.MediaSettingsPresets{Items: []gen.MediaSettingsPreset{}}
-	query := app.store.Catalog.MediaSettingsPreset.Query()
-	if mediaKind != nil {
-		query.Where(mediasettingspreset.KindEQ(mediasettingspreset.Kind(*mediaKind)))
-	}
-	rows, err := query.Order(ent.Asc(mediasettingspreset.FieldKind, mediasettingspreset.FieldName)).All(ctx)
+	rows, err := app.profileService().ListMediaSettingsPresets(ctx, mediaKind)
 	if err != nil {
 		return body, err
 	}
@@ -73,11 +61,7 @@ func (app *App) ListMediaSettingsPresets(ctx context.Context, mediaKind *string)
 
 func (app *App) ListQualitySizePresets(ctx context.Context, mediaKind *string) (gen.QualitySizePresets, error) {
 	body := gen.QualitySizePresets{Items: []gen.QualitySizePreset{}}
-	query := app.store.Catalog.QualitySizePreset.Query()
-	if mediaKind != nil {
-		query.Where(qualitysizepreset.KindEQ(qualitysizepreset.Kind(*mediaKind)))
-	}
-	rows, err := query.Order(ent.Asc(qualitysizepreset.FieldKind, qualitysizepreset.FieldName)).All(ctx)
+	rows, err := app.profileService().ListQualitySizePresets(ctx, mediaKind)
 	if err != nil {
 		return body, err
 	}

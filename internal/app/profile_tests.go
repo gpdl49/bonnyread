@@ -51,7 +51,7 @@ func (app *App) TestProfileCustomFormat(ctx context.Context, input gen.ProfileFo
 	case input.Format != nil:
 		body.FormatName = input.Format.Name
 		for _, c := range input.Format.Conditions {
-			conditions = append(conditions, conditionFromInput(c))
+			conditions = append(conditions, httpapi.ConditionFromInput(c))
 		}
 	default:
 		client := app.store.Catalog
@@ -94,57 +94,7 @@ func (app *App) TestProfileCustomFormat(ctx context.Context, input gen.ProfileFo
 	if err != nil {
 		return body, invalidTest(err.Error())
 	}
-	for _, r := range results {
-		out := gen.ProfileFormatTestResult{Title: r.Title, ShouldMatch: r.ShouldMatch, Matched: r.Matched(), Outcome: outcomeBody(r.Outcome),
-			Passed: r.Passed, Conditions: []gen.ProfileConditionResult{}}
-		if r.Description != "" {
-			out.Description = &r.Description
-		}
-		if r.ParseError != "" {
-			out.ParseError = &r.ParseError
-		}
-		if r.Passed != nil {
-			if *r.Passed {
-				body.Passed++
-			} else {
-				body.Failed++
-			}
-		}
-		for _, group := range r.Groups {
-			for _, check := range group.Checks {
-				c := gen.ProfileConditionResult{Name: check.Name, Type: string(check.Type), Negate: check.Negate, Required: check.Required,
-					Matched: outcomeBody(check.Matched), Outcome: outcomeBody(check.Outcome)}
-				if check.Reason != "" {
-					reason := string(check.Reason)
-					c.Reason = &reason
-				}
-				if check.Fact != "" {
-					fact := string(check.Fact)
-					c.Fact = &fact
-				}
-				if check.Value != "" {
-					c.Value = &check.Value
-				}
-				if check.Pattern >= 0 && check.Matched == cond.Pass {
-					pattern, index, length := check.Pattern, check.Span.Index, check.Span.Length
-					c.Pattern, c.SpanIndex, c.SpanLength = &pattern, &index, &length
-				}
-				out.Conditions = append(out.Conditions, c)
-			}
-		}
-		body.Results = append(body.Results, out)
-	}
-	return body, nil
-}
-
-func outcomeBody(o cond.Outcome) gen.ProfileOutcome {
-	switch o {
-	case cond.Pass:
-		return gen.ProfileOutcomePass
-	case cond.Unknown:
-		return gen.ProfileOutcomeUnknown
-	}
-	return gen.ProfileOutcomeFail
+	return httpapi.ProfileFormatTestBody(body, results), nil
 }
 
 // SimulateProfile ranks releases under one profile (PRF-092).
@@ -172,21 +122,7 @@ func (app *App) CompareProfiles(ctx context.Context, input gen.ProfileComparison
 	if err != nil {
 		return gen.ProfileComparison{}, err
 	}
-	body := gen.ProfileComparison{A: a, B: b, Moves: []gen.ProfileRankMove{}}
-	for _, m := range simulate.Compare(rowsA, rowsB) {
-		move := gen.ProfileRankMove{Index: m.Index, Title: m.Title}
-		if m.RankA > 0 {
-			move.RankA = &m.RankA
-		}
-		if m.RankB > 0 {
-			move.RankB = &m.RankB
-		}
-		if delta, ok := m.Delta(); ok {
-			move.Move = &delta
-		}
-		body.Moves = append(body.Moves, move)
-	}
-	return body, nil
+	return httpapi.ProfileComparisonBody(a, b, rowsA, rowsB), nil
 }
 
 func (app *App) simulate(ctx context.Context, ref gen.ProfileRef, domain string, releases []evaluate.Release,
@@ -225,43 +161,7 @@ func (app *App) simulate(ctx context.Context, ref gen.ProfileRef, domain string,
 	if err != nil {
 		return gen.ProfileSimulation{}, nil, invalidTest(err.Error())
 	}
-	body := gen.ProfileSimulation{ProfileName: compiled.Name, Domain: gen.ProfileTestDomain(domain), Cutoff: compiled.Cutoff,
-		Releases: make([]gen.ProfileSimulatedRelease, 0, len(rows))}
-	if len(problems) > 0 {
-		names := make([]string, 0, len(problems))
-		for _, p := range problems {
-			names = append(names, p.Format)
-		}
-		body.FormatProblems = &names
-	}
-	for _, row := range rows {
-		d := row.Decision
-		out := gen.ProfileSimulatedRelease{Index: row.Index, Title: row.Title, Matched: d.Matched, Verdict: gen.ProfileSimulatedReleaseVerdict(d.Verdict),
-			Quality: d.Quality.Quality, QualityRank: row.QualityRank, CutoffPosition: gen.ProfileCutoffPosition(row.CutoffPosition),
-			Score: d.Score, Reasons: d.Reasons(), Formats: make([]gen.ProfileFormatScoreItem, 0, len(d.Formats)),
-			Findings: make([]gen.ProfileSimFinding, 0, len(d.Findings))}
-		if row.Rank > 0 {
-			rank := row.Rank
-			out.Rank = &rank
-		}
-		if row.LostTo >= 0 {
-			lostTo, lostOn := row.LostTo, string(row.LostOn)
-			out.LostTo, out.LostOn = &lostTo, &lostOn
-		}
-		for _, f := range d.Formats {
-			out.Formats = append(out.Formats, gen.ProfileFormatScoreItem{Name: f.Name, Score: f.Score})
-		}
-		for _, f := range d.Findings {
-			finding := gen.ProfileSimFinding{Stage: string(f.Stage), Code: string(f.Code), Outcome: string(f.Outcome)}
-			if len(f.Params) > 0 {
-				params := f.Params
-				finding.Params = &params
-			}
-			out.Findings = append(out.Findings, finding)
-		}
-		body.Releases = append(body.Releases, out)
-	}
-	return body, rows, nil
+	return httpapi.ProfileSimulationBody(compiled, domain, problems, rows), rows, nil
 }
 
 // simulationReleases resolves the releases of a simulation: an explicit
@@ -274,7 +174,7 @@ func (app *App) simulationReleases(ctx context.Context, domain string, source *s
 	case list != nil:
 		releases := make([]evaluate.Release, 0, len(*list))
 		for _, r := range *list {
-			releases = append(releases, simRelease(r))
+			releases = append(releases, httpapi.SimulationRelease(r))
 		}
 		return releases, nil, nil
 	}
@@ -370,45 +270,12 @@ func storedProtocol(p model.ReleaseProtocol) string {
 	return string(p)
 }
 
-// simRelease converts an explicit release. Flag names follow ACQ-061;
-// freeleech, halfleech and doubleupload set the volume factors (EVL-036).
-func simRelease(r gen.ProfileSimRelease) evaluate.Release {
-	out := evaluate.Release{Title: r.Title, Protocol: string(model.ProtocolUsenet), Seeders: -1, Leechers: -1,
-		IndexerID: valueOf(r.IndexerId), Size: valueOf(r.SizeBytes)}
-	if r.Protocol != nil {
-		out.Protocol = string(*r.Protocol)
-	}
-	if r.Seeders != nil {
-		out.Seeders = *r.Seeders
-	}
-	if r.Languages != nil {
-		out.Languages = slices.Clone(*r.Languages)
-	}
-	if r.IndexerFlags != nil {
-		flags := cond.IndexerFlags{DownloadFactor: 1, UploadFactor: 1}
-		for _, flag := range *r.IndexerFlags {
-			switch strings.ToLower(flag) {
-			case "freeleech":
-				flags.DownloadFactor = 0
-			case "halfleech":
-				flags.DownloadFactor = 0.5
-			case "doubleupload":
-				flags.UploadFactor = 2
-			default:
-				flags.Set = append(flags.Set, flag)
-			}
-		}
-		out.IndexerFlags = cond.Is(flags)
-	}
-	return out
-}
-
 func (app *App) profileFormatFacts(domain, title string) (cond.Facts, error) {
 	return cftest.Facts(app.releaseParser, domain, title)
 }
 
 func compileDraftProfile(ctx context.Context, engine releaseparser.Engine, client *ent.Client, input gen.QualityProfileInput, domain string) (*evaluate.Compiled, []cfeval.Problem, error) {
-	if err := httpapi.ProfileProblem(profiles.CheckProfileInput(ctx, client, qualityProfileInput(input))); err != nil {
+	if err := httpapi.ProfileProblem(profiles.CheckProfileInput(ctx, client, httpapi.QualityProfileInput(input))); err != nil {
 		return nil, nil, err
 	}
 	scores := make([]evaluation.DraftScore, 0, len(input.FormatScores))
@@ -416,7 +283,7 @@ func compileDraftProfile(ctx context.Context, engine releaseparser.Engine, clien
 		scores = append(scores, evaluation.DraftScore{FormatID: score.FormatId, Score: score.Score})
 	}
 	return evaluation.CompileDraftProfile(ctx, engine, client, evaluate.Profile{
-		Name: input.Name, Version: 1, Items: evaluation.EvaluateItems(profileItems(input.Items)), Cutoff: input.Cutoff,
+		Name: input.Name, Version: 1, Items: evaluation.EvaluateItems(httpapi.QualityProfileInput(input).Items), Cutoff: input.Cutoff,
 		UpgradesAllowed: input.UpgradesAllowed, MinFormatScore: input.MinFormatScore, UpgradeUntilScore: input.UpgradeUntilScore,
 		UpgradeScoreIncrement: input.UpgradeScoreIncrement, Language: profiles.ProfileLanguage(input.Language),
 	}, scores, domain)

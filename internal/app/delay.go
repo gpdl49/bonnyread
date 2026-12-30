@@ -10,18 +10,13 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
@@ -64,7 +59,7 @@ func loadDelayPolicy(ctx context.Context, client *ent.Client, slot string, profi
 }
 
 func (app *App) ListDelayProfiles(ctx context.Context) (gen.DelayProfiles, error) {
-	rows, err := app.store.Catalog.DelayProfile.Query().Order(ent.Asc(delayprofile.FieldName)).All(ctx)
+	rows, err := app.profileService().ListDelayProfiles(ctx)
 	if err != nil {
 		return gen.DelayProfiles{}, err
 	}
@@ -74,7 +69,7 @@ func (app *App) ListDelayProfiles(ctx context.Context) (gen.DelayProfiles, error
 		if err != nil {
 			return gen.DelayProfiles{}, err
 		}
-		body.Items = append(body.Items, delayProfileBody(view))
+		body.Items = append(body.Items, httpapi.DelayProfileBody(view))
 	}
 	return body, nil
 }
@@ -88,12 +83,11 @@ func (app *App) GetDelayProfile(ctx context.Context, id int64) (gen.DelayProfile
 	if err != nil {
 		return gen.DelayProfile{}, err
 	}
-	return delayProfileBody(view), nil
+	return httpapi.DelayProfileBody(view), nil
 }
 
 func (app *App) ListDelaySlots(ctx context.Context) (gen.DelaySlots, error) {
-	rows, err := app.store.Catalog.DelaySlot.Query().Where(delayslot.MediaKindEQ(delayslot.MediaKindMovie)).
-		WithDelayProfile().Order(ent.Asc(delayslot.FieldSlot)).All(ctx)
+	rows, err := app.profileService().ListDelaySlots(ctx)
 	if err != nil {
 		return gen.DelaySlots{}, err
 	}
@@ -103,54 +97,6 @@ func (app *App) ListDelaySlots(ctx context.Context) (gen.DelaySlots, error) {
 		body.Items = append(body.Items, gen.DelaySlot{Slot: row.Slot, DelayProfileId: nullable.NewNullableWithValue(row.DelayProfileID), DelayProfileName: &name})
 	}
 	return body, nil
-}
-
-// ReplaceDelaySlot sets or clears the slot's delay profile. Holds of the
-// slot are re-evaluated with the new policy at their next resolve.
-func (app *App) ReplaceDelaySlot(ctx context.Context, slot string, input gen.DelaySlotInput) (gen.DelaySlot, error) {
-	body := gen.DelaySlot{Slot: slot, DelayProfileId: nullable.NewNullNullable[int64]()}
-	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		if !libraryadoption.ValidSlot(slot) {
-			return problem(http.StatusNotFound, "not_found", "Movie slot not found")
-		}
-		current := delayslot.And(delayslot.MediaKindEQ(delayslot.MediaKindMovie), delayslot.SlotEQ(slot))
-		var after any
-		if !input.DelayProfileId.IsSpecified() || input.DelayProfileId.IsNull() {
-			if _, err := tx.Catalog.DelaySlot.Delete().Where(current).Exec(ctx); err != nil {
-				return err
-			}
-		} else {
-			id := input.DelayProfileId.MustGet()
-			profile, err := tx.Catalog.DelayProfile.Get(ctx, id)
-			if ent.IsNotFound(err) {
-				return problem(http.StatusUnprocessableEntity, "invalid_profile", "The delay profile does not exist.")
-			}
-			if err != nil {
-				return err
-			}
-			updated, err := tx.Catalog.DelaySlot.Update().Where(current).SetDelayProfileID(id).SetUpdatedAt(time.Now().UTC()).Save(ctx)
-			if err != nil {
-				return err
-			}
-			if updated == 0 {
-				if err := tx.Catalog.DelaySlot.Create().SetMediaKind(delayslot.MediaKindMovie).SetSlot(slot).SetDelayProfileID(id).Exec(ctx); err != nil {
-					return err
-				}
-			}
-			body.DelayProfileId = nullable.NewNullableWithValue(id)
-			body.DelayProfileName = &profile.Name
-			after = id
-		}
-		if err := app.resolveSlotHolds(ctx, tx, slot); err != nil {
-			return err
-		}
-		if err := audit.Record(identity.AuditRecord{Action: "delay_slot.updated", TargetType: "delay_slot", TargetID: "movie:" + slot,
-			TargetName: slot, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"after": map[string]any{"delayProfileId": after}}}); err != nil {
-			return err
-		}
-		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "delay_slot", "slot": slot})
-	})
-	return body, err
 }
 
 // grabDecisionLimit bounds the decisions listed per movie.
@@ -197,38 +143,9 @@ func (app *App) ListGrabDecisions(ctx context.Context, itemID string) (gen.GrabD
 			continue
 		}
 		seen[row.ReleaseKey] = true
-		body.Decisions = append(body.Decisions, grabDecisionBody(row))
+		body.Decisions = append(body.Decisions, httpapi.GrabDecisionBody(row))
 	}
 	return body, nil
-}
-
-func protocolOf(protocol model.ReleaseProtocol) string {
-	if protocol == model.ProtocolTorrent {
-		return string(model.ProtocolTorrent)
-	}
-	return string(model.ProtocolUsenet)
-}
-
-func grabDecisionBody(row *ent.GrabDecision) gen.GrabDecision {
-	findings := make([]gen.EvaluationFinding, 0, len(row.Findings))
-	for _, f := range row.Findings {
-		finding := gen.EvaluationFinding{Stage: gen.EvaluationFindingStage(f.Stage), Code: f.Code, Outcome: gen.EvaluationFindingOutcome(f.Outcome)}
-		if len(f.Params) > 0 {
-			params := f.Params
-			finding.Params = &params
-		}
-		findings = append(findings, finding)
-	}
-	codes := slices.Clone(row.Codes)
-	if codes == nil {
-		codes = []string{}
-	}
-	return gen.GrabDecision{
-		Id: row.ID, ReleaseId: row.ReleaseKey, Title: row.Title, Protocol: gen.GrabDecisionProtocol(protocolOf(model.ReleaseProtocol(row.Protocol))),
-		Source: gen.GrabDecisionSource(row.Source), Verdict: gen.GrabDecisionVerdict(row.Verdict), Codes: codes,
-		Findings: findings, Quality: row.Quality, Score: row.Score, Until: row.Until, DownloadId: row.DownloadID,
-		CreatedAt: row.CreatedAt.UTC(),
-	}
 }
 
 // resolveSlotHolds re-evaluates the holds of the slots now (EVL-079): a
@@ -250,44 +167,47 @@ func (app *App) resolveSlotHolds(ctx context.Context, tx *store.Tx, slots ...str
 	return nil
 }
 
-func delayProfileBody(view profiles.DelayProfileView) gen.DelayProfile {
-	row := view.Row
-
-	tags, appliesTo := append([]string{}, row.Tags...), append([]string{}, row.Slots...)
-	return gen.DelayProfile{
-		DdlDelaySeconds: row.DdlDelaySeconds, Tags: tags, AppliesToSlots: appliesTo,
-		Id: row.ID, Name: row.Name, Version: int(row.Version), Slots: view.Slots, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-		PreferredProtocol: gen.DelayProfilePreferredProtocol(row.PreferredProtocol), OnlyProtocol: new(row.OnlyProtocol),
-		UsenetDelaySeconds: row.UsenetDelaySeconds, TorrentDelaySeconds: row.TorrentDelaySeconds,
-		BypassIfHighestQuality: row.BypassIfHighestQuality, BypassIfAboveScore: row.BypassIfAboveScore,
-		BypassMinScore: row.BypassMinScore,
-	}
-}
-
 func (app *App) CreateDelayProfile(ctx context.Context, input gen.DelayProfileInput) (gen.DelayProfile, error) {
-	view, err := app.profileService().CreateDelayProfile(ctx, delayProfileInput(input))
+	view, err := app.profileService().CreateDelayProfile(ctx, httpapi.DelayProfileInput(input))
 	if view.Row == nil {
 		return gen.DelayProfile{}, httpapi.ProfileProblem(err)
 	}
-	return delayProfileBody(view), httpapi.ProfileProblem(err)
+	return httpapi.DelayProfileBody(view), httpapi.ProfileProblem(err)
 }
 
 func (app *App) ReplaceDelayProfile(ctx context.Context, id int64, ifMatch string, input gen.DelayProfileInput) (gen.DelayProfile, error) {
-	view, err := app.profileService().ReplaceDelayProfile(ctx, id, profileVersionMatches(ifMatch), delayProfileInput(input))
+	view, err := app.profileService().ReplaceDelayProfile(ctx, id, httpapi.ProfileVersionMatches(ifMatch), httpapi.DelayProfileInput(input))
 	if view.Row == nil {
 		return gen.DelayProfile{}, httpapi.ProfileProblem(err)
 	}
-	return delayProfileBody(view), httpapi.ProfileProblem(err)
+	return httpapi.DelayProfileBody(view), httpapi.ProfileProblem(err)
 }
 
 func (app *App) DeleteDelayProfile(ctx context.Context, id int64, ifMatch string) error {
-	return httpapi.ProfileProblem(app.profileService().DeleteDelayProfile(ctx, id, profileVersionMatches(ifMatch)))
+	return httpapi.ProfileProblem(app.profileService().DeleteDelayProfile(ctx, id, httpapi.ProfileVersionMatches(ifMatch)))
 }
 
-func delayProfileInput(input gen.DelayProfileInput) profiles.DelayProfileInput {
-	return profiles.DelayProfileInput{
-		Name: input.Name, PreferredProtocol: delayprofile.PreferredProtocol(input.PreferredProtocol), OnlyProtocol: input.OnlyProtocol,
-		UsenetDelaySeconds: input.UsenetDelaySeconds, TorrentDelaySeconds: input.TorrentDelaySeconds,
-		BypassIfHighestQuality: input.BypassIfHighestQuality, BypassIfAboveScore: input.BypassIfAboveScore, BypassMinScore: input.BypassMinScore,
+func protocolOf(protocol model.ReleaseProtocol) string {
+	if protocol == model.ProtocolTorrent {
+		return string(model.ProtocolTorrent)
 	}
+	return string(model.ProtocolUsenet)
+}
+
+func (app *App) ReplaceDelaySlot(ctx context.Context, slot string, input gen.DelaySlotInput) (gen.DelaySlot, error) {
+	row, err := app.profileService().ReplaceDelaySlot(ctx, slot, delaySlotProfileID(input))
+	body := gen.DelaySlot{Slot: slot, DelayProfileId: nullable.NewNullNullable[int64]()}
+	if row != nil {
+		body.DelayProfileId = nullable.NewNullableWithValue(row.ID)
+		body.DelayProfileName = &row.Name
+	}
+	return body, httpapi.ProfileProblem(err)
+}
+
+func delaySlotProfileID(input gen.DelaySlotInput) *int64 {
+	if !input.DelayProfileId.IsSpecified() || input.DelayProfileId.IsNull() {
+		return nil
+	}
+	id := input.DelayProfileId.MustGet()
+	return &id
 }

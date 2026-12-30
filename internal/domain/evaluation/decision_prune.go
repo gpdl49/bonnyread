@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
@@ -40,4 +42,16 @@ func PruneEvaluationHistory(ctx context.Context, tx *store.Tx, now time.Time) (i
 	}
 	grabs, err := tx.Catalog.GrabDecision.Delete().Where(grabdecision.CreatedAtLTE(cutoff)).Exec(ctx)
 	return expired + decisions + grabs, err
+}
+
+func RegisterHistoryPrune(register housekeeping.RegisterTask, db *store.Store, now func() time.Time) error {
+	return register("evaluation.history", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		var deleted int
+		err := db.Transact(ctx, func(tx *store.Tx) error {
+			n, err := PruneEvaluationHistory(ctx, tx, now())
+			deleted = n
+			return err
+		})
+		return housekeeping.Result{Deleted: deleted}, err
+	})
 }

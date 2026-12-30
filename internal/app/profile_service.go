@@ -1,9 +1,14 @@
 package app
 
 import (
+	"context"
+
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/bundled"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
 // Integration fixtures replace the bundled snapshot and schema endpoints.
@@ -24,4 +29,16 @@ func (app *App) profileService() *profiles.Service {
 		return app.profiles
 	}
 	return app.newProfileService(false)
+}
+
+// R8 moves this TV adapter with the TV slot workflow.
+func (app *App) projectTVProfile(ctx context.Context, tx *store.Tx, slotDefinitionID string, profileID int64) error {
+
+	if err := tx.Catalog.TitleSlot.Update().Where(titleslot.SlotDefinitionIDEQ(slotDefinitionID)).
+		SetQualityProfileID(profileID).Exec(ctx); err != nil {
+		return err
+	}
+	// Holds of the slot are re-evaluated under the new profile (EVL-079).
+	return app.resolveTVHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.SlotEQ(slotDefinitionID)))
+
 }
