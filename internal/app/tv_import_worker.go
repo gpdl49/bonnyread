@@ -6,6 +6,12 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -67,13 +73,13 @@ func (work attempt) importTV(ctx context.Context) error {
 		return err
 	}
 	switch {
-	case sample.wait:
-		return work.snoozeTVImport(ctx, row, sample.detail)
-	case sample.detail != "":
-		return work.blockTVImport(ctx, row, sample.detail)
+	case sample.Wait:
+		return work.snoozeTVImport(ctx, row, sample.Detail)
+	case sample.Detail != "":
+		return work.blockTVImport(ctx, row, sample.Detail)
 	}
 	// An upgrade replaces the episode's file (IMP-032, IMP-044).
-	var upgrade *upgradePlan
+	var upgrade *importing.UpgradePlan
 	if slot.Coverage == itemslot.CoverageComplete {
 		var code importpipeline.Code
 		upgrade, code, err = work.planUpgrade(ctx, row, slotID, row.ID)
@@ -104,19 +110,19 @@ func (work attempt) importTV(ctx context.Context) error {
 	}
 	// Root changes replace the adoption registry and never modify it.
 	work.app.rootMu.RLock()
-	adoption := work.app.adoption
+	adoption := work.app.rootMu.Adoption()
 	work.app.rootMu.RUnlock()
-	mode := importMode(false)
+	mode := importing.ImportMode(false)
 	effect := placement.Effect{
 		ID: row.ID, Source: filepath.FromSlash(row.SourcePath), Destination: filepath.FromSlash(row.LibraryPath),
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
 		BeforeCopy:  downloads.ImportSpaceCheck(availableDirectoryBytes, row.SizeBytes, reserve),
 		Mode:        mode,
 	}
-	upgrade.apply(root.ID, &effect)
+	upgrade.Apply(root.ID, &effect)
 	transfer, err := work.placeImport(ctx, root, adoption, effect)
 	if err != nil {
-		if err := work.restoreUpgrade(upgrade); err != nil {
+		if err := importing.RestoreUpgrade(upgrade); err != nil {
 			return err
 		}
 	}
@@ -141,11 +147,11 @@ func (work attempt) importTV(ctx context.Context) error {
 	}
 	// Probe the published file outside the catalog transaction. If the
 	// process stops here, replay verifies placement and repeats discovery.
-	var subtitles catalogSubtitleObservation
-	dir, unavailable := openScanRoot(root)
+	var subtitles libraryscan.SubtitleObservation
+	dir, unavailable := scanning.OpenScanRoot(root)
 	if unavailable == "" {
 		defer dir.Close()
-		subtitles = work.app.observeImportedSubtitles(ctx, root, dir, row.LibraryPath, row.SizeBytes)
+		subtitles = work.app.subtitleObserver().ObserveImportedSubtitles(ctx, root, dir, row.LibraryPath, row.SizeBytes)
 	}
 	var refused string
 	err = work.complete(ctx, func(tx *store.Tx) error {
@@ -158,13 +164,13 @@ func (work attempt) importTV(ctx context.Context) error {
 				return err
 			}
 		}
-		updated, file, err := tx.CompleteTVImport(ctx, row.ID, row.Version, fileTransfer(transfer))
+		updated, file, err := tx.CompleteTVImport(ctx, row.ID, row.Version, importing.FileTransfer(transfer))
 		if detail := tvImportRefusal(err); detail != "" && upgrade != nil {
 			// Roll back the retire set's Record and restore its files first.
 			refused = detail
 			return errTVUpgradeRefused
 		} else if detail != "" {
-			l, err := decideRefusal(ctx, tx.Catalog, row, detail)
+			l, err := importing.DecideRefusal(ctx, tx.Catalog, row, detail)
 			if err != nil {
 				return err
 			}
@@ -176,17 +182,17 @@ func (work attempt) importTV(ctx context.Context) error {
 		if err := work.recordTVTargets(ctx, tx, row, updated, placed); err != nil {
 			return err
 		}
-		if err := notifyImportCompleted(ctx, tx, updated, work.job.Args.Requester, importStatusImported, sample.overrides...); err != nil {
+		if err := importing.NotifyImportCompleted(ctx, tx, updated, work.job.Args.Requester, importing.ImportStatusImported, sample.Overrides...); err != nil {
 			return err
 		}
 		if err := work.enqueueRetireClean(ctx, tx, upgrade, 0, row.ID); err != nil {
 			return err
 		}
-		if err := notifyUpgraded(ctx, tx, upgradeSubject(true, slot.ItemID, slot.SlotDefinitionID), updated, work.job.Args.Requester, file, retired); err != nil {
+		if err := importing.NotifyUpgraded(ctx, tx, importing.UpgradeSubject(true, slot.ItemID, slot.SlotDefinitionID), updated, work.job.Args.Requester, file, retired); err != nil {
 			return err
 		}
 		if dir != nil {
-			if err := applyCatalogSubtitles(ctx, tx, dir, file, subtitles, false); err != nil {
+			if err := libraryscan.ApplyCatalogSubtitles(ctx, tx, dir, file, subtitles, false); err != nil {
 				return err
 			}
 		}
@@ -196,7 +202,7 @@ func (work attempt) importTV(ctx context.Context) error {
 		if err := work.enqueueRelease(ctx, tx, mode, tvReleaseSourceAction, 0, row.ID, root.ID); err != nil {
 			return err
 		}
-		if err := work.app.enqueueMetadata(ctx, tx, tvWriteMetadataAction, 0, row.ID, work.job.Args.Owner, root.ID); err != nil {
+		if err := work.app.enqueueMetadata(ctx, tx, importing.TVWriteMetadataAction, 0, row.ID, work.job.Args.Owner, root.ID); err != nil {
 			return err
 		}
 		owner := work.job.Args.Requester
@@ -218,7 +224,7 @@ func (work attempt) importTV(ctx context.Context) error {
 		return notifyTVDownload(ctx, tx, contract.DownloadImported, updated, slot, owner, nil)
 	})
 	if errors.Is(err, errTVUpgradeRefused) {
-		if err := work.restoreUpgrade(upgrade); err != nil {
+		if err := importing.RestoreUpgrade(upgrade); err != nil {
 			return err
 		}
 		return work.blockTVImport(ctx, row, refused)
@@ -260,7 +266,7 @@ func (work attempt) retryTVImport(ctx context.Context, row *ent.Download, detail
 }
 
 func (work attempt) refuseTVImport(ctx context.Context, row *ent.Download, detail string, retry bool) error {
-	l, err := decideRefusal(ctx, work.app.store.Catalog, row, detail)
+	l, err := importing.DecideRefusal(ctx, work.app.store.Catalog, row, detail)
 	if err != nil {
 		return err
 	}
@@ -281,10 +287,10 @@ func (work attempt) applyTVRefusal(ctx context.Context, tx *store.Tx, row *ent.D
 		if err := work.applyTV(ctx, tx, row, store.TVObservation{Phase: download.PhaseFailed, Detail: detail}, "", 0); err != nil {
 			return err
 		}
-		if err := settleTargets(ctx, tx, row.ID, l); err != nil {
+		if err := importing.SettleTargets(ctx, tx, row.ID, l); err != nil {
 			return err
 		}
-		return notifyImportRefused(ctx, tx, row, work.job.Args.Requester, detail, importpipeline.NextFail)
+		return importing.NotifyImportRefused(ctx, tx, row, work.job.Args.Requester, detail, importpipeline.NextFail)
 	case importpipeline.NextImported:
 		updated, err := work.finishNotWanted(ctx, tx, row, l)
 		if err != nil {
@@ -302,7 +308,7 @@ func (work attempt) applyTVRefusal(ctx context.Context, tx *store.Tx, row *ent.D
 		if row.Phase != download.PhaseImporting {
 			return nil
 		}
-		return notifyImportRefused(ctx, tx, row, work.job.Args.Requester, detail, importpipeline.NextBlocked)
+		return importing.NotifyImportRefused(ctx, tx, row, work.job.Args.Requester, detail, importpipeline.NextBlocked)
 	}
 }
 
@@ -327,10 +333,10 @@ func (work attempt) snoozeTVImport(ctx context.Context, row *ent.Download, detai
 
 // tvSampleCheck runs sample detection for an episode import: specials are
 // never samples, and the expected runtime is the episode's, 0 when unknown.
-func (work attempt) tvSampleCheck(ctx context.Context, row *ent.Download, episode *ent.Item) (sampleVerdict, error) {
+func (work attempt) tvSampleCheck(ctx context.Context, row *ent.Download, episode *ent.Item) (importing.SampleVerdict, error) {
 	info, err := work.app.store.Catalog.EpisodeInfo.Get(ctx, episode.ID)
 	if err != nil && !ent.IsNotFound(err) {
-		return sampleVerdict{}, err
+		return importing.SampleVerdict{}, err
 	}
 	special := info != nil && info.SeasonNumber == 0
 	runtime := 0

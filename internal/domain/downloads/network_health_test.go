@@ -10,11 +10,15 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -99,12 +103,24 @@ func TestBlackholeMaximumAgeWaitsForRecovery(t *testing.T) {
 	}
 	sec, nsec := id.Time().UnixTime()
 	now := time.Unix(sec, nsec).Add(time.Hour)
-	row := &ent.Download{ID: id.String(), Phase: download.PhaseDownloading}
+	hole := &model.BlackholeClient{WatchDir: "/fixture/watch", CompletedDir: "/fixture/completed"}
+	config := torrenttransport.BlackholeConfig(hole)
+	if err := db.Catalog.TorrentClient.Create().SetID(torrenttransport.MovieClientID).
+		SetMode(torrentclient.Mode(config.Mode)).SetURL(config.URL).SetBlackhole(hole).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	row := &ent.Download{ID: id.String(), Phase: download.PhaseDownloading, TorrentTarget: torrenttransport.Target(config)}
 	degraded := true
+	var probes int
+	var blocked bool
 	var got nzbfast.Observation
 	var next string
 	work := &Submission{store: db, poll: time.Second, clock: func() time.Time { return now },
-		degraded: func(context.Context, *ent.Download) bool { return degraded },
+		degraded: func(context.Context, *ent.Download) bool { probes++; return degraded },
+		blockTarget: func(context.Context, *ent.Download) error {
+			blocked = true
+			return nil
+		},
 		record: func(_ context.Context, _ *ent.Download, observation nzbfast.Observation, action string, _ time.Duration) error {
 			got, next = observation, action
 			return nil
@@ -121,6 +137,58 @@ func TestBlackholeMaximumAgeWaitsForRecovery(t *testing.T) {
 	}
 	if got.Phase != "failed" || got.Detail != "max_age" || next != "" {
 		t.Fatalf("expired blackhole after recovery: %+v, next %s", got, next)
+	}
+	replacement := *hole
+	replacement.WatchDir = "/fixture/replacement"
+	if err := db.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetBlackhole(&replacement).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := work.blackholeWaiting(ctx, row, id); err != nil {
+		t.Fatal(err)
+	}
+	if !blocked || probes != 2 {
+		t.Fatalf("replacement blackhole was not blocked before network health: blocked=%t probes=%d", blocked, probes)
+	}
+}
+
+func TestSeedingBlocksStaleConnectionBeforeNetworkHealth(t *testing.T) {
+	ctx := t.Context()
+	db, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	target := torrenttransport.Target(qbittorrent.Config{URL: "http://original.invalid", Mode: qbittorrent.Cookie})
+	if err := db.Catalog.TorrentClient.Create().SetID(torrenttransport.MovieClientID).
+		SetMode(torrentclient.Mode(qbittorrent.Cookie)).SetURL("http://replacement.invalid").SetSecret("fixture").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	row, err := db.Catalog.Download.Create().SetID("seed-target-guard").SetReleaseID("fixture:seeding").
+		SetReleaseTitle("Seeding fixture").SetNzbURL("magnet:?xt=urn:btih:fixture").SetPhase(download.PhaseImported).
+		SetTorrentTarget(target).SetClientID("fixture").SetRetention(download.RetentionSeeding).
+		SetRetentionDetail(retentionUnregistered).SetRemoval(download.RemovalRemove).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := NewSeedingAttempt(db, t.TempDir(), row.ID, target, func(ctx context.Context, operation func(*store.Tx) error) error {
+		return db.Transact(ctx, operation)
+	}, func(context.Context) (*torrenttransport.Connection, error) {
+		return &torrenttransport.Connection{Target: target}, nil
+	}, time.Now, new(ClientSnapshots), func(context.Context, *ent.Download, health.ProbeDemand) health.NetworkStatus {
+		t.Fatal("stale seeding target reached network health")
+		return health.NetworkStatus{}
+	}, nil, nil, nil, func(context.Context, *store.Tx, string, int64) error { return nil })
+	if err := work.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	updated, err := db.Catalog.Download.Get(ctx, row.ID)
+	if err != nil || updated.RetentionDetail != DetailClientTargetChanged || updated.Removal == nil {
+		t.Fatalf("blocked seeding row = %+v, %v", updated, err)
+	}
+	events, err := db.Catalog.DownloadEvent.Query().Where(downloadevent.DownloadIDEQ(row.ID),
+		downloadevent.TypeEQ("client_action_blocked")).Count(ctx)
+	if err != nil || events != 1 {
+		t.Fatalf("blocked seeding events = %d, %v", events, err)
 	}
 }
 

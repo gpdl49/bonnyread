@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/google/uuid"
@@ -83,7 +85,7 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		// Only the release of the source is followed here; NZBFast removal has
 		// its own test.
 		f.app.keepCompleted = true
-		f.app.scans.importProber = unreadableProber{} // the subtitle probe below must miss the cache
+		f.app.scans.SetImportProber(unreadableProber{}) // the subtitle probe below must miss the cache
 		interrupted := errors.New("synthetic interruption")
 		roots.interrupt = interrupted
 		work := f.start(tvImportAction)
@@ -93,14 +95,14 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		destination := f.destination(row)
 		sidecar := strings.TrimSuffix(destination, filepath.Ext(destination)) + ".en.sdh.forced.srt"
 		f.must(os.WriteFile(sidecar, []byte("synthetic subtitle"), 0600))
-		f.app.scans.prober = catalogSubtitleProber(func(_ context.Context, name string) (libraryscan.MediaInfo, error) {
+		f.app.scans.SetProber(catalogSubtitleProber(func(_ context.Context, name string) (libraryscan.MediaInfo, error) {
 			if name != destination {
 				t.Fatalf("probed %q, want %q", name, destination)
 			}
 			return libraryscan.MediaInfo{SubtitleStreams: []libraryscan.SubtitleStream{
 				{Index: 3, Codec: "subrip", Language: "fra", Forced: true, Default: true},
 			}}, nil
-		})
+		}))
 		catalog := f.app.store.Catalog
 		published, err := os.Stat(f.destination(row))
 		f.must(err)
@@ -278,7 +280,7 @@ func TestTVImportChecksTargetBeforePlacement(t *testing.T) {
 			prepare: func(f *tvWorkerFixture) {
 				f.must(f.app.store.Catalog.ItemSlot.UpdateOneID(f.slot.ID).SetCoverage(itemslot.CoverageComplete).Exec(f.Context()))
 			},
-			phase: download.PhaseImported, detail: store.ImportNotAnUpgrade, outcome: downloadtarget.OutcomeNotWanted,
+			phase: download.PhaseImported, detail: importing.ImportNotAnUpgrade, outcome: downloadtarget.OutcomeNotWanted,
 		},
 		// A reason policy row overrides the default block. (A policy
 		// failure is covered by TestMovieImportNamingAndConflicts; this
@@ -288,7 +290,7 @@ func TestTVImportChecksTargetBeforePlacement(t *testing.T) {
 				f.must(f.app.store.Catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateTombstoned).Exec(f.Context()))
 			},
 			rows:  []gen.ImportReasonPolicy{{Code: "UnknownItem", Action: &notWanted}},
-			phase: download.PhaseImported, detail: store.ImportNotAnUpgrade, outcome: downloadtarget.OutcomeNotWanted,
+			phase: download.PhaseImported, detail: importing.ImportNotAnUpgrade, outcome: downloadtarget.OutcomeNotWanted,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

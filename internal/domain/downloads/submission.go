@@ -31,6 +31,7 @@ type Submission struct {
 	observe           func(context.Context, *ent.Download, TorrentDownloadClient) error
 	record            func(context.Context, *ent.Download, nzbfast.Observation, string, time.Duration) error
 	recordObservation func(context.Context, *ent.Download, nzbfast.Observation) error
+	blockTarget       func(context.Context, *ent.Download) error
 }
 
 func NewSubmission(db *store.Store, root, target string, owner model.BlackholeOwner, fence store.Fence, attempt *rivertype.JobRow,
@@ -41,7 +42,9 @@ func NewSubmission(db *store.Store, root, target string, owner model.BlackholeOw
 	observe func(context.Context, *ent.Download, TorrentDownloadClient) error,
 	record func(context.Context, *ent.Download, nzbfast.Observation, string, time.Duration) error,
 	recordObservation func(context.Context, *ent.Download, nzbfast.Observation) error,
+	blockTarget func(context.Context, *ent.Download) error,
 	clock func() time.Time, degraded func(context.Context, *ent.Download) bool) *Submission {
 	return &Submission{store: db, root: root, target: target, owner: owner, fence: fence, attempt: attempt,
-		poll: poll, clock: clock, degraded: degraded, connection: connection, fetch: fetch, content: content, send: send, observe: observe, record: record, recordObservation: recordObservation}
+		poll: poll, clock: clock, degraded: degraded, connection: connection, fetch: fetch, content: content, send: send, observe: observe,
+		record: record, recordObservation: recordObservation, blockTarget: blockTarget}
 }

@@ -3,6 +3,8 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	librarylists "github.com/gpdl49/bonnyread/internal/domain/library/lists"
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 
 	"context"
@@ -74,8 +76,8 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 		app.backups,
 		appModule{"library", func(r *registry.Registrar) error {
 			return errors.Join(
-				registry.Job(r, &importListSyncWorker{app: app}, scheduledJob(importListSyncArgs{})),
-				registry.Job(r, &scanWorker{app: app}, scheduledJob(scanArgs{})),
+				librarylists.Register(r, app.importListService),
+				scanning.Register(r, app.scanService),
 			)
 		}},
 		app.requests,

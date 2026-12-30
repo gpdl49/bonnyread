@@ -81,11 +81,16 @@ func (app *App) grabTVRelease(ctx context.Context, tx *store.Tx, search *ent.TVS
 		// job may already have completed while observation is still running.
 		return app.activeTVSubmitJob(ctx, tx, row.ID)
 	}
+	if candidate.Protocol != model.ProtocolTorrent {
+		if err := app.captureNZBFastTarget(ctx, tx, row); err != nil {
+			return httpapi.Reply{}, err
+		}
+	}
 	if err := publishTVDownload(ctx, tx, row, "created"); err != nil {
 		return httpapi.Reply{}, err
 	}
 	job, err := app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: row.ID, Owner: app.server.OwnerName, Requester: owner,
-		TorrentTarget: torrentTarget}, 0)
+		TorrentTarget: torrentTarget, UsenetTarget: row.UsenetTarget}, 0)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}

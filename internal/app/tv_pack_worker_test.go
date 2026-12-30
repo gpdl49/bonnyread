@@ -84,7 +84,10 @@ func newTVPackFixtureEpisodes(t *testing.T, database store.DatabaseConfig, count
 			ID: managed.ManagedResultID(f.indexerID, strings.Repeat("a", 64)), Title: "Harbor.Signal.S01.1080p.WEB-DL.H264-Test",
 			SizeBytes: 1000000, Protocol: model.ProtocolUsenet, NZBURL: f.indexerURL + "/api?t=get&id=fixture", TVPack: &offer,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return app.captureNZBFastTarget(ctx, tx, f.pack)
 	}))
 	return f, ctx
 }

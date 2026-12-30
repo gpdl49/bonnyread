@@ -155,6 +155,11 @@ func TorrentTarget(v string) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldTorrentTarget, v))
 }
 
+// UsenetTarget applies equality check predicate on the "usenet_target" field. It's identical to UsenetTargetEQ.
+func UsenetTarget(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldUsenetTarget, v))
+}
+
 // Private applies equality check predicate on the "private" field. It's identical to PrivateEQ.
 func Private(v bool) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldPrivate, v))
@@ -1428,6 +1433,81 @@ func TorrentTargetEqualFold(v string) predicate.Download {
 // TorrentTargetContainsFold applies the ContainsFold predicate on the "torrent_target" field.
 func TorrentTargetContainsFold(v string) predicate.Download {
 	return predicate.Download(sql.FieldContainsFold(FieldTorrentTarget, v))
+}
+
+// UsenetTargetEQ applies the EQ predicate on the "usenet_target" field.
+func UsenetTargetEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldUsenetTarget, v))
+}
+
+// UsenetTargetNEQ applies the NEQ predicate on the "usenet_target" field.
+func UsenetTargetNEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldUsenetTarget, v))
+}
+
+// UsenetTargetIn applies the In predicate on the "usenet_target" field.
+func UsenetTargetIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldUsenetTarget, vs...))
+}
+
+// UsenetTargetNotIn applies the NotIn predicate on the "usenet_target" field.
+func UsenetTargetNotIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldUsenetTarget, vs...))
+}
+
+// UsenetTargetGT applies the GT predicate on the "usenet_target" field.
+func UsenetTargetGT(v string) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldUsenetTarget, v))
+}
+
+// UsenetTargetGTE applies the GTE predicate on the "usenet_target" field.
+func UsenetTargetGTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldUsenetTarget, v))
+}
+
+// UsenetTargetLT applies the LT predicate on the "usenet_target" field.
+func UsenetTargetLT(v string) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldUsenetTarget, v))
+}
+
+// UsenetTargetLTE applies the LTE predicate on the "usenet_target" field.
+func UsenetTargetLTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldUsenetTarget, v))
+}
+
+// UsenetTargetContains applies the Contains predicate on the "usenet_target" field.
+func UsenetTargetContains(v string) predicate.Download {
+	return predicate.Download(sql.FieldContains(FieldUsenetTarget, v))
+}
+
+// UsenetTargetHasPrefix applies the HasPrefix predicate on the "usenet_target" field.
+func UsenetTargetHasPrefix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasPrefix(FieldUsenetTarget, v))
+}
+
+// UsenetTargetHasSuffix applies the HasSuffix predicate on the "usenet_target" field.
+func UsenetTargetHasSuffix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasSuffix(FieldUsenetTarget, v))
+}
+
+// UsenetTargetIsNil applies the IsNil predicate on the "usenet_target" field.
+func UsenetTargetIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldUsenetTarget))
+}
+
+// UsenetTargetNotNil applies the NotNil predicate on the "usenet_target" field.
+func UsenetTargetNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldUsenetTarget))
+}
+
+// UsenetTargetEqualFold applies the EqualFold predicate on the "usenet_target" field.
+func UsenetTargetEqualFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldEqualFold(FieldUsenetTarget, v))
+}
+
+// UsenetTargetContainsFold applies the ContainsFold predicate on the "usenet_target" field.
+func UsenetTargetContainsFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldContainsFold(FieldUsenetTarget, v))
 }
 
 // SeedObligationIsNil applies the IsNil predicate on the "seed_obligation" field.

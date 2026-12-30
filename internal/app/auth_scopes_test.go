@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -68,7 +70,7 @@ func openScopeFixture(t *testing.T) *scopeFixture {
 	}
 	monitored := newTestMovie(t, h.core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2010})
 	f.movies["Lantern Harbor"] = monitored.APIID()
-	library, err := defaultMovieRoot(ctx, catalog)
+	library, err := libraryroots.DefaultMovieRoot(ctx, catalog)
 	if err != nil {
 		t.Fatal(err)
 	}

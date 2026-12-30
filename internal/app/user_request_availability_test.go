@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/library"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -77,7 +78,7 @@ func TestRequestedTVAvailability(t *testing.T) {
 		catalog.Item.Update().Where(item.ContainerIDIn(series[1:]...)).SetReleaseAt(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)).ExecX(ctx)
 		season := h.request(series[1])
 		whole := catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetStatus(intent.StatusApproved).
-			SetEntityID(series[0]).SetTargetKey(library.EntityTargetKey(series[0])).SetSlotDefinitionID(tvMonitoringSlotID).
+			SetEntityID(series[0]).SetTargetKey(model.EntityTargetKey(series[0])).SetSlotDefinitionID(tvMonitoringSlotID).
 			SetRequestedBy("mod").SetAvailabilityNotified(false).SaveX(ctx).ID
 		_, err := h.approveAs(h.mod, season, "approve-availability")
 		h.must(err)
@@ -104,7 +105,7 @@ func TestRequestedTVAvailability(t *testing.T) {
 		catalog.User.Create().SetID("specials").SetKind("human").SetUsername("specials").
 			SetUsernameFolded("specials").SetRole("member").SaveX(ctx)
 		withSpecials := catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetStatus(intent.StatusApproved).
-			SetEntityID(series[0]).SetTargetKey(library.EntityTargetKey(series[0])).SetSlotDefinitionID(tvMonitoringSlotID).
+			SetEntityID(series[0]).SetTargetKey(model.EntityTargetKey(series[0])).SetSlotDefinitionID(tvMonitoringSlotID).
 			SetRequestedBy("specials").SetIncludeSpecials(true).SetAvailabilityNotified(false).SaveX(ctx).ID
 
 		s1 := episodes(series[1])
@@ -164,7 +165,7 @@ func TestRequestedMovieAvailability(t *testing.T) {
 		catalog := h.catalog()
 		placement := catalog.TitleSlot.GetX(ctx, movie.TitleSlotID)
 		request := catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetStatus(intent.StatusApproved).
-			SetItemID(movie.ID).SetTargetKey(library.ItemTargetKey(movie.ID)).SetSlotDefinitionID(placement.SlotDefinitionID).
+			SetItemID(movie.ID).SetTargetKey(model.ItemTargetKey(movie.ID)).SetSlotDefinitionID(placement.SlotDefinitionID).
 			SetRequestedBy("alice").SetAvailabilityNotified(false).SaveX(ctx).ID
 		var fileID int64
 		write := func(remove, add bool, path string) {
@@ -206,7 +207,7 @@ func TestRequestedAvailabilityImportJobReplay(t *testing.T) {
 		catalog.User.Create().SetID("requester").SetKind("human").SetUsername("requester").
 			SetUsernameFolded("requester").SetRole("member").SaveX(ctx)
 		request := catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetStatus(intent.StatusApproved).
-			SetEntityID(f.series).SetTargetKey(library.EntityTargetKey(f.series)).SetSlotDefinitionID(tvMonitoringSlotID).
+			SetEntityID(f.series).SetTargetKey(model.EntityTargetKey(f.series)).SetSlotDefinitionID(tvMonitoringSlotID).
 			SetRequestedBy("requester").SetAvailabilityNotified(false).SaveX(ctx).ID
 		f.run(tvImportAction)
 		f.want(download.PhaseImported, "library_file_recorded")
@@ -279,7 +280,7 @@ func TestRequestedAvailabilityPackImport(t *testing.T) {
 		catalog.User.Create().SetID("requester").SetKind("human").SetUsername("requester").
 			SetUsernameFolded("requester").SetRole("member").SaveX(ctx)
 		request := catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetStatus(intent.StatusApproved).
-			SetEntityID(f.series).SetTargetKey(library.EntityTargetKey(f.series)).SetSlotDefinitionID(tvMonitoringSlotID).
+			SetEntityID(f.series).SetTargetKey(model.EntityTargetKey(f.series)).SetSlotDefinitionID(tvMonitoringSlotID).
 			SetRequestedBy("requester").SetAvailabilityNotified(false).SaveX(ctx).ID
 		job := queueImportPack(t, f.app, ctx, f.pack.ID)
 		work, journal := f.planPackImport(job)

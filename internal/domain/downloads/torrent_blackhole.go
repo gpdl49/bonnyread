@@ -89,7 +89,18 @@ func (work *Submission) blackholeWaiting(ctx context.Context, row *ent.Download,
 		return work.blackholeRetry(ctx, row, "blackhole_waiting")
 	}
 	if fail {
-		if work.degraded(ctx, row) {
+		if err := VerifyTorrentTarget(ctx, work.store.Catalog, row.TorrentTarget); errors.Is(err, ErrClientTargetChanged) {
+			return work.blockTarget(ctx, row)
+		} else if err != nil {
+			return err
+		}
+		degraded := work.degraded(ctx, row)
+		if err := VerifyTorrentTarget(ctx, work.store.Catalog, row.TorrentTarget); errors.Is(err, ErrClientTargetChanged) {
+			return work.blockTarget(ctx, row)
+		} else if err != nil {
+			return err
+		}
+		if degraded {
 			return work.blackholeRetry(ctx, row, "blackhole_waiting")
 		}
 		return work.record(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "max_age"}, "", 0)
@@ -119,6 +130,9 @@ func (work *Submission) blackholeSubmit(ctx context.Context, row *ent.Download, 
 	if err != nil {
 		return err
 	}
+	if !torrenttransport.HasCredentials(settings) || torrenttransport.Target(torrenttransport.Config(settings)) != row.TorrentTarget {
+		return work.blockTarget(ctx, row)
+	}
 	settle := time.Duration(DefaultBlackholeSettle) * time.Second
 	magnets := false
 	if settings != nil && settings.Blackhole != nil {
@@ -138,6 +152,11 @@ func (work *Submission) blackholeSubmit(ctx context.Context, row *ent.Download, 
 	}
 	if _, err := metainfo.Identify(bytes.NewReader(data)); err != nil {
 		return work.record(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "add_rejected"}, "", 0)
+	}
+	if err := VerifyTorrentTarget(ctx, work.store.Catalog, row.TorrentTarget); errors.Is(err, ErrClientTargetChanged) {
+		return work.blockTarget(ctx, row)
+	} else if err != nil {
+		return err
 	}
 	return work.blackholePublished(ctx, row, worker, worker.Submit(ctx, data, settle))
 }

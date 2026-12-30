@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/oapi-codegen/nullable"
@@ -107,7 +109,7 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	schemeInput := gen.NamingSchemeInput{Name: "Import restart", Templates: builtinMovieScheme().Templates, Options: builtinMovieScheme().Options}
+	schemeInput := gen.NamingSchemeInput{Name: "Import restart", Templates: httpapi.NamingSchemeToWire(namingsvc.BuiltinMovieScheme()).Templates, Options: httpapi.NamingSchemeToWire(namingsvc.BuiltinMovieScheme()).Options}
 	schemeInput.Templates.ContainerFolder = "Assigned {Movie Title}"
 	schemeInput.Options.Rename = false
 	scheme, err := app.CreateNamingScheme(ctx, schemeInput)

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
@@ -28,7 +30,7 @@ func TestNamingRenamePlan(t *testing.T) {
 	adopted := newTestMovie(t, core.store, store.MovieInput{Title: title, Year: 2024,
 		Placement: &store.MoviePlacement{RootID: "read-only-root", Folder: "Archive"}})
 	addTestMovieFile(t, core.store, adopted.ID, "read-only-root", "Archive/External.mkv", 1, catalogfile.SourceLibraryImport)
-	library, err := defaultMovieRoot(ctx, core.store.Catalog)
+	library, err := libraryroots.DefaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}

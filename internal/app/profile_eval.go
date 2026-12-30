@@ -148,7 +148,7 @@ func movieEvalTarget(ctx context.Context, engine releaseparser.Engine, client *e
 			incumbent.Quality.Quality = f.Quality
 			incumbent.Facts.Quality = cond.Is(f.Quality)
 		}
-		withProbe(ctx, client, f.CatalogFile, &incumbent)
+		evaluation.WithProbe(ctx, client, f.CatalogFile, &incumbent)
 		target.Incumbents = append(target.Incumbents, incumbent)
 	}
 	target.Imported = func(r evaluate.Release) bool { return imported[downloads.BlockIdentity(r.ID, r.IndexerID)] }

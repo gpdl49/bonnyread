@@ -42,6 +42,7 @@ var cleanupAbsentGrace = 2 * time.Minute
 
 // UsenetRemover is the part of the NZBFast client that removes items.
 type UsenetRemover interface {
+	Observe(ctx context.Context, marker, knownID string) (nzbfast.Observation, error)
 	Remove(ctx context.Context, marker, knownID string, deleteData bool) (bool, error)
 }
 
@@ -116,9 +117,39 @@ func (work *CleanupAttempt) Run(ctx context.Context) error {
 	if row.Removal == nil {
 		return done()
 	}
+	if work.usenetTarget == "" || (row.UsenetTarget != "" && row.UsenetTarget != work.usenetTarget) ||
+		(work.queuedUsenetTarget != "" && row.UsenetTarget != work.queuedUsenetTarget) {
+		return work.recordBlockedCleanup(ctx, row)
+	}
 	remover, ok := work.remover()
 	if !ok {
-		return river.JobSnooze(cleanupRetry)
+		return work.recordBlockedCleanup(ctx, row)
+	}
+	known := row.ClientID
+	if known == "" {
+		known = row.HeldClientID
+	}
+	if row.UsenetTarget == "" {
+		// A pre-upgrade row can gain an endpoint from an exact, unambiguous
+		// marker read. Until that proof commits, neither local release nor
+		// client removal may run.
+		found, err := remover.Observe(ctx, row.ID, known)
+		if err != nil {
+			return river.JobSnooze(cleanupRetry)
+		}
+		if !found.HasExactMarker() {
+			return work.recordBlockedCleanup(ctx, row)
+		}
+		err = work.store.Transact(ctx, func(tx *store.Tx) error {
+			if err := work.checkAttempt(ctx, tx); err != nil {
+				return err
+			}
+			row, err = BindObservedUsenetTarget(ctx, tx, row, work.usenetTarget)
+			return err
+		})
+		if err != nil {
+			return err
+		}
 	}
 	deleteData := *row.Removal == download.RemovalRemoveData
 	detail := RemovalDetail(deleteData)
@@ -140,10 +171,6 @@ func (work *CleanupAttempt) Run(ctx context.Context) error {
 			}
 		}
 	}
-	known := row.ClientID
-	if known == "" {
-		known = row.HeldClientID
-	}
 	found, err := remover.Remove(ctx, row.ID, known, deleteData)
 	if err != nil {
 		slog.WarnContext(ctx, "Could not remove a download from NZBFast", "download", row.ID, "error", err)
@@ -161,6 +188,26 @@ func (work *CleanupAttempt) Run(ctx context.Context) error {
 	}
 	return work.recordCleanup(ctx, row, func(update *ent.DownloadUpdateOne) {
 		update.SetRetention(download.RetentionRemoved).SetDataDeleted(deleteData && found).SetRetentionDetail(detail)
+	})
+}
+
+func (work *CleanupAttempt) recordBlockedCleanup(ctx context.Context, row *ent.Download) error {
+	return work.complete(ctx, func(tx *store.Tx) error {
+		if row.RetentionDetail == DetailClientTargetChanged {
+			return nil
+		}
+		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase,
+			func(update *ent.DownloadUpdateOne) { update.SetRetentionDetail(DetailClientTargetChanged) })
+		if err != nil {
+			return err
+		}
+		if err := RecordClientTargetBlocked(ctx, tx, row.ID, "cleanup"); err != nil {
+			return err
+		}
+		if work.tv {
+			return work.publishTV(ctx, tx, updated)
+		}
+		return work.publishActivity(ctx, tx, row.ID, updated.Version)
 	})
 }
 
@@ -191,8 +238,9 @@ func (work *CleanupAttempt) findUnacknowledgedTorrent(ctx context.Context, row *
 	if err != nil {
 		return err
 	}
-	if connection == nil || connection.Target != row.TorrentTarget {
-		return river.JobSnooze(cleanupRetry)
+	if connection == nil || connection.Target != row.TorrentTarget ||
+		(work.queuedTorrentTarget != "" && row.TorrentTarget != work.queuedTorrentTarget) {
+		return work.recordBlockedCleanup(ctx, row)
 	}
 	if connection.Blackhole != nil {
 		return done()
@@ -205,6 +253,9 @@ func (work *CleanupAttempt) findUnacknowledgedTorrent(ctx context.Context, row *
 	if match == nil || ambiguous {
 		if time.Since(work.createdAt) < cleanupAbsentGrace {
 			return river.JobSnooze(work.pollDelay * 5)
+		}
+		if row.RetentionDetail == DetailClientTargetChanged {
+			return work.recordCleanup(ctx, row, func(update *ent.DownloadUpdateOne) { update.ClearRetentionDetail() })
 		}
 		return done()
 	}
@@ -226,9 +277,15 @@ func (work *CleanupAttempt) findUnacknowledgedTorrent(ctx context.Context, row *
 func (cleanup *Cleanup) Register(register func(string, time.Duration, func(context.Context) (housekeeping.Result, error)) error) error {
 	return register("downloads.client_cleanup", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 		err := cleanup.store.Transact(ctx, func(tx *store.Tx) error {
-			rows, err := tx.Catalog.Download.Query().Where(download.RetentionEQ(download.RetentionActive), download.RemovalNotNil(),
-				download.Or(download.TorrentTargetIsNil(), download.TorrentTargetEQ("")),
-				download.PhaseIn(downloadrow.DownloadTerminalPhases...)).All(ctx)
+			rows, err := tx.Catalog.Download.Query().Where(
+				download.PhaseIn(downloadrow.DownloadTerminalPhases...),
+				download.Or(
+					download.And(download.RetentionEQ(download.RetentionActive), download.RemovalNotNil(),
+						download.Or(download.TorrentTargetIsNil(), download.TorrentTargetEQ(""))),
+					download.And(download.RetentionDetailEQ(DetailClientTargetChanged),
+						download.AddIntent(true), download.TorrentTargetNotNil(), download.TorrentTargetNEQ(""),
+						download.Or(download.ClientIDIsNil(), download.ClientIDEQ(""))),
+				)).All(ctx)
 			if err != nil {
 				return err
 			}

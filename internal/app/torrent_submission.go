@@ -59,6 +59,6 @@ func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) erro
 		work.observeTorrent,
 		func(ctx context.Context, row *ent.Download, observation nzbfast.Observation, action string, delay time.Duration) error {
 			return work.recordAndFollow(ctx, row, observation, nil, action, delay)
-		}, work.recordObservation, work.app.clock, work.app.downloadDegraded)
+		}, work.recordObservation, work.blockClientSubmission, work.app.clock, work.app.downloadDegraded)
 	return service.Run(ctx, row)
 }

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -32,7 +34,7 @@ func movieSpaceSnapshot(ctx context.Context, catalog *ent.Client, download evalu
 		return nil, 0, err
 	}
 	library := evaluate.Space{Location: "library"}
-	root, err := defaultMovieRoot(ctx, catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, catalog)
 	switch {
 	case err == nil:
 		_, library.Available = inspectRoot(root)

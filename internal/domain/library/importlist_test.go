@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 func TestExternalRef(t *testing.T) {
@@ -114,8 +116,8 @@ func TestCustomJSONFetch(t *testing.T) {
 
 func TestRetractionFor(t *testing.T) {
 	const a, b = int64(1), int64(2)
-	listA := IntentState{Origin: OriginImportList, Status: StatusWithdrawn, ImportListID: a}
-	listB := IntentState{Origin: OriginImportList, Status: StatusWithdrawn, ImportListID: b}
+	listA := IntentState{Origin: model.OriginImportList, Status: model.StatusWithdrawn, ImportListID: a}
+	listB := IntentState{Origin: model.OriginImportList, Status: model.StatusWithdrawn, ImportListID: b}
 	for name, tc := range map[string]struct {
 		intents  []IntentState
 		policies map[int64]Retraction
@@ -123,13 +125,13 @@ func TestRetractionFor(t *testing.T) {
 	}{
 		"nothing withdrawn": {[]IntentState{listA}, nil, RetractionNone},
 		"sole list deletes": {[]IntentState{listA}, map[int64]Retraction{a: RetractionRemoveDeleteFiles}, RetractionRemoveDeleteFiles},
-		"active intent":     {[]IntentState{listA, {Origin: OriginFollow, Status: StatusApproved}}, map[int64]Retraction{a: RetractionUnmonitor}, RetractionNone},
-		"pending list":      {[]IntentState{listA, {Origin: OriginImportList, Status: StatusPending, ImportListID: b}}, map[int64]Retraction{a: RetractionLog}, RetractionNone},
-		"manual withdrawn":  {[]IntentState{listA, {Origin: OriginManual, Status: StatusWithdrawn}}, map[int64]Retraction{a: RetractionUnmonitor}, RetractionNone},
+		"active intent":     {[]IntentState{listA, {Origin: model.OriginFollow, Status: model.StatusApproved}}, map[int64]Retraction{a: RetractionUnmonitor}, RetractionNone},
+		"pending list":      {[]IntentState{listA, {Origin: model.OriginImportList, Status: model.StatusPending, ImportListID: b}}, map[int64]Retraction{a: RetractionLog}, RetractionNone},
+		"manual withdrawn":  {[]IntentState{listA, {Origin: model.OriginManual, Status: model.StatusWithdrawn}}, map[int64]Retraction{a: RetractionUnmonitor}, RetractionNone},
 		"least destructive": {[]IntentState{listA, listB}, map[int64]Retraction{a: RetractionRemoveDeleteFiles, b: RetractionUnmonitor}, RetractionUnmonitor},
-		"other origin caps": {[]IntentState{listA, {Origin: OriginDiskImport, Status: StatusWithdrawn}}, map[int64]Retraction{a: RetractionRemoveDeleteFiles}, RetractionUnmonitor},
+		"other origin caps": {[]IntentState{listA, {Origin: model.OriginDiskImport, Status: model.StatusWithdrawn}}, map[int64]Retraction{a: RetractionRemoveDeleteFiles}, RetractionUnmonitor},
 		"earlier list caps": {[]IntentState{listA, listB}, map[int64]Retraction{a: RetractionRemoveKeepFiles}, RetractionUnmonitor},
-		"declined counts":   {[]IntentState{listA, {Origin: OriginImportList, Status: StatusDeclined, ImportListID: a}}, map[int64]Retraction{a: RetractionRemoveKeepFiles}, RetractionRemoveKeepFiles},
+		"declined counts":   {[]IntentState{listA, {Origin: model.OriginImportList, Status: model.StatusDeclined, ImportListID: a}}, map[int64]Retraction{a: RetractionRemoveKeepFiles}, RetractionRemoveKeepFiles},
 		"unknown policy":    {[]IntentState{listA}, map[int64]Retraction{a: "explode"}, RetractionNone},
 	} {
 		if got := RetractionFor(tc.intents, tc.policies); got != tc.want {

@@ -6,7 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/library"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -120,7 +121,7 @@ func affectedRequests(ctx context.Context, tx *store.Tx, impact store.Availabili
 	}
 	if len(impact.ItemIDs) != 0 {
 		for _, id := range impact.ItemIDs {
-			keys = append(keys, library.ItemTargetKey(id))
+			keys = append(keys, model.ItemTargetKey(id))
 		}
 		episodes, err := tx.Catalog.Item.Query().Where(item.IDIn(impact.ItemIDs...), item.KindEQ(item.KindEpisode)).
 			WithContainer().All(ctx)
@@ -141,9 +142,9 @@ func affectedRequests(ctx context.Context, tx *store.Tx, impact store.Availabili
 		if season.ID != 0 {
 			scope = intent.Or(scope, intent.HasScopeWith(intentscope.EntityIDEQ(season.ID)))
 		}
-		match := intent.And(intent.TargetKeyEQ(library.EntityTargetKey(season.SeriesID)), scope)
+		match := intent.And(intent.TargetKeyEQ(model.EntityTargetKey(season.SeriesID)), scope)
 		if season.ID != 0 {
-			match = intent.Or(match, intent.TargetKeyEQ(library.EntityTargetKey(season.ID)))
+			match = intent.Or(match, intent.TargetKeyEQ(model.EntityTargetKey(season.ID)))
 		}
 		if season.Specials {
 			match = intent.And(match, intent.IncludeSpecials(true))

@@ -47,6 +47,8 @@ func (Download) Fields() []ent.Field {
 		field.Enum("retention").Values("none", "active", "seeding", "stopped", "removed", "vanished").Default("none"),
 		// torrent_target identifies the torrent client that owns the payload.
 		field.String("torrent_target").Optional(),
+		// Old rows have no verified NZBFast endpoint and keep a NULL target.
+		field.String("usenet_target").Optional(),
 		field.JSON("seed_obligation", &model.SeedObligation{}).Optional(),
 		// private is unknown (null) until the indexer or client reports it;
 		// once true it never reverts (DLD-012).

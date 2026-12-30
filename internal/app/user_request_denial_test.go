@@ -4,11 +4,12 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -27,7 +28,7 @@ func TestStagedRequestDenials(t *testing.T) {
 			c.User.Create().SetID(id).SetKind("human").SetUsername(id).SetUsernameFolded(id).SetRole("member").SaveX(ctx)
 		}
 		c.SlotDefinition.Create().SetID("tv-uhd").SetName("UHD").SetMediaKind("tv").SetQualityFamily("video").SetScoreDomain("tv").SetDiscriminator("UHD").SaveX(ctx)
-		pending := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("bob").SetEntityID(f.info.SeasonID).SetTargetKey(library.EntityTargetKey(f.info.SeasonID)).SetSlotDefinitionID(tvMonitoringSlotID).
+		pending := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("bob").SetEntityID(f.info.SeasonID).SetTargetKey(model.EntityTargetKey(f.info.SeasonID)).SetSlotDefinitionID(tvMonitoringSlotID).
 			SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
 		id, tag := strconv.FormatInt(pending.ID, 10), requestapi.RequestTag(c.Intent.GetX(ctx, pending.ID), nil)
 

@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/subtitle"
@@ -32,14 +34,14 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 		probed := libraryscan.MediaInfo{SubtitleStreams: []libraryscan.SubtitleStream{track}}
 		probeErr := errors.New("synthetic probe failure")
 		probes := 0
-		f.app.scans.prober = catalogSubtitleProber(func(_ context.Context, name string) (libraryscan.MediaInfo, error) {
+		f.app.scans.SetProber(catalogSubtitleProber(func(_ context.Context, name string) (libraryscan.MediaInfo, error) {
 			probes++
 			if name != destination {
 				t.Fatalf("unexpected probe of %s", name)
 			}
 			return probed, probeErr
-		})
-		f.app.scans.importProber = unreadableProber{}
+		}))
+		f.app.scans.SetImportProber(unreadableProber{})
 		f.run(tvImportAction)
 		f.want(download.PhaseImported, "library_file_recorded")
 		file := catalog.CatalogFile.Query().OnlyX(ctx)
@@ -63,15 +65,15 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 		// subsequent scan can safely index the sidecar.
 		ambiguous := strings.TrimSuffix(destination, filepath.Ext(destination)) + ".avi"
 		f.must(os.WriteFile(ambiguous, []byte("other video"), 0600))
-		full := scanArgs{RootID: file.RootFolderID, Mode: string(libraryscan.ModeFull), Trigger: scanTriggerManual}
+		full := scanning.Args{RootID: file.RootFolderID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}
 		probeErr = nil
-		f.must(f.app.runScan(ctx, full))
+		f.must(f.app.scanService().Run(ctx, full))
 		embedded := catalog.Subtitle.Query().Where(subtitle.OriginEQ(subtitle.OriginEmbedded)).OnlyX(ctx)
 		if embedded.MediaFileID != file.ID || embedded.Language != "jpn" || !embedded.Hi || catalog.CatalogExtraFile.Query().ExistX(ctx) {
 			t.Fatalf("unexpected first scan: %+v", embedded)
 		}
 		f.must(os.Remove(ambiguous))
-		f.must(f.app.runScan(ctx, full))
+		f.must(f.app.scanService().Run(ctx, full))
 		external := catalog.Subtitle.Query().Where(subtitle.OriginEQ(subtitle.OriginExternal)).OnlyX(ctx)
 		if probes != 2 || external.MediaFileID != file.ID || external.Format != "ass" || external.Language != "es" || !external.Hi || !external.Forced {
 			t.Fatalf("sidecar on replay (%d probes): %+v", probes, external)
@@ -85,13 +87,13 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 		probeErr = errors.New("synthetic rescan probe failure")
 		light := full
 		light.Mode = string(libraryscan.ModeLight)
-		f.must(f.app.runScan(ctx, light))
+		f.must(f.app.scanService().Run(ctx, light))
 		if got := catalog.Subtitle.GetX(ctx, embedded.ID); got.MediaFileID != file.ID {
 			t.Fatalf("failed rescan changed the embedded track: %+v", got)
 		}
 		probeErr = nil
-		f.must(f.app.runScan(ctx, light))
-		f.must(f.app.runScan(ctx, light))
+		f.must(f.app.scanService().Run(ctx, light))
+		f.must(f.app.scanService().Run(ctx, light))
 		// The changed file is also probed once to re-derive its quality
 		// (IMP-079 item 2), so three subtitle probes and one quality probe.
 		if rows := catalog.Subtitle.Query().AllX(ctx); len(rows) != 1 || rows[0].ID != external.ID || probes != 5 {
@@ -99,7 +101,7 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 		}
 
 		f.must(os.Remove(sidecar))
-		f.must(f.app.runScan(ctx, full))
+		f.must(f.app.scanService().Run(ctx, full))
 		if catalog.Subtitle.Query().ExistX(ctx) || catalog.CatalogExtraFile.Query().ExistX(ctx) {
 			t.Fatal("sidecar removal did not cascade correctly")
 		}
@@ -109,8 +111,8 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 func TestTVSubtitleScanLeavesRootFoldersResponsive(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, _, _ := journaledTVFixture(t, database)
-		f.app.scans.prober = nil
-		f.app.scans.importProber = unreadableProber{}
+		f.app.scans.SetProber(nil)
+		f.app.scans.SetImportProber(unreadableProber{})
 		f.run(tvImportAction)
 		f.want(download.PhaseImported, "library_file_recorded")
 		movies := filepath.Join(filepath.Dir(f.library), "another-movie-root")
@@ -119,7 +121,7 @@ func TestTVSubtitleScanLeavesRootFoldersResponsive(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		paused, release := make(chan struct{}), make(chan struct{})
-		f.app.scans.prober = catalogSubtitleProber(func(ctx context.Context, _ string) (libraryscan.MediaInfo, error) {
+		f.app.scans.SetProber(catalogSubtitleProber(func(ctx context.Context, _ string) (libraryscan.MediaInfo, error) {
 			close(paused)
 			select {
 			case <-release:
@@ -127,12 +129,12 @@ func TestTVSubtitleScanLeavesRootFoldersResponsive(t *testing.T) {
 			case <-ctx.Done():
 				return libraryscan.MediaInfo{}, ctx.Err()
 			}
-		})
+		}))
 		scanDone := make(chan struct{})
 		var scanErr error
 		go func() {
 			defer close(scanDone)
-			scanErr = f.app.runScan(ctx, scanArgs{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanTriggerSchedule})
+			scanErr = f.app.scanService().Run(ctx, scanning.Args{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerSchedule})
 		}()
 		t.Cleanup(func() {
 			cancel()
