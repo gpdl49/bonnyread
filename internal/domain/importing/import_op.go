@@ -156,9 +156,13 @@ func (op *importOperation) transferJournal(ctx context.Context, effect *placemen
 	}
 	effect.Journal = &placement.TransferJournal{
 		Retired: op.row.State == importop.StateRetired || op.row.State == importop.StateCommitted,
-		Select: func(evidence importOpEvidence) error {
+		Select: func(stage placement.StagedTransfer) error {
 			op.evidence.Stage = stage
-			return op.advance(ctx, importop.StatePlanned, importop.StateStaged)
+			err := op.advance(ctx, importop.StatePlanned, importop.StateStaged)
+			if errors.Is(err, store.ErrStaleClaim) {
+				return errors.Join(err, placement.ErrStageUnselected)
+			}
+			return err
 		},
 		Published: func() error {
 			// An already published legacy file has no selected staging name.

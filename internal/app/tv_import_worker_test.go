@@ -83,6 +83,8 @@ func (f *tvWorkerFixture) wantSlot(coverage itemslot.Coverage, files int) {
 func TestTVImportReplaysPublishedFile(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, roots, row := journaledTVFixture(t, database)
+		// The fixture exercises local Clean independently of NZBFast removal.
+		f.app.store.Catalog.Download.UpdateOneID(row.ID).SetAddIntent(false).ExecX(t.Context())
 		f.app.scans.SetImportProber(unreadableProber{}) // the subtitle probe below must miss the cache
 		interrupted := errors.New("synthetic interruption")
 		roots.interrupt = interrupted

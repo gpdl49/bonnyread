@@ -80,6 +80,9 @@ type StagedTransfer struct {
 	Transfer Transfer
 }
 
+// ErrStageUnselected proves the journal rejected a stage without committing it.
+var ErrStageUnselected = errors.New("import journal did not select the stage")
+
 type TransferJournal struct {
 	Retired   bool
 	Selected  *StagedTransfer
@@ -349,6 +352,7 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 			// stage for recovery once we ask the journal to select it.
 			selected = true
 			if err := effect.Journal.Select(StagedTransfer{Name: stage, Transfer: transfer}); err != nil {
+				selected = !errors.Is(err, ErrStageUnselected)
 				return err
 			}
 		}
