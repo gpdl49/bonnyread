@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +21,22 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 )
+
+func TestImportRunningReturnsJobListError(t *testing.T) {
+	app := openTestApp(t, indexerTestConfig(t))
+	ctx := t.Context()
+	tx, err := app.store.State.DB.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	running, err := app.importRunning(ctx, &store.Tx{SQL: tx}, "download")
+	if running || !errors.Is(err, sql.ErrTxDone) {
+		t.Fatalf("importRunning = %t, %v, want false and sql.ErrTxDone", running, err)
+	}
+}
 
 // act runs one user action on the harness's Download as an owner, retrying a
 // version that a running poll moved.

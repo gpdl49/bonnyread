@@ -3,6 +3,7 @@ package torrent
 import (
 	"context"
 
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/pathmap"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 )
@@ -25,6 +26,15 @@ func WithPathMap(client Downloader, paths pathmap.Map) Downloader {
 		client = r
 	}
 	return mappedTorrent{Downloader: client, paths: paths}
+}
+
+// Optional operations take hashes, tags and file indexes. Files returns
+// torrent-relative paths, so these calls don't translate download roots.
+func (c mappedTorrent) TorrentCapabilities() dlclient.TorrentTransport {
+	if source, ok := c.Downloader.(dlclient.TorrentCapabilitySource); ok {
+		return source.TorrentCapabilities()
+	}
+	return c.Downloader
 }
 
 func (c mappedTorrent) Add(ctx context.Context, input qbittorrent.AddRequest) (string, error) {
