@@ -137,14 +137,15 @@
 <section class="panel" aria-labelledby="jobs-list-heading">
   <header class="panel-head"><h2 id="jobs-list-heading">Job history</h2></header>
   <form class="job-filters" onsubmit={(event) => { event.preventDefault(); applyFilters(); }}>
-    <label>State
-      <select bind:value={selectedState}>
+    <div class="job-filter">
+      <label for="jobs-state">State</label>
+      <select id="jobs-state" bind:value={selectedState}>
         <option value="">All states</option>
         {#each Object.entries(states) as [value, name] (value)}
           <option {value}>{name}</option>
         {/each}
       </select>
-    </label>
+    </div>
     <label>Job type <input bind:value={type} list="job-types" /></label>
     <datalist id="job-types">
       {#each Object.keys(labels) as jobType (jobType)}<option value={jobType}>{label(jobType)}</option>{/each}
@@ -217,7 +218,7 @@
 
 <style>
   .job-filters, .job-heading { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
-  .job-filters label { flex: 1 1 10rem; min-width: 0; }
+  .job-filters > label, .job-filter { flex: 1 1 10rem; min-width: 0; }
   .job-filters input, .job-filters select { display: block; width: 100%; }
   .job-heading { align-items: center; justify-content: space-between; }
   .record { overflow-wrap: anywhere; }
