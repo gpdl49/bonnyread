@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -17,7 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-func (app *App) evaluateGrab(ctx context.Context, tx *store.Tx, movie *store.Movie, selected model.Release, clientSpace evaluate.Space, torrentEnabled bool) (model.Release, error) {
+func (app *App) evaluateGrab(ctx context.Context, tx *store.Tx, movie *catalogrow.Movie, selected model.Release, clientSpace evaluate.Space, torrentEnabled bool) (model.Release, error) {
 	snapshot, err := loadMovieEvaluation(ctx, app.releaseParser, tx.Catalog, movie, evaluate.Interactive)
 	if err != nil {
 		return model.Release{}, err

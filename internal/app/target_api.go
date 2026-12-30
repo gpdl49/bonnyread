@@ -3,6 +3,8 @@ package app
 import (
 	"errors"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -194,8 +196,8 @@ func authorizeRedownload(ctx context.Context, catalog *ent.Client, target *ent.D
 	if target.Edges.Item != nil && target.Edges.Item.Kind == item.KindEpisode {
 		err = authorizeTVAcquisitionSlot(ctx, catalog, redownloadPermission, target.Edges.ItemSlot)
 	} else {
-		var movie *store.Movie
-		if movie, err = store.MovieByID(ctx, catalog, target.ItemID); err != nil {
+		var movie *catalogrow.Movie
+		if movie, err = catalogrow.MovieByID(ctx, catalog, target.ItemID); err != nil {
 			return notFound(err, "Download target not found")
 		}
 		err = authorizeMovie(ctx, catalog, redownloadPermission, movie)

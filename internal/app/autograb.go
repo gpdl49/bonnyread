@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
@@ -101,7 +103,7 @@ type autograbResult struct {
 func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int64, source grabdecision.Source, offered []grabCandidate, clientSpace evaluate.Space, now time.Time) (autograbResult, error) {
 	var result autograbResult
 	now = now.UTC()
-	movie, err := store.MovieByID(ctx, tx.Catalog, movieID)
+	movie, err := catalogrow.MovieByID(ctx, tx.Catalog, movieID)
 	if ent.IsNotFound(err) {
 		return result, nil
 	}
@@ -451,7 +453,7 @@ func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[pendingR
 	if err != nil {
 		return err
 	}
-	movie, err := store.MovieByID(ctx, w.app.store.Catalog, job.Args.ItemID)
+	movie, err := catalogrow.MovieByID(ctx, w.app.store.Catalog, job.Args.ItemID)
 	if ent.IsNotFound(err) {
 		return river.JobCancel(err)
 	}
@@ -474,7 +476,7 @@ func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[pendingR
 // so the best remaining hold is grabbed through startGrab without waiting
 // for the next RSS or search run. Holds still expire after fallbackTTL.
 func (app *App) promoteFallback(ctx context.Context, tx *store.Tx, movieID int64, now time.Time) error {
-	movie, err := store.MovieByID(ctx, tx.Catalog, movieID)
+	movie, err := catalogrow.MovieByID(ctx, tx.Catalog, movieID)
 	if ent.IsNotFound(err) {
 		return nil
 	}

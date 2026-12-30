@@ -13,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -84,15 +87,15 @@ func (f *scanFixture) scan(mode libraryscan.Mode) libraryscan.Counts {
 
 // movie catalogues a movie with one file, adopted at its folder unless
 // slotPath is false.
-func (f *scanFixture) movie(title string, year int, rel string, slotPath bool) (*store.Movie, *ent.CatalogFile) {
+func (f *scanFixture) movie(title string, year int, rel string, slotPath bool) (*catalogrow.Movie, *ent.CatalogFile) {
 	f.t.Helper()
 	info, err := os.Stat(filepath.Join(f.root.Path, filepath.FromSlash(rel)))
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	in := store.MovieInput{Title: title, Year: year}
+	in := moviecatalog.MovieInput{Title: title, Year: year}
 	if slotPath {
-		in.Placement = &store.MoviePlacement{RootID: f.root.ID, Folder: path.Dir(rel)}
+		in.Placement = &moviecatalog.MoviePlacement{RootID: f.root.ID, Folder: path.Dir(rel)}
 	}
 	m := newTestMovie(f.t, f.core.store, in)
 	return m, addTestMovieFile(f.t, f.core.store, m.ID, f.root.ID, rel, info.Size(), catalogfile.SourceImport)
@@ -457,7 +460,7 @@ func TestImportSuppressesWatcherForItsWrites(t *testing.T) {
 	}
 	core.downloader = &fakeDownloader{root: config.DownloadDir, marker: marker}
 	if err := core.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Quiet Harbor", Year: 2024, Slot: Slot})
+		movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: "Quiet Harbor", Year: 2024, Slot: Slot})
 		if err != nil {
 			return err
 		}

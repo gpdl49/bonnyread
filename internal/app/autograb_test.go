@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 
 	"context"
 	"crypto/sha256"
@@ -53,7 +54,7 @@ func newAutograbHarnessFor(t *testing.T, app *App) *autograbHarness {
 	t.Helper()
 	ctx := t.Context()
 	runtime := 118
-	movie := newTestMovie(t, app.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024, RuntimeMinutes: &runtime})
+	movie := newTestMovie(t, app.store, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2024, RuntimeMinutes: &runtime})
 	return &autograbHarness{t: t, app: app, ctx: ctx, movie: movie.ID, indexer: uuid.NewString(),
 		now: time.Now().UTC().Truncate(time.Second)}
 }
@@ -74,7 +75,7 @@ func (h *autograbHarness) useUpgradeProfile() {
 	}
 	// The slot profile API refreshes movies; so does the fixture.
 	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-		_, err := store.RefreshMovie(h.ctx, tx, h.movie)
+		_, err := moviecatalog.RefreshMovie(h.ctx, tx, h.movie)
 		return err
 	}); err != nil {
 		h.t.Fatal(err)

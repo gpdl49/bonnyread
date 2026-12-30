@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -39,7 +41,7 @@ func checkDownloadTargetViews(t *testing.T, database store.DatabaseConfig) {
 	}
 	ctx = httpapi.WithPrincipal(ctx, principal)
 	catalog := core.store.Catalog
-	movie := newTestMovie(t, core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024})
+	movie := newTestMovie(t, core.store, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2024})
 	first := catalog.ItemSlot.GetX(ctx, movie.ItemSlotID)
 	placement := catalog.TitleSlot.GetX(ctx, first.TitleSlotID)
 	const uhd = "movie-uhd-fixture"

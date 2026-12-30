@@ -5,6 +5,8 @@ import (
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -41,7 +43,7 @@ const observationDelay = 2 * time.Second
 var errUnsafeImportName = errors.New("movie naming produced no usable library path")
 
 func (work attempt) search(ctx context.Context) error {
-	movie, err := store.MovieByID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
+	movie, err := catalogrow.MovieByID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
 	if err != nil {
 		return err
 	}
@@ -280,7 +282,7 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			if err != nil {
 				return err
 			}
-			movie, err := store.MovieByID(ctx, tx.Catalog, movieID)
+			movie, err := catalogrow.MovieByID(ctx, tx.Catalog, movieID)
 			if err != nil {
 				return err
 			}
@@ -393,7 +395,7 @@ func (work attempt) inspectImportPayload(ctx context.Context, id, storage string
 	return work.app.inspectPayload(ctx, nzbfast.MovieCategory, id, storage)
 }
 
-func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *store.Movie, releaseTitle string, effect placement.Effect) (placement.Effect, error) {
+func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *catalogrow.Movie, releaseTitle string, effect placement.Effect) (placement.Effect, error) {
 	if !movie.Monitored {
 		return placement.Effect{}, errUnsafeImportName
 	}
@@ -430,7 +432,7 @@ func (work attempt) importFile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	item, err := store.MovieByID(ctx, work.app.store.Catalog, movieID)
+	item, err := catalogrow.MovieByID(ctx, work.app.store.Catalog, movieID)
 	if err != nil {
 		return err
 	}
@@ -591,7 +593,7 @@ func (work attempt) refuseMovieImport(ctx context.Context, row *ent.Download, de
 func (work attempt) reindex(ctx context.Context) error {
 	work.app.rootMu.RLock()
 	defer work.app.rootMu.RUnlock()
-	movie, err := store.MovieByID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
+	movie, err := catalogrow.MovieByID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
 	if err != nil {
 		return err
 	}
@@ -646,22 +648,22 @@ func writeFile(ctx context.Context, tx *store.Tx, movieID int64, path string, si
 // writeRootFile records a movie file in the catalog (RDM-005) and returns
 // its id.
 func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int64, path string, size int64, source catalogfile.Source) (int64, error) {
-	return writeMovieFile(ctx, tx, movieID, store.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source})
+	return writeMovieFile(ctx, tx, movieID, moviecatalog.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source})
 }
 
 // writeImportedFile records an imported movie file with its transfer method
 // and source (IMP-055) and returns its id.
 func writeImportedFile(ctx context.Context, tx *store.Tx, rootID string, movieID int64, path string, size int64, transfer store.FileTransfer) (int64, error) {
-	return writeMovieFile(ctx, tx, movieID, store.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size,
+	return writeMovieFile(ctx, tx, movieID, moviecatalog.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size,
 		Source: catalogfile.SourceImport, Transfer: transfer.Method, TransferSourceKey: transfer.SourceKey})
 }
 
-func writeMovieFile(ctx context.Context, tx *store.Tx, movieID int64, input store.MovieFileInput) (int64, error) {
+func writeMovieFile(ctx context.Context, tx *store.Tx, movieID int64, input moviecatalog.MovieFileInput) (int64, error) {
 	rootID, path, size := input.RootID, input.Path, input.SizeBytes
 	existing, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(path)).Only(ctx)
 	switch {
 	case ent.IsNotFound(err):
-		file, err := store.AddMovieFile(ctx, tx, movieID, input)
+		file, err := moviecatalog.AddMovieFile(ctx, tx, movieID, input)
 		if err != nil {
 			return 0, err
 		}
@@ -669,7 +671,7 @@ func writeMovieFile(ctx context.Context, tx *store.Tx, movieID int64, input stor
 	case err != nil:
 		return 0, err
 	}
-	owner, err := store.MovieFileByID(ctx, tx.Catalog, existing.ID)
+	owner, err := catalogrow.MovieFileByID(ctx, tx.Catalog, existing.ID)
 	if ent.IsNotFound(err) || err == nil && owner.ItemID != movieID {
 		return 0, errors.New("catalog path belongs to another movie")
 	}
@@ -699,10 +701,10 @@ func importMovieTargets(ctx context.Context, tx *store.Tx, downloadID string, fi
 }
 
 func publishFiles(ctx context.Context, tx *store.Tx, id int64) error {
-	if _, err := store.MovieFilesChanged(ctx, tx, id); err != nil {
+	if _, err := moviecatalog.MovieFilesChanged(ctx, tx, id); err != nil {
 		return err
 	}
-	files, err := store.MovieFilesOf(ctx, tx.Catalog, id)
+	files, err := catalogrow.MovieFilesOf(ctx, tx.Catalog, id)
 	if err != nil {
 		return err
 	}
@@ -710,6 +712,6 @@ func publishFiles(ctx context.Context, tx *store.Tx, id int64) error {
 	return publishChange(ctx, tx, "items", "item", item, "updated", int64(len(files))+1)
 }
 
-func movieBaseName(movie *store.Movie) string {
+func movieBaseName(movie *catalogrow.Movie) string {
 	return fmt.Sprintf("%s (%d)", movie.Title, movie.Year)
 }

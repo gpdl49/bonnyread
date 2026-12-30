@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -49,7 +51,7 @@ func TestGrabSpaceAndDecisionHistory(t *testing.T) {
 	}
 
 	runtime := 120
-	movie := newTestMovie(t, h.core.store, store.MovieInput{Title: fixture.MovieTitle, Year: fixture.MovieYear, RuntimeMinutes: &runtime})
+	movie := newTestMovie(t, h.core.store, moviecatalog.MovieInput{Title: fixture.MovieTitle, Year: fixture.MovieYear, RuntimeMinutes: &runtime})
 	selected := model.Release{ID: fixture.AcceptedGUID, Title: fixture.AcceptedTitle, SizeBytes: 100,
 		NZBURL: "http://fixture.invalid/get/synthetic", Protocol: model.ProtocolUsenet, Accepted: true, Matched: true}
 	const search = "synthetic-free-space-search"
@@ -124,7 +126,7 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 	app := openIndexerTestApp(t)
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Second)
-	movie := newTestMovie(t, app.store, store.MovieInput{Title: "Prune Harbor", Year: 2024})
+	movie := newTestMovie(t, app.store, moviecatalog.MovieInput{Title: "Prune Harbor", Year: 2024})
 	expires := evaluation.BlocklistExpiration(blocklist.ProtocolTorrent, true, "no_progress", now.AddDate(0, 0, -30))
 	if expires == nil || !expires.Equal(now) || evaluation.BlocklistExpiration(blocklist.ProtocolTorrent, false, "no_progress", now) != nil ||
 		evaluation.BlocklistExpiration(blocklist.ProtocolUsenet, true, "no_progress", now) != nil ||

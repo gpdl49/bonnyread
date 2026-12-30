@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
@@ -21,7 +23,7 @@ func (app *App) namingService() *namingsvc.Service {
 		},
 		TVEntries: tvRenameEntries, RenameScope: renameScope,
 		SuppressWatch: app.SuppressWatch, PublishFiles: publishFiles,
-		MoviePreviews: namingsvc.MoviePreviews{Movies: store.AllMovies, Inputs: app.moviePreviewInputs},
+		MoviePreviews: namingsvc.MoviePreviews{Movies: catalogrow.AllMovies, Inputs: app.moviePreviewInputs},
 	})
 }
 

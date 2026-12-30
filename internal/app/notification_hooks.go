@@ -5,6 +5,9 @@ import (
 	"net/url"
 	"strconv"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"github.com/riverqueue/river/rivertype"
@@ -78,14 +81,14 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 	if err != nil {
 		return false, err
 	}
-	movie, err := store.MovieByID(ctx, catalog, id)
+	movie, err := catalogrow.MovieByID(ctx, catalog, id)
 	if ent.IsNotFound(err) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	target, err := movieTarget(ctx, catalog, movie)
+	target, err := moviecatalog.Target(ctx, catalog, movie)
 	if err != nil {
 		return false, err
 	}

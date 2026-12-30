@@ -8,13 +8,14 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
@@ -69,11 +70,11 @@ func (app *App) scanEventVisible(ctx context.Context, principal access.Principal
 
 // R8b owns the movie-specific missing file projection.
 func (app *App) missingMovieFiles(ctx context.Context, roots []string) ([]scanning.MissingFile, error) {
-	files, err := store.MovieFiles(ctx, app.store.Catalog, catalogfile.RootFolderIDIn(roots...), catalogfile.StateEQ(catalogfile.StateMissing))
+	files, err := catalogrow.MovieFiles(ctx, app.store.Catalog, catalogfile.RootFolderIDIn(roots...), catalogfile.StateEQ(catalogfile.StateMissing))
 	if err != nil {
 		return nil, err
 	}
-	slices.SortFunc(files, func(a, b store.MovieFile) int {
+	slices.SortFunc(files, func(a, b catalogrow.MovieFile) int {
 		if c := a.MissingSince.Compare(*b.MissingSince); c != 0 {
 			return c
 		}
@@ -83,11 +84,11 @@ func (app *App) missingMovieFiles(ctx context.Context, roots []string) ([]scanni
 	for _, file := range files {
 		ids = append(ids, file.ItemID)
 	}
-	movies, err := store.Movies(ctx, app.store.Catalog, item.IDIn(ids...))
+	movies, err := catalogrow.Movies(ctx, app.store.Catalog, item.IDIn(ids...))
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[int64]*store.Movie, len(movies))
+	byID := make(map[int64]*catalogrow.Movie, len(movies))
 	for _, m := range movies {
 		byID[m.ID] = m
 	}

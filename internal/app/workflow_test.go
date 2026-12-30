@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -225,7 +227,7 @@ func TestFirstLiveMovieReplay(t *testing.T) {
 	}
 	exec(httpapi.Call{Operation: "reindexLibrary", IdempotencyKey: "scan-1"}, 202)
 	waitUntil(t, ctx, func() bool {
-		files, err := store.MovieFiles(ctx, app.store.Catalog)
+		files, err := catalogrow.MovieFiles(ctx, app.store.Catalog)
 		return err == nil && len(files) == 2
 	})
 	imported, err := os.ReadFile(path("library/Lantern Harbor (2024)/" + fixture.MediaName))

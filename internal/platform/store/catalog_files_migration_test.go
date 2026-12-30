@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
@@ -174,11 +176,11 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 				t.Errorf("%s changed:\n%v\nwant a prefix\n%v", table, after, before[table])
 			}
 		}
-		movie, err := MonitoredMovie(ctx, upgraded.Catalog)
+		movie, err := catalogrow.MonitoredMovie(ctx, upgraded.Catalog)
 		if err != nil || movie.Title != "Synthetic Movie" || movie.RootID != "movies" {
 			t.Fatalf("movie after the upgrade = %+v, %v", movie, err)
 		}
-		if files, err := MovieFilesOf(ctx, upgraded.Catalog, movie.ID); err != nil || len(files) != 1 || files[0].Path != "Synthetic Movie (2024)/movie.mkv" {
+		if files, err := catalogrow.MovieFilesOf(ctx, upgraded.Catalog, movie.ID); err != nil || len(files) != 1 || files[0].Path != "Synthetic Movie (2024)/movie.mkv" {
 			t.Errorf("movie files after the upgrade = %+v, %v", files, err)
 		}
 		if n := upgraded.Catalog.CatalogFileExtra.Query().CountX(ctx); n != 1 {

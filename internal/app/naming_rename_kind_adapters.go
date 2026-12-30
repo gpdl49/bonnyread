@@ -6,6 +6,8 @@ import (
 	"path"
 	"path/filepath"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
 
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
@@ -42,15 +44,15 @@ func movieRenameEntries(ctx context.Context, engine releaseparser.Engine, tx *st
 			return "", err
 		}
 	}
-	files, err := store.MovieFiles(ctx, tx.Catalog)
+	files, err := catalogrow.MovieFiles(ctx, tx.Catalog)
 	if err != nil || len(files) == 0 {
 		return scheme.Id, err
 	}
-	movies, err := store.AllMovies(ctx, tx.Catalog)
+	movies, err := catalogrow.AllMovies(ctx, tx.Catalog)
 	if err != nil {
 		return "", err
 	}
-	movieByID := make(map[int64]*store.Movie, len(movies))
+	movieByID := make(map[int64]*catalogrow.Movie, len(movies))
 	for _, movie := range movies {
 		movieByID[movie.ID] = movie
 	}

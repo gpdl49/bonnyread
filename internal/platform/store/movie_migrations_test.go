@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"ariga.io/atlas/sql/migrate"
@@ -63,23 +66,7 @@ func bootstrapLegacyMovieRoot(t *testing.T, db *sql.DB, postgres bool) {
 			t.Fatal(err)
 		}
 	}
-	now := time.Now().UTC()
-	for _, statement := range []struct {
-		query string
-		args  []any
-	}{
-		{`INSERT INTO root_folders (id, path, media_kind, marker, default_import, created_at)
-			SELECT 'library', '/library', 'movie', '00000000-0000-4000-8000-0000000000aa', ?, ?
-			WHERE NOT EXISTS (SELECT 1 FROM root_folders WHERE media_kind = 'movie' AND default_import = ?)`, []any{true, now, true}},
-		{`UPDATE media_files SET root_id = 'library' WHERE root_id = ''`, nil},
-		{`INSERT INTO quality_profiles (name, media_kind, items, cutoff, created_at, updated_at)
-			SELECT 'Legacy fixture', 'movie', '[]', 'WEBDL-1080p', ?, ?
-			WHERE NOT EXISTS (SELECT 1 FROM quality_profiles WHERE media_kind = 'movie')`, []any{now, now}},
-	} {
-		if _, err := db.ExecContext(ctx, Bind(postgres, statement.query), statement.args...); err != nil {
-			t.Fatalf("%s: %v", statement.query, err)
-		}
-	}
+	storetest.SeedLegacyMovieRoot(t, db, postgres)
 }
 
 // openBeforeLegacyDrop opens an empty database migrated to the version just
@@ -205,7 +192,7 @@ func TestLegacyMovieDropProjectsEveryMovie(t *testing.T) {
 		}
 		defer upgraded.Close()
 		c := upgraded.Catalog
-		monitored, err := MovieByID(ctx, c, 500)
+		monitored, err := catalogrow.MovieByID(ctx, c, 500)
 		if err != nil || !monitored.Monitored || monitored.Title != "Monitored  Movie" || monitored.Year != 1999 ||
 			monitored.RuntimeMinutes == nil || *monitored.RuntimeMinutes != 136 || monitored.MetadataID != "tmdb:603" ||
 			!slices.Equal(monitored.ExternalIds, []string{"tmdb:603", "imdb:tt0133093"}) ||
@@ -222,7 +209,7 @@ func TestLegacyMovieDropProjectsEveryMovie(t *testing.T) {
 		if slot.Coverage != itemslot.CoverageComplete || slot.Version < 2 {
 			t.Errorf("monitored item slot = %+v", slot)
 		}
-		files, err := MovieFilesOf(ctx, c, 500)
+		files, err := catalogrow.MovieFilesOf(ctx, c, 500)
 		if err != nil || len(files) != 1 || files[0].Path != "Monitored Movie (1999)/movie.mkv" || files[0].SizeBytes != 42 {
 			t.Fatalf("monitored files = %+v, %v", files, err)
 		}
@@ -240,12 +227,12 @@ func TestLegacyMovieDropProjectsEveryMovie(t *testing.T) {
 			t.Errorf("download item slots = %v, %v", slots, err)
 		}
 
-		adopted, err := MovieByID(ctx, c, 501)
+		adopted, err := catalogrow.MovieByID(ctx, c, 501)
 		if err != nil || adopted.Monitored || adopted.RootID != "adopted" || adopted.Folder != "Adopted (2001)" ||
-			adopted.SlotPath != "/adopted/Adopted (2001)" || adopted.MetadataID != LocalMovieMetadataID("Adopted", 2001) {
+			adopted.SlotPath != "/adopted/Adopted (2001)" || adopted.MetadataID != catalogrow.LocalMovieMetadataID("Adopted", 2001) {
 			t.Fatalf("adopted movie = %+v, %v", adopted, err)
 		}
-		missing, err := MovieFilesOf(ctx, c, 501)
+		missing, err := catalogrow.MovieFilesOf(ctx, c, 501)
 		if err != nil || len(missing) != 1 {
 			t.Fatalf("adopted files = %+v, %v", missing, err)
 		}
@@ -322,11 +309,11 @@ func TestLegacyMovieDropRefusesUnprojectableMovies(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer upgraded.Close()
-		m, err := MovieByID(ctx, upgraded.Catalog, item)
+		m, err := catalogrow.MovieByID(ctx, upgraded.Catalog, item)
 		if err != nil || !m.Monitored || m.RootID != "library" {
 			t.Fatalf("movie after the fix = %+v, %v", m, err)
 		}
-		if files, err := MovieFilesOf(ctx, upgraded.Catalog, item); err != nil || len(files) != 1 {
+		if files, err := catalogrow.MovieFilesOf(ctx, upgraded.Catalog, item); err != nil || len(files) != 1 {
 			t.Fatalf("files after the fix = %+v, %v", files, err)
 		}
 	})

@@ -1,9 +1,12 @@
-package store
+package catalog
 
 import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
@@ -14,8 +17,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
-// R8 moves these movie placement primitives with the application movie adapter.
-
 // ErrRequestedMovieNotComplete means a movie request targets an item that is
 // not a complete movie, so it cannot be placed.
 var ErrRequestedMovieNotComplete = errors.New("requested item is not a complete movie")
@@ -24,7 +25,7 @@ var ErrRequestedMovieNotComplete = errors.New("requested item is not a complete 
 // movie item that has one of the input's external ids, or a new complete item
 // with them (DOM-027: a request may create the item before any Title). It
 // writes no Title, slot or Intent; fulfilment places the movie.
-func EnsureRequestedMovieItem(ctx context.Context, tx *Tx, in MovieInput) (int64, error) {
+func EnsureRequestedMovieItem(ctx context.Context, tx *store.Tx, in MovieInput) (int64, error) {
 	ids := movieExternalIDs(in.ExternalIDs)
 	if len(ids) == 0 {
 		return 0, errors.New("a requested movie needs a TMDb, IMDb or fixture id")
@@ -41,7 +42,7 @@ func EnsureRequestedMovieItem(ctx context.Context, tx *Tx, in MovieInput) (int64
 		}
 	}
 	release := time.Date(in.Year, time.January, 1, 0, 0, 0, 0, time.UTC)
-	row, err := tx.Catalog.Item.Create().SetKind(item.KindMovie).SetTitle(in.Title).SetCleanTitle(cleanTVTitle(in.Title)).
+	row, err := tx.Catalog.Item.Create().SetKind(item.KindMovie).SetTitle(in.Title).SetCleanTitle(catalogrow.CleanTitle(in.Title)).
 		SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(in.RuntimeMinutes).
 		SetSortKey(0).SetCatalogState(item.CatalogStateComplete).Save(ctx)
 	if err != nil {
@@ -66,7 +67,7 @@ type RequestedMoviePlacement struct {
 // PlanRequestedMovie resolves the placement of a requested movie in a slot.
 // ErrRequestedMovieNotComplete and ErrMovieHasNoSlot report a movie that
 // cannot be placed.
-func PlanRequestedMovie(ctx context.Context, tx *Tx, itemID int64, slotDefinitionID string) (RequestedMoviePlacement, error) {
+func PlanRequestedMovie(ctx context.Context, tx *store.Tx, itemID int64, slotDefinitionID string) (RequestedMoviePlacement, error) {
 	var out RequestedMoviePlacement
 	row, err := tx.Catalog.Item.Query().Where(item.IDEQ(itemID), item.KindEQ(item.KindMovie)).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -122,7 +123,7 @@ func PlanRequestedMovie(ctx context.Context, tx *Tx, itemID int64, slotDefinitio
 // Title, the TitleSlot and a monitored ItemSlot (DOM-068). The request is the
 // Title's Intent, so none is written here. It returns the ItemSlot and whether
 // its monitored flag changed.
-func EnsureRequestedMovie(ctx context.Context, tx *Tx, itemID int64, slotDefinitionID string, plan RequestedMoviePlacement) (*ent.ItemSlot, bool, error) {
+func EnsureRequestedMovie(ctx context.Context, tx *store.Tx, itemID int64, slotDefinitionID string, plan RequestedMoviePlacement) (*ent.ItemSlot, bool, error) {
 	titleID := plan.TitleID
 	if titleID == 0 {
 		owner, err := tx.Catalog.Title.Create().SetKind(title.KindMovie).SetMediaKind(title.MediaKindMovie).SetItemID(itemID).Save(ctx)
@@ -156,7 +157,7 @@ func EnsureRequestedMovie(ctx context.Context, tx *Tx, itemID int64, slotDefinit
 // EnsureMovieRequestSlot makes sure the built-in movie slot exists, and marks
 // it the default for requests if no movie slot is (DOM-041), so that movies
 // can be requested before any is added. It returns the slot's id.
-func EnsureMovieRequestSlot(ctx context.Context, tx *Tx, slot string) (string, error) {
+func EnsureMovieRequestSlot(ctx context.Context, tx *store.Tx, slot string) (string, error) {
 	id, err := ensureMovieSlotDefinition(ctx, tx, slot)
 	if err != nil {
 		return "", err

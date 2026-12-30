@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
 
@@ -97,7 +99,7 @@ func TestEvaluationUpgradeFrom6a2d30e(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	movie, err := MonitoredMovie(ctx, upgraded.Catalog)
+	movie, err := catalogrow.MonitoredMovie(ctx, upgraded.Catalog)
 	if err != nil || movie.RuntimeMinutes != nil || movie.MetadataID != "tmdb:7" {
 		t.Fatalf("existing movie changed: %+v", movie)
 	}
@@ -109,7 +111,7 @@ func TestEvaluationUpgradeFrom6a2d30e(t *testing.T) {
 	if entry.ExpiresAt != nil || entry.ReleaseKey != "other-release" {
 		t.Fatalf("existing blocklist entry changed: %+v", entry)
 	}
-	if err := upgraded.Transact(ctx, func(tx *Tx) error { return SetMovieRuntime(ctx, tx, movie.ID, 120) }); err != nil {
+	if err := upgraded.Transact(ctx, func(tx *Tx) error { return tx.Catalog.Item.UpdateOneID(movie.ID).SetRuntimeMin(120).Exec(ctx) }); err != nil {
 		t.Fatal(err)
 	}
 	if err := upgraded.Catalog.QualitySize.Create().SetID("WEBDL-1080p").SetMinMBPerMinute(0).SetPreferredMBPerMinute(0).Exec(ctx); err != nil {

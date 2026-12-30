@@ -1,0 +1,118 @@
+package movie
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
+)
+
+const Slot = "1080p"
+
+type Catalogue struct {
+	legacyIndexer   func() *acquisition.Client
+	tmdb            *tmdb.Client
+	queueItemSearch func(context.Context, *store.Tx, int64, searchintent.Lane, string, *string) (int, error)
+}
+
+func NewCatalogue(legacyIndexer func() *acquisition.Client, metadata *tmdb.Client,
+	queueItemSearch func(context.Context, *store.Tx, int64, searchintent.Lane, string, *string) (int, error)) *Catalogue {
+	return &Catalogue{legacyIndexer: legacyIndexer, tmdb: metadata, queueItemSearch: queueItemSearch}
+}
+
+type Problem struct {
+	Status int
+	Code   string
+	Detail string
+}
+
+func (p *Problem) Error() string { return p.Code }
+
+func problem(status int, code, detail string) error {
+	return &Problem{Status: status, Code: code, Detail: detail}
+}
+
+func AuthorizeMonitor(ctx context.Context, catalog *ent.Client, principal access.Principal) error {
+	// The monitored movie imports into the default movie root (IAM-064).
+	target := access.Target{Kind: access.KindMovie}
+	if root, err := libraryroots.DefaultMovieRoot(ctx, catalog); err == nil {
+		if target, err = moviecatalog.RootTarget(ctx, catalog, root.ID); err != nil {
+			return err
+		}
+	} else if !ent.IsNotFound(err) {
+		return err
+	}
+	return access.AuthorizeMutation(principal, "library:create", target)
+}
+
+func (s *Catalogue) Monitor(ctx context.Context, tx *store.Tx, principal access.Principal, input acquisition.Movie, searchOnAdd bool, providerErr error) (*catalogrow.Movie, error) {
+	if providerErr != nil {
+		return nil, providerErr
+	}
+	if err := AuthorizeMonitor(ctx, tx.Catalog, principal); err != nil {
+		return nil, err
+	}
+	// Adding a monitored movie again is idempotent; another movie is added
+	// beside it (multi-movie library).
+	monitored, err := catalogrow.MonitoredMovies(ctx, tx.Catalog)
+	if err != nil {
+		return nil, err
+	}
+	if i := slices.IndexFunc(monitored, func(m *catalogrow.Movie) bool { return m.MetadataID == input.ID }); i >= 0 {
+		prior := monitored[i]
+		if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
+			if err := moviecatalog.SetMovieRuntime(ctx, tx, prior.ID, *input.RuntimeMinutes); err != nil {
+				return nil, err
+			}
+			if prior, err = catalogrow.MovieByID(ctx, tx.Catalog, prior.ID); err != nil {
+				return nil, err
+			}
+		}
+		return prior, nil
+	}
+	if strings.HasPrefix(input.ID, "tmdb:") {
+		adoptedIDs := make([]string, 0, len(input.ExternalIDs))
+		for _, id := range input.ExternalIDs {
+			adoptedIDs = append(adoptedIDs, "library:"+id)
+		}
+		movies, err := catalogrow.AllMovies(ctx, tx.Catalog)
+		if err != nil {
+			return nil, err
+		}
+		if slices.ContainsFunc(movies, func(m *catalogrow.Movie) bool { return slices.Contains(adoptedIDs, m.MetadataID) }) {
+			return nil, problem(409, "title_exists", "This movie already exists in the library")
+		}
+	}
+	view, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: input.Title, Year: input.Year,
+		RuntimeMinutes: input.RuntimeMinutes, Slot: Slot, ExternalIDs: append([]string{input.ID}, input.ExternalIDs...)})
+	if errors.Is(err, moviecatalog.ErrMovieHasNoSlot) {
+		return nil, problem(409, "conflict", "Configure a default movie root folder and a movie quality profile before monitoring a movie")
+	}
+	if errors.Is(err, moviecatalog.ErrMovieExists) {
+		return nil, problem(409, "title_exists", "This movie already exists in the library")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := store.PublishChange(ctx, tx, "items", "item", view.APIID(), "created", 1); err != nil {
+		return nil, err
+	}
+	// Search-on-add is opt-in (DOM-073); the search runs in the added lane
+	// (DLD-111).
+	if searchOnAdd {
+		if _, err := s.queueItemSearch(ctx, tx, view.ID, searchintent.LaneAdded, "added", nil); err != nil {
+			return nil, err
+		}
+	}
+	return view, nil
+}

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
@@ -171,7 +173,7 @@ func queueMovieImport(f tvImportFixture) string {
 	f.must(os.MkdirAll(output, 0700))
 	f.must(os.WriteFile(filepath.Join(output, "source.mkv"), []byte("synthetic movie"), 0600))
 	f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Movie", Year: 2024, Slot: Slot})
+		movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: "Movie", Year: 2024, Slot: Slot})
 		if err != nil {
 			return err
 		}

@@ -1,4 +1,4 @@
-package app
+package movie
 
 import (
 	"context"
@@ -12,10 +12,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 )
 
-func (app *App) lookupMovie(ctx context.Context, metadataID string) (acquisition.Movie, error) {
+func (s *Catalogue) Lookup(ctx context.Context, metadataID string) (acquisition.Movie, error) {
 	id, native := strings.CutPrefix(metadataID, "tmdb:")
 	if !native {
-		found, err := app.managed.LegacyIndexer().Metadata(ctx, metadataID)
+		found, err := s.legacyIndexer().Metadata(ctx, metadataID)
 		if errors.Is(err, acquisition.ErrNotFound) {
 			return acquisition.Movie{}, problem(404, "not_found", "Fixture movie not found")
 		}
@@ -28,7 +28,7 @@ func (app *App) lookupMovie(ctx context.Context, metadataID string) (acquisition
 	if err != nil || parsed <= 0 || strconv.FormatInt(parsed, 10) != id {
 		return acquisition.Movie{}, problem(422, "validation_failed", "Choose a valid TMDb movie ID")
 	}
-	doc, err := app.metadataSources.TMDb().Fetch(ctx, metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Movie, ID: id}, metadata.FetchOpts{})
+	doc, err := s.tmdb.Fetch(ctx, metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Movie, ID: id}, metadata.FetchOpts{})
 	if errors.Is(err, metadata.ErrNotFound) {
 		return acquisition.Movie{}, problem(404, "not_found", "TMDb movie not found")
 	}

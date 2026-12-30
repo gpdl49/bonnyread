@@ -4,6 +4,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -18,7 +20,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
@@ -46,7 +47,7 @@ var terminalPhases = downloadrow.DownloadTerminalPhases
 
 // loadMovieEvaluation reads the movie's slot profile, its formats, holders
 // and the blocklist.
-func loadMovieEvaluation(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *store.Movie, mode evaluate.Mode) (*movieEvaluation, error) {
+func loadMovieEvaluation(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *catalogrow.Movie, mode evaluate.Mode) (*movieEvaluation, error) {
 	now := time.Now()
 	e := &movieEvaluation{engine: engine, options: evaluate.Options{
 		Mode: mode, Explain: mode == evaluate.Interactive, Propers: evaluate.PreferAndUpgrade, Now: now,
@@ -61,7 +62,7 @@ func loadMovieEvaluation(ctx context.Context, engine releaseparser.Engine, clien
 	e.target.MovieTitle, e.target.MovieYear = movie.Title, movie.Year
 	// The TitleSlot holds the profile binding (DOM-043, PRF-084). A movie
 	// that is not projected yet reads the legacy slot link.
-	slot, err := movieSlot(ctx, client, movie)
+	slot, err := moviecatalog.Slot(ctx, client, movie)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +109,7 @@ func compileProfile(ctx context.Context, engine releaseparser.Engine, client *en
 
 // movieEvalTarget loads the holders (EVL-061), the blocklist (EVL-058) and the
 // imported release identities of the movie.
-func movieEvalTarget(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *store.Movie, monitored bool, now time.Time) (evaluate.Target, error) {
+func movieEvalTarget(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *catalogrow.Movie, monitored bool, now time.Time) (evaluate.Target, error) {
 	target := evaluate.Target{MovieTitle: movie.Title, MovieYear: movie.Year, Monitored: monitored}
 	// The movie's downloads are its ItemSlot's targets (D20, DLD-048).
 	targets, err := client.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDEQ(movie.ItemSlotID)).
@@ -133,7 +134,7 @@ func movieEvalTarget(ctx context.Context, engine releaseparser.Engine, client *e
 				evaluate.NewIncumbent(engine, "movie", evaluate.InFlight, d.ID, d.ReleaseTitle, time.Time{}, facts.Item{}))
 		}
 	}
-	files, err := store.MovieFilesOf(ctx, client, movie.ID)
+	files, err := catalogrow.MovieFilesOf(ctx, client, movie.ID)
 	if err != nil {
 		return target, err
 	}
@@ -201,8 +202,8 @@ func (e *movieEvaluation) searchVerdict(ctx context.Context, id, indexerID strin
 // automaticWanted selects movies for automatic search: no file yet, or a
 // file below the linked profile's cutoff (EVL-065). A movie whose slot has
 // no profile is searched only while it has no file, as before profiles.
-func automaticWanted(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *store.Movie) (bool, error) {
-	files, err := store.MovieFilesOf(ctx, client, movie.ID)
+func automaticWanted(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *catalogrow.Movie) (bool, error) {
+	files, err := catalogrow.MovieFilesOf(ctx, client, movie.ID)
 	found := len(files) > 0
 	if err != nil || !found {
 		return !found, err

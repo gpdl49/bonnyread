@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
@@ -114,7 +116,7 @@ func TestTVUpgradeFromD8D47D0(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	movies, err := AllMovies(ctx, upgraded.Catalog)
+	movies, err := catalogrow.AllMovies(ctx, upgraded.Catalog)
 	if err != nil || len(movies) != 1 {
 		t.Fatalf("movies = %+v (%v)", movies, err)
 	}

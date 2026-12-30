@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -159,7 +161,7 @@ func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int
 			"type": "search.intent_dropped", "reason": "recurrence", "itemId": item,
 		})
 	}
-	movie, err := store.MovieByID(ctx, tx.Catalog, movieID)
+	movie, err := catalogrow.MovieByID(ctx, tx.Catalog, movieID)
 	if err != nil || !movie.Monitored {
 		return err
 	}

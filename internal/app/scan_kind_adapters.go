@@ -11,6 +11,9 @@ import (
 	"strings"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
 
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
@@ -42,7 +45,7 @@ import (
 
 // movieScanCatalog loads a movie root's catalogued files and their movies.
 func (app *App) movieScanCatalog(ctx context.Context, root *ent.RootFolder, input *libraryscan.Input) error {
-	files, err := store.MovieFiles(ctx, app.store.Catalog, catalogfile.RootFolderIDEQ(root.ID))
+	files, err := catalogrow.MovieFiles(ctx, app.store.Catalog, catalogfile.RootFolderIDEQ(root.ID))
 	if err != nil {
 		return err
 	}
@@ -51,7 +54,7 @@ func (app *App) movieScanCatalog(ctx context.Context, root *ent.RootFolder, inpu
 		input.Known = append(input.Known, scanning.KnownFile(file.CatalogFile, file.ItemID))
 		movieIDs = append(movieIDs, file.ItemID)
 	}
-	movies, err := store.Movies(ctx, app.store.Catalog, item.IDIn(movieIDs...))
+	movies, err := catalogrow.Movies(ctx, app.store.Catalog, item.IDIn(movieIDs...))
 	if err != nil {
 		return err
 	}
@@ -115,18 +118,18 @@ func followSlotPath(ctx context.Context, tx *store.Tx, audit *identity.AuditSink
 	}
 	from := filepath.Join(root.Path, filepath.FromSlash(fromFolder))
 	to := filepath.Join(root.Path, filepath.FromSlash(toFolder))
-	item, err := store.MovieByID(ctx, tx.Catalog, move.ItemID)
+	item, err := catalogrow.MovieByID(ctx, tx.Catalog, move.ItemID)
 	if ent.IsNotFound(err) {
 		return nil
 	}
 	if err != nil || item.SlotPath != from {
 		return err // first-live movies have no slot path; others moved already
 	}
-	others, err := store.MovieFilesOf(ctx, tx.Catalog, item.ID, catalogfile.RootFolderIDEQ(root.ID), catalogfile.IDNEQ(int64(move.ID)))
+	others, err := catalogrow.MovieFilesOf(ctx, tx.Catalog, item.ID, catalogfile.RootFolderIDEQ(root.ID), catalogfile.IDNEQ(int64(move.ID)))
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(others, func(f store.MovieFile) bool { return path.Dir(f.Path) == fromFolder }) {
+	if slices.ContainsFunc(others, func(f catalogrow.MovieFile) bool { return path.Dir(f.Path) == fromFolder }) {
 		return nil
 	}
 	// The TitleSlot is the placement of record (DOM-043).
@@ -181,7 +184,7 @@ func fileDeletedNotice(ctx context.Context, tx *store.Tx, file *ent.CatalogFile,
 			subject = contract.Subject{Kind: access.KindTV, ID: item, Slot: slot.SlotDefinitionID}
 		}
 	} else if owner != 0 {
-		item, err := store.MovieByID(ctx, tx.Catalog, owner)
+		item, err := catalogrow.MovieByID(ctx, tx.Catalog, owner)
 		if err != nil && !ent.IsNotFound(err) {
 			return nil, err
 		}
@@ -204,7 +207,7 @@ func fileDeletedNotice(ctx context.Context, tx *store.Tx, file *ent.CatalogFile,
 // notifyScanImport sends file.imported for a file a scan linked in place
 // (IMP-079 item 3, IMP-095). It carries no download; fromScan marks it.
 func notifyScanImport(ctx context.Context, tx *store.Tx, movieID int64, file *ent.CatalogFile) error {
-	item, err := store.MovieByID(ctx, tx.Catalog, movieID)
+	item, err := catalogrow.MovieByID(ctx, tx.Catalog, movieID)
 	if err != nil {
 		return err
 	}
@@ -276,9 +279,9 @@ func fileQuality(engine releaseparser.Engine, kind rootfolder.MediaKind, name, s
 
 // R8b supplies this movie link and notice, inside the scan's writer.
 func linkScannedMovie(ctx context.Context, tx *store.Tx, rootID string, link libraryscan.Link, key string) (bool, error) {
-	file, err := store.AddMovieFile(ctx, tx, link.ItemID, store.MovieFileInput{RootID: rootID, Path: link.Path,
+	file, err := moviecatalog.AddMovieFile(ctx, tx, link.ItemID, moviecatalog.MovieFileInput{RootID: rootID, Path: link.Path,
 		SizeBytes: link.Size, MtimeNs: link.MtimeNs, FileKey: key, Source: catalogfile.SourceRescan, Transfer: catalogfile.TransferInPlace})
-	if errors.Is(err, store.ErrMovieHasNoSlot) {
+	if errors.Is(err, moviecatalog.ErrMovieHasNoSlot) {
 		return false, nil
 	}
 	if err != nil {

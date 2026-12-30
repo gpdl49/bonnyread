@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/riverqueue/river"
@@ -543,7 +545,7 @@ func (h *tvRestart) checkImported(journaled *string) {
 			link.Edges.ItemSlot.Coverage != itemslot.CoverageComplete {
 			h.Errorf("unexpected file link %+v to %+v", link, file)
 		}
-		movieFiles, err := store.MovieFiles(h.ctx, catalog)
+		movieFiles, err := catalogrow.MovieFiles(h.ctx, catalog)
 		if err != nil {
 			h.Fatal(err)
 		}

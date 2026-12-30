@@ -3,6 +3,8 @@ package app
 import (
 	"net/url"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
@@ -20,7 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/releasedecision"
 )
 
-func movieCriteria(movie *store.Movie) acquisition.Movie {
+func movieCriteria(movie *catalogrow.Movie) acquisition.Movie {
 	criteria := acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year, ExternalIDs: movie.ExternalIds}
 	if id, ok := strings.CutPrefix(movie.MetadataID, "library:"); ok && len(criteria.ExternalIDs) == 0 {
 		criteria.ExternalIDs = []string{id}
@@ -28,7 +30,7 @@ func movieCriteria(movie *store.Movie) acquisition.Movie {
 	return criteria
 }
 
-func (work attempt) searchManaged(ctx context.Context, movie *store.Movie, rows []*ent.Indexer) error {
+func (work attempt) searchManaged(ctx context.Context, movie *catalogrow.Movie, rows []*ent.Indexer) error {
 	search, complete, err := managed.LoadSearch(ctx, work.app.store.Catalog, work.job.Args.Target)
 	if err != nil {
 		return err

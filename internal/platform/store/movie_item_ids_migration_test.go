@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"ariga.io/atlas/sql/migrate"
@@ -236,7 +238,7 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 		if i2 == 100 || i2 == 200 || (!postgres && i2 != 202) {
 			t.Fatalf("unprojected movie item = %d", i2)
 		}
-		if got, err := MovieByID(ctx, c, 100); err != nil || got.Title != "Projected" || got.Monitored || got.RootID != "movies" ||
+		if got, err := catalogrow.MovieByID(ctx, c, 100); err != nil || got.Title != "Projected" || got.Monitored || got.RootID != "movies" ||
 			got.Folder != "Projected (2024)" || got.MetadataID != "library:tmdb:1" {
 			t.Fatalf("projected movie = %+v, %v", got, err)
 		}
@@ -334,7 +336,7 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 		}
 
 		// The catch-up projection before the legacy drop completes the bare item.
-		view, err := MovieByID(ctx, c, i2)
+		view, err := catalogrow.MovieByID(ctx, c, i2)
 		if err != nil || !view.Monitored || view.Year != 2023 || view.Title != "Ünprojected  Movie" || view.MetadataID != "tmdb:2" ||
 			view.RootID != "movies" || view.Folder != "Ünprojected  Movie (2023)" {
 			t.Fatalf("view = %+v, %v", view, err)
@@ -342,7 +344,7 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 		if slots, err := downloadrow.DownloadItemSlotIDs(ctx, c, "d2"); err != nil || len(slots) != 1 || slots[0] != view.ItemSlotID {
 			t.Errorf("download item slots = %v, %v, want %d", slots, err, view.ItemSlotID)
 		}
-		if files, err := MovieFilesOf(ctx, c, 100); err != nil || len(files) != 1 || files[0].Path != "Projected (2024)/projected.mkv" {
+		if files, err := catalogrow.MovieFilesOf(ctx, c, 100); err != nil || len(files) != 1 || files[0].Path != "Projected (2024)/projected.mkv" {
 			t.Errorf("adopted movie files = %+v, %v", files, err)
 		}
 		if got := c.Item.GetX(ctx, i2); got.CleanTitle != "ünprojected movie" {

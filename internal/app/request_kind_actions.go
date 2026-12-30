@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strconv"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -187,7 +189,7 @@ func checkRequestRetry(ctx context.Context, tx *store.Tx, scope request.Fulfilme
 	reason := request.RequestFulfilmentReasonQueued
 	var waiting *request.DeferredFulfilment
 	if repo.IsMovie(row) {
-		plan, err := store.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
+		plan, err := moviecatalog.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
 		switch {
 		case err != nil:
 			return "", movieFulfilmentProblem(err)
@@ -277,11 +279,11 @@ func checkMovieRequestSupport(ctx context.Context, tx *store.Tx, scope request.S
 	if body.Preset != nil || (body.IncludeSpecials != nil && *body.IncludeSpecials) {
 		return request.Problem(422, "validation_failed", "A movie request takes no preset or includeSpecials.")
 	}
-	plan, err := store.PlanRequestedMovie(ctx, tx, scope.ItemID, scope.SlotID)
+	plan, err := moviecatalog.PlanRequestedMovie(ctx, tx, scope.ItemID, scope.SlotID)
 	switch {
-	case errors.Is(err, store.ErrRequestedMovieNotComplete):
+	case errors.Is(err, moviecatalog.ErrRequestedMovieNotComplete):
 		return request.Problem(409, "conflict", "The movie is not complete in the catalog.")
-	case errors.Is(err, store.ErrMovieHasNoSlot):
+	case errors.Is(err, moviecatalog.ErrMovieHasNoSlot):
 		return request.Problem(409, "conflict", "Configure a default movie root folder and a movie quality profile before requesting movies.")
 	case err != nil:
 		return err

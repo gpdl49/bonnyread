@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/oapi-codegen/nullable"
 
 	"context"
@@ -145,7 +146,7 @@ func (app *App) ReplaceQualityProfile(ctx context.Context, id int64, ifMatch str
 }
 
 func (app *App) DeleteQualityProfile(ctx context.Context, id int64, ifMatch string) error {
-	return httpapi.ProfileProblem(app.profileService().DeleteQualityProfile(ctx, id, httpapi.ProfileVersionMatches(ifMatch), projectMoviesUsingProfile))
+	return httpapi.ProfileProblem(app.profileService().DeleteQualityProfile(ctx, id, httpapi.ProfileVersionMatches(ifMatch), moviecatalog.ProjectUsingProfile))
 }
 
 func (app *App) CreateCustomFormat(ctx context.Context, input gen.CustomFormatInput) (gen.CustomFormat, error) {
@@ -177,7 +178,7 @@ func valueOf[T any](p *T) T {
 }
 
 func (app *App) ReplaceSlotProfile(ctx context.Context, slot string, input gen.SlotProfileInput) (gen.SlotProfile, error) {
-	row, err := app.profileService().ReplaceSlotProfile(ctx, slot, input.ProfileId, projectMovieSlot)
+	row, err := app.profileService().ReplaceSlotProfile(ctx, slot, input.ProfileId, moviecatalog.ProjectSlot)
 	if row == nil {
 		return gen.SlotProfile{}, httpapi.ProfileProblem(err)
 	}
