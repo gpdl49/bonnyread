@@ -19,7 +19,7 @@ func WithPathMap(client Downloader, paths pathmap.Map) Downloader {
 	if paths.Empty() {
 		return client
 	}
-	if r, ok := client.(rDownloader); ok {
+	if r, ok := client.(rtorrentDownloader); ok {
 		// rTorrent queries and deletes payload by path itself.
 		r.paths = paths
 		client = r
