@@ -44,6 +44,9 @@ func (Intent) Fields() []ent.Field {
 		field.Time("decided_at").Optional().Nillable(),
 		field.Time("withdrawn_at").Optional().Nillable(),
 		field.Time("fulfilled_at").Optional().Nillable(),
+		// Null identifies requests from before availability notices. The
+		// first start records whether they were already complete.
+		field.Bool("availability_notified").Optional().Nillable(),
 		field.Int64("title_id").Optional().Nillable(),
 		field.String("requested_by").Optional().Nillable(),
 		field.String("decided_by").Optional().Nillable(),

@@ -247,6 +247,8 @@ func TestAvailability(t *testing.T) {
 		check(withSpecials, wanted.Availability{Total: 4, Released: 3, Covered: 2, Status: wanted.StatusPartial})
 		c.ItemSlot.UpdateOne(l.episodes["b2"]).SetCoverage(itemslot.CoverageComplete).ExecX(ctx)
 		check(series, wanted.Availability{Total: 3, Released: 2, Covered: 2, Status: wanted.StatusCaughtUp})
+		c.Item.UpdateOneID(l.episodes["b2"].ItemID).SetReleaseAt(now.Add(48 * time.Hour)).ExecX(ctx)
+		check(series, wanted.Availability{Total: 3, Released: 1, Covered: 2, Status: wanted.StatusCaughtUp})
 		scoped := series
 		scoped.Scope = []int64{l.seasons[0].ID}
 		check(scoped, wanted.Availability{Status: wanted.StatusNone})

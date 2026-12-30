@@ -277,6 +277,20 @@ func (_c *IntentCreate) SetNillableFulfilledAt(v *time.Time) *IntentCreate {
 	return _c
 }
 
+// SetAvailabilityNotified sets the "availability_notified" field.
+func (_c *IntentCreate) SetAvailabilityNotified(v bool) *IntentCreate {
+	_c.mutation.SetAvailabilityNotified(v)
+	return _c
+}
+
+// SetNillableAvailabilityNotified sets the "availability_notified" field if the given value is not nil.
+func (_c *IntentCreate) SetNillableAvailabilityNotified(v *bool) *IntentCreate {
+	if v != nil {
+		_c.SetAvailabilityNotified(*v)
+	}
+	return _c
+}
+
 // SetTitleID sets the "title_id" field.
 func (_c *IntentCreate) SetTitleID(v int64) *IntentCreate {
 	_c.mutation.SetTitleID(v)
@@ -738,6 +752,10 @@ func (_c *IntentCreate) createSpec() (*Intent, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.FulfilledAt(); ok {
 		_spec.SetField(intent.FieldFulfilledAt, field.TypeTime, value)
 		_node.FulfilledAt = &value
+	}
+	if value, ok := _c.mutation.AvailabilityNotified(); ok {
+		_spec.SetField(intent.FieldAvailabilityNotified, field.TypeBool, value)
+		_node.AvailabilityNotified = &value
 	}
 	if value, ok := _c.mutation.FulfilmentRootID(); ok {
 		_spec.SetField(intent.FieldFulfilmentRootID, field.TypeString, value)

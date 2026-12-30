@@ -66,6 +66,8 @@ type Intent struct {
 	WithdrawnAt *time.Time `json:"withdrawn_at,omitempty"`
 	// FulfilledAt holds the value of the "fulfilled_at" field.
 	FulfilledAt *time.Time `json:"fulfilled_at,omitempty"`
+	// AvailabilityNotified holds the value of the "availability_notified" field.
+	AvailabilityNotified *bool `json:"availability_notified,omitempty"`
 	// TitleID holds the value of the "title_id" field.
 	TitleID *int64 `json:"title_id,omitempty"`
 	// RequestedBy holds the value of the "requested_by" field.
@@ -228,7 +230,7 @@ func (*Intent) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case intent.FieldOverrides:
 			values[i] = new([]byte)
-		case intent.FieldIncludeSpecials, intent.FieldSearchOnFulfil, intent.FieldIgnoreQuota, intent.FieldIsAuto:
+		case intent.FieldIncludeSpecials, intent.FieldSearchOnFulfil, intent.FieldIgnoreQuota, intent.FieldIsAuto, intent.FieldAvailabilityNotified:
 			values[i] = new(sql.NullBool)
 		case intent.FieldID, intent.FieldEntityID, intent.FieldItemID, intent.FieldQuotaUnits, intent.FieldTitleID, intent.FieldImportListID, intent.FieldFollowID:
 			values[i] = new(sql.NullInt64)
@@ -386,6 +388,13 @@ func (_m *Intent) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.FulfilledAt = new(time.Time)
 				*_m.FulfilledAt = value.Time
+			}
+		case intent.FieldAvailabilityNotified:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field availability_notified", values[i])
+			} else if value.Valid {
+				_m.AvailabilityNotified = new(bool)
+				*_m.AvailabilityNotified = value.Bool
 			}
 		case intent.FieldTitleID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -596,6 +605,11 @@ func (_m *Intent) String() string {
 	if v := _m.FulfilledAt; v != nil {
 		builder.WriteString("fulfilled_at=")
 		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.AvailabilityNotified; v != nil {
+		builder.WriteString("availability_notified=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteString(", ")
 	if v := _m.TitleID; v != nil {

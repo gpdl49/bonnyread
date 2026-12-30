@@ -81,6 +81,9 @@ func (s *Service) matches(ctx context.Context, catalog *ent.Client, target *ent.
 	if !target.Enabled || target.ID == args.Source.SuppressTarget {
 		return false, nil
 	}
+	if args.Event.Type == contract.RequestAvailable && (target.OwnerUserID == "" || target.OwnerUserID != args.Source.OwnerID) {
+		return false, nil
+	}
 	match := slices.ContainsFunc(target.Edges.Subscriptions, func(sub *ent.NotificationSubscription) bool {
 		return contract.MatchPattern(sub.EventPattern, args.Event.Type) && sub.Filter.Matches(args.Source, target.OwnerUserID)
 	})

@@ -11,7 +11,8 @@ This file specifies the runtime kernel under `internal/platform/`: the database 
 - PLT-026: built for SIGTERM, SIGINT and a service-manager stop. There is no `POST /system/shutdown`. A second signal exits at once, and recovery handles the rest.
 - PLT-032 (P2, D36): pools are fixed at one worker per queue and two for `io` (`internal/platform/store/store.go`).
 - PLT-100, PLT-101: built in `internal/platform/logging`. The log file is not rotated. PLT-102, the log viewer, is after P1 (D41).
-- PLT-117: NZBFast, OIDC, media-server sign-in and the settings preview build their own `http.Client`.
+- PLT-117: `internal/platform/httpx/construction_test.go` fails when other code builds its own `http.Client` or transport. It lists the few allowed exceptions.
+- PLT-119: NZBFast has no setting for a custom certificate authority.
 
 ## Concepts
 
@@ -287,7 +288,7 @@ Changes within `bonnyread.event/1` **MUST** be additive. _Source: design/runtime
 
 **PLT-076** (MUST) Routing **MUST** be a durable subscriber `notify.route` that resolves recipients at delivery time: system targets with a matching subscription, and user targets whose owner is in the event's audience with permissions re-checked now. Users with manage permissions receive admin events except for their own actions; requesters receive their own requests' events; `own_only` filters apply. It then enqueues one `notify.deliver{target, event}` job per target with dedupe `event_id:target_id`. _Source: design/runtime.md §3.7; I9; D17._
 
-_D41 (P1):_ Deliver one availability notification to the requester for each fulfilled request. This is decided, not built yet. Requester SSE is P2 (API-061).
+_D41 (P1):_ Deliver one availability notification to the requester for each fulfilled request. Built (event `request.available`; see DOM-091). Requester SSE is P2 (API-061).
 
 **PLT-077** (MUST) Subscriptions **MUST** match on an event pattern (`media.*`) plus a filter (media kinds, tags, slots, minimum severity, `own_only`). _Source: design/runtime.md §3.7._
 

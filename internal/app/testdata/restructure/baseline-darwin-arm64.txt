@@ -2349,6 +2349,7 @@
 {"section":"event.staged","value":["request.fulfilment_failed","NotificationRequestFulfilmentData","request:read",false]}
 {"section":"event.staged","value":["request.created","NotificationRequestData","request:read",false]}
 {"section":"event.staged","value":["request.approved","NotificationRequestData","request:read",false]}
+{"section":"event.staged","value":["request.available","NotificationRequestAvailabilityData","request:read",false]}
 {"section":"event.staged","value":["request.declined","NotificationRequestData","request:read",false]}
 {"section":"event.staged","value":["request.withdrawn","NotificationRequestData","request:read",false]}
 {"section":"event.staged","value":["issue.created","NotificationIssueData","issue:read",false]}

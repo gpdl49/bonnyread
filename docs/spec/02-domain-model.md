@@ -356,7 +356,7 @@ _Status (2026-12-29):_ Movie release dates and minimum-availability enforcement 
 
 **DOM-091** (MUST) [P1, D41] Transactions that change coverage or catalog membership **MUST** recompute availability for the approved intents touching the changed items and emit `AvailabilityChanged{intent, slot, old, new}`. Requesters **MUST** be notified on the transition to `complete`; notification on `caught_up` **MUST** be an option (default off). A transition from `complete`/`caught_up` back to `none`/`partial` replaces Seerr's DELETED. [OPN-039] Deliver one availability notification per request, only to its requester. _Source: design/library.md §3.8; Group C (Library)._
 
-_Status (2026-12-29):_ Requester availability notifications are decided, not built yet.
+_Status (2026-12-30):_ Built for `complete` (`internal/domain/request/availability.go`, event `request.available`). `intents.availability_notified` allows one notice per request. Requests that were already complete at the upgrade send none. The `caught_up` option has no setting yet, so that notice is never sent. A requester receives the notice only through a notification connection that an administrator has created with the requester as its owner.
 
 **DOM-092** (MUST) Media-server presence ("visible in Plex/Jellyfin") **MAY** be recorded as a separate signal but **MUST NOT** change library availability. _Source: design/library.md §3.8._
 

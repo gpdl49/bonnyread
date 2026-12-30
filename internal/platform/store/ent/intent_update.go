@@ -271,6 +271,26 @@ func (_u *IntentUpdate) ClearFulfilledAt() *IntentUpdate {
 	return _u
 }
 
+// SetAvailabilityNotified sets the "availability_notified" field.
+func (_u *IntentUpdate) SetAvailabilityNotified(v bool) *IntentUpdate {
+	_u.mutation.SetAvailabilityNotified(v)
+	return _u
+}
+
+// SetNillableAvailabilityNotified sets the "availability_notified" field if the given value is not nil.
+func (_u *IntentUpdate) SetNillableAvailabilityNotified(v *bool) *IntentUpdate {
+	if v != nil {
+		_u.SetAvailabilityNotified(*v)
+	}
+	return _u
+}
+
+// ClearAvailabilityNotified clears the value of the "availability_notified" field.
+func (_u *IntentUpdate) ClearAvailabilityNotified() *IntentUpdate {
+	_u.mutation.ClearAvailabilityNotified()
+	return _u
+}
+
 // SetTitleID sets the "title_id" field.
 func (_u *IntentUpdate) SetTitleID(v int64) *IntentUpdate {
 	_u.mutation.SetTitleID(v)
@@ -696,6 +716,12 @@ func (_u *IntentUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.FulfilledAtCleared() {
 		_spec.ClearField(intent.FieldFulfilledAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.AvailabilityNotified(); ok {
+		_spec.SetField(intent.FieldAvailabilityNotified, field.TypeBool, value)
+	}
+	if _u.mutation.AvailabilityNotifiedCleared() {
+		_spec.ClearField(intent.FieldAvailabilityNotified, field.TypeBool)
 	}
 	if value, ok := _u.mutation.FulfilmentRootID(); ok {
 		_spec.SetField(intent.FieldFulfilmentRootID, field.TypeString, value)
@@ -1179,6 +1205,26 @@ func (_u *IntentUpdateOne) ClearFulfilledAt() *IntentUpdateOne {
 	return _u
 }
 
+// SetAvailabilityNotified sets the "availability_notified" field.
+func (_u *IntentUpdateOne) SetAvailabilityNotified(v bool) *IntentUpdateOne {
+	_u.mutation.SetAvailabilityNotified(v)
+	return _u
+}
+
+// SetNillableAvailabilityNotified sets the "availability_notified" field if the given value is not nil.
+func (_u *IntentUpdateOne) SetNillableAvailabilityNotified(v *bool) *IntentUpdateOne {
+	if v != nil {
+		_u.SetAvailabilityNotified(*v)
+	}
+	return _u
+}
+
+// ClearAvailabilityNotified clears the value of the "availability_notified" field.
+func (_u *IntentUpdateOne) ClearAvailabilityNotified() *IntentUpdateOne {
+	_u.mutation.ClearAvailabilityNotified()
+	return _u
+}
+
 // SetTitleID sets the "title_id" field.
 func (_u *IntentUpdateOne) SetTitleID(v int64) *IntentUpdateOne {
 	_u.mutation.SetTitleID(v)
@@ -1634,6 +1680,12 @@ func (_u *IntentUpdateOne) sqlSave(ctx context.Context) (_node *Intent, err erro
 	}
 	if _u.mutation.FulfilledAtCleared() {
 		_spec.ClearField(intent.FieldFulfilledAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.AvailabilityNotified(); ok {
+		_spec.SetField(intent.FieldAvailabilityNotified, field.TypeBool, value)
+	}
+	if _u.mutation.AvailabilityNotifiedCleared() {
+		_spec.ClearField(intent.FieldAvailabilityNotified, field.TypeBool)
 	}
 	if value, ok := _u.mutation.FulfilmentRootID(); ok {
 		_spec.SetField(intent.FieldFulfilmentRootID, field.TypeString, value)
