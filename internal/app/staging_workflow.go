@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/riverqueue/river/rivertype"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -135,8 +137,13 @@ func (app *App) staged(path string) bool  { return app.downloadStaging().Contain
 // R7b supplies classification and import handoff; R8 supplies kind facts,
 // the existing workflow arguments and the completion fence.
 func (work attempt) stagingAttempt() *downloads.StagingAttempt {
-	return downloads.NewStagingAttempt(work.app.downloadStaging(), work.fence, work.job.JobRow,
-		work.job.Args.Target, work.job.Args.TorrentTarget, work.job.Args.Action, work.job.Args.Requester, jobKind(work.job.Args),
+	var row *rivertype.JobRow
+	var args workArgs
+	if work.job != nil {
+		row, args = work.job.JobRow, work.job.Args
+	}
+	return downloads.NewStagingAttempt(work.app.downloadStaging(), work.fence, row,
+		args.Target, args.TorrentTarget, args.Action, args.Requester, jobKind(args),
 		work.complete,
 		func(ctx context.Context, tx *store.Tx, action string, target *string, delay time.Duration) error {
 			args := work.job.Args

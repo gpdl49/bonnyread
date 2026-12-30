@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	"github.com/riverqueue/river/rivertype"
 
 	"context"
 	"strconv"
@@ -91,8 +92,13 @@ func (work attempt) tvPolicyFailed(ctx context.Context, tx *store.Tx, row *ent.D
 
 // R7b supplies import reason classification through this typed callback.
 func (work attempt) downloadPolicy() *downloads.PolicyAttempt {
+	var row *rivertype.JobRow
+	var requester string
+	if work.job != nil {
+		row, requester = work.job.JobRow, work.job.Args.Requester
+	}
 	return downloads.NewPolicyAttempt(work.app.store, work.app.downloadWorkers(), &work.app.clientSnapshots,
-		work.fence, work.job.JobRow, work.job.Args.Requester, observationDelay, func(ctx context.Context, catalog *ent.Client) (func(string) string, error) {
+		work.fence, row, requester, observationDelay, func(ctx context.Context, catalog *ent.Client) (func(string) string, error) {
 			reasons, err := loadImportReasonPolicy(ctx, catalog)
 			if err != nil {
 				return nil, err
