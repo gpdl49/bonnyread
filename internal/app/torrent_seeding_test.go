@@ -454,7 +454,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := range redownloadLimit {
+	for i := range downloads.RedownloadLimit {
 		id := uuid.NewString()
 		if err := h.app.store.Catalog.Download.Create().SetID(id).SetReleaseID(uuid.NewString()).
 			SetReleaseTitle(webAlpha).SetNzbURL("magnet:?xt=urn:btih:x").SetPhase(download.PhaseFailed).
@@ -484,7 +484,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 	}
 	// Outside the window the failures no longer count.
 	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-		return h.app.requestRedownload(h.ctx, tx, h.movie, now.Add(redownloadWindow+time.Hour))
+		return h.app.requestRedownload(h.ctx, tx, h.movie, now.Add(downloads.RedownloadWindow+time.Hour))
 	}); err != nil {
 		t.Fatal(err)
 	}

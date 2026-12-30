@@ -30,14 +30,6 @@ import (
 // movie's subject; the housekeeping registry re-enqueues seeding jobs that
 // were lost. Nothing is timed in memory.
 
-const (
-	// redownloadWindow and redownloadLimit are the recurrence guard of
-	// DLD-093: a movie with this many failed Downloads in the window is not
-	// searched again automatically.
-	redownloadWindow = 24 * time.Hour
-	redownloadLimit  = 3
-)
-
 // Retention detail codes (DLD-004).
 const (
 	retentionFailureRemoval = "failure_disposition"
@@ -49,7 +41,7 @@ const (
 // condition clocks in its own fenced write (DLD-051), then the phase
 // observation is recorded. A torrent a policy fails, or that the client
 // reports errored or missing files, fails (DLD-052, DLD-055, DLD-057).
-func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, client torrentDownloadClient) error {
+func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, client downloads.TorrentDownloadClient) error {
 	known := row.ClientID
 	if known == "" {
 		known = row.HeldClientID
@@ -62,7 +54,7 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 		}
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: phase, Detail: "client_observation_unavailable"}, nil, "observe", observationDelay)
 	}
-	observation := torrentObservation(found, row.ID, known)
+	observation := downloads.TorrentObservation(found, row.ID, known)
 	match, ambiguous := found.Match(dlclient.ClientRef(known), row.ID)
 	if match == nil || ambiguous {
 		return work.recordObservation(ctx, row, observation)
@@ -160,11 +152,11 @@ func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int
 	}
 	// Failures count per target (DLD-048).
 	recent, err := tx.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(movieID)), download.PhaseEQ(download.PhaseFailed),
-		download.FailedAtGT(now.Add(-redownloadWindow))).Count(ctx)
+		download.FailedAtGT(now.Add(-downloads.RedownloadWindow))).Count(ctx)
 	if err != nil {
 		return err
 	}
-	if recent >= redownloadLimit {
+	if recent >= downloads.RedownloadLimit {
 		item := strconv.FormatInt(movieID, 10)
 		return tx.Publish(ctx, "activity", "search.intent_dropped", map[string]any{
 			"type": "search.intent_dropped", "reason": "recurrence", "itemId": item,

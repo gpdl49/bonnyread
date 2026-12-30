@@ -8,6 +8,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -22,8 +24,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 )
-
-const movieSpaceSettings = "movie"
 
 var errMinimumFreeSpace = errors.New("MinimumFreeSpace")
 
@@ -44,7 +44,7 @@ func (app *App) downloadSpace(ctx context.Context) evaluate.Space {
 }
 
 func movieSpaceSnapshot(ctx context.Context, catalog *ent.Client, download evaluate.Space) ([]evaluate.Space, int64, error) {
-	reserve, err := minimumFreeBytes(ctx, catalog)
+	reserve, err := downloads.MinimumFreeBytes(ctx, catalog)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -59,19 +59,8 @@ func movieSpaceSnapshot(ctx context.Context, catalog *ent.Client, download evalu
 	return []evaluate.Space{download, library}, reserve, nil
 }
 
-func minimumFreeBytes(ctx context.Context, catalog *ent.Client) (int64, error) {
-	row, err := catalog.EvaluationSettings.Get(ctx, movieSpaceSettings)
-	if ent.IsNotFound(err) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	return row.MinimumFreeBytes, nil
-}
-
 func (app *App) GetFreeSpaceSettings(ctx context.Context) (gen.FreeSpaceSettings, error) {
-	n, err := minimumFreeBytes(ctx, app.store.Catalog)
+	n, err := downloads.MinimumFreeBytes(ctx, app.store.Catalog)
 	return gen.FreeSpaceSettings{MinimumFreeBytes: n}, err
 }
 
@@ -80,14 +69,14 @@ func (app *App) ReplaceFreeSpaceSettings(ctx context.Context, input gen.FreeSpac
 		return gen.FreeSpaceSettings{}, problem(http.StatusUnprocessableEntity, "invalid_free_space", "Enter a valid non-negative byte reserve.")
 	}
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		if _, err := tx.Catalog.EvaluationSettings.UpdateOneID(movieSpaceSettings).SetMinimumFreeBytes(input.MinimumFreeBytes).Save(ctx); ent.IsNotFound(err) {
-			if err := tx.Catalog.EvaluationSettings.Create().SetID(movieSpaceSettings).SetMinimumFreeBytes(input.MinimumFreeBytes).Exec(ctx); err != nil {
+		if _, err := tx.Catalog.EvaluationSettings.UpdateOneID(downloads.MovieSpaceSettings).SetMinimumFreeBytes(input.MinimumFreeBytes).Save(ctx); ent.IsNotFound(err) {
+			if err := tx.Catalog.EvaluationSettings.Create().SetID(downloads.MovieSpaceSettings).SetMinimumFreeBytes(input.MinimumFreeBytes).Exec(ctx); err != nil {
 				return err
 			}
 		} else if err != nil {
 			return err
 		}
-		return audit.Record(identity.AuditRecord{Action: "free_space.updated", TargetType: "evaluation_settings", TargetID: movieSpaceSettings,
+		return audit.Record(identity.AuditRecord{Action: "free_space.updated", TargetType: "evaluation_settings", TargetID: downloads.MovieSpaceSettings,
 			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"minimumFreeBytes": input.MinimumFreeBytes}})
 	})
 	return input, err

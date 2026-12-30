@@ -90,7 +90,7 @@ func TestUserFailTorrent(t *testing.T) {
 					t.Fatal(err)
 				}
 				row := s.row()
-				if row.Phase != download.PhaseFailed || row.Detail != detailUserFailed {
+				if row.Phase != download.PhaseFailed || row.Detail != downloads.DetailUserFailed {
 					t.Fatalf("download = %s/%s", row.Phase, row.Detail)
 				}
 				want := 0
@@ -131,7 +131,7 @@ func TestUserRemoveTorrent(t *testing.T) {
 				t.Fatal(err)
 			}
 			row := s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionRemoved })
-			if row.Phase != download.PhaseAbandoned || row.Detail != detailUserRemoved || row.DataDeleted != deleteData {
+			if row.Phase != download.PhaseAbandoned || row.Detail != downloads.DetailUserRemoved || row.DataDeleted != deleteData {
 				t.Fatalf("download = %s/%s data deleted %t", row.Phase, row.Detail, row.DataDeleted)
 			}
 			if _, err := os.Stat(payload); errors.Is(err, os.ErrNotExist) != deleteData {
@@ -161,7 +161,7 @@ func TestUserIgnoreTorrentKeepsSeeding(t *testing.T) {
 	row := s.waitFor(func(row *ent.Download) bool {
 		return row.TorrentObservation != nil && row.TorrentObservation.SeedingSeconds == 60
 	})
-	if before.Phase != download.PhaseAbandoned || row.Detail != detailUserIgnored || row.Retention != download.RetentionSeeding || row.Removal != nil {
+	if before.Phase != download.PhaseAbandoned || row.Detail != downloads.DetailUserIgnored || row.Retention != download.RetentionSeeding || row.Removal != nil {
 		t.Fatalf("download = %s/%s retention %s removal %v", row.Phase, row.Detail, row.Retention, row.Removal)
 	}
 	if _, err := os.Stat(payload); err != nil {
@@ -274,10 +274,10 @@ func TestUserActionsOnTVUsenetDownload(t *testing.T) {
 		phase                download.Phase
 		delete               string
 	}{
-		{"fail", `,"blocklist":true,"search":false`, detailUserFailed, download.PhaseFailed, "delete:queue:NZB-tv:1"},
-		{"remove", `,"deleteData":false`, detailUserRemoved, download.PhaseAbandoned, "delete:queue:NZB-tv:0"},
-		{"remove", `,"deleteData":true`, detailUserRemoved, download.PhaseAbandoned, "delete:queue:NZB-tv:1"},
-		{"ignore", ``, detailUserIgnored, download.PhaseAbandoned, ""},
+		{"fail", `,"blocklist":true,"search":false`, downloads.DetailUserFailed, download.PhaseFailed, "delete:queue:NZB-tv:1"},
+		{"remove", `,"deleteData":false`, downloads.DetailUserRemoved, download.PhaseAbandoned, "delete:queue:NZB-tv:0"},
+		{"remove", `,"deleteData":true`, downloads.DetailUserRemoved, download.PhaseAbandoned, "delete:queue:NZB-tv:1"},
+		{"ignore", ``, downloads.DetailUserIgnored, download.PhaseAbandoned, ""},
 	} {
 		t.Run(test.action+test.body, func(t *testing.T) {
 			f := newTVWorkerFixture(t, store.DatabaseConfig{})

@@ -96,12 +96,12 @@ func (app *App) requestTargetRedownloads(ctx context.Context, tx *store.Tx, id s
 		if target.Outcome == downloadtarget.OutcomeImported || target.Outcome == downloadtarget.OutcomeNotWanted {
 			continue
 		}
-		recent, err := tx.Catalog.Download.Query().Where(download.PhaseEQ(download.PhaseFailed), download.FailedAtGT(now.Add(-redownloadWindow)),
+		recent, err := tx.Catalog.Download.Query().Where(download.PhaseEQ(download.PhaseFailed), download.FailedAtGT(now.Add(-downloads.RedownloadWindow)),
 			download.HasTargetsWith(downloadtarget.ItemIDEQ(target.ItemID), downloadtarget.SlotDefinitionIDEQ(target.SlotDefinitionID))).Count(ctx)
 		if err != nil {
 			return err
 		}
-		if recent >= redownloadLimit {
+		if recent >= downloads.RedownloadLimit {
 			if err := tx.Publish(ctx, "activity", "search.intent_dropped", map[string]any{"type": "search.intent_dropped", "reason": "recurrence",
 				"itemId": strconv.FormatInt(target.ItemID, 10), "slot": target.SlotDefinitionID}); err != nil {
 				return err

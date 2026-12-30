@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
@@ -286,7 +288,7 @@ func TestProcessingHoldManualFail(t *testing.T) {
 	if _, err := s.app.ResolveDownloadProcessing(ownerContext(t), s.id, gen.ProcessingCallback{Manual: &manual}); err != nil {
 		t.Fatal(err)
 	}
-	s.wait(t, download.PhaseFailed, detailManualFail)
+	s.wait(t, download.PhaseFailed, downloads.DetailManualFail)
 	if n, _ := s.app.store.Catalog.Blocklist.Query().Count(t.Context()); n != 0 {
 		t.Fatal("a user fail of a hold blocklisted the release")
 	}

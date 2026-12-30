@@ -39,7 +39,7 @@ func (work attempt) downloadTVTorrent(ctx context.Context, row *ent.Download) er
 	if connection == nil || connection.Target != work.job.Args.TorrentTarget || connection.Blackhole != nil {
 		return retry("torrent_client_configuration_changed", observationDelay)
 	}
-	client := torrentDownloadClient{adapter: connection.Adapter}
+	client := downloads.TorrentDownloadClient{Adapter: connection.Adapter}
 	if row.AddIntent {
 		return work.observeTVTorrent(ctx, row, connection.Adapter)
 	}
@@ -112,7 +112,7 @@ func (work attempt) observeTVTorrent(ctx context.Context, row *ent.Download, ada
 		}
 		return work.recordTV(ctx, row, store.TVObservation{Phase: phase, Detail: "client_observation_unavailable"}, tvObserveAction, observationDelay)
 	}
-	observation := torrentObservation(found, row.ID, known)
+	observation := downloads.TorrentObservation(found, row.ID, known)
 	if match, ambiguous := found.Match(dlclient.ClientRef(known), row.ID); match != nil && !ambiguous {
 		updated, failure, err := work.applyDownloadPolicy(ctx, row, downloads.TorrentPolicySubject(adapter, "tv"), match)
 		if err != nil {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -203,7 +204,7 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client 
 		if err := work.validate(ctx, tx, current, source); err != nil {
 			return err
 		}
-		reserve, err := minimumFreeBytes(ctx, tx.Catalog)
+		reserve, err := downloads.MinimumFreeBytes(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}

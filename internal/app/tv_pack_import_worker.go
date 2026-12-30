@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
@@ -366,7 +368,7 @@ func (work tvPackImportAttempt) preparePlacement(ctx context.Context, id uuid.UU
 		if err := work.checkPackRecord(ctx, tx, snapshot, op); err != nil {
 			return err
 		}
-		reserve, err = minimumFreeBytes(ctx, tx.Catalog)
+		reserve, err = downloads.MinimumFreeBytes(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}

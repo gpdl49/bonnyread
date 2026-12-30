@@ -3,9 +3,12 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -21,21 +24,17 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/processing"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/processingrule"
-	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // GetProcessingRules serves GET /settings/processing-rules (DLD-075).
 func (app *App) GetProcessingRules(ctx context.Context) (gen.ProcessingRules, error) {
-	rows, err := app.store.Catalog.ProcessingRule.Query().
-		Order(ent.Asc(processingrule.FieldPosition), ent.Asc(processingrule.FieldID)).All(ctx)
+	rows, err := downloads.ProcessingRules(ctx, app.store.Catalog)
 	if err != nil {
 		return gen.ProcessingRules{}, err
 	}
 	out := gen.ProcessingRules{Items: make([]gen.ProcessingRule, 0, len(rows))}
 	for _, row := range rows {
-		out.Items = append(out.Items, processingRuleToGen(processingRuleFromRow(row)))
+		out.Items = append(out.Items, processingRuleToGen(downloads.ProcessingRuleFromRow(row)))
 	}
 	return out, nil
 }
@@ -57,20 +56,8 @@ func (app *App) ReplaceProcessingRules(ctx context.Context, input gen.Processing
 		rules = append(rules, rule)
 	}
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		if _, err := tx.Catalog.ProcessingRule.Delete().Exec(ctx); err != nil {
+		if err := downloads.ReplaceProcessingRules(ctx, tx, rules); err != nil {
 			return err
-		}
-		for position, rule := range rules {
-			scope, err := encodeJSON(rule.Scope)
-			if err != nil {
-				return err
-			}
-			if err := tx.Catalog.ProcessingRule.Create().SetID(rule.ID).SetName(rule.Name).SetEnabled(rule.Enabled).
-				SetPriority(rule.Priority).SetScope(scope).SetTimeoutSeconds(rule.TimeoutSeconds).
-				SetOnTimeout(processingrule.OnTimeout(rule.OnTimeout)).SetOnFailed(processingrule.OnFailed(rule.OnFailed)).
-				SetPosition(position).Exec(ctx); err != nil {
-				return err
-			}
 		}
 		return outboundSettingsChange(audit, "processing_rules", "updated", "processing_rules")
 	})
@@ -207,49 +194,26 @@ func (app *App) ResolveDownloadProcessing(ctx context.Context, id string, input 
 		if err != nil {
 			return err
 		}
-		if row.Phase != download.PhaseProcessing {
+		updated, err := downloads.ResolveProcessing(ctx, tx, row, callback, string(manual), publishDownloadRow,
+			func(ctx context.Context, tx *store.Tx, updated *ent.Download) error {
+				args, err := app.processingJobArgs(ctx, tx, updated)
+				if err != nil {
+					return err
+				}
+				args.Action = downloads.ProcessingResumeAction
+				_, err = app.enqueue(ctx, tx, args, 0)
+				return err
+			})
+		var invalid downloads.ProcessingCallbackError
+		switch {
+		case errors.Is(err, downloads.ErrNotProcessing):
 			return problem(http.StatusConflict, "not_processing", "The download is not held for processing.")
-		}
-		files := heldFiles(row.ProcessingFiles)
-		switch manual {
-		case gen.ProcessingManualImport:
-			files, err = processing.Apply(files, processing.Callback{Result: processing.Ready, Detail: processingManualImport})
-		case gen.ProcessingManualFail:
-			// A user fail resolves the hold as failed, overriding results
-			// already reported.
-			for i := range files {
-				files[i].Result, files[i].Detail = processing.Failed, processingManualFail
-			}
-		default:
-			files, err = processing.Apply(files, callback)
-		}
-		if err != nil {
-			return problem(http.StatusUnprocessableEntity, "validation_failed", err.Error())
-		}
-		held := make([]model.ProcessingFile, 0, len(files))
-		for _, f := range files {
-			held = append(held, model.ProcessingFile{Path: f.Path, Size: f.Size, Class: f.Class, Result: string(f.Result), Detail: f.Detail})
-		}
-		updated, err := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version), download.PhaseEQ(download.PhaseProcessing)).
-			SetProcessingFiles(held).AddVersion(1).Save(ctx)
-		if ent.IsNotFound(err) {
+		case errors.Is(err, downloads.ErrProcessingChanged):
 			return problem(http.StatusConflict, "not_processing", "The download changed; read it again.")
-		}
-		if err != nil {
+		case errors.As(err, &invalid):
+			return problem(http.StatusUnprocessableEntity, "validation_failed", invalid.Error())
+		case err != nil:
 			return err
-		}
-		if err := publishDownloadRow(ctx, tx, updated, updated.Version); err != nil {
-			return err
-		}
-		if done, _ := processing.Resolved(files); done {
-			args, err := app.processingJobArgs(ctx, tx, updated)
-			if err != nil {
-				return err
-			}
-			args.Action = processingResumeAction
-			if _, err := app.enqueue(ctx, tx, args, 0); err != nil {
-				return err
-			}
 		}
 		out = processingHold(updated)
 		return nil

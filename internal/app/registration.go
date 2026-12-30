@@ -30,7 +30,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 	return []registry.Module{
 		appModule{"workflow", func(r *registry.Registrar) error {
 			return registry.Job(r, &worker{app: app}, registry.JobOptions{
-				Queues: []string{tvQueue, tvSeasonSearchQueue, extractQueue},
+				Queues: []string{tvQueue, tvSeasonSearchQueue, downloads.ExtractQueue},
 				Timeout: func(args []byte) time.Duration {
 					return workflowTimeout((workArgs{}).Kind(), args)
 				},

@@ -1,80 +1,75 @@
-package app
+package downloads
 
 import (
 	"context"
 	"errors"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/downloads"
-
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/payload"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) error {
-	connection, err := work.app.torrentClient(ctx)
+func (work *Submission) Run(ctx context.Context, row *ent.Download) error {
+	connection, err := work.connection(ctx)
 	if err != nil {
 		return err
 	}
-	if connection == nil || connection.Target != work.job.Args.TorrentTarget {
-		return work.torrentRetry(ctx, row, "torrent_client_configuration_changed", observationDelay)
+	if connection == nil || connection.Target != work.target {
+		return work.retry(ctx, row, "torrent_client_configuration_changed", work.poll)
 	}
 	if connection.Blackhole != nil {
 		return work.blackholeDownload(ctx, row, connection)
 	}
-	client := torrentDownloadClient{adapter: connection.Adapter}
+	client := TorrentDownloadClient{Adapter: connection.Adapter}
 	if row.AddIntent {
-		return work.observeTorrent(ctx, row, client)
+		return work.observe(ctx, row, client)
 	}
 
 	data := []byte(row.NzbURL)
 	if !qbittorrent.Magnet(row.NzbURL) {
-		file, err := work.app.managed.FetchManagedPayload(ctx, row, true)
+		file, err := work.fetch(ctx, row)
 		if err != nil {
-			delay := observationDelay
+			delay := work.poll
 			var upstream *acquisition.RequestError
 			if errors.As(err, &upstream) {
 				if upstream.Class == "auth" || upstream.Class == "definition" {
-					return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "torrent_fetch_unavailable"}, nil, "", 0)
+					return work.record(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "torrent_fetch_unavailable"}, "", 0)
 				}
 				delay = max(delay, time.Until(upstream.RetryAt))
 			}
-			return work.torrentRetry(ctx, row, "torrent_fetch_unavailable", delay)
+			return work.retry(ctx, row, "torrent_fetch_unavailable", delay)
 		}
 		data = file
-		reason, err := work.contentCheck(ctx, row, "movie", downloads.TorrentFiles(data), client.adapter.Caps())
+		reason, err := work.content(ctx, row, "movie", TorrentFiles(data), client.Adapter.Caps())
 		if err != nil {
 			return err
 		}
 		if reason != "" {
-			return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: reason}, nil, "", 0)
+			return work.record(ctx, row, nzbfast.Observation{Phase: "failed", Detail: reason}, "", 0)
 		}
 	}
-	if err := client.Verify(ctx, work.app.downloadDir); err != nil {
-		return work.torrentRetry(ctx, row, "downloader_settings_unverified", observationDelay)
+	if err := client.Verify(ctx, work.root); err != nil {
+		return work.retry(ctx, row, "downloader_settings_unverified", work.poll)
 	}
-	return work.sendDownload(ctx, row, client, data)
+	return work.send(ctx, row, client, data)
 }
 
-// torrentDownloadClient binds a torrent Client adapter (DLD-017) to the
+// TorrentDownloadClient binds a torrent Client adapter (DLD-017) to the
 // existing durable workflow contract.
-type torrentDownloadClient struct {
-	adapter dlclient.TorrentAdapter
+type TorrentDownloadClient struct {
+	Adapter dlclient.TorrentAdapter
 }
 
-var _ downloader = torrentDownloadClient{}
-
-func (c torrentDownloadClient) Verify(ctx context.Context, _ string) error {
-	return c.adapter.Prepare(ctx)
+func (c TorrentDownloadClient) Verify(ctx context.Context, _ string) error {
+	return c.Adapter.Prepare(ctx)
 }
 
-func (c torrentDownloadClient) Add(ctx context.Context, marker string, data []byte) (nzbfast.AddReceipt, error) {
+func (c TorrentDownloadClient) Add(ctx context.Context, marker string, data []byte) (nzbfast.AddReceipt, error) {
 	fetched, err := payload.FromFetched(model.ProtocolTorrent, data)
 	if err != nil {
 		return nzbfast.AddReceipt{}, nzbfast.ErrRejected
@@ -85,23 +80,23 @@ func (c torrentDownloadClient) Add(ctx context.Context, marker string, data []by
 // AddPayload sends a typed payload (DLD-019). Only torrent payloads reach the
 // torrent client; any other kind, including inactive DDL link groups, is a
 // rejected add and never a client call.
-func (c torrentDownloadClient) AddPayload(ctx context.Context, req payload.AddRequest) (nzbfast.AddReceipt, error) {
-	ref, err := c.adapter.Add(ctx, dlclient.AddRequest{Marker: req.Marker, Payload: req.Payload})
+func (c TorrentDownloadClient) AddPayload(ctx context.Context, req payload.AddRequest) (nzbfast.AddReceipt, error) {
+	ref, err := c.Adapter.Add(ctx, dlclient.AddRequest{Marker: req.Marker, Payload: req.Payload})
 	if errors.Is(err, dlclient.ErrRejected) {
 		err = nzbfast.ErrRejected
 	}
 	return nzbfast.AddReceipt{ClientID: string(ref)}, err
 }
 
-func (c torrentDownloadClient) Observe(ctx context.Context, marker, hash string) (nzbfast.Observation, error) {
-	found, err := c.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(hash), Marker: marker})
+func (c TorrentDownloadClient) Observe(ctx context.Context, marker, hash string) (nzbfast.Observation, error) {
+	found, err := c.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(hash), Marker: marker})
 	if err != nil {
 		return nzbfast.Observation{}, err
 	}
-	return torrentObservation(found, marker, hash), nil
+	return TorrentObservation(found, marker, hash), nil
 }
 
-func (work attempt) torrentRetry(ctx context.Context, row *ent.Download, detail string, delay time.Duration) error {
+func (work *Submission) retry(ctx context.Context, row *ent.Download, detail string, delay time.Duration) error {
 	phase, action := string(row.Phase), "submit"
 	if row.AddIntent {
 		action = "observe"
@@ -109,10 +104,10 @@ func (work attempt) torrentRetry(ctx context.Context, row *ent.Download, detail 
 			phase = "submission_unknown"
 		}
 	}
-	return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: phase, Detail: detail}, nil, action, delay)
+	return work.record(ctx, row, nzbfast.Observation{Phase: phase, Detail: detail}, action, delay)
 }
 
-func torrentObservation(found dlclient.Snapshot, marker, hash string) nzbfast.Observation {
+func TorrentObservation(found dlclient.Snapshot, marker, hash string) nzbfast.Observation {
 	match, ambiguous := found.Match(dlclient.ClientRef(hash), marker)
 	if ambiguous {
 		return nzbfast.Observation{Phase: "submission_unknown", Detail: "ambiguous_torrent_marker"}
@@ -132,35 +127,4 @@ func torrentObservation(found dlclient.Snapshot, marker, hash string) nzbfast.Ob
 		observation.Storage = match.OutputPath
 	}
 	return observation
-}
-
-func (work attempt) inspectDownloadImport(ctx context.Context, id, storage string) (placement.Effect, error) {
-	if work.app.staged(storage) {
-		return work.app.inspectStaged(ctx, id, storage)
-	}
-	if work.job.Args.TorrentTarget == "" {
-		return work.inspectImportPayload(ctx, id, storage)
-	}
-	roots, ok := work.app.files.(interface {
-		TorrentFile(string, string, string) (string, error)
-		BlackholeEntry(string, string, string) (string, error)
-	})
-	if !ok {
-		return placement.Effect{}, errors.New("torrent payload inspection is unavailable")
-	}
-	connection, err := work.app.torrentClient(ctx)
-	if err != nil {
-		return placement.Effect{}, err
-	}
-	var source string
-	if connection != nil && connection.Blackhole != nil && connection.Target == work.job.Args.TorrentTarget {
-		source, err = roots.BlackholeEntry(connection.Blackhole.Completed, storage, id)
-	} else {
-		source, err = roots.TorrentFile(storage, qbittorrent.Category, id)
-	}
-	if err != nil {
-		return placement.Effect{}, err
-	}
-	fingerprint, err := work.app.files.Inspect(ctx, source)
-	return placement.Effect{ID: id, Source: source, Fingerprint: fingerprint}, err
 }

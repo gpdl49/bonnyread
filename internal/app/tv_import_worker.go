@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/riverqueue/river"
@@ -96,7 +98,7 @@ func (work attempt) importTV(ctx context.Context) error {
 	if issue, _ := inspectRoot(root); issue != "" || root.ReadOnly {
 		return work.retryTVImport(ctx, row, tvPlanRefusal(errTVImportRoot))
 	}
-	reserve, err := minimumFreeBytes(ctx, catalog)
+	reserve, err := downloads.MinimumFreeBytes(ctx, catalog)
 	if err != nil {
 		return err
 	}
