@@ -18,8 +18,14 @@ func (app *Service) IndexerCaps(ctx context.Context, row *ent.Indexer, purpose s
 	if err != nil {
 		return acquisition.Caps{}, err
 	}
-	if !force && state.CapsFetchedAt != nil && time.Since(*state.CapsFetchedAt) < 24*time.Hour {
-		return state.Caps, nil
+	if !force {
+		now := app.clock()
+		if state.CapsFetchedAt != nil && now.Sub(*state.CapsFetchedAt) < 24*time.Hour {
+			return state.Caps, nil
+		}
+		if facet := state.Facets["api"]; IndexerFacetBlocked(facet, now) {
+			return acquisition.Caps{}, &acquisition.RequestError{Class: facet.Class, RetryAt: facet.Until}
+		}
 	}
 	client, err := app.OutboundIndexer(ctx, row, purpose)
 	if err != nil {
@@ -37,7 +43,7 @@ func (app *Service) IndexerCaps(ctx context.Context, row *ent.Indexer, purpose s
 			return err
 		}
 		if probeErr == nil {
-			update := tx.Catalog.IndexerState.UpdateOneID(state.ID).SetCaps(caps).SetCapsFetchedAt(time.Now().UTC())
+			update := tx.Catalog.IndexerState.UpdateOneID(state.ID).SetCaps(caps).SetCapsFetchedAt(app.clock().UTC())
 			if force {
 				// An explicit connection test can recover facets disabled by credentials.
 				// Budget and transport cooldown are enforced independently.
