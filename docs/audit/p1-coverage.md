@@ -10,12 +10,12 @@ Audited commit `0b02dcd05c363bfc82e22f13fa90b09ac58e2735`, the starting head of 
 
 | Spec | Built | Built, untested | Partial | Missing | Planned | Moved or withdrawn | Outside P1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| [00-overview.md](../spec/00-overview.md) | 3 | 6 | 5 | 0 | 5 | 3 | 0 |
+| [00-overview.md](../spec/00-overview.md) | 4 | 6 | 4 | 0 | 5 | 3 | 0 |
 | [01-architecture.md](../spec/01-architecture.md) | 32 | 10 | 7 | 0 | 8 | 17 | 0 |
 | [02-domain-model.md](../spec/02-domain-model.md) | 67 | 6 | 21 | 0 | 5 | 8 | 9 |
 | [03-acquisition.md](../spec/03-acquisition.md) | 87 | 13 | 29 | 4 | 7 | 4 | 11 |
 | [04-evaluation.md](../spec/04-evaluation.md) | 71 | 2 | 19 | 5 | 7 | 5 | 2 |
-| [05-downloads.md](../spec/05-downloads.md) | 93 | 1 | 12 | 2 | 5 | 1 | 6 |
+| [05-downloads.md](../spec/05-downloads.md) | 94 | 1 | 12 | 2 | 4 | 1 | 6 |
 | [06-import.md](../spec/06-import.md) | 73 | 0 | 10 | 1 | 4 | 2 | 10 |
 | [07-profiles.md](../spec/07-profiles.md) | 83 | 6 | 10 | 1 | 1 | 2 | 5 |
 | [08-metadata.md](../spec/08-metadata.md) | 35 | 6 | 18 | 6 | 8 | 10 | 21 |
@@ -25,7 +25,7 @@ Audited commit `0b02dcd05c363bfc82e22f13fa90b09ac58e2735`, the starting head of 
 | [12-platform.md](../spec/12-platform.md) | 118 | 5 | 10 | 4 | 3 | 12 | 2 |
 | [13-deployment.md](../spec/13-deployment.md) | 19 | 13 | 4 | 0 | 8 | 19 | 0 |
 | [14-roadmap.md](../spec/14-roadmap.md) | 4 | 6 | 4 | 0 | 2 | 4 | 6 |
-| **Total** | 782 | 78 | 168 | 25 | 68 | 116 | 137 |
+| **Total** | 784 | 78 | 167 | 25 | 67 | 116 | 137 |
 
 **Evidence.** **C** means implementation read, including workflow and chart definitions. **T** means a test and its assertions were read. **I** means inferred user impact or a proposal. A named evidence entry supplies its code and test paths. No test inspection is a report of a passing run. **Decision record** identifies an approved scope or historical gate. Planned rows identify the scope covered by a task in the audited delivery plan. The “could join” column proposes task scope changes.
 
@@ -197,7 +197,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [OVR-009](../spec/00-overview.md#L84) | Planned | T07, R1, R8 · Specify the module boundary, implement the registrar and move P1 kinds behind it. Later kind implementations follow in their phases. |
 | [OVR-010](../spec/00-overview.md#L92) | Partial | C · The glossary says production SQLite/HA and adult in the current area text. D34–D36 supersede both. I · A reader can follow obsolete deployment guidance. |
 | [OVR-011](../spec/00-overview.md#L252) | Built, untested | C · The spec area sections give user outcomes and invariants and refer evaluation and implementation details to their owners. Several requirements also prescribe implementation contracts. |
-| [OVR-012](../spec/00-overview.md#L254) | Partial | C · DLD-005 and ACQ-112 are adapter-level obligations. There is no all-adapter evidence for consistent classification. I · An upstream string change may affect a safety decision. |
+| [OVR-012](../spec/00-overview.md#L254) | Built | P7 · Each download client adapter classifies external text into typed values, with table-driven fixtures for all supported clients [#482](https://github.com/gpdl49/bonnyread/pull/482). Gateway errors and generic refusals while adding stay uncertain. |
 | [OVR-013](../spec/00-overview.md#L256) | Built | PARSER · CI pins reference parser corpora, checks exception inventory and compares attribute results. |
 | [OVR-014](../spec/00-overview.md#L260) | Built, untested | C · Metadata, Cardigann and OIDC implementations use direct configured origins. See EGRESS and PLT-117 for the shared transport boundary. |
 | [OVR-015](../spec/00-overview.md#L262) | Built | CARD / DATASET · Definition and mapping inputs are fetched by pin at test/runtime, with validation before use. |
@@ -609,7 +609,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [DLD-051](../spec/05-downloads.md#L243), [DLD-052](../spec/05-downloads.md#L261) | Built | POLICY · Observation tests exercise the clock categories and default policy conditions. |
 | [DLD-053](../spec/05-downloads.md#L263) | Built | G7 · Clocks stand still during a node or route outage and continue afterwards, without blocklisting [#474](https://github.com/gpdl49/bonnyread/pull/474). Fake-clock and probe tests cover late polls, recovery, restart, node and route isolation, proxies and NZBFast. |
 | [DLD-054](../spec/05-downloads.md#L265) | Built | POLICY · Observation tests exercise the clock categories and default policy conditions. |
-| [DLD-055](../spec/05-downloads.md#L281) | Planned | P7 · Change the locked NZB path from import_blocked/password_required to failure, blocklisting and replacement search. POLICY tests cover other immediate conditions. |
+| [DLD-055](../spec/05-downloads.md#L281) | Built | P7 · A password lock confirmed by NZBFast history fails the Download, blocklists the release and searches again [#482](https://github.com/gpdl49/bonnyread/pull/482). Fresh pack searches are V10. POLICY tests cover the other immediate conditions. |
 | [DLD-056](../spec/05-downloads.md#L283), [DLD-057](../spec/05-downloads.md#L285), [DLD-058](../spec/05-downloads.md#L296), [DLD-059](../spec/05-downloads.md#L298), [DLD-060](../spec/05-downloads.md#L312) | Built | POLICY · Table tests exercise pure policy selection, actions, priorities, simulation, default dispositions and fresh defaults. |
 | [DLD-062](../spec/05-downloads.md#L320), [DLD-063](../spec/05-downloads.md#L322), [DLD-064](../spec/05-downloads.md#L324) | Built | POLICY · Content policy supports configured groups, grab/metadata checkpoints and archive allowance. App tests exercise both early and metadata paths for single downloads. |
 | [DLD-065](../spec/05-downloads.md#L326) | Planned | V7 · Apply content checks to completed packs as for episodes. |
