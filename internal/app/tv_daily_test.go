@@ -1,6 +1,9 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"bytes"
 	"context"
 	"fmt"
@@ -149,9 +152,9 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	// Episode 2 aired on the UTC date of episode 1. Episodes 3 and 4 share
 	// an air date, so neither can be identified by a daily name.
 	local, utcDate, shared, runtime := "2021-03-04", "2021-03-05", "2021-03-08", 42
-	series, _, err := h.core.store.IngestTVSeries(ctx, store.TVCatalogSeries{
+	series, _, err := tvcatalog.IngestTVSeries(ctx, h.core.store, model.TVCatalogSeries{
 		TVDBID: 909, Title: "Evening Ledger", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "23:30"},
-		Seasons: []store.TVCatalogSeason{{TVDBID: 919, Number: 2021, Episodes: []store.TVCatalogEpisode{
+		Seasons: []model.TVCatalogSeason{{TVDBID: 919, Number: 2021, Episodes: []model.TVCatalogEpisode{
 			{TVDBID: 9101, Title: "Late Ballots", Number: 1, AirDate: &local, RuntimeMin: &runtime},
 			{TVDBID: 9102, Title: "Morning After", Number: 2, AirDate: &utcDate, RuntimeMin: &runtime},
 			{TVDBID: 9103, Title: "Double Bill A", Number: 3, AirDate: &shared, RuntimeMin: &runtime},

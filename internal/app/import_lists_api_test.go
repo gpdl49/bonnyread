@@ -1,6 +1,9 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"errors"
 	"net/http"
 	"testing"
@@ -35,8 +38,8 @@ func testImportListAPI(t *testing.T, config store.DatabaseConfig) {
 	c.User.Create().SetID("boss").SetKind("human").SetUsername("boss").SetUsernameFolded("boss").SetRole("owner").SaveX(t.Context())
 	ctx := httpapi.WithPrincipal(t.Context(), access.Principal{UserID: "boss", Grants: []string{"*"}, CredentialKind: access.CredentialSession, CredentialID: "test"})
 	app := f.app
-	series, _, err := db.IngestTVSeries(ctx, store.TVCatalogSeries{TVDBID: 710, Title: "An API Series", Seasons: []store.TVCatalogSeason{
-		{TVDBID: 712, Number: 1, Episodes: []store.TVCatalogEpisode{{TVDBID: 801, Number: 1}}},
+	series, _, err := tvcatalog.IngestTVSeries(ctx, db, model.TVCatalogSeries{TVDBID: 710, Title: "An API Series", Seasons: []model.TVCatalogSeason{
+		{TVDBID: 712, Number: 1, Episodes: []model.TVCatalogEpisode{{TVDBID: 801, Number: 1}}},
 	}})
 	if err != nil {
 		t.Fatal(err)

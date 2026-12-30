@@ -1,6 +1,8 @@
-package tvassemble
+package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
+
 	"errors"
 	"testing"
 	"time"
@@ -29,7 +31,7 @@ func TestIngestAssembledSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	series, created, err := Ingest(ctx, db, snapshot)
+	series, created, err := ingestAssembled(ctx, db, snapshot)
 	if err != nil || !created {
 		t.Fatalf("first ingestion: created %v (%v)", created, err)
 	}
@@ -63,11 +65,11 @@ func TestIngestAssembledSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if replayed, created, err := Ingest(ctx, db, again); err != nil || created || replayed.ID != series.ID {
+	if replayed, created, err := ingestAssembled(ctx, db, again); err != nil || created || replayed.ID != series.ID {
 		t.Fatalf("replay = %v, created %v (%v)", replayed, created, err)
 	}
 	again.Seasons[1].Episodes[0].Name = "Retitled"
-	if _, _, err := Ingest(ctx, db, again); !errors.Is(err, store.ErrTVCatalogDiffers) {
+	if _, _, err := ingestAssembled(ctx, db, again); !errors.Is(err, ErrTVCatalogDiffers) {
 		t.Fatalf("changed snapshot: %v", err)
 	}
 }
@@ -76,13 +78,13 @@ func TestIngestRejectsUnusableSnapshots(t *testing.T) {
 	db := openStore(t)
 	for _, test := range []struct {
 		name   string
-		change func(*Snapshot)
+		change func(*tvassemble.Snapshot)
 	}{
-		{"another authority", func(s *Snapshot) { s.Series.Ref.Source = "other" }},
-		{"no schedule", func(s *Snapshot) { s.Series.Airing = nil }},
-		{"season reference kind", func(s *Snapshot) { s.Seasons[1].Ref.Kind = metadata.Episode }},
-		{"non-canonical episode ID", func(s *Snapshot) { s.Seasons[1].Episodes[1].Ref.ID = "0502" }},
-		{"episode in another season", func(s *Snapshot) { s.Seasons[1].Episodes[1].SeasonNumber = 2 }},
+		{"another authority", func(s *tvassemble.Snapshot) { s.Series.Ref.Source = "other" }},
+		{"no schedule", func(s *tvassemble.Snapshot) { s.Series.Airing = nil }},
+		{"season reference kind", func(s *tvassemble.Snapshot) { s.Seasons[1].Ref.Kind = metadata.Episode }},
+		{"non-canonical episode ID", func(s *tvassemble.Snapshot) { s.Seasons[1].Episodes[1].Ref.ID = "0502" }},
+		{"episode in another season", func(s *tvassemble.Snapshot) { s.Seasons[1].Episodes[1].SeasonNumber = 2 }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			snapshot, err := assemble(t, fixtures())
@@ -90,7 +92,7 @@ func TestIngestRejectsUnusableSnapshots(t *testing.T) {
 				t.Fatal(err)
 			}
 			test.change(&snapshot)
-			if series, created, err := Ingest(t.Context(), db, snapshot); err == nil || series != nil || created {
+			if series, created, err := ingestAssembled(t.Context(), db, snapshot); err == nil || series != nil || created {
 				t.Fatalf("got %v, %v, %v, want an error", series, created, err)
 			}
 			if count, err := db.Catalog.ExternalID.Query().Count(t.Context()); err != nil || count != 0 {
@@ -103,17 +105,17 @@ func TestIngestRejectsUnusableSnapshots(t *testing.T) {
 func TestIngestIMDbLinkAlreadyOwned(t *testing.T) {
 	ctx := t.Context()
 	db := openStore(t)
-	snapshot := Snapshot{Series: Series{
-		Ref: tvdbRef(metadata.Series, 111), Name: "Indigo Crossing",
+	snapshot := tvassemble.Snapshot{Series: tvassemble.Series{
+		Ref: ref(metadata.Series, 111), Name: "Indigo Crossing",
 		IMDbID: "tt0000111", Airing: &metadatarepo.TVDBAiring{},
 	}}
-	first, created, err := Ingest(ctx, db, snapshot)
+	first, created, err := ingestAssembled(ctx, db, snapshot)
 	if err != nil || !created {
 		t.Fatalf("first ingest: created %v (%v)", created, err)
 	}
-	snapshot.Series.Ref = tvdbRef(metadata.Series, 222)
+	snapshot.Series.Ref = ref(metadata.Series, 222)
 	snapshot.Series.Name = "Cobalt Crossing"
-	second, created, err := Ingest(ctx, db, snapshot)
+	second, created, err := ingestAssembled(ctx, db, snapshot)
 	if err != nil || !created || first.ID == second.ID {
 		t.Fatalf("second ingest: created %v (%v)", created, err)
 	}

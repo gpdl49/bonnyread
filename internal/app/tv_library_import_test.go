@@ -1,6 +1,9 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"errors"
 	"strconv"
 	"testing"
@@ -32,8 +35,8 @@ func TestTVLibraryImportAdoptsFolderInPlace(t *testing.T) {
 		f := newTVImportFixture(t, database)
 		core, catalog := f.app, f.app.store.Catalog
 		year := 2019
-		series, _, err := core.store.IngestTVSeries(ctx, store.TVCatalogSeries{TVDBID: 202, Title: "Quiet Coast", Year: &year,
-			Seasons: []store.TVCatalogSeason{{TVDBID: 401, Number: 1, Episodes: []store.TVCatalogEpisode{
+		series, _, err := tvcatalog.IngestTVSeries(ctx, core.store, model.TVCatalogSeries{TVDBID: 202, Title: "Quiet Coast", Year: &year,
+			Seasons: []model.TVCatalogSeason{{TVDBID: 401, Number: 1, Episodes: []model.TVCatalogEpisode{
 				{TVDBID: 501, Title: "Arrival", Number: 1}, {TVDBID: 502, Title: "Fog", Number: 2},
 			}}}})
 		f.must(err)

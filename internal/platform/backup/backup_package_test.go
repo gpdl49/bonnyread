@@ -1,6 +1,8 @@
 package backup_test
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
+
 	"archive/tar"
 	"bytes"
 	"context"
@@ -158,12 +160,16 @@ func seedSyntheticCatalog(t *testing.T, db *sql.DB) {
 func seedTVDownloads(t *testing.T, catalog *store.Store) []*ent.Download {
 	t.Helper()
 	ctx := t.Context()
-	series, _, err := catalog.IngestTVSeries(ctx, store.TVCatalogSeries{
-		TVDBID: 900, Title: "Synthetic Series",
-		Seasons: []store.TVCatalogSeason{{
-			TVDBID: 910, Number: 1,
-			Episodes: []store.TVCatalogEpisode{{TVDBID: 930, Number: 1, Title: "Pilot"}},
-		}},
+	var series *ent.Entity
+	err := catalog.Transact(ctx, func(tx *store.Tx) (err error) {
+		series, err = storetest.SeedTVSeries(t, ctx, tx.Catalog, model.TVCatalogSeries{
+			TVDBID: 900, Title: "Synthetic Series",
+			Seasons: []model.TVCatalogSeason{{
+				TVDBID: 910, Number: 1,
+				Episodes: []model.TVCatalogEpisode{{TVDBID: 930, Number: 1, Title: "Pilot"}},
+			}},
+		})
+		return err
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -183,10 +189,7 @@ func seedTVDownloads(t *testing.T, catalog *store.Store) []*ent.Download {
 	var slot *ent.ItemSlot
 	if err := catalog.Transact(ctx, func(tx *store.Tx) error {
 		var err error
-		slot, _, err = tx.SetTVEpisodeMonitoring(ctx, store.TVMonitoringInput{
-			SeriesID: series.ID, EpisodeID: episode.ID, QualityProfileID: profile.ID,
-			RootFolderID: rootID, SlotDefinitionID: slotID, Path: "tvdb-900", Monitored: true,
-		})
+		slot, err = storetest.SeedTVItemSlot(ctx, tx.Catalog, series.ID, episode.ID, profile.ID, rootID, slotID, "tvdb-900", true)
 		return err
 	}); err != nil {
 		t.Fatal(err)

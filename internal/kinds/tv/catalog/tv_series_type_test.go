@@ -1,6 +1,9 @@
-package store
+package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"fmt"
 	"testing"
 
@@ -10,10 +13,10 @@ import (
 )
 
 // season returns an invented season with count episodes dated from firstAired.
-func heuristicSeason(number, count int, firstAired string) TVCatalogSeason {
-	season := TVCatalogSeason{TVDBID: int64(number) + 1, Number: number}
+func heuristicSeason(number, count int, firstAired string) model.TVCatalogSeason {
+	season := model.TVCatalogSeason{TVDBID: int64(number) + 1, Number: number}
 	for n := 1; n <= count; n++ {
-		episode := TVCatalogEpisode{TVDBID: int64(number*1000 + n), Number: n}
+		episode := model.TVCatalogEpisode{TVDBID: int64(number*1000 + n), Number: n}
 		if firstAired != "" {
 			date := firstAired
 			episode.AirDate = &date
@@ -26,18 +29,18 @@ func heuristicSeason(number, count int, firstAired string) TVCatalogSeason {
 func TestSuggestTVSeriesType(t *testing.T) {
 	for _, test := range []struct {
 		name    string
-		seasons []TVCatalogSeason
+		seasons []model.TVCatalogSeason
 		daily   bool
 	}{
-		{"year seasons with a large one", []TVCatalogSeason{heuristicSeason(2025, 101, "2025-01-01"), heuristicSeason(2026, 3, "2026-01-01")}, true},
-		{"undated large year season", []TVCatalogSeason{heuristicSeason(2025, 101, "")}, true},
-		{"specials are ignored", []TVCatalogSeason{heuristicSeason(0, 2, "2025-03-01"), heuristicSeason(2025, 150, "2025-01-02")}, true},
-		{"exactly 100 episodes", []TVCatalogSeason{heuristicSeason(2025, 100, "2025-01-01")}, false},
-		{"numbered seasons", []TVCatalogSeason{heuristicSeason(1, 200, "2025-01-01")}, false},
-		{"one numbered season among years", []TVCatalogSeason{heuristicSeason(1, 10, "2024-01-01"), heuristicSeason(2025, 150, "2025-01-01")}, false},
-		{"number is not the air year", []TVCatalogSeason{heuristicSeason(2025, 150, "2019-05-01")}, false},
-		{"implausible year", []TVCatalogSeason{heuristicSeason(1899, 150, "")}, false},
-		{"only specials", []TVCatalogSeason{heuristicSeason(0, 150, "2025-01-01")}, false},
+		{"year seasons with a large one", []model.TVCatalogSeason{heuristicSeason(2025, 101, "2025-01-01"), heuristicSeason(2026, 3, "2026-01-01")}, true},
+		{"undated large year season", []model.TVCatalogSeason{heuristicSeason(2025, 101, "")}, true},
+		{"specials are ignored", []model.TVCatalogSeason{heuristicSeason(0, 2, "2025-03-01"), heuristicSeason(2025, 150, "2025-01-02")}, true},
+		{"exactly 100 episodes", []model.TVCatalogSeason{heuristicSeason(2025, 100, "2025-01-01")}, false},
+		{"numbered seasons", []model.TVCatalogSeason{heuristicSeason(1, 200, "2025-01-01")}, false},
+		{"one numbered season among years", []model.TVCatalogSeason{heuristicSeason(1, 10, "2024-01-01"), heuristicSeason(2025, 150, "2025-01-01")}, false},
+		{"number is not the air year", []model.TVCatalogSeason{heuristicSeason(2025, 150, "2019-05-01")}, false},
+		{"implausible year", []model.TVCatalogSeason{heuristicSeason(1899, 150, "")}, false},
+		{"only specials", []model.TVCatalogSeason{heuristicSeason(0, 150, "2025-01-01")}, false},
 		{"no seasons", nil, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -61,7 +64,7 @@ func TestNewTVTitleNeedsExplicitType(t *testing.T) {
 	db := openTVTestStore(t)
 	for i, choice := range []*title.SeriesType{nil, new(title.SeriesTypeDaily), new(title.SeriesTypeAnime), new(title.SeriesTypeStandard)} {
 		series := createTVTestSeries(t, db, int64(700+i)) // Suggested daily.
-		show, err := db.CreateTVTitle(ctx, TVTitleInput{SeriesID: series.ID, SeriesType: choice})
+		show, err := db.CreateTVTitle(ctx, store.TVTitleInput{SeriesID: series.ID, SeriesType: choice})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,9 +86,9 @@ func TestSetTVSeriesType(t *testing.T) {
 	set := func(seriesID int64, choice title.SeriesType) bool {
 		t.Helper()
 		var changed bool
-		if err := db.Transact(ctx, func(tx *Tx) error {
+		if err := db.Transact(ctx, func(tx *store.Tx) error {
 			var err error
-			changed, err = tx.SetTVSeriesType(ctx, seriesID, choice)
+			changed, err = SetTVSeriesType(ctx, tx, seriesID, choice)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -126,8 +129,8 @@ func TestSetTVSeriesType(t *testing.T) {
 	}
 
 	// A series that is not in the catalog is not found.
-	err := db.Transact(ctx, func(tx *Tx) error {
-		_, err := tx.SetTVSeriesType(ctx, 999_999, title.SeriesTypeDaily)
+	err := db.Transact(ctx, func(tx *store.Tx) error {
+		_, err := SetTVSeriesType(ctx, tx, 999_999, title.SeriesTypeDaily)
 		return err
 	})
 	if !ent.IsNotFound(err) {

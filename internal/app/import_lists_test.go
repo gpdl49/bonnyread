@@ -1,6 +1,8 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	"errors"
 	"io"
 	"net/http"
@@ -55,8 +57,8 @@ func testImportListSync(t *testing.T, config store.DatabaseConfig) {
 	f := newTVImportFixture(t, config)
 	db := f.app.store
 	c := db.Catalog
-	series, _, err := db.IngestTVSeries(ctx, store.TVCatalogSeries{TVDBID: 510, Title: "A Listed Series", Seasons: []store.TVCatalogSeason{
-		{TVDBID: 512, Number: 1, Episodes: []store.TVCatalogEpisode{{TVDBID: 601, Number: 1}, {TVDBID: 602, Number: 2}}},
+	series, _, err := tvcatalog.IngestTVSeries(ctx, db, model.TVCatalogSeries{TVDBID: 510, Title: "A Listed Series", Seasons: []model.TVCatalogSeason{
+		{TVDBID: 512, Number: 1, Episodes: []model.TVCatalogEpisode{{TVDBID: 601, Number: 1}, {TVDBID: 602, Number: 2}}},
 	}})
 	if err != nil {
 		t.Fatal(err)

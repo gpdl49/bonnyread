@@ -1,6 +1,8 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -62,12 +64,12 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 
 	ingest := func(tvdb int64, seasons int) (int64, []int64) {
 		t.Helper()
-		input := store.TVCatalogSeries{TVDBID: tvdb, Title: fmt.Sprintf("Series %d", tvdb)}
+		input := model.TVCatalogSeries{TVDBID: tvdb, Title: fmt.Sprintf("Series %d", tvdb)}
 		for n := range seasons {
 			id := tvdb*1000 + int64(n)*10
-			input.Seasons = append(input.Seasons, store.TVCatalogSeason{TVDBID: id, Number: n, Episodes: []store.TVCatalogEpisode{{TVDBID: id + 1, Number: 1}, {TVDBID: id + 2, Number: 2}}})
+			input.Seasons = append(input.Seasons, model.TVCatalogSeason{TVDBID: id, Number: n, Episodes: []model.TVCatalogEpisode{{TVDBID: id + 1, Number: 1}, {TVDBID: id + 2, Number: 2}}})
 		}
-		series, _, err := app.store.IngestTVSeries(ctx, input)
+		series, _, err := tvcatalog.IngestTVSeries(ctx, app.store, input)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,6 +1,10 @@
-package store
+package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"context"
 	"errors"
 	"fmt"
@@ -13,15 +17,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 )
-
-// ErrTVRefreshConflict means that a valid snapshot cannot be applied without
-// guessing what happened to a stored row that the snapshot does not list, or
-// that a TVDB ID already belongs to something else. Nothing is written.
-var ErrTVRefreshConflict = errors.New("tv_refresh_conflict")
-
-// ErrTVRefreshStale means that the catalog already holds the result of a fetch
-// that started later. Nothing is written, and the caller can drop the snapshot.
-var ErrTVRefreshStale = errors.New("tv_refresh_stale")
 
 // TVRefreshedEvent is published on the "tv" topic, in the refresh transaction,
 // when a refresh changes metadata. The data is a TVRefreshDelta.
@@ -53,7 +48,7 @@ func (rows TVRefreshRows) empty() bool {
 func addTVRow(rows *[]string, id int64) { *rows = append(*rows, strconv.FormatInt(id, 10)) }
 
 func tvRefreshConflict(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", ErrTVRefreshConflict, fmt.Sprintf(format, args...))
+	return fmt.Errorf("%w: %s", model.ErrTVRefreshConflict, fmt.Sprintf(format, args...))
 }
 
 // RefreshTVSeries applies a complete TVDB snapshot to a series that is already
@@ -67,25 +62,25 @@ func tvRefreshConflict(format string, args ...any) error {
 //
 // Rows that the snapshot omits are kept and are not marked as removed. If such a
 // row holds a number that the snapshot gives to another row, the error is
-// ErrTVRefreshConflict. An unknown series returns an ent not-found error.
+// model.ErrTVRefreshConflict. An unknown series returns an ent not-found error.
 //
 // input.FetchStartedAt is stored as the series' refreshed_at. A snapshot whose
 // fetch started before the stored time, or before the series was added if it has
-// never been refreshed, returns ErrTVRefreshStale. If the time equals the stored
+// never been refreshed, returns model.ErrTVRefreshStale. If the time equals the stored
 // time, the stored series is returned and nothing is written: it is a replay, or
 // another node's fetch, and the first one applied wins.
-func (store *Store) RefreshTVSeries(ctx context.Context, input TVCatalogSeries) (*ent.Entity, error) {
-	if err := input.validateRefresh(); err != nil {
+func RefreshTVSeries(ctx context.Context, db *store.Store, input model.TVCatalogSeries) (*ent.Entity, error) {
+	if err := validateRefresh(input); err != nil {
 		return nil, err
 	}
 	fetchedAt := tvFetchTime(input.FetchStartedAt)
-	seasons, err := input.resolve()
+	seasons, err := resolveSeries(input)
 	if err != nil {
 		return nil, err
 	}
 	var series *ent.Entity
-	err = store.Transact(ctx, func(tx *Tx) error {
-		known, err := tx.Catalog.ExternalID.Query().Where(tvdbIdentity(entity.KindSeries.String(), input.TVDBID)).WithEntity().Only(ctx)
+	err = db.Transact(ctx, func(tx *store.Tx) error {
+		known, err := tx.Catalog.ExternalID.Query().Where(catalogrow.TVDBIdentity(entity.KindSeries.String(), input.TVDBID)).WithEntity().Only(ctx)
 		if err != nil {
 			return fmt.Errorf("TVDB series %d: %w", input.TVDBID, err)
 		}
@@ -104,7 +99,7 @@ func (store *Store) RefreshTVSeries(ctx context.Context, input TVCatalogSeries) 
 			}
 		}
 		if fetchedAt.Before(tvFetchTime(applied)) {
-			return fmt.Errorf("%w: TVDB series %d", ErrTVRefreshStale, input.TVDBID)
+			return fmt.Errorf("%w: TVDB series %d", model.ErrTVRefreshStale, input.TVDBID)
 		}
 		refresh, err := loadTVRefresh(ctx, tx, row)
 		if err != nil {
@@ -145,7 +140,7 @@ func tvFetchTime(value time.Time) time.Time { return value.UTC().Truncate(time.M
 
 // validateRefresh rejects a snapshot that contradicts itself. Dates are checked
 // by resolve.
-func (input TVCatalogSeries) validateRefresh() error {
+func validateRefresh(input model.TVCatalogSeries) error {
 	if input.TVDBID <= 0 {
 		return errors.New("TVDB series ID must be positive")
 	}
@@ -192,7 +187,7 @@ func negative(value *int) bool { return value != nil && *value < 0 }
 // tvRefresh holds the stored rows of one series. Rows without an active TVDB ID
 // are only in the slices.
 type tvRefresh struct {
-	tx           *Tx
+	tx           *store.Tx
 	series       *ent.Entity
 	seasons      []*ent.Entity
 	episodes     []*ent.Item
@@ -204,73 +199,28 @@ type tvRefresh struct {
 	delta        TVRefreshDelta
 }
 
-func loadTVRefresh(ctx context.Context, tx *Tx, series *ent.Entity) (*tvRefresh, error) {
-	refresh := &tvRefresh{
+func loadTVRefresh(ctx context.Context, tx *store.Tx, series *ent.Entity) (*tvRefresh, error) {
+	rows, err := catalogrow.ReadTVRefreshSnapshot(ctx, tx.Catalog, series)
+	if err != nil {
+		return nil, err
+	}
+	return &tvRefresh{
 		tx: tx, series: series,
-		seasonByID: map[int64]*ent.Entity{}, episodeByID: map[int64]*ent.Item{}, seasonByRow: map[int64]*ent.Entity{},
+		seasons: rows.Seasons, episodes: rows.Episodes, seasonByID: rows.SeasonByID, episodeByID: rows.EpisodeByID, seasonByRow: rows.SeasonByRow,
 		listedRow: map[int64]bool{}, listedNodeID: map[int64]bool{},
 		delta: TVRefreshDelta{
 			Type: TVRefreshedEvent, SeriesID: series.ID,
 			Seasons:  TVRefreshRows{Added: []string{}, Updated: []string{}, Renumbered: []string{}},
 			Episodes: TVRefreshRows{Added: []string{}, Updated: []string{}, Renumbered: []string{}},
 		},
-	}
-	inSeries := entity.And(entity.KindEQ(entity.KindSeason), entity.ParentIDEQ(series.ID))
-	var err error
-	if refresh.seasons, err = tx.Catalog.Entity.Query().Where(inSeries).All(ctx); err != nil {
-		return nil, err
-	}
-	if refresh.episodes, err = tx.Catalog.Item.Query().Where(item.KindEQ(item.KindEpisode), item.HasContainerWith(inSeries)).
-		WithEpisodeInfo().All(ctx); err != nil {
-		return nil, err
-	}
-	nodes := make(map[int64]*ent.Item, len(refresh.episodes))
-	for _, node := range refresh.episodes {
-		if node.Edges.EpisodeInfo == nil {
-			return nil, fmt.Errorf("catalog episode %d has no episode info", node.ID)
-		}
-		nodes[node.ID] = node
-	}
-	for _, season := range refresh.seasons {
-		refresh.seasonByRow[season.ID] = season
-	}
-	active := externalid.And(externalid.ProviderEQ("tvdb"), externalid.StateEQ(externalid.StateActive))
-	ids, err := tx.Catalog.ExternalID.Query().Where(active, externalid.Or(
-		externalid.And(externalid.NamespaceEQ(entity.KindSeason.String()), externalid.HasEntityWith(inSeries)),
-		externalid.And(externalid.NamespaceEQ(item.KindEpisode.String()), externalid.HasItemWith(item.HasContainerWith(inSeries))),
-	)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, id := range ids {
-		value, err := strconv.ParseInt(id.Value, 10, 64)
-		if err != nil {
-			return nil, fmt.Errorf("catalog has an invalid TVDB %s ID: %w", id.Namespace, err)
-		}
-		if id.EntityID != nil {
-			refresh.seasonByID[value] = refresh.seasonByRow[*id.EntityID]
-		} else if node := nodes[*id.ItemID]; node != nil {
-			refresh.episodeByID[value] = node
-		}
-	}
-	return refresh, nil
-}
-
-// TVRefreshEpisodes loads verified episode identities from the caller's snapshot.
-// R8 moves this catalogue read with the TV refresh repository.
-func (tx *Tx) TVRefreshEpisodes(ctx context.Context, series *ent.Entity) (map[int64]*ent.Item, error) {
-	refresh, err := loadTVRefresh(ctx, tx, series)
-	if err != nil {
-		return nil, err
-	}
-	return refresh.episodeByID, nil
+	}, nil
 }
 
 // checkIdentities marks the listed rows and refuses to add an ID that the
 // catalog already uses in another series or has retired.
 func (refresh *tvRefresh) checkIdentities(ctx context.Context, seasons []resolvedTVSeason) error {
 	unused := func(namespace string, id int64) error {
-		used, err := refresh.tx.Catalog.ExternalID.Query().Where(tvdbIdentity(namespace, id)).Exist(ctx)
+		used, err := refresh.tx.Catalog.ExternalID.Query().Where(catalogrow.TVDBIdentity(namespace, id)).Exist(ctx)
 		if err == nil && used {
 			err = tvRefreshConflict("TVDB %s %d is retired or belongs to another series", namespace, id)
 		}
@@ -356,14 +306,14 @@ func (parking *tvParking) number() int {
 
 // availabilityImpact covers old and new season membership, including changes
 // across the specials boundary and changes to an episode's release status.
-func (refresh *tvRefresh) availabilityImpact(seasons []resolvedTVSeason) AvailabilityImpact {
-	var impact AvailabilityImpact
+func (refresh *tvRefresh) availabilityImpact(seasons []resolvedTVSeason) store.AvailabilityImpact {
+	var impact store.AvailabilityImpact
 	for _, season := range seasons {
-		target := AvailabilitySeason{SeriesID: refresh.series.ID, Specials: season.Number == 0}
+		target := store.AvailabilitySeason{SeriesID: refresh.series.ID, Specials: season.Number == 0}
 		if row := refresh.seasonByID[season.TVDBID]; row != nil {
 			target.ID = row.ID
 			if (*row.Number == 0) != target.Specials || row.CatalogState == entity.CatalogStateTombstoned {
-				impact.Seasons = append(impact.Seasons, target, AvailabilitySeason{
+				impact.Seasons = append(impact.Seasons, target, store.AvailabilitySeason{
 					ID: row.ID, SeriesID: refresh.series.ID, Specials: *row.Number == 0,
 				})
 				for _, node := range refresh.episodes {
@@ -410,7 +360,7 @@ func (refresh *tvRefresh) applySeasons(ctx context.Context, seasons []resolvedTV
 	for i, season := range seasons {
 		row, err := refresh.seasonByID[season.TVDBID], error(nil)
 		if row == nil {
-			if row, err = createTVSeason(ctx, refresh.tx, refresh.series, season.TVSeasonInput); err != nil {
+			if row, err = catalogrow.CreateTVSeason(ctx, refresh.tx.Catalog, refresh.series, season.TVSeasonInput); err != nil {
 				return nil, fmt.Errorf("TVDB season %d: %w", season.TVDBID, err)
 			}
 			addTVRow(&refresh.delta.Seasons.Added, row.ID)
@@ -427,7 +377,7 @@ func (refresh *tvRefresh) applySeasons(ctx context.Context, seasons []resolvedTV
 		}
 		if renumbered || updated {
 			row, err = catalog.Entity.UpdateOneID(row.ID).SetNumber(season.Number).SetTitle(season.Title).
-				SetSortTitle(refreshedSortTitle(row, season.Title)).SetCleanTitle(cleanTVTitle(season.Title)).
+				SetSortTitle(refreshedSortTitle(row, season.Title)).SetCleanTitle(catalogrow.CleanTitle(season.Title)).
 				SetCatalogState(entity.CatalogStateComplete).Save(ctx)
 		}
 		if err != nil {
@@ -477,7 +427,7 @@ func (refresh *tvRefresh) applyEpisodes(ctx context.Context, seasons []resolvedT
 				err = refresh.applyEpisode(ctx, node, rows[i], episode)
 			} else {
 				var added *ent.EpisodeInfo
-				if added, err = createTVEpisode(ctx, refresh.tx, rows[i], episode); err == nil {
+				if added, err = catalogrow.CreateTVEpisode(ctx, refresh.tx.Catalog, rows[i], episode); err == nil {
 					addTVRow(&refresh.delta.Episodes.Added, added.ID)
 				}
 			}
@@ -505,7 +455,7 @@ func (refresh *tvRefresh) applyEpisodes(ctx context.Context, seasons []resolvedT
 	return nil
 }
 
-func (refresh *tvRefresh) applyEpisode(ctx context.Context, node *ent.Item, season *ent.Entity, input TVEpisodeInput) error {
+func (refresh *tvRefresh) applyEpisode(ctx context.Context, node *ent.Item, season *ent.Entity, input catalogrow.TVEpisodeInput) error {
 	precision := item.ReleasePrecisionUnknown
 	if input.ReleaseAt != nil {
 		precision = item.ReleasePrecisionInstant
@@ -527,7 +477,7 @@ func (refresh *tvRefresh) applyEpisode(ctx context.Context, node *ent.Item, seas
 		addTVRow(&refresh.delta.Episodes.Updated, node.ID)
 	}
 	row := refresh.tx.Catalog.Item.UpdateOneID(node.ID).SetContainerID(season.ID).SetTitle(input.Title).
-		SetCleanTitle(cleanTVTitle(input.Title)).SetSortKey(float64(input.EpisodeNumber)).
+		SetCleanTitle(catalogrow.CleanTitle(input.Title)).SetSortKey(float64(input.EpisodeNumber)).
 		SetReleasePrecision(precision).SetCatalogState(item.CatalogStateComplete).SetNillableRuntimeMin(input.RuntimeMin)
 	setOrClear(input.ReleaseAt, row.SetReleaseAt, row.ClearReleaseAt)
 	if err := row.Exec(ctx); err != nil {
@@ -554,7 +504,7 @@ func setOrClear[T, B any](value *T, set func(T) B, clear func() B) {
 
 // applySeries records the fetch time even when the metadata is unchanged;
 // updated_at then keeps its value.
-func (refresh *tvRefresh) applySeries(ctx context.Context, input TVCatalogSeries, fetchedAt time.Time) (*ent.Entity, error) {
+func (refresh *tvRefresh) applySeries(ctx context.Context, input model.TVCatalogSeries, fetchedAt time.Time) (*ent.Entity, error) {
 	info, err := refresh.series.QuerySeriesInfo().Only(ctx)
 	if err != nil {
 		return nil, err
@@ -582,7 +532,7 @@ func (refresh *tvRefresh) applySeries(ctx context.Context, input TVCatalogSeries
 	}
 	refresh.delta.SeriesUpdated = true
 	row.SetTitle(input.Title).SetSortTitle(refreshedSortTitle(series, input.Title)).
-		SetCleanTitle(cleanTVTitle(input.Title)).SetCatalogState(entity.CatalogStateComplete)
+		SetCleanTitle(catalogrow.CleanTitle(input.Title)).SetCatalogState(entity.CatalogStateComplete)
 	setOrClear(input.Year, row.SetYear, row.ClearYear)
 	return row.Save(ctx)
 }

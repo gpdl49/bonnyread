@@ -314,7 +314,13 @@ func openTVAcquisition(t *testing.T, config DatabaseConfig) tvAcquisitionFixture
 func seedTVAcquisition(t *testing.T, db *Store) tvAcquisitionFixture {
 	t.Helper()
 	ctx := t.Context()
-	series := mustIngest(t, db, ingestFixture(), true)
+	var series *ent.Entity
+	if err := db.Transact(ctx, func(tx *Tx) (err error) {
+		series, err = storetest.SeedTVSeries(t, ctx, tx.Catalog, storetest.TVSeriesFixture())
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	const slotID = "tv-acquisition-hd"
 	if err := db.Catalog.SlotDefinition.Create().SetID(slotID).SetName("TV Acquisition HD").
 		SetMediaKind(slotdefinition.MediaKindTv).SetQualityFamily(slotdefinition.QualityFamilyVideo).
@@ -338,9 +344,7 @@ func seedTVAcquisition(t *testing.T, db *Store) tvAcquisitionFixture {
 		if err := db.Transact(ctx, func(tx *Tx) error {
 			// Upgrade tests seed schemas older than the intents table, so the
 			// fixture records no Intent for the placement.
-			row, _, err = tx.SetTVEpisodeMonitoring(ctx, TVMonitoringInput{SeriesID: series.ID, EpisodeID: episode.ID,
-				QualityProfileID: profile.ID, RootFolderID: tvAcquisitionRoot, SlotDefinitionID: slotID, Path: "tvdb-900", Monitored: true,
-				IntentRecorded: true})
+			row, err = storetest.SeedTVItemSlot(ctx, tx.Catalog, series.ID, episode.ID, profile.ID, tvAcquisitionRoot, slotID, "tvdb-900", false)
 			return err
 		}); err != nil {
 			t.Fatal(err)

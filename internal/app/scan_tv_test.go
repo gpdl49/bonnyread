@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -32,7 +34,7 @@ import (
 func TestTVLibraryScanReconciles(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		ctx := t.Context()
-		f := newTVImportFixture(t, database, store.TVCatalogEpisode{TVDBID: 303, Title: "Undertow", Number: 3})
+		f := newTVImportFixture(t, database, model.TVCatalogEpisode{TVDBID: 303, Title: "Undertow", Number: 3})
 		core, catalog := f.app, f.app.store.Catalog
 		third, err := core.store.TVEpisodeByTVDBID(ctx, 303)
 		f.must(err)

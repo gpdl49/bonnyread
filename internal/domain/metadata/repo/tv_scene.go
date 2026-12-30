@@ -1,6 +1,8 @@
 package repo
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"context"
 	"errors"
 	"fmt"
@@ -54,10 +56,11 @@ func readSceneSnapshot(ctx context.Context, tx *store.Tx, tvdbID int64) (sceneSn
 	if err != nil {
 		return result, err
 	}
-	episodes, err := tx.TVRefreshEpisodes(ctx, series)
+	rows, err := catalogrow.ReadTVRefreshSnapshot(ctx, tx.Catalog, series)
 	if err != nil {
 		return result, err
 	}
+	episodes := rows.EpisodeByID
 	result = sceneSnapshot{series.ID, series.RefreshedAt, make(map[episodePosition]sceneTarget, len(episodes))}
 	for id, node := range episodes {
 		info := node.Edges.EpisodeInfo

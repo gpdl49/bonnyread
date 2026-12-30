@@ -1,12 +1,13 @@
-package tvassemble
+package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"errors"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
@@ -17,10 +18,10 @@ func TestRefreshAssembledSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if series, err := Refresh(ctx, db, snapshot, time.Now()); !ent.IsNotFound(err) || series != nil {
+	if series, err := refreshAssembled(ctx, db, snapshot, time.Now()); !ent.IsNotFound(err) || series != nil {
 		t.Fatalf("refresh of an unknown series = %v (%v)", series, err)
 	}
-	created, _, err := Ingest(ctx, db, snapshot)
+	created, _, err := ingestAssembled(ctx, db, snapshot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +41,7 @@ func TestRefreshAssembledSnapshot(t *testing.T) {
 	if snapshot, err = assemble(t, replies); err != nil {
 		t.Fatal(err)
 	}
-	series, err := Refresh(ctx, db, snapshot, time.Now())
+	series, err := refreshAssembled(ctx, db, snapshot, time.Now())
 	if err != nil || series.ID != created.ID {
 		t.Fatalf("refresh = %v (%v)", series, err)
 	}
@@ -48,16 +49,16 @@ func TestRefreshAssembledSnapshot(t *testing.T) {
 	if err != nil || after.ID != before.ID || after.SeasonNumber != 2 || after.EpisodeNumber != 2 || after.Edges.Item.Title != "Ebb Tide" {
 		t.Fatalf("moved episode = %v (%v)", after, err)
 	}
-	if _, created, err := Ingest(ctx, db, snapshot); err != nil || created {
+	if _, created, err := ingestAssembled(ctx, db, snapshot); err != nil || created {
 		t.Fatalf("catalog does not match the refreshed snapshot: created %v (%v)", created, err)
 	}
 
-	if series, err := Refresh(ctx, db, snapshot, created.CreatedAt.Add(-time.Second)); !errors.Is(err, store.ErrTVRefreshStale) || series != nil {
+	if series, err := refreshAssembled(ctx, db, snapshot, created.CreatedAt.Add(-time.Second)); !errors.Is(err, model.ErrTVRefreshStale) || series != nil {
 		t.Fatalf("snapshot fetched before the series was added = %v (%v)", series, err)
 	}
 
 	snapshot.Series.Ref.Source = "other"
-	if series, err := Refresh(ctx, db, snapshot, time.Now()); err == nil || series != nil {
+	if series, err := refreshAssembled(ctx, db, snapshot, time.Now()); err == nil || series != nil {
 		t.Fatalf("snapshot of another authority = %v (%v)", series, err)
 	}
 }
@@ -69,7 +70,7 @@ func TestRefreshAssembledEpisodeRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := Ingest(ctx, db, snapshot); err != nil {
+	if _, _, err := ingestAssembled(ctx, db, snapshot); err != nil {
 		t.Fatal(err)
 	}
 
@@ -93,7 +94,7 @@ func TestRefreshAssembledEpisodeRuntime(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Refresh(ctx, db, snapshot, fetchStartedAt); err != nil {
+			if _, err := refreshAssembled(ctx, db, snapshot, fetchStartedAt); err != nil {
 				t.Fatal(err)
 			}
 			episode, err := db.TVEpisodeByTVDBID(ctx, 502)

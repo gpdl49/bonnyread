@@ -1141,7 +1141,6 @@
   TestListIntentReactivation
   TestRemoveTitle
   TestRetractImportLists
-  TestTVAddPathsRecordIntents
   TestTitlesWithoutActiveIntent
 [internal/domain/library/roots]
 [internal/domain/library/scan]
@@ -1183,24 +1182,16 @@
   TestParseTerm
   TestUpdateAndProject
 [internal/domain/metadata/refresh]
-  TestBackfill
   TestBackoff
-  TestClaimRespectsBudgetAndPriority
   TestMovieInterval
   TestNextDueJitterAndTermsCap
   TestPendingTitle
-  TestPlannerChangeFeeds
   TestTVIntervals
-  TestTrackAndRefresh
 [internal/domain/metadata/repo]
-  TestApplyXEMMappings
   TestCreateTVEpisodeFromAirSchedule
   TestTMDbTermsDeadlineAndPurge
   TestTVDBAiringReleaseAt
   TestTVDBCountryZonesLoad
-  TestXEMPreservesPriorMappings
-  TestXEMRejectsMappingAcrossRenumber
-  TestXEMRejectsMappingAcrossSceneUpdate
 [internal/domain/metadata/sources]
   TestTermsPurgeCause
   TestTVDBClientFollowsCredentialChanges
@@ -1234,19 +1225,6 @@
   TestTVEnrichmentWithSparseResponses
   TestValidate
 [internal/domain/metadata/tvassemble]
-  TestAssembleErrors
-  TestAssembleRejectsInconsistentStructure
-  TestAssembleTVDB
-  TestAssembleWithoutAbsoluteOrder
-  TestAssemblerUsesAnyAuthority
-  TestDailySeriesTypeSuggestion
-  TestIngestAssembledSnapshot
-  TestIngestIMDbLinkAlreadyOwned
-  TestIngestRejectsUnusableSnapshots
-  TestRefreshAssembledEpisodeRuntime
-  TestRefreshAssembledSnapshot
-  TestRefreshKeepsForeignSuggestion
-  TestSnapshotReleaseInstants
 [internal/domain/metadata/tvdb]
   TestClientErrorMapping
   TestConcurrentLoginAndRefresh
@@ -1397,6 +1375,53 @@
   TestCreateMovieWithoutRoot
   TestUpgradeOldCatalogForAdoption
 [internal/kinds/movie]
+[internal/kinds/tv]
+[internal/kinds/tv/catalog]
+  TestApplyXEMMappings
+  TestAssembleErrors
+  TestAssembleRejectsInconsistentStructure
+  TestAssembleTVDB
+  TestAssembleWithoutAbsoluteOrder
+  TestAssemblerUsesAnyAuthority
+  TestBackfill
+  TestClaimRespectsBudgetAndPriority
+  TestDailySeriesTypeSuggestion
+  TestEnsureTVFollow
+  TestIngestAssembledSnapshot
+  TestIngestIMDbLinkAlreadyOwned
+  TestIngestRejectsUnusableSnapshots
+  TestIngestTVSeries
+  TestIngestTVSeriesConcurrently
+  TestIngestTVSeriesIsAtomic
+  TestIngestTVSeriesRefusesChanges
+  TestIngestTVSeriesRefusesMergedID
+  TestNewTVTitleNeedsExplicitType
+  TestPlannerChangeFeeds
+  TestRefreshAssembledEpisodeRuntime
+  TestRefreshAssembledSnapshot
+  TestRefreshKeepsForeignSuggestion
+  TestRefreshTVSeriesConcurrently
+  TestRefreshTVSeriesKeepsOmittedRows
+  TestRefreshTVSeriesPreservesItemSlots
+  TestRefreshTVSeriesPreservesOtherData
+  TestRefreshTVSeriesPublishesDelta
+  TestRefreshTVSeriesRefusesStaleSnapshots
+  TestRefreshTVSeriesRejects
+  TestRefreshTVSeriesRenumbers
+  TestRefreshTVSeriesRestoresListedStates
+  TestRefreshTVSeriesRollsBack
+  TestRefreshTVSeriesRollsBackWithDelta
+  TestRefreshTVSeriesUnchanged
+  TestRefreshTVSeriesUpdatesAndAdds
+  TestSetTVEpisodeMonitoring
+  TestSetTVSeriesType
+  TestSnapshotReleaseInstants
+  TestSuggestTVSeriesType
+  TestTVAddPathsRecordIntents
+  TestTrackAndRefresh
+  TestXEMPreservesPriorMappings
+  TestXEMRejectsMappingAcrossRenumber
+  TestXEMRejectsMappingAcrossSceneUpdate
 [internal/platform/backup]
   TestApplyPendingRestoreRefusesInvalidPending
   TestArchiveMemberOrder
@@ -2072,7 +2097,6 @@
   TestDropNamingAssignmentsMigrationFromPreviousSchema
   TestEditionAndTrackSchema
   TestEditionTrackMigrationIsExpandOnly
-  TestEnsureTVFollow
   TestEphemeralChangesSkipTheLog
   TestEvaluationUpgradeFrom6a2d30e
   TestExpandOnlyMigration
@@ -2081,11 +2105,6 @@
   TestIndexerNextSlotDropUpgrade
   TestIndexerTablesDropIsPrereleaseException
   TestIndexerTablesDropUpgrade
-  TestIngestTVSeries
-  TestIngestTVSeriesConcurrently
-  TestIngestTVSeriesIsAtomic
-  TestIngestTVSeriesRefusesChanges
-  TestIngestTVSeriesRefusesMergedID
   TestIntentsMigrationBackfillsTitles
   TestLegacyMovieDropProjectsEveryMovie
   TestLegacyMovieDropRefusesUnprojectableMovies
@@ -2102,7 +2121,6 @@
   TestMovieCatalogMigrationIsExpandOnly
   TestMovieItemIDsMigrationIsPrereleaseException
   TestMovieItemIDsUpgradeRewritesReferences
-  TestNewTVTitleNeedsExplicitType
   TestNotificationEmailMigrationFromPreviousSchema
   TestOutboundSettingsUpgradeFromSharedBase
   TestPcdMigrationIsAdditive
@@ -2121,19 +2139,6 @@
   TestQualityProfileMigrationFromSharedBase
   TestQueueTVSearch
   TestRecordTVObservation
-  TestRefreshTVSeriesConcurrently
-  TestRefreshTVSeriesKeepsOmittedRows
-  TestRefreshTVSeriesPreservesItemSlots
-  TestRefreshTVSeriesPreservesOtherData
-  TestRefreshTVSeriesPublishesDelta
-  TestRefreshTVSeriesRefusesStaleSnapshots
-  TestRefreshTVSeriesRejects
-  TestRefreshTVSeriesRenumbers
-  TestRefreshTVSeriesRestoresListedStates
-  TestRefreshTVSeriesRollsBack
-  TestRefreshTVSeriesRollsBackWithDelta
-  TestRefreshTVSeriesUnchanged
-  TestRefreshTVSeriesUpdatesAndAdds
   TestRemoveAdultCatalogUpgrade
   TestRestoredTVDownloadIsFrozen
   TestSQLiteConformanceBackupWhileRunning
@@ -2143,10 +2148,7 @@
   TestSQLiteConformanceWorkerTimeout
   TestSQLiteStartupWithNewerMigration
   TestScanFollowupsMigrationFromPreviousSchema
-  TestSetTVEpisodeMonitoring
-  TestSetTVSeriesType
   TestStartupPreMigrationSnapshotRiverOnly
-  TestSuggestTVSeriesType
   TestTVAcquisitionEligibility
   TestTVAcquisitionMigrationIsExpandOnly
   TestTVAcquisitionUpgradeKeepsMovieRowsAndJobs

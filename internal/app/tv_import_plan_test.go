@@ -1,6 +1,8 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -132,7 +134,7 @@ type tvImportFixture struct {
 
 const tvImportContent = "synthetic episode payload"
 
-func newTVImportFixture(t *testing.T, database store.DatabaseConfig, extraEpisodes ...store.TVCatalogEpisode) tvImportFixture {
+func newTVImportFixture(t *testing.T, database store.DatabaseConfig, extraEpisodes ...model.TVCatalogEpisode) tvImportFixture {
 	t.Helper()
 	var library string
 	h := openIdentityApp(t, func(config *Config) {
@@ -145,9 +147,9 @@ func newTVImportFixture(t *testing.T, database store.DatabaseConfig, extraEpisod
 	})
 	ctx, app := t.Context(), h.core
 	aired := "2021-01-10"
-	series, _, err := app.store.IngestTVSeries(ctx, store.TVCatalogSeries{
+	series, _, err := tvcatalog.IngestTVSeries(ctx, app.store, model.TVCatalogSeries{
 		TVDBID: 101, Title: "Harbor Signal", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
-		Seasons: []store.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: append([]store.TVCatalogEpisode{
+		Seasons: []model.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: append([]model.TVCatalogEpisode{
 			{TVDBID: 302, Title: "Low: Tide?", Number: 2, AirDate: &aired},
 		}, extraEpisodes...)}},
 	})
@@ -165,7 +167,7 @@ func newTVImportFixture(t *testing.T, database store.DatabaseConfig, extraEpisod
 			continue
 		}
 		err = app.store.Transact(ctx, func(tx *store.Tx) error {
-			f.slot, _, err = tx.SetTVEpisodeMonitoring(ctx, store.TVMonitoringInput{SeriesID: series.ID, EpisodeID: episode.ID,
+			f.slot, _, err = tvcatalog.SetTVEpisodeMonitoring(ctx, tx, store.TVMonitoringInput{SeriesID: series.ID, EpisodeID: episode.ID,
 				QualityProfileID: row.ID, RootFolderID: tvMonitoringRootID, SlotDefinitionID: tvMonitoringSlotID, Path: "shows/tvdb-101", Monitored: true})
 			return err
 		})

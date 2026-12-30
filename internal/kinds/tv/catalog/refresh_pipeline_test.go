@@ -1,6 +1,8 @@
-package refresh
+package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
+
 	"context"
 	"strconv"
 	"testing"
@@ -19,6 +21,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
+
+const day = 24 * time.Hour
 
 // stores runs a test on SQLite and on PostgreSQL.
 func stores(t *testing.T, test func(t *testing.T, db *store.Store)) {
@@ -39,8 +43,6 @@ func stores(t *testing.T, test func(t *testing.T, db *store.Store)) {
 		test(t, db)
 	})
 }
-
-func ptr[T any](v T) *T { return &v }
 
 func ref(kind metadata.EntityKind, id int64) metadata.Ref {
 	return metadata.Ref{Source: tvdb.SourceID, Kind: kind, ID: strconv.FormatInt(id, 10)}
@@ -121,7 +123,7 @@ func (f *fakeTMDb) Fetch(_ context.Context, target metadata.Ref, opts metadata.F
 
 func ingest(t *testing.T, db *store.Store, snap tvassemble.Snapshot) int64 {
 	t.Helper()
-	series, _, err := tvassemble.Ingest(t.Context(), db, snap)
+	series, _, err := ingestAssembled(t.Context(), db, snap)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +165,7 @@ func TestTrackAndRefresh(t *testing.T) {
 		assembler := &fakeAssembler{snapshots: map[string]tvassemble.Snapshot{"101": snap}}
 		clock := tick()
 		now := clock
-		tv := &TV{Store: db, Assembler: assembler, TMDb: fakeTMDb, Now: func() time.Time { return clock },
+		tv := &refresh.TV{Store: db, Assembler: assembler, TMDb: fakeTMDb, Now: func() time.Time { return clock },
 			Random: func() float64 { return 0.5 }}
 
 		if err := tv.Track(ctx, seriesID, snap, 0); err != nil {
@@ -194,7 +196,7 @@ func TestTrackAndRefresh(t *testing.T) {
 		}
 		clock = tick()
 		result, err := tv.Refresh(ctx, root, applyTVSnapshot(db))
-		if err != nil || result.Outcome != OutcomeUnchanged || result.TMDb != OutcomeApplied {
+		if err != nil || result.Outcome != refresh.OutcomeUnchanged || result.TMDb != refresh.OutcomeApplied {
 			t.Fatalf("refresh = %+v, %v", result, err)
 		}
 		after, _ := db.TVSeriesByTVDBID(ctx, 101)
@@ -218,7 +220,7 @@ func TestTrackAndRefresh(t *testing.T) {
 		fakeTMDb.notModified = true
 		clock = tick()
 		result, err = tv.Refresh(ctx, root, applyTVSnapshot(db))
-		if err != nil || result.Outcome != OutcomeApplied || result.TMDb != OutcomeUnchanged || fakeTMDb.seenETag != `"v1"` {
+		if err != nil || result.Outcome != refresh.OutcomeApplied || result.TMDb != refresh.OutcomeUnchanged || fakeTMDb.seenETag != `"v1"` {
 			t.Fatalf("refresh = %+v, %v (etag %q)", result, err, fakeTMDb.seenETag)
 		}
 		episode, err := db.TVEpisodeByTVDBID(ctx, 10121)
@@ -236,13 +238,13 @@ func TestTrackAndRefresh(t *testing.T) {
 		// A throttled fetch waits for the cooldown and counts a failure.
 		assembler.err = &metadata.ThrottledError{RetryAfter: 10 * time.Minute}
 		result, err = tv.Refresh(ctx, result.Root, applyTVSnapshot(db))
-		if err != nil || result.Outcome != OutcomeThrottled || result.Root.Failures != 1 ||
+		if err != nil || result.Outcome != refresh.OutcomeThrottled || result.Root.Failures != 1 ||
 			!result.Root.NextDueAt.Equal(clock.Add(10*time.Minute)) {
 			t.Fatalf("throttled refresh = %+v, %v", result, err)
 		}
 		assembler.err = &metadata.AuthError{}
 		result, _ = tv.Refresh(ctx, result.Root, applyTVSnapshot(db))
-		if result.Outcome != OutcomeAuth || !result.Root.NextDueAt.Equal(clock.Add(6*time.Hour)) {
+		if result.Outcome != refresh.OutcomeAuth || !result.Root.NextDueAt.Equal(clock.Add(6*time.Hour)) {
 			t.Fatalf("auth failure = %+v", result)
 		}
 	})
@@ -282,7 +284,7 @@ func TestBackfill(t *testing.T) {
 		for _, id := range []int64{201, 202, 203} {
 			snaps[strconv.FormatInt(id, 10)] = snapshot(id, "Continuing")
 		}
-		tv := &TV{Store: db, Assembler: &fakeAssembler{snapshots: snaps},
+		tv := &refresh.TV{Store: db, Assembler: &fakeAssembler{snapshots: snaps},
 			TMDb: &fakeTMDb{byTVDB: map[string]int64{"201": 61, "202": 62}}, Now: func() time.Time { return now }}
 		for _, root := range roots {
 			if _, err := tv.Refresh(ctx, root, applyTVSnapshot(db)); err != nil {
@@ -322,7 +324,7 @@ func TestPlannerChangeFeeds(t *testing.T) {
 				t.Fatal(err)
 			}
 			if id != 303 {
-				if _, err := metadatarepo.New(db).LinkExternalID(ctx, seriesID, "tmdb", TMDbNamespace, strconv.FormatInt(id+1000, 10)); err != nil {
+				if _, err := metadatarepo.New(db).LinkExternalID(ctx, seriesID, "tmdb", refresh.TMDbNamespace, strconv.FormatInt(id+1000, 10)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -338,11 +340,11 @@ func TestPlannerChangeFeeds(t *testing.T) {
 		}}
 		tmdbFeed := &fakeFeed{}
 		clock := now
-		planner := &Planner{Store: db, PollEvery: 15 * time.Minute, Now: func() time.Time { return clock }, Feeds: []Feed{
+		planner := &refresh.Planner{Store: db, PollEvery: 15 * time.Minute, Now: func() time.Time { return clock }, Feeds: []refresh.Feed{
 			{Source: "tvdb", Feed: tvdbFeed, Kinds: []metadata.EntityKind{metadata.Series, metadata.Episode},
 				Namespaces: []string{"series"}, Window: 90 * day},
 			{Source: "tmdb", Feed: tmdbFeed, Kinds: []metadata.EntityKind{metadata.Series},
-				Namespaces: []string{TMDbNamespace}, Window: 14 * day, Spread: true},
+				Namespaces: []string{refresh.TMDbNamespace}, Window: 14 * day, Spread: true},
 		}}
 		// First poll: no cursor, nothing to catch up on.
 		results := planner.Poll(ctx)
@@ -351,14 +353,14 @@ func TestPlannerChangeFeeds(t *testing.T) {
 		}
 		clock = now.Add(10 * time.Minute)
 		if results := planner.Poll(ctx); results[0].Outcome != "skipped" {
-			t.Fatalf("poll within PollEvery = %+v", results)
+			t.Fatalf("poll within refresh.PollEvery = %+v", results)
 		}
 		clock = now.Add(20 * time.Minute)
 		results = planner.Poll(ctx)
 		if results[0].Outcome != "ok" || results[0].Changes != 3 || results[0].Marked != 2 {
 			t.Fatalf("TVDB poll = %+v", results[0])
 		}
-		if want := now.Add(-Overlap); !tvdbFeed.since[0].Equal(want) {
+		if want := now.Add(-refresh.Overlap); !tvdbFeed.since[0].Equal(want) {
 			t.Fatalf("poll started at %v, want cursor − 1 h = %v", tvdbFeed.since[0], want)
 		}
 		due := func(id string) *ent.MetadataRefresh {
@@ -395,14 +397,14 @@ func TestPlannerChangeFeeds(t *testing.T) {
 		// TMDb cursor older than 14 days: no paging; every TMDb-dependent
 		// root due over the next 24 h (MET-071).
 		db.Catalog.MetadataRefresh.Update().SetNextDueAt(later).ExecX(ctx)
-		clock = now.Add(20 * day)
+		clock = now.Add(20 * 24 * time.Hour)
 		calls := len(tmdbFeed.since)
 		results = planner.Poll(ctx)
 		if results[1].Outcome != "spread" || results[1].Marked != 2 || len(tmdbFeed.since) != calls {
 			t.Fatalf("expired TMDb poll = %+v", results[1])
 		}
 		for _, id := range []string{"301", "302"} {
-			if r := due(id); r.NextDueAt.After(clock.Add(SpreadWindow)) {
+			if r := due(id); r.NextDueAt.After(clock.Add(refresh.SpreadWindow)) {
 				t.Fatalf("root %s due %v, beyond the spread", id, r.NextDueAt)
 			}
 		}
@@ -442,7 +444,7 @@ func TestClaimRespectsBudgetAndPriority(t *testing.T) {
 			t.Fatalf("claimed %d past the budget", len(again))
 		}
 		if _, err := metadatarepo.New(db).FinishRefresh(ctx, claimed[0].ID, metadatarepo.RefreshOutcome{At: now, Success: true,
-			NextDueAt: now.Add(day)}); err != nil {
+			NextDueAt: now.Add(24 * time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
 		if next, _ := metadatarepo.New(db).ClaimRefreshRoots(ctx, "tvdb", priorities, now, 2, 30*time.Minute, enqueue); len(next) != 1 ||
@@ -459,6 +461,6 @@ func TestClaimRespectsBudgetAndPriority(t *testing.T) {
 
 func applyTVSnapshot(db *store.Store) func(context.Context, tvassemble.Snapshot, time.Time) (*ent.Entity, error) {
 	return func(ctx context.Context, snapshot tvassemble.Snapshot, at time.Time) (*ent.Entity, error) {
-		return tvassemble.Refresh(ctx, db, snapshot, at)
+		return refreshAssembled(ctx, db, snapshot, at)
 	}
 }

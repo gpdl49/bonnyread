@@ -36,9 +36,9 @@ func newTVPackWorkerFixture(t *testing.T, database store.DatabaseConfig, extraQu
 func newTVPackFixtureEpisodes(t *testing.T, database store.DatabaseConfig, count int, extraQueues ...string) (*tvWorkerFixture, context.Context) {
 	t.Helper()
 	aired := "2021-01-01"
-	episodes := []store.TVCatalogEpisode{{TVDBID: 301, Title: "First episode", Number: 1, AirDate: &aired}}
+	episodes := []model.TVCatalogEpisode{{TVDBID: 301, Title: "First episode", Number: 1, AirDate: &aired}}
 	for number := 3; number <= count; number++ {
-		episodes = append(episodes, store.TVCatalogEpisode{
+		episodes = append(episodes, model.TVCatalogEpisode{
 			TVDBID: int64(300 + number), Title: "Episode " + strconv.Itoa(number), Number: number, AirDate: &aired,
 		})
 	}

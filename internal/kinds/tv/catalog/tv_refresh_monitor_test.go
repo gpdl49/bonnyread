@@ -1,6 +1,9 @@
-package store
+package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"testing"
 
 	"github.com/google/uuid"
@@ -14,7 +17,7 @@ import (
 // Monitoring belongs to the episode, not to its number, and new episodes do not
 // inherit it.
 func TestRefreshTVSeriesPreservesItemSlots(t *testing.T) {
-	eachTVEngine(t, func(t *testing.T, db *Store) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		must := func(err error) {
 			t.Helper()
@@ -23,12 +26,12 @@ func TestRefreshTVSeriesPreservesItemSlots(t *testing.T) {
 			}
 		}
 		series := mustIngest(t, db, ingestFixture(), true)
-		show, err := db.CreateTVTitle(ctx, TVTitleInput{SeriesID: series.ID})
+		show, err := db.CreateTVTitle(ctx, store.TVTitleInput{SeriesID: series.ID})
 		must(err)
 		must(db.Catalog.RootFolder.Create().SetID("tv").SetPath("/fixtures/tv").SetMarker(uuid.New()).SetMediaKind(rootfolder.MediaKindTv).Exec(ctx))
 		must(db.Catalog.SlotDefinition.Create().SetID("tv-hd").SetName("HD").SetMediaKind(slotdefinition.MediaKindTv).
 			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("HD").Exec(ctx))
-		placement, err := db.CreateTVTitleSlot(ctx, TVTitleSlotInput{TitleID: show.ID, SlotDefinitionID: "tv-hd", RootFolderID: "tv",
+		placement, err := db.CreateTVTitleSlot(ctx, store.TVTitleSlotInput{TitleID: show.ID, SlotDefinitionID: "tv-hd", RootFolderID: "tv",
 			Path: "Paper Lighthouse", QualityProfileID: 1})
 		must(err)
 		for id, monitored := range map[int64]bool{930: true, 931: false, 940: true, 921: true} {
@@ -52,8 +55,8 @@ func TestRefreshTVSeriesPreservesItemSlots(t *testing.T) {
 		input.Seasons[0].Episodes = input.Seasons[0].Episodes[:1]
 		first, second, last := input.Seasons[1].Episodes[0], input.Seasons[1].Episodes[1], input.Seasons[2].Episodes[0]
 		second.Number, last.Number = 1, 2
-		input.Seasons[1].Episodes = []TVCatalogEpisode{second, last}
-		input.Seasons[2].Episodes = []TVCatalogEpisode{first, {TVDBID: 941, Number: 2}}
+		input.Seasons[1].Episodes = []model.TVCatalogEpisode{second, last}
+		input.Seasons[2].Episodes = []model.TVCatalogEpisode{first, {TVDBID: 941, Number: 2}}
 		mustRefresh(t, db, input)
 		checkTVPlace(t, db, 930, tvSeasonRow(t, db, "912"), 1)
 		checkTVPlace(t, db, 940, tvSeasonRow(t, db, "911"), 2)

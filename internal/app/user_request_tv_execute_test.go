@@ -1,10 +1,15 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"errors"
 	"os"
 	"reflect"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -20,9 +25,9 @@ func testExecuteTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 	f := newTVImportFixture(t, config)
 	db := f.app.store
 	c := db.Catalog
-	series, _, err := db.IngestTVSeries(ctx, store.TVCatalogSeries{TVDBID: 510, Title: "A New Series", Seasons: []store.TVCatalogSeason{
-		{TVDBID: 511, Number: 0, Episodes: []store.TVCatalogEpisode{{TVDBID: 600, Number: 1}}},
-		{TVDBID: 512, Number: 1, Episodes: []store.TVCatalogEpisode{{TVDBID: 601, Number: 1}, {TVDBID: 602, Number: 2}}},
+	series, _, err := tvcatalog.IngestTVSeries(ctx, db, model.TVCatalogSeries{TVDBID: 510, Title: "A New Series", Seasons: []model.TVCatalogSeason{
+		{TVDBID: 511, Number: 0, Episodes: []model.TVCatalogEpisode{{TVDBID: 600, Number: 1}}},
+		{TVDBID: 512, Number: 1, Episodes: []model.TVCatalogEpisode{{TVDBID: 601, Number: 1}, {TVDBID: 602, Number: 2}}},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +99,7 @@ func testExecuteTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 	// Force a conflict on the last season after the executor has created
 	// a placement, the series Follow, and the first monitored episode.
 	existing := c.Follow.Create().SetEntityID(last.SeasonID).SetSlotDefinitionID(plan.SlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(true).SaveX(ctx)
-	if targets, err := execute(intent, plan, opts); !errors.Is(err, store.ErrTVFollowConflict) || targets != nil {
+	if targets, err := execute(intent, plan, opts); !errors.Is(err, catalogrow.ErrTVFollowConflict) || targets != nil {
 		t.Fatalf("expected policy conflict: %+v %v", targets, err)
 	}
 	expectOriginal(1)

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
@@ -93,7 +95,7 @@ func FulfilmentProblem(err error) error {
 	switch {
 	case errors.As(err, &p) && p.Status == http.StatusUnprocessableEntity:
 		return Problem(409, "conflict", p.Detail)
-	case errors.Is(err, store.ErrTVFollowConflict):
+	case errors.Is(err, catalogrow.ErrTVFollowConflict):
 		return BlockFulfilment(RequestFulfilmentReasonMonitoringConflict, "An existing follow of this series or season has a different policy.")
 	case errors.Is(err, store.ErrTVMonitoringRootUnavailable), errors.Is(err, store.ErrTVMonitoringSlotUnavailable),
 		errors.Is(err, store.ErrTVMonitoringProfileUnavailable), errors.Is(err, store.ErrTVMonitoringPathInvalid),

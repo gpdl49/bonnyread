@@ -1,6 +1,10 @@
-package store
+package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"context"
 	"errors"
 	"fmt"
@@ -21,54 +25,17 @@ var ErrTVCatalogDiffers = errors.New("tv_catalog_differs")
 // unknownTVEpisodeTitle marks an episode whose title is not known yet (IMP-034).
 const unknownTVEpisodeTitle = "TBA"
 
-// TVCatalogSeries is one complete series as TVDB describes it.
-type TVCatalogSeries struct {
-	TVDBID           int64
-	IMDbID           string // Optional series link, used only during ingest.
-	Title            string
-	Year             *int
-	OriginalLanguage string
-	Airing           EpisodeAiring // Applies to every dated episode.
-	Seasons          []TVCatalogSeason
-
-	// FetchStartedAt is when the caller began to fetch this snapshot. Only
-	// RefreshTVSeries uses it, to refuse a snapshot older than the catalog.
-	FetchStartedAt time.Time
-}
-
-// TVCatalogSeason may have an empty title; the catalog then stores "Specials" or
-// "Season N".
-type TVCatalogSeason struct {
-	TVDBID   int64
-	Number   int
-	Title    string
-	Episodes []TVCatalogEpisode
-}
-
-// TVCatalogEpisode may have an empty title; the catalog then stores "TBA".
-type TVCatalogEpisode struct {
-	TVDBID             int64
-	Title              string
-	Number             int
-	AbsoluteNumber     *int
-	AirDate            *string // Local calendar date, yyyy-MM-dd.
-	RuntimeMin         *int    // A missing or nonpositive runtime is unknown.
-	AiredBeforeSeason  *int
-	AiredBeforeEpisode *int
-	AiredAfterSeason   *int
-}
-
 // IngestTVSeries adds a series with all its seasons and episodes in one
 // transaction, and reports whether it created them. If the catalog already holds
 // the same series, only a missing IMDb link may be added. A different version returns
 // ErrTVCatalogDiffers without writing anything.
-func (store *Store) IngestTVSeries(ctx context.Context, input TVCatalogSeries) (series *ent.Entity, created bool, err error) {
-	seasons, err := input.resolve()
+func IngestTVSeries(ctx context.Context, db *store.Store, input model.TVCatalogSeries) (series *ent.Entity, created bool, err error) {
+	seasons, err := resolveSeries(input)
 	if err != nil {
 		return nil, false, err
 	}
-	err = store.Transact(ctx, func(tx *Tx) error {
-		known, err := tx.Catalog.ExternalID.Query().Where(tvdbIdentity(entity.KindSeries.String(), input.TVDBID)).WithEntity().Only(ctx)
+	err = db.Transact(ctx, func(tx *store.Tx) error {
+		known, err := tx.Catalog.ExternalID.Query().Where(catalogrow.TVDBIdentity(entity.KindSeries.String(), input.TVDBID)).WithEntity().Only(ctx)
 		if err == nil {
 			series = known.Edges.Entity
 			if err := compareTVSeries(ctx, tx, known, input, seasons); err != nil {
@@ -81,7 +48,7 @@ func (store *Store) IngestTVSeries(ctx context.Context, input TVCatalogSeries) (
 		}
 		created = true
 		suggestion := SuggestTVSeriesType(input.Seasons)
-		series, err = createTVSeries(ctx, tx, TVSeriesInput{
+		series, err = catalogrow.CreateTVSeries(ctx, tx.Catalog, catalogrow.TVSeriesInput{
 			TVDBID: input.TVDBID, Title: input.Title, Year: input.Year, OriginalLanguage: input.OriginalLanguage,
 			SuggestedSeriesType: suggestion.Type, SuggestedSeriesTypeOrigin: suggestion.Origin,
 		})
@@ -89,12 +56,12 @@ func (store *Store) IngestTVSeries(ctx context.Context, input TVCatalogSeries) (
 			return fmt.Errorf("TVDB series %d: %w", input.TVDBID, err)
 		}
 		for _, season := range seasons {
-			row, err := createTVSeason(ctx, tx, series, season.TVSeasonInput)
+			row, err := catalogrow.CreateTVSeason(ctx, tx.Catalog, series, season.TVSeasonInput)
 			if err != nil {
 				return fmt.Errorf("TVDB season %d: %w", season.TVDBID, err)
 			}
 			for _, episode := range season.episodes {
-				if _, err := createTVEpisode(ctx, tx, row, episode); err != nil {
+				if _, err := catalogrow.CreateTVEpisode(ctx, tx.Catalog, row, episode); err != nil {
 					return fmt.Errorf("TVDB episode %d: %w", episode.TVDBID, err)
 				}
 			}
@@ -109,11 +76,11 @@ func (store *Store) IngestTVSeries(ctx context.Context, input TVCatalogSeries) (
 
 // A replay may fill a missing link. Either unique-key conflict means the
 // catalog already has a mapping, which optional enrichment must preserve.
-func addIMDbSeriesLink(ctx context.Context, tx *Tx, seriesID int64, value string) error {
+func addIMDbSeriesLink(ctx context.Context, tx *store.Tx, seriesID int64, value string) error {
 	if value == "" {
 		return nil
 	}
-	query := Bind(tx.IsPostgres(), `INSERT INTO external_ids
+	query := store.Bind(tx.IsPostgres(), `INSERT INTO external_ids
         (provider, namespace, value, entity_id, created_at, updated_at)
         VALUES ('imdb', 'series', ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
 	now := time.Now().UTC()
@@ -122,15 +89,15 @@ func addIMDbSeriesLink(ctx context.Context, tx *Tx, seriesID int64, value string
 }
 
 type resolvedTVSeason struct {
-	TVSeasonInput
-	episodes []TVEpisodeInput
+	catalogrow.TVSeasonInput
+	episodes []catalogrow.TVEpisodeInput
 }
 
 // resolve supplies missing titles and derives release instants.
-func (input TVCatalogSeries) resolve() ([]resolvedTVSeason, error) {
+func resolveSeries(input model.TVCatalogSeries) ([]resolvedTVSeason, error) {
 	seasons := make([]resolvedTVSeason, 0, len(input.Seasons))
 	for _, season := range input.Seasons {
-		resolved := resolvedTVSeason{TVSeasonInput: TVSeasonInput{TVDBID: season.TVDBID, Number: season.Number, Title: season.Title}}
+		resolved := resolvedTVSeason{TVSeasonInput: catalogrow.TVSeasonInput{TVDBID: season.TVDBID, Number: season.Number, Title: season.Title}}
 		if strings.TrimSpace(season.Title) == "" {
 			resolved.Title = "Season " + strconv.Itoa(season.Number)
 			if season.Number == 0 {
@@ -150,7 +117,7 @@ func (input TVCatalogSeries) resolve() ([]resolvedTVSeason, error) {
 			if runtimeMin != nil && *runtimeMin <= 0 {
 				runtimeMin = nil
 			}
-			resolved.episodes = append(resolved.episodes, TVEpisodeInput{
+			resolved.episodes = append(resolved.episodes, catalogrow.TVEpisodeInput{
 				TVDBID: episode.TVDBID, Title: title, EpisodeNumber: episode.Number, AbsoluteNumber: episode.AbsoluteNumber,
 				AirDate: episode.AirDate, ReleaseAt: releaseAt, RuntimeMin: runtimeMin, AiredBeforeSeason: episode.AiredBeforeSeason,
 				AiredBeforeEpisode: episode.AiredBeforeEpisode, AiredAfterSeason: episode.AiredAfterSeason,
@@ -163,7 +130,7 @@ func (input TVCatalogSeries) resolve() ([]resolvedTVSeason, error) {
 
 // compareTVSeries checks only what ingestion writes from its input, so scene
 // numbering and other later additions do not count as differences.
-func compareTVSeries(ctx context.Context, tx *Tx, known *ent.ExternalID, input TVCatalogSeries, seasons []resolvedTVSeason) error {
+func compareTVSeries(ctx context.Context, tx *store.Tx, known *ent.ExternalID, input model.TVCatalogSeries, seasons []resolvedTVSeason) error {
 	differs := func(kind string, tvdbID int64) error {
 		return fmt.Errorf("%w: TVDB %s %d", ErrTVCatalogDiffers, kind, tvdbID)
 	}
@@ -235,7 +202,7 @@ func compareTVSeries(ctx context.Context, tx *Tx, known *ent.ExternalID, input T
 	return nil
 }
 
-func sameTVEpisode(node *ent.Item, season *ent.Entity, input TVEpisodeInput) bool {
+func sameTVEpisode(node *ent.Item, season *ent.Entity, input catalogrow.TVEpisodeInput) bool {
 	info := node.Edges.EpisodeInfo
 	return info != nil && node.CatalogState == item.CatalogStateComplete && node.Title == input.Title &&
 		info.SeasonID == season.ID && info.EpisodeNumber == input.EpisodeNumber &&
@@ -254,7 +221,7 @@ func sameInstant(a, b *time.Time) bool {
 	return a == b || a != nil && b != nil && a.Equal(*b)
 }
 
-func resolveEpisodeAiring(airing EpisodeAiring, date *string) (*time.Time, error) {
+func resolveEpisodeAiring(airing model.EpisodeAiring, date *string) (*time.Time, error) {
 	if airing != nil {
 		return airing.ReleaseAt(date)
 	}

@@ -278,7 +278,7 @@ func (c catchUp) projectItem(ctx context.Context, m legacyMovie) error {
 		return err
 	}
 	if err := c.exec(ctx, "UPDATE items SET title = ?, clean_title = ?, runtime_min = COALESCE(?, runtime_min), updated_at = ? WHERE id = ?",
-		m.title, cleanTVTitle(m.title), m.runtime, c.now, m.itemID); err != nil {
+		m.title, catalogrow.CleanTitle(m.title), m.runtime, c.now, m.itemID); err != nil {
 		return err
 	}
 	if !release.Valid || release.Time.UTC().Year() != m.year {
