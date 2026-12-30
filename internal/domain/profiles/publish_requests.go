@@ -75,19 +75,20 @@ type InitialPublishPlanError struct{ Err error }
 func (e *InitialPublishPlanError) Error() string { return e.Err.Error() }
 func (e *InitialPublishPlanError) Unwrap() error { return e.Err }
 
-func (app *Service) PublishRepository(ctx context.Context, id int64, input RepositoryPublishInput, actor string) error {
+func (app *Service) PublishRepository(ctx context.Context, id int64, input RepositoryPublishInput, actor string) (pcdstore.PcdDatabaseSummary, error) {
+	var empty pcdstore.PcdDatabaseSummary
 	row, err := app.store.Catalog.PcdDatabase.Get(ctx, id)
 	if err != nil {
-		return err
+		return empty, err
 	}
 	if row.Kind != pcddatabase.KindLocal {
-		return profileError("profile_database_unsupported", "Only the Local database is published to a new repository.")
+		return empty, profileError("profile_database_unsupported", "Only the Local database is published to a new repository.")
 	}
 	if strings.TrimSpace(input.Name) == "" || strings.TrimSpace(input.ShortName) == "" {
-		return profileError("invalid_profile_database", "Name and short name are required.")
+		return empty, profileError("invalid_profile_database", "Name and short name are required.")
 	}
 	if err := pcd.CheckRemoteURL(input.RepoURL); err != nil {
-		return profileError("invalid_repository", "The repository must be an https URL without credentials, query or fragment.")
+		return empty, profileError("invalid_repository", "The repository must be an https URL without credentials, query or fragment.")
 	}
 	branch := valueOf(input.Branch)
 	if branch == "" {
@@ -102,14 +103,14 @@ func (app *Service) PublishRepository(ctx context.Context, id int64, input Repos
 	defer cancel()
 	plan, err := app.repo.PlanPcdPublish(ctx, id, nil)
 	if err != nil {
-		return &InitialPublishPlanError{Err: err}
+		return empty, &InitialPublishPlanError{Err: err}
 	}
 	// The extension dependency makes the repository Profilarr-incompatible,
 	// so it is declared only when something published needs it (PRF-063).
 	target := pcd.EmitTarget{Extension: PlanNeedsExtension(plan)}
 	op, _, err := app.EmitAndVerify(ctx, plan, nil, token, nil, input.Name, true, target)
 	if err != nil {
-		return &InitialPublishPlanError{Err: err}
+		return empty, &InitialPublishPlanError{Err: err}
 	}
 	extensionURL := ""
 	if target.Extension {
@@ -117,7 +118,7 @@ func (app *Service) PublishRepository(ctx context.Context, id int64, input Repos
 	}
 	files, err := pcd.InitialFiles(input.Name, app.schemaURL(), extensionURL, op)
 	if err != nil {
-		return err
+		return empty, err
 	}
 	author := pcdDefaultAuthor
 	if input.GitAuthorName != nil && *input.GitAuthorName != "" {
@@ -136,13 +137,13 @@ func (app *Service) PublishRepository(ctx context.Context, id int64, input Repos
 		}
 		switch {
 		case errors.Is(result.Err, pcd.ErrRemoteNotEmpty):
-			return profileError("repository_not_empty", "The repository already has commits. Publish to an empty repository.")
+			return empty, profileError("repository_not_empty", "The repository already has commits. Publish to an empty repository.")
 		case errors.Is(result.Err, pcd.ErrAuthRequired):
-			return profileError("token_required", "The repository refused the push. Enter an access token that can write to it.")
+			return empty, profileError("token_required", "The repository refused the push. Enter an access token that can write to it.")
 		case result.Outcome == pcd.PushUnknown:
-			return profileError("publish_unknown", "The push outcome is unknown. Check the repository before publishing again.")
+			return empty, profileError("publish_unknown", "The push outcome is unknown. Check the repository before publishing again.")
 		}
-		return profileError("publish_failed", "The push failed: "+SafeGitError(result.Err))
+		return empty, profileError("publish_failed", "The push failed: "+SafeGitError(result.Err))
 	}
 	spec := pcdstore.PcdLinkSpec{Name: input.Name, ShortName: input.ShortName, RepoURL: input.RepoURL, Branch: branch, Token: token,
 		AuthorName: valueOf(input.GitAuthorName), AuthorEmail: valueOf(input.GitAuthorEmail)}
@@ -152,16 +153,16 @@ func (app *Service) PublishRepository(ctx context.Context, id int64, input Repos
 			Diff: map[string]any{"repoUrl": input.RepoURL, "branch": branch, "commit": result.Commit, "accessToken": token != ""}})
 	})
 	if err != nil {
-		return err
+		return empty, err
 	}
 	if err := app.repo.ConvertPcdLocalToGit(ctx, id, spec); err != nil {
-		return err
+		return empty, err
 	}
 	if _, err := app.PullProfileDatabase(ctx, id, pcdpull.TriggerPublish, result.Commit); err != nil {
 		slog.WarnContext(ctx, "the pull after the first publish failed; the next pull applies it", "database", id, "error", SafeGitError(err))
 	}
 	if err := app.repo.RecordPcdPublished(ctx, plan, result.Commit, string(result.Outcome)); err != nil {
-		return err
+		return empty, err
 	}
-	return nil
+	return app.repo.ReadPcdDatabase(ctx, id)
 }

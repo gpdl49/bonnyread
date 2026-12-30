@@ -6,6 +6,6 @@ type Error struct {
 	Detail string
 }
 
-func (e *Error) Error() string { return e.Detail }
+func (e *Error) Error() string { return e.Code }
 
 func profileError(code, detail string) error { return &Error{Code: code, Detail: detail} }

@@ -2,7 +2,6 @@ package profiles
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	stdmaps "maps"
@@ -130,9 +129,9 @@ func (app *Service) recordExtensionAdded(ctx context.Context, row *ent.PcdDataba
 	})
 }
 
-var ErrExtensionUnsupported = errors.New("The extension schema is added only to a writable git database.")
-var ErrExtensionToken = errors.New("Pushing needs an access token. Add one that can write to the repository.")
-var ErrExtensionDeclared = errors.New("The database already uses the extension schema.")
+var ErrExtensionUnsupported = &Error{Code: "profile_database_unsupported", Detail: "The extension schema is added only to a writable git database."}
+var ErrExtensionToken = &Error{Code: "token_required", Detail: "Pushing needs an access token. Add one that can write to the repository."}
+var ErrExtensionDeclared = &Error{Code: "extension_already_declared", Detail: "The database already uses the extension schema."}
 
 // CheckExtensionTarget refuses a database the dependency cannot be added to.
 func CheckExtensionTarget(row *ent.PcdDatabase) error {

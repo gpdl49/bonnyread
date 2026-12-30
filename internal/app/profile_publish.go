@@ -74,7 +74,7 @@ func (app *App) PublishProfileDatabase(ctx context.Context, id int64, input gen.
 // empty repository and converts it to a git database (PRF-063). It runs
 // in the request: the access token must not be stored in job arguments.
 func (app *App) PublishProfileDatabaseRepository(ctx context.Context, id int64, input gen.ProfileRepositoryPublishInput) (gen.ProfileDatabase, error) {
-	err := app.profileService().PublishRepository(ctx, id, profiles.RepositoryPublishInput{
+	row, err := app.profileService().PublishRepository(ctx, id, profiles.RepositoryPublishInput{
 		Name: input.Name, ShortName: input.ShortName, RepoURL: input.RepoUrl, Branch: input.Branch, AccessToken: input.AccessToken,
 		GitAuthorName: input.GitAuthorName, GitAuthorEmail: input.GitAuthorEmail,
 	}, httpapi.RequestMetaFrom(ctx).Principal.UserID)
@@ -85,5 +85,5 @@ func (app *App) PublishProfileDatabaseRepository(ctx context.Context, id int64, 
 	case err != nil:
 		return gen.ProfileDatabase{}, httpapi.ProfileDatabaseProblem(httpapi.ProfileProblem(err))
 	}
-	return app.GetProfileDatabase(ctx, id)
+	return httpapi.ProfileDatabaseBody(row), nil
 }
