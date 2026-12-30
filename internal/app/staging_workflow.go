@@ -101,7 +101,7 @@ func (app *App) downloadStaging() *downloads.Staging {
 func (app *App) staging() extract.Staging { return app.downloadStaging().Layout() }
 func (app *App) staged(path string) bool  { return app.downloadStaging().Contains(path) }
 
-// R8a supplies dispatch and the completion fence. R8b and R8c supply the kind-specific import handoff.
+// R8b and R8c supply the kind-specific import handoff.
 func (work attempt) stagingAttempt() *downloads.StagingAttempt {
 	var row *rivertype.JobRow
 	var args workArgs

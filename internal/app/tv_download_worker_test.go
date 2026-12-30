@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -355,7 +356,7 @@ func (f *tvWorkerFixture) wantNext(action string) *rivertype.JobRow {
 	}
 	// Nodes from before the TV actions work only the default queue. Library
 	// file work runs in the io queue (IMP-093).
-	if jobs[0].Kind != "first_live" || jobs[0].Queue != workQueue(args) || libraryActions[args.Action] != (jobs[0].Queue == ioQueue) {
+	if jobs[0].Kind != "first_live" || jobs[0].Queue != workQueue(args) || workflow.IsLibraryAction(args.Action) != (jobs[0].Queue == ioQueue) {
 		f.Fatalf("%s waits as kind %q in queue %q", action, jobs[0].Kind, jobs[0].Queue)
 	}
 	return jobs[0]

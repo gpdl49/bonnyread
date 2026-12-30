@@ -1,6 +1,11 @@
 package workflow
 
-import "github.com/riverqueue/river/rivertype"
+import (
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+)
 
 type Args struct {
 	Action string `json:"action"`
@@ -50,3 +55,38 @@ func JobState(state rivertype.JobState) string {
 		return "queued"
 	}
 }
+func JobTargetKind(args Args) string {
+	kind := "download"
+	switch args.Action {
+	case downloads.ClientCleanupAction, importing.RetireCleanAction:
+		// A TV cleanup job carries no item.
+		if args.ItemID == 0 {
+			kind = "tv_download"
+		}
+	case "search":
+		kind = "search"
+	case TVSearchAction:
+		kind = "tv_search"
+	case TVSeasonSearchAction:
+		kind = "tv_season"
+	case TVSubmitAction, TVObserveAction, TVImportAction, TVReleaseSourceAction, importing.TVWriteMetadataAction:
+		kind = "tv_download"
+	case "reindex":
+		kind = "item"
+	}
+	return kind
+}
+
+const (
+	TVSearchAction       = "tv_search"
+	TVSeasonSearchAction = "tv_season_search"
+	// Existing nodes can continue processing episode searches during an upgrade.
+	TVSeasonSearchQueue = "tv_season_search"
+	TVSubmitAction      = "tv_submit"
+	TVObserveAction     = "tv_observe"
+	TVImportAction      = "tv_import"
+
+	// The Clean step of a released import source (06-import.md IMP-044).
+	ReleaseSourceAction   = "release_source"
+	TVReleaseSourceAction = "tv_release_source"
+)

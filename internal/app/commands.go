@@ -120,9 +120,8 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 }
 
 func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
-	var reply httpapi.Reply
 	var movie acquisition.Movie
-	var metadataErr, committedProblem error
+	var metadataErr error
 	var clientSpace evaluate.Space
 	if call.Operation == "grabRelease" {
 		clientSpace = app.downloadSpace(ctx)
@@ -136,7 +135,8 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		}
 		movie, metadataErr = app.lookupMovie(ctx, call.MetadataID)
 	}
-	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
+	// R8b and R8c replace the kind command bindings. R8d removes the temporary app bindings.
+	reply, err := workflow.RunCommand(ctx, app.auditTransact, func(ctx context.Context, tx *store.Tx) (workflow.Command, error) {
 		var tvSlot *ent.ItemSlot
 		var tvSearch *ent.TVSearch
 		var seasonArgs workArgs
@@ -146,14 +146,14 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			var err error
 			tvSlot, err = tvEpisodeSearchSlot(ctx, tx.Catalog, call.SeriesID, call.EpisodeID)
 			if err != nil {
-				return err
+				return workflow.Command{}, err
 			}
 		}
 		if call.Operation == "createTVSeasonSearch" {
 			var err error
 			seasonArgs, err = tvSeasonSearchArgs(ctx, tx.Catalog, call)
 			if err != nil {
-				return err
+				return workflow.Command{}, err
 			}
 			call = scopeTVSeasonReplay(call, seasonArgs)
 		}
@@ -161,92 +161,71 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			var err error
 			tvSearch, err = authorizedTVSearch(ctx, tx.Catalog, tvGrabPermission, call.SearchID)
 			if err != nil {
-				return err
+				return workflow.Command{}, err
 			}
 		}
 		if call.Operation == "grabTVSeasonPack" {
 			var err error
 			seasonJob, err = app.authorizeTVPackGrabJob(ctx, tx, call.JobID)
 			if err != nil {
-				return err
+				return workflow.Command{}, err
 			}
 		}
 		if call.Operation == "retryTVImport" {
 			if err := authorizeTVImportRetry(ctx, tx.Catalog, call.DownloadID); err != nil {
-				return err
+				return workflow.Command{}, err
 			}
 		}
 		if isDownloadAction(call.Operation) {
 			if err := authorizeDownloadAction(ctx, tx.Catalog, call.DownloadID); err != nil {
-				return err
+				return workflow.Command{}, err
 			}
 		}
 		if call.Operation == "retryTVPackReservation" {
 			var err error
 			pack, err = authorizeTVPackRetry(ctx, tx, call.ReservationID)
 			if err != nil {
-				return err
+				return workflow.Command{}, err
 			}
 		}
-		if call.IdempotencyKey != "" {
-			prior, err := tx.Catalog.Operation.Get(ctx, call.IdempotencyKey)
-			switch {
-			case err == nil && time.Since(prior.CreatedAt) < 24*time.Hour:
-				if call.RequestHash != prior.RequestHash {
-					return problem(422, "idempotency_key_reused", "This idempotency key was used for another request")
+		return workflow.Command{
+			IdempotencyKey: call.IdempotencyKey,
+			RequestHash:    call.RequestHash,
+			Apply: func(ctx context.Context, tx *store.Tx, audit *identity.AuditSink) (workflow.Reply, error) {
+				var reply httpapi.Reply
+				var err error
+				switch call.Operation {
+				case "monitorMovie":
+					reply, err = app.monitorMovie(ctx, tx, movie, call.SearchOnAdd, metadataErr)
+				case "createSearch":
+					reply, err = app.createSearch(ctx, tx, call.ItemID)
+				case "createTVEpisodeSearch":
+					reply, err = app.createTVEpisodeSearch(ctx, tx, tvSlot)
+				case "createTVSeasonSearch":
+					reply, err = app.createTVSeasonSearch(ctx, tx, seasonArgs)
+				case "grabRelease":
+					reply, err = app.grab(ctx, tx, call.SearchID, call.ResultID, clientSpace)
+				case "grabTVRelease":
+					reply, err = app.grabTVRelease(ctx, tx, tvSearch, call.ResultID)
+				case "grabTVSeasonPack":
+					reply, err = app.grabTVSeasonPack(ctx, tx, seasonJob, call.ResultID)
+				case "retryTVImport":
+					reply, err = app.retryTVImport(ctx, tx, audit, call.DownloadID, call.Version)
+				case "retryTVPackReservation":
+					reply, err = app.retryTVPackReservation(ctx, tx, audit, pack, call.Version)
+				case "reindexLibrary":
+					reply, err = app.reindex(ctx, tx)
+				case "failDownload", "removeDownload", "ignoreDownload":
+					reply, err = app.downloadAction(ctx, tx, audit, call)
 				}
-				reply = httpapi.Reply{Status: prior.Status, Body: prior.Response, Location: prior.Location, Replayed: true}
-				return nil
-			case err == nil:
-				if err := tx.Catalog.Operation.DeleteOneID(prior.ID).Exec(ctx); err != nil {
-					return err
-				}
-			case !ent.IsNotFound(err):
-				return err
-			}
-		}
-		var err error
-		switch call.Operation {
-		case "monitorMovie":
-			reply, err = app.monitorMovie(ctx, tx, movie, call.SearchOnAdd, metadataErr)
-		case "createSearch":
-			reply, err = app.createSearch(ctx, tx, call.ItemID)
-		case "createTVEpisodeSearch":
-			reply, err = app.createTVEpisodeSearch(ctx, tx, tvSlot)
-		case "createTVSeasonSearch":
-			reply, err = app.createTVSeasonSearch(ctx, tx, seasonArgs)
-		case "grabRelease":
-			reply, err = app.grab(ctx, tx, call.SearchID, call.ResultID, clientSpace)
-		case "grabTVRelease":
-			reply, err = app.grabTVRelease(ctx, tx, tvSearch, call.ResultID)
-		case "grabTVSeasonPack":
-			reply, err = app.grabTVSeasonPack(ctx, tx, seasonJob, call.ResultID)
-		case "retryTVImport":
-			reply, err = app.retryTVImport(ctx, tx, audit, call.DownloadID, call.Version)
-		case "retryTVPackReservation":
-			reply, err = app.retryTVPackReservation(ctx, tx, audit, pack, call.Version)
-		case "reindexLibrary":
-			reply, err = app.reindex(ctx, tx)
-		case "failDownload", "removeDownload", "ignoreDownload":
-			reply, err = app.downloadAction(ctx, tx, audit, call)
-		}
-		if refusal, ok := commitGrabRefusal(err); ok {
-			committedProblem = refusal
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if call.IdempotencyKey != "" {
-			return tx.Catalog.Operation.Create().SetID(call.IdempotencyKey).SetRequestHash(call.RequestHash).
-				SetStatus(reply.Status).SetLocation(reply.Location).SetResponse(reply.Body).Exec(ctx)
-		}
-		return nil
+				return workflow.Reply(reply), err
+			},
+		}, nil
 	})
-	if err == nil {
-		err = committedProblem
+	if err == workflow.ErrIdempotencyKeyReused {
+		err = problem(422, workflow.ErrIdempotencyKeyReused.Error(), "This idempotency key was used for another request")
 	}
-	return reply, err
+	return httpapi.Reply(reply), err
 }
 
 func authorizeMovieMonitor(ctx context.Context, catalog *ent.Client) error {
@@ -560,131 +539,11 @@ func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error
 	return acceptedJob(job)
 }
 
-type dedupePolicy int
-
-const (
-	whilePending dedupePolicy = iota + 1
-	whilePendingOrRunning
-)
-
-// The first-live River kind dispatches several logical job kinds by action.
-var workDedupePolicies = map[string]dedupePolicy{
-	"search":                        whilePendingOrRunning,
-	tvSearchAction:                  whilePendingOrRunning,
-	tvSeasonSearchAction:            whilePendingOrRunning,
-	tvSubmitAction:                  whilePending,
-	tvObserveAction:                 whilePending,
-	tvImportAction:                  whilePendingOrRunning,
-	"submit":                        whilePending,
-	"observe":                       whilePending,
-	"import":                        whilePendingOrRunning,
-	"reindex":                       whilePendingOrRunning,
-	"seed":                          whilePending,
-	releaseSourceAction:             whilePending,
-	tvReleaseSourceAction:           whilePending,
-	importing.WriteMetadataAction:   whilePending,
-	downloads.ClientCleanupAction:   whilePending,
-	importing.RetireCleanAction:     whilePending,
-	importing.TVWriteMetadataAction: whilePending,
-	// Extraction and the processing hold (05-downloads §10, §11).
-	downloads.ExtractAction:           whilePending,
-	downloads.ProcessingResumeAction:  whilePending,
-	downloads.ProcessingTimeoutAction: whilePending,
-}
-
-// tvQueue runs TV episode acquisition actions. The River kind stays first_live, so an older
-// node still recognizes the jobs when it rescues or lists them, but it does
-// not work this queue and so never claims an action it cannot run.
-const tvQueue = "tv"
-
-func workQueue(args workArgs) string {
-	// Library file work runs in the io queue (IMP-093).
-	if libraryActions[args.Action] {
-		return ioQueue
-	}
-	// A client_cleanup job of a TV download carries no item.
-	if args.Action == downloads.ClientCleanupAction && args.ItemID == 0 {
-		return tvQueue
-	}
-	switch args.Action {
-	case tvSearchAction, tvSubmitAction, tvObserveAction:
-		return tvQueue
-	case tvSeasonSearchAction:
-		return tvSeasonSearchQueue
-	case downloads.ExtractAction, downloads.ProcessingResumeAction, downloads.ProcessingTimeoutAction:
-		return downloads.ExtractQueue
-	default:
-		return river.QueueDefault
-	}
-}
-
+// R8b and R8c switch kind submissions to workflow.Enqueue. R8d removes the app enqueue bridge.
 func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay time.Duration) (*rivertype.JobRow, error) {
-	policy, ok := workDedupePolicies[args.Action]
-	if !ok {
-		return nil, fmt.Errorf("no dedupe policy for job action %q", args.Action)
-	}
-	pending := []rivertype.JobState{
-		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled,
-	}
-	active := append(pending, rivertype.JobStateRunning)
-	states := active
-	if policy == whilePending {
-		states = pending
-	}
-	// The immediate write transaction serializes this lookup with both
-	// River claims and other enqueues. It also finds jobs inserted by older
-	// binaries that did not set a River uniqueness key.
-	var movie any = args.ItemID
-	if tx.IsPostgres() {
-		movie = strconv.FormatInt(args.ItemID, 10) // PostgreSQL's JSON ->> returns text.
-	}
-	match := river.NewJobListParams().Kinds(args.Kind()).First(1).Where(
-		`args ->> 'action' = @action AND args ->> 'itemId' = @movie AND args ->> 'target' = @target AND args ->> 'owner' = @owner`,
-		river.NamedArgs{"action": args.Action, "movie": movie, "target": args.Target, "owner": args.Owner},
-	)
-	if args.Action == tvSeasonSearchAction {
-		match = match.Where(`args ->> 'requester' = @requester AND args ->> 'tvSeasonPlacement' = @placement AND args ->> 'tvSeasonRoot' = @root`,
-			river.NamedArgs{"requester": args.Requester, "placement": args.TVSeasonPlacement, "root": args.TVSeasonRoot})
-	}
-	existing, err := app.store.Queue.JobListTx(ctx, tx.SQL, match.States(states...))
-	if err != nil {
-		return nil, err
-	}
-	if len(existing.Jobs) != 0 {
-		return existing.Jobs[0], nil
-	}
-	args.AfterJobID = 0
-	if policy == whilePending {
-		// River requires Running in UniqueOpts.ByState. Include a running
-		// predecessor's ID so its successor gets a different uniqueness key.
-		running, err := app.store.Queue.JobListTx(ctx, tx.SQL, match.States(rivertype.JobStateRunning))
-		if err != nil {
-			return nil, err
-		}
-		if len(running.Jobs) != 0 {
-			args.AfterJobID = running.Jobs[0].ID
-		}
-	}
-	opts := &river.InsertOpts{
-		Queue:       workQueue(args),
-		Metadata:    workflowJobMetadata(ctx, args),
-		MaxAttempts: 12,
-		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: active},
-	}
-	if delay > 0 {
-		opts.ScheduledAt = time.Now().UTC().Add(delay)
-	}
-	result, err := app.store.Queue.InsertTx(ctx, tx.SQL, args, opts)
-	if err != nil {
-		return nil, err
-	}
-	if result.UniqueSkippedAsDuplicate {
-		return result.Job, nil
-	}
-	if err := tx.Publish(ctx, "jobs", "job", map[string]any{"type": "job", "id": strconv.FormatInt(result.Job.ID, 10), "state": "queued"}); err != nil {
-		return nil, err
-	}
-	return result.Job, nil
+	return workflow.Enqueue(ctx, app.store, tx, args, delay, func(args workflow.Args) []byte {
+		return workflowJobMetadata(ctx, args)
+	})
 }
 
 func acceptedJob(job *rivertype.JobRow) (httpapi.Reply, error) {
@@ -709,24 +568,6 @@ func appJobState(state rivertype.JobState) string {
 func jobBody(job *rivertype.JobRow) map[string]any {
 	var args workArgs
 	_ = json.Unmarshal(job.EncodedArgs, &args)
-	kind := "download"
-	switch args.Action {
-	case downloads.ClientCleanupAction, importing.RetireCleanAction:
-		// A TV cleanup job carries no item.
-		if args.ItemID == 0 {
-			kind = "tv_download"
-		}
-	case "search":
-		kind = "search"
-	case tvSearchAction:
-		kind = "tv_search"
-	case tvSeasonSearchAction:
-		kind = "tv_season"
-	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, importing.TVWriteMetadataAction:
-		kind = "tv_download"
-	case "reindex":
-		kind = "item"
-	}
 	var metadata struct {
 		Creator string `json:"job_creator"`
 	}
@@ -734,7 +575,7 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 	return map[string]any{
 		"id": strconv.FormatInt(job.ID, 10), "type": args.Action, "state": appJobState(job.State),
 		"createdAt": job.CreatedAt.UTC(), "startedAt": job.AttemptedAt, "finishedAt": job.FinalizedAt, "createdBy": metadata.Creator,
-		"target": map[string]string{"type": kind, "id": args.Target}, "progress": map[string]any{},
+		"target": map[string]string{"type": workflow.JobTargetKind(args), "id": args.Target}, "progress": map[string]any{},
 	}
 }
 

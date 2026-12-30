@@ -223,7 +223,7 @@ func (app *App) libraryShares(ctx context.Context, row *ent.Download) (bool, err
 // registerTorrentSeeding adds the recovery sweep: every Download the
 // seeding manager owns has a pending evaluation job.
 
-// R8 owns dispatch, publication and the original workflow completion fence.
+// R8b and R8c supply the kind-specific seeding continuations.
 // The library supplies the evidence used for delete-data decisions.
 func (work attempt) seed(ctx context.Context) error {
 	service := downloads.NewSeedingAttempt(work.app.store, work.app.downloadDir, work.job.Args.Target, work.job.Args.TorrentTarget, work.complete,

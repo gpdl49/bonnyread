@@ -2,9 +2,10 @@ package app
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"slices"
+
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
@@ -15,13 +16,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
-
-// grabRefusal lets the operation commit an explainable decision while returning
-// the normal HTTP problem to the caller.
-type grabRefusal struct{ problem error }
-
-func (r *grabRefusal) Error() string { return r.problem.Error() }
-func (r *grabRefusal) Unwrap() error { return r.problem }
 
 func (app *App) evaluateGrab(ctx context.Context, tx *store.Tx, movie *store.Movie, selected model.Release, clientSpace evaluate.Space, torrentEnabled bool) (model.Release, error) {
 	snapshot, err := loadMovieEvaluation(ctx, app.releaseParser, tx.Catalog, movie, evaluate.Interactive)
@@ -55,7 +49,7 @@ func (app *App) evaluateGrab(ctx context.Context, tx *store.Tx, movie *store.Mov
 	if err := writeReleaseDecision(ctx, tx, movie, releasedecision.SourceGrab, "", checked, nil); err != nil {
 		return model.Release{}, err
 	}
-	return model.Release{}, &grabRefusal{problem: refusal}
+	return model.Release{}, workflow.CommitGrabRefusal(refusal)
 }
 
 func hasFailedFinding(r model.Release, code evaluate.Code) bool {
@@ -68,12 +62,4 @@ func (e *movieEvaluation) loadSpace(ctx context.Context, catalog *ent.Client, cl
 	var err error
 	e.target.FreeSpace, e.target.MinimumFreeBytes, err = movieSpaceSnapshot(ctx, catalog, clientSpace)
 	return err
-}
-
-func commitGrabRefusal(err error) (error, bool) {
-	var refused *grabRefusal
-	if errors.As(err, &refused) {
-		return refused.problem, true
-	}
-	return nil, false
 }

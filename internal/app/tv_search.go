@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
@@ -38,7 +39,7 @@ import (
 )
 
 const (
-	tvSearchAction     = "tv_search"
+	tvSearchAction     = workflow.TVSearchAction
 	tvSearchPermission = "library:execute:search"
 	tvNewznabCategory  = 5000
 )

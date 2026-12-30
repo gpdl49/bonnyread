@@ -649,6 +649,7 @@
   TestStagedRequestHandlers
   TestStagedRequestNotificationTemplates
   TestStartRunsHealthSchedules
+  TestStoredWorkflowJobs
   TestTOTPCodeChecksAreThrottled
   TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes
   TestTOTPMandatoryForOwnerWhenNotLoopbackOnly
