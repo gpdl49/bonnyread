@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/oapi-codegen/nullable"
@@ -82,19 +84,21 @@ func TestSeedingRulesSettings(t *testing.T) {
 // A matching rule with a stop action stops the torrent at its goal and the
 // manager lets it go (DLD-098).
 func TestSeedingRuleStopsAtGoal(t *testing.T) {
-	s := newSeedingHarness(t, map[string]string{"minimumratio": "1", "minimumseedtime": "0"}, boolPointer(false), nil)
-	rule := seedingRule("stop-at-two", 1, gen.SeedingRuleActionStop)
-	rule.MaxRatio = nullable.NewNullableWithValue(2.0)
-	setSeedingRules(t, s, rule)
-	s.importAndSeed()
-	if row := s.seedTo(1.5, 60); row.Retention != download.RetentionSeeding {
-		t.Fatalf("acted before the rule's goal: %+v", row)
-	}
-	s.fake.SetSeeding(2, 120)
-	row := s.waitFor(func(row *ent.Download) bool { return row.Retention != download.RetentionSeeding })
-	if stops, _, _, _ := s.fake.Actions(); row.Retention != download.RetentionStopped || stops != 1 || !s.fake.Present() {
-		t.Fatalf("stop = %s stops=%d present=%v", row.Retention, stops, s.fake.Present())
-	}
+	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+		s := newSeedingHarnessOn(t, db, map[string]string{"minimumratio": "1", "minimumseedtime": "0"}, boolPointer(false), nil)
+		rule := seedingRule("stop-at-two", 1, gen.SeedingRuleActionStop)
+		rule.MaxRatio = nullable.NewNullableWithValue(2.0)
+		setSeedingRules(t, s, rule)
+		s.importAndSeed()
+		if row := s.seedTo(1.5, 60); row.Retention != download.RetentionSeeding {
+			t.Fatalf("acted before the rule's goal: %+v", row)
+		}
+		s.fake.SetSeeding(2, 120)
+		row := s.waitFor(func(row *ent.Download) bool { return row.Retention != download.RetentionSeeding })
+		if stops, _, _, _ := s.fake.Actions(); row.Retention != download.RetentionStopped || stops != 1 || !s.fake.Present() {
+			t.Fatalf("stop = %s stops=%d present=%v", row.Retention, stops, s.fake.Present())
+		}
+	})
 }
 
 // A public torrent whose library file was deleted is removed at once under

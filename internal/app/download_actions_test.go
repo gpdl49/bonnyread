@@ -228,16 +228,18 @@ func TestNZBFastRemovedAfterImport(t *testing.T) {
 }
 
 func TestNZBFastKeepsDataWithoutVerifiedImport(t *testing.T) {
-	f, _, _ := journaledTVFixture(t, store.DatabaseConfig{})
-	f.run(tvImportAction)
-	row := f.want(download.PhaseImported, "library_file_recorded")
-	f.must(os.Remove(f.destination(row)))
-	f.run(downloads.ClientCleanupAction)
-	f.wantDeletes("delete:history:NZB-tv:0")
-	row = f.app.store.Catalog.Download.GetX(f.Context(), f.row.ID)
-	if row.DataDeleted || row.RetentionDetail != downloads.RetentionKeptUnverified {
-		t.Fatalf("data deleted %t detail %s", row.DataDeleted, row.RetentionDetail)
-	}
+	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+		f, _, _ := journaledTVFixture(t, db)
+		f.run(tvImportAction)
+		row := f.want(download.PhaseImported, "library_file_recorded")
+		f.must(os.Remove(f.destination(row)))
+		f.run(downloads.ClientCleanupAction)
+		f.wantDeletes("delete:history:NZB-tv:0")
+		row = f.app.store.Catalog.Download.GetX(f.Context(), f.row.ID)
+		if row.DataDeleted || row.RetentionDetail != downloads.RetentionKeptUnverified {
+			t.Fatalf("data deleted %t detail %s", row.DataDeleted, row.RetentionDetail)
+		}
+	})
 }
 
 func TestNZBFastRemovedAfterFailure(t *testing.T) {
