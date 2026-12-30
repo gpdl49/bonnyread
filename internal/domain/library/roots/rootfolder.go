@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"path/filepath"
 
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
@@ -386,4 +387,59 @@ func PublishRootFolder(ctx context.Context, tx *store.Tx, row *ent.RootFolder, a
 	return tx.Publish(ctx, "root_folders", "root_folder", rootEvent{
 		Type: "root_folder", ID: row.ID, Kind: row.MediaKind, Action: action, Version: row.Version,
 	})
+}
+
+// TVMonitoringRootID is the legacy TV root ID.
+const TVMonitoringRootID = "tv-library"
+
+// overlapsLibrary refuses data removal when a save path overlaps any library
+// root, so a client removal can never reach library files.
+func OverlapsLibrary(ctx context.Context, catalog *ent.Client, savePath string) bool {
+	roots, err := catalog.RootFolder.Query().All(ctx)
+	if err != nil {
+		return true
+	}
+	for _, root := range roots {
+		if placement.OverlappingRoots(root.Path, savePath) {
+			return true
+		}
+	}
+	return false
+}
+
+// libraryShares reports whether the movie's library file shares storage
+// with this Download's payload. It compares the one recorded source and
+// destination pair; it is not a link-count scan. A library file the catalog
+// records but that cannot be inspected counts as shared.
+func LibraryShares(ctx context.Context, db *store.Store, downloadDir string, row *ent.Download) (bool, error) {
+	if row.SourcePath == "" || row.LibraryPath == "" {
+		return false, nil
+	}
+	// A TV import journal pins its root; a movie uses the default root.
+	var root *ent.RootFolder
+	var err error
+	if row.RootFolderID != nil {
+		root, err = db.Catalog.RootFolder.Get(ctx, *row.RootFolderID)
+	} else {
+		root, err = DefaultMovieRoot(ctx, db.Catalog)
+	}
+	if ent.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	recorded, err := db.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID), catalogfile.PathEQ(row.LibraryPath)).Exist(ctx)
+	if err != nil {
+		return false, err
+	}
+	source, sourceErr := os.Stat(filepath.Join(downloadDir, row.SourcePath))
+	if errors.Is(sourceErr, os.ErrNotExist) {
+		return false, nil
+	}
+	library, libraryErr := os.Stat(filepath.Join(root.Path, row.LibraryPath))
+	if sourceErr != nil || libraryErr != nil {
+		return recorded && !errors.Is(libraryErr, os.ErrNotExist), nil
+	}
+	return os.SameFile(source, library), nil
 }

@@ -27,7 +27,7 @@ func (app *App) newDownloadWorkers() *downloads.Jobs {
 			_, unconfigured := app.downloader.(unconfiguredDownloader)
 			return !unconfigured
 		}, app.schedules, app.clock,
-		// R7b/R8 moves the kind-specific hold handling behind catalogue ports.
+		// R8b and R8c supply kind-specific hold handling through this callback.
 		app.resolveDownloadHolds,
 		func(ctx context.Context, tx *store.Tx, id string, version int64) error {
 			return publishChange(ctx, tx, "activity", "download", id, "updated", version)

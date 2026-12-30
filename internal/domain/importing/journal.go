@@ -1,7 +1,9 @@
-package store
+package importing
 
 import (
 	"context"
+
+	store "github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -26,7 +28,7 @@ type TargetSettlement struct {
 // SettleDownloadTargets records the outcomes of a Download's pending
 // targets. A target that is no longer pending keeps its outcome, so a replay
 // never overwrites an imported target.
-func (tx *Tx) SettleDownloadTargets(ctx context.Context, downloadID string, settled []TargetSettlement) error {
+func SettleDownloadTargets(ctx context.Context, tx *store.Tx, downloadID string, settled []TargetSettlement) error {
 	for _, s := range settled {
 		update := tx.Catalog.DownloadTarget.Update().Where(downloadtarget.IDEQ(s.TargetID),
 			downloadtarget.DownloadIDEQ(downloadID), downloadtarget.OutcomeEQ(downloadtarget.OutcomePending)).SetOutcome(s.Outcome)
@@ -45,7 +47,7 @@ func (tx *Tx) SettleDownloadTargets(ctx context.Context, downloadID string, sett
 // FinishImportNotWanted moves an importing Download to imported with detail
 // not_an_upgrade, as a compare-and-swap on version (DLD-043, DLD-086 step 4).
 // The caller settles the targets in the same Tx.
-func (tx *Tx) FinishImportNotWanted(ctx context.Context, id string, version int64) (*ent.Download, error) {
+func FinishImportNotWanted(ctx context.Context, tx *store.Tx, id string, version int64) (*ent.Download, error) {
 	return downloadrow.ChangeDownload(ctx, tx.Catalog, id, version, download.PhaseImporting, download.PhaseImported, func(update *ent.DownloadUpdateOne) {
 		update.SetDetail(ImportNotAnUpgrade)
 	})
@@ -69,29 +71,11 @@ func ExtraImportTargets(ctx context.Context, client *ent.Client, downloadID stri
 // once: a target that already has one keeps it, so a retry places the same
 // file even if naming or the slot's root changed meanwhile. It returns the
 // target as stored.
-func (tx *Tx) JournalDownloadTarget(ctx context.Context, targetID int64, rootID, libraryPath string) (*ent.DownloadTarget, error) {
+func JournalDownloadTarget(ctx context.Context, tx *store.Tx, targetID int64, rootID, libraryPath string) (*ent.DownloadTarget, error) {
 	if err := tx.Catalog.DownloadTarget.Update().Where(downloadtarget.IDEQ(targetID),
 		downloadtarget.OutcomeEQ(downloadtarget.OutcomePending), downloadtarget.LibraryPathIsNil()).
 		SetRootFolderID(rootID).SetLibraryPath(libraryPath).Exec(ctx); err != nil {
 		return nil, err
 	}
 	return tx.Catalog.DownloadTarget.Get(ctx, targetID)
-}
-
-// RecordTVTargetImport records the library file of a journaled extra TV
-// target and imports the target, in the Tx of CompleteTVImport (EVL-090).
-// The file shares the Download's source and content. Refusals
-// (ErrTVImportTargetInvalid, ErrTVImportSlotCovered, ErrTVImportPathTaken)
-// happen before any write.
-func (tx *Tx) RecordTVTargetImport(ctx context.Context, row *ent.Download, target *ent.DownloadTarget, transfer FileTransfer) (*ent.CatalogFile, error) {
-	if target.RootFolderID == nil || target.LibraryPath == nil {
-		return nil, ErrTVJournalRequired
-	}
-	journal := TVImportJournal{RootFolderID: *target.RootFolderID, SourcePath: row.SourcePath, LibraryPath: *target.LibraryPath,
-		SHA256: row.Sha256, SizeBytes: row.SizeBytes}
-	file, err := tx.recordTVFile(ctx, journal, transfer, target.ItemSlotID)
-	if err != nil {
-		return nil, err
-	}
-	return file, downloadrow.ImportDownloadTarget(ctx, tx.Catalog, row.ID, target.ItemSlotID, file.ID)
 }

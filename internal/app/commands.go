@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -585,23 +586,23 @@ const (
 
 // The first-live River kind dispatches several logical job kinds by action.
 var workDedupePolicies = map[string]dedupePolicy{
-	"search":                      whilePendingOrRunning,
-	tvSearchAction:                whilePendingOrRunning,
-	tvSeasonSearchAction:          whilePendingOrRunning,
-	tvSubmitAction:                whilePending,
-	tvObserveAction:               whilePending,
-	tvImportAction:                whilePendingOrRunning,
-	"submit":                      whilePending,
-	"observe":                     whilePending,
-	"import":                      whilePendingOrRunning,
-	"reindex":                     whilePendingOrRunning,
-	"seed":                        whilePending,
-	releaseSourceAction:           whilePending,
-	tvReleaseSourceAction:         whilePending,
-	writeMetadataAction:           whilePending,
-	downloads.ClientCleanupAction: whilePending,
-	retireCleanAction:             whilePending,
-	tvWriteMetadataAction:         whilePending,
+	"search":                        whilePendingOrRunning,
+	tvSearchAction:                  whilePendingOrRunning,
+	tvSeasonSearchAction:            whilePendingOrRunning,
+	tvSubmitAction:                  whilePending,
+	tvObserveAction:                 whilePending,
+	tvImportAction:                  whilePendingOrRunning,
+	"submit":                        whilePending,
+	"observe":                       whilePending,
+	"import":                        whilePendingOrRunning,
+	"reindex":                       whilePendingOrRunning,
+	"seed":                          whilePending,
+	releaseSourceAction:             whilePending,
+	tvReleaseSourceAction:           whilePending,
+	importing.WriteMetadataAction:   whilePending,
+	downloads.ClientCleanupAction:   whilePending,
+	importing.RetireCleanAction:     whilePending,
+	importing.TVWriteMetadataAction: whilePending,
 	// Extraction and the processing hold (05-downloads §10, §11).
 	downloads.ExtractAction:           whilePending,
 	downloads.ProcessingResumeAction:  whilePending,
@@ -740,7 +741,7 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 	_ = json.Unmarshal(job.EncodedArgs, &args)
 	kind := "download"
 	switch args.Action {
-	case downloads.ClientCleanupAction, retireCleanAction:
+	case downloads.ClientCleanupAction, importing.RetireCleanAction:
 		// A TV cleanup job carries no item.
 		if args.ItemID == 0 {
 			kind = "tv_download"
@@ -751,7 +752,7 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 		kind = "tv_search"
 	case tvSeasonSearchAction:
 		kind = "tv_season"
-	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
+	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, importing.TVWriteMetadataAction:
 		kind = "tv_download"
 	case "reindex":
 		kind = "item"
@@ -832,7 +833,7 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	reasons, err := loadImportReasonPolicy(ctx, app.store.Catalog)
+	reasons, err := importing.LoadReasonPolicy(ctx, app.store.Catalog)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}

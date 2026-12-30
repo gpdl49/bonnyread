@@ -2,12 +2,10 @@ package app
 
 import (
 	"context"
-	"errors"
-	"io/fs"
-	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 
 	"github.com/riverqueue/river/rivertype"
 
@@ -79,41 +77,10 @@ func (work attempt) continueImport(ctx context.Context, row *ent.Download, stora
 	return work.recordObservation(ctx, row, nzbfast.Observation{Phase: "importing", Detail: detail, Storage: storage})
 }
 
-// inspectStaged fingerprints the one supported video in a staging
-// directory. Extraction output may keep the archive's folders, so the video
-// may be in a subfolder; more than one video is ambiguous.
 func (app *App) inspectStaged(ctx context.Context, id, storage string) (placement.Effect, error) {
-	if filepath.Clean(storage) != app.staging().Dir(id) {
-		return placement.Effect{}, errors.New("staging path is not this download's directory")
-	}
-	var source string
-	err := filepath.WalkDir(storage, func(name string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		ext := strings.ToLower(filepath.Ext(name))
-		if !entry.Type().IsRegular() || (ext != ".mkv" && ext != ".mp4") || fileclass.SampleName(filepath.Base(name)) {
-			return nil
-		}
-		if source != "" {
-			return errors.New("ambiguous video payload")
-		}
-		source = name
-		return nil
-	})
-	if err != nil {
-		return placement.Effect{}, err
-	}
-	if source == "" {
-		return placement.Effect{}, errors.New("video payload not found")
-	}
-	rel, err := filepath.Rel(app.downloadDir, source)
-	if err != nil {
-		return placement.Effect{}, err
-	}
-	fingerprint, err := app.files.Inspect(ctx, rel)
-	return placement.Effect{ID: id, Source: rel, Fingerprint: fingerprint}, err
+	return importing.InspectStaged(ctx, app.files, app.staging().Dir(id), app.downloadDir, id, storage)
 }
+
 func stagingSubject(ctx context.Context, tx *store.Tx, row *ent.Download) (contract.Subject, error) {
 	target, err := tx.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID)).
 		Order(ent.Asc(downloadtarget.FieldID)).WithItem().WithItemSlot().First(ctx)
@@ -134,8 +101,7 @@ func (app *App) downloadStaging() *downloads.Staging {
 func (app *App) staging() extract.Staging { return app.downloadStaging().Layout() }
 func (app *App) staged(path string) bool  { return app.downloadStaging().Contains(path) }
 
-// R7b supplies classification and import handoff; R8 supplies kind facts,
-// the existing workflow arguments and the completion fence.
+// R8a supplies dispatch and the completion fence. R8b and R8c supply the kind-specific import handoff.
 func (work attempt) stagingAttempt() *downloads.StagingAttempt {
 	var row *rivertype.JobRow
 	var args workArgs
@@ -154,7 +120,7 @@ func (work attempt) stagingAttempt() *downloads.StagingAttempt {
 			_, err := work.app.enqueue(ctx, tx, args, delay)
 			return err
 		},
-		func(name, kind string) string { return string(fileclass.Of(name, fileclass.Kind(kind))) },
+		fileclass.Classify,
 		publishDownloadRow, stagingSubject, work.leaveHold, work.continueImport)
 }
 

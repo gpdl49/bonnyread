@@ -1,4 +1,4 @@
-package app
+package importing
 
 import (
 	"context"
@@ -8,13 +8,15 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/oapi-codegen/nullable"
 
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/recycle"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -24,9 +26,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/recycleentry"
 )
 
-// globalRecycleBin is the RecycleBinSettings row that applies to roots
+// GlobalRecycleBin is the RecycleBinSettings row that applies to roots
 // without their own (06-import.md IMP-087).
-const globalRecycleBin = "global"
+const GlobalRecycleBin = "global"
 
 // recyclePurgeBatch bounds one purge pass; the next pass continues.
 const recyclePurgeBatch = 500
@@ -55,7 +57,7 @@ func recycleBins(ctx context.Context, catalog *ent.Client) (map[string]recycleBi
 	global := recycleBin{retention: recycle.DefaultRetention}
 	roots := make(map[string]recycleBin, len(rows))
 	for _, row := range rows {
-		if row.ID == globalRecycleBin {
+		if row.ID == GlobalRecycleBin {
 			global = binFromRow(row)
 		} else {
 			roots[row.ID] = binFromRow(row)
@@ -71,12 +73,12 @@ func binFor(roots map[string]recycleBin, global recycleBin, rootID string) recyc
 	return global
 }
 
-// retireLibraryFile is the journal's Retire step for one file of a retire
+// RetireLibraryFile is the journal's Retire step for one file of a retire
 // set (IMP-044, IMP-087): it moves the file into the root's recycle bin and
 // records the entry in tx. It reports false when the root has no recycle bin,
 // in which case the caller renames the file beside itself and deletes it in
 // Clean. The caller restores the entry if its import fails (IMP-047).
-func retireLibraryFile(ctx context.Context, tx *store.Tx, root *ent.RootFolder, rel string, now time.Time) (*recycle.Entry, error) {
+func RetireLibraryFile(ctx context.Context, tx *store.Tx, root *ent.RootFolder, rel string, now time.Time) (*recycle.Entry, error) {
 	roots, global, err := recycleBins(ctx, tx.Catalog)
 	if err != nil {
 		return nil, err
@@ -101,8 +103,8 @@ func retireLibraryFile(ctx context.Context, tx *store.Tx, root *ent.RootFolder, 
 // purgeRecycleBins deletes the recycle-bin entries older than their root's
 // retention and emits recycle.purged for each (IMP-088). An entry whose file
 // cannot be removed stays for the next pass.
-func (app *App) purgeRecycleBins(ctx context.Context, now time.Time) (int, error) {
-	catalog := app.store.Catalog
+func PurgeRecycleBins(ctx context.Context, db *store.Store, now time.Time) (int, error) {
+	catalog := db.Catalog
 	roots, global, err := recycleBins(ctx, catalog)
 	if err != nil {
 		return 0, err
@@ -128,13 +130,12 @@ func (app *App) purgeRecycleBins(ctx context.Context, now time.Time) (int, error
 			errs = append(errs, fmt.Errorf("purge recycle entry %d: %w", row.ID, err))
 			continue
 		}
-		err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		err := db.Transact(ctx, func(tx *store.Tx) error {
 			if err := tx.Catalog.RecycleEntry.DeleteOneID(row.ID).Exec(ctx); err != nil {
 				return err
 			}
-			path, key := row.RelPath, row.ContentKey
-			return tx.Publish(ctx, "library", string(gen.RecyclePurgedEvent), gen.LibraryEvent{
-				Type: gen.RecyclePurgedEvent, RootId: row.RootFolderID, Path: &path, ContentKey: &key,
+			return tx.Publish(ctx, "library", recyclePurgedEvent, recyclePurgeEvent{
+				Type: recyclePurgedEvent, RootID: row.RootFolderID, Path: row.RelPath, ContentKey: row.ContentKey,
 			})
 		})
 		if err != nil {
@@ -146,36 +147,32 @@ func (app *App) purgeRecycleBins(ctx context.Context, now time.Time) (int, error
 	return purged, errors.Join(errs...)
 }
 
-func (app *App) GetRecycleBinSettings(ctx context.Context) (gen.RecycleBinSettings, error) {
-	return recycleBinSettings(ctx, app.store.Catalog)
-}
-
-func recycleBinSettings(ctx context.Context, catalog *ent.Client) (gen.RecycleBinSettings, error) {
+func ReadRecycleBinSettings(ctx context.Context, catalog *ent.Client) (RecycleBinSettings, error) {
 	rows, err := catalog.RecycleBinSettings.Query().Order(ent.Asc(recyclebinsettings.FieldID)).All(ctx)
 	if err != nil {
-		return gen.RecycleBinSettings{}, err
+		return RecycleBinSettings{}, err
 	}
-	body := gen.RecycleBinSettings{Path: nullable.NewNullNullable[string](), RetentionDays: int(recycle.DefaultRetention / (24 * time.Hour)),
-		Roots: []gen.RecycleBinRootSettings{}}
+	body := RecycleBinSettings{Path: nullable.NewNullNullable[string](), RetentionDays: int(recycle.DefaultRetention / (24 * time.Hour)),
+		Roots: []RecycleBinRootSettings{}}
 	for _, row := range rows {
 		path := nullable.NewNullNullable[string]()
 		if row.Path != nil {
 			path.Set(*row.Path)
 		}
-		if row.ID == globalRecycleBin {
+		if row.ID == GlobalRecycleBin {
 			body.Path, body.RetentionDays = path, row.RetentionDays
 			continue
 		}
-		body.Roots = append(body.Roots, gen.RecycleBinRootSettings{RootId: row.ID, Path: path, RetentionDays: row.RetentionDays})
+		body.Roots = append(body.Roots, RecycleBinRootSettings{RootID: row.ID, Path: path, RetentionDays: row.RetentionDays})
 	}
 	return body, nil
 }
 
-func (app *App) ReplaceRecycleBinSettings(ctx context.Context, input gen.RecycleBinSettings) (gen.RecycleBinSettings, error) {
-	app.rootMu.RLock()
-	defer app.rootMu.RUnlock()
-	var body gen.RecycleBinSettings
-	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
+func ReplaceRecycleBinSettings(ctx context.Context, lock sync.Locker, transact identity.AuditTransaction, stateDir, downloadDir string, input RecycleBinSettings) (RecycleBinSettings, error) {
+	lock.Lock()
+	defer lock.Unlock()
+	var body RecycleBinSettings
+	err := transact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		roots, err := tx.Catalog.RootFolder.Query().All(ctx)
 		if err != nil {
 			return err
@@ -188,7 +185,7 @@ func (app *App) ReplaceRecycleBinSettings(ctx context.Context, input gen.Recycle
 				return nil, nil
 			}
 			path := value.MustGet()
-			if err := app.checkRecycleBinPath(path, roots); err != nil {
+			if err := checkRecycleBinPath(path, stateDir, downloadDir, roots); err != nil {
 				return nil, problem(http.StatusUnprocessableEntity, "invalid_recycle_bin", field+": "+err.Error())
 			}
 			return &path, nil
@@ -202,20 +199,20 @@ func (app *App) ReplaceRecycleBinSettings(ctx context.Context, input gen.Recycle
 			path *string
 			days int
 		}
-		rows := []rootRow{{id: globalRecycleBin, path: global, days: input.RetentionDays}}
+		rows := []rootRow{{id: GlobalRecycleBin, path: global, days: input.RetentionDays}}
 		for i, root := range input.Roots {
 			field := fmt.Sprintf("roots[%d]", i)
-			if !slices.ContainsFunc(roots, func(row *ent.RootFolder) bool { return row.ID == root.RootId }) {
+			if !slices.ContainsFunc(roots, func(row *ent.RootFolder) bool { return row.ID == root.RootID }) {
 				return problem(http.StatusUnprocessableEntity, "invalid_recycle_bin", field+": unknown root folder.")
 			}
-			if slices.ContainsFunc(rows, func(row rootRow) bool { return row.id == root.RootId }) {
+			if slices.ContainsFunc(rows, func(row rootRow) bool { return row.id == root.RootID }) {
 				return problem(http.StatusUnprocessableEntity, "invalid_recycle_bin", field+": the root folder is listed twice.")
 			}
 			path, err := check(field, root.Path, root.RetentionDays)
 			if err != nil {
 				return err
 			}
-			rows = append(rows, rootRow{id: root.RootId, path: path, days: root.RetentionDays})
+			rows = append(rows, rootRow{id: root.RootID, path: path, days: root.RetentionDays})
 		}
 		if _, err := tx.Catalog.RecycleBinSettings.Delete().Exec(ctx); err != nil {
 			return err
@@ -227,10 +224,10 @@ func (app *App) ReplaceRecycleBinSettings(ctx context.Context, input gen.Recycle
 				return err
 			}
 		}
-		if body, err = recycleBinSettings(ctx, tx.Catalog); err != nil {
+		if body, err = ReadRecycleBinSettings(ctx, tx.Catalog); err != nil {
 			return err
 		}
-		return audit.Record(identity.AuditRecord{Action: "recycle_bin.updated", TargetType: "recycle_bin_settings", TargetID: globalRecycleBin,
+		return audit.Record(identity.AuditRecord{Action: "recycle_bin.updated", TargetType: "recycle_bin_settings", TargetID: GlobalRecycleBin,
 			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"path": global, "retentionDays": input.RetentionDays, "roots": len(input.Roots)}})
 	})
 	return body, err
@@ -239,7 +236,7 @@ func (app *App) ReplaceRecycleBinSettings(ctx context.Context, input gen.Recycle
 // checkRecycleBinPath requires an existing, writable, canonical directory
 // outside every root, the state directory and the download directory, so a
 // scan never mistakes retired files for library files.
-func (app *App) checkRecycleBinPath(path string, roots []*ent.RootFolder) error {
+func checkRecycleBinPath(path, stateDir, downloadDir string, roots []*ent.RootFolder) error {
 	if !placement.CanonicalLibraryPath(path) {
 		return errors.New("the recycle bin must be an absolute, clean path")
 	}
@@ -255,7 +252,7 @@ func (app *App) checkRecycleBinPath(path string, roots []*ent.RootFolder) error 
 	if err := placement.DirectoryWritable(path); err != nil {
 		return errors.New("the recycle bin must be writable")
 	}
-	others := []string{app.stateDir, app.downloadDir}
+	others := []string{stateDir, downloadDir}
 	for _, root := range roots {
 		others = append(others, root.Path)
 	}
@@ -265,4 +262,32 @@ func (app *App) checkRecycleBinPath(path string, roots []*ent.RootFolder) error 
 		}
 	}
 	return nil
+}
+
+const recyclePurgedEvent = "recycle.purged"
+
+type recyclePurgeEvent struct {
+	ContentKey string `json:"contentKey"`
+	Path       string `json:"path"`
+	RootID     string `json:"rootId"`
+	Type       string `json:"type"`
+}
+
+type RecycleBinSettings struct {
+	Path          nullable.Nullable[string]
+	RetentionDays int
+	Roots         []RecycleBinRootSettings
+}
+
+type RecycleBinRootSettings struct {
+	Path          nullable.Nullable[string]
+	RetentionDays int
+	RootID        string
+}
+
+func RegisterRecyclePurge(register housekeeping.RegisterTask, db *store.Store, now func() time.Time) error {
+	return register("import.recycle_bin", 10*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		purged, err := PurgeRecycleBins(ctx, db, now())
+		return housekeeping.Result{Deleted: purged}, err
+	})
 }

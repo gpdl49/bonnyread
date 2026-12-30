@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -68,7 +70,7 @@ func (app *App) newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 		}
 		var out wanted.Cutoff
 		for _, f := range files {
-			holder, err := fileHolder(ctx, app.releaseParser, client, f, row.MediaKind)
+			holder, err := importing.FileHolder(ctx, app.releaseParser, client, f, row.MediaKind)
 			if err != nil {
 				return wanted.Cutoff{}, err
 			}

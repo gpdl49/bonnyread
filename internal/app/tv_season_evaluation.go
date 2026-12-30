@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
@@ -282,7 +284,7 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 		file := link.Edges.File
 		incumbent, ok := files[file.ID]
 		if !ok {
-			incumbent, err = fileHolder(ctx, snapshot.engine, catalog, file, "tv")
+			incumbent, err = importing.FileHolder(ctx, snapshot.engine, catalog, file, "tv")
 			if err != nil {
 				return err
 			}

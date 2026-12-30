@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -861,7 +863,7 @@ func applyExtras(ctx context.Context, tx *store.Tx, rootID string, tv bool, resu
 		}
 		// The notice reads the owner's links, so it comes before the delete
 		// (IMP-095 extra.deleted).
-		if err := notifyExtra(ctx, tx, contract.ExtraDeleted, "library_scan", row, rootID); err != nil {
+		if err := importing.NotifyExtra(ctx, tx, contract.ExtraDeleted, "library_scan", row, rootID); err != nil {
 			return err
 		}
 		n, err := client.CatalogFileExtra.Delete().Where(catalogfileextra.IDEQ(int64(extra.ID))).Exec(ctx)
@@ -1127,7 +1129,7 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 		}
 		name := strings.TrimSuffix(path.Base(update.Path), path.Ext(update.Path))
 		if root.MediaKind == rootfolder.MediaKindTv {
-			name, err = tvFileEvidenceName(ctx, app.store.Catalog, file.ID, update.Path)
+			name, err = importing.TVFileEvidenceName(ctx, app.store.Catalog, file.ID, update.Path)
 			if err != nil {
 				slog.Warn("Could not load a TV file's release name", "root", root.ID, "path", update.Path, "error", err)
 				continue
@@ -1160,7 +1162,7 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 func fileQuality(engine releaseparser.Engine, kind rootfolder.MediaKind, name, stored string, info *libraryscan.MediaInfo) string {
 	if kind == rootfolder.MediaKindTv {
 		holder := evaluate.NewIncumbent(engine, "tv", evaluate.File, "", name, time.Time{}, facts.Item{})
-		applyTVFileQuality(&holder, stored, info)
+		importing.ApplyTVFileQuality(&holder, stored, info)
 		if holder.Quality.Quality == quality.Unknown {
 			return ""
 		}
