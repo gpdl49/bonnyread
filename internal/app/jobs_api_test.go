@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,7 +37,7 @@ func TestJobsListScopeAndPagination(t *testing.T) {
 			id := uuid.NewString()
 			f.must(db.Catalog.TVSearch.Create().SetID(id).SetItemSlotID(f.slot.ID).Exec(ctx))
 			opts := &river.InsertOpts{Metadata: []byte(fmt.Sprintf(`{"job_creator":%q,"job_permission":"library:execute:search"}`, creator))}
-			result, err := db.Queue.Insert(ctx, workArgs{Action: tvSearchAction, Target: id}, opts)
+			result, err := db.Queue.Insert(ctx, workArgs{Action: tvSearchAction, Target: id, TorrentTarget: "https://tracker.invalid/?apikey=hidden-fixture-key"}, opts)
 			f.must(err)
 			sets := "state=?"
 			if snapshotState == rivertype.JobStateCompleted {
@@ -57,6 +58,9 @@ func TestJobsListScopeAndPagination(t *testing.T) {
 			t.Helper()
 			w := web.call(http.MethodGet, root+path, "", caller)
 			web.expect(w, http.StatusOK, "")
+			if strings.Contains(w.Body.String(), "hidden-fixture-key") || strings.Contains(w.Body.String(), "torrentTarget") {
+				t.Fatal("response exposed worker arguments")
+			}
 			return decode[gen.JobPage](t, w)
 		}
 		page := list("?type=tv_search&limit=1&include=totalCount&createdBy="+url.QueryEscape(memberID), member)
@@ -68,6 +72,10 @@ func TestJobsListScopeAndPagination(t *testing.T) {
 		second := list("?type=tv_search&limit=1&include=totalCount&createdBy="+url.QueryEscape(memberID)+"&cursor="+url.QueryEscape(after), member)
 		if len(second.Items) != 1 || second.Items[0].Id == page.Items[0].Id {
 			t.Fatalf("cursor repeated a job: %+v", second)
+		}
+		memberPage := list("?type=tv_search&include=totalCount", member)
+		if memberPage.TotalCount == nil || *memberPage.TotalCount != 4 || len(memberPage.Items) != 4 {
+			t.Fatalf("hidden job affected the member's page: %+v", memberPage)
 		}
 		operatorPage := list("?type=tv_search&include=totalCount", operator)
 		if operatorPage.TotalCount == nil || *operatorPage.TotalCount != 5 {

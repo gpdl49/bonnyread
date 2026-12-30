@@ -26,7 +26,7 @@
   const label = (type: string) => labels[type] ?? words(type).replace(/^./, (initial) => initial.toUpperCase());
   const time = (value?: string | null) => value ? new Date(value).toLocaleString() : '—';
 
-  let state = $state<State | ''>('');
+  let selectedState = $state<State | ''>('');
   let type = $state('');
   let targetId = $state('');
   let createdBy = $state('');
@@ -69,7 +69,7 @@
   }
 
   function applyFilters() {
-    filter = { state: state || undefined, type: type.trim() || undefined,
+    filter = { state: selectedState || undefined, type: type.trim() || undefined,
       targetId: targetId.trim() || undefined, createdBy: createdBy.trim() || undefined };
     cursors = [undefined];
     void load(undefined, true);
@@ -138,7 +138,7 @@
   <header class="panel-head"><h2 id="jobs-list-heading">Job history</h2></header>
   <form class="job-filters" onsubmit={(event) => { event.preventDefault(); applyFilters(); }}>
     <label>State
-      <select bind:value={state}>
+      <select bind:value={selectedState}>
         <option value="">All states</option>
         {#each Object.entries(states) as [value, name] (value)}
           <option {value}>{name}</option>

@@ -747,6 +747,19 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	for _, who := range []caller{alice, bob} {
 		s.hiddenJob(who, job)
 	}
+	jobsForRequest := "/api/v1/jobs?type=request_fulfil&include=totalCount&targetId=" + fourth.Id
+	for _, who := range []caller{owner, alice, bob, s.apiKey(mod, `"system:read:jobs"`)} {
+		got := s.send(who, "GET", jobsForRequest, "")
+		var page gen.JobPage
+		s.must(json.Unmarshal(got.body, &page))
+		want := 0
+		if who.id == owner.id {
+			want = 1
+		}
+		if got.StatusCode != 200 || page.TotalCount == nil || *page.TotalCount != want || len(page.Items) != want {
+			t.Fatalf("request job listing: %d %s", got.StatusCode, got.body)
+		}
+	}
 
 	// A new reason is a new version, although the row did not change.
 	online()
