@@ -51,8 +51,8 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 		identity.NewModule(app.auditTransact, app.auditRetentionDays, app.credentials),
 		appModule{"acquisition", func(r *registry.Registrar) error {
 			return errors.Join(
-				app.managed.RegisterIndexerJobs(r, app.prepareMovieFeedEvaluation),
-				registry.Job(r, &pendingResolveWorker{app: app}, unscheduled),
+				app.managed.RegisterIndexerJobs(r, app.movieSearch().PrepareFeed),
+				app.movieSearch().RegisterResolve(r),
 				registry.Job(r, &tvPendingResolveWorker{app: app}, unscheduled),
 				app.managed.RegisterSearchQueue(r),
 			)

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"testing"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
@@ -36,12 +38,12 @@ func TestMovieEvaluationReadsTheTitleSlot(t *testing.T) {
 	if got := c.TitleSlot.GetX(ctx, m.TitleSlotID).QualityProfileID; got != other.ID {
 		t.Fatalf("title slot profile after the slot link changed = %d, want %d", got, other.ID)
 	}
-	eval, err := loadMovieEvaluation(ctx, arr.Engine{}, c, testMovie(t, c, m.ID), evaluate.Interactive)
+	eval, err := moviework.LoadEvaluation(ctx, arr.Engine{}, c, testMovie(t, c, m.ID), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if eval.profile == nil || eval.profile.ID != other.ID || !eval.target.Monitored {
-		t.Fatalf("evaluation profile = %+v, monitored %v", eval.profile, eval.target.Monitored)
+	if eval.Profile == nil || eval.Profile.ID != other.ID || !eval.Target.Monitored {
+		t.Fatalf("evaluation profile = %+v, monitored %v", eval.Profile, eval.Target.Monitored)
 	}
 
 	// The TitleSlot and ItemSlot are what evaluation reads.
@@ -49,11 +51,11 @@ func TestMovieEvaluationReadsTheTitleSlot(t *testing.T) {
 		SetItems(items).SetCutoff("WEBDL-1080p").SaveX(ctx)
 	c.TitleSlot.UpdateOneID(m.TitleSlotID).SetQualityProfileID(third.ID).ExecX(ctx)
 	c.ItemSlot.UpdateOneID(m.ItemSlotID).SetMonitored(false).ExecX(ctx)
-	if eval, err = loadMovieEvaluation(ctx, arr.Engine{}, c, testMovie(t, c, m.ID), evaluate.Interactive); err != nil {
+	if eval, err = moviework.LoadEvaluation(ctx, arr.Engine{}, c, testMovie(t, c, m.ID), evaluate.Interactive); err != nil {
 		t.Fatal(err)
 	}
-	if eval.profile == nil || eval.profile.ID != third.ID || eval.target.Monitored {
-		t.Fatalf("evaluation profile = %+v, monitored %v", eval.profile, eval.target.Monitored)
+	if eval.Profile == nil || eval.Profile.ID != third.ID || eval.Target.Monitored {
+		t.Fatalf("evaluation profile = %+v, monitored %v", eval.Profile, eval.Target.Monitored)
 	}
 }
 

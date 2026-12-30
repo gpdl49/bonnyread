@@ -25,7 +25,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
-	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
@@ -33,61 +32,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/releasedecision"
-	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 const observationDelay = 2 * time.Second
 
 var errUnsafeImportName = errors.New("movie naming produced no usable library path")
-
-func (work attempt) search(ctx context.Context) error {
-	movie, err := catalogrow.MovieByID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
-	if err != nil {
-		return err
-	}
-	if !movie.Monitored {
-		return river.JobCancel(adoptedReadOnly())
-	}
-	indexers, err := work.app.store.Catalog.Indexer.Query().WithState().Order(ent.Asc(indexer.FieldPriority, indexer.FieldID)).All(ctx)
-	if err != nil {
-		return err
-	}
-	if len(indexers) > 0 || work.job.Args.Automatic {
-		return work.searchManaged(ctx, movie, indexers)
-	}
-	found, err := work.app.managed.LegacyIndexer().Search(ctx, acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year})
-	if err != nil {
-		return err
-	}
-	eval, err := loadMovieEvaluation(ctx, work.app.releaseParser, work.app.store.Catalog, movie, evaluate.Interactive)
-	if err != nil {
-		return err
-	}
-	if err := eval.loadSpace(ctx, work.app.store.Catalog, work.app.downloadSpace(ctx)); err != nil {
-		return err
-	}
-	releases := make([]model.Release, 0, len(found))
-	for _, release := range found {
-		releases = append(releases, eval.searchVerdict(ctx, release.GUID, IndexerID, release))
-	}
-	return work.complete(ctx, func(tx *store.Tx) error {
-		if err := tx.Catalog.Search.UpdateOneID(work.job.Args.Target).SetState("succeeded").SetReleases(releases).Exec(ctx); err != nil {
-			return err
-		}
-		if err := writeReleaseDecisions(ctx, tx, movie, releasedecision.SourceSearch, IndexerID, releases); err != nil {
-			return err
-		}
-		if err := managed.SearchCompleted(ctx, tx, work.job.Args.Target, "searched"); err != nil {
-			return err
-		}
-		return tx.Publish(ctx, "searches", "search.indexer_completed", map[string]any{
-			"type": "search.indexer_completed", "searchId": work.job.Args.Target, "indexerId": IndexerID, "outcome": "success", "count": len(releases),
-			"_userId": work.job.Args.Requester,
-		})
-	})
-}
 
 func (work attempt) download(ctx context.Context) error {
 	row, err := work.app.store.Catalog.Download.Get(ctx, work.job.Args.Target)
@@ -376,7 +325,7 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 				if err != nil {
 					return err
 				}
-				if err := work.app.promoteFallback(ctx, tx, movieID, time.Now()); err != nil {
+				if err := work.app.movieSearch().PromoteFallback(ctx, tx, movieID, time.Now()); err != nil {
 					return err
 				}
 			}

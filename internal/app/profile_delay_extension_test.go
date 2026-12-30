@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/pcdtest"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayprofile"
@@ -67,13 +69,19 @@ func TestProfileDelaySettingsPublishAndFallback(t *testing.T) {
 		t.Fatalf("delay response = %+v", got)
 	}
 
-	policy, err := loadDelayPolicy(ctx, client, "1080p", row)
+	policy, err := moviework.LoadDelayPolicy(ctx, client, "1080p", row)
 	if err != nil || policy == nil || policy.UsenetDelay != 90*time.Second || policy.TorrentDelay != 0 {
 		t.Fatalf("fallback = %+v, %v", policy, err)
 	}
 	for name, got := range map[string]func() (any, error){
-		"another slot": func() (any, error) { p, err := loadDelayPolicy(ctx, client, "2160p", row); return p != nil, err },
-		"no profile":   func() (any, error) { p, err := loadDelayPolicy(ctx, client, "1080p", nil); return p != nil, err },
+		"another slot": func() (any, error) {
+			p, err := moviework.LoadDelayPolicy(ctx, client, "2160p", row)
+			return p != nil, err
+		},
+		"no profile": func() (any, error) {
+			p, err := moviework.LoadDelayPolicy(ctx, client, "1080p", nil)
+			return p != nil, err
+		},
 	} {
 		if found, err := got(); err != nil || found != false {
 			t.Fatalf("%s has a delay: %v %v", name, found, err)
@@ -83,7 +91,7 @@ func TestProfileDelaySettingsPublishAndFallback(t *testing.T) {
 	override := client.DelayProfile.Create().SetName("Slot").SetUsenetDelaySeconds(7).SaveX(ctx)
 	client.DelaySlot.Delete().Where(delayslot.SlotEQ("1080p")).ExecX(ctx)
 	client.DelaySlot.Create().SetMediaKind(delayslot.MediaKindMovie).SetSlot("1080p").SetDelayProfileID(override.ID).SaveX(ctx)
-	if policy, err = loadDelayPolicy(ctx, client, "1080p", row); err != nil || policy.UsenetDelay != 7*time.Second {
+	if policy, err = moviework.LoadDelayPolicy(ctx, client, "1080p", row); err != nil || policy.UsenetDelay != 7*time.Second {
 		t.Fatalf("override = %+v, %v", policy, err)
 	}
 }

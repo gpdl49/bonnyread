@@ -33,11 +33,11 @@ func TestTorrentAutograbDelayThenSeededImport(t *testing.T) {
 	defer fake.Close()
 	configureFakeTorrent(t, h.app, fake)
 	release := h.candidate(webAlpha, h.now)
-	release.release.Protocol = model.ProtocolTorrent
-	release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+	release.Release.Protocol = model.ProtocolTorrent
+	release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
 
 	result := h.run(grabdecision.SourceRss, h.now, release)
-	if result.Grabbed != nil || result.Held != release.key || !result.DueAt.Equal(h.now.Add(20*time.Minute)) {
+	if result.Grabbed != nil || result.Held != release.Key() || !result.DueAt.Equal(h.now.Add(20*time.Minute)) {
 		t.Fatalf("automatic grab did not use the torrent delay: %+v", result)
 	}
 	result = h.run(grabdecision.SourceResolve, result.DueAt.Add(time.Second))

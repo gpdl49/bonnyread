@@ -10,8 +10,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
-	"github.com/gpdl49/bonnyread/internal/domain/downloads"
-
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
@@ -19,19 +17,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/releasedecision"
-	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
-
-func writeReleaseDecisions(ctx context.Context, tx *store.Tx, movie *catalogrow.Movie, source releasedecision.Source, indexerID string, releases []model.Release) error {
-	for _, release := range releases {
-		if err := writeReleaseDecision(ctx, tx, movie, source, indexerID, release, nil); err != nil {
-			return err
-		}
-	}
-	return nil
-}
 
 func (app *App) ListReleaseDecisions(ctx context.Context, itemID string, params gen.ListReleaseDecisionsParams) (gen.ReleaseDecisionPage, error) {
 	body := gen.ReleaseDecisionPage{Items: []gen.ReleaseDecision{}, NextCursor: nullable.NewNullNullable[string]()}
@@ -74,10 +60,4 @@ func (app *App) ListReleaseDecisions(ctx context.Context, itemID string, params 
 		body.Items = append(body.Items, httpapi.ReleaseDecisionBody(row))
 	}
 	return body, nil
-}
-
-// R8 moves the movie decision adapter with movie acquisition.
-func writeReleaseDecision(ctx context.Context, tx *store.Tx, movie *catalogrow.Movie, source releasedecision.Source, indexerID string, release model.Release, downloadID *string) error {
-	identity := downloads.BlockIdentity(release.ID, indexerID)
-	return evaluation.WriteReleaseDecision(ctx, tx, movie.ID, movie.Slot, identity.Key, source, identity.Indexer, release, downloadID)
 }
