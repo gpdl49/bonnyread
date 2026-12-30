@@ -76,6 +76,16 @@ type Definition struct {
 // maxRequestDelay bounds a definition's requestDelay.
 const maxRequestDelay = 5 * time.Minute
 
+// Private reports a tracker whose definition declares restricted membership.
+func (d *Definition) Private() bool {
+	switch strings.ToLower(stringValue(field(d.root, "type"))) {
+	case "private", "semi-private", "semiprivate":
+		return true
+	default:
+		return false
+	}
+}
+
 // RequestDelay is the definition's minimum spacing between requests to the
 // site (requestDelay), or zero.
 func (d *Definition) RequestDelay() time.Duration { return d.requestDelay }

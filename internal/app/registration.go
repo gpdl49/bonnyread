@@ -42,7 +42,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 		app.housekeepingModule(),
 		identity.NewModule(app.auditTransact, app.auditRetentionDays, app.credentials),
 		appModule{"acquisition", func(r *registry.Registrar) error {
-			return app.managed.RegisterIndexerJobs(r, app.movieSearch().PrepareFeed)
+			return app.managed.RegisterIndexerJobs(r, app.movieSearch().PrepareFeed, app.tvSearch().PrepareFeed)
 		}},
 		movie,
 		appModule{"acquisition_search_queue", func(r *registry.Registrar) error {

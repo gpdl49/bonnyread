@@ -64,6 +64,11 @@ func UpdatedAt(v time.Time) predicate.MediaSettings {
 	return predicate.MediaSettings(sql.FieldEQ(FieldUpdatedAt, v))
 }
 
+// MovieAvailabilityDelayDays applies equality check predicate on the "movie_availability_delay_days" field. It's identical to MovieAvailabilityDelayDaysEQ.
+func MovieAvailabilityDelayDays(v int) predicate.MediaSettings {
+	return predicate.MediaSettings(sql.FieldEQ(FieldMovieAvailabilityDelayDays, v))
+}
+
 // Version applies equality check predicate on the "version" field. It's identical to VersionEQ.
 func Version(v int64) predicate.MediaSettings {
 	return predicate.MediaSettings(sql.FieldEQ(FieldVersion, v))
@@ -187,6 +192,46 @@ func PropersRepacksIn(vs ...PropersRepacks) predicate.MediaSettings {
 // PropersRepacksNotIn applies the NotIn predicate on the "propers_repacks" field.
 func PropersRepacksNotIn(vs ...PropersRepacks) predicate.MediaSettings {
 	return predicate.MediaSettings(sql.FieldNotIn(FieldPropersRepacks, vs...))
+}
+
+// MovieAvailabilityDelayDaysEQ applies the EQ predicate on the "movie_availability_delay_days" field.
+func MovieAvailabilityDelayDaysEQ(v int) predicate.MediaSettings {
+	return predicate.MediaSettings(sql.FieldEQ(FieldMovieAvailabilityDelayDays, v))
+}
+
+// MovieAvailabilityDelayDaysNEQ applies the NEQ predicate on the "movie_availability_delay_days" field.
+func MovieAvailabilityDelayDaysNEQ(v int) predicate.MediaSettings {
+	return predicate.MediaSettings(sql.FieldNEQ(FieldMovieAvailabilityDelayDays, v))
+}
+
+// MovieAvailabilityDelayDaysIn applies the In predicate on the "movie_availability_delay_days" field.
+func MovieAvailabilityDelayDaysIn(vs ...int) predicate.MediaSettings {
+	return predicate.MediaSettings(sql.FieldIn(FieldMovieAvailabilityDelayDays, vs...))
+}
+
+// MovieAvailabilityDelayDaysNotIn applies the NotIn predicate on the "movie_availability_delay_days" field.
+func MovieAvailabilityDelayDaysNotIn(vs ...int) predicate.MediaSettings {
+	return predicate.MediaSettings(sql.FieldNotIn(FieldMovieAvailabilityDelayDays, vs...))
+}
+
+// MovieAvailabilityDelayDaysGT applies the GT predicate on the "movie_availability_delay_days" field.
+func MovieAvailabilityDelayDaysGT(v int) predicate.MediaSettings {
+	return predicate.MediaSettings(sql.FieldGT(FieldMovieAvailabilityDelayDays, v))
+}
+
+// MovieAvailabilityDelayDaysGTE applies the GTE predicate on the "movie_availability_delay_days" field.
+func MovieAvailabilityDelayDaysGTE(v int) predicate.MediaSettings {
+	return predicate.MediaSettings(sql.FieldGTE(FieldMovieAvailabilityDelayDays, v))
+}
+
+// MovieAvailabilityDelayDaysLT applies the LT predicate on the "movie_availability_delay_days" field.
+func MovieAvailabilityDelayDaysLT(v int) predicate.MediaSettings {
+	return predicate.MediaSettings(sql.FieldLT(FieldMovieAvailabilityDelayDays, v))
+}
+
+// MovieAvailabilityDelayDaysLTE applies the LTE predicate on the "movie_availability_delay_days" field.
+func MovieAvailabilityDelayDaysLTE(v int) predicate.MediaSettings {
+	return predicate.MediaSettings(sql.FieldLTE(FieldMovieAvailabilityDelayDays, v))
 }
 
 // VersionEQ applies the EQ predicate on the "version" field.

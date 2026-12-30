@@ -1726,31 +1726,31 @@ func init() {
 		}
 	}()
 	// indexerDescRssIntervalMinutes is the schema descriptor for rss_interval_minutes field.
-	indexerDescRssIntervalMinutes := indexerFields[15].Descriptor()
+	indexerDescRssIntervalMinutes := indexerFields[18].Descriptor()
 	// indexer.DefaultRssIntervalMinutes holds the default value on creation for the rss_interval_minutes field.
 	indexer.DefaultRssIntervalMinutes = indexerDescRssIntervalMinutes.Default.(int)
 	// indexer.RssIntervalMinutesValidator is a validator for the "rss_interval_minutes" field. It is called by the builders before save.
 	indexer.RssIntervalMinutesValidator = indexerDescRssIntervalMinutes.Validators[0].(func(int) error)
 	// indexerDescVersion is the schema descriptor for version field.
-	indexerDescVersion := indexerFields[16].Descriptor()
+	indexerDescVersion := indexerFields[19].Descriptor()
 	// indexer.DefaultVersion holds the default value on creation for the version field.
 	indexer.DefaultVersion = indexerDescVersion.Default.(int)
 	// indexer.VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	indexer.VersionValidator = indexerDescVersion.Validators[0].(func(int) error)
 	// indexerDescDefinitionID is the schema descriptor for definition_id field.
-	indexerDescDefinitionID := indexerFields[17].Descriptor()
+	indexerDescDefinitionID := indexerFields[20].Descriptor()
 	// indexer.DefaultDefinitionID holds the default value on creation for the definition_id field.
 	indexer.DefaultDefinitionID = indexerDescDefinitionID.Default.(string)
 	// indexerDescDefinitionPin is the schema descriptor for definition_pin field.
-	indexerDescDefinitionPin := indexerFields[19].Descriptor()
+	indexerDescDefinitionPin := indexerFields[22].Descriptor()
 	// indexer.DefaultDefinitionPin holds the default value on creation for the definition_pin field.
 	indexer.DefaultDefinitionPin = indexerDescDefinitionPin.Default.(string)
 	// indexerDescIrcDefinitionID is the schema descriptor for irc_definition_id field.
-	indexerDescIrcDefinitionID := indexerFields[20].Descriptor()
+	indexerDescIrcDefinitionID := indexerFields[23].Descriptor()
 	// indexer.DefaultIrcDefinitionID holds the default value on creation for the irc_definition_id field.
 	indexer.DefaultIrcDefinitionID = indexerDescIrcDefinitionID.Default.(string)
 	// indexerDescEnableIrc is the schema descriptor for enable_irc field.
-	indexerDescEnableIrc := indexerFields[21].Descriptor()
+	indexerDescEnableIrc := indexerFields[24].Descriptor()
 	// indexer.DefaultEnableIrc holds the default value on creation for the enable_irc field.
 	indexer.DefaultEnableIrc = indexerDescEnableIrc.Default.(bool)
 	// indexerDescID is the schema descriptor for id field.
@@ -2403,8 +2403,12 @@ func init() {
 	mediasettings.DefaultUpdatedAt = mediasettingsDescUpdatedAt.Default.(func() time.Time)
 	// mediasettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	mediasettings.UpdateDefaultUpdatedAt = mediasettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// mediasettingsDescMovieAvailabilityDelayDays is the schema descriptor for movie_availability_delay_days field.
+	mediasettingsDescMovieAvailabilityDelayDays := mediasettingsFields[4].Descriptor()
+	// mediasettings.DefaultMovieAvailabilityDelayDays holds the default value on creation for the movie_availability_delay_days field.
+	mediasettings.DefaultMovieAvailabilityDelayDays = mediasettingsDescMovieAvailabilityDelayDays.Default.(int)
 	// mediasettingsDescVersion is the schema descriptor for version field.
-	mediasettingsDescVersion := mediasettingsFields[4].Descriptor()
+	mediasettingsDescVersion := mediasettingsFields[5].Descriptor()
 	// mediasettings.DefaultVersion holds the default value on creation for the version field.
 	mediasettings.DefaultVersion = mediasettingsDescVersion.Default.(int64)
 	// mediasettings.VersionValidator is a validator for the "version" field. It is called by the builders before save.

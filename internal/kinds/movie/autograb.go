@@ -7,24 +7,21 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/platform/registry"
-
-	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
-
-	"github.com/gpdl49/bonnyread/internal/domain/downloads"
-
-	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
-
-	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
-
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabslot"
@@ -74,6 +71,7 @@ type judged struct {
 	decision evaluate.Decision
 	extra    []string // grab refusals beyond the evaluation
 	matched  bool
+	deferred *evaluation.GrabHold
 }
 
 func (j *judged) selectable() bool {
@@ -84,7 +82,7 @@ func (j *judged) selectable() bool {
 // AutograbResult reports what one grab transaction did.
 type AutograbResult struct {
 	Grabbed *ent.Download
-	Held    string // release key of the Delay hold, if any
+	Held    string // release key of the earliest deferred candidate
 	DueAt   time.Time
 }
 
@@ -111,7 +109,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 		return result, err
 	}
 	if _, err := tx.Catalog.PendingGrab.Delete().Where(pendinggrab.ItemIDEQ(movie.ID), pendinggrab.SlotEQ(slot),
-		pendinggrab.ExpiresAtLT(now)).Exec(ctx); err != nil {
+		pendinggrab.ExpiresAtLTE(now)).Exec(ctx); err != nil {
 		return result, err
 	}
 	pool, err := candidatePool(ctx, tx.Catalog, movie.ID, slot, offered)
@@ -145,6 +143,10 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 	// over the acceptable ones, then stage 5c.
 	judgedAll := make([]*judged, 0, len(pool))
 	var window time.Time
+	availability, err := movieavailability.ForItem(ctx, tx.Catalog, movie.ID, movie.TitleSlotID, now)
+	if err != nil {
+		return result, err
+	}
 	for _, c := range pool {
 		opt := eval.options
 		opt.Mode, opt.Explain, opt.Now = evaluate.Mode(c.source), true, now
@@ -153,10 +155,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 		target := downloads.TorrentEvaluationTarget(ctx, eval.Target, r.Protocol)
 		j := &judged{Candidate: c, decision: eval.Compiled.Evaluate(ctx, r, target, opt)}
 		j.matched = matched(j.decision)
-		switch {
-		case r.Protocol == string(model.ProtocolTorrent) && !torrentEnabled:
-			j.extra = append(j.extra, acquisition.TorrentClientUnavailable)
-		case c.Release.Download == "":
+		if c.Release.Download == "" {
 			j.extra = append(j.extra, UntrustedNZBOrigin)
 		}
 		if j.selectable() {
@@ -172,6 +171,17 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 			opt := eval.options
 			opt.Mode, opt.Explain, opt.Now = evaluate.Mode(j.source), true, now
 			j.decision = eval.Compiled.Timing(j.decision, evaluation.EvaluateRelease(j.key, j.indexerID, j.Release), eval.Target, policy, window, opt)
+			if j.selectable() && !availability.Available {
+				j.decision.Verdict = evaluate.Deferred
+				wake := availability.WakeAt()
+				if wake.After(j.decision.Until) {
+					j.decision.Until = wake
+				}
+				j.decision.Findings = append(j.decision.Findings, evaluate.Finding{
+					Stage: evaluate.StageTiming, Code: evaluate.Availability, Outcome: evaluate.Defer,
+					Params: map[string]any{"until": availability.On, "minimumAvailability": string(availability.Minimum)},
+				})
+			}
 		}
 	}
 
@@ -203,6 +213,20 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 		}
 		if j.decision.Verdict == evaluate.Deferred {
 			winner = j
+			verdicts[j] = grabdecision.VerdictHeld
+			continue
+		}
+		j.deferred, err = s.movieGrabHold(ctx, tx, j, torrentEnabled, now)
+		if err != nil {
+			return result, err
+		}
+		if j.deferred != nil {
+			j.deferred.LimitLifetime(j.FirstSeen)
+			if !j.deferred.ExpiresAt.After(now) {
+				j.extra = append(j.extra, "HoldExpired")
+				continue
+			}
+			j.decision = j.deferred.Defer(j.decision)
 			verdicts[j] = grabdecision.VerdictHeld
 			continue
 		}
@@ -246,8 +270,15 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 		}
 		switch verdict {
 		case grabdecision.VerdictHeld:
-			result.Held, result.DueAt = j.key, j.decision.Until
-			err = saveHold(ctx, tx, movie.ID, slot, j, pendinggrab.ReasonDelay, evaluation.DelayParams(j.decision), window, j.decision.Until, nil)
+			if result.DueAt.IsZero() || j.decision.Until.Before(result.DueAt) {
+				result.Held, result.DueAt = j.key, j.decision.Until
+			}
+			reason, holdParams := pendinggrab.ReasonDelay, evaluation.DelayParams(j.decision)
+			var expires *time.Time
+			if j.deferred != nil {
+				reason, holdParams, expires = j.deferred.Reason, j.deferred.Params(), &j.deferred.ExpiresAt
+			}
+			err = saveHold(ctx, tx, movie.ID, slot, j, reason, holdParams, window, j.decision.Until, expires)
 		case grabdecision.VerdictFallback:
 			expires := now.Add(FallbackTTL)
 			if j.hold != nil && j.hold.Reason == pendinggrab.ReasonFallback && j.hold.ExpiresAt != nil {
@@ -270,6 +301,32 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 		}
 	}
 	return result, store.PublishChange(ctx, tx, "items", "grab_decisions", movie.APIID(), "updated", version)
+}
+
+// movieGrabHold runs only on an otherwise accepted automatic candidate.
+func (s *Search) movieGrabHold(ctx context.Context, tx *store.Tx, j *judged, torrentEnabled bool, now time.Time) (*evaluation.GrabHold, error) {
+	if j.Release.Protocol == model.ProtocolTorrent {
+		if !torrentEnabled {
+			return evaluation.ClientHold(now, acquisition.TorrentClientUnavailable, j.hold), nil
+		}
+		if qbittorrent.Magnet(j.Release.Download) {
+			return nil, nil
+		}
+	} else if s.usenetTarget() == "" {
+		return evaluation.ClientHold(now, "ClientUnavailable", j.hold), nil
+	}
+	row, err := tx.Catalog.Indexer.Get(ctx, j.indexerID)
+	if ent.IsNotFound(err) {
+		return nil, nil // Legacy movie releases have no managed grab quota.
+	}
+	if err != nil {
+		return nil, err
+	}
+	reset, err := s.managed.GrabBudgetReset(ctx, tx, row)
+	if err != nil || reset.IsZero() {
+		return nil, err
+	}
+	return evaluation.BudgetHold(reset), nil
 }
 
 // matched reports whether the release reached stage 3: early exits at
@@ -432,7 +489,7 @@ func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[PendingR
 	clientSpace := w.service.downloadSpace(ctx)
 	ctx = w.service.withTorrentSpace(ctx)
 	return store.Complete(ctx, w.service.store, fence, job, func(tx *store.Tx) error {
-		_, err := w.service.Autograb(ctx, tx, movie.ID, grabdecision.SourceResolve, nil, clientSpace, time.Now())
+		_, err := w.service.Autograb(ctx, tx, movie.ID, grabdecision.SourceResolve, nil, clientSpace, w.service.clock())
 		return err
 	})
 }

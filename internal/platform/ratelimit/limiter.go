@@ -483,13 +483,34 @@ func (limiter *Limiter) Available(ctx context.Context, key, lane string, quotas 
 			return 0, time.Time{}, err
 		}
 	}
-	usage := map[bucket]int{}
 	if limiter.postgres && config.Scope == PerNode {
 		state.mu.Lock()
-		maps.Copy(usage, state.usage)
+		usage := maps.Clone(state.usage)
 		state.mu.Unlock()
-	} else if len(config.Quotas) > 0 {
-		rows, err := limiter.db.QueryContext(ctx, store.Bind(limiter.postgres,
+		n, resetAt = config.available(lane, now, usage)
+		return n, resetAt, nil
+	}
+	return readAvailable(ctx, limiter.db, limiter.postgres, config, lane, now)
+}
+
+// GlobalAvailableTx reads shared quota usage inside the caller's transaction.
+// The caller supplies the current configuration, so no registration write
+// or nested connection is needed.
+func GlobalAvailableTx(ctx context.Context, tx *sql.Tx, postgres bool, config KeyConfig, lane string, now time.Time) (int, time.Time, error) {
+	if postgres {
+		if err := tx.QueryRowContext(ctx, "SELECT now()").Scan(&now); err != nil {
+			return 0, time.Time{}, err
+		}
+	}
+	return readAvailable(ctx, tx, postgres, config, lane, now)
+}
+
+func readAvailable(ctx context.Context, query interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, postgres bool, config KeyConfig, lane string, now time.Time) (int, time.Time, error) {
+	usage := map[bucket]int{}
+	if len(config.Quotas) > 0 {
+		rows, err := query.QueryContext(ctx, store.Bind(postgres,
 			"SELECT quota, bucket_start, lane, used FROM rate_limit_usage WHERE key = ? AND bucket_start >= ?"),
 			config.Key, config.oldest(now))
 		if err != nil {
@@ -508,7 +529,7 @@ func (limiter *Limiter) Available(ctx context.Context, key, lane string, quotas 
 			return 0, time.Time{}, err
 		}
 	}
-	n, resetAt = config.available(lane, now, usage)
+	n, resetAt := config.available(lane, now, usage)
 	return n, resetAt, nil
 }
 

@@ -30,10 +30,11 @@ func (app *Service) RecordIndexerOutcome(ctx context.Context, tx *store.Tx, stat
 		after = acquisition.FacetState{State: "ok", LastSuccess: now}
 	} else {
 		var upstream *acquisition.RequestError
-		if errors.Is(outcome, context.DeadlineExceeded) {
+		if !errors.As(outcome, &upstream) {
+			if !errors.Is(outcome, context.DeadlineExceeded) {
+				return nil
+			}
 			upstream = &acquisition.RequestError{Class: "transient"}
-		} else if !errors.As(outcome, &upstream) || upstream.Class == "spacing" {
-			return nil
 		}
 		after.Class = upstream.Class
 		after.Until = upstream.RetryAt.UTC()
@@ -58,10 +59,15 @@ func (app *Service) RecordIndexerOutcome(ctx context.Context, tx *store.Tx, stat
 			// (ACQ-122); answering it or saving the indexer clears it.
 			after.State = "needs_user"
 			after.Until = time.Time{}
-		default:
+		case "transient", "challenge":
 			after.State = "backoff"
-			after.Until = now.Add(indexerBackoff[after.Escalation])
-			after.Escalation = min(after.Escalation+1, len(indexerBackoff)-1)
+			after.Class = "transient"
+			step := min(max(after.Escalation, 0), len(indexerBackoff)-1)
+			after.Until = now.Add(indexerBackoff[step])
+			after.Escalation = min(step+1, len(indexerBackoff)-1)
+		default:
+			// Local spacing and an unavailable release do not disable a facet.
+			return nil
 		}
 	}
 	facets[facet] = after

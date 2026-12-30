@@ -4,13 +4,13 @@ import "testing"
 
 func TestTVPayloadClaims(t *testing.T) {
 	identity := tvPayloadIdentity{
-		titles: map[string]bool{"harborsignal": true, "harborsignal2019": true, "cafeanddawn": true},
+		titles: map[string]bool{"harborsignal": true, "harborsignal2019": true, "cafedawn": true},
 		season: 1, episode: 2, absolute: 14, airDate: "2021-01-10",
 	}
 	for want, names := range map[tvNameClaim][]string{
 		tvNameConfirms: {
 			"Harbor.Signal.S01E02.1080p.WEB-DL-GROUP", "harbor_signal s1e2 [720p]", "[Group] Harbor Signal - 1x02 - Pilot",
-			"Harbor Signal (2019) - S01E02", "Café & Dawn S01E02", "Harbor.Signal.S01E02-720p", "Harbor.Signal.S01E02v2",
+			"Harbor Signal (2019) - S01E02", "Café & Dawn S01E02", "Cafe.and.Dawn.S01E02", "Harbor.Signal.S01E02-720p", "Harbor.Signal.S01E02v2",
 			"Harbor Signal S01E02 - 24 Hours", "Harbor Signal Season 1 Episode 2", "Harbor.Signal.S01E02.1920x1080",
 			"Harbor.Signal.S01E02.2021.01.10",
 		},

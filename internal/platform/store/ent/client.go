@@ -8892,6 +8892,22 @@ func (c *IndexerClient) QueryState(_m *Indexer) *IndexerStateQuery {
 	return query
 }
 
+// QueryHintedClient queries the hinted_client edge of a Indexer.
+func (c *IndexerClient) QueryHintedClient(_m *Indexer) *TorrentClientQuery {
+	query := (&TorrentClientClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexer.Table, indexer.FieldID, id),
+			sqlgraph.To(torrentclient.Table, torrentclient.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, indexer.HintedClientTable, indexer.HintedClientColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryReleases queries the releases edge of a Indexer.
 func (c *IndexerClient) QueryReleases(_m *Indexer) *IndexerDiscoveredReleaseQuery {
 	query := (&IndexerDiscoveredReleaseClient{config: c.config}).Query()

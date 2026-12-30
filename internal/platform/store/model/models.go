@@ -29,9 +29,8 @@ type Release struct {
 	// Evaluation is the profile evaluation of the release for its movie slot
 	// (EVL-097 to EVL-100). Records written before profiles existed have none.
 	Evaluation *ReleaseEvaluation `json:"evaluation,omitempty"`
-	// Seed is the indexer's seed policy for a torrent release (Torznab or
-	// Cardigann minimumratio and minimumseedtime). A grab captures it into
-	// Download.seed_obligation (DLD-011).
+	// Seed contains the torrent release's advertised policy. The grab captures
+	// its minimums and any declared privacy on the Download (DLD-011/012).
 	Seed *SeedPolicy `json:"seed,omitempty"`
 }
 
@@ -47,6 +46,7 @@ type BlocklistTarget struct {
 type SeedPolicy struct {
 	MinRatio   *float64 `json:"minRatio,omitempty"`
 	MinSeconds *int64   `json:"minSeconds,omitempty"`
+	Private    *bool    `json:"private,omitempty"`
 }
 
 // Seed obligation modes (DLD-099).

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { minimumAvailabilityLabels, movieAvailabilityText } from '$lib/movie-availability';
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
@@ -92,6 +93,7 @@
   let password = $state('');
   let jobId = $state('');
   let movieTitle = $state('');
+  let addMovieAvailability = $state<'announced' | 'in_cinemas' | 'released'>('released');
   const movie = $derived(dashboard.items.find((item) => item.monitored && !item.slotPath));
   const libraryFiles = $derived(dashboard.items.flatMap((item) => item.files.map((file) => ({ item, file }))));
   const jobs = $derived(dashboard.jobIds.flatMap((id) => dashboard.jobs.filter((job) => job.id === id)));
@@ -353,6 +355,16 @@
                 {:else if dashboard.movieLookupError}
                   <p class="empty" role="alert">{dashboard.movieLookupError}</p>
                 {:else if dashboard.movieLookup?.results.length}
+                  {#if !movie && can(security.principal, 'library:create')}
+                    <div class="lookup">
+                      <label for="add-movie-availability">Minimum availability for a new movie</label>
+                      <select id="add-movie-availability" bind:value={addMovieAvailability}>
+                        {#each Object.entries(minimumAvailabilityLabels) as [value, label] (value)}
+                          <option {value}>{label}</option>
+                        {/each}
+                      </select>
+                    </div>
+                  {/if}
                   <ul class="records" aria-label="Movie matches">
                     {#each dashboard.movieLookup.results as match (match.metadataId)}
                       <li class="record release">
@@ -365,7 +377,7 @@
                         {:else if !movie && can(security.principal, 'library:create')}
                           <button class="button secondary" disabled={busy}
                             aria-label={`Monitor ${match.title}${match.year ? ` (${match.year})` : ''}`}
-                            onclick={() => dashboard.monitor(match.metadataId)}>Monitor</button>
+                            onclick={() => dashboard.monitor(match.metadataId, addMovieAvailability)}>Monitor</button>
                         {/if}
                       </li>
                     {/each}
@@ -393,9 +405,44 @@
                   <button class="button primary" disabled={busy} onclick={() => dashboard.monitor()}>Monitor Lantern Harbor</button>
                 {/if}
               </div>
+              {#if movie?.availabilityPending}
+                <p class="detail">{movieAvailabilityText(movie.availableOn)}</p>
+              {/if}
+              {#if movie && can(security.principal, 'library:update')}
+                <div class="movie-action">
+                  <label for="movie-minimum-availability">Minimum availability</label>
+                  <select id="movie-minimum-availability" value={movie.minimumAvailability ?? 'released'} disabled={busy}
+                    onchange={(event) => {
+                      const value = event.currentTarget.value;
+                      if (value === 'announced' || value === 'in_cinemas' || value === 'released') {
+                        void dashboard.setMovieAvailability(movie.id, value);
+                      }
+                    }}>
+                    {#each Object.entries(minimumAvailabilityLabels) as [value, label] (value)}
+                      <option {value}>{label}</option>
+                    {/each}
+                  </select>
+                </div>
+              {/if}
               <Provenance sources={[{ label: 'Movie data', source: 'tmdb' }]} />
             </section>
           </div>
+
+          {#if dashboard.waitingMovies.length}
+            <section class="panel" aria-labelledby="wanted-movies-title">
+              <header class="panel-head"><h2 id="wanted-movies-title">Wanted movies awaiting availability</h2></header>
+              <ul class="records">
+                {#each dashboard.waitingMovies as item (item.itemSlotId)}
+                  <li class="record"><strong>{item.title}</strong><span>{movieAvailabilityText(item.availableOn)}</span></li>
+                {/each}
+              </ul>
+              {#if dashboard.waitingMoviesError}<p class="detail" role="alert">{dashboard.waitingMoviesError}</p>{/if}
+              {#if dashboard.waitingMoviesCursor}
+                <button class="button secondary" disabled={dashboard.waitingMoviesLoading}
+                  onclick={() => dashboard.showMoreWaitingMovies()}>Show more waiting movies</button>
+              {/if}
+            </section>
+          {/if}
 
           {#if movie?.monitored && can(security.principal, 'library:read')}
             <GrabDecisions {base} itemId={movie.id} refresh={dashboard.items} />

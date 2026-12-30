@@ -941,7 +941,7 @@ export interface paths {
         };
         /**
          * List missing items per slot
-         * @description Monitored, released (item, slot) pairs without complete coverage, from the unified catalog (02-domain-model.md DOM-087, DOM-088). Monitoring requires both the item slot and its title slot (DOM-086). TV specials count only on a title with `includeSpecials` (DOM-053); a special monitored by hand on another title is not listed (DOM-054). Movies are released on their catalog release date, shifted by the movie availability delay (DOM-089). Rows are ordered by item slot and limited to the caller's library groups. A cursor is bound to its list and filter; another returns 400 `cursor_mismatch`.
+         * @description Monitored, released (item, slot) pairs without complete coverage, from the unified catalog (02-domain-model.md DOM-087, DOM-088). Monitoring requires both the item slot and its title slot (DOM-086). TV specials count only on a title with `includeSpecials` (DOM-053); a special monitored by hand on another title is not listed (DOM-054). Movie release eligibility uses the slot’s minimum availability and the movie availability delay (DOM-089). Rows are ordered by item slot and limited to the caller's library groups. A cursor is bound to its list and filter; another returns 400 `cursor_mismatch`.
          */
         get: operations["listWantedMissing"];
         put?: never;
@@ -2989,6 +2989,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/indexer-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the active Prowlarr tracker catalogue
+         * @description Lists definitions in the enabled Prowlarr feed, including unsupported definitions and their reasons.
+         */
+        get: operations["listIndexerCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/indexers": {
         parameters: {
             query?: never;
@@ -3377,6 +3397,23 @@ export interface paths {
         get: operations["getFreeSpaceSettings"];
         /** Set the movie free space reserve */
         put: operations["replaceFreeSpaceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{itemId}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a movie slot's minimum availability */
+        put: operations["setMovieAvailability"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6356,7 +6393,10 @@ export interface components {
             items: components["schemas"]["AuditEvent"][];
             nextCursor: string | null;
         };
+        /** @enum {string} */
+        MovieMinimumAvailability: "announced" | "in_cinemas" | "released";
         MonitorMovie: {
+            minimumAvailability?: components["schemas"]["MovieMinimumAvailability"];
             metadataId: string;
             /** @description Queue a search for the movie's slots in the `added` lane once it is monitored. Omitted means false. */
             searchOnAdd?: boolean;
@@ -6551,6 +6591,10 @@ export interface components {
             nextCursor: string | null;
         };
         WantedItem: {
+            minimumAvailability?: components["schemas"]["MovieMinimumAvailability"];
+            /** Format: date-time */
+            availableOn?: string;
+            availabilityPending?: boolean;
             itemSlotId: string;
             itemId: string;
             titleId: string;
@@ -6573,7 +6617,7 @@ export interface components {
             releasedAt?: string;
             /** @enum {string} */
             coverage: "none" | "partial" | "complete";
-            reasons: ("missing" | "cutoff_unmet" | "cf_below_cutoff")[];
+            reasons: ("missing" | "cutoff_unmet" | "cf_below_cutoff" | "awaiting_availability")[];
             seriesId?: components["schemas"]["TVCatalogID"];
             seriesTitle?: string;
             seasonNumber?: number;
@@ -6602,6 +6646,10 @@ export interface components {
             itemId: string;
         };
         Item: {
+            minimumAvailability?: components["schemas"]["MovieMinimumAvailability"];
+            /** Format: date-time */
+            availableOn?: string;
+            availabilityPending?: boolean;
             id: string;
             /** @description The library Title of the movie, which issue reports name (createIssue). */
             titleId?: components["schemas"]["LocalID"];
@@ -7432,6 +7480,11 @@ export interface components {
             priority?: number;
             /** @description Movie categories. An empty list disables the movie scope. */
             movieCategories?: number[];
+            /** @description TV categories. Defaults to 5000 and its subcategories. An empty list disables the TV scope. */
+            tvCategories?: number[];
+            torrentPolicy?: components["schemas"]["IndexerTorrentPolicy"];
+            /** @description Optional torrent client ID. Send null to clear it. Removing the client clears this hint. */
+            downloadClientHint?: string | null;
             tags?: string[];
             searchParameters?: components["schemas"]["IndexerSearchParameters"];
             limits?: components["schemas"]["IndexerLimits"];
@@ -7445,6 +7498,18 @@ export interface components {
             /** @description Take announces from the indexer's IRC channels. */
             enableIrc?: boolean;
         };
+        /** @description Optional torrent policy. Send null to clear it. Missing fields retain the default behaviour. */
+        IndexerTorrentPolicy: {
+            minSeeders?: number;
+            /** Format: double */
+            seedRatio?: number;
+            /** Format: int64 */
+            seedSeconds?: number;
+            /** Format: int64 */
+            packSeedSeconds?: number;
+            preferMagnet?: boolean;
+            rejectBlockedExtensions?: boolean;
+        } | null;
         /**
          * @description The rss driver reads one generic torrent or Usenet RSS or Atom feed (ACQ-021); its settings are `url` (the feed URL, on the base URL's host or a subdomain), optional `cookie` and `protocol` (`torrent`, the default, or `usenet`).
          * @enum {string}
@@ -7474,6 +7539,7 @@ export interface components {
         /** @description Per-mode parameter overrides. An empty object uses the advertised capabilities. */
         IndexerSearchParameters: {
             movie?: ("q" | "year" | "imdbid" | "tmdbid")[];
+            tv?: ("q" | "season" | "ep" | "tvdbid")[];
             search?: "q"[];
         };
         IndexerLimits: {
@@ -7486,6 +7552,30 @@ export interface components {
             /** @enum {string} */
             grabWindow: "hour" | "day";
             minIntervalSeconds: number;
+        };
+        IndexerCataloguePage: {
+            /** @description Whether the enabled Prowlarr feed has an active set. */
+            feedAvailable: boolean;
+            feedEnabled: boolean;
+            items: components["schemas"]["IndexerCatalogueEntry"][];
+            totalCount: number;
+        };
+        IndexerCatalogueEntry: {
+            id: string;
+            name: string;
+            language: string;
+            type: string;
+            categories: number[];
+            supported: boolean;
+            unsupportedReason?: string;
+            /** Format: uri */
+            baseUrl?: string;
+            requiredSettings: components["schemas"]["IndexerCatalogueSetting"][];
+        };
+        IndexerCatalogueSetting: {
+            name: string;
+            label: string;
+            secret: boolean;
         };
         IndexerCreate: components["schemas"]["IndexerFields"] & {
             apiKey?: string | null;
@@ -9760,9 +9850,13 @@ export interface components {
          */
         PropersRepacks: "preferAndUpgrade" | "doNotUpgrade" | "doNotPrefer";
         MediaSettingsInput: {
+            /** @description Global movie availability delay (library.movie_availability_delay_days), in days. */
+            movieAvailabilityDelayDays?: number;
             propersRepacks: components["schemas"]["PropersRepacks"];
         };
         MediaSettings: {
+            /** @description Global movie availability delay (library.movie_availability_delay_days), in days. */
+            movieAvailabilityDelayDays?: number;
             mediaKind: components["schemas"]["LibraryMediaKind"];
             propersRepacks: components["schemas"]["PropersRepacks"];
             /** @description Zero for a kind that was never saved. */
@@ -12208,6 +12302,8 @@ export interface operations {
     listWantedMissing: {
         parameters: {
             query: {
+                /** @description Return only monitored, incompletely covered movies whose slot availability is in the future or unknown. */
+                awaitingAvailability?: boolean;
                 /** @description The media kind to list; the caller needs library:read for it. */
                 mediaKind: components["parameters"]["WantedMediaKind"];
                 /** @description Only this slot definition. */
@@ -12223,7 +12319,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A page of missing (item, slot) pairs. */
+            /** @description A page of missing or, when requested, waiting (item, slot) pairs. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -15749,6 +15845,39 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listIndexerCatalogue: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive substring of the tracker name. */
+                q?: string;
+                /** @description A language tag or its primary language, such as en. */
+                language?: string;
+                type?: "public" | "semi-private" | "private";
+                kind?: "movie" | "tv";
+                /** @description A parent or leaf Torznab category ID. */
+                category?: number;
+                supported?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A name-ordered page of definitions. Feed availability is independent of the filters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexerCataloguePage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listIndexers: {
         parameters: {
             query?: {
@@ -16524,6 +16653,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FreeSpaceSettings"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setMovieAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Slot definition ID. Omit to edit the movie's displayed slot. */
+                    slotId?: string;
+                    minimumAvailability: components["schemas"]["MovieMinimumAvailability"];
+                };
+            };
+        };
+        responses: {
+            /** @description Availability updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

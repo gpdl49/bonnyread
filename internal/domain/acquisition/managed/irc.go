@@ -34,7 +34,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/ircnetwork"
-	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // IRC ingest runtime (03-acquisition §14): one supervisor per worker node
@@ -314,12 +313,8 @@ func (app *Service) storeAnnounce(ctx context.Context, held lease.Lease, item ir
 			return err
 		}
 		fresh = true
-		torrentEnabled, err := app.torrentConfigured(ctx, tx.Catalog)
-		if err != nil {
-			return err
-		}
 		links := map[string]string{}
-		if link != "" && (release.Protocol != model.ProtocolTorrent || torrentEnabled) {
+		if link != "" {
 			links[strconv.Itoa(saved.ID)] = link
 		}
 		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, IndexerEvaluateArgs{IDs: []int{saved.ID}, Links: links},

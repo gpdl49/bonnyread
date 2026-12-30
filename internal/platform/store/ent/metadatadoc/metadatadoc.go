@@ -46,6 +46,8 @@ const (
 	FieldRedirectID = "redirect_id"
 	// FieldPurgedAt holds the string denoting the purged_at field in the database.
 	FieldPurgedAt = "purged_at"
+	// FieldPendingImageEvictions holds the string denoting the pending_image_evictions field in the database.
+	FieldPendingImageEvictions = "pending_image_evictions"
 	// Table holds the table name of the metadatadoc in the database.
 	Table = "metadata_docs"
 )
@@ -69,6 +71,7 @@ var Columns = []string{
 	FieldRedirectKind,
 	FieldRedirectID,
 	FieldPurgedAt,
+	FieldPendingImageEvictions,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).

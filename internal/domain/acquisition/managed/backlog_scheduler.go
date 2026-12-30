@@ -1,23 +1,21 @@
 package managed
 
 import (
-	"errors"
-	"github.com/gpdl49/bonnyread/internal/platform/registry"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
-
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/backlog"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -25,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/backlogrule"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchledger"
@@ -325,15 +324,15 @@ func (app *Service) DispatchSearchQueue(ctx context.Context, tx *store.Tx, budge
 		SetFinishedAt(now).SetOutcome(&model.SearchOutcome{Result: "expired"}).Exec(ctx); err != nil {
 		return 0, err
 	}
-	queued, err := tx.Catalog.SearchIntent.Query().Where(searchintent.StateEQ(searchintent.StateQueued),
-		searchintent.Or(searchintent.NotBeforeIsNil(), searchintent.NotBeforeLTE(now))).
-		WithItem().Order(ent.Asc(searchintent.FieldID)).Limit(500).All(ctx)
-	if err != nil || len(queued) == 0 {
-		return 0, err
-	}
 	lanes := map[searchintent.Lane][]*ent.SearchIntent{}
-	for _, intent := range queued {
-		lanes[intent.Lane] = append(lanes[intent.Lane], intent)
+	for _, lane := range laneOrder {
+		queued, err := tx.Catalog.SearchIntent.Query().Where(searchintent.StateEQ(searchintent.StateQueued),
+			searchintent.LaneEQ(lane), searchintent.Or(searchintent.NotBeforeIsNil(), searchintent.NotBeforeLTE(now))).
+			WithItem().Order(ent.Asc(searchintent.FieldID)).Limit(500).All(ctx)
+		if err != nil {
+			return 0, err
+		}
+		lanes[lane] = queued
 	}
 	quota := map[searchintent.Lane]int{searchintent.LaneUser: dispatchPerRun, searchintent.LaneBacklog: dispatchPerRun}
 	for lane, perMinute := range map[searchintent.Lane]int{searchintent.LaneAdded: addedPerMinute, searchintent.LaneRedownload: redownloadPerMinute} {
@@ -381,11 +380,7 @@ type budgetState struct {
 // none, it reports the earliest reset.
 func (app *Service) checkBudget(ctx context.Context, catalog *ent.Client, route DispatchRoute) (budgetState, error) {
 	q := catalog.Indexer.Query()
-	if route.Interactive {
-		q = q.Where(indexer.EnableInteractiveSearchEQ(true))
-	} else {
-		q = q.Where(indexer.EnableAutoSearchEQ(true))
-	}
+	q = q.Where(indexer.EnableAutoSearchEQ(true), indexer.DriverNEQ(indexer.DriverRss))
 	ids, err := q.IDs(ctx)
 	if err != nil {
 		return budgetState{}, err
@@ -423,6 +418,15 @@ func (app *Service) dispatchSearchIntent(ctx context.Context, tx *store.Tx, inte
 	}
 	if err != nil {
 		return false, err
+	}
+	if it.Kind == item.KindMovie && intent.Lane != searchintent.LaneUser {
+		status, err := movieavailability.ForItem(ctx, tx.Catalog, it.ID, slot.TitleSlotID, now)
+		if err != nil {
+			return false, err
+		}
+		if !status.Available {
+			return false, intent.Update().SetNotBefore(status.WakeAt()).Exec(ctx)
+		}
 	}
 	route := app.routeSearch(it, intent.Lane)
 	state := budgets[route.ID] // unchecked reads as no indexer
@@ -568,7 +572,6 @@ const RetiredAutomaticScheduleKey = "system:indexer.automatic"
 
 type DispatchRoute struct {
 	ID, BudgetClass string
-	Interactive     bool
 	Start           func(context.Context, *store.Tx, *ent.SearchIntent, *ent.ItemSlot, time.Time) (searchID, dropReason string, err error)
 }
 
@@ -589,14 +592,15 @@ func (app *Service) ConfigureSearchQueue(candidates BacklogCandidates, changed B
 	app.dispatchRoutes = []DispatchRoute{
 		{ID: "movie:automatic", BudgetClass: "automatic", Start: movie.StartAutomaticSearch},
 		{ID: "movie:backlog", BudgetClass: "backlog", Start: movie.StartBacklogSearch},
-		{ID: "tv:interactive", BudgetClass: "interactive", Interactive: true, Start: tv.StartQueuedSearch},
+		{ID: "tv:automatic", BudgetClass: "automatic", Start: tv.StartQueuedSearch},
+		{ID: "tv:backlog", BudgetClass: "backlog", Start: tv.StartQueuedSearch},
 	}
 }
 
 func (app *Service) routeSearch(it *ent.Item, lane searchintent.Lane) DispatchRoute {
-	automatic, backlog, interactive := app.dispatchRoutes[0], app.dispatchRoutes[1], app.dispatchRoutes[2]
+	automatic, backlog := app.dispatchRoutes[0], app.dispatchRoutes[1]
 	if it.Kind == item.KindEpisode {
-		return interactive
+		automatic, backlog = app.dispatchRoutes[2], app.dispatchRoutes[3]
 	}
 	if lane == searchintent.LaneBacklog {
 		return backlog

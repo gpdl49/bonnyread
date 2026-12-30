@@ -34,6 +34,7 @@ func (app *App) tvSearch() *tv.Search {
 		InspectRoot:          inspectTVRoot,
 		JobMetadata:          workflowJobMetadata,
 		CaptureNZBFastTarget: app.captureNZBFastTarget,
+		UsenetTarget:         func() string { return app.nzbfastTarget },
 	}, tv.SearchRefusals{
 		TorrentNotConfigured: errTorrentNotConfigured,
 		ReleaseBlocked:       errReleaseBlocked,

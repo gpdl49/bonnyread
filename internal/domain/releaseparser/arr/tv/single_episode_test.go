@@ -37,7 +37,7 @@ func TestMatchesSingleEpisode(t *testing.T) {
 		{name: "season pack", release: "Harbor.Signal.S01.1080p.COMPLETE", seriesTitle: title, season: 1, ep: 2},
 		{name: "daily", release: "Harbor.Signal.2026.12.20.1080p", seriesTitle: title, season: 1, ep: 2},
 		{name: "absolute", release: "Harbor.Signal.002.1080p", seriesTitle: title, season: 1, ep: 2},
-		{name: "special", release: "Harbor.Signal.S00E02.1080p", seriesTitle: title, season: 0, ep: 2},
+		{name: "special", release: "Harbor.Signal.S00E02.1080p", seriesTitle: title, season: 0, ep: 2, want: true},
 		{name: "sample", release: "Harbor.Signal.S01E02.1080p.SAMPLE", seriesTitle: title, season: 1, ep: 2},
 		{name: "invalid UTF-8", release: "Harbor.Signal.S01E02.\xff", seriesTitle: title, season: 1, ep: 2},
 		{name: "oversized", release: "Harbor.Signal.S01E02." + strings.Repeat("p", maxTitleBytes), seriesTitle: title, season: 1, ep: 2},

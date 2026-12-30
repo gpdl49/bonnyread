@@ -68,6 +68,7 @@ func ClaimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release mo
 type TVTorrentClaim struct {
 	Target     string
 	Obligation model.SeedObligation
+	Private    *bool
 }
 
 // ClaimTVTorrentGrab is ClaimTVGrab for a managed torrent release. The new
@@ -117,6 +118,7 @@ func claimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release mo
 	if torrent != nil {
 		obligation := torrent.Obligation
 		create.SetTorrentTarget(torrent.Target).SetSeedObligation(&obligation)
+		create.SetNillablePrivate(torrent.Private)
 	}
 	row, err := create.Save(ctx)
 	if err != nil {
@@ -198,7 +200,7 @@ func checkTVSlotAcquirable(ctx context.Context, tx *store.Tx, id int64) error {
 	info, series := episode.Edges.EpisodeInfo, placement.Edges.Title
 	if episode.Kind != item.KindEpisode || info == nil || episode.CatalogState != item.CatalogStateComplete ||
 		series.MediaKind != title.MediaKindTv || !slot.Monitored || !placement.Monitored ||
-		slot.Coverage == itemslot.CoverageComplete || (info.SeasonNumber == 0 && !series.IncludeSpecials) {
+		slot.Coverage == itemslot.CoverageComplete {
 		return store.ErrTVSlotNotEligible
 	}
 	return ValidateTVMonitoringBindings(ctx, tx, model.TVMonitoringInput{RootFolderID: placement.RootFolderID,

@@ -75,3 +75,33 @@ func TestIndexerQueryMemo(t *testing.T) {
 		t.Fatalf("calls %d: an edited indexer or a failure was served from the memo", calls.Load())
 	}
 }
+
+func TestIndexerQueryMemoDeletionWhileFetching(t *testing.T) {
+	var memo indexerQueryMemo
+	now := time.Now()
+	key := indexerQueryKey(&ent.Indexer{ID: "deleted"}, nil, 0, 1)
+	other := indexerQueryKey(&ent.Indexer{ID: "another-tracker"}, nil, 0, 1)
+	fetch := func() (acquisition.Page, error) { return acquisition.Page{Count: 1}, nil }
+	if _, err := memo.do(t.Context(), other, now, fetch); err != nil {
+		t.Fatal(err)
+	}
+	started, resume, returned := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(returned)
+		_, _ = memo.do(t.Context(), key, now, func() (acquisition.Page, error) {
+			close(started)
+			<-resume
+			return fetch()
+		})
+	}()
+	<-started
+	memo.deleteIndexer("deleted")
+	close(resume)
+	<-returned
+	if _, ok := memo.pages[key]; ok {
+		t.Fatal("a request in flight repopulated the deleted indexer's memo")
+	}
+	if _, ok := memo.pages[other]; !ok {
+		t.Fatal("deletion cleared an unrelated indexer's memo")
+	}
+}

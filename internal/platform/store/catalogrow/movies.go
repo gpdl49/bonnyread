@@ -3,11 +3,13 @@ package catalogrow
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -17,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
 // MovieSlotDefinitionID names the SlotDefinition that a first-live movie slot
@@ -73,10 +76,13 @@ func MovieCount(ctx context.Context, client *ent.Client) (int, error) {
 // placement and monitoring from the ItemSlot and TitleSlot. ID is the item
 // id, which clients, jobs and the item_id columns use.
 type Movie struct {
-	ID             int64
-	Title          string
-	Year           int
-	RuntimeMinutes *int
+	ID                  int64
+	Title               string
+	Year                int
+	RuntimeMinutes      *int
+	ReleaseAt           *time.Time
+	TMDbMetadata        json.RawMessage
+	MinimumAvailability *titleslot.MinimumAvailability
 	// MetadataID is "<provider>:<value>" of the movie's metadata fixture id,
 	// else its TMDb id, else its IMDb id, prefixed "library:" for an adopted
 	// movie. An adopted movie without any has LocalMovieMetadataID.
@@ -129,11 +135,7 @@ func MoviesWhere(ctx context.Context, client *ent.Client, preds ...predicate.Ite
 // Movies returns the movies whose Item matches every predicate, ordered by
 // id. A movie is a movie Item with a movie ItemSlot.
 func Movies(ctx context.Context, client *ent.Client, preds ...predicate.Item) ([]*Movie, error) {
-	movieIDs, err := MovieItemIDs(ctx, client)
-	if err != nil || len(movieIDs) == 0 {
-		return nil, err
-	}
-	items, err := client.Item.Query().Where(append(preds, item.KindEQ(item.KindMovie), item.IDIn(movieIDs...))...).
+	items, err := client.Item.Query().Where(append(preds, item.KindEQ(item.KindMovie))...).
 		Order(ent.Asc(item.FieldID)).All(ctx)
 	if err != nil || len(items) == 0 {
 		return nil, err
@@ -165,13 +167,15 @@ func Movies(ctx context.Context, client *ent.Client, preds ...predicate.Item) ([
 	}
 	out := make([]*Movie, 0, len(items))
 	for _, it := range items {
-		out = append(out, movieView(it, externals[it.ID], slotOf[it.ID]))
+		if slot := slotOf[it.ID]; slot != nil {
+			out = append(out, movieView(it, externals[it.ID], slot))
+		}
 	}
 	return out, nil
 }
 
 func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *Movie {
-	m := &Movie{ID: it.ID, Title: it.Title, RuntimeMinutes: it.RuntimeMin}
+	m := &Movie{ID: it.ID, Title: it.Title, RuntimeMinutes: it.RuntimeMin, ReleaseAt: it.ReleaseAt, TMDbMetadata: it.TmdbMetadata}
 	if it.ReleaseAt != nil {
 		m.Year = it.ReleaseAt.Year()
 	}
@@ -199,6 +203,7 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 	m.Slot, m.Monitored, m.ItemSlotID, m.TitleSlotID = slot.Edges.SlotDefinition.Name, slot.Monitored, slot.ID, slot.TitleSlotID
 	if ts := slot.Edges.TitleSlot; ts != nil {
 		m.RootID, m.Folder, m.TitleID = ts.RootFolderID, ts.Path, ts.TitleID
+		m.MinimumAvailability = ts.MinimumAvailability
 		if !m.Monitored && ts.Edges.RootFolder != nil {
 			m.SlotPath = filepath.Join(ts.Edges.RootFolder.Path, filepath.FromSlash(ts.Path))
 		}

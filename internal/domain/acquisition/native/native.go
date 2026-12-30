@@ -9,6 +9,7 @@
 package native
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -171,6 +172,10 @@ const MaxResponseBytes = 8 << 20
 // Send runs req and classifies HTTP failures. It returns the body of a 2xx
 // response.
 func Send(ctx context.Context, doer Doer, req *http.Request) ([]byte, http.Header, error) {
+	return send(ctx, doer, req, false)
+}
+
+func send(ctx context.Context, doer Doer, req *http.Request, payload bool) ([]byte, http.Header, error) {
 	resp, err := doer.Do(req.WithContext(ctx))
 	if err != nil {
 		if ctx.Err() != nil {
@@ -184,10 +189,19 @@ func Send(ctx context.Context, doer Doer, req *http.Request) ([]byte, http.Heade
 	}
 	defer resp.Body.Close()
 	switch {
+	case acquisition.IsChallenge(resp):
+		return nil, nil, Fail(ClassTransient)
+	case payload && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone):
+		return nil, nil, Fail("release_unavailable")
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return nil, nil, Fail(ClassAuth)
 	case resp.StatusCode == http.StatusTooManyRequests:
-		return nil, nil, &acquisition.RequestError{Class: ClassRateLimited, RetryAt: RetryAfter(resp.Header.Get("Retry-After"), time.Now())}
+		now := time.Now()
+		retry := RetryAfter(resp.Header.Get("Retry-After"), now)
+		if !retry.After(now) {
+			retry = now.Add(time.Hour)
+		}
+		return nil, nil, &acquisition.RequestError{Class: ClassRateLimited, RetryAt: retry}
 	case resp.StatusCode < 200 || resp.StatusCode > 299:
 		return nil, nil, Fail(ClassTransient)
 	}
@@ -300,11 +314,22 @@ func Tags(attributes map[string]string, tags ...string) {
 	}
 }
 
-// Torrent checks that a fetched payload is a bencoded torrent. A tracker
-// that answers a download with an HTML page has rejected the credentials.
+// HTMLResponse recognizes HTML in place of a native API response. Individual
+// drivers decide whether their API uses an HTML login response.
+func HTMLResponse(body []byte) bool {
+	page := bytes.TrimSpace(body)
+	prefix := strings.ToLower(string(page[:min(len(page), len("<!doctype html"))]))
+	return strings.HasPrefix(prefix, "<html") || prefix == "<!doctype html"
+}
+
+// Torrent checks the payload envelope and recognizes the HTML login response
+// used by native tracker download endpoints.
 func Torrent(body []byte) ([]byte, error) {
-	if len(body) == 0 || body[0] != 'd' {
+	if HTMLResponse(body) {
 		return nil, Fail(ClassAuth)
+	}
+	if len(body) < 2 || body[0] != 'd' || body[len(body)-1] != 'e' {
+		return nil, &acquisition.ErrPayloadInvalid{}
 	}
 	return body, nil
 }
@@ -322,7 +347,7 @@ func Download(ctx context.Context, doer Doer, base *url.URL, hosts []string, raw
 	for name, values := range header {
 		req.Header[name] = values
 	}
-	body, _, err := Send(ctx, doer, req)
+	body, _, err := send(ctx, doer, req, true)
 	if err != nil {
 		return nil, err
 	}

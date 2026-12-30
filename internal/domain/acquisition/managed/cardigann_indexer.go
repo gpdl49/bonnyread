@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
@@ -113,6 +112,12 @@ func (c *cardigannIndexer) Query(ctx context.Context, values url.Values, offset,
 		// A magnet's tracker URLs can carry a passkey, and only Download is
 		// kept from view (ACQ-062).
 		delete(r.Attributes, "magneturl")
+		if c.client.Def.Private() {
+			if r.Attributes == nil {
+				r.Attributes = make(map[string]string)
+			}
+			r.Attributes["private"] = "true"
+		}
 		for name, value := range r.Attributes {
 			r.Attributes[name] = c.redact(value)
 		}
@@ -151,11 +156,12 @@ func cardigannError(err error) error {
 		return nil
 	}
 	var requestErr *acquisition.RequestError
-	if errors.As(err, &requestErr) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if errors.As(err, &requestErr) || errors.Is(err, ErrIndexerChanged) ||
+		errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
 	var definitionErr *engine.DefinitionError
-	if errors.As(err, &definitionErr) || strings.Contains(err.Error(), "cardigann") {
+	if errors.As(err, &definitionErr) || errors.Is(err, engine.ErrUnsupported) {
 		return &acquisition.RequestError{Class: "definition"}
 	}
 	return &acquisition.RequestError{Class: "transient"}

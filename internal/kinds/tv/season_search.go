@@ -21,6 +21,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
@@ -72,6 +73,10 @@ func (s *Search) SearchSeason(ctx context.Context, titleSlotID, seasonID int64, 
 func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, snapshot *SeasonEvaluation) evaluation.SeasonIndexerResult {
 	const purpose = "interactive"
 	result := evaluation.SeasonIndexerResult{IndexerID: row.ID}
+	if len(acquisition.TVCategories(row)) == 0 {
+		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_or_scope_disabled"}
+		return result
+	}
 	if state := row.Edges.State; state != nil && managed.IndexerFacetBlocked(state.Facets["search"], time.Now()) {
 		facet := state.Facets["search"]
 		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_unavailable", Class: facet.Class, RetryAt: facet.Until}
@@ -82,7 +87,7 @@ func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sn
 		result.Outcome = managed.IndexerOutcome(err, 0)
 		return result
 	}
-	categories := acquisition.ExpandCategories([]int{tvNewznabCategory}, caps)
+	categories := acquisition.ExpandCategories(acquisition.TVCategories(row), caps)
 	queries := SeasonQueries(snapshot.Target.Season, snapshot.tvdbID, caps, row.SearchParameters)
 	if len(queries) == 0 {
 		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "unsupported_tv_search"}
@@ -149,10 +154,10 @@ func SeasonQueries(season *evaluate.SeasonTarget, tvdbID int64, caps acquisition
 	if structured && slices.Contains(tvParams, "tvdbid") {
 		queries = append(queries, url.Values{"t": {"tvsearch"}, "tvdbid": {strconv.FormatInt(tvdbID, 10)}, "season": {number}})
 	}
-	text := fmt.Sprintf("%s S%02d", season.SeriesTitle, season.Season)
+	text := fmt.Sprintf("%s S%02d", titlekey.SearchText(season.SeriesTitle), season.Season)
 	switch {
 	case structured && tvText:
-		queries = append(queries, url.Values{"t": {"tvsearch"}, "season": {number}, "q": {season.SeriesTitle}})
+		queries = append(queries, url.Values{"t": {"tvsearch"}, "season": {number}, "q": {titlekey.SearchText(season.SeriesTitle)}})
 	case slices.Contains(params("search"), "q"):
 		queries = append(queries, url.Values{"t": {"search"}, "q": {text}})
 	case tvText:
@@ -160,6 +165,10 @@ func SeasonQueries(season *evaluate.SeasonTarget, tvdbID int64, caps acquisition
 	}
 	return queries
 }
+
+// TVTorrentPackUnsupported is recorded for torrent releases covering a
+// season or multiple episodes. Single torrent episodes have a submit path.
+const TVTorrentPackUnsupported = "TorrentPackUnsupported"
 
 func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer, release acquisition.Release) evaluate.Decision {
 	id := managed.ManagedResultID(row.ID, release.Key)
@@ -190,8 +199,11 @@ func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer
 	if len(outside) > 0 {
 		rejectTVSeasonCandidate(&decision, evaluate.NotMonitored, map[string]any{"episodes": outside})
 	}
-	if len(unaired) > 0 {
+	if len(unaired) > 0 && (snapshot.options.Mode != evaluate.RSS || target.Episode == nil) {
 		rejectTVSeasonCandidate(&decision, "EpisodeNotAired", map[string]any{"episodes": unaired})
+	}
+	if snapshot.options.Mode == evaluate.RSS && target.Episode == nil && release.Protocol == model.ProtocolTorrent {
+		rejectTVSeasonCandidate(&decision, TVTorrentPackUnsupported, nil)
 	}
 	// A torrent's link is a magnet or the indexer's own URL; the torrent
 	// client's availability is checked when the grab commits.
@@ -212,11 +224,15 @@ func (snapshot *SeasonEvaluation) releaseTarget(releaseTitle string) evaluate.Ta
 	target := snapshot.Target
 	season := target.Season
 	for _, episode := range season.Episodes {
-		if !snapshot.engine.MatchTVSingleEpisode(releaseTitle, season.SeriesTitle, season.Season, episode.Episode) {
+		matches := func(name string) bool {
+			return snapshot.engine.MatchTVSingleEpisode(releaseTitle, name, season.Season, episode.Episode, season.SeriesYear)
+		}
+		if !matches(season.SeriesTitle) && !slices.ContainsFunc(season.Aliases, matches) {
 			continue
 		}
 		target.Season = nil
-		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode}
+		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, SeriesYear: season.SeriesYear, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode,
+			AllowSpecial: episode.Monitored && season.Season == 0}
 		target.RuntimeMinutes = snapshot.runtime[episode.Episode]
 		target.Incumbents = episode.Incumbents
 		// The NotMonitored gate (EVL-057) applies to automatic runs.

@@ -205,6 +205,9 @@ func addColumn(tokens []string) bool {
 		return false
 	}
 	words := topLevel(rest)
+	if i := slices.Index(words, "constraint"); i >= 0 && nullableReference(rest[:i], rest[i+1:]) {
+		rest, words = rest[:i], words[:i]
+	}
 	for _, word := range []string{"check", "unique", "references", "primary", "constraint", "generated", "identity", "as", "autoincrement", "collate"} {
 		if slices.Contains(words, word) {
 			return false
@@ -220,6 +223,25 @@ func addColumn(tokens []string) bool {
 		}
 	}
 	return true
+}
+
+// A new explicitly nullable column with no default leaves all old writes
+// valid. SET NULL also preserves referencing rows when the parent is deleted.
+func nullableReference(column, constraint []string) bool {
+	if len(column) < 2 || column[len(column)-1] != "null" ||
+		slices.Contains(topLevel(column), "not") || slices.Contains(topLevel(column), "default") {
+		return false
+	}
+	name, rest := sqlName(constraint)
+	if name == "" || !startsSQL(rest, "references") {
+		return false
+	}
+	table, rest := sqlName(rest[1:])
+	if table == "" || !startsSQL(rest, "(") {
+		return false
+	}
+	key, rest := sqlName(rest[1:])
+	return key != "" && slices.Equal(rest, []string{")", "on", "delete", "set", "null"})
 }
 
 var sqlIdentifier = regexp.MustCompile(`^[a-z_][a-z_0-9$]*$`)

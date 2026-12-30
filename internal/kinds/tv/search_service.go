@@ -25,6 +25,7 @@ type SearchRuntime struct {
 	RecordSeasonOutput   func(context.Context, evaluation.SeasonSearchResult) error
 	InspectRoot          func(*ent.RootFolder) (string, *int64)
 	JobMetadata          func(context.Context, workflow.Args) []byte
+	UsenetTarget         func() string
 	CaptureNZBFastTarget func(context.Context, *store.Tx, *ent.Download) error
 }
 
@@ -45,6 +46,7 @@ type Search struct {
 	recordSeasonOutput   func(context.Context, evaluation.SeasonSearchResult) error
 	inspectRoot          func(*ent.RootFolder) (string, *int64)
 	jobMetadata          func(context.Context, workflow.Args) []byte
+	usenetTarget         func() string
 	captureNZBFastTarget func(context.Context, *store.Tx, *ent.Download) error
 	refusals             SearchRefusals
 }
@@ -53,7 +55,7 @@ func NewSearch(db *store.Store, engine releaseparser.Engine, indexers *managed.S
 	return &Search{
 		withPrincipal: runtime.WithPrincipal, db: db, engine: engine, managed: indexers, owner: runtime.Owner, clock: runtime.Clock,
 		authorize: runtime.Authorize, bindRequester: runtime.BindRequester, recordSeasonOutput: runtime.RecordSeasonOutput,
-		inspectRoot: runtime.InspectRoot, jobMetadata: runtime.JobMetadata, captureNZBFastTarget: runtime.CaptureNZBFastTarget,
+		inspectRoot: runtime.InspectRoot, jobMetadata: runtime.JobMetadata, captureNZBFastTarget: runtime.CaptureNZBFastTarget, usenetTarget: runtime.UsenetTarget,
 		refusals: refusals,
 	}
 }

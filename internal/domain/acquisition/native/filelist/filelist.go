@@ -140,7 +140,7 @@ func (t *tracker) call(ctx context.Context, params url.Values) ([]torrent, error
 	case len(trimmed) > 0 && trimmed[0] == '[':
 		var items []torrent
 		if err := json.Unmarshal(trimmed, &items); err != nil {
-			return nil, native.Fail(native.ClassTransient)
+			return nil, native.Fail(native.ClassDefinition)
 		}
 		return items, nil
 	case len(trimmed) > 0 && trimmed[0] == '{':
@@ -148,12 +148,14 @@ func (t *tracker) call(ctx context.Context, params url.Values) ([]torrent, error
 			Error string `json:"error"`
 		}
 		if err := json.Unmarshal(trimmed, &failure); err != nil {
-			return nil, native.Fail(native.ClassTransient)
+			return nil, native.Fail(native.ClassDefinition)
 		}
 		return nil, classify(failure.Error)
 	}
-	// Anything else is a login page.
-	return nil, native.Fail(native.ClassAuth)
+	if native.HTMLResponse(trimmed) {
+		return nil, native.Fail(native.ClassAuth)
+	}
+	return nil, native.Fail(native.ClassDefinition)
 }
 
 func classify(message string) error {

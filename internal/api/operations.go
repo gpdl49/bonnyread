@@ -30,7 +30,17 @@ func (s *server) ListItems(ctx context.Context, req gen.ListItemsRequestObject) 
 }
 
 func (s *server) MonitorMovie(ctx context.Context, req gen.MonitorMovieRequestObject) (gen.MonitorMovieResponseObject, error) {
-	return s.execute(ctx, Call{MetadataID: req.Body.MetadataId, SearchOnAdd: deref(req.Body.SearchOnAdd), IdempotencyKey: deref(req.Params.IdempotencyKey)}, 201, false, false)
+	return s.execute(ctx, Call{MetadataID: req.Body.MetadataId, SearchOnAdd: deref(req.Body.SearchOnAdd), MinimumAvailability: string(deref(req.Body.MinimumAvailability)), IdempotencyKey: deref(req.Params.IdempotencyKey)}, 201, false, false)
+}
+
+func (s *server) SetMovieAvailability(ctx context.Context, req gen.SetMovieAvailabilityRequestObject) (gen.SetMovieAvailabilityResponseObject, error) {
+	return s.execute(ctx, Call{ItemID: req.ItemId, SlotID: deref(req.Body.SlotId),
+		MinimumAvailability: string(req.Body.MinimumAvailability)}, http.StatusNoContent, false, false)
+}
+
+func (r replyResponse) VisitSetMovieAvailabilityResponse(w http.ResponseWriter) error {
+	w.WriteHeader(r.reply.Status)
+	return nil
 }
 
 func (s *server) SearchMovieMetadata(ctx context.Context, req gen.SearchMovieMetadataRequestObject) (gen.SearchMovieMetadataResponseObject, error) {

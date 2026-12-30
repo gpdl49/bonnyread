@@ -1,22 +1,643 @@
 [api]
+[cmd/aliasids]
 [cmd/bonnyread]
   TestAdminHandler
+  TestAdminKeyStdout
   TestBackupRestoreCommand
   TestBinarySchemaVersions
+  TestBootstrapDownloadUnresolvedAfter
+  TestBootstrapLoggingOptions
+  TestBootstrapNames
+  TestBootstrapNamesInDeploymentFiles
+  TestBootstrapReference
+  TestBootstrapSecretFiles
+  TestBootstrapShutdownGrace
+  TestBootstrapValidationAndWiring
+  TestClientErrors
+  TestCommandSecondSignalExitsDuringDrain
+  TestCommandShutdownStreamsAndSlowHTTP
   TestDatabaseCopyPostgres
   TestDatabaseCopyRefusesActiveSQLite
   TestDatabaseExportImportCommand
   TestDeployConfig
   TestHealthcheckCommand
   TestLivezURL
+  TestResetPasswordPostgres
+  TestResetPasswordRequiresOwnerSelection
+  TestResetPasswordRunningSQLite
+  TestResetPasswordSQLite
+  TestRuntimeRegistrationAndOrdinaryValues
+  TestSecretShapes
+  TestServerStdout
   TestServiceCommandUsage
   TestServiceLifecycle
   TestSetupURLCommand
+  TestShutdownCommandChild
+  TestStandardLoggerAndPanicOutput
   TestStateDirectoryFromDataDir
+  TestStructuredSecrets
   TestWaitForSchemaSQLite
-[cmd/fixture]
 [cmd/cardigannrecord]
+[cmd/fixture]
+[cmd/migration-lint]
 [cmd/v11inventory]
+[internal/api]
+  TestAddTVSeriesManualSelectionProblem
+  TestAdoptionAndPreviewRoutes
+  TestAuthenticationAndOrigin
+  TestAuthorizeDiscover
+  TestBackupExportJSONKeepsSharedBodyLimit
+  TestChangeAudienceRules
+  TestClientIPHonoursForwardedForOnlyFromTrustedProxies
+  TestContractCarriesTheRequestOperations
+  TestEventStream
+  TestEventStreamDeliversEphemeralChangesWithoutIDs
+  TestEventStreamDeliversHealthEvents
+  TestEventStreamDeliversNamingEvents
+  TestEventStreamDeliversPluginChanged
+  TestEventStreamRejectsMalformedCursor
+  TestEventStreamScopesPrincipalChanged
+  TestEventStreamUsesOpaqueCursorsAndWakes
+  TestFirstLiveAuthenticationContract
+  TestForwardAuthAmbiguousCredentials
+  TestForwardAuthHonouredOnlyFromTrustedProxies
+  TestForwardAuthStillRejectsQueryCredentialsAndCrossOrigin
+  TestGeneratedOperations
+  TestImportAuthorisationPrecedesReadingUpload
+  TestKeyedRequestHash
+  TestListHealth
+  TestLoginAndThrottle
+  TestLogout
+  TestLogoutClosesSessionStreams
+  TestLogoutCookieScopeAndFailure
+  TestMediaServerSignInHasNoUnauthenticatedMode
+  TestMediaServerSignInRejectsQueryCredentials
+  TestMediaServerSignInRequiresSameOrigin
+  TestMediaServerSignInUnavailableWithoutBackend
+  TestMetricsAndHealthRequirePermission
+  TestMetricsUseRouteTemplatesAndHideSecrets
+  TestNamingHandlerBindingAndAuthentication
+  TestNamingOutboxReplay
+  TestNamingProblemExtensions
+  TestNamingStubsAnswerNotImplemented
+  TestNewEntryPointsRejectQueryCredentials
+  TestNewEntryPointsRequireSameOrigin
+  TestOIDCCallbackCookies
+  TestOIDCEntryPointsRejectQueryCredentials
+  TestOIDCProvidersHaveNoUnauthenticatedMode
+  TestOIDCUnavailableWithoutBackend
+  TestPairingSecretsHaveNoUnauthenticatedMode
+  TestPreviewRejectsUnconfiguredSourceNamesAndQueryCredentials
+  TestProbeRequestCreate
+  TestQueryCredentialsRejectedAcrossHTTPEntryPoints
+  TestRequestProblemCodes
+  TestRequestValidation
+  TestServerTrace
+  TestSetupFlowCookies
+  TestSetupUnavailableWithoutBackend
+  TestTVImportRetryContract
+  TestTVMonitoringContractDispatch
+  TestTVMonitoringContractValidation
+[internal/api/gen]
+  TestDiscoveryOperations
+  TestRequestDenialAndPageSchemas
+  TestRequestOperations
+  TestRequestWireValidation
+  TestTVAcquisitionBindingRejectsInvalidSearchID
+  TestTVAcquisitionContract
+[internal/api/requestadapter]
+  TestRequestQuotaContract
+[internal/app]
+  TestAPIKeyPermissionsAreASubsetOfTheCreator
+  TestAPIKeysAreHashedShownOnceScopedAndRevocable
+  TestAbandonedJobHonorsActionTimeout
+  TestAdoptBesideTheMonitoredFixtureMovie
+  TestApplyProfilePresets
+  TestAssignmentChangeKeepsSessionsWithNewRights
+  TestAuditPruneKeepsRetentionWindow
+  TestAuditPruneScheduleIsFixedUTC
+  TestAuditRowsShareTheTransaction
+  TestAuditTargetFilter
+  TestAuthorizationAcrossHTTPEntryPoints
+  TestAutograbGrabsOnceWhenTwoJobsRaceOnOneSlot
+  TestAutograbHeldReleaseIsReplacedByABetterOne
+  TestAutograbHoldsThenReleasesOnSchedule
+  TestAutograbHoldsTorrentWithoutClient
+  TestAutograbResolveJobReleasesHoldThroughRiver
+  TestAutograbSkipsWhenCutoffMet
+  TestAutograbUpgradesWhenCutoffNotMet
+  TestBacklogRulesAPI
+  TestBacklogSchedulerQueuesDispatchesAndCompletes
+  TestBackupImportOversizedUpload
+  TestBackupImportRefusesNewerAndUnknownSchemas
+  TestBackupScheduleKeepsSlotAlignment
+  TestBlackholeLifecycle
+  TestBlackholeMagnetFileAndMaxAgeNotify
+  TestBlackholeRejectsMagnetsAndFailsAtMaxAge
+  TestBlackholeSettings
+  TestBlocklistExpiryAndDecisionPruning
+  TestBlocklistIdentityAndExpiry
+  TestBootstrapOwnerPasswordIsCheckedOffline
+  TestBundledBreachedPasswordsAreRejected
+  TestCachedProbeFeedsIncumbentsAndNaming
+  TestCardigannCaptchaFlow
+  TestCardigannIndexerSearchRSSAndGrab
+  TestCardigannSharedSessionSingleFlight
+  TestCatalogSubtitleRescan
+  TestClientActionFinalFailure
+  TestClientActionFinalFailureDuringObservation
+  TestConcurrentOwnerRemovalsKeepAnOwner
+  TestCorruptArchiveFailsTheDownload
+  TestCreateUserAndUsernameRules
+  TestCreationUsesStoredRequestPolicy
+  TestCrossScopeOperationsAreHiddenOrDenied
+  TestCrossSeededOverlap
+  TestDeferredRequestContention
+  TestDeferredRequestFulfilment
+  TestDeferredRequestRestart
+  TestDefinitionFeedPinAndUpdate
+  TestDefinitionFollowSchedule
+  TestDefinitionPinNoticesAndHealth
+  TestDelayProfileCRUDOverHTTP
+  TestDelugeObservation
+  TestDependencyGraph
+  TestDependencyGraphDirections
+  TestDependencyGraphPackageMetadata
+  TestDependencyGraphParserImports
+  TestDisableRevokesCredentialsAndBumpsVersion
+  TestDiscoveryListsOverHTTP
+  TestDownloadContentCheckpoint
+  TestDownloadMagnetContentAfterMetadata
+  TestDownloadNetworkOutageWithTorrentClient
+  TestDownloadOrphanCleanup
+  TestDownloadPathMappingsValidateAndRoundTrip
+  TestDownloadPoliciesRoundTripAndValidate
+  TestDownloadPolicyFailAppliesActionParams
+  TestDownloadPolicyNotifyOncePerEpisodeAndStops
+  TestDownloadPolicyRatesTrackerAndRelabel
+  TestDownloadPolicySimulateRecordsWouldFail
+  TestDownloadTargetViews
+  TestDraftRequestPrincipalAndAssignmentScope
+  TestDraftRequestQuotaRead
+  TestDraftRequestRoleMatrix
+  TestDraftRequestSlotScopeBeforeReplay
+  TestEventStreamHidesOutOfScopeItems
+  TestExecuteTVRequestPlan
+  TestExternalBackupAcknowledgement
+  TestFailedGrabBlocklistsTheFixtureRelease
+  TestFailedGrabPromotesFallbackHold
+  TestFeedAndSearchMatchCatalogueTitles
+  TestFeedMatchingScale
+  TestFileContentPoliciesRoundTripAndValidate
+  TestFileQualityPrefersProbeResolution
+  TestFirstLiveMovieReplay
+  TestFirstOwnerRequiresBootstrapConfiguration
+  TestForwardAuth
+  TestForwardAuthNeedsTrustedProxies
+  TestFreshInstallStartsWithoutUpstreams
+  TestGrabSpaceAndDecisionHistory
+  TestHardRestartAfterImportPublication
+  TestHardRestartAfterTVImportPublication
+  TestHardRestartAfterTVSubmission
+  TestHardRestartBeforeImportPublication
+  TestHardRestartKeepsForeignTVFile
+  TestHardRestartOnLastTVImportAttempt
+  TestHealthAndMetricsEndToEnd
+  TestHousekeepingRecoversUnacknowledgedTorrentOnRestoredClient
+  TestIRCIndexerSettingsAndInject
+  TestIRCNetworkLifecycle
+  TestImportListAPI
+  TestImportListSync
+  TestImportReasonPoliciesRoundTripAndValidate
+  TestImportRunningReturnsJobListError
+  TestImportSpaceRefusalAndPublishedReplay
+  TestImportSuppressesWatcherForItsWrites
+  TestIndexerBackgroundLeavesInteractiveReserve
+  TestIndexerBudgetAcrossConnectionsAndRestart
+  TestIndexerBudgetClasses
+  TestIndexerCatalogueHTTP
+  TestIndexerDeletionClearsOwnedDataAndDrainsJobs
+  TestIndexerFanoutRSSAndAutomaticSearch
+  TestIndexerHTTPCRUDAndSecret
+  TestIndexerIRCStretchesRSS
+  TestIndexerPolicyAndTVCapsSettings
+  TestIndexerRateBudgetsKeepUsageAndPrune
+  TestIndexerRequestMetric
+  TestInitialMovieRefreshPassesBackfill
+  TestIssuesOverHTTP
+  TestJobsCancelMovieSearchAndGrab
+  TestJobsCancelRacesWithCompletion
+  TestJobsCancelTVGrabKeepsAddIntent
+  TestJobsCancelTVImportRetainsJournal
+  TestJobsCancelTVPackKeepsAddIntent
+  TestJobsCancelTVSearchTerminatesSearch
+  TestJobsListScopeAndPagination
+  TestKindCompositionBuildTag
+  TestLANAccess
+  TestLateRegistrationPreventsAppStart
+  TestLegacyNZBFastObservationBindsOnlyAnExactMarker
+  TestLibraryActionsUseIOQueue
+  TestLibraryAdoptionOverHTTP
+  TestLibraryGroupCRUD
+  TestLibraryScanReconcilesRootWithoutTouchingFiles
+  TestLibraryScanScopes
+  TestLibraryWatchLeaseHandoverOnOneDatabase
+  TestLocalPairingConcurrentFirstOwner
+  TestLocalPairingListenerAndDeviceLifecycle
+  TestLocalPairingTOTPAtomicity
+  TestLocalSetupURL
+  TestLockedNZBFastOutageAndClientIdentity
+  TestLockedNZBFastPack
+  TestLockedNZBFastRedownload
+  TestLoginThrottleIsDatabaseBacked
+  TestLoginTimingParity
+  TestLogoutRevokesOnlyItsSession
+  TestLoopbackOnly
+  TestMappingDatasetsAPIAndHealth
+  TestMaterialisedProfileBindsTVSlot
+  TestMaterialisedProfileIsEvaluated
+  TestMediaAPIKindInterfaces
+  TestMediaServerSignInJellyfinEmby
+  TestMediaServerSignInPlex
+  TestMediaSettingsPropersOverHTTP
+  TestMetadataCredentialTest
+  TestMetadataCredentialsAPI
+  TestMetadataRefreshPlannerAndWorker
+  TestMetadataSourceCheckFollowsOriginInUse
+  TestMetadataSourceCheckReportsLongCooldown
+  TestMetadataSourcesAPI
+  TestMetadataTMDbCredentialTest
+  TestMetadataTermsCheckReportsPurges
+  TestMetadataWriterMovieImport
+  TestMetadataWriterSettings
+  TestMetadataWriterTVImport
+  TestMetadataWriterTVPackImport
+  TestMissingSlotProfileRejectsEveryRelease
+  TestMonitorTMDbMovie
+  TestMonitoredMovieFileTransfer
+  TestMovieAvailabilityGatesAutomaticSearchAndRSS
+  TestMovieAvailabilityHTTP
+  TestMovieEvaluationReadsTheTitleSlot
+  TestMovieGrabBudgetHoldResolvesFromStoredCandidate
+  TestMovieImportNamingAndConflicts
+  TestMovieImportRejectsSample
+  TestMovieRequestsOverHTTP
+  TestMovieResumesAfterClientRestore
+  TestMyRequestSlotsOverHTTP
+  TestNZBFastAndTorrentOrphanCleanupBothHaveAVeto
+  TestNZBFastCleanupKeepsSourceIfExtraPlacementMissing
+  TestNZBFastEpisodeResumesAfterClientRestore
+  TestNZBFastKeepsDataWithoutVerifiedImport
+  TestNZBFastOrphanCleanupKeepsProtectedPayloads
+  TestNZBFastOrphanCleanupRechecksListingsAndDownload
+  TestNZBFastPackCleanupVerifiesPlacements
+  TestNZBFastPackResumesAfterClientRestore
+  TestNZBFastPathMapping
+  TestNZBFastPollSchedule
+  TestNZBFastQuarantinesAndPurgesAnAcknowledgedReleasedPayload
+  TestNZBFastQueuePasswordHintCanImport
+  TestNZBFastRemovedAfterFailure
+  TestNZBFastRemovedAfterImport
+  TestNZBFastUntestedVersionHealth
+  TestNamingAdoptionSubtitleTags
+  TestNamingAssignmentAppliesToObservedDownload
+  TestNamingConcurrentWrites
+  TestNamingPreviewReadOnly
+  TestNamingRadarrSettingsImport
+  TestNamingRenamePlan
+  TestNamingSchemesHTTP
+  TestNamingWritesRollBackWhenOutboxFails
+  TestNativeCallerWithoutOriginHeaders
+  TestNativeExchangeIsSingleUseAndBoundToVerifier
+  TestNativeFailureUsesPersistedNetworkOutage
+  TestNativeIndexerSearchRSSAndGrab
+  TestNativeIndexerSessionToken
+  TestNativeOIDCSignInEndToEnd
+  TestNativeOIDCStartValidation
+  TestNativePasswordSignInReturnsDeviceCredential
+  TestNativePasswordSignInWithTOTP
+  TestNetworkProbeTargetsKeepsCoolingDownIndexers
+  TestNotificationEmailTargetsAndTemplates
+  TestNotificationMessageTargets
+  TestNotificationScriptRequiresUnscopedOwner
+  TestOIDCBootstrapOwner
+  TestOIDCExchangeFailureLogging
+  TestOIDCLogout
+  TestOIDCSignInGroupSync
+  TestOnlineBreachedPasswordCheck
+  TestOnlineBreachedPasswordFailureFallsBack
+  TestOpenReturnsSetupError
+  TestOwnerBackfillAndRehash
+  TestPasswordChanges
+  TestPcdAnnounceConditionsEvaluate
+  TestPcdFormatFactsUsesAppParser
+  TestPermissionCacheKeyedByPrincipalVersion
+  TestPlatformChangeLogResumeAndLag
+  TestPlatformConcurrentGrab
+  TestPlatformConcurrentWorkflowDedupe
+  TestPlatformIndexerCooldownAndReservedQuota
+  TestPlatformIndexerScheduleHandover
+  TestPlatformLibraryKeys
+  TestPlatformNodeRegistration
+  TestPlatformReadinessAndEphemeralProgress
+  TestPlatformWorkflowFollowUpDedupe
+  TestPlatformWorkflowSelfRescheduling
+  TestPluginAdminAPI
+  TestPluginChangedAudience
+  TestPluginParserABI
+  TestPostgresMultiProcessCluster
+  TestPostgresWatcherLeasesSpreadAndWake
+  TestPrincipalChangedClosesStreams
+  TestProbeCache
+  TestProcessingHoldManualFail
+  TestProcessingHoldTimesOutIntoImportBlocked
+  TestProcessingHoldWaitsForTheCallbackThenImports
+  TestProcessingRulesValidation
+  TestProfileCRUDOverHTTP
+  TestProfileConflictListingOverHTTP
+  TestProfileDatabaseAddExtension
+  TestProfileDatabaseAndEntityListingsOverHTTP
+  TestProfileDatabaseExtensionDependency
+  TestProfileDatabaseLinkAndPullOverHTTP
+  TestProfileDatabasePrivateRepository
+  TestProfileDatabasePublish
+  TestProfileDatabasePublishLocal
+  TestProfileDatabaseUnlinkOverHTTP
+  TestProfileDatabaseUpdatePreview
+  TestProfileDefaultsSeedBundledThenGit
+  TestProfileDefaultsSeedWithoutSnapshot
+  TestProfileDelaySettingsPublishAndFallback
+  TestProfileEntityConflictResolutionAndResetOverHTTP
+  TestProfileEntityDenialsOverHTTP
+  TestProfileEntityReadAndEditOverHTTP
+  TestProfileEntityWriteRollsBackWithItsAudit
+  TestProfileListingsAuthorisationOverHTTP
+  TestProfilePresetListingsOverHTTP
+  TestProfilePullNotifications
+  TestProfileRegexTestHTTP
+  TestProfileTestEndpointsHTTP
+  TestProfilesWithPartialApp
+  TestPromoteFallbackNeedsAnUnexpiredHold
+  TestProvisionServiceAccountKey
+  TestPublishedNamingPresetsRoundTrip
+  TestPublishedRequestSurfaceOverHTTP
+  TestQualitySizeSettingsOverHTTP
+  TestQueuedBlackholePublicationRequiresCapturedFolders
+  TestQueuedNZBFastAddAndCleanupRequireCapturedClient
+  TestQueuedTorrentActionsRequireCapturedClient
+  TestQueuedTorrentAddAndRemovalRequireCapturedClient
+  TestRSSCatchupQueueDoesNotHideUserSearch
+  TestRSSGapQueuesAutomaticCatchup
+  TestRSSIndexerPollAndGrab
+  TestRSSReleaseKeyUsesTrackerTorrentID
+  TestRTorrentFreeSpace
+  TestRTorrentObservation
+  TestRTorrentRemoveDeletesOnlyManagedData
+  TestRecycleBinRetireAndPurge
+  TestRegistryBlackholeOwnerOverride
+  TestRemotePairing
+  TestRemotePairingLimit
+  TestRemotePairingThrottle
+  TestRenamePlanApplyMovie
+  TestRenamePlanApplyTV
+  TestRequestAvailabilityUpgradeBackfill
+  TestRequestAvailableDelivery
+  TestRequestDiscoveryOverHTTP
+  TestRequestFulfilmentNotification
+  TestRequestNotificationsOverHTTP
+  TestRequestPolicyAdministrationOverHTTP
+  TestRequestRetry
+  TestRequestTVSearchDeferred
+  TestRequestTVSearchImmediate
+  TestRequestWorkflowOverHTTP
+  TestRequestedAvailabilityImportJobReplay
+  TestRequestedAvailabilityPackImport
+  TestRequestedMovieAvailability
+  TestRequestedTVAvailability
+  TestRescueHonorsTVFileTimeout
+  TestRestoredTVDownloadHasNoEffects
+  TestRestoredTVJournalIsNotPlaced
+  TestRestructureSnapshot
+  TestRiverBackupScheduleAndSanitisedImport
+  TestRoleAssignmentRulesAuditAndPrincipalVersion
+  TestRoleChangeKeepsCredentialsWithNewRights
+  TestRootFolderAssignedImportAfterRestart
+  TestRootFolderHTTP
+  TestRootFolderMarkerMismatchBlocksImportAndAdoption
+  TestRootFolderRemapPreservesReferencedPathsAndSurvivesRestart
+  TestRootFolderScanSettings
+  TestRootFolderUpgradeFromAB28FB1
+  TestRootReferencedByJournaledDownload
+  TestSIGTERMDrainsTVImport
+  TestScanLinkSendsFileImportedNotification
+  TestScanMovesAdoptedSlotPathWithItsFile
+  TestScanReexaminesChangedFileQuality
+  TestScopedListsAndCursors
+  TestSearchMovieMetadata
+  TestSearchQueueLanes
+  TestSearchRankingExplanationAndBlocklistGate
+  TestSeedingRuleRemovesUnlinkedPublicTorrent
+  TestSeedingRuleStopsAtGoal
+  TestSeedingRulesSettings
+  TestServerContainsTheRequestAPI
+  TestServiceAccountKeyExpiryHealthIssue
+  TestServiceAccountScopeWithinCreator
+  TestSessionAuthenticationDuringOwnerDemotion
+  TestSettingsPreviewDispatch
+  TestSettleDownloadTargetsAndFinishNotWanted
+  TestSetupOperatorOutputIsOnlyPlainLine
+  TestSetupOperatorWriterHasOneCaller
+  TestSetupURLCreatesFirstOwner
+  TestSetupURLDisabledByBootstrapOwner
+  TestSetupURLExpiryAndReplacement
+  TestSetupURLPrintFailureIsNotFatal
+  TestSetupURLRequiresTOTPOffLoopback
+  TestSetupURLThrottlesClaims
+  TestSetupURLWithoutLogging
+  TestSignInEventsAndAuditListing
+  TestStagedNotificationIsNotListed
+  TestStagedRequestApproval
+  TestStagedRequestAutoApproval
+  TestStagedRequestCreationAndFulfilment
+  TestStagedRequestDenials
+  TestStagedRequestHandlers
+  TestStagedRequestNotificationTemplates
+  TestStartRunsHealthSchedules
+  TestStoredWorkflowJobs
+  TestTOTPCodeChecksAreThrottled
+  TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes
+  TestTOTPMandatoryForOwnerWhenNotLoopbackOnly
+  TestTVAbsentFromMovieRootsAndPermissionDefaults
+  TestTVAutograb
+  TestTVAutograbCommitsPack
+  TestTVAutograbTorrentCommit
+  TestTVAutomaticIndexerImport
+  TestTVCatalogAccessAndPagination
+  TestTVCatalogTMDbIMDbLink
+  TestTVCopyLeavesRootFoldersResponsive
+  TestTVDailyEpisodeWorkflow
+  TestTVDelaySlotsAndEvaluationOptions
+  TestTVDownloadCategoryHealth
+  TestTVDownloadToJournaledImport
+  TestTVEpisodeSearchHTTP
+  TestTVEpisodeWorkflow
+  TestTVFailedGrabPromotesFallback
+  TestTVFetchPolicy
+  TestTVFileHolderQualityEvidence
+  TestTVFileWorkGetsLongDeadline
+  TestTVFinishedPayloadCanBeBlocked
+  TestTVGrabAndDownloads
+  TestTVGrabHoldsSurviveRestart
+  TestTVHealthUnconfigured
+  TestTVHeldDuplicate
+  TestTVImportChecksTargetBeforePlacement
+  TestTVImportConflictKeepsExistingFile
+  TestTVImportKeepsFileThatAppearsDuringCopy
+  TestTVImportKeepsRetryableFailures
+  TestTVImportLastAttemptInRiver
+  TestTVImportPayloadFailureBlocks
+  TestTVImportPlacesAttachedTarget
+  TestTVImportPlan
+  TestTVImportPlanDestinations
+  TestTVImportPlanRejections
+  TestTVImportPlanRestoredBeforeIO
+  TestTVImportPlanStoredSchemes
+  TestTVImportReadsOnlyTVCategory
+  TestTVImportRecoveryBlocksDiscardedImport
+  TestTVImportRecoveryLeavesOtherImports
+  TestTVImportRefusesNonUpgrade
+  TestTVImportRefusesUnreservedRoot
+  TestTVImportRejectsSample
+  TestTVImportReplaysPublishedFile
+  TestTVImportRetryConcurrently
+  TestTVImportRetryIsAtomic
+  TestTVImportRetryNeedsNoLiveJob
+  TestTVImportRetryOverHTTP
+  TestTVImportRetryRefusals
+  TestTVImportRetryScope
+  TestTVImportRetryVersionAndReplay
+  TestTVImportSampleIndeterminate
+  TestTVImportSettlesRefusedAttachedTarget
+  TestTVImportUpgradeReplacesSamePath
+  TestTVImportUpgradeRestoresOnFailure
+  TestTVImportUpgradeRetiresOldFile
+  TestTVImportWaitsForItsRoot
+  TestTVImportWaitsForProbeTool
+  TestTVInteractiveAndAutomaticGrabRace
+  TestTVInterruptedSubmitNeverAddsAgain
+  TestTVLibraryImportAdoptsFolderInPlace
+  TestTVLibraryScanReconciles
+  TestTVLostAddResponseIsObserved
+  TestTVMarkerFoundBeforeAdd
+  TestTVMonitoringAndWanted
+  TestTVMonitoringRootRejectsOverlap
+  TestTVNamingSchemesHTTP
+  TestTVOpenAPIExposureMatchesLiveRoutes
+  TestTVPackCompletionFencesAndRollback
+  TestTVPackImportLeavesCatalogWritable
+  TestTVPackImportPartialRestoreReplay
+  TestTVPackImportRefusalFails
+  TestTVPackImportRefusals
+  TestTVPackReservationStatusHTTP
+  TestTVPackRetryImportCompetingHTTP
+  TestTVPackRetryObservationHTTP
+  TestTVPackRetryRefusalsHTTP
+  TestTVPackWorkerPriorMarkerAndSpentIntent
+  TestTVPackWorkerRecovery
+  TestTVPackWorkerRevalidatesBeforeAdd
+  TestTVPackWorkerRiverScheduling
+  TestTVProviderRequestsOverHTTP
+  TestTVQueueSearchAutograbs
+  TestTVRSSPackAndRange
+  TestTVRSSRaceAcrossIndexers
+  TestTVRSSSpecialOutsideWanted
+  TestTVRequestPlan
+  TestTVRequestSlotBackfill
+  TestTVRestartProcess
+  TestTVRootMarkerHealth
+  TestTVRootStartsDegraded
+  TestTVRootStartupRefusals
+  TestTVSeasonSearchHTTP
+  TestTVSeasonSearchRecommendations
+  TestTVSettingsDriftPreventsAdd
+  TestTVStaleRowIsNotAdded
+  TestTVSubmitReschedulesDistantIndexerSlot
+  TestTVSubtitleScanLeavesRootFoldersResponsive
+  TestTVTorrentArchiveIsExtractedBeforeTheJournal
+  TestTVTorrentClaimNeedsClient
+  TestTVTorrentDownloadToJournaledImport
+  TestTVTorrentProcessingHoldReleasesToTheJournal
+  TestTVVanishedGrabResolvesHolds
+  TestTorrentActivityBody
+  TestTorrentAddUsesTypedPayloads
+  TestTorrentArchiveIsExtractedIntoStagingAndImported
+  TestTorrentAutograbDelayThenSeededImport
+  TestTorrentClientFileAdd
+  TestTorrentClientLifecycle
+  TestTorrentClientLifecycleThroughPathMapping
+  TestTorrentClientNeverAdoptsDuplicate
+  TestTorrentClientPollAndUnmanaged
+  TestTorrentClientRestartAfterLostAddResponse
+  TestTorrentClientSettingsAreWriteOnly
+  TestTorrentClientSettingsRoundTrip
+  TestTorrentFailuresBlocklistAndSearchAgain
+  TestTorrentPollAbsenceAbandonsDownload
+  TestTorrentPublicUnregisteredNotReannounced
+  TestTorrentReannounceLoopEndsThenUnregisteredFails
+  TestTorrentReannounceLoopHoldsUnregisteredClock
+  TestTorrentRedownloadRecurrenceGuard
+  TestTorrentRemovalPolicyAndHardlinkGuard
+  TestTorrentSeedGoalPerObligationMode
+  TestTorrentSeedObligationCapturedAtGrab
+  TestTorrentSeedingSettings
+  TestTorrentSeedingUnregisteredVoidsObligation
+  TestTorrentTargetChangeAfterIntentBeforeAdd
+  TestTorrentTargetKeepsClientsApart
+  TestTorrentTargetsSeparateNewModes
+  TestTransmissionDaemonAdapter
+  TestTransmissionDaemonLifecycle
+  TestTransmissionLifecycle
+  TestTransmissionNeverAdoptsDuplicate
+  TestTransmissionObservation
+  TestTransmissionRestartAfterLostAddResponse
+  TestTransmissionSettingsRoundTrip
+  TestUnavailableFeedHoldsExpireFromFirstSeen
+  TestUncleanShutdownMarker
+  TestUpgradeFromAB28FB1WithoutRootFoldersIsRefused
+  TestUpstreamNeedsURLAndKey
+  TestUserActionsOnTVPackDownload
+  TestUserActionsOnTVUsenetDownload
+  TestUserFailTorrent
+  TestUserIgnoreTorrentKeepsSeeding
+  TestUserRemoveTorrent
+  TestWorkerTimeoutByAction
+[internal/domain/acquisition]
+  TestIndexerClassifiesErrorsWithoutCredentials
+  TestIndexerProtocols
+  TestIndexerSolverReplayAndPersistedReuse
+  TestReleaseLinkGroupsResolveAtGrabTimeOnly
+  TestTVEpisodePlansQueriesMatchesAndFetchesSyntheticNZB
+  TestTVEpisodeQueries
+  TestZnabAdvertisedDefaultPageSize
+  TestZnabPayloadErrorsAndChallenge
+  TestZnabReleaseAttributes
+[internal/domain/acquisition/backlog]
+  TestCandidatesApplyDLD113
+  TestMatch
+  TestSelect
+  TestValidate
+[internal/domain/acquisition/cardigann]
+  TestCompileErrors
+  TestConditionalErrors
+  TestConditionalLimits
+  TestDownloadURI
+  TestExpressionNestingLimit
+  TestLimits
+  TestRangeLimits
+  TestRenderFixtures
+  TestReplacement
+  TestReplacementErrors
+  TestUnmatchedConditionParenthesis
 [internal/domain/acquisition/cardigann/definitions]
   TestDefinitionFollowPostgres
   TestDefinitionFollowSQLite
@@ -32,6 +653,7 @@
   TestCSSHasBudget
   TestCSSSelectorSubset
   TestCSSStructuralSelectors
+  TestCatalogueSupport
   TestCategoryDescription
   TestClientDownload
   TestClientFollowRedirect
@@ -114,6 +736,9 @@
   TestParseBytes
   TestParseHTMLBoundedKeepsText
   TestPeerCountsCoerce
+  TestPinnedDefinitionsAreNotBuildInputs
+  TestPinnedPublicFixtures
+  TestPinnedSeparateSearchAddresses
   TestPortedAllowEmptyInputs
   TestPortedDownloadSelectorTemplate
   TestPortedErrorClasses
@@ -186,20 +811,8 @@
   TestResolveRefAndPathTree
   TestSourceValidate
   TestValidate
-[internal/domain/acquisition/cardigann]
-  TestCompileErrors
-  TestConditionalErrors
-  TestConditionalLimits
-  TestDownloadURI
-  TestExpressionNestingLimit
-  TestLimits
-  TestRangeLimits
-  TestRenderFixtures
-  TestReplacement
-  TestReplacementErrors
-  TestUnmatchedConditionParenthesis
-[cmd/aliasids]
-[internal/domain/acquisition/irc/ircfake]
+[internal/domain/acquisition/egress]
+[internal/domain/acquisition/feedmatch]
 [internal/domain/acquisition/irc]
   TestBaselineDefinitionsValidate
   TestBaselineSamplesBecomeReleases
@@ -217,6 +830,19 @@
   TestSupervisorDeliversAnnouncesUnderLease
   TestTrackerAliasExtractors
   TestTrackerAliasFile
+[internal/domain/acquisition/irc/ircfake]
+[internal/domain/acquisition/managed]
+  TestIndexerQueryMemo
+  TestIndexerQueryMemoDeletionWhileFetching
+  TestNativeDriverAPIErrorEnvelopes
+  TestTrackerDriverFailureClasses
+  TestZnabCapsCache
+  TestZnabPaging
+[internal/domain/acquisition/native]
+  TestAllowedHost
+  TestParseCriteria
+  TestResolutionCategory
+  TestRetryAfter
 [internal/domain/acquisition/native/animebytes]
   TestAuthFailures
   TestFetchRejectsOtherHostsAndLoginPages
@@ -259,11 +885,6 @@
   TestQueryMapsMovies
   TestQueryOnlyReadsFirstPageAndSkipsTV
   TestRateLimit
-[internal/domain/acquisition/native]
-  TestAllowedHost
-  TestParseCriteria
-  TestResolutionCategory
-  TestRetryAfter
 [internal/domain/acquisition/rssfeed]
   TestAtomFeed
   TestErrorsAndRedaction
@@ -273,528 +894,19 @@
   TestTorrentFeedHeuristics
   TestUsenetFeed
   TestValidate
-[internal/domain/acquisition/managed]
-  TestIndexerQueryMemo
-[internal/domain/acquisition]
-  TestIndexerClassifiesErrorsWithoutCredentials
-  TestIndexerProtocols
-  TestIndexerSolverReplayAndPersistedReuse
-  TestReleaseLinkGroupsResolveAtGrabTimeOnly
-  TestTVEpisodePlansQueriesMatchesAndFetchesSyntheticNZB
-  TestTVEpisodeQueries
-[internal/api/gen]
-  TestDiscoveryOperations
-  TestRequestDenialAndPageSchemas
-  TestRequestOperations
-  TestRequestWireValidation
-  TestTVAcquisitionBindingRejectsInvalidSearchID
-  TestTVAcquisitionContract
-[internal/api/requestadapter]
-  TestRequestQuotaContract
-[internal/api]
-  TestAddTVSeriesManualSelectionProblem
-  TestAdoptionAndPreviewRoutes
-  TestAuthenticationAndOrigin
-  TestAuthorizeDiscover
-  TestBackupExportJSONKeepsSharedBodyLimit
-  TestClientIPHonoursForwardedForOnlyFromTrustedProxies
-  TestContractCarriesTheRequestOperations
-  TestEventStream
-  TestEventStreamDeliversEphemeralChangesWithoutIDs
-  TestEventStreamDeliversHealthEvents
-  TestEventStreamDeliversNamingEvents
-  TestEventStreamDeliversPluginChanged
-  TestEventStreamRejectsMalformedCursor
-  TestEventStreamScopesPrincipalChanged
-  TestEventStreamUsesOpaqueCursorsAndWakes
-  TestFirstLiveAuthenticationContract
-  TestForwardAuthAmbiguousCredentials
-  TestForwardAuthHonouredOnlyFromTrustedProxies
-  TestForwardAuthStillRejectsQueryCredentialsAndCrossOrigin
-  TestGeneratedOperations
-  TestImportAuthorisationPrecedesReadingUpload
-  TestKeyedRequestHash
-  TestListHealth
-  TestLoginAndThrottle
-  TestLogout
-  TestLogoutClosesSessionStreams
-  TestLogoutCookieScopeAndFailure
-  TestMediaServerSignInHasNoUnauthenticatedMode
-  TestMediaServerSignInRejectsQueryCredentials
-  TestMediaServerSignInRequiresSameOrigin
-  TestMediaServerSignInUnavailableWithoutBackend
-  TestMetricsAndHealthRequirePermission
-  TestMetricsUseRouteTemplatesAndHideSecrets
-  TestNamingHandlerBindingAndAuthentication
-  TestNamingOutboxReplay
-  TestNamingProblemExtensions
-  TestNamingStubsAnswerNotImplemented
-  TestNewEntryPointsRejectQueryCredentials
-  TestNewEntryPointsRequireSameOrigin
-  TestOIDCCallbackCookies
-  TestOIDCEntryPointsRejectQueryCredentials
-  TestOIDCProvidersHaveNoUnauthenticatedMode
-  TestOIDCUnavailableWithoutBackend
-  TestPairingSecretsHaveNoUnauthenticatedMode
-  TestPreviewRejectsUnconfiguredSourceNamesAndQueryCredentials
-  TestProbeRequestCreate
-  TestQueryCredentialsRejectedAcrossHTTPEntryPoints
-  TestRequestProblemCodes
-  TestRequestValidation
-  TestScopeFilterLibraryGroups
-  TestServerTrace
-  TestSetupFlowCookies
-  TestSetupUnavailableWithoutBackend
-  TestTVImportRetryContract
-  TestTVMonitoringContractDispatch
-  TestTVMonitoringContractValidation
-[internal/app]
-  TestAPIKeyPermissionsAreASubsetOfTheCreator
-  TestAPIKeysAreHashedShownOnceScopedAndRevocable
-  TestAbandonedJobHonorsActionTimeout
-  TestAdoptBesideTheMonitoredFixtureMovie
-  TestApplyProfilePresets
-  TestAssignmentChangeKeepsSessionsWithNewRights
-  TestAuditPruneKeepsRetentionWindow
-  TestAuditPruneScheduleIsFixedUTC
-  TestAuditRowsShareTheTransaction
-  TestAuditTargetFilter
-  TestAuthorizationAcrossHTTPEntryPoints
-  TestAutograbGrabsOnceWhenTwoJobsRaceOnOneSlot
-  TestAutograbHeldReleaseIsReplacedByABetterOne
-  TestAutograbHoldsThenReleasesOnSchedule
-  TestAutograbNeverGrabsTorrents
-  TestAutograbResolveJobReleasesHoldThroughRiver
-  TestAutograbSkipsWhenCutoffMet
-  TestAutograbUpgradesWhenCutoffNotMet
-  TestBacklogRulesAPI
-  TestBacklogSchedulerQueuesDispatchesAndCompletes
-  TestBackupImportOversizedUpload
-  TestBackupImportRefusesNewerAndUnknownSchemas
-  TestBackupScheduleKeepsSlotAlignment
-  TestBlackholeLifecycle
-  TestBlackholeMagnetFileAndMaxAgeNotify
-  TestBlackholeRejectsMagnetsAndFailsAtMaxAge
-  TestBlackholeSettings
-  TestBlocklistExpiryAndDecisionPruning
-  TestBlocklistIdentityAndExpiry
-  TestBootstrapOwnerPasswordIsCheckedOffline
-  TestBundledBreachedPasswordsAreRejected
-  TestCachedProbeFeedsIncumbentsAndNaming
-  TestCardigannCaptchaFlow
-  TestCardigannIndexerSearchRSSAndGrab
-  TestCardigannSharedSessionSingleFlight
-  TestCatalogSubtitleRescan
-  TestChangeAudienceRules
-  TestClientActionFinalFailure
-  TestClientActionFinalFailureDuringObservation
-  TestConcurrentOwnerRemovalsKeepAnOwner
-  TestCorruptArchiveFailsTheDownload
-  TestCreateUserAndUsernameRules
-  TestCreationUsesStoredRequestPolicy
-  TestCrossScopeOperationsAreHiddenOrDenied
-  TestCrossSeededOverlap
-  TestDefaultNodeIDPersists
-  TestDeferredRequestContention
-  TestDeferredRequestFulfilment
-  TestDeferredRequestRestart
-  TestDefinitionFeedPinAndUpdate
-  TestDefinitionFollowSchedule
-  TestDefinitionPinNoticesAndHealth
-  TestDelayProfileCRUDOverHTTP
-  TestDelugeObservation
-  TestDependencyGraph
-  TestDependencyGraphDirections
-  TestDependencyGraphPackageMetadata
-  TestDisableRevokesCredentialsAndBumpsVersion
-  TestDiscoveryListsOverHTTP
-  TestDownloadContentCheckpoint
-  TestDownloadMagnetContentAfterMetadata
-  TestDownloadOrphanCleanup
-  TestDownloadPathMappingsValidateAndRoundTrip
-  TestDownloadPoliciesRoundTripAndValidate
-  TestDownloadPolicyFailAppliesActionParams
-  TestDownloadPolicyNotifyOncePerEpisodeAndStops
-  TestDownloadPolicyRatesTrackerAndRelabel
-  TestDownloadPolicySimulateRecordsWouldFail
-  TestDownloadTargetViews
-  TestDraftRequestPrincipalAndAssignmentScope
-  TestDraftRequestQuotaRead
-  TestDraftRequestRoleMatrix
-  TestDraftRequestSlotScopeBeforeReplay
-  TestEventStreamHidesOutOfScopeItems
-  TestExecuteTVRequestPlan
-  TestExternalBackupAcknowledgement
-  TestFailedGrabBlocklistsTheFixtureRelease
-  TestFailedGrabPromotesFallbackHold
-  TestFileContentPoliciesRoundTripAndValidate
-  TestFileQualityPrefersProbeResolution
-  TestFirstLiveMovieReplay
-  TestFirstOwnerRequiresBootstrapConfiguration
-  TestForwardAuth
-  TestForwardAuthNeedsTrustedProxies
-  TestFreshInstallStartsWithoutUpstreams
-  TestGrabSpaceAndDecisionHistory
-  TestHardRestartAfterImportPublication
-  TestHardRestartAfterTVImportPublication
-  TestHardRestartAfterTVSubmission
-  TestHardRestartBeforeImportPublication
-  TestHardRestartKeepsForeignTVFile
-  TestHardRestartOnLastTVImportAttempt
-  TestHealthAndMetricsEndToEnd
-  TestIRCIndexerSettingsAndInject
-  TestIRCNetworkLifecycle
-  TestImportListAPI
-  TestImportListSync
-  TestImportReasonPoliciesRoundTripAndValidate
-  TestImportSpaceRefusalAndPublishedReplay
-  TestImportSuppressesWatcherForItsWrites
-  TestIndexerBudgetAcrossConnectionsAndRestart
-  TestIndexerBudgetClasses
-  TestIndexerFanoutRSSAndAutomaticSearch
-  TestIndexerHTTPCRUDAndSecret
-  TestIndexerIRCStretchesRSS
-  TestIndexerRateBudgetsKeepUsageAndPrune
-  TestIndexerRequestMetric
-  TestIssuesOverHTTP
-  TestLANAccess
-  TestLibraryActionsUseIOQueue
-  TestLibraryAdoptionOverHTTP
-  TestLibraryGroupCRUD
-  TestLibraryScanReconcilesRootWithoutTouchingFiles
-  TestLibraryScanScopes
-  TestLibraryWatchLeaseHandoverOnOneDatabase
-  TestLocalPairingConcurrentFirstOwner
-  TestLocalPairingListenerAndDeviceLifecycle
-  TestLocalPairingTOTPAtomicity
-  TestLocalSetupURL
-  TestLoginThrottleIsDatabaseBacked
-  TestLoginTimingParity
-  TestLogoutRevokesOnlyItsSession
-  TestLoopbackOnly
-  TestMappingDatasetsAPIAndHealth
-  TestMaterialisedProfileBindsTVSlot
-  TestMaterialisedProfileIsEvaluated
-  TestMediaServerSignInJellyfinEmby
-  TestMediaServerSignInPlex
-  TestMediaSettingsPropersOverHTTP
-  TestMetadataCredentialTest
-  TestMetadataCredentialsAPI
-  TestMetadataRefreshPlannerAndWorker
-  TestMetadataSourceCheckFollowsOriginInUse
-  TestMetadataSourceCheckReportsLongCooldown
-  TestMetadataSourcesAPI
-  TestMetadataTMDbCredentialTest
-  TestMetadataTermsCheckReportsPurges
-  TestMetadataWriterMovieImport
-  TestMetadataWriterSettings
-  TestMetadataWriterTVImport
-  TestMetadataWriterTVPackImport
-  TestMissingSlotProfileRejectsEveryRelease
-  TestMonitorTMDbMovie
-  TestMovieEvaluationReadsTheTitleSlot
-  TestMovieImportNamingAndConflicts
-  TestMovieImportRejectsSample
-  TestMovieRequestsOverHTTP
-  TestMyRequestSlotsOverHTTP
-  TestNZBFastCleanupKeepsSourceIfExtraPlacementMissing
-  TestNZBFastKeepsDataWithoutVerifiedImport
-  TestNZBFastPackCleanupVerifiesPlacements
-  TestNZBFastPathMapping
-  TestNZBFastPollSchedule
-  TestNZBFastRemovedAfterFailure
-  TestNZBFastRemovedAfterImport
-  TestNZBFastUntestedVersionHealth
-  TestNamingAdoptionSubtitleTags
-  TestNamingAssignmentAppliesToObservedDownload
-  TestNamingConcurrentWrites
-  TestNamingPreviewReadOnly
-  TestNamingRadarrSettingsImport
-  TestNamingRenamePlan
-  TestNamingSchemesHTTP
-  TestNamingWritesRollBackWhenOutboxFails
-  TestNativeCallerWithoutOriginHeaders
-  TestNativeExchangeIsSingleUseAndBoundToVerifier
-  TestNativeIndexerSearchRSSAndGrab
-  TestNativeIndexerSessionToken
-  TestNativeOIDCSignInEndToEnd
-  TestNativeOIDCStartValidation
-  TestNativePasswordSignInReturnsDeviceCredential
-  TestNativePasswordSignInWithTOTP
-  TestNotificationEmailTargetsAndTemplates
-  TestNotificationMessageTargets
-  TestNotificationScriptRequiresUnscopedOwner
-  TestOIDCBootstrapOwner
-  TestOIDCLogout
-  TestOIDCSignInGroupSync
-  TestOnlineBreachedPasswordCheck
-  TestOnlineBreachedPasswordFailureFallsBack
-  TestOpenReturnsSetupError
-  TestOwnerBackfillAndRehash
-  TestPasswordChanges
-  TestPcdAnnounceConditionsEvaluate
-  TestPermissionCacheKeyedByPrincipalVersion
-  TestPlatformChangeLogResumeAndLag
-  TestPlatformConcurrentGrab
-  TestPlatformConcurrentWorkflowDedupe
-  TestPlatformIndexerCooldownAndReservedQuota
-  TestPlatformIndexerScheduleHandover
-  TestPlatformLibraryKeys
-  TestPlatformNodeRegistration
-  TestPlatformReadinessAndEphemeralProgress
-  TestPlatformWorkflowFollowUpDedupe
-  TestPlatformWorkflowSelfRescheduling
-  TestPluginAdminAPI
-  TestPluginChangedAudience
-  TestPostgresMultiProcessCluster
-  TestPostgresWatcherLeasesSpreadAndWake
-  TestPrincipalChangedClosesStreams
-  TestProbeCache
-  TestProcessingHoldManualFail
-  TestProcessingHoldTimesOutIntoImportBlocked
-  TestProcessingHoldWaitsForTheCallbackThenImports
-  TestProcessingRulesValidation
-  TestProfileCRUDOverHTTP
-  TestProfileConflictListingOverHTTP
-  TestProfileDatabaseAddExtension
-  TestProfileDatabaseAndEntityListingsOverHTTP
-  TestProfileDatabaseExtensionDependency
-  TestProfileDatabaseLinkAndPullOverHTTP
-  TestProfileDatabasePrivateRepository
-  TestProfileDatabasePublish
-  TestProfileDatabasePublishLocal
-  TestProfileDatabaseUnlinkOverHTTP
-  TestProfileDatabaseUpdatePreview
-  TestProfileDefaultsSeedBundledThenGit
-  TestProfileDefaultsSeedWithoutSnapshot
-  TestProfileDelaySettingsPublishAndFallback
-  TestProfileEntityConflictResolutionAndResetOverHTTP
-  TestProfileEntityDenialsOverHTTP
-  TestProfileEntityReadAndEditOverHTTP
-  TestProfileEntityWriteRollsBackWithItsAudit
-  TestProfileListingsAuthorisationOverHTTP
-  TestProfilePresetListingsOverHTTP
-  TestProfilePullNotifications
-  TestProfileRegexTestHTTP
-  TestProfileTestEndpointsHTTP
-  TestProfilesWithPartialApp
-  TestPromoteFallbackNeedsAnUnexpiredHold
-  TestProvisionServiceAccountKey
-  TestPublishedNamingPresetsRoundTrip
-  TestPublishedRequestSurfaceOverHTTP
-  TestQualitySizeSettingsOverHTTP
-  TestRSSIndexerPollAndGrab
-  TestRSSReleaseKeyUsesTrackerTorrentID
-  TestRTorrentFreeSpace
-  TestRTorrentObservation
-  TestRTorrentRemoveDeletesOnlyManagedData
-  TestRecycleBinRetireAndPurge
-  TestRegistryBlackholeOwner
-  TestRemotePairing
-  TestRemotePairingLimit
-  TestRemotePairingThrottle
-  TestRenamePlanApplyMovie
-  TestRenamePlanApplyTV
-  TestRequestDiscoveryOverHTTP
-  TestRequestFulfilmentNotification
-  TestRequestNotificationsOverHTTP
-  TestRequestPolicyAdministrationOverHTTP
-  TestRequestRetry
-  TestRequestTVSearchDeferred
-  TestRequestTVSearchImmediate
-  TestRequestWorkflowOverHTTP
-  TestRescueHonorsTVFileTimeout
-  TestRestoredTVDownloadHasNoEffects
-  TestRestoredTVJournalIsNotPlaced
-  TestRestructureSnapshot
-  TestRiverBackupScheduleAndSanitisedImport
-  TestRoleAssignmentRulesAuditAndPrincipalVersion
-  TestRoleChangeKeepsCredentialsWithNewRights
-  TestRootFolderAssignedImportAfterRestart
-  TestRootFolderHTTP
-  TestRootFolderMarkerMismatchBlocksImportAndAdoption
-  TestRootFolderRemapPreservesReferencedPathsAndSurvivesRestart
-  TestRootFolderScanSettings
-  TestRootFolderUpgradeFromAB28FB1
-  TestRootReferencedByJournaledDownload
-  TestScanLinkSendsFileImportedNotification
-  TestScanMovesAdoptedSlotPathWithItsFile
-  TestScanReexaminesChangedFileQuality
-  TestScopedListsAndCursors
-  TestSearchMovieMetadata
-  TestSearchQueueLanes
-  TestSearchRankingExplanationAndBlocklistGate
-  TestSeedingRuleRemovesUnlinkedPublicTorrent
-  TestSeedingRuleStopsAtGoal
-  TestSeedingRulesSettings
-  TestServerContainsTheRequestAPI
-  TestServiceAccountKeyExpiryHealthIssue
-  TestServiceAccountScopeWithinCreator
-  TestSessionAuthenticationDuringOwnerDemotion
-  TestSettingsPreviewDispatch
-  TestSettleDownloadTargetsAndFinishNotWanted
-  TestSetupURLCreatesFirstOwner
-  TestSetupURLDisabledByBootstrapOwner
-  TestSetupURLExpiryAndReplacement
-  TestSetupURLPrintFailureIsNotFatal
-  TestSetupURLRequiresTOTPOffLoopback
-  TestSetupURLThrottlesClaims
-  TestSetupURLWithoutLogging
-  TestSignInEventsAndAuditListing
-  TestStagedNotificationIsNotListed
-  TestStagedRequestApproval
-  TestStagedRequestAutoApproval
-  TestStagedRequestCreationAndFulfilment
-  TestStagedRequestDenials
-  TestStagedRequestHandlers
-  TestStagedRequestNotificationTemplates
-  TestStartRunsHealthSchedules
-  TestStoredWorkflowJobs
-  TestTOTPCodeChecksAreThrottled
-  TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes
-  TestTOTPMandatoryForOwnerWhenNotLoopbackOnly
-  TestTVAbsentFromMovieRootsAndPermissionDefaults
-  TestTVAutograb
-  TestTVAutograbCommitsPack
-  TestTVAutograbTorrentCommit
-  TestTVCatalogAccessAndPagination
-  TestTVCatalogTMDbIMDbLink
-  TestTVCopyLeavesRootFoldersResponsive
-  TestTVDailyEpisodeWorkflow
-  TestTVDelaySlotsAndEvaluationOptions
-  TestTVDownloadCategoryHealth
-  TestTVDownloadToJournaledImport
-  TestTVEpisodeSearchHTTP
-  TestTVEpisodeWorkflow
-  TestTVFailedGrabPromotesFallback
-  TestTVFetchPolicy
-  TestTVFileHolderQualityEvidence
-  TestTVFileWorkGetsLongDeadline
-  TestTVFinishedPayloadCanBeBlocked
-  TestTVGrabAndDownloads
-  TestTVHealthUnconfigured
-  TestTVHeldDuplicate
-  TestTVImportChecksTargetBeforePlacement
-  TestTVImportConflictKeepsExistingFile
-  TestTVImportKeepsFileThatAppearsDuringCopy
-  TestTVImportKeepsRetryableFailures
-  TestTVImportLastAttemptInRiver
-  TestTVImportPayloadFailureBlocks
-  TestTVImportPlacesAttachedTarget
-  TestTVImportPlan
-  TestTVImportPlanDestinations
-  TestTVImportPlanRejections
-  TestTVImportPlanRestoredBeforeIO
-  TestTVImportPlanStoredSchemes
-  TestTVImportReadsOnlyTVCategory
-  TestTVImportRecoveryBlocksDiscardedImport
-  TestTVImportRecoveryLeavesOtherImports
-  TestTVImportRefusesNonUpgrade
-  TestTVImportRefusesUnreservedRoot
-  TestTVImportRejectsSample
-  TestTVImportReplaysPublishedFile
-  TestTVImportRetryConcurrently
-  TestTVImportRetryIsAtomic
-  TestTVImportRetryNeedsNoLiveJob
-  TestTVImportRetryOverHTTP
-  TestTVImportRetryRefusals
-  TestTVImportRetryScope
-  TestTVImportRetryVersionAndReplay
-  TestTVImportSampleIndeterminate
-  TestTVImportSettlesRefusedAttachedTarget
-  TestTVImportUpgradeReplacesSamePath
-  TestTVImportUpgradeRestoresOnFailure
-  TestTVImportUpgradeRetiresOldFile
-  TestTVImportWaitsForItsRoot
-  TestTVImportWaitsForProbeTool
-  TestTVInterruptedSubmitNeverAddsAgain
-  TestTVLibraryImportAdoptsFolderInPlace
-  TestTVLibraryScanReconciles
-  TestTVLostAddResponseIsObserved
-  TestTVMarkerFoundBeforeAdd
-  TestTVMonitoringAndWanted
-  TestTVMonitoringRootRejectsOverlap
-  TestTVNamingSchemesHTTP
-  TestTVOpenAPIExposureMatchesLiveRoutes
-  TestTVPackCompletionFencesAndRollback
-  TestTVPackImportLeavesCatalogWritable
-  TestTVPackImportPartialRestoreReplay
-  TestTVPackImportRefusalFails
-  TestTVPackImportRefusals
-  TestTVPackReservationStatusHTTP
-  TestTVPackRetryImportCompetingHTTP
-  TestTVPackRetryObservationHTTP
-  TestTVPackRetryRefusalsHTTP
-  TestTVPackWorkerPriorMarkerAndSpentIntent
-  TestTVPackWorkerRecovery
-  TestTVPackWorkerRevalidatesBeforeAdd
-  TestTVPackWorkerRiverScheduling
-  TestTVProviderRequestsOverHTTP
-  TestTVQueueSearchAutograbs
-  TestTVRequestPlan
-  TestTVRequestSlotBackfill
-  TestTVRestartProcess
-  TestTVRootMarkerHealth
-  TestTVRootStartsDegraded
-  TestTVRootStartupRefusals
-  TestTVSeasonSearchHTTP
-  TestTVSeasonSearchRecommendations
-  TestTVSettingsDriftPreventsAdd
-  TestTVStaleRowIsNotAdded
-  TestTVSubmitReschedulesDistantIndexerSlot
-  TestTVSubtitleScanLeavesRootFoldersResponsive
-  TestTVTorrentArchiveIsExtractedBeforeTheJournal
-  TestTVTorrentClaimNeedsClient
-  TestTVTorrentDownloadToJournaledImport
-  TestTVTorrentProcessingHoldReleasesToTheJournal
-  TestTVVanishedGrabResolvesHolds
-  TestTorrentActivityBody
-  TestTorrentAddUsesTypedPayloads
-  TestTorrentArchiveIsExtractedIntoStagingAndImported
-  TestTorrentAutograbDelayThenSeededImport
-  TestTorrentClientFileAdd
-  TestTorrentClientLifecycle
-  TestTorrentClientLifecycleThroughPathMapping
-  TestTorrentClientNeverAdoptsDuplicate
-  TestTorrentClientPollAndUnmanaged
-  TestTorrentClientRestartAfterLostAddResponse
-  TestTorrentClientSettingsAreWriteOnly
-  TestTorrentClientSettingsRoundTrip
-  TestTorrentFailuresBlocklistAndSearchAgain
-  TestTorrentPollAbsenceAbandonsDownload
-  TestTorrentPublicUnregisteredNotReannounced
-  TestTorrentReannounceLoopEndsThenUnregisteredFails
-  TestTorrentReannounceLoopHoldsUnregisteredClock
-  TestTorrentRedownloadRecurrenceGuard
-  TestTorrentRemovalPolicyAndHardlinkGuard
-  TestTorrentSeedGoalPerObligationMode
-  TestTorrentSeedObligationCapturedAtGrab
-  TestTorrentSeedingSettings
-  TestTorrentSeedingUnregisteredVoidsObligation
-  TestTorrentTargetKeepsClientsApart
-  TestTorrentTargetsSeparateNewModes
-  TestTransmissionDaemonAdapter
-  TestTransmissionDaemonLifecycle
-  TestTransmissionLifecycle
-  TestTransmissionNeverAdoptsDuplicate
-  TestTransmissionObservation
-  TestTransmissionRestartAfterLostAddResponse
-  TestTransmissionSettingsRoundTrip
-  TestUncleanShutdownMarker
-  TestUpgradeFromAB28FB1WithoutRootFoldersIsRefused
-  TestUpstreamNeedsURLAndKey
-  TestUserActionsOnTVPackDownload
-  TestUserActionsOnTVUsenetDownload
-  TestUserFailTorrent
-  TestUserIgnoreTorrentKeepsSeeding
-  TestUserRemoveTorrent
-  TestWorkerTimeoutByAction
-[internal/domain/acquisition/backlog]
-  TestCandidatesApplyDLD113
-  TestMatch
-  TestSelect
-  TestValidate
+[internal/domain/downloads]
+  TestBlackholeMaximumAgeWaitsForRecovery
+  TestClientSnapshotRecoveryUsesObservationClock
+  TestDownloadHealthPhaseCeilings
+  TestDownloadHealthRestartAndResolution
+  TestDownloadHealthStartsUnknownClockOnFirstObservation
+  TestDownloadHealthTargetChangesCleanupAndOutage
+  TestNetworkDemandSkipsProgressingDownloadAndChecksAStall
+  TestReannounceResumesWithRemainingDelay
+  TestSeedingBlocksStaleConnectionBeforeNetworkHealth
+  TestSeedingUnregisteredClockResumesAfterOutage
 [internal/domain/downloads/blackhole]
+  TestBlackholeClassification
   TestManagedAbsenceClearsSettleAcrossClockRollback
   TestManagedPinsOpenRootsAcrossPathReplacement
   TestManagedPublishConflictBlocksCompletion
@@ -820,11 +932,11 @@
   TestTorrentAdapterAdd
   TestTorrentAdapterListsMarkersFromSavePath
   TestTorrentStateTable
-[internal/domain/downloads/deluge/delugetest]
 [internal/domain/downloads/deluge]
   TestAddFailures
   TestAddListAndDuplicate
   TestAmbiguousReplies
+  TestDelugeClassification
   TestEndpointWithoutPath
   TestExactObservation
   TestFileAddBounds
@@ -843,6 +955,7 @@
   TestResumeGuard
   TestSkipFiles
   TestTrackerStatus
+[internal/domain/downloads/deluge/delugetest]
 [internal/domain/downloads/extract]
   TestFindSkipsMediaContainers
   TestNeededFollowsModeAndClientUnpacking
@@ -858,8 +971,10 @@
   TestUncompressedSizeFallsBackToArchiveSize
 [internal/domain/downloads/housekeeping]
   TestCleanStagingDeletesFinishedAndUnknownDownloads
+  TestCleanStagingKeepsLibraryFileAfterHardlinkOrCopy
   TestClientPathsRequireCompleteListings
   TestDownloadHistoryRetention
+  TestIdentifiedQuarantineRecoversFromInterruptedRename
   TestOrphanCollisionsPurgeAndForeignQuarantineEntries
   TestOrphanMoveAcrossDevicesCopiesThenDeletes
   TestOrphanRunRefusesLibraryAndQuarantineOverlap
@@ -877,6 +992,20 @@
   TestSafePathsPreserved
   TestStrictEnvelope
   TestUnsafeNames
+[internal/domain/downloads/nzbfast]
+  TestAddFailureClassesAndRedaction
+  TestAddLostReplyThenObserve
+  TestDownloadClientCheck
+  TestEgressChange
+  TestIncompleteQueueDoesNotAuthorizeObservation
+  TestNZBFastClassification
+  TestNZBFastReportedSpace
+  TestQualifiedReleaseRange
+  TestRecoveryFixtures
+  TestRemoveDeletesOnlyTheMarkersItems
+  TestSystemTLSRoots
+  TestUnsupportedCategoryRejectedLocally
+  TestVerifyForCategory
 [internal/domain/downloads/pathmap]
   TestComponentBoundariesAndPassThrough
   TestLongestPrefixWinsBothWays
@@ -905,11 +1034,15 @@
   TestFailOptionsDefaultDisposition
   TestFileClassRegistry
   TestImmediateConditions
+  TestMaximumAgeKeepsWallTimeWhileFailureWaitsForRecovery
   TestNZBFilesReadsQuotedSubjects
+  TestObservationElapsedClampsLongGaps
+  TestObservedConditionsResumeAfterOutage
   TestRunningClocksForTheQueue
   TestScopeMatchesEveryFilter
   TestSelectKeepsHighestPriorityPerConditionInScope
   TestSpeedWindowIsBoundedAndAveraged
+  TestStallClocksAdvanceWhenEveryPollIsLate
 [internal/domain/downloads/processing]
   TestApplyAndResolve
   TestDecisions
@@ -917,13 +1050,24 @@
   TestMatchPicksTheHighestPriorityEnabledRuleInScope
   TestPopulateCopiesWithoutSharingTheSource
   TestValidate
-[internal/domain/downloads/qbittorrent/qbtest]
 [internal/domain/downloads/qbittorrent]
   TestAuthenticationFailureDoesNotEchoCredentials
   TestCapabilityOperations
+  TestCookieAuthFailureAfterWrite
+  TestCookieLoginNoContent
+  TestQBittorrentClassification
   TestSeedingFieldsAndDataRemoval
   TestWebAPI
-[internal/domain/downloads/rtorrent/rtorrenttest]
+[internal/domain/downloads/qbittorrent/qbtest]
+[internal/domain/downloads/repo]
+  TestBlackholeAcceptsOwningMovieFence
+  TestBlackholeBackupRoundTrip
+  TestBlackholeStoreRestartAndFences
+  TestBlackholeWorkerProtocol
+  TestDownloadPhaseTable
+  TestDownloadPhaseWritesFollowTheTable
+  TestDownloadPolicyMigrationSeedsDefaults
+  TestDownloadVanishRule
 [internal/domain/downloads/rtorrent]
   TestCanceled
   TestComplete
@@ -939,17 +1083,11 @@
   TestNegotiationFailures
   TestNoPartialObservation
   TestObservations
+  TestObservePausedMultiFileWithoutFrozenPath
   TestPausedLoad
+  TestRTorrentClassification
   TestStopStartAndRates
-[internal/domain/downloads/repo]
-  TestBlackholeAcceptsOwningMovieFence
-  TestBlackholeBackupRoundTrip
-  TestBlackholeStoreRestartAndFences
-  TestBlackholeWorkerProtocol
-  TestDownloadPhaseTable
-  TestDownloadPhaseWritesFollowTheTable
-  TestDownloadPolicyMigrationSeedsDefaults
-  TestDownloadVanishRule
+[internal/domain/downloads/rtorrent/rtorrenttest]
 [internal/domain/downloads/seeding]
   TestAdvanceClock
   TestCaptureUsesIndexerValuesThenDefaults
@@ -960,13 +1098,13 @@
 [internal/domain/downloads/torrent]
   TestDelugeCapabilities
   TestDelugeETA
+  TestMappedTorrentCapabilities
   TestRTorrentRatesAndETA
   TestRTorrentStopAndFileSelection
   TestRTorrentTrackerMessages
 [internal/domain/downloads/tracker]
   TestClassifyRecordedMessages
   TestSummarise
-[internal/domain/downloads/transmission/transmissiontest]
 [internal/domain/downloads/transmission]
   TestConcurrentSessionChallenges
   TestConfigValidation
@@ -976,7 +1114,10 @@
   TestRedirectIsNotFollowed
   TestRejectsUnscopedWrites
   TestSessionChallengeAndRotation
+  TestTransmissionClassification
   TestVersionCompatibility
+[internal/domain/downloads/transmission/transmissiontest]
+[internal/domain/downloads/workflow]
 [internal/domain/evaluation]
 [internal/domain/evaluation/cftest]
   TestRun
@@ -1036,6 +1177,7 @@
   TestQualityOrderingAndGroups
   TestSearchRanking
   TestTVAttributeParity
+  TestTVRSSPropersAndRepacks
   TestTVRankCoverageAndOptionalFlags
   TestTVSelectionDeferredHoldAndDominance
   TestTVSelectionExplainsWinningCombination
@@ -1067,10 +1209,8 @@
 [internal/domain/evaluation/simulate]
   TestIdentityTV
   TestRunRanksAndCompares
-[internal/domain/importing]
-[internal/domain/importing/fileclass]
-  TestOf
 [internal/domain/identity]
+  TestConfiguredPasswordHash
   TestLocalPairingAuthorizationBindingAndExpiry
   TestNormalisePairingCode
   TestOTPAuthURIAndRecoveryCodes
@@ -1083,26 +1223,40 @@
   TestAuthorizeDeniesVisibleTargetsAndHidesOthers
   TestAuthorizeScopeResolution
   TestCanWithin
-[internal/domain/identity/breached/gen]
+  TestScopeFilterLibraryGroups
 [internal/domain/identity/breached]
   TestBundledHitAndMiss
   TestBundledTableIsPinnedAndSorted
   TestHIBPFailures
   TestHIBPHitMissAndPrefixOnly
-[internal/domain/identity/mediaserver/mediaservertest]
+[internal/domain/identity/breached/gen]
 [internal/domain/identity/mediaserver]
   TestAuthenticateByName
+  TestConfiguredEgress
   TestNoRedirectsAndTLSVerification
+  TestSignInDoesNotReplayOrExposeCredentials
   TestValidateURL
   TestVerifyPlexAccess
-[internal/domain/identity/oidc/oidctest]
+[internal/domain/identity/mediaserver/mediaservertest]
 [internal/domain/identity/oidc]
   TestClaimPaths
   TestCodeFlowWithPKCE
+  TestConfiguredEgress
+  TestCustomCA
   TestDiscoveryBackoff
+  TestExchangeDoesNotReplayOrExposeCredentials
   TestIDTokenValidation
   TestIssuerMustBeHTTPS
   TestJWKSRefresh
+[internal/domain/identity/oidc/oidctest]
+[internal/domain/importing]
+[internal/domain/importing/fileclass]
+  TestOf
+[internal/domain/importing/metadatawriter]
+  TestGoldenContent
+  TestNoDescriptionsRatingsOrImages
+  TestNoFolderSidecarWithoutOwnFolder
+  TestWrite
 [internal/domain/importing/pipeline]
   TestDecideFollowsDLD086
   TestDefaultClassesFollowDLD084
@@ -1114,6 +1268,30 @@
   TestRequestHelpers
   TestTransientDelaySchedule
   TestUpgradeRejectionComparesQualityRevisionScore
+[internal/domain/importing/placement]
+  TestAttemptStageOwnership
+  TestCloseNilOrZeroRoots
+  TestCommitRejectsLibraryAliases
+  TestCopyFallbackIsCounted
+  TestExplicitMethodsOverrideMode
+  TestMutatingPlacementNeverLinks
+  TestPackPrivateFileMethods
+  TestPackPublishRechecksPreparedPlacement
+  TestReleaseFallsBackToVerifiedCopy
+  TestReleaseKeepsNonEmptySourceDirectory
+  TestReleaseRenamesAndCleansSource
+  TestRenameNoReplace
+  TestReplayAfterInterruptedAndCompletedCopy
+  TestRetainPrefersReflink
+  TestRetireStepsReplay
+  TestScanAndPathBoundaries
+  TestTorrentPlacementRetainsSource
+[internal/domain/importing/recycle]
+  TestPlanAndMoveToReplay
+  TestRetireCopiesAcrossFilesystems
+  TestRetireDoesNotFollowLinkedDirectories
+  TestRetireKeepsRelativePathAndSuffixesCollisions
+  TestRetireRefusesUnsafePaths
 [internal/domain/library]
   TestCustomJSONFetch
   TestCustomJSONValidate
@@ -1129,6 +1307,8 @@
   TestSingleMovieSidecars
   TestTVHints
 [internal/domain/library/lists]
+[internal/domain/library/movieavailability]
+  TestMovieAvailabilityReleaseDatesAndFallback
 [internal/domain/library/probe]
 [internal/domain/library/repo]
   TestApplyImportListEntries
@@ -1141,6 +1321,7 @@
   TestRetractImportLists
   TestTitlesWithoutActiveIntent
 [internal/domain/library/roots]
+  TestLibraryRootMarkerHealth
 [internal/domain/library/scan]
   TestClassifyAndSubtitleTags
   TestContainer
@@ -1169,6 +1350,14 @@
   TestWatcherIgnoresImportWrites
   TestWatcherMaxDelayAndSuppression
 [internal/domain/library/scanning]
+[internal/domain/library/wanted]
+  TestAvailability
+  TestCutoffUnmetAndWanted
+  TestMissingFollowsDOM088
+  TestPagingAndCursor
+[internal/domain/metadata]
+  TestCachedDiscovererLifetimes
+  TestCachedDiscovererSharesConcurrentMisses
 [internal/domain/metadata/cooldown]
   TestGateHonoursLane
   TestGateSharesCooldown
@@ -1191,8 +1380,9 @@
   TestTVDBAiringReleaseAt
   TestTVDBCountryZonesLoad
 [internal/domain/metadata/sources]
-  TestTermsPurgeCause
+  TestPeriodicMetadataValidation
   TestTVDBClientFollowsCredentialChanges
+  TestTermsPurgeCause
 [internal/domain/metadata/tmdb]
   TestChangeCursorBoundaries
   TestChangesDiscardPartialBatch
@@ -1212,6 +1402,7 @@
   TestPurgeDocumentKeepsIdentityAndDropsDescriptions
   TestRateLimiterHonorsContext
   TestRedirectIsNotFollowed
+  TestRequestLimiterInteractiveReserve
   TestSearchAndFind
   TestSearchTV
   TestSearchTVRejectsInvalidInput
@@ -1249,28 +1440,6 @@
   TestEpisodeMappingsErrors
   TestEpisodeMappingsRejectsInvalidID
   TestNewRejectsInvalidOrigins
-[internal/domain/metadata]
-  TestCachedDiscovererLifetimes
-  TestCachedDiscovererSharesConcurrentMisses
-[internal/domain/importing/metadatawriter]
-  TestGoldenContent
-  TestNoDescriptionsRatingsOrImages
-  TestNoFolderSidecarWithoutOwnFolder
-  TestWrite
-[internal/metrics]
-  TestCardigannTimeoutMetric
-  TestClusterAreaGauges
-  TestClusterCachesForTTL
-  TestCustomFormatTimeoutMetric
-  TestEvaluationRejectionsExposition
-  TestHousekeepingMetrics
-  TestLoadSnapshot
-  TestProcessExposition
-  TestProcessSeriesScrape
-  TestProfilePullMetrics
-  TestProfileSnapshotGauges
-  TestRedactor
-  TestRegexMetricsExposition
 [internal/domain/naming]
   FuzzRender
   TestBuiltInMovieImportRefusesUnsafePaths
@@ -1305,20 +1474,40 @@
   TestValueEdgesKeepDashAndUnderscore
   TestWrappers
 [internal/domain/naming/service]
-[internal/domain/downloads/nzbfast]
-  TestAddLostReplyThenObserve
-  TestDownloadClientCheck
-  TestIncompleteQueueDoesNotAuthorizeObservation
-  TestNZBFastReportedSpace
-  TestQualifiedReleaseRange
-  TestRecoveryFixtures
-  TestRemoveDeletesOnlyTheMarkersItems
-  TestUnsupportedCategoryRejectedLocally
-  TestVerifyForCategory
-[internal/domain/profiles/pcd/bundled]
-  TestRead
-  TestReleaseTreeCarriesNoSnapshot
-[internal/domain/profiles/pcd/pcdtest]
+[internal/domain/notifications]
+[internal/domain/profiles]
+[internal/domain/profiles/merge]
+  FuzzParsePath
+  FuzzPathText
+  TestCheckPathRejectsMisplacedParts
+  TestEditDraftIgnoresLocal
+  TestEditExistingPatch
+  TestEditIsDeterministicAndIdempotent
+  TestEditLocalOverDraft
+  TestEditMembers
+  TestEditPaths
+  TestEditPendingPatch
+  TestEditRejects
+  TestFields
+  TestItemsCompareWhole
+  TestLayerOrder
+  TestMergeIsIdempotent
+  TestMergeKeepsPublishedDraftUntilSatisfied
+  TestMergeRejectsInvalidInput
+  TestMergeStrategies
+  TestParsePath
+  TestParsePathRejects
+  TestParseValue
+  TestPathsAreIndependent
+  TestPendingReclassifies
+  TestResolve
+  TestResolveConflictsMissingMember
+  TestResolveConflictsPreservesLayerPrecedence
+  TestResolveConflictsRejectsInvalidBatch
+  TestResolveConflictsStaleBatch
+  TestSatisfiedDeletesUnderEveryStrategy
+  TestTagsNeverConflict
+  TestValidatePatch
 [internal/domain/profiles/pcd]
   TestAddExtensionDependency
   TestCheckRemoteURL
@@ -1350,29 +1539,204 @@
   TestPushTipLookupFailureIsUnknown
   TestReplayRequiresNoNetworkAndReleases
   TestResolveTag
-[internal/domain/importing/placement]
-  TestAttemptStageOwnership
-  TestCloseNilOrZeroRoots
-  TestCommitRejectsLibraryAliases
-  TestCopyFallbackIsCounted
-  TestExplicitMethodsOverrideMode
-  TestMutatingPlacementNeverLinks
-  TestPackPrivateFileMethods
-  TestPackPublishRechecksPreparedPlacement
-  TestReleaseFallsBackToVerifiedCopy
-  TestReleaseKeepsNonEmptySourceDirectory
-  TestReleaseRenamesAndCleansSource
-  TestRenameNoReplace
-  TestReplayAfterInterruptedAndCompletedCopy
-  TestRetainPrefersReflink
-  TestRetireStepsReplay
-  TestScanAndPathBoundaries
-  TestTorrentPlacementRetainsSource
+[internal/domain/profiles/pcd/bundled]
+  TestRead
+  TestReleaseTreeCarriesNoSnapshot
+[internal/domain/profiles/pcd/pcdtest]
+[internal/domain/profiles/pcdcodec]
+  TestDomainRoundTrip
+  TestKindlessQuality
+  TestLanguageRoundTrip
+  TestPresetEnumsRoundTrip
+  TestQuality
+[internal/domain/profiles/pcdstore]
+  TestPcdCollectGarbage
+  TestPcdCustomFormatTestProblems
+  TestPcdLocalAuthoring
+  TestPcdLocalCreateMeetsUpstream
+  TestPcdMaterialise
+  TestPcdMaterialiseAnnounceConditions
+  TestPcdMaterialiseDelaySettings
+  TestPcdMaterialiseFidelity
+  TestPcdMaterialisePresets
+  TestPcdPatchCanonicalValues
+  TestPcdPatchConflictsAndResolution
+  TestPcdPatchEditStoresAndPreserves
+  TestPcdPatchStaleConcurrentWrites
+  TestPcdPatchValidationAndRollback
+  TestPcdPinBackupRoundTrip
+  TestPcdPreviewPull
+  TestPcdPullLifecycle
+  TestPcdPullNotificationHooks
+  TestPcdRefreshPinAndRevisions
+  TestPcdRefreshRollsBackEarlierUpdates
+  TestPcdRefreshSerializesCompetingPins
+  TestPcdResetAfterUpstreamRefresh
+  TestPcdResetValidationAndRollback
+  TestPcdUnlink
+[internal/domain/profiles/validate]
+  TestCheckEditMatchesMergeEdit
+  TestCheckEditPassesThroughPathErrors
+  TestCheckEditRejectsInvalidCandidate
+  TestCheckEditRejectsRegexWrite
+  TestCheckEditSamePathReplacement
+  TestCheckEditToleratesUpstreamProblems
+  TestCheckEditValidatesShadowedEffectiveState
+  TestCheckResolutionAcceptsValidKeep
+  TestCheckResolutionPassesThroughStaleConflicts
+  TestCheckResolutionPreservesUnrelatedUpstreamProblem
+  TestCheckResolutionRejectsInvalidTake
+  TestCheckResolutionSamePathReplacement
+  TestCheckWriteCrossPathReplacement
+  TestCheckWriteRejectsOnlyIntroducedProblems
+  TestCheckWriteSamePathReplacement
+  TestDelayPairing
+  TestNameUniqueness
+  TestNewDatabaseRejectsBadIDs
+  TestProblemsDoNotExposeValues
+  TestProfileChecks
+  TestReferences
+  TestRegexBoundsAndCompile
+  TestUnknownPathIsAProblem
+  TestValidAggregates
+[internal/domain/releaseparser]
+  TestEvaluate
+  TestEvaluateComparesLanguageContains
+  TestEvaluateComparesPartialRevision
+  TestEvaluateComparesSets
+  TestFixtureCollections
+  TestGoldenCorpus
+  TestLanguageContainsExpectedDifference
+  TestLoadCorpusRejectsMalformedFixtures
+  TestLoadCorpusValidatesProvenance
+  TestNearestRank
+  TestNormalizeExternalID
+  TestUpstreamIssueReferences
+  TestUpstreamProvenanceRequiresPinnedAttribution
+[internal/domain/releaseparser/arr]
+  TestEngineJSON
+  TestEngineSentinels
+[internal/domain/releaseparser/arr/movie]
+  FuzzDashGroupStart
+  FuzzMovieParse
+  TestBRDiskMatchesRadarrExpression
+  TestBRDiskStaysLinear
+  TestDashGroupStartMatchesFullScan
+  TestGermanRemuxMatchesRadarrExpression
+  TestMatchTimeoutStopsCascade
+  TestNormalizeUnicodeBlocks
+  TestParseFolder
+  TestParseHashedAnimeTitleKeepsParentheses
+  TestParseMovieDVDRemuxKeepsDVDSource
+  TestParseMovieExceptionGroups
+  TestParseMovieGroupBeforeTrailingAnnotation
+  TestParseMovieLateYears
+  TestParseMovieOpenBracketYear
+  TestParseMovieQualityFollowsRadarr
+  TestParseMovieQualityNearTitleBoundary
+  TestParseMovieRadarrLanguages
+  TestParseMovieStructure
+  TestParseMovieTitleAcronyms
+  TestParsePath
+  TestParsePathInvalid
+  TestParseRejectsHashFamilies
+  TestParseRejectsYearFirstOutsideFolderMode
+  TestParseRevision
+  TestParseUsesMetadataForAttributes
+  TestProductionMatchTimeout
+  TestSyntheticMovieCorpus
+[internal/domain/releaseparser/arr/tv]
+  FuzzMatchCoverage
+  FuzzTVParse
+  TestCoverageExcludesSingleEpisode
+  TestDailyNamesStayOutOfStandardMatching
+  TestIntegerFollowsDotNet
+  TestMatchCoverage
+  TestMatchCoverageSyntheticCorpus
+  TestMatchDailyEpisode
+  TestMatchesSingleEpisode
+  TestParse
+  TestParseAttributes
+  TestParseLanguages
+  TestParsePath
+  TestParsePathWithoutRelease
+  TestParseRejects
+  TestParseRejectsAmbiguousAndFutureDates
+  TestPossibleSpecial
+[internal/domain/releaseparser/contracttest]
+  TestEngineContract
+  TestEvaluateComparesRejected
+  TestMovieFactsFolderEntry
+  TestMovieFactsPathEntry
+  TestRejectedObservation
+  TestRejectedTitlesKeepObservations
+  TestSyntheticTVCorpus
+  TestTVFactsPathEntry
+  TestTVFactsReversedNameAttributes
+  TestTVFactsWithoutNumbering
+[internal/domain/releaseparser/eval]
+  TestAdapterDoesNotInventUnsupportedStructure
+  TestAdapterUsesNullForAbsentTitle
+  TestAgreementRejectsUnpinnedExport
+  TestAgreementUnsupportedReasons
+  TestAttributeAgreementArr
+  TestAttributeAgreementRecord
+  TestCascadeProjection
+  TestExplicitCorpusFiles
+  TestExplicitCorpusRejectsMissingInputs
+  TestHybridUsesStockAttributesAndCascadeNumbering
+  TestRadarrRuntimeFloor
+  TestSonarrRuntimeFloor
+  TestTitleCandidatesDoNotParsePaths
+[internal/domain/releaseparser/titlekey]
+  TestTitleKeysAndQueryText
+[internal/domain/request]
+  TestResolveRequestQuota
+  TestResolveRequestSlotRights
+[internal/domain/request/model]
+  TestLifecycle
+  TestNormalizeDeclineReason
+  TestQuotaMeasure
+  TestQuotaValidation
+  TestSeasonSets
+  TestValidation
+[internal/domain/request/repo]
+  TestDeclineUserRequest
+  TestRequestPolicyStorage
+  TestUserRequestContention
+  TestUserRequestOverlap
+  TestUserRequestQuota
+  TestUserRequestQuotaWindow
+  TestUserRequestStorage
+[internal/domain/settingspreview]
+  TestCanceledContext
+  TestDeadlineKeepsCompletedFields
+  TestErrorsDoNotLeak
+  TestFixtureVersionsMatchPins
+  TestFixturesContainNoRealSecrets
+  TestHostilePayloadDoesNotLeak
+  TestNewRequiresExactOrigin
+  TestOversizedResponse
+  TestPartialResults
+  TestPostStatusAuthFailureIsEndpointIssue
+  TestPreviewIsDeterministic
+  TestRadarrFixturePreview
+  TestRequestsAreAllowlistedReadOnlyGETs
+  TestSonarrFixturePreview
+  TestStatusFailsClosed
+  TestTransportVerifiesTLSWithoutProxies
+  TestTruncatesLargeCollections
+  TestUnknownSource
+  TestUnreachableOrigin
+  TestUnsupportedFieldsCarryNoValueOrTarget
+[internal/kinds/movie]
+  TestMovieChangePlannerWith5000Movies
+  TestMovieMetadataNotFoundAnd200DayOutage
+  TestMovieRefreshFollowsAdoptionTitleAndYearOnceTheyMatchTMDb
 [internal/kinds/movie/catalog]
   TestCreateMovie
   TestCreateMovieWithoutRoot
   TestUpgradeOldCatalogForAdoption
-[internal/kinds/movie]
 [internal/kinds/tv]
   TestTVPayloadClaims
   TestTVPayloadDailyClaims
@@ -1439,6 +1803,15 @@
   TestXEMPreservesPriorMappings
   TestXEMRejectsMappingAcrossRenumber
   TestXEMRejectsMappingAcrossSceneUpdate
+[internal/kinds/tv/importplan]
+  TestBuildDestinationConflicts
+  TestBuildDestinationUnicodeAlias
+  TestBuildMultiEpisodeRelease
+  TestBuildNamesBySeriesTypeAndScheme
+  TestBuildProtectsNonGainEpisodes
+  TestBuildRejectsPayloadLayout
+  TestBuildRejectsStaleOrInvalidAuthorization
+  TestBuildSeasonPack
 [internal/platform/backup]
   TestApplyPendingRestoreRefusesInvalidPending
   TestArchiveMemberOrder
@@ -1475,8 +1848,10 @@
   TestStageRestoreRejectsOversizedDatabase
   TestStageRestoreRejectsTruncatedAndEncrypted
   TestValidateRejectsNewerSchema
+[internal/platform/backup/service]
 [internal/platform/claim]
   TestRowClaimDeadlineAndCancelledHolderRelease
+  TestRowClaimDoesNotRecreateDeletedRow
   TestRowClaimExpiryTakeoverAndStaleRelease
   TestRowClaimGuardAndSetColumns
   TestRowClaimRereadsAfterClaiming
@@ -1506,11 +1881,16 @@
   TestColocationCheck
   TestCredentialExpiryCheck
   TestExternalBackupAndIntegrityChecks
+  TestInitialDirectNetworkProbeWithDNSFailures
   TestIssueTransitions
   TestIssuesAreScopedByCheckAndNode
   TestJobsCheck
   TestListActiveOrdersBySeverity
   TestListenerCheck
+  TestMissingProxyNameDegradesRoute
+  TestNetworkHealthIsLocalToTheRouteAndNode
+  TestNetworkProbeCadence
+  TestNetworkProbeRoundRunsAtMostFourHostsInParallel
   TestNewServiceRejectsBadRegistrations
   TestPostgresClockAndListener
   TestPruneResolved
@@ -1522,17 +1902,25 @@
   TestStateCheck
   TestTriggerEventsEnqueueDebouncedRuns
   TestWorkersRunChecksThroughRiver
+[internal/platform/health/registration]
 [internal/platform/housekeeping]
   TestChildFailuresDoNotBlockSiblings
   TestResolvedHealthHousekeeper
   TestScratchCleanupRemovesOnlyStaleImportScratch
-[internal/platform/httpx/settings]
-  TestClearanceClaimSerializesHostAndRespectsSolverCapacity
-  TestPostgresClearanceClaimAcrossNodes
+[internal/platform/housekeeping/module]
 [internal/platform/httpx]
   TestHTTPConnectProxy
   TestIsChallengeKeepsBody
+  TestOutboundHTTPConstruction
   TestOutboundTracing
+  TestProbeClassifiesDNSFailure
+  TestProbeConnectProxyAuthenticationAndNoTargetData
+  TestProbeExcludesLocalTargets
+  TestProbeFallsBackFromHangingIPv6ToIPv4
+  TestProbeMissingProxyNameReportsDNSFailure
+  TestProbeSOCKSAuthentication
+  TestProbeWithPublicPolicyValidatesLocallyAndTunnelsTLS
+  TestProxyChecksPublicDestinationAtDialTime
   TestRedirectPolicy
   TestResponseSizeLimitAfterDecompression
   TestRetryReservesEveryAttemptAndLeavesPOSTAlone
@@ -1540,10 +1928,18 @@
   TestSafeDiagnosticsAndOutboundMetrics
   TestTLSVerificationAndPin
   TestUntrustedLoopbackAndRequestTimeout
+[internal/platform/httpx/settings]
+  TestClearanceClaimSerializesHostAndRespectsSolverCapacity
+  TestDefaultProxyRequestKinds
+  TestPostgresClearanceClaimAcrossNodes
+  TestSolverClearancesFollowTrackerEgress
+[internal/platform/httpx/testproxy]
 [internal/platform/jobkey]
   TestRing
   TestRootKeyLimit
   TestTitleKeySerializes
+[internal/platform/jobs]
+  TestLastErrorRedactsClientSecrets
 [internal/platform/lan]
   TestAdvertiseIsBrowsable
   TestFileCertificateReloads
@@ -1566,15 +1962,32 @@
   TestKernelPeerAndSocketPermissions
   TestListenRefusesUnsafeEndpointDirectories
   TestPeerIdentificationFailsClosed
-[internal/platform/metrics/series/seriestest]
+[internal/platform/logging]
+[internal/platform/metrics]
+  TestCardigannTimeoutMetric
+  TestClusterAreaGauges
+  TestClusterCachesForTTL
+  TestCustomFormatTimeoutMetric
+  TestEvaluationRejectionsExposition
+  TestHousekeepingMetrics
+  TestLoadSnapshot
+  TestProcessExposition
+  TestProcessSeriesScrape
+  TestProfilePullMetrics
+  TestProfileSnapshotGauges
+  TestRedactor
+  TestRegexMetricsExposition
+[internal/platform/metrics/registration]
 [internal/platform/metrics/series]
+[internal/platform/metrics/series/seriestest]
 [internal/platform/node]
   TestCapabilityQueues
+  TestDefaultNodeIDPersists
   TestDetectTools
   TestParseRoles
   TestPlatformCapabilityRouting
   TestPlatformNodeRegistry
-[internal/platform/notify/contract]
+  TestRegistryBlackholeOwner
 [internal/platform/notify]
   TestDefaultTemplatesRenderForEveryEventType
   TestEmailAuthenticationFailureNeverEchoesCredentials
@@ -1583,6 +1996,7 @@
   TestEmailRefusesPlaintextAndMissingSTARTTLS
   TestEmailRetriesTemporaryFailureThroughDeliveryPipeline
   TestEmailSTARTTLSWithAuthentication
+  TestEmailUsesNotificationProxy
   TestEventCatalogHasPLT074Types
   TestEventCatalogMatchesOpenAPI
   TestMapPath
@@ -1591,6 +2005,7 @@
   TestMessageDrivers
   TestMessageTemplateOverride
   TestNotificationAlertmanagerLifecycle
+  TestNotificationExpiredDeliveryRaisesBackoffIssue
   TestNotificationGoneRaisesHealthAndRoutesTransitions
   TestNotificationScriptReceivesEnvelopeAndRestrictedEnvironment
   TestNotificationUsesAssignedProxyOverDefault
@@ -1604,6 +2019,18 @@
   TestTemplateValidationErrors
   TestTruncate
   TestValidateMessage
+[internal/platform/notify/contract]
+[internal/platform/plugins]
+  TestArchiveFormats
+  TestArchiveLyingSize
+  TestArchiveRefusals
+  TestGuestContextPassesOnlyCallKeys
+  TestHost
+  TestHostFunctionGrants
+  TestHostFunctions
+  TestImportValidation
+  TestPluginCallMetricsAndSpans
+  TestPluginHTTPClientSSRF
 [internal/platform/plugins/approval]
   TestApprovalEvidence
   TestApprovalExpansions
@@ -1640,21 +2067,11 @@
   TestInstallPolicy
   TestKV
   TestRecordTrapWindow
+[internal/platform/plugins/service]
 [internal/platform/plugins/trust]
   TestDecide
   TestMinisignVector
   TestParsePolicy
-[internal/platform/plugins]
-  TestArchiveFormats
-  TestArchiveLyingSize
-  TestArchiveRefusals
-  TestGuestContextPassesOnlyCallKeys
-  TestHost
-  TestHostFunctionGrants
-  TestHostFunctions
-  TestImportValidation
-  TestPluginCallMetricsAndSpans
-  TestPluginHTTPClientSSRF
 [internal/platform/projectkeys]
   TestBuildLdflagsInjectsKeys
   TestBuildLdflagsRequiresBothReleaseKeys
@@ -1705,233 +2122,100 @@
   TestPublishAndSyncDir
   TestSQLiteConformanceWriterLockAndBusy
   TestSQLiteWriterLockAndRestore
-[internal/platform/telemetry]
-  TestConfigureOTLP
-  TestDatabaseTraces
-  TestRiverAbandonedHook
-  TestRiverJobMetrics
-  TestRiverTrace
-  TestStatementShape
-  TestTracingOffByDefault
-[internal/domain/profiles]
-[internal/domain/profiles/merge]
-  FuzzParsePath
-  FuzzPathText
-  TestCheckPathRejectsMisplacedParts
-  TestEditDraftIgnoresLocal
-  TestEditExistingPatch
-  TestEditIsDeterministicAndIdempotent
-  TestEditLocalOverDraft
-  TestEditMembers
-  TestEditPaths
-  TestEditPendingPatch
-  TestEditRejects
-  TestFields
-  TestItemsCompareWhole
-  TestLayerOrder
-  TestMergeIsIdempotent
-  TestMergeKeepsPublishedDraftUntilSatisfied
-  TestMergeRejectsInvalidInput
-  TestMergeStrategies
-  TestParsePath
-  TestParsePathRejects
-  TestParseValue
-  TestPathsAreIndependent
-  TestPendingReclassifies
-  TestResolve
-  TestResolveConflictsMissingMember
-  TestResolveConflictsPreservesLayerPrecedence
-  TestResolveConflictsRejectsInvalidBatch
-  TestResolveConflictsStaleBatch
-  TestSatisfiedDeletesUnderEveryStrategy
-  TestTagsNeverConflict
-  TestValidatePatch
-[internal/domain/profiles/pcdcodec]
-  TestDomainRoundTrip
-  TestKindlessQuality
-  TestLanguageRoundTrip
-  TestPresetEnumsRoundTrip
-  TestQuality
-[internal/domain/profiles/pcdstore]
-  TestPcdCollectGarbage
-  TestPcdCustomFormatTestProblems
-  TestPcdLocalAuthoring
-  TestPcdLocalCreateMeetsUpstream
-  TestPcdMaterialise
-  TestPcdMaterialiseAnnounceConditions
-  TestPcdMaterialiseDelaySettings
-  TestPcdMaterialiseFidelity
-  TestPcdMaterialisePresets
-  TestPcdPatchCanonicalValues
-  TestPcdPatchConflictsAndResolution
-  TestPcdPatchEditStoresAndPreserves
-  TestPcdPatchStaleConcurrentWrites
-  TestPcdPatchValidationAndRollback
-  TestPcdPinBackupRoundTrip
-  TestPcdPreviewPull
-  TestPcdPullLifecycle
-  TestPcdPullNotificationHooks
-  TestPcdRefreshPinAndRevisions
-  TestPcdRefreshRollsBackEarlierUpdates
-  TestPcdRefreshSerializesCompetingPins
-  TestPcdResetAfterUpstreamRefresh
-  TestPcdResetValidationAndRollback
-  TestPcdUnlink
-
-[internal/domain/profiles/validate]
-  TestCheckEditMatchesMergeEdit
-  TestCheckEditPassesThroughPathErrors
-  TestCheckEditRejectsInvalidCandidate
-  TestCheckEditRejectsRegexWrite
-  TestCheckEditSamePathReplacement
-  TestCheckEditToleratesUpstreamProblems
-  TestCheckEditValidatesShadowedEffectiveState
-  TestCheckResolutionAcceptsValidKeep
-  TestCheckResolutionPassesThroughStaleConflicts
-  TestCheckResolutionPreservesUnrelatedUpstreamProblem
-  TestCheckResolutionRejectsInvalidTake
-  TestCheckResolutionSamePathReplacement
-  TestCheckWriteCrossPathReplacement
-  TestCheckWriteRejectsOnlyIntroducedProblems
-  TestCheckWriteSamePathReplacement
-  TestDelayPairing
-  TestNameUniqueness
-  TestNewDatabaseRejectsBadIDs
-  TestProblemsDoNotExposeValues
-  TestProfileChecks
-  TestReferences
-  TestRegexBoundsAndCompile
-  TestUnknownPathIsAProblem
-  TestValidAggregates
-[internal/domain/importing/recycle]
-  TestPlanAndMoveToReplay
-  TestRetireCopiesAcrossFilesystems
-  TestRetireDoesNotFollowLinkedDirectories
-  TestRetireKeepsRelativePathAndSuffixesCollisions
-  TestRetireRefusesUnsafePaths
-[internal/domain/releaseparser/eval]
-  TestAdapterDoesNotInventUnsupportedStructure
-  TestAdapterUsesNullForAbsentTitle
-  TestAgreementRejectsUnpinnedExport
-  TestAgreementUnsupportedReasons
-  TestAttributeAgreementArr
-  TestAttributeAgreementRecord
-  TestCascadeProjection
-  TestExplicitCorpusFiles
-  TestExplicitCorpusRejectsMissingInputs
-  TestHybridUsesStockAttributesAndCascadeNumbering
-  TestRadarrRuntimeFloor
-  TestSonarrRuntimeFloor
-  TestTitleCandidatesDoNotParsePaths
-[internal/domain/releaseparser/arr/movie]
-  FuzzDashGroupStart
-  FuzzMovieParse
-  TestBRDiskMatchesRadarrExpression
-  TestBRDiskStaysLinear
-  TestDashGroupStartMatchesFullScan
-  TestGermanRemuxMatchesRadarrExpression
-  TestMatchTimeoutStopsCascade
-  TestNormalizeUnicodeBlocks
-  TestParseFolder
-  TestParseHashedAnimeTitleKeepsParentheses
-  TestParseMovieDVDRemuxKeepsDVDSource
-  TestParseMovieExceptionGroups
-  TestParseMovieGroupBeforeTrailingAnnotation
-  TestParseMovieLateYears
-  TestParseMovieOpenBracketYear
-  TestParseMovieQualityFollowsRadarr
-  TestParseMovieQualityNearTitleBoundary
-  TestParseMovieRadarrLanguages
-  TestParseMovieStructure
-  TestParseMovieTitleAcronyms
-  TestParsePath
-  TestParsePathInvalid
-  TestParseRejectsHashFamilies
-  TestParseRejectsYearFirstOutsideFolderMode
-  TestParseRevision
-  TestParseUsesMetadataForAttributes
-  TestProductionMatchTimeout
-  TestSyntheticMovieCorpus
-[internal/domain/releaseparser/arr/tv]
-  FuzzMatchCoverage
-  FuzzTVParse
-  TestCoverageExcludesSingleEpisode
-  TestDailyNamesStayOutOfStandardMatching
-  TestIntegerFollowsDotNet
-  TestMatchCoverage
-  TestMatchCoverageSyntheticCorpus
-  TestMatchDailyEpisode
-  TestMatchesSingleEpisode
-  TestParse
-  TestParseAttributes
-  TestParseLanguages
-  TestParsePath
-  TestParsePathWithoutRelease
-  TestParseRejects
-  TestParseRejectsAmbiguousAndFutureDates
-  TestPossibleSpecial
-[internal/domain/releaseparser/contracttest]
-  TestEvaluateComparesRejected
-  TestMovieFactsFolderEntry
-  TestMovieFactsPathEntry
-  TestRejectedObservation
-  TestRejectedTitlesKeepObservations
-  TestSyntheticTVCorpus
-  TestTVFactsPathEntry
-  TestTVFactsReversedNameAttributes
-  TestTVFactsWithoutNumbering
-[internal/domain/releaseparser]
-  TestEvaluate
-  TestEvaluateComparesLanguageContains
-  TestEvaluateComparesPartialRevision
-  TestEvaluateComparesSets
-  TestFixtureCollections
-  TestGoldenCorpus
-  TestLanguageContainsExpectedDifference
-  TestLoadCorpusRejectsMalformedFixtures
-  TestLoadCorpusValidatesProvenance
-  TestNearestRank
-  TestUpstreamIssueReferences
-  TestUpstreamProvenanceRequiresPinnedAttribution
-[internal/domain/request]
-  TestResolveRequestQuota
-  TestResolveRequestSlotRights
-[internal/domain/request/model]
-  TestBuiltInQuota
-  TestLifecycle
-  TestNormalizeDeclineReason
-  TestQuotaMeasure
-  TestSeasonSets
-  TestValidation
-[internal/domain/request/repo]
-  TestDeclineUserRequest
-  TestRequestPolicyStorage
-  TestUserRequestContention
-  TestUserRequestOverlap
-  TestUserRequestQuota
-  TestUserRequestQuotaWindow
-  TestUserRequestStorage
-[internal/domain/settingspreview]
-  TestCanceledContext
-  TestDeadlineKeepsCompletedFields
-  TestErrorsDoNotLeak
-  TestFixtureVersionsMatchPins
-  TestFixturesContainNoRealSecrets
-  TestHostilePayloadDoesNotLeak
-  TestNewRequiresExactOrigin
-  TestOversizedResponse
-  TestPartialResults
-  TestPostStatusAuthFailureIsEndpointIssue
-  TestPreviewIsDeterministic
-  TestRadarrFixturePreview
-  TestRequestsAreAllowlistedReadOnlyGETs
-  TestSonarrFixturePreview
-  TestStatusFailsClosed
-  TestTransportVerifiesTLSWithoutProxies
-  TestTruncatesLargeCollections
-  TestUnknownSource
-  TestUnreachableOrigin
-  TestUnsupportedFieldsCarryNoValueOrTarget
+[internal/platform/store]
+  TestAutograbMigrationFromQualityProfiles
+  TestBackupSettingsMigrationFromPreviousSchema
+  TestBlackholeUpgradeOldDownload
+  TestCatalogFileConstraints
+  TestCatalogFilesMigrationIsExpandOnly
+  TestCatalogSubtitleUpgrade
+  TestChangeCursorRoundTrip
+  TestChangeLogSQLiteOrderAuditAndBounds
+  TestCopyUpgradesAnOlderSQLiteSnapshot
+  TestCredentialUpgradeFromPreviousSchema
+  TestDatabaseConfigHidesCredentials
+  TestDefaultProxyKindsUpgrade
+  TestDownloadTargetsMigrationBackfillsMovieDownloads
+  TestDropDownloadItemMigrationKeepsEveryItem
+  TestDropLegacyMoviesIsPrereleaseException
+  TestDropNamingAssignmentsMigrationFromPreviousSchema
+  TestEditionAndTrackSchema
+  TestEditionTrackMigrationIsExpandOnly
+  TestEphemeralChangesSkipTheLog
+  TestEvaluationUpgradeFrom6a2d30e
+  TestExpandOnlyMigration
+  TestIdentitySettingsMigrationFromPreviousSchema
+  TestIndexerMigrationFromSharedBase
+  TestIndexerNextSlotDropUpgrade
+  TestIndexerTablesDropIsPrereleaseException
+  TestIndexerTablesDropUpgrade
+  TestIntentsMigrationBackfillsTitles
+  TestLegacyMovieDropProjectsEveryMovie
+  TestLegacyMovieDropRefusesUnprojectableMovies
+  TestLibraryScanMigrationFromPreviousSchema
+  TestListenDSN
+  TestMetadataDocsMigrationIsExpandOnly
+  TestMigrationHistoryCompatibility
+  TestMigrationPlanAtlasPendingUsesExecutor
+  TestMigrationPlanRiverOnlyPending
+  TestMigrationRefusesUnknownRevision
+  TestMigrationsAndAtomicWorker
+  TestMigrationsOff
+  TestMovieAvailabilityPopulatedUpgrade
+  TestMovieCatalogFilesMigrationIsExpandOnly
+  TestMovieCatalogMigrationIsExpandOnly
+  TestMovieItemIDsMigrationIsPrereleaseException
+  TestMovieItemIDsUpgradeRewritesReferences
+  TestNotificationEmailMigrationFromPreviousSchema
+  TestOutboundSettingsUpgradeFromSharedBase
+  TestPcdMigrationIsAdditive
+  TestPcdPinMigrationPreservesPopulatedCatalog
+  TestPlatformStoreConformance
+  TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines
+  TestPostgresCatalog
+  TestPostgresChangeLogOutOfOrderCommit
+  TestPostgresChangeTailerWakesOnDoorbell
+  TestPostgresConformancePeerRescue
+  TestPostgresEphemeralChangesReachPeers
+  TestPostgresRollingUpgrade
+  TestPostgresRollingUpgradeKeepsPopulatedTVSubtitleRequestRows
+  TestPruneChangeLogKeepsRecentAndNewest
+  TestPruneJobRecordsDropsOrphanSubjects
+  TestQualityProfileMigrationFromSharedBase
+  TestRemoveAdultCatalogUpgrade
+  TestRequestAvailabilityMigration
+  TestSQLiteConformanceBackupWhileRunning
+  TestSQLiteConformanceHardRestart
+  TestSQLiteConformanceSchemaVersions
+  TestSQLiteConformanceSubjectSerialization
+  TestSQLiteConformanceWorkerTimeout
+  TestSQLiteStartupWithNewerMigration
+  TestScanFollowupsMigrationFromPreviousSchema
+  TestStartupPreMigrationSnapshotRiverOnly
+  TestTVAcquisitionMigrationIsExpandOnly
+  TestTVAcquisitionUpgradeKeepsMovieRowsAndJobs
+  TestTVConstraints
+  TestTVDownloadReferences
+  TestTVDownloadsUnifiedMigration
+  TestTVEpisodeCatalog
+  TestTVFollowMigration
+  TestTVPackDownloadsMigration
+  TestTVPackGrabMigrationUpgrade
+  TestTVUpgradeFromD8D47D0
+  TestTorrentClientUpgradeFromPreviousSchema
+  TestTorrentSeedingUpgradeKeepsPopulatedRows
+  TestUpgradeCurrentSchemaToNotifications
+  TestUpgradeNamingCatalogForIdentity
+  TestUpgradeNamingSchemaToHealthIssues
+  TestUpgradeToIdentityScopes
+  TestUpgradeToLoginThrottles
+  TestUsenetTargetUpgradePreservesExistingClientEvidence
+  TestUserRequestMigration
+  TestUserRequestUpgradeKeepsRows
+  TestWatcherNodesMigrationUpgrade
+[internal/platform/store/catalogrow]
+[internal/platform/store/downloadrow]
+[internal/platform/store/ent]
 [internal/platform/store/ent/alttitle]
 [internal/platform/store/ent/animeidmap]
 [internal/platform/store/ent/apikey]
@@ -2053,7 +2337,6 @@
 [internal/platform/store/ent/runtime]
 [internal/platform/store/ent/scenemapping]
 [internal/platform/store/ent/schedule]
-[internal/platform/store/schema]
 [internal/platform/store/ent/search]
 [internal/platform/store/ent/searchintent]
 [internal/platform/store/ent/searchledger]
@@ -2079,7 +2362,6 @@
 [internal/platform/store/ent/unmappedfile]
 [internal/platform/store/ent/user]
 [internal/platform/store/ent/watchernode]
-[internal/platform/store/ent]
 [internal/platform/store/migrationgen]
   TestMigrationDrift
 [internal/platform/store/model]
@@ -2087,110 +2369,16 @@
   TestReactivate
   TestTargetKey
   TestValidateTransition
+[internal/platform/store/schema]
 [internal/platform/store/storetest]
-[internal/platform/store/catalogrow]
-[internal/platform/store]
-  TestAutograbMigrationFromQualityProfiles
-  TestBackupSettingsMigrationFromPreviousSchema
-  TestBlackholeUpgradeOldDownload
-  TestCatalogFileConstraints
-  TestCatalogFilesMigrationIsExpandOnly
-  TestCatalogSubtitleUpgrade
-  TestChangeCursorRoundTrip
-  TestChangeLogSQLiteOrderAuditAndBounds
-  TestCopyUpgradesAnOlderSQLiteSnapshot
-  TestCredentialUpgradeFromPreviousSchema
-  TestDatabaseConfigHidesCredentials
-  TestDownloadTargetsMigrationBackfillsMovieDownloads
-  TestDropDownloadItemMigrationKeepsEveryItem
-  TestDropLegacyMoviesIsPrereleaseException
-  TestDropNamingAssignmentsMigrationFromPreviousSchema
-  TestEditionAndTrackSchema
-  TestEditionTrackMigrationIsExpandOnly
-  TestEphemeralChangesSkipTheLog
-  TestEvaluationUpgradeFrom6a2d30e
-  TestExpandOnlyMigration
-  TestIdentitySettingsMigrationFromPreviousSchema
-  TestIndexerMigrationFromSharedBase
-  TestIndexerNextSlotDropUpgrade
-  TestIndexerTablesDropIsPrereleaseException
-  TestIndexerTablesDropUpgrade
-  TestIntentsMigrationBackfillsTitles
-  TestLegacyMovieDropProjectsEveryMovie
-  TestLegacyMovieDropRefusesUnprojectableMovies
-  TestLibraryScanMigrationFromPreviousSchema
-  TestListenDSN
-  TestMetadataDocsMigrationIsExpandOnly
-  TestMigrationHistoryCompatibility
-  TestMigrationPlanAtlasPendingUsesExecutor
-  TestMigrationPlanRiverOnlyPending
-  TestMigrationRefusesUnknownRevision
-  TestMigrationsAndAtomicWorker
-  TestMigrationsOff
-  TestMovieCatalogFilesMigrationIsExpandOnly
-  TestMovieCatalogMigrationIsExpandOnly
-  TestMovieItemIDsMigrationIsPrereleaseException
-  TestMovieItemIDsUpgradeRewritesReferences
-  TestNotificationEmailMigrationFromPreviousSchema
-  TestOutboundSettingsUpgradeFromSharedBase
-  TestPcdMigrationIsAdditive
-  TestPcdPinMigrationPreservesPopulatedCatalog
-  TestPlatformStoreConformance
-  TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines
-  TestPostgresCatalog
-  TestPostgresChangeLogOutOfOrderCommit
-  TestPostgresChangeTailerWakesOnDoorbell
-  TestPostgresConformancePeerRescue
-  TestPostgresEphemeralChangesReachPeers
-  TestPostgresRollingUpgrade
-  TestPostgresRollingUpgradeKeepsPopulatedTVSubtitleRequestRows
-  TestPruneChangeLogKeepsRecentAndNewest
-  TestPruneJobRecordsDropsOrphanSubjects
-  TestQualityProfileMigrationFromSharedBase
-  TestRemoveAdultCatalogUpgrade
-  TestSQLiteConformanceBackupWhileRunning
-  TestSQLiteConformanceHardRestart
-  TestSQLiteConformanceSchemaVersions
-  TestSQLiteConformanceSubjectSerialization
-  TestSQLiteConformanceWorkerTimeout
-  TestSQLiteStartupWithNewerMigration
-  TestScanFollowupsMigrationFromPreviousSchema
-  TestStartupPreMigrationSnapshotRiverOnly
-  TestTVAcquisitionMigrationIsExpandOnly
-  TestTVAcquisitionUpgradeKeepsMovieRowsAndJobs
-  TestTVConstraints
-  TestTVDownloadReferences
-  TestTVDownloadsUnifiedMigration
-  TestTVEpisodeCatalog
-  TestTVFollowMigration
-  TestTVPackDownloadsMigration
-  TestTVPackGrabMigrationUpgrade
-  TestTVUpgradeFromD8D47D0
-  TestTorrentClientUpgradeFromPreviousSchema
-  TestTorrentSeedingUpgradeKeepsPopulatedRows
-  TestUpgradeCurrentSchemaToNotifications
-  TestUpgradeNamingCatalogForIdentity
-  TestUpgradeNamingSchemaToHealthIssues
-  TestUpgradeToIdentityScopes
-  TestUpgradeToLoginThrottles
-  TestUserRequestMigration
-  TestUserRequestUpgradeKeepsRows
-  TestWatcherNodesMigrationUpgrade
-[internal/tvimportplan]
-  TestBuildDestinationConflicts
-  TestBuildDestinationUnicodeAlias
-  TestBuildMultiEpisodeRelease
-  TestBuildNamesBySeriesTypeAndScheme
-  TestBuildProtectsNonGainEpisodes
-  TestBuildRejectsPayloadLayout
-  TestBuildRejectsStaleOrInvalidAuthorization
-  TestBuildSeasonPack
-[internal/domain/library/wanted]
-  TestAvailability
-  TestCutoffUnmetAndWanted
-  TestMissingFollowsDOM088
-  TestPagingAndCursor
-[scripts/migration-lint]
+[internal/platform/telemetry]
+  TestConfigureOTLP
+  TestDatabaseTraces
+  TestRiverAbandonedHook
+  TestRiverJobMetrics
+  TestRiverTrace
+  TestStatementShape
+  TestTracingOffByDefault
 [web]
 
 [runtime]
@@ -2238,6 +2426,7 @@
 {"section":"river.queue","value":["default",1]}
 {"section":"river.queue","value":["io",2]}
 {"section":"river.queue","value":["library_scan",1]}
+{"section":"river.queue","value":["metadata",1]}
 {"section":"river.queue","value":["node_local",1]}
 {"section":"river.queue","value":["notifications",1]}
 {"section":"river.queue","value":["script",1]}
@@ -2262,7 +2451,7 @@
 {"section":"schedule.kind","value":{"Name":"login_throttle_prune","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
 {"section":"schedule.kind","value":{"Name":"mapping_dataset_update","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
 {"section":"schedule.kind","value":{"Name":"mapping_datasets_follow","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
-{"section":"schedule.kind","value":{"Name":"metadata_refresh_plan","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"metadata_refresh_plan","Queue":"metadata","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
 {"section":"schedule.kind","value":{"Name":"pcd_defaults","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
 {"section":"schedule.kind","value":{"Name":"pcd_schedule","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
 {"section":"schedule.kind","value":{"Name":"search_queue_dispatch","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
@@ -2429,6 +2618,7 @@
 {"section":"settings.key","value":"media_settings.created_at"}
 {"section":"settings.key","value":"media_settings.id"}
 {"section":"settings.key","value":"media_settings.media_kind"}
+{"section":"settings.key","value":"media_settings.movie_availability_delay_days"}
 {"section":"settings.key","value":"media_settings.propers_repacks"}
 {"section":"settings.key","value":"media_settings.updated_at"}
 {"section":"settings.key","value":"media_settings.version"}

@@ -108,6 +108,11 @@ func Priority(v int) predicate.Indexer {
 	return predicate.Indexer(sql.FieldEQ(FieldPriority, v))
 }
 
+// DownloadClientHint applies equality check predicate on the "download_client_hint" field. It's identical to DownloadClientHintEQ.
+func DownloadClientHint(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldDownloadClientHint, v))
+}
+
 // RssIntervalMinutes applies equality check predicate on the "rss_interval_minutes" field. It's identical to RssIntervalMinutesEQ.
 func RssIntervalMinutes(v int) predicate.Indexer {
 	return predicate.Indexer(sql.FieldEQ(FieldRssIntervalMinutes, v))
@@ -573,6 +578,101 @@ func PriorityLTE(v int) predicate.Indexer {
 	return predicate.Indexer(sql.FieldLTE(FieldPriority, v))
 }
 
+// TvCategoriesIsNil applies the IsNil predicate on the "tv_categories" field.
+func TvCategoriesIsNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldIsNull(FieldTvCategories))
+}
+
+// TvCategoriesNotNil applies the NotNil predicate on the "tv_categories" field.
+func TvCategoriesNotNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotNull(FieldTvCategories))
+}
+
+// TorrentPolicyIsNil applies the IsNil predicate on the "torrent_policy" field.
+func TorrentPolicyIsNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldIsNull(FieldTorrentPolicy))
+}
+
+// TorrentPolicyNotNil applies the NotNil predicate on the "torrent_policy" field.
+func TorrentPolicyNotNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotNull(FieldTorrentPolicy))
+}
+
+// DownloadClientHintEQ applies the EQ predicate on the "download_client_hint" field.
+func DownloadClientHintEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldDownloadClientHint, v))
+}
+
+// DownloadClientHintNEQ applies the NEQ predicate on the "download_client_hint" field.
+func DownloadClientHintNEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNEQ(FieldDownloadClientHint, v))
+}
+
+// DownloadClientHintIn applies the In predicate on the "download_client_hint" field.
+func DownloadClientHintIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldIn(FieldDownloadClientHint, vs...))
+}
+
+// DownloadClientHintNotIn applies the NotIn predicate on the "download_client_hint" field.
+func DownloadClientHintNotIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotIn(FieldDownloadClientHint, vs...))
+}
+
+// DownloadClientHintGT applies the GT predicate on the "download_client_hint" field.
+func DownloadClientHintGT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGT(FieldDownloadClientHint, v))
+}
+
+// DownloadClientHintGTE applies the GTE predicate on the "download_client_hint" field.
+func DownloadClientHintGTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGTE(FieldDownloadClientHint, v))
+}
+
+// DownloadClientHintLT applies the LT predicate on the "download_client_hint" field.
+func DownloadClientHintLT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLT(FieldDownloadClientHint, v))
+}
+
+// DownloadClientHintLTE applies the LTE predicate on the "download_client_hint" field.
+func DownloadClientHintLTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLTE(FieldDownloadClientHint, v))
+}
+
+// DownloadClientHintContains applies the Contains predicate on the "download_client_hint" field.
+func DownloadClientHintContains(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContains(FieldDownloadClientHint, v))
+}
+
+// DownloadClientHintHasPrefix applies the HasPrefix predicate on the "download_client_hint" field.
+func DownloadClientHintHasPrefix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasPrefix(FieldDownloadClientHint, v))
+}
+
+// DownloadClientHintHasSuffix applies the HasSuffix predicate on the "download_client_hint" field.
+func DownloadClientHintHasSuffix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasSuffix(FieldDownloadClientHint, v))
+}
+
+// DownloadClientHintIsNil applies the IsNil predicate on the "download_client_hint" field.
+func DownloadClientHintIsNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldIsNull(FieldDownloadClientHint))
+}
+
+// DownloadClientHintNotNil applies the NotNil predicate on the "download_client_hint" field.
+func DownloadClientHintNotNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotNull(FieldDownloadClientHint))
+}
+
+// DownloadClientHintEqualFold applies the EqualFold predicate on the "download_client_hint" field.
+func DownloadClientHintEqualFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEqualFold(FieldDownloadClientHint, v))
+}
+
+// DownloadClientHintContainsFold applies the ContainsFold predicate on the "download_client_hint" field.
+func DownloadClientHintContainsFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContainsFold(FieldDownloadClientHint, v))
+}
+
 // RssIntervalMinutesEQ applies the EQ predicate on the "rss_interval_minutes" field.
 func RssIntervalMinutesEQ(v int) predicate.Indexer {
 	return predicate.Indexer(sql.FieldEQ(FieldRssIntervalMinutes, v))
@@ -893,6 +993,29 @@ func HasState() predicate.Indexer {
 func HasStateWith(preds ...predicate.IndexerState) predicate.Indexer {
 	return predicate.Indexer(func(s *sql.Selector) {
 		step := newStateStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasHintedClient applies the HasEdge predicate on the "hinted_client" edge.
+func HasHintedClient() predicate.Indexer {
+	return predicate.Indexer(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, HintedClientTable, HintedClientColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasHintedClientWith applies the HasEdge predicate on the "hinted_client" edge with a given conditions (other predicates).
+func HasHintedClientWith(preds ...predicate.TorrentClient) predicate.Indexer {
+	return predicate.Indexer(func(s *sql.Selector) {
+		step := newHintedClientStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

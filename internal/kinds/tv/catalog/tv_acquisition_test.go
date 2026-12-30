@@ -221,10 +221,10 @@ func TestTVAcquisitionEligibility(t *testing.T) {
 			t.Fatal(err)
 		}
 		slot = db.Catalog.ItemSlot.Create().SetItemID(special.ID).SetTitleSlotID(placement.ID).
-			SetSlotDefinitionID(placement.SlotDefinitionID).SetMonitored(true).SaveX(ctx)
-		check("special in a series without specials", store.ErrTVSlotNotEligible)
-		db.Catalog.Title.UpdateOneID(placement.TitleID).SetIncludeSpecials(true).ExecX(ctx)
-		check("included special", nil)
+			SetSlotDefinitionID(placement.SlotDefinitionID).SetMonitored(false).SaveX(ctx)
+		check("unmonitored special", store.ErrTVSlotNotEligible)
+		slot.Update().SetMonitored(true).ExecX(ctx)
+		check("explicitly monitored special without IncludeSpecials", nil)
 	})
 }
 
