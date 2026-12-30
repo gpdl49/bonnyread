@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -66,7 +68,7 @@ func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt 
 		}
 		if len(offers) > 0 {
 			if err := tx.Catalog.IndexerSearch.Create().SetSearchID(tvPackSearchKey(jobID, createdAt)).SetIndexerID(row.ID).
-				SetExpiresAt(createdAt.Add(indexerSearchTTL)).SetReleases(offers).SetOutcome(source.Outcome).Exec(ctx); err != nil {
+				SetExpiresAt(createdAt.Add(managed.IndexerSearchTTL)).SetReleases(offers).SetOutcome(source.Outcome).Exec(ctx); err != nil {
 				return err
 			}
 		}
@@ -99,7 +101,7 @@ func (app *App) prepareTVPackGrab(ctx context.Context, ref tvPackRecommendationR
 // prepareTVPackGrabTx prepares the pack grab inside the caller's transaction.
 func (app *App) prepareTVPackGrabTx(ctx context.Context, tx *store.Tx, ref tvPackRecommendationRef) (*ent.Download, bool, error) {
 	jobID, releaseID := ref.JobID, ref.ReleaseID
-	indexerID := managedResultIndexer(releaseID)
+	indexerID := managed.ManagedResultIndexer(releaseID)
 	principal := requestPrincipal(ctx)
 	requester := principal.UserID
 	if jobID <= 0 || ref.SearchCreatedAt.IsZero() || indexerID == "" || requester == "" || principal.TOTPEnrolmentRequired {
@@ -148,7 +150,7 @@ func (app *App) prepareTVPackGrabTx(ctx context.Context, tx *store.Tx, ref tvPac
 		return nil, false, err
 	}
 	now := time.Now().UTC()
-	if !job.CreatedAt.Add(indexerSearchTTL).After(now) {
+	if !job.CreatedAt.Add(managed.IndexerSearchTTL).After(now) {
 		return nil, false, errTVPackStale
 	}
 	source, err := tx.Catalog.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(tvPackSearchKey(jobID, job.CreatedAt)),
@@ -237,7 +239,7 @@ func reloadTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester s
 
 func (app *App) revalidateTVPackOffer(ctx context.Context, tx *store.Tx, placement, season int64, row *ent.Indexer, release model.Release, ownGrabID string) error {
 	if !tvPackIndexerEnabled(ctx, row) || release.Protocol != model.ProtocolUsenet || release.TVPack == nil ||
-		managedResultIndexer(release.ID) != row.ID {
+		managed.ManagedResultIndexer(release.ID) != row.ID {
 		return errTVPackStale
 	}
 	link, err := safeTVNZBURL(row, release.NZBURL)

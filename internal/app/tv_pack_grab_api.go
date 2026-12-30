@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -46,7 +48,7 @@ func (app *App) authorizeTVPackGrabJob(ctx context.Context, tx *store.Tx, jobID 
 // EVL-090), and its submission is queued in the same transaction. Grabbing
 // the same candidate again replies with the same reservation.
 func (app *App) grabTVSeasonPack(ctx context.Context, tx *store.Tx, job *rivertype.JobRow, candidateID string) (httpapi.Reply, error) {
-	if time.Since(job.CreatedAt) > indexerSearchTTL {
+	if time.Since(job.CreatedAt) > managed.IndexerSearchTTL {
 		return httpapi.Reply{}, problem(http.StatusUnprocessableEntity, "search_expired", "Season search results have expired.")
 	}
 	if job.State != rivertype.JobStateCompleted {

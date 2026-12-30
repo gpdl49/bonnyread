@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"fmt"
 	"net/http"
@@ -172,7 +174,7 @@ func checkTVEpisodeSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 	page := decode[gen.SearchResults](t, firstPage)
 	if len(page.Items) != 1 || !page.Items[0].Accepted || !strings.Contains(page.Items[0].Title, "S01E01") ||
 		page.Items[0].Slot != tvMonitoringSlotID || page.Items[0].Evaluation == nil ||
-		managedResultIndexer(page.Items[0].Id) != configured.Id.String() || strings.Contains(firstPage.Body.String(), syntheticIndexerKey) {
+		managed.ManagedResultIndexer(page.Items[0].Id) != configured.Id.String() || strings.Contains(firstPage.Body.String(), syntheticIndexerKey) {
 		t.Fatalf("unexpected search result: %s", firstPage.Body)
 	}
 	cursor, err := page.NextCursor.Get()

@@ -116,11 +116,11 @@ func TestNativeIndexerSearchRSSAndGrab(t *testing.T) {
 	if err != nil || len(rss) != 1 || rss[0].Key != releases[0].Key {
 		t.Fatalf("rss = %+v, %v", rss, err)
 	}
-	data, err := app.fetchIndexerPayload(ctx, row, releases[0].Download, true)
+	data, err := app.managed.FetchIndexerPayload(ctx, row, releases[0].Download, true)
 	if err != nil || !bytes.Equal(data, torrent) || grabs.Load() != 1 {
 		t.Fatalf("grab = %q, %v", data, err)
 	}
-	if _, err := app.fetchIndexerPayload(ctx, row, "https://elsewhere.invalid/x.torrent", true); err == nil {
+	if _, err := app.managed.FetchIndexerPayload(ctx, row, "https://elsewhere.invalid/x.torrent", true); err == nil {
 		t.Fatal("grab from a foreign host succeeded")
 	}
 

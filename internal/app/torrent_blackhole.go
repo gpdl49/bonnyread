@@ -307,7 +307,7 @@ func (work attempt) blackholeSubmit(ctx context.Context, row *ent.Download, work
 		}
 		return work.blackholePublished(ctx, row, worker, worker.SubmitMagnet(ctx, row.NzbURL, settle))
 	}
-	data, err := work.app.fetchManagedPayload(ctx, row, true)
+	data, err := work.app.managed.FetchManagedPayload(ctx, row, true)
 	if err != nil {
 		return work.torrentRetry(ctx, row, "torrent_fetch_unavailable", observationDelay)
 	}

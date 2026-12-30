@@ -236,11 +236,11 @@ func TestCardigannIndexerSearchRSSAndGrab(t *testing.T) {
 		t.Fatalf("after rss: logins=%d searches=%d", logins.Load(), searches.Load())
 	}
 
-	data, err := app.fetchIndexerPayload(ctx, row, releases[0].Download, true)
+	data, err := app.managed.FetchIndexerPayload(ctx, row, releases[0].Download, true)
 	if err != nil || !bytes.Equal(data, torrent) || grabs.Load() != 1 {
 		t.Fatalf("grab = %q, %v", data, err)
 	}
-	if _, err := app.fetchIndexerPayload(ctx, row, releases[0].Download, false); !errors.Is(err, errTorrentClientUnavailable) {
+	if _, err := app.managed.FetchIndexerPayload(ctx, row, releases[0].Download, false); !errors.Is(err, managed.ErrTorrentClientUnavailable) {
 		t.Fatalf("usenet grab from a Cardigann indexer = %v", err)
 	}
 

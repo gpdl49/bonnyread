@@ -169,7 +169,7 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 		return err
 	}
 	link, err := safeTVNZBURL(source, row.NzbURL)
-	if err != nil || link != row.NzbURL || !tvPackIndexerEnabled(ctx, source) || managedResultIndexer(row.ReleaseID) != source.ID {
+	if err != nil || link != row.NzbURL || !tvPackIndexerEnabled(ctx, source) || managed.ManagedResultIndexer(row.ReleaseID) != source.ID {
 		return errTVPackStale
 	}
 	journal, err := readPackJournal(ctx, catalog, row.ID)

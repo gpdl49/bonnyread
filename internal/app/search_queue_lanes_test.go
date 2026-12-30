@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"net/http"
@@ -42,14 +44,14 @@ func checkSearchQueueLanes(t *testing.T, database store.DatabaseConfig) {
 	ctx := t.Context()
 	owner := cookieCredential(h.login())
 
-	if n := h.core.store.Catalog.Schedule.Query().Where(entschedule.ID(retiredAutomaticScheduleKey)).CountX(ctx); n != 0 {
+	if n := h.core.store.Catalog.Schedule.Query().Where(entschedule.ID(managed.RetiredAutomaticScheduleKey)).CountX(ctx); n != 0 {
 		t.Fatalf("retired automatic schedule rows = %d", n)
 	}
 	rule := h.core.store.Catalog.BacklogRule.Query().OnlyX(ctx)
 	if rule.Name != "Wanted items" || !rule.Enabled || rule.MediaKind != nil {
 		t.Fatalf("default rule = %+v", rule)
 	}
-	if n := h.core.store.Catalog.Schedule.Query().Where(entschedule.ID(backlogRuleScheduleKey(rule.ID))).CountX(ctx); n != 1 {
+	if n := h.core.store.Catalog.Schedule.Query().Where(entschedule.ID(managed.BacklogRuleScheduleKey(rule.ID))).CountX(ctx); n != 1 {
 		t.Fatalf("default rule schedules = %d", n)
 	}
 
@@ -94,19 +96,19 @@ func checkSearchQueueLanes(t *testing.T, database store.DatabaseConfig) {
 	// The added lane spends the automatic budget class and the backlog lane
 	// the backlog one.
 	var classes []string
-	h.core.budgetOverride = func(_ context.Context, _ string, class string) (int, time.Time, error) {
+	h.core.managed.SetBudgetForTest(func(_ context.Context, _ string, class string) (int, time.Time, error) {
 		classes = append(classes, class)
 		return -1, time.Time{}, nil
-	}
+	})
 	dispatch := func() {
 		t.Helper()
-		budgets, err := h.core.searchBudgets(ctx)
+		budgets, err := h.core.managed.SearchBudgets(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var n int
 		if err := h.core.store.Transact(ctx, func(tx *store.Tx) (err error) {
-			n, err = h.core.dispatchSearchQueue(ctx, tx, budgets)
+			n, err = h.core.managed.DispatchSearchQueue(ctx, tx, budgets)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -123,7 +125,7 @@ func checkSearchQueueLanes(t *testing.T, database store.DatabaseConfig) {
 	// backlog lane can take it.
 	h.core.store.Catalog.SearchIntent.Update().SetState(searchintent.StateDone).ClearDedupeKey().ExecX(ctx)
 	if err := h.core.store.Transact(ctx, func(tx *store.Tx) error {
-		n, err := h.core.queueItemSearch(ctx, tx, added.ItemID, searchintent.LaneBacklog, "missing", nil)
+		n, err := h.core.managed.QueueItemSearch(ctx, tx, added.ItemID, searchintent.LaneBacklog, "missing", nil)
 		if err == nil && n != 1 {
 			t.Errorf("backlog intents queued = %d", n)
 		}

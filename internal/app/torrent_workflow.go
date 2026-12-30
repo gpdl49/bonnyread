@@ -33,7 +33,7 @@ func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) erro
 
 	data := []byte(row.NzbURL)
 	if !qbittorrent.Magnet(row.NzbURL) {
-		file, err := work.app.fetchManagedPayload(ctx, row, true)
+		file, err := work.app.managed.FetchManagedPayload(ctx, row, true)
 		if err != nil {
 			delay := observationDelay
 			var upstream *acquisition.RequestError

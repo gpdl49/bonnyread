@@ -226,15 +226,15 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	if grabs.Load() != 0 {
 		t.Fatal("a torrent grab reached the upstream")
 	}
-	candidates, err := managedSearchResults(ctx, app.store.Catalog, search.SearchID, first.Id.String())
+	candidates, err := managed.ManagedSearchResults(ctx, app.store.Catalog, search.SearchID, first.Id.String())
 	if err != nil || len(candidates) != 1 {
 		t.Fatalf("managed release unavailable: %v", err)
 	}
 	record := &ent.Download{ReleaseID: candidates[0].ID, NzbURL: candidates[0].NZBURL}
-	if _, err := app.fetchIndexerNZB(ctx, record); err != nil {
+	if _, err := app.managed.FetchIndexerNZB(ctx, record); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.fetchIndexerNZB(ctx, record); err == nil || grabs.Load() != 1 {
+	if _, err := app.managed.FetchIndexerNZB(ctx, record); err == nil || grabs.Load() != 1 {
 		t.Fatalf("grab limit did not hold: attempts=%d error=%v", grabs.Load(), err)
 	}
 
@@ -294,7 +294,7 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		_, err = app.queueItemSearch(ctx, tx, slot.ItemID, searchintent.LaneBacklog, "missing", nil)
+		_, err = app.managed.QueueItemSearch(ctx, tx, slot.ItemID, searchintent.LaneBacklog, "missing", nil)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -311,7 +311,7 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 			assertTorrentVerdict(t, outcome.Releases[0])
 		}
 	}
-	automaticResults, err := managedSearchResults(ctx, app.store.Catalog, outcomes[0].SearchID, "")
+	automaticResults, err := managed.ManagedSearchResults(ctx, app.store.Catalog, outcomes[0].SearchID, "")
 	if err != nil || len(automaticResults) != 2 || automaticResults[0].Protocol != model.ProtocolTorrent {
 		t.Fatalf("automatic search results: %+v (%v)", automaticResults, err)
 	}
@@ -371,7 +371,7 @@ func verifyTorrentGrabRejected(t *testing.T, ctx context.Context, app *App, sear
 		t.Fatalf("torrent grab created downloads: %d (%v)", count, err)
 	}
 	// An older queued Download must also exit before facet or quota accounting.
-	if _, err := app.fetchIndexerNZB(ctx, &ent.Download{ReleaseID: resultID}); !errors.Is(err, errTorrentClientUnavailable) {
+	if _, err := app.managed.FetchIndexerNZB(ctx, &ent.Download{ReleaseID: resultID}); !errors.Is(err, managed.ErrTorrentClientUnavailable) {
 		t.Fatalf("older torrent download entered the NZB fetch path: %v", err)
 	}
 	state, err := managed.IndexerState(ctx, app.store.Catalog, indexerID)

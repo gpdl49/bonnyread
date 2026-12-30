@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"errors"
 	"net/http"
@@ -383,7 +385,7 @@ func itemReleases(ctx context.Context, client *ent.Client, movie *store.Movie) (
 	}
 	if latest != nil {
 		results := slices.Clone(latest.Releases)
-		managed, err := managedSearchResults(ctx, client, latest.ID, "", true)
+		managed, err := managed.ManagedSearchResults(ctx, client, latest.ID, "", true)
 		if err != nil {
 			return nil, err
 		}

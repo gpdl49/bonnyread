@@ -1,22 +1,20 @@
-package app
+package managed
 
 import (
+	"errors"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
+
 	"context"
-	"encoding/base64"
 	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
-	"github.com/google/uuid"
-	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
 
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/backlog"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
@@ -26,7 +24,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/backlogrule"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchledger"
@@ -41,7 +38,7 @@ import (
 // transaction that finishes the search (ACQ-090, DLD-118).
 
 const (
-	searchQueueDispatchKey = "system:search_queue.dispatch"
+	SearchQueueDispatchKey = "system:search_queue.dispatch"
 	dispatchPerRun         = 20
 	// Lane throttles of DLD-111 and DLD-092 (OPN-012 defaults), per minute.
 	addedPerMinute      = 10
@@ -51,68 +48,63 @@ const (
 // laneOrder is the round-robin order; user goes first (DLD-111).
 var laneOrder = []searchintent.Lane{searchintent.LaneUser, searchintent.LaneRedownload, searchintent.LaneAdded, searchintent.LaneBacklog}
 
-type backlogRuleArgs struct {
+type BacklogRuleArgs struct {
 	RuleID int64 `json:"ruleId" river:"unique"`
 }
 
-func (backlogRuleArgs) Kind() string { return "backlog_rule" }
+func (BacklogRuleArgs) Kind() string { return "backlog_rule" }
 
-type searchQueueDispatchArgs struct{}
+type SearchQueueDispatchArgs struct{}
 
-func (searchQueueDispatchArgs) Kind() string { return "search_queue_dispatch" }
+func (SearchQueueDispatchArgs) Kind() string { return "search_queue_dispatch" }
 
-func (app *App) addBacklogWorkers(workers *river.Workers) {
-	river.AddWorker(workers, &backlogRuleWorker{app: app})
-	river.AddWorker(workers, &searchQueueDispatchWorker{app: app})
-}
-
-func backlogRuleScheduleKey(id int64) string { return "backlog:rule:" + strconv.FormatInt(id, 10) }
+func BacklogRuleScheduleKey(id int64) string { return "backlog:rule:" + strconv.FormatInt(id, 10) }
 
 // backlogRuleSchedule runs the rule every interval plus its deterministic
 // jitter (DLD-117).
-func backlogRuleSchedule(row *ent.BacklogRule) schedule.Def {
+func BacklogRuleSchedule(row *ent.BacklogRule) schedule.Def {
 	interval := time.Duration(row.IntervalS) * time.Second
 	every := interval + backlog.Jitter(row.ID, interval)
-	return schedule.Def{Key: backlogRuleScheduleKey(row.ID), Kind: backlogRuleArgs{}.Kind(), Args: backlogRuleArgs{RuleID: row.ID},
+	return schedule.Def{Key: BacklogRuleScheduleKey(row.ID), Kind: BacklogRuleArgs{}.Kind(), Args: BacklogRuleArgs{RuleID: row.ID},
 		SpecKind: schedule.Interval, Spec: every.Truncate(time.Second).String(), Overlap: schedule.Skip,
 		OwnerType: "backlog_rule", OwnerID: strconv.FormatInt(row.ID, 10)}
 }
 
 // backlogRuleChanged keeps a rule's schedule in step with it, in the
 // rule's transaction.
-func (app *App) backlogRuleChanged(ctx context.Context, tx *store.Tx, row *ent.BacklogRule) error {
+func (app *Service) backlogRuleChanged(ctx context.Context, tx *store.Tx, row *ent.BacklogRule) error {
 	if !row.Enabled {
-		return app.schedules().Delete(ctx, tx, backlogRuleScheduleKey(row.ID))
+		return app.schedules().Delete(ctx, tx, BacklogRuleScheduleKey(row.ID))
 	}
-	return app.schedules().Put(ctx, tx, backlogRuleSchedule(row))
+	return app.schedules().Put(ctx, tx, BacklogRuleSchedule(row))
 }
 
 // backlogRuleDeleted removes a rule's schedule.
-func (app *App) backlogRuleDeleted(ctx context.Context, tx *store.Tx, row *ent.BacklogRule) error {
+func (app *Service) backlogRuleDeleted(ctx context.Context, tx *store.Tx, row *ent.BacklogRule) error {
 	return app.schedules().DeleteOwner(ctx, tx, "backlog_rule", strconv.FormatInt(row.ID, 10))
 }
 
 type backlogRuleWorker struct {
-	river.WorkerDefaults[backlogRuleArgs]
-	app *App
+	river.WorkerDefaults[BacklogRuleArgs]
+	app *Service
 }
 
 // Work runs one rule under its lease, so only one node queues its batch
 // (HA, PLT-033).
-func (w *backlogRuleWorker) Work(ctx context.Context, job *river.Job[backlogRuleArgs]) error {
-	fence, err := w.app.store.Claim(ctx, backlogRuleScheduleKey(job.Args.RuleID), job.JobRow)
+func (w *backlogRuleWorker) Work(ctx context.Context, job *river.Job[BacklogRuleArgs]) error {
+	fence, err := w.app.store.Claim(ctx, BacklogRuleScheduleKey(job.Args.RuleID), job.JobRow)
 	if err != nil {
 		return err
 	}
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		_, err := w.app.runBacklogRule(ctx, tx, job.Args.RuleID)
+		_, err := w.app.RunBacklogRule(ctx, tx, job.Args.RuleID)
 		return err
 	})
 }
 
 // runBacklogRule queues the rule's next batch and returns the number of
 // intents it queued.
-func (app *App) runBacklogRule(ctx context.Context, tx *store.Tx, id int64) (int, error) {
+func (app *Service) RunBacklogRule(ctx context.Context, tx *store.Tx, id int64) (int, error) {
 	rule, err := tx.Catalog.BacklogRule.Get(ctx, id)
 	if ent.IsNotFound(err) {
 		return 0, nil
@@ -135,7 +127,7 @@ func (app *App) runBacklogRule(ctx context.Context, tx *store.Tx, id int64) (int
 		}
 	}
 	spec := backlog.FromEnt(rule)
-	set, err := backlog.Candidates(ctx, app.releaseParser, tx.Catalog, app.wantedQueries(tx.Catalog), spec, now)
+	set, err := app.backlogCandidates(ctx, tx.Catalog, spec, now)
 	if err != nil {
 		return 0, err
 	}
@@ -164,8 +156,8 @@ func (app *App) runBacklogRule(ctx context.Context, tx *store.Tx, id int64) (int
 	}
 	queued := 0
 	for _, c := range backlog.Select(set.Candidates, string(rule.Selector), rule.Batch, backlog.Seed(rule.ID, cycle, now), now) {
-		ok, err := enqueueSearchIntent(ctx, tx, searchIntentSpec{itemID: c.ItemID, slot: c.SlotDefinitionID,
-			lane: searchintent.LaneBacklog, reason: string(c.Reasons[0]), ruleID: &rule.ID})
+		ok, err := EnqueueSearchIntent(ctx, tx, SearchIntentInput{ItemID: c.ItemID, Slot: c.SlotDefinitionID,
+			Lane: searchintent.LaneBacklog, Reason: string(c.Reasons[0]), RuleID: &rule.ID})
 		if err != nil {
 			return 0, err
 		}
@@ -177,49 +169,49 @@ func (app *App) runBacklogRule(ctx context.Context, tx *store.Tx, id int64) (int
 		return 0, err
 	}
 	if queued > 0 {
-		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, searchQueueDispatchArgs{}, nil); err != nil {
+		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, SearchQueueDispatchArgs{}, nil); err != nil {
 			return 0, err
 		}
 	}
 	return queued, nil
 }
 
-type searchIntentSpec struct {
-	itemID    int64
-	slot      string
-	lane      searchintent.Lane
-	reason    string
-	ruleID    *int64
-	createdBy *string
+type SearchIntentInput struct {
+	ItemID    int64
+	Slot      string
+	Lane      searchintent.Lane
+	Reason    string
+	RuleID    *int64
+	CreatedBy *string
 }
 
 // enqueueSearchIntent queues an intent unless the (item, slot) pair already
 // has an open intent in any lane (DLD-110 dedupe). It reports whether it
 // queued one.
-func enqueueSearchIntent(ctx context.Context, tx *store.Tx, s searchIntentSpec) (bool, error) {
-	open, err := tx.Catalog.SearchIntent.Query().Where(searchintent.ItemIDEQ(s.itemID), searchintent.SlotDefinitionIDEQ(s.slot),
+func EnqueueSearchIntent(ctx context.Context, tx *store.Tx, s SearchIntentInput) (bool, error) {
+	open, err := tx.Catalog.SearchIntent.Query().Where(searchintent.ItemIDEQ(s.ItemID), searchintent.SlotDefinitionIDEQ(s.Slot),
 		searchintent.StateIn(searchintent.StateQueued, searchintent.StateDispatched)).Exist(ctx)
 	if err != nil || open {
 		return false, err
 	}
-	key := fmt.Sprintf("%d:%s:%s", s.itemID, s.slot, s.lane)
-	err = tx.Catalog.SearchIntent.Create().SetItemID(s.itemID).SetSlotDefinitionID(s.slot).SetLane(s.lane).SetReason(s.reason).
-		SetDedupeKey(key).SetNillableRuleID(s.ruleID).SetNillableCreatedBy(s.createdBy).Exec(ctx)
+	key := fmt.Sprintf("%d:%s:%s", s.ItemID, s.Slot, s.Lane)
+	err = tx.Catalog.SearchIntent.Create().SetItemID(s.ItemID).SetSlotDefinitionID(s.Slot).SetLane(s.Lane).SetReason(s.Reason).
+		SetDedupeKey(key).SetNillableRuleID(s.RuleID).SetNillableCreatedBy(s.CreatedBy).Exec(ctx)
 	return err == nil, err
 }
 
 // queueItemSearch queues an intent for every slot of an item in a lane and
 // wakes the dispatcher. It reports how many intents it queued; a slot that
 // already has an open intent keeps it (DLD-110).
-func (app *App) queueItemSearch(ctx context.Context, tx *store.Tx, itemID int64, lane searchintent.Lane, reason string, createdBy *string) (int, error) {
+func (app *Service) QueueItemSearch(ctx context.Context, tx *store.Tx, itemID int64, lane searchintent.Lane, reason string, createdBy *string) (int, error) {
 	slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(itemID)).Order(ent.Asc(itemslot.FieldID)).All(ctx)
 	if err != nil {
 		return 0, err
 	}
 	queued := 0
 	for _, slot := range slots {
-		ok, err := enqueueSearchIntent(ctx, tx, searchIntentSpec{itemID: itemID, slot: slot.SlotDefinitionID, lane: lane,
-			reason: reason, createdBy: createdBy})
+		ok, err := EnqueueSearchIntent(ctx, tx, SearchIntentInput{ItemID: itemID, Slot: slot.SlotDefinitionID, Lane: lane,
+			Reason: reason, CreatedBy: createdBy})
 		if err != nil {
 			return queued, err
 		}
@@ -228,7 +220,7 @@ func (app *App) queueItemSearch(ctx context.Context, tx *store.Tx, itemID int64,
 		}
 	}
 	if queued > 0 {
-		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, searchQueueDispatchArgs{}, nil); err != nil {
+		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, SearchQueueDispatchArgs{}, nil); err != nil {
 			return queued, err
 		}
 	}
@@ -241,7 +233,7 @@ func (app *App) queueItemSearch(ctx context.Context, tx *store.Tx, itemID int64,
 // just started; the search's completion sets its outcome (DLD-118). Results
 // stay for the user to choose from: only queue-started searches grab on
 // their own. A slot whose user intent is still open keeps it.
-func recordUserSearch(ctx context.Context, tx *store.Tx, itemID int64, slots []string, searchID string, userID string, now time.Time) error {
+func RecordUserSearch(ctx context.Context, tx *store.Tx, itemID int64, slots []string, searchID string, userID string, now time.Time) error {
 	var createdBy *string
 	if userID != "" {
 		createdBy = &userID
@@ -269,69 +261,66 @@ func recordUserSearch(ctx context.Context, tx *store.Tx, itemID int64, slots []s
 }
 
 // itemSlotDefinitions returns the slot definitions of an item's slots.
-func itemSlotDefinitions(ctx context.Context, tx *store.Tx, itemID int64) ([]string, error) {
+func ItemSlotDefinitions(ctx context.Context, tx *store.Tx, itemID int64) ([]string, error) {
 	return tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(itemID)).Order(ent.Asc(itemslot.FieldID)).
 		Select(itemslot.FieldSlotDefinitionID).Strings(ctx)
 }
 
 type searchQueueDispatchWorker struct {
-	river.WorkerDefaults[searchQueueDispatchArgs]
-	app *App
+	river.WorkerDefaults[SearchQueueDispatchArgs]
+	app *Service
 }
 
 // Work drains the queue under the queue lease: one dispatcher cluster-wide.
-func (w *searchQueueDispatchWorker) Work(ctx context.Context, job *river.Job[searchQueueDispatchArgs]) error {
+func (w *searchQueueDispatchWorker) Work(ctx context.Context, job *river.Job[SearchQueueDispatchArgs]) error {
 	fence, err := w.app.store.Claim(ctx, "search-queue:dispatch", job.JobRow)
 	if err != nil {
 		return err
 	}
-	budgets, err := w.app.searchBudgets(ctx)
+	budgets, err := w.app.SearchBudgets(ctx)
 	if err != nil {
 		return err
 	}
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		_, err := w.app.dispatchSearchQueue(ctx, tx, budgets)
+		_, err := w.app.DispatchSearchQueue(ctx, tx, budgets)
 		return err
 	})
 }
 
 // budgetFunc is Budget.Available(indexer, class) (ACQ-068); tests replace
 // it.
-type budgetFunc func(ctx context.Context, indexerID, class string) (int, time.Time, error)
+type BudgetFunc func(ctx context.Context, indexerID, class string) (int, time.Time, error)
 
-func (app *App) searchBudget() budgetFunc {
+func (app *Service) searchBudget() BudgetFunc {
 	if app.budgetOverride != nil {
 		return app.budgetOverride
 	}
-	return app.managed.IndexerBudget
+	return app.IndexerBudget
 }
-
-// searchKinds are the (search kind, budget class) pairs searchKind returns.
-var searchKinds = [][2]string{{"movie", "automatic"}, {"movie", "backlog"}, {"tv", "interactive"}}
 
 // searchBudgets checks every search kind's budget before the dispatch
 // transaction opens. The rate limiter shares the SQLite store's single
 // connection, so it cannot be asked from inside a transaction.
-func (app *App) searchBudgets(ctx context.Context) (map[string]budgetState, error) {
-	budgets := make(map[string]budgetState, len(searchKinds))
-	for _, k := range searchKinds {
-		state, err := app.checkBudget(ctx, app.store.Catalog, k[0], k[1])
+func (app *Service) SearchBudgets(ctx context.Context) (map[string]budgetState, error) {
+	budgets := make(map[string]budgetState, len(app.dispatchRoutes))
+	for _, route := range app.dispatchRoutes {
+		state, err := app.checkBudget(ctx, app.store.Catalog, route)
 		if err != nil {
 			return nil, err
 		}
-		budgets[k[0]+":"+k[1]] = state
+		budgets[route.ID] = state
 	}
 	return budgets, nil
 }
 
 // dispatchSearchQueue starts up to dispatchPerRun queued searches and
 // returns how many it started.
-func (app *App) dispatchSearchQueue(ctx context.Context, tx *store.Tx, budgets map[string]budgetState) (int, error) {
+func (app *Service) DispatchSearchQueue(ctx context.Context, tx *store.Tx, budgets map[string]budgetState) (int, error) {
 	now := app.clock()
 	// A dispatched search that never reported completion (its job failed
 	// for good) ends when its results would have expired.
 	if err := tx.Catalog.SearchIntent.Update().Where(searchintent.StateEQ(searchintent.StateDispatched),
-		searchintent.DispatchedAtLT(now.Add(-indexerSearchTTL))).SetState(searchintent.StateDone).ClearDedupeKey().
+		searchintent.DispatchedAtLT(now.Add(-IndexerSearchTTL))).SetState(searchintent.StateDone).ClearDedupeKey().
 		SetFinishedAt(now).SetOutcome(&model.SearchOutcome{Result: "expired"}).Exec(ctx); err != nil {
 		return 0, err
 	}
@@ -386,26 +375,12 @@ type budgetState struct {
 	resetAt   time.Time
 }
 
-// searchKind says which search path an intent's item takes, and the
-// indexer budget class that path spends: a movie search from the backlog
-// lane spends "backlog", any other movie search "automatic", and TV episode
-// searches "interactive" (the only mode of the TV search path).
-func searchKind(it *ent.Item, lane searchintent.Lane) (kind, class string) {
-	if it.Kind == item.KindEpisode {
-		return "tv", "interactive"
-	}
-	if lane == searchintent.LaneBacklog {
-		return "movie", "backlog"
-	}
-	return "movie", "automatic"
-}
-
 // checkBudget asks every indexer the search path would use for budget
 // (DLD-112, ACQ-068). Any indexer with budget lets the search run; with
 // none, it reports the earliest reset.
-func (app *App) checkBudget(ctx context.Context, catalog *ent.Client, kind, class string) (budgetState, error) {
+func (app *Service) checkBudget(ctx context.Context, catalog *ent.Client, route DispatchRoute) (budgetState, error) {
 	q := catalog.Indexer.Query()
-	if kind == "tv" {
+	if route.Interactive {
 		q = q.Where(indexer.EnableInteractiveSearchEQ(true))
 	} else {
 		q = q.Where(indexer.EnableAutoSearchEQ(true))
@@ -417,7 +392,7 @@ func (app *App) checkBudget(ctx context.Context, catalog *ent.Client, kind, clas
 	var state budgetState
 	budget := app.searchBudget()
 	for _, id := range ids {
-		n, reset, err := budget(ctx, id, class)
+		n, reset, err := budget(ctx, id, route.BudgetClass)
 		if err != nil {
 			return state, err
 		}
@@ -439,7 +414,7 @@ func endIntent(ctx context.Context, intent *ent.SearchIntent, state searchintent
 // dispatchSearchIntent starts one intent's search. Without budget it
 // leaves the intent queued until the reported reset, consuming nothing
 // (DLD-112). It reports whether a search started.
-func (app *App) dispatchSearchIntent(ctx context.Context, tx *store.Tx, intent *ent.SearchIntent, budgets map[string]budgetState, now time.Time) (bool, error) {
+func (app *Service) dispatchSearchIntent(ctx context.Context, tx *store.Tx, intent *ent.SearchIntent, budgets map[string]budgetState, now time.Time) (bool, error) {
 	it := intent.Edges.Item
 	slot, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(intent.ItemID), itemslot.SlotDefinitionIDEQ(intent.SlotDefinitionID)).Only(ctx)
 	if ent.IsNotFound(err) || it == nil {
@@ -448,8 +423,8 @@ func (app *App) dispatchSearchIntent(ctx context.Context, tx *store.Tx, intent *
 	if err != nil {
 		return false, err
 	}
-	kind, class := searchKind(it, intent.Lane)
-	state := budgets[kind+":"+class] // unchecked reads as no indexer
+	route := app.routeSearch(it, intent.Lane)
+	state := budgets[route.ID] // unchecked reads as no indexer
 	if !state.available {
 		if state.resetAt.IsZero() {
 			// No indexer can run this search: leave it queued and look
@@ -458,40 +433,12 @@ func (app *App) dispatchSearchIntent(ctx context.Context, tx *store.Tx, intent *
 		}
 		return false, intent.Update().SetNotBefore(state.resetAt).Exec(ctx)
 	}
-	var searchID string
-	switch kind {
-	case "tv":
-		q := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(slot.ID))
-		withTVSearchSlot(q)
-		loaded, err := q.Only(ctx)
-		if err != nil {
-			return false, err
-		}
-		if !eligibleTVSearch(loaded, now) {
-			return false, endIntent(ctx, intent, searchintent.StateDropped, model.SearchOutcome{Result: "dropped", Reason: "not_eligible"}, now)
-		}
-		search, err := tx.QueueTVSearch(ctx, slot.ID)
-		if err != nil {
-			return false, endIntent(ctx, intent, searchintent.StateDropped, model.SearchOutcome{Result: "dropped", Reason: "not_acquirable"}, now)
-		}
-		searchID = search.ID
-		// Queue-dispatched TV searches grab on their own (EVL-093).
-		if _, err := app.enqueue(ctx, tx, workArgs{Action: tvSearchAction, Target: searchID, Owner: app.server.OwnerName, Automatic: true}, 0); err != nil {
-			return false, err
-		}
-	default:
-		id, err := uuid.NewV7()
-		if err != nil {
-			return false, err
-		}
-		searchID = id.String()
-		if err := tx.Catalog.Search.Create().SetID(searchID).SetItemID(intent.ItemID).Exec(ctx); err != nil {
-			return false, err
-		}
-		if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: intent.ItemID, Target: searchID,
-			Owner: app.server.OwnerName, Automatic: true, Backlog: class == "backlog"}, 0); err != nil {
-			return false, err
-		}
+	searchID, drop, err := route.Start(ctx, tx, intent, slot, now)
+	if err != nil {
+		return false, err
+	}
+	if drop != "" {
+		return false, endIntent(ctx, intent, searchintent.StateDropped, model.SearchOutcome{Result: "dropped", Reason: drop}, now)
 	}
 	if err := intent.Update().SetState(searchintent.StateDispatched).SetSearchID(searchID).SetDispatchedAt(now).Exec(ctx); err != nil {
 		return false, err
@@ -533,7 +480,7 @@ func recordSearchLedger(ctx context.Context, tx *store.Tx, intent *ent.SearchInt
 // the intent that dispatched it (DLD-118), with the downloads the search
 // grabbed when the search path committed them in the same transaction
 // (OPN-209).
-func searchCompleted(ctx context.Context, tx *store.Tx, searchID, result string, grabbed ...string) error {
+func SearchCompleted(ctx context.Context, tx *store.Tx, searchID, result string, grabbed ...string) error {
 	intents, err := tx.Catalog.SearchIntent.Query().Where(searchintent.SearchIDEQ(searchID),
 		searchintent.StateEQ(searchintent.StateDispatched)).All(ctx)
 	if err != nil || len(intents) == 0 {
@@ -553,70 +500,20 @@ func searchCompleted(ctx context.Context, tx *store.Tx, searchID, result string,
 }
 
 // ListSearchQueue lists search intents, newest first.
-func (app *App) ListSearchQueue(ctx context.Context, params gen.ListSearchQueueParams) (gen.SearchIntentPage, error) {
-	const scope = "search-queue\x00"
-	limit := valueOr(params.Limit, 50)
-	key := scope + string(valueOr(params.State, "")) + "\x00"
-	before, err := wantedCursor(valueOr(params.Cursor, ""), key)
-	if err != nil {
-		return gen.SearchIntentPage{}, err
-	}
+func (app *Service) ListSearchQueue(ctx context.Context, state *searchintent.State, before int64, limit int) ([]*ent.SearchIntent, error) {
 	q := app.store.Catalog.SearchIntent.Query()
-	if params.State != nil {
-		q = q.Where(searchintent.StateEQ(searchintent.State(*params.State)))
+	if state != nil {
+		q = q.Where(searchintent.StateEQ(*state))
 	}
 	if before > 0 {
 		q = q.Where(searchintent.IDLT(before))
 	}
-	rows, err := q.Order(ent.Desc(searchintent.FieldID)).Limit(limit + 1).All(ctx)
-	if err != nil {
-		return gen.SearchIntentPage{}, err
-	}
-	page := gen.SearchIntentPage{Items: []gen.SearchIntent{}, NextCursor: nullable.NewNullNullable[string]()}
-	if len(rows) > limit {
-		rows = rows[:limit]
-		page.NextCursor = nullable.NewNullableWithValue(base64.RawURLEncoding.EncodeToString(
-			[]byte(key + strconv.FormatInt(rows[len(rows)-1].ID, 10))))
-	}
-	for _, row := range rows {
-		item := gen.SearchIntent{Id: strconv.FormatInt(row.ID, 10), ItemId: strconv.FormatInt(row.ItemID, 10),
-			Slot: row.SlotDefinitionID, Lane: gen.SearchIntentLane(row.Lane), State: string(row.State), Reason: row.Reason,
-			RuleId: row.RuleID, NotBefore: row.NotBefore, SearchId: row.SearchID, CreatedAt: row.CreatedAt,
-			DispatchedAt: row.DispatchedAt, FinishedAt: row.FinishedAt}
-		if o := row.Outcome; o != nil {
-			item.Outcome = &struct {
-				Grabbed *[]string `json:"grabbed,omitempty"`
-				Reason  *string   `json:"reason,omitempty"`
-				Result  string    `json:"result"`
-			}{Result: o.Result}
-			if o.Reason != "" {
-				item.Outcome.Reason = &o.Reason
-			}
-			if len(o.Grabbed) > 0 {
-				item.Outcome.Grabbed = &o.Grabbed
-			}
-		}
-		page.Items = append(page.Items, item)
-	}
-	return page, nil
-}
-
-func wantedCursor(cursor, key string) (int64, error) {
-	if cursor == "" {
-		return 0, nil
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(cursor)
-	value, found := strings.CutPrefix(string(raw), key)
-	id, parseErr := strconv.ParseInt(value, 10, 64)
-	if err != nil || !found || parseErr != nil || id <= 0 {
-		return 0, problem(http.StatusBadRequest, "cursor_mismatch", "Cursor does not match this list.")
-	}
-	return id, nil
+	return q.Order(ent.Desc(searchintent.FieldID)).Limit(limit + 1).All(ctx)
 }
 
 // AcknowledgeSearchRecurrence lifts a pair's recurrence exclusion
 // (DLD-093).
-func (app *App) AcknowledgeSearchRecurrence(ctx context.Context, itemID, slot string) error {
+func (app *Service) AcknowledgeSearchRecurrence(ctx context.Context, itemID, slot string) error {
 	id, err := strconv.ParseInt(itemID, 10, 64)
 	if err != nil {
 		return problem(http.StatusNotFound, "not_found", "Item slot not found.")
@@ -646,4 +543,64 @@ func (app *App) AcknowledgeSearchRecurrence(ctx context.Context, itemID, slot st
 		return audit.Record(identity.AuditRecord{Action: "search.recurrence_acknowledged", TargetType: "item_slot",
 			TargetID: itemID + ":" + slot, Outcome: auditevent.OutcomeOk})
 	})
+}
+
+func (app *Service) ReconcileBacklogSchedules(ctx context.Context, tx *store.Tx) error {
+	// The backlog rules replace the 15-minute automatic movie search
+	// (DLD-113); its schedule is removed and each enabled rule has one.
+	if err := app.schedules().Delete(ctx, tx, RetiredAutomaticScheduleKey); err != nil {
+		return err
+	}
+	rules, err := tx.Catalog.BacklogRule.Query().All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, rule := range rules {
+		if err := app.backlogRuleChanged(ctx, tx, rule); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+const RetiredAutomaticScheduleKey = "system:indexer.automatic"
+
+type DispatchRoute struct {
+	ID, BudgetClass string
+	Interactive     bool
+	Start           func(context.Context, *store.Tx, *ent.SearchIntent, *ent.ItemSlot, time.Time) (searchID, dropReason string, err error)
+}
+
+type BacklogCandidates func(context.Context, *ent.Client, backlog.Rule, time.Time) (backlog.Set, error)
+type BacklogChange func(context.Context, *store.Tx, *identity.AuditSink, int64, string, string) error
+type RouteSearch func(*ent.Item, searchintent.Lane) DispatchRoute
+
+func (app *Service) ConfigureSearchQueue(candidates BacklogCandidates, changed BacklogChange, routeSearch RouteSearch, orderedRoutes ...DispatchRoute) {
+	app.backlogCandidates = candidates
+	app.backlogChanged = changed
+	app.routeSearch = routeSearch
+	app.dispatchRoutes = slices.Clone(orderedRoutes)
+}
+
+func (app *Service) SetBudgetForTest(available BudgetFunc) { app.budgetOverride = available }
+
+func BacklogRuleKind() schedule.Kind {
+	return schedule.Kind{Name: BacklogRuleArgs{}.Kind(), MinInterval: time.Minute, UniqueOpts: IndexerPendingUnique()}
+}
+
+func SearchQueueDispatchKind() schedule.Kind {
+	return schedule.Kind{Name: SearchQueueDispatchArgs{}.Kind(), UniqueOpts: IndexerPendingUnique()}
+}
+
+func SearchQueueDispatchSchedule() schedule.Def {
+	return schedule.Def{Key: SearchQueueDispatchKey, Kind: SearchQueueDispatchArgs{}.Kind(), SpecKind: schedule.Interval,
+		Spec: time.Minute.String(), Overlap: schedule.Skip, RunOnStart: true}
+}
+
+func (app *Service) RegisterSearchQueue(r *registry.Registrar) error {
+	rule, dispatch := BacklogRuleKind(), SearchQueueDispatchKind()
+	return errors.Join(
+		registry.Job(r, &backlogRuleWorker{app: app}, registry.JobOptions{Schedule: &rule}),
+		registry.Job(r, &searchQueueDispatchWorker{app: app}, registry.JobOptions{Schedule: &dispatch}),
+	)
 }

@@ -60,7 +60,7 @@ func (work attempt) downloadTVTorrent(ctx context.Context, row *ent.Download) er
 	if !qbittorrent.Magnet(row.NzbURL) {
 		fetchCtx, cancel := context.WithTimeout(ctx, tvFetchTimeout)
 		defer cancel()
-		data, err = work.app.fetchManagedPayload(fetchCtx, &ent.Download{ReleaseID: row.ReleaseID, NzbURL: row.NzbURL}, true)
+		data, err = work.app.managed.FetchManagedPayload(fetchCtx, &ent.Download{ReleaseID: row.ReleaseID, NzbURL: row.NzbURL}, true)
 		if err != nil {
 			if fetchCtx.Err() != nil {
 				return err

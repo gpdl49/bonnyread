@@ -277,18 +277,18 @@ func TestTVQueueSearchAutograbs(t *testing.T) {
 		f := newTVGrabFixture(t, database, upstream.URL)
 		ctx := f.ctx
 		if err := f.app.store.Transact(ctx, func(tx *store.Tx) error {
-			_, err := f.app.queueItemSearch(ctx, tx, f.items[1], searchintent.LaneBacklog, "missing", nil)
+			_, err := f.app.managed.QueueItemSearch(ctx, tx, f.items[1], searchintent.LaneBacklog, "missing", nil)
 			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
-		f.app.budgetOverride = func(context.Context, string, string) (int, time.Time, error) { return -1, time.Time{}, nil }
-		budgets, err := f.app.searchBudgets(ctx)
+		f.app.managed.SetBudgetForTest(func(context.Context, string, string) (int, time.Time, error) { return -1, time.Time{}, nil })
+		budgets, err := f.app.managed.SearchBudgets(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := f.app.store.Transact(ctx, func(tx *store.Tx) error {
-			_, err := f.app.dispatchSearchQueue(ctx, tx, budgets)
+			_, err := f.app.managed.DispatchSearchQueue(ctx, tx, budgets)
 			return err
 		}); err != nil {
 			t.Fatal(err)

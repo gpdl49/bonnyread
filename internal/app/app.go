@@ -200,8 +200,6 @@ type App struct {
 
 	registrar *registry.Registrar
 	scheduler *schedule.Scheduler
-	// budgetOverride replaces Budget.Available in tests of the search queue.
-	budgetOverride budgetFunc
 }
 
 type downloader interface {
@@ -262,6 +260,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	app.auditTransact = identity.NewAuditTransaction(db, httpapi.AuditMetadata)
 	app.outbound = settings.New(db, app.nodeID)
 	app.setupManagedIndexers()
+	app.setupSearchQueue()
 	app.backups = backupservice.New(backupConfig, db, func() string { return app.stateDir }, func(ctx context.Context, path string) error {
 		app.rootMu.RLock()
 		defer app.rootMu.RUnlock()

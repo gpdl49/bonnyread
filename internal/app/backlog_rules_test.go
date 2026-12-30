@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -151,7 +153,7 @@ func checkBacklogScheduler(t *testing.T, database store.DatabaseConfig) {
 	w = h.send(http.MethodPost, "/api/v1/backlog-rules", `{"name":"TV","mediaKind":"tv","batch":1,"selector":"oldest_search_first"}`, owner)
 	h.expect(w, http.StatusCreated, "")
 	rule := decode[gen.BacklogRule](t, w)
-	key := backlogRuleScheduleKey(rule.Id)
+	key := managed.BacklogRuleScheduleKey(rule.Id)
 	if row, err := h.core.store.Catalog.Schedule.Query().Where(entschedule.ID(key)).Only(ctx); err != nil || row.Spec == "" {
 		t.Fatalf("rule schedule = %+v, %v", row, err)
 	}
@@ -160,7 +162,7 @@ func checkBacklogScheduler(t *testing.T, database store.DatabaseConfig) {
 		t.Helper()
 		var n int
 		if err := h.core.store.Transact(ctx, func(tx *store.Tx) (err error) {
-			n, err = h.core.runBacklogRule(ctx, tx, rule.Id)
+			n, err = h.core.managed.RunBacklogRule(ctx, tx, rule.Id)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -170,12 +172,12 @@ func checkBacklogScheduler(t *testing.T, database store.DatabaseConfig) {
 	dispatch := func() int {
 		t.Helper()
 		var n int
-		budgets, err := h.core.searchBudgets(ctx)
+		budgets, err := h.core.managed.SearchBudgets(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := h.core.store.Transact(ctx, func(tx *store.Tx) (err error) {
-			n, err = h.core.dispatchSearchQueue(ctx, tx, budgets)
+			n, err = h.core.managed.DispatchSearchQueue(ctx, tx, budgets)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -196,7 +198,7 @@ func checkBacklogScheduler(t *testing.T, database store.DatabaseConfig) {
 	// Without budget the intents wait for the reset and nothing starts
 	// (DLD-112).
 	reset := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
-	h.core.budgetOverride = func(context.Context, string, string) (int, time.Time, error) { return 0, reset, nil }
+	h.core.managed.SetBudgetForTest(func(context.Context, string, string) (int, time.Time, error) { return 0, reset, nil })
 	if n := dispatch(); n != 0 {
 		t.Fatalf("dispatched %d without budget", n)
 	}
@@ -205,7 +207,7 @@ func checkBacklogScheduler(t *testing.T, database store.DatabaseConfig) {
 		t.Fatalf("intents after no budget = %+v", intents)
 	}
 	h.core.store.Catalog.SearchIntent.Update().ClearNotBefore().ExecX(ctx)
-	h.core.budgetOverride = func(context.Context, string, string) (int, time.Time, error) { return -1, time.Time{}, nil }
+	h.core.managed.SetBudgetForTest(func(context.Context, string, string) (int, time.Time, error) { return -1, time.Time{}, nil })
 	if n := dispatch(); n != 2 {
 		t.Fatalf("dispatched %d", n)
 	}

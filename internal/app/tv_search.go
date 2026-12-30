@@ -139,7 +139,7 @@ func (app *App) createTVEpisodeSearch(ctx context.Context, tx *store.Tx, slot *e
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	if err := recordUserSearch(ctx, tx, slot.ItemID, []string{slot.SlotDefinitionID}, search.ID, requester, app.clock()); err != nil {
+	if err := managed.RecordUserSearch(ctx, tx, slot.ItemID, []string{slot.SlotDefinitionID}, search.ID, requester, app.clock()); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return response(http.StatusAccepted, map[string]string{"searchId": search.ID})
@@ -170,7 +170,7 @@ func (app *App) tvSearchResults(ctx context.Context, call httpapi.Call) (httpapi
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	if time.Since(search.CreatedAt) > indexerSearchTTL {
+	if time.Since(search.CreatedAt) > managed.IndexerSearchTTL {
 		return httpapi.Reply{}, problem(http.StatusUnprocessableEntity, "search_expired", "Search results have expired.")
 	}
 	if call.IndexerID != "" {
@@ -184,7 +184,7 @@ func (app *App) tvSearchResults(ctx context.Context, call httpapi.Call) (httpapi
 	}
 	// These rows use UTC timestamps. SQLite compares its timestamp strings
 	// lexically, so the query must use the same time basis as the write.
-	releases, err := managedSearchResultsAt(ctx, catalog, search.ID, call.IndexerID, time.Now().UTC())
+	releases, err := managed.ManagedSearchResultsAt(ctx, catalog, search.ID, call.IndexerID, time.Now().UTC())
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -213,7 +213,7 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
 	slot := search.Edges.ItemSlot
-	if !eligibleTVSearch(slot, work.app.clock()) || time.Since(search.CreatedAt) > indexerSearchTTL {
+	if !eligibleTVSearch(slot, work.app.clock()) || time.Since(search.CreatedAt) > managed.IndexerSearchTTL {
 		return work.failTVSearch(ctx, search.ID, nil)
 	}
 	if scope := work.job.Args.TVRequestScope; scope != nil {
@@ -253,7 +253,7 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	results := make(chan indexerSearchResult, len(indexers))
+	results := make(chan tvIndexerSearchResult, len(indexers))
 	for _, row := range indexers {
 		go func() {
 			probeCtx, cancel := context.WithTimeout(ctx, 24*time.Second)
@@ -261,7 +261,7 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 			results <- work.app.searchTVIndexer(probeCtx, row, criteria, eval, work.job.Args.Automatic)
 		}()
 	}
-	var outcomes []indexerSearchResult
+	var outcomes []tvIndexerSearchResult
 	succeeded := false
 	for range indexers {
 		result := <-results
@@ -292,11 +292,11 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 				grabbed = append(grabbed, row.ID)
 			}
 		}
-		return work.finishTVSearch(ctx, tx, search.ID, search.CreatedAt.Add(indexerSearchTTL), tvsearch.StateSucceeded, outcomes, grabbed...)
+		return work.finishTVSearch(ctx, tx, search.ID, search.CreatedAt.Add(managed.IndexerSearchTTL), tvsearch.StateSucceeded, outcomes, grabbed...)
 	})
 }
 
-func (work attempt) failTVSearch(ctx context.Context, id string, outcomes []indexerSearchResult) error {
+func (work attempt) failTVSearch(ctx context.Context, id string, outcomes []tvIndexerSearchResult) error {
 	err := work.app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 			return err
@@ -311,7 +311,7 @@ func (work attempt) failTVSearch(ctx context.Context, id string, outcomes []inde
 	return river.JobCancel(errors.New("TV search could not complete"))
 }
 
-func (work attempt) finishTVSearch(ctx context.Context, tx *store.Tx, id string, expires time.Time, status tvsearch.State, outcomes []indexerSearchResult, grabbed ...string) error {
+func (work attempt) finishTVSearch(ctx context.Context, tx *store.Tx, id string, expires time.Time, status tvsearch.State, outcomes []tvIndexerSearchResult, grabbed ...string) error {
 	for _, result := range outcomes {
 		if result.outcome.Outcome == "skipped" {
 			continue
@@ -342,14 +342,14 @@ func (work attempt) finishTVSearch(ctx context.Context, tx *store.Tx, id string,
 	if status == tvsearch.StateFailed {
 		result = "failed"
 	}
-	return searchCompleted(ctx, tx, id, result, grabbed...)
+	return managed.SearchCompleted(ctx, tx, id, result, grabbed...)
 }
 
 // searchTVIndexer searches one indexer for an episode. An automatic search
 // also returns the releases as grab candidates for the TV grab transaction.
-func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode acquisition.TVEpisode, eval *movieEvaluation, automatic bool) indexerSearchResult {
+func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode acquisition.TVEpisode, eval *movieEvaluation, automatic bool) tvIndexerSearchResult {
 	const purpose = "interactive"
-	result := indexerSearchResult{row: row, releases: []model.Release{}}
+	result := tvIndexerSearchResult{row: row, releases: []model.Release{}}
 	if state := row.Edges.State; state != nil && managed.IndexerFacetBlocked(state.Facets["search"], time.Now()) {
 		facet := state.Facets["search"]
 		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_unavailable", Class: facet.Class, RetryAt: facet.Until}
@@ -357,7 +357,7 @@ func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode a
 	}
 	caps, err := app.managed.IndexerCaps(ctx, row, purpose, false)
 	if err != nil {
-		result.outcome, result.err = indexerOutcome(err, 0), err
+		result.outcome, result.err = managed.IndexerOutcome(err, 0), err
 		return result
 	}
 	categories := acquisition.ExpandCategories([]int{tvNewznabCategory}, caps)
@@ -368,7 +368,7 @@ func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode a
 	}
 	client, err := app.managed.OutboundIndexer(ctx, row, purpose)
 	if err != nil {
-		result.outcome, result.err = indexerOutcome(err, 0), err
+		result.outcome, result.err = managed.IndexerOutcome(err, 0), err
 		return result
 	}
 	defer client.CloseIdleConnections()
@@ -393,11 +393,11 @@ func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode a
 			matched = matched || verdict.Matched
 		}
 		if err != nil || matched || len(result.releases) >= managed.MaxIndexerResults {
-			result.outcome, result.err = indexerOutcome(err, len(result.releases)), err
+			result.outcome, result.err = managed.IndexerOutcome(err, len(result.releases)), err
 			return result
 		}
 	}
-	result.outcome = indexerOutcome(nil, len(result.releases))
+	result.outcome = managed.IndexerOutcome(nil, len(result.releases))
 	return result
 }
 
@@ -458,4 +458,12 @@ func tvEvaluationOptions(ctx context.Context, catalog *ent.Client, placement *en
 	policy, err := loadTVDelayPolicy(ctx, catalog, placement)
 	options.PreferTorrent = policy.PreferTorrent()
 	return options, err
+}
+
+type tvIndexerSearchResult struct {
+	row        *ent.Indexer
+	releases   []model.Release
+	outcome    acquisition.Outcome
+	err        error
+	candidates []grabCandidate
 }

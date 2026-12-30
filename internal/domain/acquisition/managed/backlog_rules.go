@@ -1,9 +1,8 @@
-package app
+package managed
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -11,8 +10,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/backlog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -20,8 +17,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
-
-var _ httpapi.BacklogBackend = (*App)(nil)
 
 // backlogRuleSpec is a validated BacklogRuleInput with defaults applied
 // (DLD-113–DLD-117).
@@ -40,7 +35,7 @@ func backlogInvalid(detail string) error {
 	return problem(http.StatusUnprocessableEntity, "validation_failed", detail)
 }
 
-func (app *App) backlogSpec(ctx context.Context, client *ent.Client, in gen.BacklogRuleInput) (backlogRuleSpec, error) {
+func (app *Service) backlogSpec(ctx context.Context, client *ent.Client, in BacklogRuleInput) (backlogRuleSpec, error) {
 	spec := backlogRuleSpec{name: strings.TrimSpace(in.Name), enabled: valueOr(in.Enabled, true),
 		reasons: slices.Clone(backlog.AllReasons), selector: backlogrule.SelectorBalancedWeighted,
 		batch: valueOr(in.Batch, 1), interval: valueOr(in.IntervalSeconds, 600), minCycle: valueOr(in.MinCycleSeconds, 7*24*3600),
@@ -75,71 +70,34 @@ func (app *App) backlogSpec(ctx context.Context, client *ent.Client, in gen.Back
 		spec.slot = &slot.ID
 	}
 	if in.Filter != nil {
-		raw, err := json.Marshal(in.Filter)
-		if err != nil {
-			return spec, err
-		}
 		spec.filter = &model.FilterNode{}
-		if err := json.Unmarshal(raw, spec.filter); err != nil {
+		if err := json.Unmarshal(in.Filter, spec.filter); err != nil {
 			return spec, backlogInvalid("filter is not a filter node.")
 		}
 		if err := backlog.Validate(spec.filter); err != nil {
-			var field *backlog.FieldError
-			if errors.As(err, &field) {
-				return spec, &httpapi.Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_filter", Detail: err.Error(),
-					Errors: []httpapi.FieldError{{Code: "invalid_filter", Message: field.Detail, Pointer: field.Path}}}
-			}
 			return spec, err
 		}
 	}
 	return spec, nil
 }
 
-func backlogRuleBody(row *ent.BacklogRule) gen.BacklogRule {
-	body := gen.BacklogRule{Id: row.ID, Name: row.Name, Enabled: row.Enabled, Reasons: row.Reasons, Selector: string(row.Selector),
-		Batch: row.Batch, IntervalSeconds: row.IntervalS, MinCycleSeconds: row.MinCycleS, PostReleaseGraceSeconds: row.PostReleaseGraceS,
-		ActiveDownloadCap: row.ActiveDownloadCap, Cycle: row.Cycle, CycleStartedAt: row.CycleStartedAt, LastRunAt: row.LastRunAt,
-		Version: int(row.Version), Slot: row.SlotDefinitionID}
-	if body.Reasons == nil {
-		body.Reasons = []string{}
-	}
-	if row.MediaKind != nil {
-		kind := string(*row.MediaKind)
-		body.MediaKind = &kind
-	}
-	if row.Filter != nil {
-		if raw, err := json.Marshal(row.Filter); err == nil {
-			var filter gen.BacklogFilterNode
-			if json.Unmarshal(raw, &filter) == nil {
-				body.Filter = &filter
-			}
-		}
-	}
-	return body
-}
-
 // ListBacklogRules lists every backlog rule by id.
-func (app *App) ListBacklogRules(ctx context.Context) (gen.BacklogRuleList, error) {
-	rows, err := app.store.Catalog.BacklogRule.Query().Order(ent.Asc(backlogrule.FieldID)).All(ctx)
-	body := gen.BacklogRuleList{Items: make([]gen.BacklogRule, 0, len(rows))}
-	for _, row := range rows {
-		body.Items = append(body.Items, backlogRuleBody(row))
-	}
-	return body, err
+func (app *Service) ListBacklogRules(ctx context.Context) ([]*ent.BacklogRule, error) {
+	return app.store.Catalog.BacklogRule.Query().Order(ent.Asc(backlogrule.FieldID)).All(ctx)
 }
 
 // GetBacklogRule reads one rule.
-func (app *App) GetBacklogRule(ctx context.Context, id int64) (gen.BacklogRule, error) {
+func (app *Service) GetBacklogRule(ctx context.Context, id int64) (*ent.BacklogRule, error) {
 	row, err := app.store.Catalog.BacklogRule.Get(ctx, id)
 	if err != nil {
-		return gen.BacklogRule{}, notFound(err, "Backlog rule not found.")
+		return nil, notFound(err, "Backlog rule not found.")
 	}
-	return backlogRuleBody(row), nil
+	return row, nil
 }
 
 // CreateBacklogRule stores a rule and its schedule.
-func (app *App) CreateBacklogRule(ctx context.Context, in gen.BacklogRuleInput) (gen.BacklogRule, error) {
-	var body gen.BacklogRule
+func (app *Service) CreateBacklogRule(ctx context.Context, in BacklogRuleInput) (*ent.BacklogRule, error) {
+	var body *ent.BacklogRule
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		spec, err := app.backlogSpec(ctx, tx.Catalog, in)
 		if err != nil {
@@ -162,21 +120,21 @@ func (app *App) CreateBacklogRule(ctx context.Context, in gen.BacklogRuleInput) 
 		if err := app.backlogRuleChanged(ctx, tx, row); err != nil {
 			return err
 		}
-		body = backlogRuleBody(row)
-		return backlogAudit(ctx, tx, audit, row, "created")
+		body = row
+		return app.backlogAudit(ctx, tx, audit, row, "created")
 	})
 	return body, err
 }
 
 // ReplaceBacklogRule replaces a rule's settings, keeping its cycle.
-func (app *App) ReplaceBacklogRule(ctx context.Context, id int64, ifMatch string, in gen.BacklogRuleInput) (gen.BacklogRule, error) {
-	var body gen.BacklogRule
+func (app *Service) ReplaceBacklogRule(ctx context.Context, id int64, ifMatch string, in BacklogRuleInput) (*ent.BacklogRule, error) {
+	var body *ent.BacklogRule
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.BacklogRule.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Backlog rule not found.")
 		}
-		if ifMatch != httpapi.NamingETag(int(row.Version)) {
+		if ifMatch != versionTag(int(row.Version)) {
 			return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not match the current backlog rule version.")
 		}
 		spec, err := app.backlogSpec(ctx, tx.Catalog, in)
@@ -204,21 +162,21 @@ func (app *App) ReplaceBacklogRule(ctx context.Context, id int64, ifMatch string
 		if err := app.backlogRuleChanged(ctx, tx, row); err != nil {
 			return err
 		}
-		body = backlogRuleBody(row)
-		return backlogAudit(ctx, tx, audit, row, "updated")
+		body = row
+		return app.backlogAudit(ctx, tx, audit, row, "updated")
 	})
 	return body, err
 }
 
 // DeleteBacklogRule deletes a rule with its schedule and drops its queued
 // intents.
-func (app *App) DeleteBacklogRule(ctx context.Context, id int64, ifMatch string) error {
+func (app *Service) DeleteBacklogRule(ctx context.Context, id int64, ifMatch string) error {
 	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.BacklogRule.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Backlog rule not found.")
 		}
-		if ifMatch != httpapi.NamingETag(int(row.Version)) {
+		if ifMatch != versionTag(int(row.Version)) {
 			return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not match the current backlog rule version.")
 		}
 		now := app.clock()
@@ -233,23 +191,23 @@ func (app *App) DeleteBacklogRule(ctx context.Context, id int64, ifMatch string)
 		if err := tx.Catalog.BacklogRule.DeleteOneID(id).Exec(ctx); err != nil {
 			return err
 		}
-		return backlogAudit(ctx, tx, audit, row, "deleted")
+		return app.backlogAudit(ctx, tx, audit, row, "deleted")
 	})
 }
 
-func backlogAudit(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, row *ent.BacklogRule, action string) error {
-	return profileChanged(ctx, tx, audit, "backlog_rule", row.ID, row.Name, action)
+func (app *Service) backlogAudit(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, row *ent.BacklogRule, action string) error {
+	return app.backlogChanged(ctx, tx, audit, row.ID, row.Name, action)
 }
 
 // PreviewBacklogRule builds an unsaved rule's candidate set with the
 // scheduler's evaluator (DLD-114).
-func (app *App) PreviewBacklogRule(ctx context.Context, in gen.BacklogRuleInput, limit int) (gen.BacklogPreview, error) {
-	ctx, cancel := callContext(ctx)
+func (app *Service) PreviewBacklogRule(ctx context.Context, in BacklogRuleInput, limit int) (BacklogPreview, error) {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	client := app.store.Catalog
 	spec, err := app.backlogSpec(ctx, client, in)
 	if err != nil {
-		return gen.BacklogPreview{}, err
+		return BacklogPreview{}, err
 	}
 	now := app.clock()
 	rule := backlog.Rule{Reasons: spec.reasons, Filter: spec.filter, PostReleaseGrace: secondsDuration(spec.grace), CycleStartedAt: now}
@@ -259,24 +217,35 @@ func (app *App) PreviewBacklogRule(ctx context.Context, in gen.BacklogRuleInput,
 	if spec.slot != nil {
 		rule.SlotDefinitionID = *spec.slot
 	}
-	set, err := backlog.Candidates(ctx, app.releaseParser, client, app.wantedQueries(client), rule, now)
+	set, err := app.backlogCandidates(ctx, client, rule, now)
 	if err != nil {
-		return gen.BacklogPreview{}, err
+		return BacklogPreview{}, err
 	}
-	body := gen.BacklogPreview{Candidates: []gen.BacklogCandidate{}, Total: len(set.Candidates)}
-	ex := set.Excluded
-	body.Excluded.Wanted, body.Excluded.Reason, body.Excluded.InFlight = ex.TotalWanted, ex.Reason, ex.InFlight
-	body.Excluded.Grace, body.Excluded.Recurrence, body.Excluded.Filter = ex.Grace, ex.Recurrence, ex.Filter
+	body := BacklogPreview{Excluded: set.Excluded, Total: len(set.Candidates)}
 	for _, c := range set.Candidates {
 		if c.Eligible {
 			body.Eligible++
 		}
 		if len(body.Candidates) < limit {
-			body.Candidates = append(body.Candidates, gen.BacklogCandidate{Item: wantedItemBody(c.Row), LastSearchedAt: c.LastSearchedAt,
-				Eligible: c.Eligible})
+			body.Candidates = append(body.Candidates, c)
 		}
 	}
 	return body, nil
 }
 
 func secondsDuration(s int) time.Duration { return time.Duration(s) * time.Second }
+
+type BacklogRuleInput struct {
+	Name                                                                                string
+	Enabled                                                                             *bool
+	Reasons                                                                             *[]string
+	Filter                                                                              json.RawMessage
+	MediaKind, Selector, Slot                                                           *string
+	Batch, IntervalSeconds, MinCycleSeconds, PostReleaseGraceSeconds, ActiveDownloadCap *int
+}
+
+type BacklogPreview struct {
+	Candidates      []backlog.Candidate
+	Excluded        backlog.Exclusion
+	Total, Eligible int
+}

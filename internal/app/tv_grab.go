@@ -110,13 +110,13 @@ func (app *App) activeTVSubmitJob(ctx context.Context, tx *store.Tx, downloadID 
 
 func readTVGrabResult(ctx context.Context, catalog *ent.Client, search *ent.TVSearch, resultID string, now time.Time) (model.Release, string, error) {
 	var empty model.Release
-	if !search.CreatedAt.Add(indexerSearchTTL).After(now) {
+	if !search.CreatedAt.Add(managed.IndexerSearchTTL).After(now) {
 		return empty, "", problem(http.StatusUnprocessableEntity, "search_expired", "Start a new search before grabbing a release.")
 	}
 	if search.State != tvsearch.StateSucceeded {
 		return empty, "", problem(http.StatusConflict, "conflict", "Search results are unavailable.")
 	}
-	indexerID := managedResultIndexer(resultID)
+	indexerID := managed.ManagedResultIndexer(resultID)
 	key := strings.TrimPrefix(resultID, "managed:"+indexerID+":")
 	if _, err := hex.DecodeString(key); indexerID == "" || err != nil {
 		return empty, "", problem(http.StatusNotFound, "not_found", "Release not found.")

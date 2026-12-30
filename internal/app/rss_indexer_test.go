@@ -104,14 +104,14 @@ func TestRSSIndexerPollAndGrab(t *testing.T) {
 	if strings.Contains(rss[0].Title, passkey) || rss[0].GUID != "t-77" {
 		t.Fatalf("release = %+v", rss[0])
 	}
-	data, err := app.fetchIndexerPayload(ctx, row, rss[0].Download, true)
+	data, err := app.managed.FetchIndexerPayload(ctx, row, rss[0].Download, true)
 	if err != nil || !bytes.Equal(data, torrent) || grabs.Load() != 1 {
 		t.Fatalf("grab = %q, %v", data, err)
 	}
-	if _, err := app.fetchIndexerPayload(ctx, row, "https://elsewhere.invalid/x.torrent", true); err == nil {
+	if _, err := app.managed.FetchIndexerPayload(ctx, row, "https://elsewhere.invalid/x.torrent", true); err == nil {
 		t.Fatal("grab from a foreign host succeeded")
 	}
-	if _, err := app.fetchIndexerPayload(ctx, row, rss[0].Download, false); err == nil {
+	if _, err := app.managed.FetchIndexerPayload(ctx, row, rss[0].Download, false); err == nil {
 		t.Fatal("NZB grab from a torrent feed succeeded")
 	}
 

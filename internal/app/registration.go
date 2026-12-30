@@ -59,8 +59,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 				app.managed.RegisterIndexerJobs(r, app.prepareMovieFeedEvaluation),
 				registry.Job(r, &pendingResolveWorker{app: app}, unscheduled),
 				registry.Job(r, &tvPendingResolveWorker{app: app}, unscheduled),
-				registry.Job(r, &backlogRuleWorker{app: app}, scheduledJob(backlogRuleArgs{})),
-				registry.Job(r, &searchQueueDispatchWorker{app: app}, scheduledJob(searchQueueDispatchArgs{})),
+				app.managed.RegisterSearchQueue(r),
 			)
 		}},
 		appModule{"downloads", func(r *registry.Registrar) error {
@@ -102,7 +101,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 				return app.observability.health.ReconcileSchedules(ctx, app.schedules())
 			}},
 			registry.ScheduleFamily{Prefix: "dlclient.poll:", Kind: (downloadClientPollArgs{}).Kind(), Reconcile: app.syncDownloadClientPoll},
-			registry.ScheduleFamily{Prefix: "backlog:rule:", Kind: (backlogRuleArgs{}).Kind(), Reconcile: app.reconcileBacklogSchedules},
+			registry.ScheduleFamily{Prefix: "backlog:rule:", Kind: (managed.BacklogRuleArgs{}).Kind(), Reconcile: app.managed.ReconcileBacklogSchedules},
 			registry.ScheduleFamily{Prefix: "rss:indexer:", Kind: (managed.IndexerRSSArgs{}).Kind(), Reconcile: app.managed.ReconcileRSSSchedules},
 		),
 		metricsregistration.New(metrics.Default, cluster),
