@@ -138,7 +138,7 @@ func (w *ImportRecoveryWorker) Work(ctx context.Context, job *river.Job[ImportRe
 			failures = append(failures, fmt.Errorf("recover TV import %s: %w", row.ID, err))
 		}
 	}
-	return errors.Join(failures...)
+	return errors.Join(append(failures, recoverPackImports(ctx, w.db))...)
 }
 
 func (w *ImportRecoveryWorker) block(ctx context.Context, job *rivertype.JobRow, id string) error {

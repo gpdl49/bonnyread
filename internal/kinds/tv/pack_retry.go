@@ -2,6 +2,7 @@ package tv
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -114,6 +115,12 @@ func (s *Search) RetryPackReservation(ctx context.Context, tx *store.Tx, audit *
 	case err != nil:
 		return downloads.PackRetryResult{}, err
 	}
+	if row.Phase == download.PhaseImportBlocked && row.Detail == string(importpipeline.TransientExhausted) {
+		if err := tx.Catalog.DownloadEvent.Create().SetDownloadID(row.ID).SetType(packRetryEvent).
+			SetReason("operator_retry").SetData([]byte("{}")).Exec(ctx); err != nil {
+			return downloads.PackRetryResult{}, err
+		}
+	}
 	if err := audit.Record(identity.AuditRecord{
 		Action: "tv_pack.retry", Outcome: auditevent.OutcomeOk, TargetType: "tv_pack_reservation", TargetID: row.ID,
 		Diff: map[string]any{"rootId": row.Edges.TvPack.RootFolderID, "version": row.Version + 1,
@@ -126,4 +133,42 @@ func (s *Search) RetryPackReservation(ctx context.Context, tx *store.Tx, audit *
 		return downloads.PackRetryResult{}, err
 	}
 	return downloads.PackRetryResult{ID: id, Version: row.Version + 1}, nil
+}
+
+// recoverPackImports recreates the handoff for a settled pack if its job is
+// gone or discarded. River's uniqueness leaves live jobs, including those
+// waiting for rescue from a dead node, with their existing claims.
+func recoverPackImports(ctx context.Context, db *store.Store) error {
+	ids, err := db.Catalog.Download.Query().Where(download.HasTvPack(),
+		download.PhaseEQ(download.PhaseImporting), download.NzbURLNEQ("")).IDs(ctx)
+	if err != nil {
+		return err
+	}
+	var failures []error
+	for _, id := range ids {
+		err := db.Transact(ctx, func(tx *store.Tx) error {
+			row, err := downloadrow.ReadTVPack(ctx, tx.Catalog, id)
+			if ent.IsNotFound(err) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if CheckPackPayload(row) != nil {
+				return nil
+			}
+			retry, err := readPackRetryClock(ctx, tx.Catalog, id)
+			if err != nil {
+				return err
+			}
+			opts := PackImportArgs{}.InsertOpts()
+			opts.ScheduledAt = retry.Next
+			_, err = db.Queue.InsertTx(ctx, tx.SQL, PackImportArgs{GrabID: id}, &opts)
+			return err
+		})
+		if err != nil {
+			failures = append(failures, err)
+		}
+	}
+	return errors.Join(failures...)
 }

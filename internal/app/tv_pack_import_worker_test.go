@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -34,6 +35,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importreasonpolicy"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
@@ -308,6 +310,22 @@ func restorePackCatalog(t *testing.T, source *store.Store, sanitised bool) *stor
 	return target
 }
 
+type editPackBeforeRecord struct{ mediaRoots }
+
+func (roots editPackBeforeRecord) Commit(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
+	effect.Methods = []placement.Method{placement.MethodCopy}
+	transfer, err := roots.mediaRoots.Commit(ctx, effect)
+	if err != nil {
+		return transfer, err
+	}
+	path := filepath.Join(effect.RootPath, effect.Destination)
+	if err := os.WriteFile(path, []byte(strings.Repeat("x", len(tvImportContent))), 0600); err != nil {
+		return transfer, err
+	}
+	stamp := time.Unix(2, 0)
+	return transfer, os.Chtimes(path, stamp, stamp)
+}
+
 // TestTVPackImportRefusals checks that a pack import refusal writes no
 // library file and keeps the claims. An error that stands for an import code
 // goes through the reason policy (DLD-086): a user-class code blocks the
@@ -329,6 +347,8 @@ func TestTVPackImportRefusals(t *testing.T) {
 		{"disabled requester after planning", tv.ErrPackUnavailable, "", ""},
 		{"relocated placement after planning", tv.ErrPackStale, "", ""},
 		{"foreign file with matching bytes after planning", nil, importpipeline.DestinationOccupied, ""},
+		{"destination edited before record", nil, importpipeline.DestinationOccupied, ""},
+		{"source edited after planning", nil, importpipeline.SourceNotAccessible, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
@@ -350,6 +370,7 @@ func TestTVPackImportRefusals(t *testing.T) {
 				}
 				var planned bool
 				var existing string
+				existingContent := tvImportContent
 				switch test.name {
 				case "wrong client marker":
 					f.mu.Lock()
@@ -361,7 +382,8 @@ func TestTVPackImportRefusals(t *testing.T) {
 					f.mu.Unlock()
 				case "invalid library marker":
 					f.must(os.WriteFile(filepath.Join(f.library, placement.RootMarker), []byte(uuid.NewString()+"\n"), 0600))
-				case "disabled requester after planning", "relocated placement after planning", "foreign file with matching bytes after planning":
+				case "disabled requester after planning", "relocated placement after planning", "foreign file with matching bytes after planning",
+					"destination edited before record", "source edited after planning":
 					_, ops := f.planPackImport(id)
 					planned = true
 					switch test.name {
@@ -369,6 +391,12 @@ func TestTVPackImportRefusals(t *testing.T) {
 						s.Catalog.User.UpdateOneID(*f.pack.Edges.TvPack.RequesterID).SetDisabled(true).ExecX(ctx)
 					case "relocated placement after planning":
 						s.Catalog.TitleSlot.UpdateOneID(f.place.ID).SetPath("relocated").ExecX(ctx)
+					case "source edited after planning":
+						f.must(os.WriteFile(filepath.Join(f.storage(), video), []byte("different source"), 0600))
+					case "destination edited before record":
+						f.app.files = editPackBeforeRecord{f.app.files}
+						existing = filepath.Join(f.library, filepath.FromSlash(ops[0].LibraryPath))
+						existingContent = strings.Repeat("x", len(tvImportContent))
 					case "foreign file with matching bytes after planning":
 						existing = filepath.Join(f.library, filepath.FromSlash(ops[0].LibraryPath))
 						f.must(os.MkdirAll(filepath.Dir(existing), 0700))
@@ -405,7 +433,7 @@ func TestTVPackImportRefusals(t *testing.T) {
 				}))
 				if existing != "" {
 					data, err := os.ReadFile(existing)
-					if err != nil || string(data) != tvImportContent {
+					if err != nil || string(data) != existingContent {
 						t.Fatalf("existing file changed: %q, %v", data, err)
 					}
 				}
@@ -537,41 +565,74 @@ func TestTVPackCompletionFencesAndRollback(t *testing.T) {
 // targets with the code, blocklists the release and frees its gain slots
 // (DLD-086, EVL-058).
 func TestTVPackImportRefusalFails(t *testing.T) {
-	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
-		f, ctx := readyPackFixture(t, database, 2)
-		s := f.app.store
-		s.Catalog.ImportReasonPolicy.Create().SetID(string(importpipeline.PartialSeason)).
-			SetAction(importreasonpolicy.ActionFail).ExecX(ctx)
-		id := queueImportPack(t, f.app, ctx, f.pack.ID)
-		// Episode 2 is missing from the payload: PartialSeason.
-		f.must((tv.NewPackImportWorker(f.app.tvPacks)).Work(f.workCtx, startPackImport(t, s, id, f.pack.ID)))
-		row, err := downloadrow.ReadTVPack(ctx, s.Catalog, f.pack.ID)
-		f.must(err)
-		if row.Phase != download.PhaseFailed || row.Detail != string(importpipeline.PartialSeason) {
-			t.Fatalf("pack is %s(%s)", row.Phase, row.Detail)
-		}
-		for _, target := range row.Edges.Targets {
-			if target.Outcome != downloadtarget.OutcomeRejected || valueOf(target.Reason) != string(importpipeline.PartialSeason) {
-				t.Fatalf("target %d is %s(%v)", target.ID, target.Outcome, target.Reason)
-			}
-		}
-		if pendingPackClaims(ctx, s.Catalog) != 0 || !s.Catalog.Blocklist.Query().ExistX(ctx) {
-			t.Fatal("the failed pack kept its claims or was not blocklisted")
-		}
-		if row.Removal == nil {
-			t.Fatal("the failed pack was not removed from NZBFast (DLD-104)")
-		}
-	})
+	for _, partial := range []bool{false, true} {
+		t.Run(strconv.FormatBool(partial), func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+				episodes, code := 2, importpipeline.PartialSeason
+				if partial {
+					episodes, code = 4, importpipeline.DestinationOccupied
+				}
+				f, ctx := readyPackFixture(t, database, episodes)
+				s := f.app.store
+				s.Catalog.ImportReasonPolicy.Create().SetID(string(code)).
+					SetAction(importreasonpolicy.ActionFail).ExecX(ctx)
+				id := queueImportPack(t, f.app, ctx, f.pack.ID)
+				var recorded []int64
+				if partial {
+					f.finish(packShared)
+					f.finish(packLast)
+					work, plan := f.planPackImport(id)
+					f.must(work.Apply(f.workCtx, plan[0].ID, false))
+					f.must(work.Apply(f.workCtx, plan[0].ID, true))
+					recorded = plan[0].ItemSlotIds
+					destination := filepath.Join(f.library, filepath.FromSlash(plan[1].LibraryPath))
+					f.must(os.MkdirAll(filepath.Dir(destination), 0700))
+					f.must(os.WriteFile(destination, []byte("foreign destination"), 0600))
+				}
+				f.must((tv.NewPackImportWorker(f.app.tvPacks)).Work(f.workCtx, startPackImport(t, s, id, f.pack.ID)))
+				row, err := downloadrow.ReadTVPack(ctx, s.Catalog, f.pack.ID)
+				f.must(err)
+				if row.Phase != download.PhaseFailed || row.Detail != string(code) {
+					t.Fatalf("pack is %s(%s)", row.Phase, row.Detail)
+				}
+				for _, target := range row.Edges.Targets {
+					search := s.Catalog.SearchIntent.Query().Where(searchintent.ItemIDEQ(target.ItemID),
+						searchintent.LaneEQ(searchintent.LaneRedownload)).ExistX(ctx)
+					if slices.Contains(recorded, target.ItemSlotID) {
+						if target.Outcome != downloadtarget.OutcomeImported || target.MediaFileID == nil || search {
+							t.Fatalf("recorded target %d: outcome=%s, redownload=%t", target.ID, target.Outcome, search)
+						}
+					} else if target.Outcome != downloadtarget.OutcomeRejected || valueOf(target.Reason) != string(code) || !search {
+						t.Fatalf("refused target %d: outcome=%s(%v), redownload=%t", target.ID, target.Outcome, target.Reason, search)
+					}
+				}
+				if pendingPackClaims(ctx, s.Catalog) != 0 || !s.Catalog.Blocklist.Query().ExistX(ctx) {
+					t.Fatal("the failed pack kept its claims or was not blocklisted")
+				}
+				if row.Removal == nil || *row.Removal != download.RemovalRemove {
+					t.Fatal("the failed pack did not keep its settled payload while removing NZBFast history")
+				}
+			})
+		})
+	}
 }
 
 func TestTVPackImportAdoptsLegacyPublishedStage(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		t.Parallel()
-		f, ctx := readyPackFixture(t, database, 2)
-		f.finish("Harbor.Signal.S01E02.mkv")
+		f, ctx := readyPackFixture(t, database, 4)
+		f.finish(packShared)
+		f.finish(packLast)
 		jobID := queueImportPack(t, f.app, ctx, f.pack.ID)
-		_, plan := f.planPackImport(jobID)
-		op := plan[0]
+		work, plan := f.planPackImport(jobID)
+		f.must(work.Apply(f.workCtx, plan[0].ID, false))
+		f.must(work.Apply(f.workCtx, plan[0].ID, true))
+		// A release predating ImportOp has only the compatibility rows and
+		// legacy file names. Seed the old journal layout with SQL.
+		_, err := f.app.store.State.DB.ExecContext(ctx, store.Bind(f.app.store.IsPostgres(),
+			"DELETE FROM import_ops WHERE owner = ?"), f.pack.ID)
+		f.must(err)
+		op := plan[1]
 		final := filepath.Join(f.library, filepath.FromSlash(op.LibraryPath))
 		stage := filepath.Join(filepath.Dir(final), ".bonnyread-import-"+op.ID.String()+".pack.part")
 		f.must(os.MkdirAll(filepath.Dir(final), 0755))
