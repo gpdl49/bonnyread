@@ -103,7 +103,7 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 				return errors.New("handoff lacks committed evidence")
 			}
 			calls++
-			_, err = tx.SQL.ExecContext(ctx, Bind(tx.IsPostgres(), `INSERT INTO fixture_handoffs (download_id,entry,revision) VALUES (?,?,?) ON CONFLICT(download_id) DO UPDATE SET revision=excluded.revision,entry=excluded.entry`), h.Download.String(), h.Entry, h.Revision)
+			_, err = tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), `INSERT INTO fixture_handoffs (download_id,entry,revision) VALUES (?,?,?) ON CONFLICT(download_id) DO UPDATE SET revision=excluded.revision,entry=excluded.entry`), h.Download.String(), h.Entry, h.Revision)
 			return err
 		}
 		start := time.Now().UTC()
@@ -139,7 +139,7 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 		w.now = func() time.Time { return start.Add(191 * time.Second) }
 		rejected := errors.New("fixture import queue unavailable")
 		err = w.poll(ctx, func(ctx context.Context, tx *store.Tx, h blackholeHandoff) error {
-			_, err := tx.SQL.ExecContext(ctx, Bind(tx.IsPostgres(), "INSERT INTO fixture_handoffs VALUES (?,?,?)"), h.Download.String(), h.Entry, h.Revision)
+			_, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), "INSERT INTO fixture_handoffs VALUES (?,?,?)"), h.Download.String(), h.Entry, h.Revision)
 			return errors.Join(err, rejected)
 		})
 		if !errors.Is(err, rejected) {
