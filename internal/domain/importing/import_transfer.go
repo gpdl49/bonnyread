@@ -132,9 +132,19 @@ func PlaceImport(ctx context.Context, db *store.Store, stateDir string, root *en
 	return commit(ctx, effect)
 }
 
-// releaseImportedSource runs the IMP-044 Clean step for an imported Usenet
+// ReleaseImportedSource runs the IMP-044 Clean step for an imported Usenet
 // Download. It is idempotent with the release_source job.
 func ReleaseImportedSource(ctx context.Context, db *store.Store, rootReadLock sync.Locker, files SourceReleaser, row *ent.Download, verifyPack func(context.Context, *ent.Download) error) error {
+	return checkImportedSource(ctx, db, rootReadLock, files, row, verifyPack)
+}
+
+// VerifyImportedSource checks the same journal evidence as ReleaseImportedSource
+// without modifying the source.
+func VerifyImportedSource(ctx context.Context, db *store.Store, rootReadLock sync.Locker, row *ent.Download, verifyPack func(context.Context, *ent.Download) error) error {
+	return checkImportedSource(ctx, db, rootReadLock, nil, row, verifyPack)
+}
+
+func checkImportedSource(ctx context.Context, db *store.Store, rootReadLock sync.Locker, files SourceReleaser, row *ent.Download, verifyPack func(context.Context, *ent.Download) error) error {
 	catalog := db.Catalog
 	if row.SourcePath == "" || row.LibraryPath == "" {
 		return verifyPack(ctx, row)
@@ -174,6 +184,9 @@ func ReleaseImportedSource(ctx context.Context, db *store.Store, rootReadLock sy
 	}
 	if err != nil {
 		return err
+	}
+	if files == nil {
+		return verifyCleanupPlacement(root, row.LibraryPath, row.SizeBytes)
 	}
 	return files.ReleaseSource(placement.Effect{ID: row.ID, Source: filepath.FromSlash(row.SourcePath),
 		Destination: filepath.FromSlash(row.LibraryPath), RootPath: root.Path, RootMarker: root.Marker,

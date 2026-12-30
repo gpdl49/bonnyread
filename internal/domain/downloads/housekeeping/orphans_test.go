@@ -232,3 +232,84 @@ func TestCleanStagingDeletesFinishedAndUnknownDownloads(t *testing.T) {
 		t.Fatalf("overlap err = %v", err)
 	}
 }
+
+func TestCleanStagingKeepsLibraryFileAfterHardlinkOrCopy(t *testing.T) {
+	for _, name := range []string{"hardlink", "copy"} {
+		t.Run(name, func(t *testing.T) {
+			f := newOrphanFixture(t)
+			const id = "01920000-0000-7000-8000-000000000004"
+			const payload = "staged media"
+			source := f.file(id+"/video.mkv", payload, 0)
+			library := f.o.Libraries[0]
+			if err := os.MkdirAll(library, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			target := filepath.Join(library, "video.mkv")
+			var err error
+			if name == "hardlink" {
+				err = os.Link(source, target)
+			} else {
+				err = os.WriteFile(target, []byte(payload), 0o600)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			inactive := func(context.Context, string) (bool, error) { return false, nil }
+			if deleted, err := CleanStaging(t.Context(), f.root, f.o.Libraries, inactive, f.o.Now.Add(30*time.Minute)); err != nil || deleted != 0 {
+				t.Fatalf("recent staging: deleted %d, %v", deleted, err)
+			}
+			if deleted, err := CleanStaging(t.Context(), f.root, f.o.Libraries, inactive, f.o.Now.Add(2*time.Hour)); err != nil || deleted != 1 {
+				t.Fatalf("expired staging: deleted %d, %v", deleted, err)
+			}
+			if exists(filepath.Dir(source)) {
+				t.Fatal("expired staging directory remained")
+			}
+			if data, err := os.ReadFile(target); err != nil || string(data) != payload {
+				t.Fatalf("library file changed: %q, %v", data, err)
+			}
+		})
+	}
+}
+
+func TestIdentifiedQuarantineRecoversFromInterruptedRename(t *testing.T) {
+	for _, afterRename := range []bool{false, true} {
+		name := "before rename"
+		if afterRename {
+			name = "after rename"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := newOrphanFixture(t)
+			source := f.file("released/video.mkv", "payload", old)
+			f.o.Now = f.o.Now.Add(old)
+			f.o.Identify = func(context.Context, string) (Candidate, error) {
+				return Candidate{Identified: true, Check: func(context.Context) (bool, error) { return true, nil }}, nil
+			}
+			crash := errors.New("simulated process stop")
+			renameIdentified = func(root *os.Root, from, to string) error {
+				if afterRename {
+					if err := root.Rename(from, to); err != nil {
+						return err
+					}
+				}
+				panic(crash)
+			}
+			func() {
+				defer func() {
+					renameIdentified = (*os.Root).Rename
+					if got := recover(); got != crash {
+						t.Fatalf("expected interrupted rename, got %v", got)
+					}
+				}()
+				f.run()
+			}()
+			initial := f.quarantined("released/video.mkv")
+			if exists(source) == afterRename || (len(initial) == 1) != afterRename {
+				t.Fatal("interruption lost or duplicated the source")
+			}
+			f.run()
+			if exists(source) || len(f.quarantined("released/video.mkv")) != 1 {
+				t.Fatal("cleanup did not recover from interrupted quarantine")
+			}
+		})
+	}
+}
