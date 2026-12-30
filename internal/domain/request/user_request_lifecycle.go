@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -21,17 +21,17 @@ import (
 )
 
 func (app *Service) DeclineUserRequest(ctx context.Context, p access.Principal, id string, params WriteConditions, body *DeclineRequest) (RequestResult, error) {
-	return app.finishUserRequest(ctx, p, id, params.IdempotencyKey, params.IfMatch, "declineUserRequest", request.Declined, body)
+	return app.finishUserRequest(ctx, p, id, params.IdempotencyKey, params.Matches, "declineUserRequest", request.Declined, body)
 }
 
 func (app *Service) WithdrawUserRequest(ctx context.Context, p access.Principal, id string, params WriteConditions) (RequestResult, error) {
-	return app.finishUserRequest(ctx, p, id, params.IdempotencyKey, params.IfMatch, "withdrawUserRequest", request.Withdrawn, nil)
+	return app.finishUserRequest(ctx, p, id, params.IdempotencyKey, params.Matches, "withdrawUserRequest", request.Withdrawn, nil)
 }
 
 // Both actions end in immutable terminal states. Store only a receipt; after
 // re-authorizing a replay, reconstruct its representation from the request.
 // This keeps private decline text out of audit and idempotency records.
-func (app *Service) finishUserRequest(ctx context.Context, p access.Principal, id, key, ifMatch, operation string, next request.Status, body *DeclineRequest) (RequestResult, error) {
+func (app *Service) finishUserRequest(ctx context.Context, p access.Principal, id, key string, matches func(string) bool, operation string, next request.Status, body *DeclineRequest) (RequestResult, error) {
 	var out RequestResult
 	var staleTag string
 
@@ -41,7 +41,7 @@ func (app *Service) finishUserRequest(ctx context.Context, p access.Principal, i
 			return err
 		}
 		return withAuthorizedRequestWrite(p, RequestWrite{Operation: operation, Target: target}, func(bool) error {
-			if err := requestWriteHeaders(key, ifMatch); err != nil {
+			if err := requestWriteHeaders(key, matches); err != nil {
 				return err
 			}
 			if body != nil && body.DeclineReason != nil {
@@ -63,15 +63,15 @@ func (app *Service) finishUserRequest(ctx context.Context, p access.Principal, i
 				if err != nil {
 					return err
 				}
-				out = RequestResult{Body: &body, ETag: view.tag(), Replayed: true}
+				out = RequestResult{Body: &body, ETag: app.tag(view), Replayed: true}
 				return nil
 			}
 			view, err := app.requestView(ctx, tx, row)
 			if err != nil {
 				return err
 			}
-			if !requestTagMatches(ifMatch, view.tag(), false) {
-				staleTag = view.tag()
+			if !matches(app.tag(view)) {
+				staleTag = app.tag(view)
 				return problem(412, "precondition_failed", "Request version has changed.")
 			}
 			from := request.Status(row.Status)
@@ -119,7 +119,7 @@ func (app *Service) finishUserRequest(ctx context.Context, p access.Principal, i
 			if err := receipt.save(ctx, tx, http.StatusOK, json.RawMessage(`{}`)); err != nil {
 				return err
 			}
-			out = RequestResult{Body: &result, ETag: view.tag()}
+			out = RequestResult{Body: &result, ETag: app.tag(view)}
 			return nil
 		})
 	})
@@ -136,11 +136,11 @@ func requestKeyHeader(key string) error {
 	return nil
 }
 
-func requestWriteHeaders(key, ifMatch string) error {
+func requestWriteHeaders(key string, matches func(string) bool) error {
 	if err := requestKeyHeader(key); err != nil {
 		return err
 	}
-	if ifMatch == "" {
+	if matches == nil {
 		return problem(428, "precondition_required", "Send the current request ETag in If-Match.")
 	}
 	return nil

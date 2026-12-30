@@ -1,4 +1,4 @@
-package app
+package request
 
 import (
 	"context"
@@ -11,14 +11,15 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
+	"github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 )
 
 const (
-	requestFulfilVersion  = 1
+	FulfilVersion         = 1
 	requestFulfilMinDelay = time.Minute
 	requestFulfilMaxDelay = 15 * time.Minute
 )
@@ -26,7 +27,7 @@ const (
 // requestFulfilOutput is the job's River output: why its last run did not
 // fulfil the request. River stores it together with the outcome of the run.
 type requestFulfilOutput struct {
-	Reason requestpolicy.RequestFulfilmentReason `json:"reason"`
+	Reason model.RequestFulfilmentReason `json:"reason"`
 	// Notified means that the job has published that it is blocked. Later runs
 	// keep it, so that a job which stays or gets blocked again does not repeat it.
 	Notified bool `json:"notified,omitempty"`
@@ -39,18 +40,18 @@ type requestFulfilMetadata struct {
 	RetriedBy string              `json:"retriedBy,omitempty"`
 }
 
-// requestFulfilArgs identifies an approved request (DOM-068). Everything else is
+// FulfilArgs identifies an approved request (DOM-068). Everything else is
 // read from the request, so the arguments are also its uniqueness key.
-type requestFulfilArgs struct {
+type FulfilArgs struct {
 	Version   int   `json:"version"`
 	RequestID int64 `json:"requestId,string"`
 }
 
-func (requestFulfilArgs) Kind() string { return "request_fulfil" }
+func (FulfilArgs) Kind() string { return "request_fulfil" }
 
 // InsertOpts allows one unfinished job per request. Waiting is a snooze, which
 // uses no attempt; the attempts are for unexpected errors and interrupted runs.
-func (requestFulfilArgs) InsertOpts() river.InsertOpts {
+func (FulfilArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{MaxAttempts: 25, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
 		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled, rivertype.JobStateRunning,
 	}}}
@@ -58,12 +59,12 @@ func (requestFulfilArgs) InsertOpts() river.InsertOpts {
 
 // queueRequestFulfilment reports false if the request already has a job that
 // has not finished. River's unique key decides that.
-func (app *App) queueRequestFulfilment(ctx context.Context, tx *store.Tx, id int64, reason requestpolicy.RequestFulfilmentReason, retriedBy string) (bool, error) {
+func (app *Service) queueFulfilment(ctx context.Context, tx *store.Tx, id int64, reason model.RequestFulfilmentReason, retriedBy string) (bool, error) {
 	raw, err := json.Marshal(requestFulfilMetadata{Output: requestFulfilOutput{Reason: reason}, RetriedBy: retriedBy})
 	if err != nil {
 		return false, err
 	}
-	inserted, err := app.store.Queue.InsertTx(ctx, tx.SQL, requestFulfilArgs{Version: requestFulfilVersion, RequestID: id},
+	inserted, err := app.store.Queue.InsertTx(ctx, tx.SQL, FulfilArgs{Version: FulfilVersion, RequestID: id},
 		&river.InsertOpts{ScheduledAt: time.Now().UTC().Add(requestFulfilMinDelay), Metadata: raw})
 	if err != nil {
 		return false, err
@@ -75,7 +76,7 @@ func (app *App) queueRequestFulfilment(ctx context.Context, tx *store.Tx, id int
 var errFulfilmentMoot = errors.New("the request is not waiting to be fulfilled")
 
 func waitingRequest(ctx context.Context, c *ent.Client, id int64) (*ent.Intent, error) {
-	row, err := requestpolicy.RecordQuery(c).Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved),
+	row, err := RecordQuery(c).Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved),
 		intent.FulfilledAtIsNil(), intent.FulfilmentRootIDNotNil()).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, errFulfilmentMoot
@@ -83,12 +84,12 @@ func waitingRequest(ctx context.Context, c *ent.Client, id int64) (*ent.Intent, 
 	return row, err
 }
 
-type requestFulfilWorker struct {
-	river.WorkerDefaults[requestFulfilArgs]
-	app *App
+type FulfilWorker struct {
+	river.WorkerDefaults[FulfilArgs]
+	service *Service
 }
 
-func (*requestFulfilWorker) Timeout(*river.Job[requestFulfilArgs]) time.Duration {
+func (*FulfilWorker) Timeout(*river.Job[FulfilArgs]) time.Duration {
 	return 30 * time.Second
 }
 
@@ -96,11 +97,11 @@ func (*requestFulfilWorker) Timeout(*river.Job[requestFulfilArgs]) time.Duration
 // for. The effects, the stamp and the job's completion commit together. While
 // anything refuses the request, the job waits without effects and tries again,
 // because DOM-067 has no failed state. A withdrawal ends it.
-func (w *requestFulfilWorker) Work(ctx context.Context, job *river.Job[requestFulfilArgs]) error {
-	if job.Args.Version != requestFulfilVersion {
+func (w *FulfilWorker) Work(ctx context.Context, job *river.Job[FulfilArgs]) error {
+	if job.Args.Version != FulfilVersion {
 		return river.JobCancel(errors.New("unknown request fulfilment version"))
 	}
-	db := w.app.store
+	db := w.service.store
 	row, err := waitingRequest(ctx, db.Catalog, job.Args.RequestID)
 	if err == nil {
 		err = w.fulfil(ctx, job, *row.FulfilmentRootID)
@@ -111,10 +112,10 @@ func (w *requestFulfilWorker) Work(ctx context.Context, job *river.Job[requestFu
 	if errors.Is(err, errFulfilmentMoot) {
 		return river.JobCancel(err)
 	}
-	reason, known := requestpolicy.FulfilmentReason(err)
-	output := requestFulfilOutput{Reason: reason, Notified: fulfilmentNotified(job.JobRow)}
-	if reasonState(reason) == requestpolicy.RequestFulfilmentBlocked && !output.Notified {
-		notifyErr := w.app.notifyBlockedFulfilment(ctx, job.JobRow, job.Args.RequestID, reason)
+	reason, known := model.FulfilmentReason(err)
+	output := requestFulfilOutput{Reason: reason, Notified: FulfilmentNotified(job.JobRow)}
+	if FulfilmentState(reason) == RequestFulfilmentBlocked && !output.Notified {
+		notifyErr := w.service.NotifyBlockedFulfilment(ctx, job.JobRow, job.Args.RequestID, reason)
 		if errors.Is(notifyErr, errFulfilmentMoot) {
 			return river.JobCancel(notifyErr)
 		}
@@ -134,19 +135,19 @@ func (w *requestFulfilWorker) Work(ctx context.Context, job *river.Job[requestFu
 	return river.JobSnooze(delay)
 }
 
-func (w *requestFulfilWorker) fulfil(ctx context.Context, job *river.Job[requestFulfilArgs], root string) error {
-	db := w.app.store
+func (w *FulfilWorker) fulfil(ctx context.Context, job *river.Job[FulfilArgs], root string) error {
+	db := w.service.store
 	// Check the root before the write transaction, which a mount that does not
 	// respond would otherwise hold open on every attempt.
 	folder, err := db.Catalog.RootFolder.Get(ctx, root)
 	if ent.IsNotFound(err) {
-		return requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonPlacementChanged, "The library root no longer exists.")
+		return model.BlockFulfilment(model.RequestFulfilmentReasonPlacementChanged, "The library root no longer exists.")
 	}
 	if err != nil {
 		return err
 	}
-	if issue, _ := inspectRoot(folder); issue != "" {
-		return requestpolicy.DeferFulfilment(requestpolicy.RequestFulfilmentReasonStorageUnavailable, "The library root is unavailable.")
+	if issue := w.service.kinds.InspectRoot(folder); issue != "" {
+		return model.DeferFulfilment(model.RequestFulfilmentReasonStorageUnavailable, "The library root is unavailable.")
 	}
 	fence, err := db.Claim(ctx, "request:"+strconv.FormatInt(job.Args.RequestID, 10), job.JobRow)
 	if err != nil {
@@ -157,10 +158,10 @@ func (w *requestFulfilWorker) fulfil(ctx context.Context, job *river.Job[request
 		if err != nil {
 			return err
 		}
-		if err := w.app.fulfilApprovedRequest(ctx, tx, row, *row.FulfilmentRootID); err != nil {
-			return requestpolicy.FulfilmentProblem(err)
+		if err := w.service.kinds.ApplyApproved(ctx, tx, model.FulfilmentScope{Intent: row, Root: *row.FulfilmentRootID}); err != nil {
+			return model.FulfilmentProblem(err)
 		}
-		return requestpolicy.RecordFulfilment(ctx, tx, row.ID)
+		return RecordFulfilment(ctx, tx, row.ID)
 	})
 }
 
@@ -168,3 +169,12 @@ func (w *requestFulfilWorker) fulfil(ctx context.Context, job *river.Job[request
 func requestFulfilDelay(row *ent.Intent, now time.Time) time.Duration {
 	return min(max(now.Sub(*row.DecidedAt)/4, requestFulfilMinDelay), requestFulfilMaxDelay)
 }
+
+// Name preserves the registration slot of the request workflow module.
+func (*Service) Name() string { return "requests" }
+
+func (app *Service) Register(r *registry.Registrar) error {
+	return registry.Job(r, app.FulfilWorker(), registry.JobOptions{})
+}
+
+func (app *Service) FulfilWorker() *FulfilWorker { return &FulfilWorker{service: app} }

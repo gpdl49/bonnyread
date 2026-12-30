@@ -7,6 +7,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/request"
+	"github.com/gpdl49/bonnyread/internal/domain/request/model"
 )
 
 func mapPointer[A, B any](from *A, convert func(A) B) *B {
@@ -54,7 +55,7 @@ func toCreateUserRequest(v gen.CreateUserRequest) request.CreateUserRequest {
 	return request.CreateUserRequest{
 		BypassQuota:     v.BypassQuota,
 		IncludeSpecials: v.IncludeSpecials,
-		Preset:          (*request.RequestPreset)(v.Preset),
+		Preset:          (*model.RequestPreset)(v.Preset),
 		SearchOnFulfil:  v.SearchOnFulfil,
 		SlotId:          v.SlotId,
 		Target:          requestTargetJSON(v.Target),

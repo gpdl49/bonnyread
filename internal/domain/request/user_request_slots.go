@@ -2,9 +2,9 @@ package request
 
 import (
 	"context"
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"

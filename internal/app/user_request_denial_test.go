@@ -6,9 +6,9 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/library"
-	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -29,7 +29,7 @@ func TestStagedRequestDenials(t *testing.T) {
 		c.SlotDefinition.Create().SetID("tv-uhd").SetName("UHD").SetMediaKind("tv").SetQualityFamily("video").SetScoreDomain("tv").SetDiscriminator("UHD").SaveX(ctx)
 		pending := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("bob").SetEntityID(f.info.SeasonID).SetTargetKey(library.EntityTargetKey(f.info.SeasonID)).SetSlotDefinitionID(tvMonitoringSlotID).
 			SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
-		id, tag := strconv.FormatInt(pending.ID, 10), requestpolicy.Tag(c.Intent.GetX(ctx, pending.ID))
+		id, tag := strconv.FormatInt(pending.ID, 10), requestapi.RequestTag(c.Intent.GetX(ctx, pending.ID), nil)
 
 		as := func(role roleassignment.Role, limit ...string) access.Principal {
 			p := draftRequestPrincipal(&ent.RoleAssignment{Role: role})
@@ -117,7 +117,7 @@ func TestStagedRequestDenials(t *testing.T) {
 				t.Fatalf("%s: audit %+v", tc.name, rows)
 			}
 		}
-		if row := c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).OnlyX(ctx); row.Status != "pending" || requestpolicy.Tag(row) != tag || c.Operation.Query().CountX(ctx) != 0 {
+		if row := c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).OnlyX(ctx); row.Status != "pending" || requestapi.RequestTag(row, nil) != tag || c.Operation.Query().CountX(ctx) != 0 {
 			t.Fatalf("denials changed requests: %+v", row)
 		}
 	})

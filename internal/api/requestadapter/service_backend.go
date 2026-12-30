@@ -3,6 +3,7 @@ package requestadapter
 import (
 	"context"
 	"errors"
+	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -59,30 +60,30 @@ func (b *ServiceBackend) CreateUserRequest(ctx context.Context, params gen.Creat
 }
 
 func (b *ServiceBackend) GetUserRequest(ctx context.Context, id string, params gen.GetUserRequestParams) (RequestResult, error) {
-	out, err := b.service.GetUserRequest(ctx, principal(ctx), id, params.IfNoneMatch)
+	out, err := b.service.GetUserRequest(ctx, principal(ctx), id, optionalVersionMatch(params.IfNoneMatch))
 	return requestResult(out), b.responseError(ctx, "getUserRequest", err)
 }
 
 func (b *ServiceBackend) ApproveUserRequest(ctx context.Context, id string, params gen.ApproveUserRequestParams, body *gen.ApproveRequest) (RequestResult, error) {
-	conditions := request.WriteConditions{IdempotencyKey: params.IdempotencyKey, IfMatch: params.IfMatch}
+	conditions := request.WriteConditions{IdempotencyKey: params.IdempotencyKey, Matches: versionMatch(params.IfMatch, false)}
 	out, err := b.service.ApproveUserRequest(ctx, principal(ctx), id, conditions, (*request.ApproveRequest)(body))
 	return requestResult(out), b.responseError(ctx, "approveUserRequest", err)
 }
 
 func (b *ServiceBackend) DeclineUserRequest(ctx context.Context, id string, params gen.DeclineUserRequestParams, body *gen.DeclineRequest) (RequestResult, error) {
-	conditions := request.WriteConditions{IdempotencyKey: params.IdempotencyKey, IfMatch: params.IfMatch}
+	conditions := request.WriteConditions{IdempotencyKey: params.IdempotencyKey, Matches: versionMatch(params.IfMatch, false)}
 	out, err := b.service.DeclineUserRequest(ctx, principal(ctx), id, conditions, (*request.DeclineRequest)(body))
 	return requestResult(out), b.responseError(ctx, "declineUserRequest", err)
 }
 
 func (b *ServiceBackend) WithdrawUserRequest(ctx context.Context, id string, params gen.WithdrawUserRequestParams) (RequestResult, error) {
-	conditions := request.WriteConditions{IdempotencyKey: params.IdempotencyKey, IfMatch: params.IfMatch}
+	conditions := request.WriteConditions{IdempotencyKey: params.IdempotencyKey, Matches: versionMatch(params.IfMatch, false)}
 	out, err := b.service.WithdrawUserRequest(ctx, principal(ctx), id, conditions)
 	return requestResult(out), b.responseError(ctx, "withdrawUserRequest", err)
 }
 
 func (b *ServiceBackend) RetryUserRequest(ctx context.Context, id string, params gen.RetryUserRequestParams) (RequestResult, error) {
-	conditions := request.WriteConditions{IdempotencyKey: params.IdempotencyKey, IfMatch: params.IfMatch}
+	conditions := request.WriteConditions{IdempotencyKey: params.IdempotencyKey, Matches: versionMatch(params.IfMatch, false)}
 	out, err := b.service.RetryUserRequest(ctx, principal(ctx), id, conditions)
 	return requestResult(out), b.responseError(ctx, "retryUserRequest", err)
 }
@@ -155,4 +156,36 @@ func (b *ServiceBackend) CreateIssueComment(ctx context.Context, raw string, par
 func (b *ServiceBackend) SetIssueStatus(ctx context.Context, raw string, key *gen.IdempotencyKey, resolve bool) (gen.Issue, error) {
 	out, err := b.service.SetIssueStatus(ctx, principal(ctx), raw, key, resolve)
 	return fromIssue(out), DomainProblem(err)
+}
+
+func (b *ServiceBackend) SearchRequestableTV(ctx context.Context, query string) (gen.TVDiscoveryResults, error) {
+	candidates, err := b.service.SearchDiscovery(ctx, principal(ctx), access.KindTV, query)
+	if err != nil {
+		return gen.TVDiscoveryResults{}, b.responseError(ctx, "searchRequestableTV", err)
+	}
+	results := make([]gen.TVDiscoveryResult, 0, len(candidates))
+	for _, candidate := range candidates {
+		result := gen.TVDiscoveryResult{TmdbId: strconv.FormatInt(candidate.ID, 10), Title: candidate.Title}
+		if candidate.Year > 0 {
+			result.Year = &candidate.Year
+		}
+		results = append(results, result)
+	}
+	return gen.TVDiscoveryResults{Results: results}, nil
+}
+
+func (b *ServiceBackend) GetTVRequestTarget(ctx context.Context, id, slot string) (gen.TVRequestTarget, error) {
+	result, err := b.service.ResolveDiscovery(ctx, principal(ctx), access.KindTV, id, slot)
+	if err != nil {
+		return gen.TVRequestTarget{}, b.responseError(ctx, "getTVRequestTarget", err)
+	}
+	out := gen.TVRequestTarget{TmdbId: result.ProviderID, SlotId: result.SlotID, Status: gen.TVRequestTargetStatus(result.Status)}
+	if target := result.Target; target != nil {
+		series := gen.TVRequestableSeries{EntityId: strconv.FormatInt(target.ID, 10), Title: target.Title, Year: target.Year, Seasons: make([]gen.TVRequestableSeason, 0, len(target.Children))}
+		for _, season := range target.Children {
+			series.Seasons = append(series.Seasons, gen.TVRequestableSeason{EntityId: strconv.FormatInt(season.ID, 10), Number: season.Number, Title: season.Title})
+		}
+		out.Target = &series
+	}
+	return out, nil
 }

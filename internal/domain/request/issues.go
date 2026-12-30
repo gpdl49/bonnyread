@@ -2,7 +2,6 @@ package request
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -261,7 +260,7 @@ func (app *Service) ListIssues(ctx context.Context, p access.Principal, params L
 	}
 	filter += "\x00"
 	if params.Cursor != nil && *params.Cursor != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(*params.Cursor)
+		raw, err := app.wire.DecodeCursor(*params.Cursor)
 		after, found := strings.CutPrefix(string(raw), filter)
 		id, perr := strconv.ParseInt(after, 10, 64)
 		if err != nil || !found || perr != nil {
@@ -275,7 +274,7 @@ func (app *Service) ListIssues(ctx context.Context, p access.Principal, params L
 	}
 	if len(ids) > limit {
 		ids = ids[:limit]
-		page.NextCursor = nullable.NewNullableWithValue(base64.RawURLEncoding.EncodeToString([]byte(filter + strconv.FormatInt(ids[limit-1], 10))))
+		page.NextCursor = nullable.NewNullableWithValue(app.wire.EncodeCursor([]byte(filter + strconv.FormatInt(ids[limit-1], 10))))
 	}
 	for _, id := range ids {
 		view, err := app.issueView(ctx, app.store.Catalog, id)

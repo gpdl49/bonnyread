@@ -2,8 +2,8 @@ package request
 
 import (
 	"context"
-	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
@@ -21,14 +21,13 @@ func (v requestView) resource() (UserRequest, error) {
 	return out, err
 }
 
-// tag is the version of the whole representation. The progress is read from
-// the job, so a change of reason does not touch the row's own version.
-func (v requestView) tag() string {
-	tag := Tag(v.row)
-	if v.fulfilment == nil || v.fulfilment.Reason == nil {
-		return tag
+// Progress is read from the job and can change independently of the row.
+func (app *Service) tag(view requestView) string {
+	var reason *model.RequestFulfilmentReason
+	if view.fulfilment != nil {
+		reason = view.fulfilment.Reason
 	}
-	return strings.TrimSuffix(tag, `"`) + "-" + string(*v.fulfilment.Reason) + `"`
+	return app.wire.Tag(view.row, reason)
 }
 
 func (app *Service) requestView(ctx context.Context, tx *store.Tx, row *ent.Intent) (requestView, error) {
@@ -40,7 +39,7 @@ func (app *Service) requestView(ctx context.Context, tx *store.Tx, row *ent.Inte
 }
 
 func (app *Service) requestViews(ctx context.Context, tx *store.Tx, rows []*ent.Intent) ([]requestView, error) {
-	progress, err := app.readProgress(ctx, tx, rows)
+	progress, err := app.requestProgressRows(ctx, tx, rows)
 	if err != nil {
 		return nil, err
 	}

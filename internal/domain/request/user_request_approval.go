@@ -35,7 +35,7 @@ func (app *Service) ApproveUserRequest(ctx context.Context, p access.Principal, 
 			return err
 		}
 		return withAuthorizedRequestWrite(p, RequestWrite{Operation: op, Target: target, BypassQuota: bypass}, func(bool) error {
-			if err := requestWriteHeaders(params.IdempotencyKey, params.IfMatch); err != nil {
+			if err := requestWriteHeaders(params.IdempotencyKey, params.Matches); err != nil {
 				return err
 			}
 			if body != nil && body.SlotId != nil && *body.SlotId != row.SlotDefinitionID {
@@ -57,8 +57,8 @@ func (app *Service) ApproveUserRequest(ctx context.Context, p access.Principal, 
 			if err != nil {
 				return err
 			}
-			if !requestTagMatches(params.IfMatch, view.tag(), false) {
-				staleTag = view.tag()
+			if !params.Matches(app.tag(view)) {
+				staleTag = app.tag(view)
 				return problem(412, "precondition_failed", "Request version has changed.")
 			}
 			if request.Status(row.Status) != request.Pending {
@@ -83,7 +83,7 @@ func (app *Service) ApproveUserRequest(ctx context.Context, p access.Principal, 
 			if err != nil {
 				return err
 			}
-			result = RequestResult{Body: &resource, ETag: view.tag()}
+			result = RequestResult{Body: &resource, ETag: app.tag(view)}
 			if err := audit.Record(identity.AuditRecord{Action: "request:approve", OperationID: op, TargetType: "request", TargetID: id, Outcome: auditevent.OutcomeOk,
 				Diff: map[string]any{"from": request.Pending, "to": request.Approved, "fulfilled": current.FulfilledAt != nil, "bypassQuota": bypass}}); err != nil {
 				return err
@@ -109,13 +109,17 @@ func (app *Service) ApproveUserRequest(ctx context.Context, p access.Principal, 
 // series or season request whose root is unavailable, is approved without a
 // stamp. Its job commits with it.
 func (app *Service) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent.Intent, actor string) (*ent.Intent, error) {
-	root, err := app.kinds.ApplyPending(ctx, tx, FulfilmentScope{Intent: row})
-	var waiting *DeferredFulfilment
+	scope, err := app.kinds.ResolveApproval(ctx, tx, row)
+	if err != nil {
+		return nil, err
+	}
+	err = app.kinds.ApplyPending(ctx, tx, scope)
+	var waiting *request.DeferredFulfilment
 	if errors.As(err, &waiting) {
 		err = nil
 	}
 	if err != nil {
-		return nil, FulfilmentProblem(err)
+		return nil, request.FulfilmentProblem(err)
 	}
 	if err := repo.TransitionUserRequest(ctx, tx, row.ID, request.Pending, request.Approved, actor); err != nil {
 		if errors.Is(err, repo.ErrRequestStateConflict) {
@@ -124,7 +128,7 @@ func (app *Service) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent
 		return nil, err
 	}
 	if waiting != nil {
-		err = app.deferRequestFulfilment(ctx, tx, row.ID, root, waiting.Reason)
+		err = app.deferRequestFulfilment(ctx, tx, row.ID, scope.Root, waiting.Reason)
 	} else {
 		err = RecordFulfilment(ctx, tx, row.ID)
 	}
@@ -146,23 +150,4 @@ func RecordFulfilment(ctx context.Context, tx *store.Tx, id int64) error {
 		return errors.New("could not record request fulfilment")
 	}
 	return nil
-}
-
-// FulfilmentProblem reports a request that cannot be fulfilled now as a
-// conflict. The transaction rolls back, so a stored request stays pending and
-// an auto-approved one is not created.
-func FulfilmentProblem(err error) error {
-	var p *access.Denial
-	switch {
-	case errors.As(err, &p) && p.Status == http.StatusUnprocessableEntity:
-		return problem(409, "conflict", p.Detail)
-	case errors.Is(err, store.ErrTVFollowConflict):
-		return BlockFulfilment(RequestFulfilmentReasonMonitoringConflict, "An existing follow of this series or season has a different policy.")
-	case errors.Is(err, store.ErrTVMonitoringRootUnavailable), errors.Is(err, store.ErrTVMonitoringSlotUnavailable),
-		errors.Is(err, store.ErrTVMonitoringProfileUnavailable), errors.Is(err, store.ErrTVMonitoringPathInvalid),
-		errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch):
-		return BlockFulfilment(RequestFulfilmentReasonPlacementInvalid, "The series placement needs a valid root, slot, quality profile and path.")
-	default:
-		return err
-	}
 }

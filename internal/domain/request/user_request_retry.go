@@ -9,6 +9,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
@@ -41,7 +43,7 @@ func (app *Service) RetryUserRequest(ctx context.Context, p access.Principal, id
 			write.Replacement = &access.Target{Kind: target.Kind, LibraryGroups: groups}
 		}
 		return withAuthorizedRequestWrite(p, write, func(bool) error {
-			if err := requestWriteHeaders(params.IdempotencyKey, params.IfMatch); err != nil {
+			if err := requestWriteHeaders(params.IdempotencyKey, params.Matches); err != nil {
 				return err
 			}
 			receipt, prior, err := lookupRequestReceipt(ctx, tx, p.UserID, params.IdempotencyKey, op, id, nil)
@@ -59,8 +61,8 @@ func (app *Service) RetryUserRequest(ctx context.Context, p access.Principal, id
 			if err != nil {
 				return err
 			}
-			if !requestTagMatches(params.IfMatch, view.tag(), false) {
-				staleTag = view.tag()
+			if !params.Matches(app.tag(view)) {
+				staleTag = app.tag(view)
 				return problem(412, "precondition_failed", "Request version has changed.")
 			}
 			live := problem(409, "conflict", "This request still has a fulfilment job.")
@@ -69,10 +71,10 @@ func (app *Service) RetryUserRequest(ctx context.Context, p access.Principal, id
 				return problem(409, "conflict", "Only an approved request that is not fulfilled can be retried.")
 			case view.fulfilment.State != RequestFulfilmentStopped:
 				return live
-			case row.FulfilmentRootID == nil || (row.EntityID == nil && !IsMovie(row)):
+			case row.FulfilmentRootID == nil || (row.EntityID == nil && !repo.IsMovie(row)):
 				return problem(409, "conflict", "This request has no stored fulfilment plan. Withdraw it and request again.")
 			}
-			reason, err := app.kinds.CheckRetry(ctx, tx, FulfilmentScope{Intent: row, Root: *row.FulfilmentRootID})
+			reason, err := app.kinds.CheckRetry(ctx, tx, model.FulfilmentScope{Intent: row, Root: *row.FulfilmentRootID})
 			if err != nil {
 				return err
 			}
@@ -105,7 +107,7 @@ func (app *Service) RetryUserRequest(ctx context.Context, p access.Principal, id
 			if err != nil {
 				return err
 			}
-			result = RequestResult{Body: &resource, ETag: view.tag()}
+			result = RequestResult{Body: &resource, ETag: app.tag(view)}
 			if err := audit.Record(identity.AuditRecord{Action: "request:approve", OperationID: op, TargetType: "request", TargetID: id, Outcome: auditevent.OutcomeOk,
 				Diff: map[string]any{"from": stopped, "to": reason, "jobId": *view.fulfilment.JobId}}); err != nil {
 				return err

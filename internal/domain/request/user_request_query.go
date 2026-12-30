@@ -2,10 +2,7 @@ package request
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
-	"fmt"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +11,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -46,10 +44,10 @@ func RecordQuery(client *ent.Client) *ent.IntentQuery {
 }
 
 func requestResource(row *ent.Intent) (UserRequest, error) {
-	out := UserRequest{Id: strconv.FormatInt(row.ID, 10), RequestedBy: RequesterOf(row), SlotId: row.SlotDefinitionID,
+	out := UserRequest{Id: strconv.FormatInt(row.ID, 10), RequestedBy: repo.RequesterOf(row), SlotId: row.SlotDefinitionID,
 		IncludeSpecials: row.IncludeSpecials, MediaKind: UserRequestMediaKind(row.Edges.SlotDefinition.MediaKind), Status: UserRequestStatus(row.Status),
 		QuotaUnits: int64(row.QuotaUnits), CreatedAt: row.CreatedAt.UTC(), DecidedAt: row.DecidedAt, DecidedBy: row.DecidedBy, DeclineReason: row.DeclineReason,
-		Preset: (*RequestPreset)(row.Preset), SearchOnFulfil: &row.SearchOnFulfil, IgnoreQuota: &row.IgnoreQuota, FulfilledAt: row.FulfilledAt, WithdrawnAt: row.WithdrawnAt, WithdrawnBy: row.WithdrawnBy}
+		Preset: (*model.RequestPreset)(row.Preset), SearchOnFulfil: &row.SearchOnFulfil, IgnoreQuota: &row.IgnoreQuota, FulfilledAt: row.FulfilledAt, WithdrawnAt: row.WithdrawnAt, WithdrawnBy: row.WithdrawnBy}
 	if row.ItemID != nil {
 		raw, err := json.Marshal(struct {
 			ItemID string `json:"itemId"`
@@ -90,7 +88,7 @@ func RequestRow(ctx context.Context, tx *store.Tx, id string) (*ent.Intent, *acc
 }
 
 func TargetForRow(ctx context.Context, client *ent.Client, postgres bool, row *ent.Intent) (*access.Target, error) {
-	target := &access.Target{Kind: string(row.Edges.SlotDefinition.MediaKind), OwnerID: RequesterOf(row)}
+	target := &access.Target{Kind: string(row.Edges.SlotDefinition.MediaKind), OwnerID: repo.RequesterOf(row)}
 	rows, err := client.QueryContext(ctx, store.Bind(postgres, "SELECT DISTINCT g.library_group_id"+requestFrom+"JOIN library_group_members g ON g.root_folder_id IN ("+requestRoots+") WHERE r.id=?"), row.ID)
 	if err != nil {
 		return nil, err
@@ -115,27 +113,7 @@ type RequestResult struct {
 	Replayed    bool
 }
 
-func Tag(row *ent.Intent) string {
-	return fmt.Sprintf(`"%d-%s-%d"`, row.ID, row.Status, row.UpdatedAt.UnixNano())
-}
-
-func requestTagMatches(header, tag string, weak bool) bool {
-	for part := range strings.SplitSeq(header, ",") {
-		part = strings.TrimSpace(part)
-		if weak {
-			if part == "*" {
-				return true
-			}
-			part = strings.TrimPrefix(part, "W/")
-		}
-		if part == tag {
-			return true
-		}
-	}
-	return false
-}
-
-func (app *Service) GetUserRequest(ctx context.Context, p access.Principal, id string, ifNoneMatch *string) (RequestResult, error) {
+func (app *Service) GetUserRequest(ctx context.Context, p access.Principal, id string, matches func(string) bool) (RequestResult, error) {
 	var out RequestResult
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
 		row, target, err := RequestRow(ctx, tx, id)
@@ -149,8 +127,8 @@ func (app *Service) GetUserRequest(ctx context.Context, p access.Principal, id s
 		if err != nil {
 			return err
 		}
-		out.ETag = view.tag()
-		if ifNoneMatch != nil && requestTagMatches(*ifNoneMatch, out.ETag, true) {
+		out.ETag = app.tag(view)
+		if matches != nil && matches(out.ETag) {
 			out.NotModified = true
 			return nil
 		}
@@ -240,7 +218,7 @@ func (app *Service) ListUserRequests(ctx context.Context, p access.Principal, pa
 	prefix := identity.TokenHash(string(binding)) + "/"
 	var after int64
 	if params.Cursor != nil {
-		raw, err := base64.RawURLEncoding.DecodeString(*params.Cursor)
+		raw, err := app.wire.DecodeCursor(*params.Cursor)
 		position, ok := strings.CutPrefix(string(raw), prefix)
 		id, parseErr := strconv.ParseInt(position, 10, 64)
 		if err != nil || !ok || parseErr != nil || id <= 0 || strconv.FormatInt(id, 10) != position {
@@ -280,7 +258,7 @@ func (app *Service) ListUserRequests(ctx context.Context, p access.Principal, pa
 		if len(ids) > limit {
 			ids = ids[:limit]
 			cursor := prefix + strconv.FormatInt(ids[limit-1], 10)
-			page.NextCursor = nullable.NewNullableWithValue(base64.RawURLEncoding.EncodeToString([]byte(cursor)))
+			page.NextCursor = nullable.NewNullableWithValue(app.wire.EncodeCursor([]byte(cursor)))
 		}
 		records, err := RecordQuery(tx.Catalog).Where(intent.IDIn(ids...)).Order(intent.ByID()).All(ctx)
 		if err != nil {
@@ -303,18 +281,4 @@ func (app *Service) ListUserRequests(ctx context.Context, p access.Principal, pa
 		return RequestPage{}, err
 	}
 	return page, nil
-}
-
-// RequesterOf returns a request's requester, or "" once the user is deleted
-// (requested_by is SET NULL on user deletion).
-func RequesterOf(row *ent.Intent) string {
-	if row.RequestedBy == nil {
-		return ""
-	}
-	return *row.RequestedBy
-}
-
-// IsMovie reports a request for a movie item.
-func IsMovie(row *ent.Intent) bool {
-	return row.ItemID != nil && row.Edges.SlotDefinition != nil && row.Edges.SlotDefinition.MediaKind == slotdefinition.MediaKindMovie
 }

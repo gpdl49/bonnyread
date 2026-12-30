@@ -2,8 +2,6 @@ package app
 
 import (
 	"errors"
-	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
-	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"io"
 	"net/http"
 	"strings"
@@ -11,7 +9,9 @@ import (
 	"testing"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/library"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/exclusion"
@@ -129,7 +129,7 @@ func testImportListSync(t *testing.T, config store.DatabaseConfig) {
 	}
 
 	// DOM-097: an exclusion for user requests refuses a request.
-	all, search := requestpolicy.RequestPresetAll, false
+	all, search := request.RequestPresetAll, false
 	if err := db.Transact(ctx, func(tx *store.Tx) error {
 		if _, err := tx.CreateExclusion(ctx, store.ExclusionInput{EntityID: series.ID, AppliesTo: exclusion.AppliesToUserRequests}); err != nil {
 			return err

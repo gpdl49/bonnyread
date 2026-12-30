@@ -11,9 +11,9 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/library"
-	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -247,7 +247,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	conforms("QuotaExceeded", quota.ProblemBody("req"))
 
 	approve := func(p access.Principal, id, key string, body *gen.ApproveRequest) (RequestResult, error) {
-		return app.ApproveUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.ApproveUserRequestParams{IdempotencyKey: key, IfMatch: requestpolicy.Tag(row(id))}, body)
+		return app.ApproveUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.ApproveUserRequestParams{IdempotencyKey: key, IfMatch: requestapi.RequestTag(row(id), nil)}, body)
 	}
 	changes := func() int { return c.Event.Query().Where(event.TypeEQ("item_slot.monitoring_changed")).CountX(ctx) }
 	before, slots, follows := changes(), c.ItemSlot.Query().CountX(ctx), c.Follow.Query().CountX(ctx)

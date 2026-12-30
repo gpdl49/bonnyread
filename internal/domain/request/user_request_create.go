@@ -19,8 +19,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
 // CreateUserRequest stores a request for a movie, or for a complete standard TV
@@ -36,14 +34,14 @@ import (
 // state for this case.
 //
 // Single episodes and stubs are refused.
-func (app *Service) CreateUserRequest(ctx context.Context, p access.Principal, key string, scope request.Scope, external *ExternalTarget, body CreateUserRequest) (RequestResult, error) {
+func (app *Service) CreateUserRequest(ctx context.Context, p access.Principal, key string, scope request.Scope, external *request.ExternalTarget, body CreateUserRequest) (RequestResult, error) {
 	const op = "createUserRequest"
 	var result RequestResult
 
 	var err error
-	var resolved ConfirmTarget
+	var resolved request.ConfirmTarget
 	if external != nil {
-		if resolved, err = app.kinds.LookupExternal(ctx, p, *external); err != nil {
+		if resolved, err = app.lookupExternal(ctx, p, *external); err != nil {
 			return result, err
 		}
 	}
@@ -119,7 +117,7 @@ func (app *Service) CreateUserRequest(ctx context.Context, p access.Principal, k
 			if err != nil {
 				return err
 			}
-			result = RequestResult{Body: &resource, ETag: view.tag()}
+			result = RequestResult{Body: &resource, ETag: app.tag(view)}
 			if err := audit.Record(identity.AuditRecord{Action: "request:create", OperationID: op, TargetType: "request", TargetID: resource.Id, Outcome: auditevent.OutcomeOk,
 				Diff: map[string]any{"to": current.Status, "quotaUnits": current.QuotaUnits, "bypassQuota": bypass, "autoApproved": autoApprove, "fulfilled": current.FulfilledAt != nil}}); err != nil {
 				return err
@@ -208,7 +206,7 @@ func resolveRequestTarget(ctx context.Context, tx *store.Tx, scope *request.Scop
 	scope.Kind = kind
 	target := &access.Target{Kind: string(kind)}
 	if kind == slotdefinition.MediaKindTv {
-		root, err := SeriesRoot(ctx, tx, seriesID, slot.ID)
+		root, err := repo.SeriesRoot(ctx, tx, seriesID, slot.ID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -219,20 +217,6 @@ func resolveRequestTarget(ctx context.Context, tx *store.Tx, scope *request.Scop
 		}
 	}
 	return target, slot, nil
-}
-
-// requestSeriesRoot is the root folder that holds a series in one slot, or ""
-// if the series has no placement there.
-func SeriesRoot(ctx context.Context, tx *store.Tx, seriesID int64, slotID string) (string, error) {
-	placement, err := tx.Catalog.TitleSlot.Query().Where(titleslot.SlotDefinitionIDEQ(slotID),
-		titleslot.HasTitleWith(title.EntityIDEQ(seriesID), title.MediaKindEQ(title.MediaKindTv))).Only(ctx)
-	if ent.IsNotFound(err) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
-	}
-	return placement.RootFolderID, nil
 }
 
 func requestQuota(ctx context.Context, tx *store.Tx, p access.Principal, kind slotdefinition.MediaKind) (request.Quota, error) {
@@ -277,5 +261,7 @@ func (app *Service) CheckSupport(ctx context.Context, tx *store.Tx, requester st
 	if excluded {
 		return problem(409, "request_excluded", "This title is excluded from requests.")
 	}
-	return app.kinds.CheckSupport(ctx, tx, requester, scope, body)
+	return app.kinds.CheckSupport(ctx, tx, requester, scope, request.AdmissionChoices{
+		Preset: body.Preset, SearchOnFulfil: body.SearchOnFulfil, IncludeSpecials: body.IncludeSpecials,
+	})
 }

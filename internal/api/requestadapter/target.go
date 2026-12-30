@@ -14,7 +14,7 @@ import (
 // requestScope reads the target strictly, since the generated union accepts
 // either shape for any object. The media kind comes from the catalog later. A
 // provider target is returned separately; its scope is filled in later.
-func requestScope(body request.CreateUserRequest) (model.Scope, *request.ExternalTarget, error) {
+func requestScope(body request.CreateUserRequest) (model.Scope, *model.ExternalTarget, error) {
 	invalid := &httpapi.Problem{Status: 422, Code: "validation_failed", Detail: "Choose one catalog entity or item, or one provider id, and a slot."}
 	scope := model.Scope{SlotID: body.SlotId, IncludeSpecials: body.IncludeSpecials != nil && *body.IncludeSpecials}
 	raw := body.Target
@@ -51,7 +51,7 @@ func requestScope(body request.CreateUserRequest) (model.Scope, *request.Externa
 			}
 			seen[number] = true
 		}
-		return scope, &request.ExternalTarget{Provider: *target.Provider, ID: *target.ID, MediaKind: *target.MediaKind, SeasonNumbers: target.SeasonNumbers}, nil
+		return scope, &model.ExternalTarget{Provider: *target.Provider, ID: *target.ID, MediaKind: *target.MediaKind, SeasonNumbers: target.SeasonNumbers}, nil
 	}
 	if (target.EntityID == nil) == (target.ItemID == nil) || (target.ItemID != nil && target.ChildEntityIDs != nil) {
 		return scope, nil, invalid
