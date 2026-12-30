@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
 
 	"context"
 	"errors"
@@ -61,14 +62,14 @@ func (app *App) TestProfileCustomFormat(ctx context.Context, input gen.ProfileFo
 			return body, err
 		}
 		if input.Titles == nil && row.PcdEntityID != nil {
-			state, err := app.store.ReadPcdEntity(ctx, *row.PcdEntityID)
+			state, err := app.pcdRepository().ReadPcdEntity(ctx, *row.PcdEntityID)
 			if err != nil {
 				return body, err
 			}
-			if effective, ok, err := store.EffectivePcdDoc(state); err != nil {
+			if effective, ok, err := pcdstore.EffectivePcdDoc(state); err != nil {
 				return body, err
 			} else if ok {
-				cases = store.PcdCustomFormatTests(effective, domain)
+				cases = pcdstore.PcdCustomFormatTests(effective, domain)
 			}
 		}
 	}

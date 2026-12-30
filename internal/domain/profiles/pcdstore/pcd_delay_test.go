@@ -1,8 +1,10 @@
-package store
+package pcdstore
 
 import (
 	"slices"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -16,9 +18,9 @@ import (
 // and the quality profile rows, and a delay profile a bound quality profile
 // uses counts as referenced (PRF-073).
 func TestPcdMaterialiseDelaySettings(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+		s := openTestStore(t, ctx, t.TempDir(), config)
 		db, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Synthetic", ShortName: "syn", RepoURL: "https://example.test/db"})
 		pcdCheck(t, err)
 		delay := func(name string, extra map[string]string) PcdPullDoc {
@@ -80,9 +82,9 @@ func TestPcdMaterialiseDelaySettings(t *testing.T) {
 		// does, and an unlink moves both to Local.
 		referenced := func() bool {
 			var out bool
-			pcdCheck(t, s.Transact(ctx, func(tx *Tx) error {
+			pcdCheck(t, s.Transact(ctx, func(tx *store.Tx) error {
 				var err error
-				out, err = tx.pcdReferenced(ctx, tx.Catalog.PcdEntity.GetX(ctx, ids["Patient"]))
+				out, err = s.pcdReferenced(ctx, tx, tx.Catalog.PcdEntity.GetX(ctx, ids["Patient"]))
 				return err
 			}))
 			return out

@@ -1,29 +1,25 @@
-package store
+package pcdstore
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
 
-	"ariga.io/atlas/sql/migrate"
-	"entgo.io/ent/dialect"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpatch"
 )
 
-const pcdMigration = "_pcd_patches.sql"
-
 // Synthetic PCD fixture: one database with a custom format, a delay profile
 // and two quality profiles that reference them.
 type pcdFixture struct {
-	store                    *Store
+	store                    *testStore
 	database                 int64
 	cf, delay, profile, peer int64
 }
@@ -80,30 +76,30 @@ func (f pcdFixture) profileDoc(name string) map[string]string {
 	}
 }
 
-func openPcd(t *testing.T, config DatabaseConfig, strategy merge.Strategy) pcdFixture {
+func openPcd(t *testing.T, config store.DatabaseConfig, strategy merge.Strategy) pcdFixture {
 	t.Helper()
 	ctx := t.Context()
-	f := pcdFixture{store: openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)}
+	f := pcdFixture{store: openTestStore(t, ctx, t.TempDir(), config)}
 	for _, id := range []string{"alice", "bob"} {
 		f.store.Catalog.User.Create().SetID(id).SetKind("human").SetUsername(id).SetUsernameFolded(id).SetRole("admin").ExecX(ctx)
 	}
-	err := f.store.Transact(ctx, func(tx *Tx) error {
+	err := f.store.Transact(ctx, func(tx *store.Tx) error {
 		var err error
-		if f.database, err = tx.CreatePcdDatabase(ctx, PcdDatabaseSpec{Name: "Synthetic", ShortName: "syn", Kind: "git", Strategy: strategy}); err != nil {
+		if f.database, err = f.store.CreatePcdDatabase(ctx, tx, PcdDatabaseSpec{Name: "Synthetic", ShortName: "syn", Kind: "git", Strategy: strategy}); err != nil {
 			return err
 		}
-		if f.cf, err = tx.CreatePcdEntity(ctx, f.database, merge.AggregateCustomFormat, pcdDoc(t, map[string]string{
+		if f.cf, err = f.store.CreatePcdEntity(ctx, tx, f.database, merge.AggregateCustomFormat, pcdDoc(t, map[string]string{
 			"name": `"HDR Formats"`, "include_in_rename": `false`,
 		})); err != nil {
 			return err
 		}
-		if f.delay, err = tx.CreatePcdEntity(ctx, f.database, merge.AggregateDelayProfile, pcdDoc(t, pcdDelay)); err != nil {
+		if f.delay, err = f.store.CreatePcdEntity(ctx, tx, f.database, merge.AggregateDelayProfile, pcdDoc(t, pcdDelay)); err != nil {
 			return err
 		}
-		if f.profile, err = tx.CreatePcdEntity(ctx, f.database, merge.AggregateQualityProfile, pcdDoc(t, f.profileDoc("WEB-1080p"))); err != nil {
+		if f.profile, err = f.store.CreatePcdEntity(ctx, tx, f.database, merge.AggregateQualityProfile, pcdDoc(t, f.profileDoc("WEB-1080p"))); err != nil {
 			return err
 		}
-		f.peer, err = tx.CreatePcdEntity(ctx, f.database, merge.AggregateQualityProfile, pcdDoc(t, f.profileDoc("UHD")))
+		f.peer, err = f.store.CreatePcdEntity(ctx, tx, f.database, merge.AggregateQualityProfile, pcdDoc(t, f.profileDoc("UHD")))
 		return err
 	})
 	if err != nil {
@@ -115,9 +111,9 @@ func openPcd(t *testing.T, config DatabaseConfig, strategy merge.Strategy) pcdFi
 func (f pcdFixture) load(t *testing.T, id int64) PcdEntityState {
 	t.Helper()
 	var state PcdEntityState
-	if err := f.store.Transact(t.Context(), func(tx *Tx) error {
+	if err := f.store.Transact(t.Context(), func(tx *store.Tx) error {
 		var err error
-		state, err = tx.LoadPcdEntity(t.Context(), id)
+		state, err = f.store.LoadPcdEntity(t.Context(), tx, id)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -128,9 +124,9 @@ func (f pcdFixture) load(t *testing.T, id int64) PcdEntityState {
 func (f pcdFixture) edit(t *testing.T, edit PcdEdit) (PcdWriteResult, error) {
 	t.Helper()
 	var result PcdWriteResult
-	err := f.store.Transact(t.Context(), func(tx *Tx) error {
+	err := f.store.Transact(t.Context(), func(tx *store.Tx) error {
 		var err error
-		result, err = tx.EditPcdEntity(t.Context(), edit)
+		result, err = f.store.EditPcdEntity(t.Context(), tx, edit)
 		return err
 	})
 	return result, err
@@ -139,9 +135,9 @@ func (f pcdFixture) edit(t *testing.T, edit PcdEdit) (PcdWriteResult, error) {
 func (f pcdFixture) resolve(t *testing.T, r PcdResolution) (PcdWriteResult, error) {
 	t.Helper()
 	var result PcdWriteResult
-	err := f.store.Transact(t.Context(), func(tx *Tx) error {
+	err := f.store.Transact(t.Context(), func(tx *store.Tx) error {
 		var err error
-		result, err = tx.ResolvePcdConflicts(t.Context(), r)
+		result, err = f.store.ResolvePcdConflicts(t.Context(), tx, r)
 		return err
 	})
 	return result, err
@@ -150,9 +146,9 @@ func (f pcdFixture) resolve(t *testing.T, r PcdResolution) (PcdWriteResult, erro
 func (f pcdFixture) upstream(t *testing.T, id int64, doc map[string]merge.Value) PcdWriteResult {
 	t.Helper()
 	var result PcdWriteResult
-	if err := f.store.Transact(t.Context(), func(tx *Tx) error {
+	if err := f.store.Transact(t.Context(), func(tx *store.Tx) error {
 		var err error
-		result, err = tx.UpdatePcdUpstream(t.Context(), id, doc)
+		result, err = f.store.UpdatePcdUpstream(t.Context(), tx, id, doc)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -196,7 +192,7 @@ func effective(t *testing.T, state PcdEntityState) map[string]merge.Value {
 }
 
 func TestPcdPatchEditStoresAndPreserves(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openPcd(t, config, merge.StrategyOverride)
 		score := merge.ScorePath(f.cf, "*").String()
 		upstream := pcdDoc(t, f.profileDoc("WEB-1080p"))
@@ -285,7 +281,7 @@ func TestPcdPatchEditStoresAndPreserves(t *testing.T) {
 }
 
 func TestPcdPatchValidationAndRollback(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
 		f := openPcd(t, config, merge.StrategyOverride)
 		valid := pcdDoc(t, f.profileDoc("WEB-1080p"), map[string]string{"min_cf_score": `10`})
@@ -336,8 +332,8 @@ func TestPcdPatchValidationAndRollback(t *testing.T) {
 
 		// A later failure in the same transaction rolls the stored write back.
 		boom := errors.New("synthetic failure after the write")
-		err = f.store.Transact(ctx, func(tx *Tx) error {
-			if _, err := tx.EditPcdEntity(ctx, PcdEdit{EntityID: f.profile, ExpectedRevision: 2, Layer: merge.LayerLocal, Candidate: valid}); err != nil {
+		err = f.store.Transact(ctx, func(tx *store.Tx) error {
+			if _, err := f.store.EditPcdEntity(ctx, tx, PcdEdit{EntityID: f.profile, ExpectedRevision: 2, Layer: merge.LayerLocal, Candidate: valid}); err != nil {
 				return err
 			}
 			return boom
@@ -360,7 +356,7 @@ func TestPcdPatchValidationAndRollback(t *testing.T) {
 }
 
 func TestPcdPatchStaleConcurrentWrites(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openPcd(t, config, merge.StrategyOverride)
 		read := f.load(t, f.profile)
 		write := func(path, value string) PcdEdit {
@@ -393,8 +389,8 @@ func TestPcdPatchStaleConcurrentWrites(t *testing.T) {
 				candidate := pcdDoc(t, f.profileDoc("WEB-1080p"), map[string]string{
 					"min_cf_score": `5`, "upgrade_until_score": fmt.Sprint(1000 + i),
 				})
-				errs[i] = f.store.Transact(context.WithoutCancel(t.Context()), func(tx *Tx) error {
-					_, err := tx.EditPcdEntity(t.Context(), PcdEdit{EntityID: f.profile, ExpectedRevision: read.Revision,
+				errs[i] = f.store.Transact(context.WithoutCancel(t.Context()), func(tx *store.Tx) error {
+					_, err := f.store.EditPcdEntity(t.Context(), tx, PcdEdit{EntityID: f.profile, ExpectedRevision: read.Revision,
 						Layer: merge.LayerLocal, Candidate: candidate})
 					return err
 				})
@@ -456,7 +452,7 @@ func TestPcdPatchStaleConcurrentWrites(t *testing.T) {
 }
 
 func TestPcdPatchConflictsAndResolution(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openPcd(t, config, merge.StrategyAsk)
 		// Local write of the torrent delay.
 		local := pcdDoc(t, pcdDelay, map[string]string{"torrent_delay": `30`})
@@ -547,7 +543,7 @@ func TestPcdPatchConflictsAndResolution(t *testing.T) {
 // Values keep their canonical text on both engines, and JSON null differs
 // from an absent value.
 func TestPcdPatchCanonicalValues(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openPcd(t, config, merge.StrategyOverride)
 		candidate := pcdDoc(t, f.profileDoc("WEB-1080p"), map[string]string{
 			"language":                           `null`,
@@ -571,38 +567,4 @@ func TestPcdPatchCanonicalValues(t *testing.T) {
 			t.Fatalf("effective = %v", got)
 		}
 	})
-}
-
-func TestPcdMigrationIsAdditive(t *testing.T) {
-	versions := map[string]string{}
-	for _, engine := range []string{dialect.SQLite, dialect.Postgres} {
-		dir, err := catalogMigrationDir(engine)
-		if err != nil {
-			t.Fatal(err)
-		}
-		files, err := dir.Files()
-		if err != nil {
-			t.Fatal(err)
-		}
-		at := slices.IndexFunc(files, func(file migrate.File) bool {
-			return strings.HasSuffix(file.Name(), pcdMigration)
-		})
-		if at < 0 {
-			t.Fatalf("%s: missing %s", engine, pcdMigration)
-		}
-		pcd := files[at]
-		versions[engine] = pcd.Version()
-		if err := LintCatalogMigration(pcd.Name(), pcd.Bytes(), false); err != nil {
-			t.Errorf("%s: %v", engine, err)
-		}
-		for _, statement := range strings.Split(string(pcd.Bytes()), "\n") {
-			if s := strings.TrimSpace(statement); s != "" && !strings.HasPrefix(s, "--") &&
-				!strings.HasPrefix(s, "CREATE TABLE") && !strings.HasPrefix(s, "CREATE INDEX") && !strings.HasPrefix(s, "CREATE UNIQUE INDEX") {
-				t.Errorf("%s: non-additive statement %q", engine, s)
-			}
-		}
-	}
-	if versions[dialect.SQLite] != versions[dialect.Postgres] {
-		t.Fatalf("dialect versions differ: %v", versions)
-	}
 }

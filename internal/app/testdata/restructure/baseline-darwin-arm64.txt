@@ -1667,6 +1667,32 @@
   TestLanguageRoundTrip
   TestPresetEnumsRoundTrip
   TestQuality
+[internal/domain/profiles/pcdstore]
+  TestPcdCollectGarbage
+  TestPcdCustomFormatTestProblems
+  TestPcdLocalAuthoring
+  TestPcdLocalCreateMeetsUpstream
+  TestPcdMaterialise
+  TestPcdMaterialiseAnnounceConditions
+  TestPcdMaterialiseDelaySettings
+  TestPcdMaterialiseFidelity
+  TestPcdMaterialisePresets
+  TestPcdPatchCanonicalValues
+  TestPcdPatchConflictsAndResolution
+  TestPcdPatchEditStoresAndPreserves
+  TestPcdPatchStaleConcurrentWrites
+  TestPcdPatchValidationAndRollback
+  TestPcdPinBackupRoundTrip
+  TestPcdPreviewPull
+  TestPcdPullLifecycle
+  TestPcdPullNotificationHooks
+  TestPcdRefreshPinAndRevisions
+  TestPcdRefreshRollsBackEarlierUpdates
+  TestPcdRefreshSerializesCompetingPins
+  TestPcdResetAfterUpstreamRefresh
+  TestPcdResetValidationAndRollback
+  TestPcdUnlink
+
 [internal/domain/profiles/validate]
   TestCheckEditMatchesMergeEdit
   TestCheckEditPassesThroughPathErrors
@@ -2049,32 +2075,8 @@
   TestNewTVTitleNeedsExplicitType
   TestNotificationEmailMigrationFromPreviousSchema
   TestOutboundSettingsUpgradeFromSharedBase
-  TestPcdCollectGarbage
-  TestPcdCustomFormatTestProblems
-  TestPcdLocalAuthoring
-  TestPcdLocalCreateMeetsUpstream
-  TestPcdMaterialise
-  TestPcdMaterialiseAnnounceConditions
-  TestPcdMaterialiseDelaySettings
-  TestPcdMaterialiseFidelity
-  TestPcdMaterialisePresets
   TestPcdMigrationIsAdditive
-  TestPcdPatchCanonicalValues
-  TestPcdPatchConflictsAndResolution
-  TestPcdPatchEditStoresAndPreserves
-  TestPcdPatchStaleConcurrentWrites
-  TestPcdPatchValidationAndRollback
-  TestPcdPinBackupRoundTrip
   TestPcdPinMigrationPreservesPopulatedCatalog
-  TestPcdPreviewPull
-  TestPcdPullLifecycle
-  TestPcdPullNotificationHooks
-  TestPcdRefreshPinAndRevisions
-  TestPcdRefreshRollsBackEarlierUpdates
-  TestPcdRefreshSerializesCompetingPins
-  TestPcdResetAfterUpstreamRefresh
-  TestPcdResetValidationAndRollback
-  TestPcdUnlink
   TestPlatformStoreConformance
   TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines
   TestPostgresCatalog

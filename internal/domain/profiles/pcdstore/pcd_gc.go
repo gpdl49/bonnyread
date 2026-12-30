@@ -1,10 +1,12 @@
-package store
+package pcdstore
 
 import (
 	"context"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdblob"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
@@ -25,10 +27,10 @@ const pcdGCChunk = 500
 // blobs no manifest lists. It locks every profile database row first, so a
 // pull, which stores its tree under its database's lock, never reuses a
 // blob this collection is deleting.
-func (store *Store) CollectPcdGarbage(ctx context.Context) (PcdGCResult, error) {
+func (repo *Repository) CollectPcdGarbage(ctx context.Context) (PcdGCResult, error) {
 	var out PcdGCResult
-	err := store.Transact(ctx, func(tx *Tx) error {
-		if tx.postgres {
+	err := repo.db.Transact(ctx, func(tx *store.Tx) error {
+		if tx.IsPostgres() {
 			if _, err := tx.SQL.ExecContext(ctx, "SELECT id FROM pcd_databases ORDER BY id FOR UPDATE"); err != nil {
 				return err
 			}

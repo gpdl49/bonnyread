@@ -1,9 +1,11 @@
-package store
+package pcdstore
 
 import (
 	"errors"
 	"reflect"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
@@ -12,16 +14,16 @@ import (
 func (f pcdFixture) reset(t *testing.T, reset PcdReset) (PcdWriteResult, error) {
 	t.Helper()
 	var result PcdWriteResult
-	err := f.store.Transact(t.Context(), func(tx *Tx) error {
+	err := f.store.Transact(t.Context(), func(tx *store.Tx) error {
 		var err error
-		result, err = tx.ResetPcdEntity(t.Context(), reset)
+		result, err = f.store.ResetPcdEntity(t.Context(), tx, reset)
 		return err
 	})
 	return result, err
 }
 
 func TestPcdResetAfterUpstreamRefresh(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openPcd(t, config, merge.StrategyAsk)
 		ctx := t.Context()
 		f.store.Catalog.PcdDatabase.UpdateOneID(f.database).SetWritable(true).ExecX(ctx)
@@ -125,7 +127,7 @@ func TestPcdResetAfterUpstreamRefresh(t *testing.T) {
 }
 
 func TestPcdResetValidationAndRollback(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openPcd(t, config, merge.StrategyAsk)
 		ctx := t.Context()
 		local := pcdDoc(t, pcdDelay, map[string]string{"torrent_delay": "30", "usenet_delay": "15"})
@@ -166,8 +168,8 @@ func TestPcdResetValidationAndRollback(t *testing.T) {
 		}
 
 		rollback := errors.New("synthetic failure after reset")
-		err := f.store.Transact(ctx, func(tx *Tx) error {
-			got, err := tx.ResetPcdEntity(ctx, PcdReset{EntityID: f.delay, ExpectedRevision: before.Revision,
+		err := f.store.Transact(ctx, func(tx *store.Tx) error {
+			got, err := f.store.ResetPcdEntity(ctx, tx, PcdReset{EntityID: f.delay, ExpectedRevision: before.Revision,
 				Layer: merge.LayerLocal, Paths: []string{"usenet_delay"}})
 			if err != nil {
 				return err

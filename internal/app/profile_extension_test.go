@@ -39,7 +39,7 @@ func TestProfileDatabaseExtensionDependency(t *testing.T) {
 	if db.ProfilarrCompatible || db.ExtensionVersion.MustGet() != "0.1.0" {
 		t.Fatalf("after the pull = %+v", db)
 	}
-	if _, files, ok, err := h.core.store.LoadPcdDependency(ctx, pcd.ExtensionSchemaURL, "0.1.0"); err != nil || !ok || len(files["ops/0.schema.sql"]) == 0 {
+	if _, files, ok, err := h.core.pcdRepository().LoadPcdDependency(ctx, pcd.ExtensionSchemaURL, "0.1.0"); err != nil || !ok || len(files["ops/0.schema.sql"]) == 0 {
 		t.Fatalf("cached extension = %v %v", ok, err)
 	}
 

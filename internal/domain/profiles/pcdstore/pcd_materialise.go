@@ -1,4 +1,4 @@
-package store
+package pcdstore
 
 import (
 	"cmp"
@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdcodec"
@@ -131,7 +133,7 @@ type PcdMaterialised struct {
 }
 
 // MaterialisePcd reconciles the effective rows of one database.
-func (tx *Tx) MaterialisePcd(ctx context.Context, databaseID int64) (PcdMaterialised, error) {
+func (repo *Repository) MaterialisePcd(ctx context.Context, tx *store.Tx, databaseID int64) (PcdMaterialised, error) {
 	var out PcdMaterialised
 	database, err := tx.Catalog.PcdDatabase.Get(ctx, databaseID)
 	if err != nil {
@@ -171,7 +173,7 @@ func (tx *Tx) MaterialisePcd(ctx context.Context, databaseID int64) (PcdMaterial
 		}
 		live[row.ID] = &pcdEffective{row: row, effective: effective}
 	}
-	m := &materialiser{tx: tx, database: database, live: live, entityIDs: entityIDs, changedProfiles: map[int64]bool{}}
+	m := &materialiser{tx: tx, formatFacts: repo.formatFacts, database: database, live: live, entityIDs: entityIDs, changedProfiles: map[int64]bool{}}
 	if err := m.formats(ctx); err != nil {
 		return out, err
 	}
@@ -198,10 +200,11 @@ func (tx *Tx) MaterialisePcd(ctx context.Context, databaseID int64) (PcdMaterial
 }
 
 type materialiser struct {
-	tx        *Tx
-	database  *ent.PcdDatabase
-	live      map[int64]*pcdEffective
-	entityIDs []int64
+	formatFacts FormatFacts
+	tx          *store.Tx
+	database    *ent.PcdDatabase
+	live        map[int64]*pcdEffective
+	entityIDs   []int64
 	// formatRows maps a custom format entity id to its row id.
 	formatRows      map[int64]int64
 	delayRows       map[int64]int64 // delay profile entity id to row id
@@ -252,7 +255,7 @@ func (m *materialiser) formats(ctx context.Context) error {
 	for _, e := range m.of(pcdentity.KindCustomFormat) {
 		name := m.name(e)
 		conditions := m.conditions(e)
-		e.checkFormatTests(ctx, m.tx.pcdFormatFacts, conditions)
+		e.checkFormatTests(ctx, m.formatFacts, conditions)
 		row := existing[e.row.ID]
 		delete(existing, e.row.ID)
 		if row == nil {
@@ -712,7 +715,7 @@ func (m *materialiser) profiles(ctx context.Context) error {
 		}
 	}
 	for _, row := range existing {
-		used, err := tx.profileBound(ctx, row.ID)
+		used, err := profileBound(ctx, tx, row.ID)
 		if err != nil {
 			return err
 		}
@@ -1046,7 +1049,7 @@ func (m *materialiser) delayProfileRow(e *pcdEffective) *int64 {
 // delayBound reports whether a bound quality profile uses a delay profile
 // entity. It reads the profile's effective doc, not only its row: a pull
 // that unlinks the two has not rewritten the row yet.
-func (tx *Tx) delayBound(ctx context.Context, entityID int64) (bool, error) {
+func (repo *Repository) delayBound(ctx context.Context, tx *store.Tx, entityID int64) (bool, error) {
 	rows, err := tx.Catalog.DelayProfile.Query().Where(delayprofile.PcdEntityID(entityID)).IDs(ctx)
 	if err != nil || len(rows) == 0 {
 		return false, err
@@ -1056,14 +1059,14 @@ func (tx *Tx) delayBound(ctx context.Context, entityID int64) (bool, error) {
 		return false, err
 	}
 	for _, user := range users {
-		bound, err := tx.profileBound(ctx, user.ID)
+		bound, err := profileBound(ctx, tx, user.ID)
 		if err != nil {
 			return false, err
 		}
 		if !bound || user.PcdEntityID == nil {
 			continue
 		}
-		state, err := tx.LoadPcdEntity(ctx, *user.PcdEntityID)
+		state, err := repo.LoadPcdEntity(ctx, tx, *user.PcdEntityID)
 		if err != nil {
 			return false, err
 		}
@@ -1081,20 +1084,20 @@ func (tx *Tx) delayBound(ctx context.Context, entityID int64) (bool, error) {
 // pcdReferenced reports whether an entity's materialised rows are in use
 // outside the database: a slot binds its profile or delay profile, a bound
 // profile uses its delay profile, or a local profile scores its custom format (PRF-046, PRF-047).
-func (tx *Tx) pcdReferenced(ctx context.Context, row *ent.PcdEntity) (bool, error) {
+func (repo *Repository) pcdReferenced(ctx context.Context, tx *store.Tx, row *ent.PcdEntity) (bool, error) {
 	switch row.Kind {
 	case pcdentity.KindQualityProfile:
 		ids, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(row.ID)).IDs(ctx)
 		if err != nil || len(ids) == 0 {
 			return false, err
 		}
-		return tx.profileBound(ctx, ids[0])
+		return profileBound(ctx, tx, ids[0])
 	case pcdentity.KindDelayProfile:
 		used, err := tx.Catalog.DelaySlot.Query().Where(delayslot.HasDelayProfileWith(delayprofile.PcdEntityID(row.ID))).Exist(ctx)
 		if err != nil || used {
 			return used, err
 		}
-		return tx.delayBound(ctx, row.ID)
+		return repo.delayBound(ctx, tx, row.ID)
 	case pcdentity.KindCustomFormat:
 		return tx.Catalog.ProfileScore.Query().Where(profilescore.HasCustomFormatWith(customformat.PcdEntityID(row.ID)),
 			profilescore.HasQualityProfileWith(qualityprofile.PcdEntityIDIsNil())).Exist(ctx)
@@ -1104,7 +1107,7 @@ func (tx *Tx) pcdReferenced(ctx context.Context, row *ent.PcdEntity) (bool, erro
 
 // profileBound reports whether a movie slot link or a TitleSlot binds a
 // quality profile row (PRF-084, PRF-086).
-func (tx *Tx) profileBound(ctx context.Context, id int64) (bool, error) {
+func profileBound(ctx context.Context, tx *store.Tx, id int64) (bool, error) {
 	if bound, err := tx.Catalog.SlotProfile.Query().Where(slotprofile.QualityProfileID(id)).Exist(ctx); err != nil || bound {
 		return bound, err
 	}
@@ -1113,10 +1116,10 @@ func (tx *Tx) profileBound(ctx context.Context, id int64) (bool, error) {
 
 // materialiseAfterWrite reconciles a database after a user write changed
 // one of its entities.
-func (tx *Tx) materialiseAfterWrite(ctx context.Context, databaseID int64, result PcdWriteResult) error {
+func (repo *Repository) materialiseAfterWrite(ctx context.Context, tx *store.Tx, databaseID int64, result PcdWriteResult) error {
 	if !result.Changed {
 		return nil
 	}
-	_, err := tx.MaterialisePcd(ctx, databaseID)
+	_, err := repo.MaterialisePcd(ctx, tx, databaseID)
 	return err
 }

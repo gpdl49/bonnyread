@@ -1,10 +1,12 @@
-package store
+package pcdstore
 
 import (
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -43,7 +45,7 @@ func refDoc(t *testing.T, kind merge.Aggregate, name string, fields map[string]s
 	}}
 }
 
-func profilesChanged(t *testing.T, s *Store) int {
+func profilesChanged(t *testing.T, s *testStore) int {
 	t.Helper()
 	n, err := s.Catalog.Event.Query().Where(event.Type("profiles.changed")).Count(t.Context())
 	pcdCheck(t, err)
@@ -51,9 +53,9 @@ func profilesChanged(t *testing.T, s *Store) int {
 }
 
 func TestPcdMaterialise(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+		s := openTestStore(t, ctx, t.TempDir(), config)
 		db, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Synthetic", ShortName: "syn", RepoURL: "https://example.test/db"})
 		pcdCheck(t, err)
 		// A local custom format already holds one qualified name.
@@ -104,9 +106,9 @@ func TestPcdMaterialise(t *testing.T) {
 		pcdCheck(t, s.Catalog.PcdEntity.UpdateOneID(ids["Broken"]).SetProblems([]model.PcdProblem{{Code: "pattern_compile"}}).Exec(ctx))
 		_, err = func() (PcdMaterialised, error) {
 			var out PcdMaterialised
-			err := s.Transact(ctx, func(tx *Tx) error {
+			err := s.Transact(ctx, func(tx *store.Tx) error {
 				var err error
-				out, err = tx.MaterialisePcd(ctx, db)
+				out, err = s.MaterialisePcd(ctx, tx, db)
 				return err
 			})
 			return out, err
@@ -190,8 +192,8 @@ func TestPcdMaterialise(t *testing.T) {
 
 		// PRF-045: re-materialising an unchanged state writes nothing.
 		before = profilesChanged(t, s)
-		pcdCheck(t, s.Transact(ctx, func(tx *Tx) error {
-			out, err := tx.MaterialisePcd(ctx, db)
+		pcdCheck(t, s.Transact(ctx, func(tx *store.Tx) error {
+			out, err := s.MaterialisePcd(ctx, tx, db)
 			if err == nil && out.Changed {
 				t.Errorf("unchanged state rematerialised: %+v", out)
 			}
@@ -209,8 +211,8 @@ func TestPcdMaterialise(t *testing.T) {
 			candidate[k] = v
 		}
 		candidate["scores["+itoa(ids["HDR"])+"][*]"] = pcdValue(t, "250")
-		pcdCheck(t, s.Transact(ctx, func(tx *Tx) error {
-			_, err := tx.EditPcdEntity(ctx, PcdEdit{EntityID: ids["1080p"], ExpectedRevision: state.Revision, Layer: merge.LayerLocal, Candidate: candidate})
+		pcdCheck(t, s.Transact(ctx, func(tx *store.Tx) error {
+			_, err := s.EditPcdEntity(ctx, tx, PcdEdit{EntityID: ids["1080p"], ExpectedRevision: state.Revision, Layer: merge.LayerLocal, Candidate: candidate})
 			return err
 		}))
 		score := s.Catalog.ProfileScore.Query().Where(profilescore.QualityProfileID(qp.ID), profilescore.CustomFormatID(format.ID),

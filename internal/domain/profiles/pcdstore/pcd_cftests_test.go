@@ -1,8 +1,10 @@
-package store
+package pcdstore
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
@@ -12,10 +14,10 @@ import (
 // A failing built-in custom-format test becomes an entity problem and the
 // pull still applies (PRF-095).
 func TestPcdCustomFormatTestProblems(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
-		s.PcdFormatFacts = func(_ string, title string) (cond.Facts, error) {
+		s := openTestStore(t, ctx, t.TempDir(), config)
+		s.formatFacts = func(_ string, title string) (cond.Facts, error) {
 			resolution := "1080p"
 			if strings.Contains(title, ".2160p.") {
 				resolution = "2160p"

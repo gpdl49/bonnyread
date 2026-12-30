@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/oapi-codegen/nullable"
@@ -90,7 +92,7 @@ func (app *App) addProfileDatabaseWorkers(workers *river.Workers) {
 }
 
 // defaultProfileDatabase is the database linked on first boot (PRF-014).
-var defaultProfileDatabase = store.PcdLinkSpec{
+var defaultProfileDatabase = pcdstore.PcdLinkSpec{
 	Name: "Dictionarry", ShortName: "dictionarry", RepoURL: "https://github.com/Dictionarry-Hub/database", Branch: "v2",
 	Strategy: merge.StrategyOverride, Policy: pcddatabase.UpdatePolicyAuto, Priority: 1,
 }
@@ -130,7 +132,7 @@ func (app *App) seedProfileDefaults(ctx context.Context) error {
 	if bundledOK {
 		spec.Kind, spec.RepoURL, spec.Branch = pcddatabase.KindBundled, snap.Repository, snap.Branch
 	}
-	id, err := app.store.SeedPcdDefaults(ctx, spec)
+	id, err := app.pcdRepository().SeedPcdDefaults(ctx, spec)
 	if err != nil || id == 0 {
 		return err
 	}
@@ -145,14 +147,14 @@ func (app *App) seedProfileDefaults(ctx context.Context) error {
 			}
 		}
 		if err != nil {
-			failure := store.PcdPullFailure{DatabaseID: id, Trigger: pcdpull.TriggerBootstrap, Target: snap.Commit, Error: safeGitError(err)}
+			failure := pcdstore.PcdPullFailure{DatabaseID: id, Trigger: pcdpull.TriggerBootstrap, Target: snap.Commit, Error: safeGitError(err)}
 			var prepErr *pcd.PrepareError
 			if errors.As(err, &prepErr) {
 				failure.Blocked, failure.File = prepErr.Blocked, prepErr.File
 			}
 			// applyPrepared has already counted a failed apply, which is
 			// the only failure here that is not a PrepareError.
-			record := func() error { _, err := app.store.RecordPcdPullFailure(ctx, failure); return err }
+			record := func() error { _, err := app.pcdRepository().RecordPcdPullFailure(ctx, failure); return err }
 			if prepErr != nil {
 				record = func() error { return app.recordPullFailure(ctx, spec.ShortName, failure, started) }
 			}
@@ -192,7 +194,7 @@ type pcdScheduleWorker struct {
 }
 
 func (w *pcdScheduleWorker) Work(ctx context.Context, _ *river.Job[pcdScheduleArgs]) error {
-	due, err := w.app.store.PcdDatabasesDue(ctx, time.Now().UTC())
+	due, err := w.app.pcdRepository().PcdDatabasesDue(ctx, time.Now().UTC())
 	if err != nil {
 		return err
 	}
@@ -218,11 +220,11 @@ func (app *App) checkProfileDatabase(ctx context.Context, id int64) error {
 	started := time.Now()
 	head, err := pcd.Head(ctx, pcdRemote(row), row.Branch)
 	if err != nil {
-		return app.recordPullFailure(ctx, row.ShortName, store.PcdPullFailure{
+		return app.recordPullFailure(ctx, row.ShortName, pcdstore.PcdPullFailure{
 			DatabaseID: id, Trigger: pcdpull.TriggerSchedule, Error: safeGitError(err),
 		}, started)
 	}
-	if err := app.store.RecordPcdCheck(ctx, id, head); err != nil {
+	if err := app.pcdRepository().RecordPcdCheck(ctx, id, head); err != nil {
 		return err
 	}
 	pinned := ""
@@ -258,31 +260,31 @@ func ignoreMissing(err error) error {
 // (§5.1). A failed prepare is recorded and leaves the pin unchanged
 // (PRF-024); it is not an error of the job, so it is not retried before
 // the next schedule.
-func (app *App) pullProfileDatabase(ctx context.Context, id int64, trigger pcdpull.Trigger, commit string) (store.PcdPullResult, error) {
+func (app *App) pullProfileDatabase(ctx context.Context, id int64, trigger pcdpull.Trigger, commit string) (pcdstore.PcdPullResult, error) {
 	row, err := app.store.Catalog.PcdDatabase.Get(ctx, id)
 	if err != nil {
-		return store.PcdPullResult{}, ignoreMissing(err)
+		return pcdstore.PcdPullResult{}, ignoreMissing(err)
 	}
 	if row.RepoURL == nil || row.Kind == pcddatabase.KindLocal {
-		return store.PcdPullResult{}, fmt.Errorf("%w: database %d has no repository", store.ErrPcdUnsupported, id)
+		return pcdstore.PcdPullResult{}, fmt.Errorf("%w: database %d has no repository", pcdstore.ErrPcdUnsupported, id)
 	}
 	target := pcd.Target{Branch: row.Branch, Commit: commit}
 	if commit != "" {
 		target.Branch = ""
 	}
 	started := time.Now()
-	prepared, err := pcd.Prepare(ctx, pcdRemote(row), target, app.store, row.AppliedOps)
+	prepared, err := pcd.Prepare(ctx, pcdRemote(row), target, app.pcdRepository(), row.AppliedOps)
 	if err != nil {
-		failure := store.PcdPullFailure{DatabaseID: id, Trigger: trigger, Target: commit, Error: safeGitError(err)}
+		failure := pcdstore.PcdPullFailure{DatabaseID: id, Trigger: trigger, Target: commit, Error: safeGitError(err)}
 		var prepErr *pcd.PrepareError
 		if errors.As(err, &prepErr) {
 			failure.Blocked, failure.File = prepErr.Blocked, prepErr.File
 		}
 		if recordErr := app.recordPullFailure(ctx, row.ShortName, failure, started); recordErr != nil {
-			return store.PcdPullResult{}, recordErr
+			return pcdstore.PcdPullResult{}, recordErr
 		}
 		slog.WarnContext(ctx, "profile database pull did not apply", "database", id, "blocked", failure.Blocked, "file", failure.File)
-		return store.PcdPullResult{}, nil
+		return pcdstore.PcdPullResult{}, nil
 	}
 	remoteHead := ""
 	if commit == "" {
@@ -293,13 +295,13 @@ func (app *App) pullProfileDatabase(ctx context.Context, id int64, trigger pcdpu
 
 // recordPullFailure records a pull that did not apply, with its
 // notification when it newly blocks the database (PRF-109).
-func (app *App) recordPullFailure(ctx context.Context, db string, failure store.PcdPullFailure, started time.Time) error {
+func (app *App) recordPullFailure(ctx context.Context, db string, failure pcdstore.PcdPullFailure, started time.Time) error {
 	status := pcdpull.StatusFailed
 	if failure.Blocked {
 		status = pcdpull.StatusBlocked
 	}
 	failure.OnBlocked = notifyUpdateBlocked(failure)
-	if _, err := app.store.RecordPcdPullFailure(ctx, failure); err != nil {
+	if _, err := app.pcdRepository().RecordPcdPullFailure(ctx, failure); err != nil {
 		return err
 	}
 	metrics.Default.ObserveProfilePull(db, string(status), time.Since(started))
@@ -307,17 +309,17 @@ func (app *App) recordPullFailure(ctx context.Context, db string, failure store.
 }
 
 // applyPrepared applies a prepared tree to a database.
-func (app *App) applyPrepared(ctx context.Context, row *ent.PcdDatabase, trigger pcdpull.Trigger, prepared *pcd.Prepared, remoteHead string, started time.Time) (store.PcdPullResult, error) {
+func (app *App) applyPrepared(ctx context.Context, row *ent.PcdDatabase, trigger pcdpull.Trigger, prepared *pcd.Prepared, remoteHead string, started time.Time) (pcdstore.PcdPullResult, error) {
 	apply := pullApply(row, trigger, prepared, remoteHead)
 	apply.OnNewConflicts = notifyConflictsPending
-	result, err := app.store.ApplyPcdPull(ctx, apply)
+	result, err := app.pcdRepository().ApplyPcdPull(ctx, apply)
 	if err != nil {
 		// A stale pin means another pull got there first; anything else
 		// failed this one, though no pull record survives the rollback.
-		if !errors.Is(err, store.ErrPcdStalePin) {
+		if !errors.Is(err, pcdstore.ErrPcdStalePin) {
 			metrics.Default.ObserveProfilePull(row.ShortName, string(pcdpull.StatusFailed), time.Since(started))
 		}
-		return store.PcdPullResult{}, err
+		return pcdstore.PcdPullResult{}, err
 	}
 	metrics.Default.ObserveProfilePull(row.ShortName, string(result.Status), time.Since(started))
 	slog.InfoContext(ctx, "profile database pulled", "database", row.ID, "status", result.Status, "commit", prepared.Commit,
@@ -327,18 +329,18 @@ func (app *App) applyPrepared(ctx context.Context, row *ent.PcdDatabase, trigger
 }
 
 // pullApply is the apply input of a prepared tree.
-func pullApply(row *ent.PcdDatabase, trigger pcdpull.Trigger, prepared *pcd.Prepared, remoteHead string) store.PcdPullApply {
-	docs := make([]store.PcdPullDoc, len(prepared.Docs))
+func pullApply(row *ent.PcdDatabase, trigger pcdpull.Trigger, prepared *pcd.Prepared, remoteHead string) pcdstore.PcdPullApply {
+	docs := make([]pcdstore.PcdPullDoc, len(prepared.Docs))
 	for i, doc := range prepared.Docs {
-		docs[i] = store.PcdPullDoc{Kind: doc.Kind, Name: doc.Name, Encode: doc.Encode}
+		docs[i] = pcdstore.PcdPullDoc{Kind: doc.Kind, Name: doc.Name, Encode: doc.Encode}
 	}
 	dep := prepared.Dependency
-	return store.PcdPullApply{
+	return pcdstore.PcdPullApply{
 		DatabaseID: row.ID, ExpectedPinRevision: row.PinRevision, Trigger: trigger,
 		Commit: prepared.Commit, AppliedOps: prepared.AppliedOps, Manifest: string(prepared.Files["pcd.json"]),
 		SchemaVersion: dep.Tag, RemoteHead: remoteHead, Docs: docs, Renames: prepared.Renames, Notices: prepared.Notices,
-		Tree:       store.PcdTree{Commit: prepared.Commit, Files: prepared.Files},
-		Dependency: &store.PcdDependencyTree{URL: dep.URL, Tag: dep.Tag, PcdTree: store.PcdTree{Commit: dep.Commit, Files: prepared.DependencyFiles}},
+		Tree:       pcdstore.PcdTree{Commit: prepared.Commit, Files: prepared.Files},
+		Dependency: &pcdstore.PcdDependencyTree{URL: dep.URL, Tag: dep.Tag, PcdTree: pcdstore.PcdTree{Commit: dep.Commit, Files: prepared.DependencyFiles}},
 		Extension:  extensionTree(prepared),
 	}
 }
@@ -371,7 +373,7 @@ func safeGitError(err error) string {
 
 // ---- HTTP ---------------------------------------------------------------
 
-func profileDatabaseBody(r store.PcdDatabaseSummary) gen.ProfileDatabase {
+func profileDatabaseBody(r pcdstore.PcdDatabaseSummary) gen.ProfileDatabase {
 	body := gen.ProfileDatabase{
 		Id: r.ID, Name: r.Name, ShortName: r.ShortName, Kind: gen.ProfileDatabaseKind(r.Kind),
 		Strategy: gen.ProfileDatabaseStrategy(r.Strategy), Writable: r.Writable,
@@ -413,7 +415,7 @@ func nullableOf[T any](v *T) nullable.Nullable[T] {
 }
 
 func (app *App) GetProfileDatabase(ctx context.Context, id int64) (gen.ProfileDatabase, error) {
-	row, err := app.store.ReadPcdDatabase(ctx, id)
+	row, err := app.pcdRepository().ReadPcdDatabase(ctx, id)
 	if err != nil {
 		return gen.ProfileDatabase{}, profileDatabaseProblem(err)
 	}
@@ -446,7 +448,7 @@ func (app *App) LinkProfileDatabase(ctx context.Context, input gen.ProfileDataba
 		}
 		return gen.ProfileDatabase{}, problem(http.StatusBadGateway, "repository_unavailable", "The repository could not be reached.")
 	}
-	spec := store.PcdLinkSpec{Name: name, ShortName: short, RepoURL: url, Branch: branch, Priority: valueOf(input.Priority),
+	spec := pcdstore.PcdLinkSpec{Name: name, ShortName: short, RepoURL: url, Branch: branch, Priority: valueOf(input.Priority),
 		CheckInterval: valueOf(input.CheckIntervalMin), Token: token,
 		AuthorName: strings.TrimSpace(valueOf(input.GitAuthorName)), AuthorEmail: strings.TrimSpace(valueOf(input.GitAuthorEmail))}
 	if input.Strategy != nil {
@@ -458,7 +460,7 @@ func (app *App) LinkProfileDatabase(ctx context.Context, input gen.ProfileDataba
 	var id int64
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		var err error
-		if id, err = tx.LinkPcdDatabase(ctx, spec); err != nil {
+		if id, err = app.pcdRepository().LinkPcdDatabaseTx(ctx, tx, spec); err != nil {
 			return err
 		}
 		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, pcdSyncArgs{DatabaseID: id, Trigger: string(pcdpull.TriggerLink)},
@@ -479,7 +481,7 @@ func (app *App) LinkProfileDatabase(ctx context.Context, input gen.ProfileDataba
 }
 
 func (app *App) UpdateProfileDatabase(ctx context.Context, id int64, input gen.ProfileDatabaseSettingsInput) (gen.ProfileDatabase, error) {
-	var settings store.PcdSettings
+	var settings pcdstore.PcdSettings
 	diff := map[string]any{}
 	if input.Strategy != nil {
 		s := merge.Strategy(*input.Strategy)
@@ -528,7 +530,7 @@ func (app *App) UpdateProfileDatabase(ctx context.Context, id int64, input gen.P
 		if err != nil {
 			return err
 		}
-		if err := app.store.UpdatePcdSettingsTx(ctx, tx, id, settings); err != nil {
+		if err := app.pcdRepository().UpdatePcdSettingsTx(ctx, tx, id, settings); err != nil {
 			return err
 		}
 		return audit.Record(identity.AuditRecord{Action: profileDatabaseTarget + ".updated", TargetType: profileDatabaseTarget,
@@ -537,7 +539,7 @@ func (app *App) UpdateProfileDatabase(ctx context.Context, id int64, input gen.P
 	switch {
 	case ent.IsConstraintError(err):
 		return gen.ProfileDatabase{}, problem(http.StatusConflict, "conflict", "The priority is already used by another profile database.")
-	case errors.Is(err, store.ErrPcdUnsupported):
+	case errors.Is(err, pcdstore.ErrPcdUnsupported):
 		return gen.ProfileDatabase{}, problem(http.StatusConflict, "profile_database_unsupported", "This setting does not apply to this database: the Local database has no repository settings, and only a git database can be writable.")
 	case err != nil:
 		return gen.ProfileDatabase{}, profileDatabaseProblem(err)
@@ -560,7 +562,7 @@ func (app *App) queueProfileDatabaseJob(ctx context.Context, id int64, action st
 			return err
 		}
 		if row.Kind == pcddatabase.KindLocal || row.RepoURL == nil {
-			return store.ErrPcdUnsupported
+			return pcdstore.ErrPcdUnsupported
 		}
 		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, args, &river.InsertOpts{UniqueOpts: pcdSyncUnique()}); err != nil {
 			return err
@@ -573,7 +575,7 @@ func (app *App) queueProfileDatabaseJob(ctx context.Context, id int64, action st
 			TargetID: fmt.Sprint(id), TargetName: row.Name, Outcome: auditevent.OutcomeOk, Diff: diff})
 	})
 	switch {
-	case errors.Is(err, store.ErrPcdUnsupported):
+	case errors.Is(err, pcdstore.ErrPcdUnsupported):
 		return gen.ProfileDatabase{}, problem(http.StatusConflict, "profile_database_unsupported", "The Local database has no upstream to pull.")
 	case err != nil:
 		return gen.ProfileDatabase{}, profileDatabaseProblem(err)
@@ -590,7 +592,7 @@ func (app *App) ListProfileDatabasePulls(ctx context.Context, id int64, params g
 	if err != nil {
 		return body, err
 	}
-	rows, next, err := app.store.ListPcdPulls(ctx, id, before, pcdLimit(params.Limit))
+	rows, next, err := app.pcdRepository().ListPcdPulls(ctx, id, before, pcdLimit(params.Limit))
 	if err != nil {
 		return body, profileDatabaseProblem(err)
 	}
@@ -649,7 +651,7 @@ func (app *App) ListProfileDatabaseEvents(ctx context.Context, id int64, params 
 	if err != nil {
 		return body, err
 	}
-	rows, next, err := app.store.ListPcdEvents(ctx, store.PcdEventFilter{DatabaseID: id, EntityID: entity, Before: before, Limit: pcdLimit(params.Limit)})
+	rows, next, err := app.pcdRepository().ListPcdEvents(ctx, pcdstore.PcdEventFilter{DatabaseID: id, EntityID: entity, Before: before, Limit: pcdLimit(params.Limit)})
 	if err != nil {
 		return body, profileDatabaseProblem(err)
 	}
@@ -668,10 +670,10 @@ func (app *App) ListProfileDatabaseEvents(ctx context.Context, id int64, params 
 // UnlinkProfileDatabase deletes a database (PRF-013), moving its in-use
 // entities to Local first when asked.
 func (app *App) UnlinkProfileDatabase(ctx context.Context, id int64, moveInUse bool) (gen.ProfileDatabaseUnlinkResult, error) {
-	var result store.PcdUnlinkResult
+	var result pcdstore.PcdUnlinkResult
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		var err error
-		if result, err = tx.UnlinkPcdDatabase(ctx, id, moveInUse); err != nil {
+		if result, err = app.pcdRepository().UnlinkPcdDatabaseTx(ctx, tx, id, moveInUse); err != nil {
 			return err
 		}
 		moved := make([]map[string]any, len(result.Moved))
@@ -681,12 +683,12 @@ func (app *App) UnlinkProfileDatabase(ctx context.Context, id int64, moveInUse b
 		return audit.Record(identity.AuditRecord{Action: profileDatabaseTarget + ".unlinked", TargetType: profileDatabaseTarget,
 			TargetID: fmt.Sprint(id), TargetName: result.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"moved": moved}})
 	})
-	var inUse *store.ErrPcdDatabaseInUse
+	var inUse *pcdstore.ErrPcdDatabaseInUse
 	switch {
 	case errors.As(err, &inUse):
 		return gen.ProfileDatabaseUnlinkResult{}, problem(http.StatusConflict, "profile_database_in_use",
 			"The database is in use: "+strings.Join(inUse.Referrers, "; ")+". Move the in-use profiles to Local to unlink it.")
-	case errors.Is(err, store.ErrPcdUnsupported):
+	case errors.Is(err, pcdstore.ErrPcdUnsupported):
 		return gen.ProfileDatabaseUnlinkResult{}, problem(http.StatusConflict, "profile_database_unsupported", "The Local database cannot be unlinked.")
 	case err != nil:
 		return gen.ProfileDatabaseUnlinkResult{}, profileDatabaseProblem(err)
@@ -717,10 +719,10 @@ func (w *pcdPreviewWorker) Work(ctx context.Context, job *river.Job[pcdPreviewAr
 
 // extensionTree is the prepared extension schema tree, or nil when the
 // manifest does not declare it (PRF-067).
-func extensionTree(prepared *pcd.Prepared) *store.PcdDependencyTree {
+func extensionTree(prepared *pcd.Prepared) *pcdstore.PcdDependencyTree {
 	ext := prepared.Extension
 	if ext == nil {
 		return nil
 	}
-	return &store.PcdDependencyTree{URL: ext.URL, Tag: ext.Tag, PcdTree: store.PcdTree{Commit: ext.Commit, Files: prepared.ExtensionFiles}}
+	return &pcdstore.PcdDependencyTree{URL: ext.URL, Tag: ext.Tag, PcdTree: pcdstore.PcdTree{Commit: ext.Commit, Files: prepared.ExtensionFiles}}
 }

@@ -1,9 +1,11 @@
-package store
+package pcdstore
 
 import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
@@ -43,7 +45,7 @@ func itoa(id int64) string {
 	return string(b)
 }
 
-func applyPull(t *testing.T, s *Store, db int64, commit string, renames []model.PcdRename, docs ...PcdPullDoc) PcdPullResult {
+func applyPull(t *testing.T, s *testStore, db int64, commit string, renames []model.PcdRename, docs ...PcdPullDoc) PcdPullResult {
 	t.Helper()
 	pin, err := s.ReadPcdPin(t.Context(), db)
 	pcdCheck(t, err)
@@ -58,9 +60,9 @@ func applyPull(t *testing.T, s *Store, db int64, commit string, renames []model.
 }
 
 func TestPcdPullLifecycle(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+		s := openTestStore(t, ctx, t.TempDir(), config)
 		db, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Synthetic", ShortName: "syn", RepoURL: "https://example.test/db", Branch: "v2"})
 		pcdCheck(t, err)
 		if _, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Other", ShortName: "oth", RepoURL: "https://example.test/o", Priority: 1}); !errors.Is(err, ErrPcdPriorityTaken) {
@@ -111,8 +113,8 @@ func TestPcdPullLifecycle(t *testing.T) {
 				candidate[k] = v
 			}
 			candidate["include_in_rename"] = pcdValue(t, "true")
-			pcdCheck(t, s.Transact(ctx, func(tx *Tx) error {
-				_, err := tx.EditPcdEntity(ctx, PcdEdit{EntityID: ids[name], ExpectedRevision: state.Revision, Layer: merge.LayerLocal, Candidate: candidate})
+			pcdCheck(t, s.Transact(ctx, func(tx *store.Tx) error {
+				_, err := s.EditPcdEntity(ctx, tx, PcdEdit{EntityID: ids[name], ExpectedRevision: state.Revision, Layer: merge.LayerLocal, Candidate: candidate})
 				return err
 			}))
 		}
@@ -149,8 +151,8 @@ func TestPcdPullLifecycle(t *testing.T) {
 			edited[k] = v
 		}
 		edited["description"] = pcdValue(t, `"mine"`)
-		pcdCheck(t, s.Transact(ctx, func(tx *Tx) error {
-			_, err := tx.EditPcdEntity(ctx, PcdEdit{EntityID: ids["Kept"], ExpectedRevision: kd.Revision, Layer: merge.LayerLocal, Candidate: edited})
+		pcdCheck(t, s.Transact(ctx, func(tx *store.Tx) error {
+			_, err := s.EditPcdEntity(ctx, tx, PcdEdit{EntityID: ids["Kept"], ExpectedRevision: kd.Revision, Layer: merge.LayerLocal, Candidate: edited})
 			return err
 		}))
 		if kd, _ = s.ReadPcdEntity(ctx, ids["Kept"]); kd.Create.Doc["description"] != pcdValue(t, `"mine"`) || kd.Origin != pcdentity.OriginDetached {

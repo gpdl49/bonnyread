@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -39,7 +41,7 @@ import (
 const profileEntityTarget = "profile_entity"
 
 func (app *App) GetProfileEntity(ctx context.Context, id int64) (gen.ProfileEntity, error) {
-	state, err := app.store.ReadPcdEntity(ctx, id)
+	state, err := app.pcdRepository().ReadPcdEntity(ctx, id)
 	if err != nil {
 		return gen.ProfileEntity{}, profileEntityProblem(err, "")
 	}
@@ -83,8 +85,8 @@ func (app *App) ReplaceProfileEntity(ctx context.Context, id int64, ifMatch stri
 	if err != nil {
 		return gen.ProfileEntityWrite{}, err
 	}
-	return app.writeProfileEntity(ctx, id, ifMatch, "edited", "/doc/", func(tx *store.Tx, revision int64, author string) (store.PcdWriteResult, error) {
-		return tx.EditPcdEntity(ctx, store.PcdEdit{EntityID: id, ExpectedRevision: revision, Layer: target, Candidate: candidate, AuthorID: author})
+	return app.writeProfileEntity(ctx, id, ifMatch, "edited", "/doc/", func(tx *store.Tx, revision int64, author string) (pcdstore.PcdWriteResult, error) {
+		return app.pcdRepository().EditPcdEntity(ctx, tx, pcdstore.PcdEdit{EntityID: id, ExpectedRevision: revision, Layer: target, Candidate: candidate, AuthorID: author})
 	})
 }
 
@@ -112,18 +114,18 @@ func (app *App) CreateProfileEntity(ctx context.Context, databaseID int64, input
 		if err != nil {
 			return err
 		}
-		if target, err := store.PcdLayerFor(database, layer); err != nil {
+		if target, err := pcdstore.PcdLayerFor(database, layer); err != nil {
 			return err
 		} else if target == merge.LayerDraft {
 			if err := requirePublishPermission(ctx); err != nil {
 				return err
 			}
 		}
-		id, err := tx.CreatePcdLocalEntity(ctx, store.PcdLocalCreate{DatabaseID: databaseID, Kind: merge.Aggregate(input.Kind), Layer: layer, Doc: doc, AuthorID: author})
+		id, err := app.pcdRepository().CreatePcdLocalEntity(ctx, tx, pcdstore.PcdLocalCreate{DatabaseID: databaseID, Kind: merge.Aggregate(input.Kind), Layer: layer, Doc: doc, AuthorID: author})
 		if err != nil {
 			return err
 		}
-		after, err := tx.LoadPcdEntity(ctx, id)
+		after, err := app.pcdRepository().LoadPcdEntity(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -154,11 +156,11 @@ func (app *App) DeleteProfileEntity(ctx context.Context, id int64, ifMatch strin
 	}
 	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
 	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		before, err := tx.LoadPcdEntity(ctx, id)
+		before, err := app.pcdRepository().LoadPcdEntity(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.DeletePcdEntity(ctx, store.PcdDelete{EntityID: id, ExpectedRevision: revision, Layer: target, AuthorID: author}); err != nil {
+		if _, err := app.pcdRepository().DeletePcdEntity(ctx, tx, pcdstore.PcdDelete{EntityID: id, ExpectedRevision: revision, Layer: target, AuthorID: author}); err != nil {
 			return err
 		}
 		return audit.Record(identity.AuditRecord{Action: profileEntityTarget + ".deleted", TargetType: profileEntityTarget, TargetID: fmt.Sprint(id),
@@ -175,8 +177,8 @@ func (app *App) ResetProfileEntity(ctx context.Context, id int64, ifMatch string
 	if input.Paths != nil {
 		paths = append([]string{}, *input.Paths...)
 	}
-	return app.writeProfileEntity(ctx, id, ifMatch, "reset", "/effective/", func(tx *store.Tx, revision int64, _ string) (store.PcdWriteResult, error) {
-		return tx.ResetPcdEntity(ctx, store.PcdReset{EntityID: id, ExpectedRevision: revision, Layer: merge.LayerLocal, Paths: paths})
+	return app.writeProfileEntity(ctx, id, ifMatch, "reset", "/effective/", func(tx *store.Tx, revision int64, _ string) (pcdstore.PcdWriteResult, error) {
+		return app.pcdRepository().ResetPcdEntity(ctx, tx, pcdstore.PcdReset{EntityID: id, ExpectedRevision: revision, Layer: merge.LayerLocal, Paths: paths})
 	})
 }
 
@@ -185,8 +187,8 @@ func (app *App) ResolveProfileEntityConflicts(ctx context.Context, id int64, ifM
 	for i, r := range input.Resolutions {
 		requests[i] = merge.ResolutionRequest{Layer: merge.LayerLocal, Path: r.Path, Resolution: merge.Resolution(r.Resolution)}
 	}
-	return app.writeProfileEntity(ctx, id, ifMatch, "conflicts_resolved", "/effective/", func(tx *store.Tx, revision int64, author string) (store.PcdWriteResult, error) {
-		return tx.ResolvePcdConflicts(ctx, store.PcdResolution{EntityID: id, ExpectedRevision: revision, Requests: requests, AuthorID: author})
+	return app.writeProfileEntity(ctx, id, ifMatch, "conflicts_resolved", "/effective/", func(tx *store.Tx, revision int64, author string) (pcdstore.PcdWriteResult, error) {
+		return app.pcdRepository().ResolvePcdConflicts(ctx, tx, pcdstore.PcdResolution{EntityID: id, ExpectedRevision: revision, Requests: requests, AuthorID: author})
 	})
 }
 
@@ -194,7 +196,7 @@ func (app *App) ResolveProfileEntityConflicts(ctx context.Context, id int64, ifM
 // single transaction, then returns the entity as committed. Any error,
 // including a failed audit insert, rolls the patch change back.
 func (app *App) writeProfileEntity(ctx context.Context, id int64, ifMatch, action, pointer string,
-	write func(tx *store.Tx, revision int64, author string) (store.PcdWriteResult, error),
+	write func(tx *store.Tx, revision int64, author string) (pcdstore.PcdWriteResult, error),
 ) (gen.ProfileEntityWrite, error) {
 	revision := httpapi.ParseProfileEntityETag(ifMatch)
 	if revision == 0 {
@@ -203,7 +205,7 @@ func (app *App) writeProfileEntity(ctx context.Context, id int64, ifMatch, actio
 	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
 	var body gen.ProfileEntityWrite
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		before, err := tx.LoadPcdEntity(ctx, id)
+		before, err := app.pcdRepository().LoadPcdEntity(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -211,7 +213,7 @@ func (app *App) writeProfileEntity(ctx context.Context, id int64, ifMatch, actio
 		if err != nil {
 			return err
 		}
-		after, err := tx.LoadPcdEntity(ctx, id)
+		after, err := app.pcdRepository().LoadPcdEntity(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -233,7 +235,7 @@ func (app *App) writeProfileEntity(ctx context.Context, id int64, ifMatch, actio
 
 // patchDiff is the audit diff of a write: the revisions and every stored
 // patch that changed, keyed by layer and path, before and after.
-func patchDiff(before, after store.PcdEntityState) map[string]any {
+func patchDiff(before, after pcdstore.PcdEntityState) map[string]any {
 	index := func(patches []merge.Patch) map[string]merge.Patch {
 		out := make(map[string]merge.Patch, len(patches))
 		for _, p := range patches {
@@ -269,7 +271,7 @@ func patchDiff(before, after store.PcdEntityState) map[string]any {
 	}
 }
 
-func profileEntityBody(state store.PcdEntityState) (gen.ProfileEntity, error) {
+func profileEntityBody(state pcdstore.PcdEntityState) (gen.ProfileEntity, error) {
 	if state.Origin == pcdentity.OriginUpstream && !state.UpstreamPresent {
 		return gen.ProfileEntity{}, problem(http.StatusConflict, "profile_entity_unsupported",
 			"Upstream removed this entity; it is no longer served.")
@@ -290,7 +292,7 @@ func profileEntityBody(state store.PcdEntityState) (gen.ProfileEntity, error) {
 		Effective: make(map[string]any, len(merged.Effective)),
 		Patches:   make([]gen.ProfilePatch, 0, len(state.Patches)+2),
 	}
-	for _, entry := range []*store.PcdEntityPatch{state.Create, state.Delete} {
+	for _, entry := range []*pcdstore.PcdEntityPatch{state.Create, state.Delete} {
 		if entry != nil {
 			body.Patches = append(body.Patches, patchBody(entry.Patch))
 		}
@@ -364,12 +366,12 @@ func profileEntityProblem(err error, pointer string) error {
 		return err
 	case ent.IsNotFound(err):
 		return problem(http.StatusNotFound, "not_found", "Profile entity not found")
-	case errors.Is(err, store.ErrPcdStaleRevision):
+	case errors.Is(err, pcdstore.ErrPcdStaleRevision):
 		return problem(http.StatusPreconditionFailed, "precondition_failed", "The profile entity changed. Reload it and try again.")
-	case errors.Is(err, store.ErrPcdUnsupported):
+	case errors.Is(err, pcdstore.ErrPcdUnsupported):
 		return problem(http.StatusConflict, "profile_entity_unsupported", "This profile entity cannot be changed this way.")
-	case errors.As(err, new(*store.ErrPcdReferenced)):
-		var referenced *store.ErrPcdReferenced
+	case errors.As(err, new(*pcdstore.ErrPcdReferenced)):
+		var referenced *pcdstore.ErrPcdReferenced
 		errors.As(err, &referenced)
 		return problem(http.StatusConflict, "profile_entity_in_use", referenced.Error())
 	case errors.Is(err, merge.ErrStaleConflict):

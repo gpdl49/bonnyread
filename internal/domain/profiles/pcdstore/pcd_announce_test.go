@@ -1,9 +1,11 @@
-package store
+package pcdstore
 
 import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
@@ -15,9 +17,9 @@ import (
 // Announce-metadata conditions materialise into payloads the engine compiles
 // (PRF-069); an indexer scope it cannot evaluate never matches (PRF-070).
 func TestPcdMaterialiseAnnounceConditions(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+		s := openTestStore(t, ctx, t.TempDir(), config)
 		db, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Synthetic", ShortName: "syn", RepoURL: "https://example.test/db"})
 		pcdCheck(t, err)
 		condition := func(typ, params string) string {

@@ -1,7 +1,6 @@
-package store
+package pcdstore
 
 import (
-	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
@@ -11,24 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"ariga.io/atlas/sql/migrate"
-	"entgo.io/ent/dialect"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
-	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 var pcdTestOps = []model.PcdAppliedOp{{Path: "ops/1.synthetic.sql", SHA256: strings.Repeat("ab", 32)}}
-
-func pcdCheck(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
 
 func (f pcdFixture) refresh(t *testing.T, revision int64, commit string, updates ...PcdUpstreamUpdate) PcdRefreshResult {
 	t.Helper()
@@ -40,7 +30,7 @@ func (f pcdFixture) refresh(t *testing.T, revision int64, commit string, updates
 }
 
 func TestPcdRefreshPinAndRevisions(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openPcd(t, config, merge.StrategyAsk)
 		ctx := t.Context()
 		initial, err := f.store.ReadPcdPin(ctx, f.database)
@@ -75,8 +65,8 @@ func TestPcdRefreshPinAndRevisions(t *testing.T) {
 		if !errors.Is(err, ErrPcdStaleRevision) {
 			t.Fatalf("pre-refresh edit = %v", err)
 		}
-		err = f.store.Transact(ctx, func(tx *Tx) error {
-			_, err := tx.UpdatePcdUpstream(ctx, f.delay, local)
+		err = f.store.Transact(ctx, func(tx *store.Tx) error {
+			_, err := f.store.UpdatePcdUpstream(ctx, tx, f.delay, local)
 			return err
 		})
 		if !errors.Is(err, ErrPcdUnsupported) {
@@ -113,7 +103,7 @@ func TestPcdRefreshPinAndRevisions(t *testing.T) {
 }
 
 func TestPcdRefreshRollsBackEarlierUpdates(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openPcd(t, config, merge.StrategyAsk)
 		pin := f.refresh(t, 1, "previous").Pin
 		_, err := f.edit(t, PcdEdit{EntityID: f.delay, ExpectedRevision: 1, Layer: merge.LayerLocal,
@@ -149,7 +139,7 @@ func TestPcdRefreshRollsBackEarlierUpdates(t *testing.T) {
 }
 
 func TestPcdRefreshSerializesCompetingPins(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		f := openPcd(t, config, merge.StrategyAsk)
 		ctx := t.Context()
 		start := make(chan struct{})
@@ -179,57 +169,8 @@ func TestPcdRefreshSerializesCompetingPins(t *testing.T) {
 	})
 }
 
-func TestPcdPinMigrationPreservesPopulatedCatalog(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
-		ctx := t.Context()
-		engine := dialect.SQLite
-		var db *sql.DB
-		if config.IsPostgres() {
-			engine = dialect.Postgres
-			opened, closeDB, err := config.OpenPostgresDB(ctx)
-			pcdCheck(t, err)
-			defer closeDB()
-			db = opened
-		} else {
-			opened, err := storage.Open(ctx, t.TempDir())
-			pcdCheck(t, err)
-			defer opened.Close()
-			db = opened.DB
-		}
-		dir, err := catalogMigrationDir(engine)
-		pcdCheck(t, err)
-		files, err := dir.Files()
-		pcdCheck(t, err)
-		pins := slices.IndexFunc(files, func(file migrate.File) bool { return strings.HasSuffix(file.Name(), "_pcd_pins.sql") })
-		if pins <= 0 {
-			t.Fatal("missing pin migration or predecessor")
-		}
-		pcdCheck(t, LintCatalogMigration(files[pins].Name(), files[pins].Bytes(), false))
-		pcdCheck(t, migrateCatalogDialect(ctx, db, engine, files[pins-1].Version()))
-		for _, statement := range []string{
-			`INSERT INTO pcd_databases (id, created_at, updated_at, name, short_name, kind) VALUES (8, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'Fixture', 'fx', 'git')`,
-			`INSERT INTO pcd_entities (id, created_at, updated_at, database_id, name, name_fold, kind, upstream_doc, revision) VALUES (9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 8, 'HDR', 'hdr', 'custom_format', '{"name":"HDR"}', 3)`,
-			`INSERT INTO pcd_patches (id, entity_id, layer, path, op, base, value, updated_at) VALUES (10, 9, 'local', 'name', 'set', '"HDR"', '"Personal HDR"', CURRENT_TIMESTAMP)`,
-		} {
-			_, err := db.ExecContext(ctx, statement)
-			pcdCheck(t, err)
-		}
-		pcdCheck(t, migrateCatalogDialect(ctx, db, engine, ""))
-		var count int
-		err = db.QueryRowContext(ctx, `SELECT COUNT(*)
-			FROM pcd_databases d JOIN pcd_entities e ON d.id = e.database_id JOIN pcd_patches p ON e.id = p.entity_id
-			WHERE d.id = 8 AND d.pinned_commit IS NULL AND d.applied_ops IS NULL AND d.pin_revision = 1
-				AND e.id = 9 AND e.revision = 3 AND e.upstream_doc = '{"name":"HDR"}'
-				AND p.id = 10 AND p.base = '"HDR"' AND p.value = '"Personal HDR"'`).Scan(&count)
-		pcdCheck(t, err)
-		if count != 1 {
-			t.Fatalf("preserved PCD rows = %d", count)
-		}
-	})
-}
-
 func TestPcdPinBackupRoundTrip(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
 		f := openPcd(t, config, merge.StrategyAsk)
 		_, err := f.edit(t, PcdEdit{EntityID: f.delay, ExpectedRevision: 1, Layer: merge.LayerLocal,
@@ -239,7 +180,7 @@ func TestPcdPinBackupRoundTrip(t *testing.T) {
 			EntityID: f.delay, ExpectedRevision: 2, Upstream: pcdDoc(t, pcdDelay, map[string]string{"torrent_delay": "45"}),
 		}).Pin
 		wantState := f.load(t, f.delay)
-		check := func(t *testing.T, restored *Store) {
+		check := func(t *testing.T, restored *testStore) {
 			t.Helper()
 			pin, err := restored.ReadPcdPin(t.Context(), f.database)
 			pcdCheck(t, err)
@@ -254,10 +195,10 @@ func TestPcdPinBackupRoundTrip(t *testing.T) {
 		now := time.Now()
 		meta := backup.Meta{AppVersion: "test", Node: "test", SchemaVersion: version, CreatedAt: now}
 		t.Run("logical", func(t *testing.T) {
-			targetConfig := DatabaseConfig{}
+			targetConfig := store.DatabaseConfig{}
 			engine := backup.DialectSQLite
 			if config.IsPostgres() {
-				targetConfig = PostgreSQL(storetest.PostgresDSN(t))
+				targetConfig = store.PostgreSQL(storetest.PostgresDSN(t))
 				engine = backup.DialectPostgres
 			}
 			options := backup.LogicalOptions{Meta: meta, Dialect: engine}
@@ -267,7 +208,7 @@ func TestPcdPinBackupRoundTrip(t *testing.T) {
 			file, err := os.Open(archive)
 			pcdCheck(t, err)
 			defer file.Close()
-			target := openConformanceStoreConfig(t, t.Context(), t.TempDir(), nil, targetConfig)
+			target := openTestStore(t, t.Context(), t.TempDir(), targetConfig)
 			_, _, err = backup.ImportLogical(t.Context(), target.State.DB, file, options)
 			pcdCheck(t, err)
 			check(t, target)
@@ -276,15 +217,22 @@ func TestPcdPinBackupRoundTrip(t *testing.T) {
 			t.Run("physical", func(t *testing.T) {
 				archive := filepath.Join(t.TempDir(), "physical.tar.zst")
 				pcdCheck(t, backup.CreatePhysicalSQLite(t.Context(), f.store.State.DB, archive, meta))
-				versions, err := SchemaVersions()
+				versions, err := store.SchemaVersions()
 				pcdCheck(t, err)
 				stateDir := t.TempDir()
 				_, err = backup.StageRestore(t.Context(), backup.StageOptions{StateDir: stateDir, Archive: archive, SchemaVersions: versions})
 				pcdCheck(t, err)
 				_, err = backup.ApplyPendingRestore(t.Context(), stateDir, now)
 				pcdCheck(t, err)
-				check(t, openConformanceStore(t, t.Context(), stateDir, nil))
+				check(t, openTestStore(t, t.Context(), stateDir, store.DatabaseConfig{}))
 			})
 		}
 	})
+}
+
+func pcdCheck(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
 }

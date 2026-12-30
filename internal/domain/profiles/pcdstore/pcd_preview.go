@@ -1,4 +1,4 @@
-package store
+package pcdstore
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 	"maps"
 	"slices"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
@@ -22,8 +24,8 @@ var errPcdPreviewRollback = errors.New("update preview rolls back")
 // pull is applied, so the caller can evaluate the library against the old
 // and the new materialised profiles (PRF-094).
 type PcdPreviewHooks struct {
-	Before func(ctx context.Context, tx *Tx) error
-	After  func(ctx context.Context, tx *Tx) error
+	Before func(ctx context.Context, tx *store.Tx) error
+	After  func(ctx context.Context, tx *store.Tx) error
 }
 
 type pcdPreviewEntity struct {
@@ -33,7 +35,7 @@ type pcdPreviewEntity struct {
 	doc        string
 }
 
-func (tx *Tx) pcdPreviewSnapshot(ctx context.Context, databaseID int64) (map[int64]pcdPreviewEntity, error) {
+func (repo *Repository) pcdPreviewSnapshot(ctx context.Context, tx *store.Tx, databaseID int64) (map[int64]pcdPreviewEntity, error) {
 	rows, err := tx.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(databaseID)).All(ctx)
 	if err != nil {
 		return nil, err
@@ -53,12 +55,12 @@ func (tx *Tx) pcdPreviewSnapshot(ctx context.Context, databaseID int64) (map[int
 // rolled back and reports what it would change: aggregates with field
 // diffs and renames, the conflicts the database's strategy would leave
 // pending, and whatever the hooks measure (PRF-094). Nothing is stored.
-func (store *Store) PreviewPcdPull(ctx context.Context, pull PcdPullApply, hooks PcdPreviewHooks) (model.PcdUpdatePreview, error) {
+func (repo *Repository) PreviewPcdPull(ctx context.Context, pull PcdPullApply, hooks PcdPreviewHooks) (model.PcdUpdatePreview, error) {
 	preview := model.PcdUpdatePreview{Commit: pull.Commit, BuiltAt: time.Now().UTC(),
 		Changes: []model.PcdPreviewChange{}, Conflicts: []model.PcdPreviewConflict{}, Profiles: []model.PcdPreviewProfileSlot{}}
 	pull.OnNewConflicts = nil
-	err := store.Transact(ctx, func(tx *Tx) error {
-		database, err := tx.lockPcdDatabase(ctx, pull.DatabaseID)
+	err := repo.db.Transact(ctx, func(tx *store.Tx) error {
+		database, err := repo.lockPcdDatabase(ctx, tx, pull.DatabaseID)
 		if err != nil {
 			return err
 		}
@@ -66,11 +68,11 @@ func (store *Store) PreviewPcdPull(ctx context.Context, pull PcdPullApply, hooks
 			preview.FromCommit = *database.PinnedCommit
 		}
 		pull.ExpectedPinRevision = database.PinRevision
-		before, err := tx.pcdPreviewSnapshot(ctx, database.ID)
+		before, err := repo.pcdPreviewSnapshot(ctx, tx, database.ID)
 		if err != nil {
 			return err
 		}
-		pendingBefore, err := tx.pcdPendingPatches(ctx, database.ID)
+		pendingBefore, err := repo.pcdPendingPatches(ctx, tx, database.ID)
 		if err != nil {
 			return err
 		}
@@ -79,12 +81,12 @@ func (store *Store) PreviewPcdPull(ctx context.Context, pull PcdPullApply, hooks
 				return err
 			}
 		}
-		result, err := tx.applyPcdPull(ctx, pull)
+		result, err := repo.applyPcdPull(ctx, tx, pull)
 		if err != nil {
 			return err
 		}
 		preview.Stats = result.Stats
-		after, err := tx.pcdPreviewSnapshot(ctx, database.ID)
+		after, err := repo.pcdPreviewSnapshot(ctx, tx, database.ID)
 		if err != nil {
 			return err
 		}
@@ -93,7 +95,7 @@ func (store *Store) PreviewPcdPull(ctx context.Context, pull PcdPullApply, hooks
 		for _, p := range pendingBefore {
 			known[pendingKey(p.EntityID, string(p.Layer), p.Path)] = true
 		}
-		pending, err := tx.pcdPendingPatches(ctx, database.ID)
+		pending, err := repo.pcdPendingPatches(ctx, tx, database.ID)
 		if err != nil {
 			return err
 		}
@@ -192,6 +194,6 @@ func docFields(before, after string) []model.PcdPreviewField {
 }
 
 // StorePcdUpdatePreview stores the latest preview of a database.
-func (store *Store) StorePcdUpdatePreview(ctx context.Context, databaseID int64, preview model.PcdUpdatePreview) error {
-	return store.Catalog.PcdDatabase.UpdateOneID(databaseID).SetUpdatePreview(&preview).Exec(ctx)
+func (repo *Repository) StorePcdUpdatePreview(ctx context.Context, databaseID int64, preview model.PcdUpdatePreview) error {
+	return repo.db.Catalog.PcdDatabase.UpdateOneID(databaseID).SetUpdatePreview(&preview).Exec(ctx)
 }

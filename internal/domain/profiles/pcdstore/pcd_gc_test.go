@@ -1,9 +1,11 @@
-package store
+package pcdstore
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdblob"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdtreefile"
@@ -12,9 +14,9 @@ import (
 // PRF-018: housekeeping drops manifests nothing pins and blobs no manifest
 // lists, and keeps everything a pin or a pinned schema tag uses.
 func TestPcdCollectGarbage(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+		s := openTestStore(t, ctx, t.TempDir(), config)
 		db, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Synthetic", ShortName: "syn", RepoURL: "https://example.test/db"})
 		pcdCheck(t, err)
 		applyPull(t, s, db, "c1", nil)

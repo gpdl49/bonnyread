@@ -1,4 +1,4 @@
-package store
+package pcdstore
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
@@ -58,19 +60,19 @@ type PcdUnlinkResult struct {
 
 // UnlinkPcdDatabase deletes a database (PRF-013). moveToLocal clones the
 // in-use entities into Local and repoints their referrers first.
-func (store *Store) UnlinkPcdDatabase(ctx context.Context, id int64, moveToLocal bool) (PcdUnlinkResult, error) {
+func (repo *Repository) UnlinkPcdDatabase(ctx context.Context, id int64, moveToLocal bool) (PcdUnlinkResult, error) {
 	var out PcdUnlinkResult
-	err := store.Transact(ctx, func(tx *Tx) error {
+	err := repo.db.Transact(ctx, func(tx *store.Tx) error {
 		var err error
-		out, err = tx.UnlinkPcdDatabase(ctx, id, moveToLocal)
+		out, err = repo.UnlinkPcdDatabaseTx(ctx, tx, id, moveToLocal)
 		return err
 	})
 	return out, err
 }
 
 // UnlinkPcdDatabase runs an unlink in the caller's transaction.
-func (tx *Tx) UnlinkPcdDatabase(ctx context.Context, id int64, moveToLocal bool) (PcdUnlinkResult, error) {
-	database, err := tx.lockPcdDatabase(ctx, id)
+func (repo *Repository) UnlinkPcdDatabaseTx(ctx context.Context, tx *store.Tx, id int64, moveToLocal bool) (PcdUnlinkResult, error) {
+	database, err := repo.lockPcdDatabase(ctx, tx, id)
 	if err != nil {
 		return PcdUnlinkResult{}, err
 	}
@@ -87,7 +89,7 @@ func (tx *Tx) UnlinkPcdDatabase(ctx context.Context, id int64, moveToLocal bool)
 	var referrers []string
 	for _, row := range rows {
 		byID[row.ID] = row
-		inUse, err := tx.pcdReferenced(ctx, row)
+		inUse, err := repo.pcdReferenced(ctx, tx, row)
 		if err != nil {
 			return out, err
 		}
@@ -100,7 +102,7 @@ func (tx *Tx) UnlinkPcdDatabase(ctx context.Context, id int64, moveToLocal bool)
 		return out, &ErrPcdDatabaseInUse{Referrers: referrers}
 	}
 	if len(used) > 0 {
-		if out.Moved, err = tx.moveToLocal(ctx, byID, used); err != nil {
+		if out.Moved, err = repo.moveToLocal(ctx, tx, byID, used); err != nil {
 			return out, err
 		}
 	}
@@ -114,7 +116,7 @@ func (tx *Tx) UnlinkPcdDatabase(ctx context.Context, id int64, moveToLocal bool)
 			return out, err
 		}
 	}
-	if _, err := tx.MaterialisePcd(ctx, id); err != nil {
+	if _, err := repo.MaterialisePcd(ctx, tx, id); err != nil {
 		return out, err
 	}
 	for _, check := range []func() (bool, error){
@@ -153,12 +155,12 @@ func (tx *Tx) UnlinkPcdDatabase(ctx context.Context, id int64, moveToLocal bool)
 
 // moveToLocal clones used entities and their closure into Local and
 // repoints the referrers of the used ones.
-func (tx *Tx) moveToLocal(ctx context.Context, byID map[int64]*ent.PcdEntity, used []*ent.PcdEntity) ([]PcdMovedEntity, error) {
+func (repo *Repository) moveToLocal(ctx context.Context, tx *store.Tx, byID map[int64]*ent.PcdEntity, used []*ent.PcdEntity) ([]PcdMovedEntity, error) {
 	local, err := tx.Catalog.PcdDatabase.Query().Where(pcddatabase.KindEQ(pcddatabase.KindLocal)).First(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("the Local database: %w", err)
 	}
-	if local, err = tx.lockPcdDatabase(ctx, local.ID); err != nil {
+	if local, err = repo.lockPcdDatabase(ctx, tx, local.ID); err != nil {
 		return nil, err
 	}
 	docs := map[int64]map[string]merge.Value{}
@@ -166,7 +168,7 @@ func (tx *Tx) moveToLocal(ctx context.Context, byID map[int64]*ent.PcdEntity, us
 		if d, ok := docs[id]; ok {
 			return d, nil
 		}
-		state, err := tx.LoadPcdEntity(ctx, id)
+		state, err := repo.LoadPcdEntity(ctx, tx, id)
 		if err != nil {
 			return nil, err
 		}
@@ -240,7 +242,7 @@ func (tx *Tx) moveToLocal(ctx context.Context, byID map[int64]*ent.PcdEntity, us
 		}
 		taken[string(row.Kind)+"\x00"+validate.FoldName(name)] = true
 		clone["name"], _ = merge.ValueOf(name)
-		to, err := tx.CreatePcdLocalEntity(ctx, PcdLocalCreate{DatabaseID: local.ID, Kind: merge.Aggregate(row.Kind), Layer: merge.LayerDraft, Doc: clone})
+		to, err := repo.CreatePcdLocalEntity(ctx, tx, PcdLocalCreate{DatabaseID: local.ID, Kind: merge.Aggregate(row.Kind), Layer: merge.LayerDraft, Doc: clone})
 		if err != nil {
 			return nil, fmt.Errorf("clone %s %q: %w", row.Kind, row.Name, err)
 		}
@@ -248,7 +250,7 @@ func (tx *Tx) moveToLocal(ctx context.Context, byID map[int64]*ent.PcdEntity, us
 		moved = append(moved, PcdMovedEntity{From: id, To: to, Kind: merge.Aggregate(row.Kind), Name: name})
 	}
 	for _, row := range used {
-		if err := tx.repoint(ctx, row, mapping[row.ID]); err != nil {
+		if err := repo.repoint(ctx, tx, row, mapping[row.ID]); err != nil {
 			return nil, err
 		}
 	}
@@ -257,7 +259,7 @@ func (tx *Tx) moveToLocal(ctx context.Context, byID map[int64]*ent.PcdEntity, us
 
 // repoint moves the referrers of an entity's materialised row to the row
 // of its clone.
-func (tx *Tx) repoint(ctx context.Context, row *ent.PcdEntity, to int64) error {
+func (repo *Repository) repoint(ctx context.Context, tx *store.Tx, row *ent.PcdEntity, to int64) error {
 	switch row.Kind {
 	case pcdentity.KindQualityProfile:
 		// One row per media kind; each kind's referrers move to the

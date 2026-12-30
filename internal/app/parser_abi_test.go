@@ -91,9 +91,6 @@ func TestPluginParserABI(t *testing.T) {
 
 func TestPcdFormatFactsUsesAppParser(t *testing.T) {
 	app := openIdentityApp(t, nil).core
-	if app.store.PcdFormatFacts == nil {
-		t.Fatal("PCD materialisation has no parser projection")
-	}
 	for _, test := range []struct {
 		domain, title, resolution string
 	}{
@@ -101,7 +98,7 @@ func TestPcdFormatFactsUsesAppParser(t *testing.T) {
 		{"tv", "Harbor.Signal.S02.2160p.WEB-DL.HEVC-QUAY", "2160p"},
 		{"tv", "Harbor Signal 720p HDTV x264-QUAY", "720p"},
 	} {
-		facts, err := app.store.PcdFormatFacts(test.domain, test.title)
+		facts, err := app.pcdRepository().ParseFormatFacts(test.domain, test.title)
 		if err != nil || !facts.Resolution.Known || facts.Resolution.Value != test.resolution {
 			t.Errorf("%s %q: resolution = %+v, error = %v", test.domain, test.title, facts.Resolution, err)
 		}

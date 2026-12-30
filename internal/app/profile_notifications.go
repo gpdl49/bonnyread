@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -38,7 +40,7 @@ func pcdSyncActor() contract.Actor { return contract.Actor{Type: "system", ID: p
 
 // notifyUpdateBlocked is the OnBlocked hook of a pull failure. A failing op
 // names its file; any other block is the compatibility gate (PRF-004..006).
-func notifyUpdateBlocked(failure store.PcdPullFailure) func(context.Context, *store.Tx, *ent.PcdDatabase) error {
+func notifyUpdateBlocked(failure pcdstore.PcdPullFailure) func(context.Context, *store.Tx, *ent.PcdDatabase) error {
 	return func(ctx context.Context, tx *store.Tx, database *ent.PcdDatabase) error {
 		reason := "incompatible"
 		data := gen.NotificationProfileData{Commit: optional(failure.Target), File: optional(failure.File)}
@@ -50,7 +52,7 @@ func notifyUpdateBlocked(failure store.PcdPullFailure) func(context.Context, *st
 	}
 }
 
-func notifyConflictsPending(ctx context.Context, tx *store.Tx, database *ent.PcdDatabase, conflicts store.PcdNewConflicts) error {
+func notifyConflictsPending(ctx context.Context, tx *store.Tx, database *ent.PcdDatabase, conflicts pcdstore.PcdNewConflicts) error {
 	data := gen.NotificationProfileData{Commit: optional(conflicts.Commit), Conflicts: &conflicts.Count}
 	if e := conflicts.Entity; e != nil {
 		data.EntityId = optional(strconv.FormatInt(e.ID, 10))

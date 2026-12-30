@@ -1,10 +1,12 @@
-package store
+package pcdstore
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -36,11 +38,11 @@ type PcdLinkSpec struct {
 }
 
 // LinkPcdDatabase stores a new git or bundled database.
-func (store *Store) LinkPcdDatabase(ctx context.Context, spec PcdLinkSpec) (int64, error) {
+func (repo *Repository) LinkPcdDatabase(ctx context.Context, spec PcdLinkSpec) (int64, error) {
 	var id int64
-	err := store.Transact(ctx, func(tx *Tx) error {
+	err := repo.db.Transact(ctx, func(tx *store.Tx) error {
 		var err error
-		id, err = tx.LinkPcdDatabase(ctx, spec)
+		id, err = repo.LinkPcdDatabaseTx(ctx, tx, spec)
 		return err
 	})
 	return id, err
@@ -48,7 +50,7 @@ func (store *Store) LinkPcdDatabase(ctx context.Context, spec PcdLinkSpec) (int6
 
 // LinkPcdDatabase stores a new git or bundled database in the caller's
 // transaction.
-func (tx *Tx) LinkPcdDatabase(ctx context.Context, spec PcdLinkSpec) (int64, error) {
+func (repo *Repository) LinkPcdDatabaseTx(ctx context.Context, tx *store.Tx, spec PcdLinkSpec) (int64, error) {
 	priority := spec.Priority
 	if priority == 0 {
 		top, err := tx.Catalog.PcdDatabase.Query().Where(pcddatabase.PriorityNotNil()).
@@ -62,7 +64,7 @@ func (tx *Tx) LinkPcdDatabase(ctx context.Context, spec PcdLinkSpec) (int64, err
 			priority = *top.Priority + 1
 		}
 	}
-	if err := tx.checkPcdPriority(ctx, 0, priority); err != nil {
+	if err := repo.checkPcdPriority(ctx, tx, 0, priority); err != nil {
 		return 0, err
 	}
 	kind := spec.Kind
@@ -104,9 +106,9 @@ func (tx *Tx) LinkPcdDatabase(ctx context.Context, spec PcdLinkSpec) (int64, err
 // profile database exists yet. It returns the default database's id, or 0
 // when a database already existed. Two nodes seeding at once collide on the
 // unique names; the loser seeds nothing.
-func (store *Store) SeedPcdDefaults(ctx context.Context, spec PcdLinkSpec) (int64, error) {
+func (repo *Repository) SeedPcdDefaults(ctx context.Context, spec PcdLinkSpec) (int64, error) {
 	var id int64
-	err := store.Transact(ctx, func(tx *Tx) error {
+	err := repo.db.Transact(ctx, func(tx *store.Tx) error {
 		exists, err := tx.Catalog.PcdDatabase.Query().Exist(ctx)
 		if err != nil || exists {
 			return err
@@ -115,7 +117,7 @@ func (store *Store) SeedPcdDefaults(ctx context.Context, spec PcdLinkSpec) (int6
 			SetWritable(true).Exec(ctx); err != nil {
 			return err
 		}
-		id, err = tx.LinkPcdDatabase(ctx, spec)
+		id, err = repo.LinkPcdDatabaseTx(ctx, tx, spec)
 		return err
 	})
 	if ent.IsConstraintError(err) {
@@ -141,13 +143,13 @@ type PcdSettings struct {
 }
 
 // UpdatePcdSettings applies settings under the database lock (PRF-104).
-func (store *Store) UpdatePcdSettings(ctx context.Context, id int64, settings PcdSettings) error {
-	return store.Transact(ctx, func(tx *Tx) error { return store.UpdatePcdSettingsTx(ctx, tx, id, settings) })
+func (repo *Repository) UpdatePcdSettings(ctx context.Context, id int64, settings PcdSettings) error {
+	return repo.db.Transact(ctx, func(tx *store.Tx) error { return repo.UpdatePcdSettingsTx(ctx, tx, id, settings) })
 }
 
 // UpdatePcdSettingsTx applies settings in the caller's transaction.
-func (store *Store) UpdatePcdSettingsTx(ctx context.Context, tx *Tx, id int64, settings PcdSettings) error {
-	database, err := tx.lockPcdDatabase(ctx, id)
+func (repo *Repository) UpdatePcdSettingsTx(ctx context.Context, tx *store.Tx, id int64, settings PcdSettings) error {
+	database, err := repo.lockPcdDatabase(ctx, tx, id)
 	if err != nil {
 		return err
 	}
@@ -168,7 +170,7 @@ func (store *Store) UpdatePcdSettingsTx(ctx context.Context, tx *Tx, id int64, s
 		update.SetBranch(*settings.Branch)
 	}
 	if settings.Priority != nil {
-		if err := tx.checkPcdPriority(ctx, database.ID, *settings.Priority); err != nil {
+		if err := repo.checkPcdPriority(ctx, tx, database.ID, *settings.Priority); err != nil {
 			return err
 		}
 		update.SetPriority(*settings.Priority)
@@ -195,11 +197,11 @@ func (store *Store) UpdatePcdSettingsTx(ctx context.Context, tx *Tx, id int64, s
 }
 
 // ReadPcdDatabase returns one database with its counts.
-func (store *Store) ReadPcdDatabase(ctx context.Context, id int64) (PcdDatabaseSummary, error) {
-	if _, err := store.Catalog.PcdDatabase.Get(ctx, id); err != nil {
+func (repo *Repository) ReadPcdDatabase(ctx context.Context, id int64) (PcdDatabaseSummary, error) {
+	if _, err := repo.db.Catalog.PcdDatabase.Get(ctx, id); err != nil {
 		return PcdDatabaseSummary{}, err
 	}
-	rows, _, err := store.ListPcdDatabases(ctx, id-1, 1)
+	rows, _, err := repo.ListPcdDatabases(ctx, id-1, 1)
 	if err != nil {
 		return PcdDatabaseSummary{}, err
 	}
@@ -210,14 +212,14 @@ func (store *Store) ReadPcdDatabase(ctx context.Context, id int64) (PcdDatabaseS
 }
 
 // RecordPcdCheck stores the branch head seen by a check (PRF-010).
-func (store *Store) RecordPcdCheck(ctx context.Context, id int64, head string) error {
-	return store.Catalog.PcdDatabase.UpdateOneID(id).SetRemoteHead(head).SetCheckedAt(time.Now().UTC()).Exec(ctx)
+func (repo *Repository) RecordPcdCheck(ctx context.Context, id int64, head string) error {
+	return repo.db.Catalog.PcdDatabase.UpdateOneID(id).SetRemoteHead(head).SetCheckedAt(time.Now().UTC()).Exec(ctx)
 }
 
 // PcdDatabasesDue returns the git databases whose update policy checks
 // automatically and whose last check is older than their interval.
-func (store *Store) PcdDatabasesDue(ctx context.Context, now time.Time) ([]*ent.PcdDatabase, error) {
-	rows, err := store.Catalog.PcdDatabase.Query().Where(
+func (repo *Repository) PcdDatabasesDue(ctx context.Context, now time.Time) ([]*ent.PcdDatabase, error) {
+	rows, err := repo.db.Catalog.PcdDatabase.Query().Where(
 		pcddatabase.KindIn(pcddatabase.KindGit, pcddatabase.KindBundled),
 		pcddatabase.UpdatePolicyIn(pcddatabase.UpdatePolicyAuto, pcddatabase.UpdatePolicyNotify),
 		pcddatabase.RepoURLNotNil(),
@@ -236,11 +238,11 @@ func (store *Store) PcdDatabasesDue(ctx context.Context, now time.Time) ([]*ent.
 
 // ListPcdPulls returns up to limit pulls of a database, newest first, with
 // ids below before (0 starts).
-func (store *Store) ListPcdPulls(ctx context.Context, databaseID, before int64, limit int) ([]*ent.PcdPull, int64, error) {
-	if _, err := store.Catalog.PcdDatabase.Get(ctx, databaseID); err != nil {
+func (repo *Repository) ListPcdPulls(ctx context.Context, databaseID, before int64, limit int) ([]*ent.PcdPull, int64, error) {
+	if _, err := repo.db.Catalog.PcdDatabase.Get(ctx, databaseID); err != nil {
 		return nil, 0, err
 	}
-	query := store.Catalog.PcdPull.Query().Where(pcdpull.DatabaseID(databaseID))
+	query := repo.db.Catalog.PcdPull.Query().Where(pcdpull.DatabaseID(databaseID))
 	if before > 0 {
 		query.Where(pcdpull.IDLT(before))
 	}
@@ -260,8 +262,8 @@ func (store *Store) ListPcdPulls(ctx context.Context, databaseID, before int64, 
 
 // CountPcdEntities counts a database's entities by kind, for tests and the
 // first-boot check.
-func (store *Store) CountPcdEntities(ctx context.Context, databaseID int64) (map[merge.Aggregate]int, error) {
-	rows, err := store.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(databaseID), pcdentity.UpstreamPresent(true)).All(ctx)
+func (repo *Repository) CountPcdEntities(ctx context.Context, databaseID int64) (map[merge.Aggregate]int, error) {
+	rows, err := repo.db.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(databaseID), pcdentity.UpstreamPresent(true)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -279,8 +281,8 @@ var ErrPcdPriorityTaken = errors.New("the profile database priority is already u
 // settings changes serialise on the PcdDatabase table: SQLite holds the
 // writer lock and PostgreSQL takes a table lock in share-row-exclusive
 // mode, which conflicts with itself.
-func (tx *Tx) checkPcdPriority(ctx context.Context, self int64, priority int) error {
-	if tx.postgres {
+func (repo *Repository) checkPcdPriority(ctx context.Context, tx *store.Tx, self int64, priority int) error {
+	if tx.IsPostgres() {
 		if _, err := tx.SQL.ExecContext(ctx, "LOCK TABLE pcd_databases IN SHARE ROW EXCLUSIVE MODE"); err != nil {
 			return err
 		}

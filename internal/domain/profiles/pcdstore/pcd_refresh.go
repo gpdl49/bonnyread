@@ -1,4 +1,4 @@
-package store
+package pcdstore
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -51,8 +53,8 @@ type PcdRefreshResult struct {
 	Updates map[int64]PcdWriteResult
 }
 
-func (store *Store) ReadPcdPin(ctx context.Context, databaseID int64) (PcdPin, error) {
-	row, err := store.Catalog.PcdDatabase.Get(ctx, databaseID)
+func (repo *Repository) ReadPcdPin(ctx context.Context, databaseID int64) (PcdPin, error) {
+	row, err := repo.db.Catalog.PcdDatabase.Get(ctx, databaseID)
 	if err != nil {
 		return PcdPin{}, err
 	}
@@ -70,13 +72,13 @@ func pcdPin(row *ent.PcdDatabase) PcdPin {
 // RefreshPcdUpstream commits upstream documents, their patch outcomes, and
 // the pin together. The input contains prepared documents and a manifest
 // of the files applied at the target commit.
-func (store *Store) RefreshPcdUpstream(ctx context.Context, refresh PcdRefresh) (PcdRefreshResult, error) {
+func (repo *Repository) RefreshPcdUpstream(ctx context.Context, refresh PcdRefresh) (PcdRefreshResult, error) {
 	if err := refresh.check(); err != nil {
 		return PcdRefreshResult{}, err
 	}
 	var result PcdRefreshResult
-	err := store.Transact(ctx, func(tx *Tx) error {
-		database, err := tx.lockPcdDatabase(ctx, refresh.DatabaseID)
+	err := repo.db.Transact(ctx, func(tx *store.Tx) error {
+		database, err := repo.lockPcdDatabase(ctx, tx, refresh.DatabaseID)
 		if err != nil {
 			return err
 		}
@@ -99,17 +101,17 @@ func (store *Store) RefreshPcdUpstream(ctx context.Context, refresh PcdRefresh) 
 			if err != nil {
 				return err
 			}
-			state, patches, err := tx.loadPcdEntityForWrite(ctx, database, row, update.ExpectedRevision)
+			state, patches, err := repo.loadPcdEntityForWrite(ctx, tx, database, row, update.ExpectedRevision)
 			if err != nil {
 				return err
 			}
-			write, err := tx.updatePcdUpstream(ctx, state, patches, update.Upstream)
+			write, err := repo.updatePcdUpstream(ctx, tx, state, patches, update.Upstream)
 			if err != nil {
 				return err
 			}
 			result.Updates[row.ID] = write
 		}
-		if _, err := tx.MaterialisePcd(ctx, database.ID); err != nil {
+		if _, err := repo.MaterialisePcd(ctx, tx, database.ID); err != nil {
 			return err
 		}
 

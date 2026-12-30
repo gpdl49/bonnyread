@@ -1,4 +1,4 @@
-package store
+package pcdstore
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
@@ -82,7 +84,7 @@ type PcdPullApply struct {
 	Extension *PcdDependencyTree
 	// OnNewConflicts, if set, runs in the apply transaction when the pull
 	// left patches pending that were not pending before (PRF-109).
-	OnNewConflicts func(ctx context.Context, tx *Tx, database *ent.PcdDatabase, conflicts PcdNewConflicts) error
+	OnNewConflicts func(ctx context.Context, tx *store.Tx, database *ent.PcdDatabase, conflicts PcdNewConflicts) error
 }
 
 // PcdNewConflicts are the patches one pull newly left pending.
@@ -107,7 +109,7 @@ type entityKey struct {
 }
 
 // ApplyPcdPull applies a prepared pull.
-func (store *Store) ApplyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResult, error) {
+func (repo *Repository) ApplyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResult, error) {
 	if pull.Commit == "" {
 		return PcdPullResult{}, errors.New("PCD pull requires a target commit")
 	}
@@ -115,17 +117,17 @@ func (store *Store) ApplyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPul
 		return PcdPullResult{}, err
 	}
 	var result PcdPullResult
-	err := store.Transact(ctx, func(tx *Tx) error {
+	err := repo.db.Transact(ctx, func(tx *store.Tx) error {
 		var err error
-		result, err = tx.applyPcdPull(ctx, pull)
+		result, err = repo.applyPcdPull(ctx, tx, pull)
 		return err
 	})
 	return result, err
 }
 
-func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResult, error) {
+func (repo *Repository) applyPcdPull(ctx context.Context, tx *store.Tx, pull PcdPullApply) (PcdPullResult, error) {
 	started := time.Now().UTC()
-	database, err := tx.lockPcdDatabase(ctx, pull.DatabaseID)
+	database, err := repo.lockPcdDatabase(ctx, tx, pull.DatabaseID)
 	if err != nil {
 		return PcdPullResult{}, err
 	}
@@ -134,7 +136,7 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	}
 	result := PcdPullResult{Pin: pcdPin(database)}
 	from := database.PinnedCommit
-	mark, err := tx.pcdEventMark(ctx)
+	mark, err := repo.pcdEventMark(ctx, tx)
 	if err != nil {
 		return PcdPullResult{}, err
 	}
@@ -150,7 +152,7 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 		if err := update.Exec(ctx); err != nil {
 			return PcdPullResult{}, err
 		}
-		result.PullID, err = tx.recordPcdPull(ctx, database.ID, from, pull.Commit, pull.Trigger, result.Status, result.Stats, started)
+		result.PullID, err = repo.recordPcdPull(ctx, tx, database.ID, from, pull.Commit, pull.Trigger, result.Status, result.Stats, started)
 		return result, err
 	}
 	if result.Pin.Revision != pull.ExpectedPinRevision {
@@ -159,7 +161,7 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	}
 	stats := &result.Stats
 	stats.Notices = slices.Clone(pull.Notices)
-	pendingBefore, err := tx.pcdPendingPatches(ctx, database.ID)
+	pendingBefore, err := repo.pcdPendingPatches(ctx, tx, database.ID)
 	if err != nil {
 		return PcdPullResult{}, err
 	}
@@ -208,12 +210,12 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 
 	// Inferred renames (PRF-030): a removed and an added key of one kind
 	// whose docs are equal apart from the name.
-	if err := tx.inferPcdRenames(byKey, docs, resolve, renamed, stats); err != nil {
+	if err := inferPcdRenames(byKey, docs, resolve, renamed, stats); err != nil {
 		return PcdPullResult{}, err
 	}
 	for _, r := range stats.Renames {
 		if row, ok := byKey[entityKey{merge.Aggregate(r.Kind), r.NewName}]; ok {
-			if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeRenamed,
+			if err := repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeRenamed,
 				Detail: map[string]any{"oldName": r.OldName, "newName": r.NewName, "journal": r.Journal}}); err != nil {
 				return PcdPullResult{}, err
 			}
@@ -239,7 +241,7 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 		if err != nil {
 			return PcdPullResult{}, err
 		}
-		if err := tx.applyPcdDoc(ctx, database, row, doc, problems, renamed[row.ID], stats); err != nil {
+		if err := repo.applyPcdDoc(ctx, tx, database, row, doc, problems, renamed[row.ID], stats); err != nil {
 			return PcdPullResult{}, fmt.Errorf("%s %q: %w", key.kind, key.name, err)
 		}
 	}
@@ -271,7 +273,7 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 			return PcdPullResult{}, err
 		}
 		if deletes > 0 {
-			if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeSatisfied,
+			if err := repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeSatisfied,
 				Detail: map[string]any{"path": pcdDeletePath, "class": string(merge.ClassSatisfied)}}); err != nil {
 				return PcdPullResult{}, err
 			}
@@ -280,7 +282,7 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 		if err != nil {
 			return PcdPullResult{}, err
 		}
-		referenced, err := tx.pcdReferenced(ctx, row)
+		referenced, err := repo.pcdReferenced(ctx, tx, row)
 		if err != nil {
 			return PcdPullResult{}, err
 		}
@@ -305,28 +307,28 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 		if patched || referenced {
 			// PRF-047: the last effective doc becomes a local create.
 			row.Origin, row.UpstreamPresent, row.Revision = pcdentity.OriginDetached, false, row.Revision+1
-			if err := tx.refreshDetachedPcdEntity(ctx, database, row); err != nil {
+			if err := repo.refreshDetachedPcdEntity(ctx, tx, database, row); err != nil {
 				return PcdPullResult{}, err
 			}
-			if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeDetached,
+			if err := repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeDetached,
 				Detail: map[string]any{"kind": string(key.kind), "name": key.name, "patched": patched, "referenced": referenced}}); err != nil {
 				return PcdPullResult{}, err
 			}
 		}
 	}
 
-	if _, err := tx.MaterialisePcd(ctx, database.ID); err != nil {
+	if _, err := repo.MaterialisePcd(ctx, tx, database.ID); err != nil {
 		return PcdPullResult{}, fmt.Errorf("materialise: %w", err)
 	}
 
-	if err := tx.storePcdTree(ctx, pcdtreefile.OwnerDatabase, strconv.FormatInt(database.ID, 10), pull.Tree, true); err != nil {
+	if err := repo.storePcdTree(ctx, tx, pcdtreefile.OwnerDatabase, strconv.FormatInt(database.ID, 10), pull.Tree, true); err != nil {
 		return PcdPullResult{}, err
 	}
 	for _, dep := range []*PcdDependencyTree{pull.Dependency, pull.Extension} {
 		if dep == nil {
 			continue
 		}
-		if err := tx.storePcdTree(ctx, pcdtreefile.OwnerDependency, dep.URL+"@"+dep.Tag, dep.PcdTree, false); err != nil {
+		if err := repo.storePcdTree(ctx, tx, pcdtreefile.OwnerDependency, dep.URL+"@"+dep.Tag, dep.PcdTree, false); err != nil {
 			return PcdPullResult{}, err
 		}
 	}
@@ -362,18 +364,18 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	}
 	result.Pin = pcdPin(updated)
 	result.Status = pcdpull.StatusApplied
-	result.PullID, err = tx.recordPcdPull(ctx, database.ID, from, pull.Commit, pull.Trigger, result.Status, *stats, started)
+	result.PullID, err = repo.recordPcdPull(ctx, tx, database.ID, from, pull.Commit, pull.Trigger, result.Status, *stats, started)
 	if err != nil {
 		return result, err
 	}
-	if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, Type: pcdevent.TypeApplied, Detail: map[string]any{
+	if err := repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: database.ID, Type: pcdevent.TypeApplied, Detail: map[string]any{
 		"commit": pull.Commit, "trigger": string(pull.Trigger), "added": stats.Added, "changed": stats.Changed,
 		"removed": stats.Removed, "detached": stats.Detached, "conflicts": stats.Conflicts,
 	}}); err != nil {
 		return result, err
 	}
 	if pull.OnNewConflicts != nil {
-		conflicts, err := tx.pcdNewConflicts(ctx, database.ID, pendingBefore)
+		conflicts, err := repo.pcdNewConflicts(ctx, tx, database.ID, pendingBefore)
 		if err != nil {
 			return result, err
 		}
@@ -384,18 +386,18 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 			}
 		}
 	}
-	return result, tx.linkPcdEvents(ctx, database.ID, mark, result.PullID)
+	return result, repo.linkPcdEvents(ctx, tx, database.ID, mark, result.PullID)
 }
 
-func (tx *Tx) pcdPendingPatches(ctx context.Context, databaseID int64) ([]*ent.PcdPatch, error) {
+func (repo *Repository) pcdPendingPatches(ctx context.Context, tx *store.Tx, databaseID int64) ([]*ent.PcdPatch, error) {
 	return tx.Catalog.PcdPatch.Query().Where(pcdpatch.StateEQ(pcdpatch.StatePending),
 		pcdpatch.HasEntityWith(pcdentity.DatabaseID(databaseID))).All(ctx)
 }
 
 // pcdNewConflicts compares the pending patches with those before a pull. A
 // patch that stays pending, even against a newer upstream value, is not new.
-func (tx *Tx) pcdNewConflicts(ctx context.Context, databaseID int64, before []*ent.PcdPatch) (PcdNewConflicts, error) {
-	after, err := tx.pcdPendingPatches(ctx, databaseID)
+func (repo *Repository) pcdNewConflicts(ctx context.Context, tx *store.Tx, databaseID int64, before []*ent.PcdPatch) (PcdNewConflicts, error) {
+	after, err := repo.pcdPendingPatches(ctx, tx, databaseID)
 	if err != nil {
 		return PcdNewConflicts{}, err
 	}
@@ -444,7 +446,7 @@ func compareStrings(a, b string) int {
 
 // inferPcdRenames pairs removed and added keys of one kind whose docs match
 // without their names. A pair is taken only when it is unambiguous.
-func (tx *Tx) inferPcdRenames(byKey map[entityKey]*ent.PcdEntity, docs map[entityKey]PcdPullDoc, resolve PcdResolver,
+func inferPcdRenames(byKey map[entityKey]*ent.PcdEntity, docs map[entityKey]PcdPullDoc, resolve PcdResolver,
 	renamed map[int64]bool, stats *model.PcdPullStats,
 ) error {
 	removed := map[merge.Aggregate]map[string][]entityKey{}
@@ -510,7 +512,7 @@ func withoutName(doc map[string]merge.Value) map[string]merge.Value {
 
 // applyPcdDoc stores one aggregate's upstream doc and re-merges its patches
 // when the doc changed (PRF-023).
-func (tx *Tx) applyPcdDoc(ctx context.Context, database *ent.PcdDatabase, row *ent.PcdEntity, doc map[string]merge.Value,
+func (repo *Repository) applyPcdDoc(ctx context.Context, tx *store.Tx, database *ent.PcdDatabase, row *ent.PcdEntity, doc map[string]merge.Value,
 	problems []model.PcdProblem, renamed bool, stats *model.PcdPullStats,
 ) error {
 	if problems == nil {
@@ -539,7 +541,7 @@ func (tx *Tx) applyPcdDoc(ctx context.Context, database *ent.PcdDatabase, row *e
 				return nil
 			}
 			var counters PcdPullCounters
-			if err := tx.reconcileLocalCreate(ctx, database, row, state, doc, encoded, &counters); err != nil {
+			if err := repo.reconcileLocalCreate(ctx, tx, database, row, state, doc, encoded, &counters); err != nil {
 				return err
 			}
 			stats.Changed++
@@ -572,11 +574,11 @@ func (tx *Tx) applyPcdDoc(ctx context.Context, database *ent.PcdDatabase, row *e
 		return nil
 	}
 	stats.Changed++
-	state, patches, err := tx.loadPcdEntityForWrite(ctx, database, row, 0)
+	state, patches, err := repo.loadPcdEntityForWrite(ctx, tx, database, row, 0)
 	if err != nil {
 		return err
 	}
-	write, err := tx.updatePcdUpstream(ctx, state, patches, doc)
+	write, err := repo.updatePcdUpstream(ctx, tx, state, patches, doc)
 	if err != nil {
 		return err
 	}
@@ -597,7 +599,7 @@ func (tx *Tx) applyPcdDoc(ctx context.Context, database *ent.PcdDatabase, row *e
 // storePcdTree stores the files as content-addressed blobs with a per-commit
 // manifest (PRF-018). For a database, the manifests of other commits are
 // dropped; a dependency tree is immutable per url@tag and is written once.
-func (tx *Tx) storePcdTree(ctx context.Context, owner pcdtreefile.Owner, key string, tree PcdTree, replace bool) error {
+func (repo *Repository) storePcdTree(ctx context.Context, tx *store.Tx, owner pcdtreefile.Owner, key string, tree PcdTree, replace bool) error {
 	if tree.Commit == "" || len(tree.Files) == 0 {
 		return nil
 	}
@@ -642,7 +644,7 @@ func (tx *Tx) storePcdTree(ctx context.Context, owner pcdtreefile.Owner, key str
 	return nil
 }
 
-func (tx *Tx) recordPcdPull(ctx context.Context, databaseID int64, from *string, to string, trigger pcdpull.Trigger,
+func (repo *Repository) recordPcdPull(ctx context.Context, tx *store.Tx, databaseID int64, from *string, to string, trigger pcdpull.Trigger,
 	status pcdpull.Status, stats model.PcdPullStats, started time.Time,
 ) (int64, error) {
 	create := tx.Catalog.PcdPull.Create().SetDatabaseID(databaseID).SetNillableFromCommit(from).SetTrigger(trigger).
@@ -670,15 +672,15 @@ type PcdPullFailure struct {
 	// OnBlocked, if set, runs in the transaction when this failure blocks a
 	// database that the last pull to reach the repository did not leave
 	// blocked (PRF-109).
-	OnBlocked func(ctx context.Context, tx *Tx, database *ent.PcdDatabase) error
+	OnBlocked func(ctx context.Context, tx *store.Tx, database *ent.PcdDatabase) error
 }
 
 // RecordPcdPullFailure writes the pull record and the database health. The
 // pin and all effective state stay as they were (PRF-024).
-func (store *Store) RecordPcdPullFailure(ctx context.Context, failure PcdPullFailure) (int64, error) {
+func (repo *Repository) RecordPcdPullFailure(ctx context.Context, failure PcdPullFailure) (int64, error) {
 	var id int64
-	err := store.Transact(ctx, func(tx *Tx) error {
-		database, err := tx.lockPcdDatabase(ctx, failure.DatabaseID)
+	err := repo.db.Transact(ctx, func(tx *store.Tx) error {
+		database, err := repo.lockPcdDatabase(ctx, tx, failure.DatabaseID)
 		if err != nil {
 			return err
 		}
@@ -705,7 +707,7 @@ func (store *Store) RecordPcdPullFailure(ctx context.Context, failure PcdPullFai
 			}
 			notify = last == nil || last.Status != pcdpull.StatusBlocked
 		}
-		id, err = tx.recordPcdPull(ctx, database.ID, database.PinnedCommit, failure.Target, failure.Trigger, status,
+		id, err = repo.recordPcdPull(ctx, tx, database.ID, database.PinnedCommit, failure.Target, failure.Trigger, status,
 			model.PcdPullStats{File: failure.File, Error: failure.Error}, time.Now().UTC())
 		if err != nil {
 			return err
@@ -714,7 +716,7 @@ func (store *Store) RecordPcdPullFailure(ctx context.Context, failure PcdPullFai
 		if failure.File != "" {
 			detail["file"] = failure.File
 		}
-		if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, PullID: id, Type: pcdevent.TypePullFailed, Detail: detail}); err != nil {
+		if err := repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: database.ID, PullID: id, Type: pcdevent.TypePullFailed, Detail: detail}); err != nil {
 			return err
 		}
 		if notify {
@@ -726,8 +728,8 @@ func (store *Store) RecordPcdPullFailure(ctx context.Context, failure PcdPullFai
 }
 
 // LoadPcdDependency returns a cached schema dependency tree (PRF-011).
-func (store *Store) LoadPcdDependency(ctx context.Context, url, tag string) (string, map[string][]byte, bool, error) {
-	rows, err := store.Catalog.PcdTreeFile.Query().Where(pcdtreefile.OwnerEQ(pcdtreefile.OwnerDependency),
+func (repo *Repository) LoadPcdDependency(ctx context.Context, url, tag string) (string, map[string][]byte, bool, error) {
+	rows, err := repo.db.Catalog.PcdTreeFile.Query().Where(pcdtreefile.OwnerEQ(pcdtreefile.OwnerDependency),
 		pcdtreefile.OwnerKey(url+"@"+tag)).WithBlob().All(ctx)
 	if err != nil || len(rows) == 0 {
 		return "", nil, false, err
@@ -740,8 +742,8 @@ func (store *Store) LoadPcdDependency(ctx context.Context, url, tag string) (str
 }
 
 // LoadPcdTree returns a database's stored tree at its pin, if stored.
-func (store *Store) LoadPcdTree(ctx context.Context, databaseID int64, commit string) (map[string][]byte, bool, error) {
-	rows, err := store.Catalog.PcdTreeFile.Query().Where(pcdtreefile.OwnerEQ(pcdtreefile.OwnerDatabase),
+func (repo *Repository) LoadPcdTree(ctx context.Context, databaseID int64, commit string) (map[string][]byte, bool, error) {
+	rows, err := repo.db.Catalog.PcdTreeFile.Query().Where(pcdtreefile.OwnerEQ(pcdtreefile.OwnerDatabase),
 		pcdtreefile.OwnerKey(strconv.FormatInt(databaseID, 10)), pcdtreefile.Commit(commit)).WithBlob().All(ctx)
 	if err != nil || len(rows) == 0 {
 		return nil, false, err

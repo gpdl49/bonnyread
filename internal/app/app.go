@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
@@ -169,6 +171,7 @@ type App struct {
 	// profileDefaults enables the first-boot profile database seed
 	// (Config.ProfileDatabaseDefaults).
 	profileDefaults bool
+	pcdRepo         *pcdstore.Repository
 	// Identity settings (auth*.go, audit.go).
 	loopbackOnly       bool
 	lan                identity.LANController // main listener (lan_access.go); nil in tests
@@ -266,7 +269,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 		defer app.rootMu.RUnlock()
 		return app.adoption.CheckWrite(ctx, path)
 	})
-	db.PcdFormatFacts = app.profileFormatFacts
+	app.pcdRepo = pcdstore.New(db, app.profileFormatFacts)
 	var quickCheck func(context.Context) error
 	if !db.IsPostgres() {
 		quickCheck = func(ctx context.Context) error { return backup.QuickCheck(ctx, db.State.DB) }
@@ -534,3 +537,12 @@ func callContext(ctx context.Context) (context.Context, context.CancelFunc) {
 
 // isWorker reports whether this node claims jobs and holds leases.
 func (app *App) isWorker() bool { return app.node.IsWorker() }
+
+// pcdRepository also supports fixtures that construct an App around a store.
+// Such apps did not install a materialisation parser hook.
+func (app *App) pcdRepository() *pcdstore.Repository {
+	if app.pcdRepo != nil {
+		return app.pcdRepo
+	}
+	return pcdstore.New(app.store, nil)
+}

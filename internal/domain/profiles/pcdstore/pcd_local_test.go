@@ -1,8 +1,10 @@
-package store
+package pcdstore
 
 import (
 	"errors"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
@@ -19,9 +21,9 @@ func (f pcdFixture) createLocal(t *testing.T, create PcdLocalCreate) (int64, err
 		create.DatabaseID = f.database
 	}
 	var id int64
-	err := f.store.Transact(t.Context(), func(tx *Tx) error {
+	err := f.store.Transact(t.Context(), func(tx *store.Tx) error {
 		var err error
-		id, err = tx.CreatePcdLocalEntity(t.Context(), create)
+		id, err = f.store.CreatePcdLocalEntity(t.Context(), tx, create)
 		return err
 	})
 	return id, err
@@ -30,15 +32,15 @@ func (f pcdFixture) createLocal(t *testing.T, create PcdLocalCreate) (int64, err
 func (f pcdFixture) deleteEntity(t *testing.T, del PcdDelete) (PcdWriteResult, error) {
 	t.Helper()
 	var result PcdWriteResult
-	err := f.store.Transact(t.Context(), func(tx *Tx) error {
+	err := f.store.Transact(t.Context(), func(tx *store.Tx) error {
 		var err error
-		result, err = tx.DeletePcdEntity(t.Context(), del)
+		result, err = f.store.DeletePcdEntity(t.Context(), tx, del)
 		return err
 	})
 	return result, err
 }
 
-func readState(t *testing.T, s *Store, id int64) PcdEntityState {
+func readState(t *testing.T, s *testStore, id int64) PcdEntityState {
 	t.Helper()
 	state, err := s.ReadPcdEntity(t.Context(), id)
 	pcdCheck(t, err)
@@ -62,7 +64,7 @@ func hasProblem(err error, code validate.Code) bool {
 // and deleted in place; upstream entities take a delete patch; references
 // from local entities block a delete; drafts are listed and discarded.
 func TestPcdLocalAuthoring(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
 		f := openPcd(t, config, merge.StrategyAsk)
 		s := f.store
@@ -153,9 +155,9 @@ func TestPcdLocalAuthoring(t *testing.T) {
 			t.Fatalf("drafts = %+v", drafts)
 		}
 		var discarded int
-		pcdCheck(t, s.Transact(ctx, func(tx *Tx) error {
+		pcdCheck(t, s.Transact(ctx, func(tx *store.Tx) error {
 			var err error
-			discarded, err = tx.DiscardPcdDrafts(ctx, f.database, []int64{drafts[0].PatchID, drafts[1].PatchID})
+			discarded, err = f.store.DiscardPcdDrafts(ctx, tx, f.database, []int64{drafts[0].PatchID, drafts[1].PatchID})
 			return err
 		}))
 		drafts, err = s.ListPcdDrafts(ctx, f.database)
@@ -181,9 +183,9 @@ func TestPcdLocalAuthoring(t *testing.T) {
 // duplicate_key otherwise, and resolves keep or take. An upstream removal
 // satisfies a delete patch.
 func TestPcdLocalCreateMeetsUpstream(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+		s := openTestStore(t, ctx, t.TempDir(), config)
 		db, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Synthetic", ShortName: "syn", RepoURL: "https://example.test/db", Branch: "v2", Strategy: merge.StrategyAsk})
 		pcdCheck(t, err)
 		f := pcdFixture{store: s, database: db}
@@ -229,8 +231,8 @@ func TestPcdLocalCreateMeetsUpstream(t *testing.T) {
 		}
 
 		// keep: the user's values become field patches over upstream.
-		pcdCheck(t, s.Transact(ctx, func(tx *Tx) error {
-			return tx.ResolvePcdLocalCreate(ctx, clash, c.Revision, merge.ResolutionKeep)
+		pcdCheck(t, s.Transact(ctx, func(tx *store.Tx) error {
+			return s.ResolvePcdLocalCreate(ctx, tx, clash, c.Revision, merge.ResolutionKeep)
 		}))
 		c = readState(t, s, clash)
 		doc, _, err := EffectivePcdDoc(c)
@@ -240,13 +242,13 @@ func TestPcdLocalCreateMeetsUpstream(t *testing.T) {
 		}
 		// take: upstream wins; a stale revision is refused first.
 		tk := readState(t, s, taken)
-		if err := s.Transact(ctx, func(tx *Tx) error {
-			return tx.ResolvePcdLocalCreate(ctx, taken, tk.Revision-1, merge.ResolutionTake)
+		if err := s.Transact(ctx, func(tx *store.Tx) error {
+			return s.ResolvePcdLocalCreate(ctx, tx, taken, tk.Revision-1, merge.ResolutionTake)
 		}); !errors.Is(err, ErrPcdStaleRevision) {
 			t.Fatalf("stale resolve = %v", err)
 		}
-		pcdCheck(t, s.Transact(ctx, func(tx *Tx) error {
-			return tx.ResolvePcdLocalCreate(ctx, taken, tk.Revision, merge.ResolutionTake)
+		pcdCheck(t, s.Transact(ctx, func(tx *store.Tx) error {
+			return s.ResolvePcdLocalCreate(ctx, tx, taken, tk.Revision, merge.ResolutionTake)
 		}))
 		tk = readState(t, s, taken)
 		doc, _, err = EffectivePcdDoc(tk)

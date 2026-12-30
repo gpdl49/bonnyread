@@ -1,4 +1,4 @@
-package store
+package pcdstore
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -58,8 +60,8 @@ type PcdPublishPlan struct {
 // PlanPcdPublish computes the publish of the selected draft patches (every
 // draft when patchIDs is empty), adding the drafts they depend on: the
 // create of any entity a selected value references by id (PRF-056).
-func (store *Store) PlanPcdPublish(ctx context.Context, databaseID int64, patchIDs []int64) (PcdPublishPlan, error) {
-	database, err := store.Catalog.PcdDatabase.Get(ctx, databaseID)
+func (repo *Repository) PlanPcdPublish(ctx context.Context, databaseID int64, patchIDs []int64) (PcdPublishPlan, error) {
+	database, err := repo.db.Catalog.PcdDatabase.Get(ctx, databaseID)
 	if err != nil {
 		return PcdPublishPlan{}, err
 	}
@@ -68,11 +70,11 @@ func (store *Store) PlanPcdPublish(ctx context.Context, databaseID int64, patchI
 	if database.PinnedCommit != nil {
 		plan.PinnedCommit = *database.PinnedCommit
 	}
-	rows, err := store.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(databaseID)).All(ctx)
+	rows, err := repo.db.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(databaseID)).All(ctx)
 	if err != nil {
 		return PcdPublishPlan{}, err
 	}
-	patchRows, err := store.Catalog.PcdPatch.Query().Where(pcdpatch.HasEntityWith(pcdentity.DatabaseID(databaseID))).All(ctx)
+	patchRows, err := repo.db.Catalog.PcdPatch.Query().Where(pcdpatch.HasEntityWith(pcdentity.DatabaseID(databaseID))).All(ctx)
 	if err != nil {
 		return PcdPublishPlan{}, err
 	}
@@ -215,8 +217,8 @@ func (store *Store) PlanPcdPublish(ctx context.Context, databaseID int64, patchI
 // RecordPcdPublished records a landed publish: a published event per
 // touched entity with the commit (PRF-061). Drafts the post-publish pull
 // did not satisfy stay, so nothing is lost if the remote differs.
-func (store *Store) RecordPcdPublished(ctx context.Context, plan PcdPublishPlan, commit string, outcome string) error {
-	return store.Transact(ctx, func(tx *Tx) error {
+func (repo *Repository) RecordPcdPublished(ctx context.Context, plan PcdPublishPlan, commit string, outcome string) error {
+	return repo.db.Transact(ctx, func(tx *store.Tx) error {
 		for _, c := range plan.Changes {
 			entity := c.EntityID
 			if exists, err := tx.Catalog.PcdEntity.Query().Where(pcdentity.ID(entity)).Exist(ctx); err != nil {
@@ -224,7 +226,7 @@ func (store *Store) RecordPcdPublished(ctx context.Context, plan PcdPublishPlan,
 			} else if !exists {
 				entity = 0
 			}
-			if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: plan.DatabaseID, EntityID: entity, Type: pcdevent.TypePublished,
+			if err := repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: plan.DatabaseID, EntityID: entity, Type: pcdevent.TypePublished,
 				Detail: map[string]any{"commit": commit, "kind": string(c.Kind), "name": plan.Names[c.EntityID], "outcome": outcome}}); err != nil {
 				return err
 			}
@@ -237,11 +239,11 @@ func (store *Store) RecordPcdPublished(ctx context.Context, plan PcdPublishPlan,
 // outcome is unknown (D28): the drafts stay, and an unknown outcome is
 // never replayed automatically. onRecord, if set, runs in the same
 // transaction with the database (PRF-109).
-func (store *Store) RecordPcdPublishFailure(ctx context.Context, databaseID int64, detail map[string]any,
-	onRecord func(context.Context, *Tx, *ent.PcdDatabase) error,
+func (repo *Repository) RecordPcdPublishFailure(ctx context.Context, databaseID int64, detail map[string]any,
+	onRecord func(context.Context, *store.Tx, *ent.PcdDatabase) error,
 ) error {
-	return store.Transact(ctx, func(tx *Tx) error {
-		if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: databaseID, Type: pcdevent.TypePublishFailed, Detail: detail}); err != nil {
+	return repo.db.Transact(ctx, func(tx *store.Tx) error {
+		if err := repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: databaseID, Type: pcdevent.TypePublishFailed, Detail: detail}); err != nil {
 			return err
 		}
 		if onRecord == nil {
@@ -259,9 +261,9 @@ func (store *Store) RecordPcdPublishFailure(ctx context.Context, databaseID int6
 // its first publish (PRF-063), keeping every entity id, and creates a new
 // empty Local database so one always exists (PRF-016). spec names the
 // converted database and its repository.
-func (store *Store) ConvertPcdLocalToGit(ctx context.Context, id int64, spec PcdLinkSpec) error {
-	return store.Transact(ctx, func(tx *Tx) error {
-		database, err := tx.lockPcdDatabase(ctx, id)
+func (repo *Repository) ConvertPcdLocalToGit(ctx context.Context, id int64, spec PcdLinkSpec) error {
+	return repo.db.Transact(ctx, func(tx *store.Tx) error {
+		database, err := repo.lockPcdDatabase(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -294,7 +296,7 @@ func (store *Store) ConvertPcdLocalToGit(ctx context.Context, id int64, spec Pcd
 			SetWritable(true).Exec(ctx); err != nil {
 			return err
 		}
-		_, err = tx.MaterialisePcd(ctx, id)
+		_, err = repo.MaterialisePcd(ctx, tx, id)
 		return err
 	})
 }

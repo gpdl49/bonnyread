@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -41,25 +43,25 @@ func openPcdHTTP(t *testing.T) *pcdHTTP {
 	t.Cleanup(f.server.Close)
 	ctx := t.Context()
 	err := h.core.store.Transact(ctx, func(tx *store.Tx) error {
-		db, err := tx.CreatePcdDatabase(ctx, store.PcdDatabaseSpec{Name: "Synthetic", ShortName: "syn", Kind: "git", Strategy: merge.StrategyAsk})
+		db, err := f.h.core.pcdRepository().CreatePcdDatabase(ctx, tx, pcdstore.PcdDatabaseSpec{Name: "Synthetic", ShortName: "syn", Kind: "git", Strategy: merge.StrategyAsk})
 		if err != nil {
 			return err
 		}
-		if f.cf, err = tx.CreatePcdEntity(ctx, db, merge.AggregateCustomFormat, pcdTestDoc(t, map[string]string{
+		if f.cf, err = f.h.core.pcdRepository().CreatePcdEntity(ctx, tx, db, merge.AggregateCustomFormat, pcdTestDoc(t, map[string]string{
 			"name": `"HDR Formats"`, "include_in_rename": `false`,
 		})); err != nil {
 			return err
 		}
-		if f.delay, err = tx.CreatePcdEntity(ctx, db, merge.AggregateDelayProfile, pcdTestDoc(t, map[string]string{
+		if f.delay, err = f.h.core.pcdRepository().CreatePcdEntity(ctx, tx, db, merge.AggregateDelayProfile, pcdTestDoc(t, map[string]string{
 			"name": `"Default"`, "protocol": `{"preferred_protocol":"prefer_usenet"}`, "usenet_delay": `0`, "torrent_delay": `60`,
 			"bypass": `{"bypass_if_highest_quality":true,"bypass_if_above_custom_format_score":true,"minimum_custom_format_score":500}`,
 		})); err != nil {
 			return err
 		}
-		if f.profile, err = tx.CreatePcdEntity(ctx, db, merge.AggregateQualityProfile, pcdTestDoc(t, f.profileDoc(nil))); err != nil {
+		if f.profile, err = f.h.core.pcdRepository().CreatePcdEntity(ctx, tx, db, merge.AggregateQualityProfile, pcdTestDoc(t, f.profileDoc(nil))); err != nil {
 			return err
 		}
-		f.other, err = tx.CreatePcdEntity(ctx, db, merge.AggregateCustomFormat, pcdTestDoc(t, map[string]string{
+		f.other, err = f.h.core.pcdRepository().CreatePcdEntity(ctx, tx, db, merge.AggregateCustomFormat, pcdTestDoc(t, map[string]string{
 			"name": `"Detached"`, "include_in_rename": `false`,
 		}))
 		return err
@@ -367,7 +369,7 @@ func TestProfileEntityConflictResolutionAndResetOverHTTP(t *testing.T) {
 	// the user's values stay in effect (PRF-041, PRF-042).
 	pulled := f.profileDoc(map[string]string{"min_cf_score": `20`, "upgrades_allowed": `true`, "upgrade_until_score": `20000`})
 	if err := f.h.core.store.Transact(ctx, func(tx *store.Tx) error {
-		_, err := tx.UpdatePcdUpstream(ctx, f.profile, pcdTestDoc(t, pulled))
+		_, err := f.h.core.pcdRepository().UpdatePcdUpstream(ctx, tx, f.profile, pcdTestDoc(t, pulled))
 		return err
 	}); err != nil {
 		t.Fatal(err)
