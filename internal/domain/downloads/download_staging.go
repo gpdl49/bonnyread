@@ -17,6 +17,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/extract"
+	dlhousekeeping "github.com/gpdl49/bonnyread/internal/domain/downloads/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/processing"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -537,28 +538,33 @@ func publishStagingEventTx(ctx context.Context, tx *store.Tx, kind string, row *
 	})
 }
 
-// sweepStaging removes the staging directories of terminal downloads and of
-// downloads that no longer exist (DLD-106 claims only non-terminal staging).
+// Sweep prunes inactive staging after the DLD-108 age threshold.
 func (staging *Staging) Sweep(ctx context.Context) error {
-	layout := staging.Layout()
-	ids, err := layout.Entries()
+	return staging.SweepAt(ctx, time.Now())
+}
+
+// SweepAt evaluates staging retention relative to now.
+func (staging *Staging) SweepAt(ctx context.Context, now time.Time) error {
+	roots, err := staging.store.Catalog.RootFolder.Query().All(ctx)
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		row, err := staging.store.Catalog.Download.Get(ctx, id)
-		switch {
-		case ent.IsNotFound(err):
-		case err != nil:
-			return err
-		case !downloadrow.DownloadTerminal(row.Phase):
-			continue
-		}
-		if err := layout.Remove(id); err != nil {
-			return err
-		}
+	libraries := make([]string, 0, len(roots))
+	for _, root := range roots {
+		libraries = append(libraries, root.Path)
 	}
-	return nil
+	_, err = dlhousekeeping.CleanStaging(ctx, staging.Layout().Root, libraries, func(ctx context.Context, id string) (bool, error) {
+		row, err := staging.store.Catalog.Download.Get(ctx, id)
+		if ent.IsNotFound(err) {
+			return false, nil
+		}
+		if err != nil {
+			return true, err
+		}
+		return !downloadrow.DownloadTerminal(row.Phase) ||
+			row.UpdatedAt != nil && now.Sub(*row.UpdatedAt) < dlhousekeeping.DefaultStagingAge, nil
+	}, now)
+	return err
 }
 
 func (work *StagingAttempt) publishEvent(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, reason string) error {
