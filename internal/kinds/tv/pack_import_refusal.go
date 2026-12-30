@@ -170,6 +170,8 @@ func (work PackImportAttempt) refuse(ctx context.Context, detail string) error {
 			})
 		case importpipeline.NextImported:
 			if recorded {
+				// Keep the NZBFast history and payload for operator cleanup.
+				// There is no verified destination for every pack file.
 				return work.changePack(ctx, tx, download.PhaseImported, "partial_library_files_recorded", func(tx *store.Tx, updated *ent.Download) error {
 					if err := importing.SettleTargets(ctx, tx, updated.ID, l); err != nil {
 						return err

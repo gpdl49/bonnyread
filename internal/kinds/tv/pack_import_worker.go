@@ -46,6 +46,8 @@ type PackImportArgs struct {
 	GrabID string `json:"grabId" river:"unique"`
 }
 
+func packImportSubject(id string) string { return "tv_pack_import:" + id }
+
 func (PackImportArgs) Kind() string { return "tv_pack_import" }
 
 // InsertOpts puts pack imports in the io queue (IMP-093), unique like
@@ -136,7 +138,7 @@ func (worker *PackImportWorker) Work(ctx context.Context, job *river.Job[PackImp
 		return err
 	}
 	defer keys.Close(ctx)
-	fence, err := app.store.Claim(ctx, "tv_pack_import:"+job.Args.GrabID, job.JobRow)
+	fence, err := app.store.Claim(ctx, packImportSubject(job.Args.GrabID), job.JobRow)
 	if err != nil {
 		return err
 	}

@@ -8,6 +8,7 @@ import (
 
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -16,6 +17,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -135,10 +137,9 @@ func (s *Search) RetryPackReservation(ctx context.Context, tx *store.Tx, audit *
 	return downloads.PackRetryResult{ID: id, Version: row.Version + 1}, nil
 }
 
-// recoverPackImports recreates the handoff for a settled pack if its job is
-// gone or discarded. River's uniqueness leaves live jobs, including those
-// waiting for rescue from a dead node, with their existing claims.
-func recoverPackImports(ctx context.Context, db *store.Store) error {
+// recoverPackImports recreates a missing handoff and exposes an exhausted
+// import for operator retry. River still owns rescue of running jobs.
+func recoverPackImports(ctx context.Context, db *store.Store, job *rivertype.JobRow) error {
 	ids, err := db.Catalog.Download.Query().Where(download.HasTvPack(),
 		download.PhaseEQ(download.PhaseImporting), download.NzbURLNEQ("")).IDs(ctx)
 	if err != nil {
@@ -146,29 +147,104 @@ func recoverPackImports(ctx context.Context, db *store.Store) error {
 	}
 	var failures []error
 	for _, id := range ids {
-		err := db.Transact(ctx, func(tx *store.Tx) error {
-			row, err := downloadrow.ReadTVPack(ctx, tx.Catalog, id)
-			if ent.IsNotFound(err) {
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			if CheckPackPayload(row) != nil {
-				return nil
-			}
-			retry, err := readPackRetryClock(ctx, tx.Catalog, id)
-			if err != nil {
-				return err
-			}
-			opts := PackImportArgs{}.InsertOpts()
-			opts.ScheduledAt = retry.Next
-			_, err = db.Queue.InsertTx(ctx, tx.SQL, PackImportArgs{GrabID: id}, &opts)
-			return err
-		})
-		if err != nil {
-			failures = append(failures, err)
+		if err := recoverPackImport(ctx, db, job, id); err != nil {
+			failures = append(failures, fmt.Errorf("recover TV pack import %s: %w", id, err))
 		}
 	}
 	return errors.Join(failures...)
+}
+
+func recoverPackImport(ctx context.Context, db *store.Store, job *rivertype.JobRow, id string) error {
+	var discarded *rivertype.JobRow
+	err := db.Transact(ctx, func(tx *store.Tx) error {
+		row, err := downloadrow.ReadTVPack(ctx, tx.Catalog, id)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil || CheckPackPayload(row) != nil {
+			return err
+		}
+		newest, err := packImportJob(ctx, db, tx, id, false)
+		if err != nil {
+			return err
+		}
+		if newest != nil {
+			discarded, err = discardedPackImport(ctx, db, tx, id, newest)
+			return err
+		}
+		retry, err := readPackRetryClock(ctx, tx.Catalog, id)
+		if err != nil {
+			return err
+		}
+		opts := PackImportArgs{}.InsertOpts()
+		opts.ScheduledAt = retry.Next
+		_, err = db.Queue.InsertTx(ctx, tx.SQL, PackImportArgs{GrabID: id}, &opts)
+		return err
+	})
+	if err != nil || discarded == nil {
+		return err
+	}
+	fence, err := db.ClaimIdle(ctx, packImportSubject(id), job)
+	if errors.Is(err, store.ErrSubjectBusy) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return db.Transact(ctx, func(tx *store.Tx) error {
+		if err := db.CheckFence(ctx, tx, fence, job); err != nil {
+			return err
+		}
+		newest, err := packImportJob(ctx, db, tx, id, false)
+		if err != nil || newest == nil || newest.ID != discarded.ID {
+			return err
+		}
+		stranded, err := discardedPackImport(ctx, db, tx, id, newest)
+		if err != nil || stranded == nil {
+			return err
+		}
+		row, err := downloadrow.ReadTVPack(ctx, tx.Catalog, id)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil || CheckPackPayload(row) != nil {
+			return err
+		}
+		if _, err := settleRecordedPackTargets(ctx, tx, id); err != nil {
+			return err
+		}
+		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, id, row.Version, download.PhaseImporting,
+			download.PhaseImportBlocked, func(update *ent.DownloadUpdateOne) { update.SetDetail(ImportRetriesExhausted) })
+		if err != nil {
+			return err
+		}
+		return PublishDownload(ctx, tx, updated, "updated")
+	})
+}
+
+// As for episodes, only a discarded newest job with no live sibling has
+// exhausted its attempts. A cancelled job was stopped on purpose.
+func discardedPackImport(ctx context.Context, db *store.Store, tx *store.Tx, id string, newest *rivertype.JobRow) (*rivertype.JobRow, error) {
+	if newest.State != rivertype.JobStateDiscarded {
+		return nil, nil
+	}
+	live, err := packImportJob(ctx, db, tx, id, true)
+	if err != nil || live != nil {
+		return nil, err
+	}
+	return newest, nil
+}
+
+func packImportJob(ctx context.Context, db *store.Store, tx *store.Tx, id string, liveOnly bool) (*rivertype.JobRow, error) {
+	query := river.NewJobListParams().Kinds(PackImportArgs{}.Kind()).First(1).
+		OrderBy(river.JobListOrderByID, river.SortOrderDesc).
+		Where(`args ->> 'grabId' = @id`, river.NamedArgs{"id": id})
+	if liveOnly {
+		query = query.Where("finalized_at IS NULL", nil)
+	}
+	result, err := db.Queue.JobListTx(ctx, tx.SQL, query)
+	if err != nil || len(result.Jobs) == 0 {
+		return nil, err
+	}
+	return result.Jobs[0], nil
 }
