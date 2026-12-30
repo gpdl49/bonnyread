@@ -89,7 +89,7 @@ func TestRequestedTVAvailability(t *testing.T) {
 			return h.core.store.Transact(ctx, func(tx *store.Tx) error {
 				_, err := tx.RecordTVFileInPlace(ctx, store.TVFileInput{
 					RootID: placement.RootFolderID, TitleSlotID: placement.ID, EpisodeIDs: []int64{episodeID},
-					Path: fmt.Sprintf("fixture/%d.mkv", episodeID), SizeBytes: 100,
+					Path: fmt.Sprintf("fixture/%d.mkv", episodeID), SizeBytes: 100, Source: catalogfile.SourceLibraryImport,
 				})
 				return err
 			})
@@ -252,7 +252,7 @@ func TestRequestAvailabilityUpgradeBackfill(t *testing.T) {
 		h.must(h.core.store.Transact(ctx, func(tx *store.Tx) error {
 			_, err := tx.RecordTVFileInPlace(ctx, store.TVFileInput{
 				RootID: placement.RootFolderID, TitleSlotID: placement.ID, EpisodeIDs: []int64{episodeID},
-				Path: "fixture/restored.mkv", SizeBytes: 100,
+				Path: "fixture/restored.mkv", SizeBytes: 100, Source: catalogfile.SourceLibraryImport,
 			})
 			return err
 		}))

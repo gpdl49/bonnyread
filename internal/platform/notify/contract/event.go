@@ -109,8 +109,8 @@ var Types = []EventType{
 var staged = []EventType{
 	{RequestFulfilmentFailed, "An approved request cannot be fulfilled until someone acts.", "NotificationRequestFulfilmentData", "request:read", false},
 	{RequestCreated, "A request is waiting for approval.", "NotificationRequestData", "request:read", false},
-	{RequestAvailable, "A request is complete. Only the requester’s own connections can receive it.", "NotificationRequestAvailabilityData", "request:read", false},
 	{RequestApproved, "A request was approved, by a person or automatically.", "NotificationRequestData", "request:read", false},
+	{RequestAvailable, "A request is complete. Only the requester’s own connections can receive it.", "NotificationRequestAvailabilityData", "request:read", false},
 	{RequestDeclined, "A request was declined.", "NotificationRequestData", "request:read", false},
 	{RequestWithdrawn, "A request was withdrawn.", "NotificationRequestData", "request:read", false},
 	{IssueCreated, "A problem with a library title was reported.", "NotificationIssueData", "issue:read", false},
