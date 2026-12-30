@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
@@ -130,15 +131,23 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 			return err
 		}
 	}
-	update := row.Update().SetTmdbMetadata(projection)
-	if previous.Title == "" || row.Title == strings.TrimSpace(previous.Title) {
-		name := strings.TrimSpace(movie.Title)
-		update.SetTitle(name).SetCleanTitle(catalogrow.CleanTitle(name))
+	// Adoption requires the operator to confirm the title and year. Keep
+	// those catalog fields even if TMDb once reported the same values.
+	adopted, err := tx.Catalog.Intent.Query().Where(intent.TitleIDEQ(owner.ID), intent.OriginEQ(intent.OriginDiskImport)).Exist(ctx)
+	if err != nil {
+		return err
 	}
-	if release, err := time.Parse(time.DateOnly, movie.ReleaseDate); err == nil && release.Year() > 0 {
-		if row.ReleaseAt == nil || row.ReleasePrecision == item.ReleasePrecisionYear ||
-			row.ReleaseAt.UTC().Format(time.DateOnly) == previous.ReleaseDate {
-			update.SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionDay)
+	update := row.Update().SetTmdbMetadata(projection)
+	if !adopted {
+		if previous.Title == "" || row.Title == strings.TrimSpace(previous.Title) {
+			name := strings.TrimSpace(movie.Title)
+			update.SetTitle(name).SetCleanTitle(catalogrow.CleanTitle(name))
+		}
+		if release, err := time.Parse(time.DateOnly, movie.ReleaseDate); err == nil && release.Year() > 0 {
+			if row.ReleaseAt == nil || row.ReleasePrecision == item.ReleasePrecisionYear ||
+				row.ReleaseAt.UTC().Format(time.DateOnly) == previous.ReleaseDate {
+				update.SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionDay)
+			}
 		}
 	}
 	// Older rows may already have a locally supplied runtime. A known
