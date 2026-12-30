@@ -31,6 +31,7 @@ func (app *App) scanService() *scanning.Service {
 	return app.newScanService()
 }
 
+// R8d composes kind callbacks for scans with the shared root lock.
 func (app *App) newScanService() *scanning.Service {
 	return scanning.New(app.store, app.rootMu.RLocker(), app.auditTransact, scanGrace, scanning.Hooks{
 		Parser: func() releaseparser.Engine { return app.releaseParser },

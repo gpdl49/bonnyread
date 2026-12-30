@@ -29,6 +29,7 @@ type resolvedExternalTarget struct {
 	seasons  []int
 }
 
+// R8d composes the kind-specific external target lookups.
 // resolveExternalRequest runs the provider lookups of a provider target before
 // the creation transaction. The caller must hold request:create for the kind;
 // an exclusion on the provider id refuses the request before any lookup.
@@ -119,6 +120,7 @@ func (r *resolvedExternalTarget) apply(ctx context.Context, tx *store.Tx, scope 
 	return nil
 }
 
+// R8d composes the kind-specific fulfiller with the request service.
 // fulfilApprovedRequest fulfils an approved movie, series or season request
 // in the root its approver was authorized for.
 func (app *App) applyApprovedRequest(ctx context.Context, tx *store.Tx, scope request.FulfilmentScope) error {

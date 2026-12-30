@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
+// R8d moves the adoption wire bindings to the API edge.
 func (app *App) scanLibraryAdoption(ctx context.Context) (httpapi.Reply, error) {
 	result, err := app.rootService().ScanAdoption(ctx, func(ctx context.Context, catalog *ent.Client) (bool, []string, error) {
 		return moviecatalog.RootsInScope(ctx, catalog, access.ScopeFilter(requestPrincipal(ctx), "library:read"))

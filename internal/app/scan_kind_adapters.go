@@ -74,6 +74,7 @@ var scanEventTypes = []string{
 
 func isScanEvent(kind string) bool { return slices.Contains(scanEventTypes, kind) }
 
+// R8d composes the movie and TV deletion notices.
 // fileDeletedNotice returns a function that sends file.deleted (IMP-095)
 // for a file about to be removed from the library. Call it after the delete,
 // in the same transaction.

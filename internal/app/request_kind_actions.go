@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
+// R8d composes the request scope and kind hooks.
 // These movie and TV adapters keep their existing catalog and search actions
 // together until R8 moves them to the kind packages.
 func resolveRequestApproval(ctx context.Context, tx *store.Tx, row *ent.Intent) (request.FulfilmentScope, error) {
