@@ -50,7 +50,7 @@ func (app *Service) cardigannIndexer(ctx context.Context, row *ent.Indexer, prox
 		Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured, Timeout: 30 * time.Second,
 		MaxResponseBytes: 8 << 20, DisableRetries: true, Proxy: proxy,
 		UserAgent: "Mozilla/5.0 (compatible; bonnyread)",
-	})
+	}, solver)
 	if err != nil {
 		return nil, err
 	}

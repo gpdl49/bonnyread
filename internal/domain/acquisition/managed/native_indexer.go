@@ -46,7 +46,7 @@ func (app *Service) nativeIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *
 		Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured, Timeout: 30 * time.Second,
 		MaxResponseBytes: native.MaxResponseBytes, DisableRetries: true, Proxy: proxy,
 		UserAgent: "bonnyread (+https://github.com/gpdl49/bonnyread)",
-	})
+	}, solver)
 	if err != nil {
 		return nil, err
 	}

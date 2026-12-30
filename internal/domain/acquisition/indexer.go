@@ -85,7 +85,7 @@ func NewIndexerWithEgress(baseURL, key string, proxy *httpx.Proxy, solver *httpx
 		Timeout: 10 * time.Second, MaxResponseBytes: maxDocument, DisableRetries: true,
 		Proxy:     proxy,
 		UserAgent: "bonnyread (+https://github.com/gpdl49/bonnyread)",
-	})
+	}, solver)
 	if err != nil {
 		return nil, err
 	}

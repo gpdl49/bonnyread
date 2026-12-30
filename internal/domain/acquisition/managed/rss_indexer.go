@@ -36,7 +36,7 @@ func newRSSIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, b
 		Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured, Timeout: 30 * time.Second,
 		MaxResponseBytes: rssfeed.MaxResponseBytes, DisableRetries: true, Proxy: proxy,
 		UserAgent: "bonnyread (+https://github.com/gpdl49/bonnyread)",
-	})
+	}, solver)
 	if err != nil {
 		return nil, err
 	}

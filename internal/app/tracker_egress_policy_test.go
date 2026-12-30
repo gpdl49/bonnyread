@@ -259,6 +259,7 @@ func testTrackerProxyEnvironment(t *testing.T, route trackerEgressRoute) {
 	// net/http caches process proxy environment on first use. The child
 	// gives each setting a fresh process, irrespective of test order.
 	const child = "BONNYREAD_TEST_TRACKER_PROXY_ENV"
+	const envTracker = "environment-tracker.bonnyread.invalid"
 	if mode := os.Getenv(child); mode != "" {
 		wantProxy := mode == "http_proxy"
 		request, err := http.NewRequest(http.MethodGet, "http://tracker.bonnyread.invalid", nil)
@@ -269,17 +270,22 @@ func testTrackerProxyEnvironment(t *testing.T, route trackerEgressRoute) {
 			t.Fatal("fixture did not activate the intended environment proxy setting")
 		}
 		app := openIndexerTestApp(t)
-		testTrackerEgressCase(t, app, trackerEgressCase{
+		tc := trackerEgressCase{
 			name: "torznab", driver: "torznab", operation: "capabilities", paths: []string{"/api:caps"},
-		}, route.kind, route.auth, true)
-		if wantProxy {
-			// With trackers deselected, the operator's HTTP_PROXY is
-			// still reachable as a tripwire. The private fixture name
-			// cannot otherwise resolve, so the direct request fails.
-			row := createEgressIndexer(t, app, trackerEgressCase{driver: "newznab"}, "http://tracker.bonnyread.invalid", nil, nil)
-			_, _, err := app.TestIndexer(t.Context(), row.ID)
-			requireEgressFailure(t, err)
 		}
+		t.Run("explicit", func(t *testing.T) {
+			testTrackerEgressCase(t, app, tc, route, true, false)
+		})
+		if wantProxy {
+			t.Run("unassigned", func(t *testing.T) {
+				row := createEgressIndexer(t, app, tc, "http://"+envTracker, nil, nil)
+				_, _, err := app.TestIndexer(t.Context(), row.ID)
+				checkEgressError(t, err)
+			})
+		}
+		t.Run("default", func(t *testing.T) {
+			testTrackerEgressCase(t, app, tc, route, true, true)
+		})
 		return
 	}
 	for _, mode := range []string{"http_proxy", "no_proxy"} {
@@ -290,9 +296,19 @@ func testTrackerProxyEnvironment(t *testing.T, route trackerEgressRoute) {
 			if mode == "no_proxy" {
 				noProxy = "tracker.bonnyread.invalid"
 			}
-			poison := egressListener(t, func(net.Conn) { t.Error("HTTP_PROXY overrode the selected proxy") })
+			var envCalls atomic.Int32
+			envProxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Host != envTracker || r.URL.Path != "/api" || r.URL.Query().Get("t") != "caps" {
+					t.Error("HTTP_PROXY overrode the selected proxy")
+					http.Error(w, "unexpected environment proxy request", http.StatusBadGateway)
+					return
+				}
+				envCalls.Add(1)
+				fmt.Fprint(w, egressCaps)
+			}))
+			t.Cleanup(envProxy.Close)
 			cmd := exec.CommandContext(ctx, os.Args[0], "-test.run", "^"+t.Name()[:strings.LastIndex(t.Name(), "/")]+"$")
-			cmd.Env = append(os.Environ(), child+"="+mode, "HTTP_PROXY=http://"+poison.Addr().String(), "NO_PROXY="+noProxy,
+			cmd.Env = append(os.Environ(), child+"="+mode, "HTTP_PROXY="+envProxy.URL, "NO_PROXY="+noProxy,
 				"http_proxy=", "no_proxy=", "REQUEST_METHOD=")
 			out, err := cmd.CombinedOutput()
 			if containsEgressPassword(string(out)) {
@@ -300,6 +316,13 @@ func testTrackerProxyEnvironment(t *testing.T, route trackerEgressRoute) {
 			}
 			if err != nil {
 				t.Fatalf("isolated environment test failed: %v\n%s", err, out)
+			}
+			wantCalls := int32(0)
+			if mode == "http_proxy" {
+				wantCalls = 1
+			}
+			if calls := envCalls.Load(); calls != wantCalls {
+				t.Errorf("environment proxy handled %d requests, want %d", calls, wantCalls)
 			}
 		})
 	}

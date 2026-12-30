@@ -74,7 +74,7 @@ download:
 	for _, tc := range trackerEgressCases(t) {
 		for _, route := range trackerEgressRoutes {
 			t.Run(tc.name+"/"+tc.operation+"/"+route.name, func(t *testing.T) {
-				testTrackerEgressCase(t, app, tc, route.kind, route.auth, false)
+				testTrackerEgressCase(t, app, tc, route, false, false)
 			})
 			if tc.operation == "torrent" || tc.operation == "nzb" {
 				t.Run(tc.name+"/solver-"+tc.operation+"/"+route.name, func(t *testing.T) {
@@ -156,7 +156,7 @@ func trackerEgressCases(t *testing.T) []trackerEgressCase {
 	return cases
 }
 
-func testTrackerEgressCase(t *testing.T, app *App, tc trackerEgressCase, kind string, auth, proxyDNS bool) {
+func testTrackerEgressCase(t *testing.T, app *App, tc trackerEgressCase, route trackerEgressRoute, proxyDNS, useDefault bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -179,9 +179,13 @@ func testTrackerEgressCase(t *testing.T, app *App, tc trackerEgressCase, kind st
 		mu.Unlock()
 	}))
 	t.Cleanup(backend.Close)
-	proxy := newEgressTestProxy(t, kind, auth, map[string]string{target: backend.Listener.Addr().String()})
-	proxyID := createEgressTestProxy(t, app, kind, auth, proxy.url, false, nil)
-	row := createEgressIndexer(t, app, tc, origin, &proxyID, nil)
+	proxy := newEgressTestProxy(t, route.kind, route.auth, map[string]string{target: backend.Listener.Addr().String()})
+	proxyID := createEgressTestProxy(t, app, route.kind, route.auth, proxy.url, useDefault, []string{"trackers"})
+	selected := &proxyID
+	if useDefault {
+		selected = nil
+	}
+	row := createEgressIndexer(t, app, tc, origin, selected, nil)
 
 	switch tc.operation {
 	case "test", "capabilities":
