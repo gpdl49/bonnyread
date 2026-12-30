@@ -28,13 +28,13 @@ import (
 const orphanJobID = "SABnzbd_nzo_nzbfast123"
 
 type orphanNZBFixture struct {
-	mu                      sync.Mutex
-	queue                   []string
-	uptime                  int
-	incomplete, loseReply   bool
-	markerReads             int
-	historyHook             func(int)
-	historyName, hiddenName string
+	mu                                       sync.Mutex
+	queue                                    []string
+	uptime                                   int
+	incomplete, incompleteHistory, loseReply bool
+	markerReads                              int
+	historyHook                              func(int)
+	historyName, hiddenName                  string
 }
 
 func (f *orphanNZBFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -69,7 +69,9 @@ func (f *orphanNZBFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				f.historyHook(f.markerReads)
 			}
 		}
-		if f.historyName != "" {
+		if f.incompleteHistory {
+			fmt.Fprint(w, `{"history":{"noofslots":1,"slots":[]}}`)
+		} else if f.historyName != "" {
 			fmt.Fprintf(w, `{"history":{"noofslots":1,"slots":[{"name":%q,"nzo_id":%q,"status":"Completed"}]}}`, f.historyName, orphanJobID)
 		} else {
 			fmt.Fprint(w, `{"history":{"noofslots":0,"slots":[]}}`)
@@ -153,6 +155,12 @@ func TestNZBFastQuarantinesAndPurgesAnAcknowledgedReleasedPayload(t *testing.T) 
 	collision := orphanNZBFile(t, app.downloadDir, nzbfast.Category, marker+".2", "video.mkv")
 	other := orphanNZBFile(t, app.downloadDir, "another-app", "video.mkv")
 	now := time.Now()
+	old := now.Add(-48 * time.Hour)
+	for _, changed := range []string{path, filepath.Dir(path)} {
+		if err := os.Chtimes(changed, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
 	workers := app.downloadWorkers()
 	if _, err := workers.CleanOrphans(t.Context(), now); !errors.Is(err, housekeeping.ErrIncomplete) {
 		t.Fatalf("first run: %v", err)
@@ -188,7 +196,7 @@ func TestNZBFastOrphanCleanupKeepsProtectedPayloads(t *testing.T) {
 		"processing", "import_blocked", "importing", "lost reply", "client queue", "client history",
 		"hidden history", "removed without data", "kept retention", "removal turned off",
 		"wrong category", "changed client", "library hardlink", "library symlink", "source symlink",
-		"library overlap", "other staging claim", "import evidence missing",
+		"library overlap", "other staging claim", "import evidence missing", "symlink in payload", "running temporary directory",
 	} {
 		t.Run(capture, func(t *testing.T) {
 			app, native, library := newOrphanNZBApp(t, capture == "removal turned off")
@@ -224,7 +232,11 @@ func TestNZBFastOrphanCleanupKeepsProtectedPayloads(t *testing.T) {
 					create.SetClientID("SABnzbd_nzo_nzbfast124")
 				}
 			})
-			path := orphanNZBFile(t, app.downloadDir, category, marker, "video.mkv")
+			dir := marker
+			if capture == "running temporary directory" {
+				dir += ".partial"
+			}
+			path := orphanNZBFile(t, app.downloadDir, category, dir, "video.mkv")
 			switch capture {
 			case "client queue":
 				native.change(func() { native.queue = []string{marker} })
@@ -244,6 +256,12 @@ func TestNZBFastOrphanCleanupKeepsProtectedPayloads(t *testing.T) {
 				if err := os.Symlink(path, filepath.Join(app.downloadDir, category, "alias")); err != nil {
 					t.Fatal(err)
 				}
+			case "symlink in payload":
+				external := orphanNZBFile(t, app.downloadDir, "another-app", "video.mkv")
+				if err := os.Symlink(external, filepath.Join(filepath.Dir(path), "linked.mkv")); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { assertFile(t, external, true) })
 			case "library overlap":
 				root := app.store.Catalog.RootFolder.Query().OnlyX(t.Context())
 				if err := app.store.Catalog.RootFolder.UpdateOne(root).SetPath(filepath.Dir(path)).Exec(t.Context()); err != nil {
@@ -274,7 +292,7 @@ func TestNZBFastOrphanCleanupKeepsProtectedPayloads(t *testing.T) {
 }
 
 func TestNZBFastOrphanCleanupRechecksListingsAndDownload(t *testing.T) {
-	for _, failure := range []string{"incomplete queue", "collapsed queue", "restart", "unresolved during run", "added during run", "file changed during run"} {
+	for _, failure := range []string{"incomplete queue", "incomplete history", "collapsed queue", "restart", "unresolved during run", "added during run", "file changed during run"} {
 		t.Run(failure, func(t *testing.T) {
 			app, native, _ := newOrphanNZBApp(t, false)
 			marker := uuid.NewString()
@@ -292,6 +310,8 @@ func TestNZBFastOrphanCleanupRechecksListingsAndDownload(t *testing.T) {
 			switch failure {
 			case "incomplete queue":
 				native.change(func() { native.incomplete = true })
+			case "incomplete history":
+				native.change(func() { native.incompleteHistory = true })
 			case "collapsed queue":
 				native.change(func() { native.queue = nil })
 			case "restart":
@@ -299,14 +319,15 @@ func TestNZBFastOrphanCleanupRechecksListingsAndDownload(t *testing.T) {
 			default:
 				native.change(func() {
 					native.historyHook = func(read int) {
+						if failure == "added during run" && read == 1 {
+							native.queue = []string{marker}
+						}
 						if read != 2 {
 							return
 						}
 						switch failure {
 						case "unresolved during run":
 							actionErr = app.store.Catalog.Download.UpdateOneID(marker).SetPhase(download.PhaseSubmissionUnknown).AddVersion(1).Exec(t.Context())
-						case "added during run":
-							native.historyName = marker
 						case "file changed during run":
 							actionErr = os.WriteFile(path, []byte("new contents"), 0o600)
 						}
@@ -319,7 +340,7 @@ func TestNZBFastOrphanCleanupRechecksListingsAndDownload(t *testing.T) {
 			if actionErr != nil {
 				t.Fatal(actionErr)
 			}
-			wantSkip := failure == "restart" || strings.HasSuffix(failure, "queue")
+			wantSkip := failure == "restart" || strings.HasSuffix(failure, "queue") || failure == "incomplete history"
 			if (wantSkip && !errors.Is(err, housekeeping.ErrIncomplete)) || (!wantSkip && err != nil) || report.Quarantined != 0 {
 				t.Fatalf("unsafe run: %+v, %v", report, err)
 			}

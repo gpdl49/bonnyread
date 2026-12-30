@@ -122,11 +122,13 @@ func (checks orphanChecks) released(row *ent.Download) bool {
 	if row.Removal != nil && *row.Removal != download.RemovalRemoveData {
 		return false
 	}
+	switch row.RetentionDetail {
+	case RetentionKeptOutside, RetentionKeptUnverified, RetentionKeptLinked, RetentionRemoved:
+		return false
+	}
 	if row.TorrentTarget == "" {
 		clients := checks.jobs.orphanClients
-		if row.Phase == download.PhaseImported && clients.KeepCompleted || row.Phase == download.PhaseFailed && clients.KeepFailed ||
-			row.RetentionDetail == RetentionKeptOutside || row.RetentionDetail == RetentionKeptUnverified || row.RetentionDetail == RetentionKeptLinked ||
-			row.RetentionDetail == RetentionRemoved {
+		if row.Phase == download.PhaseImported && clients.KeepCompleted || row.Phase == download.PhaseFailed && clients.KeepFailed {
 			return false
 		}
 	}

@@ -13,6 +13,7 @@ type measuredTree struct {
 	files     map[string]measuredFile
 	size      int64
 	newest    time.Time
+	changedAt time.Time
 	protected bool
 }
 
@@ -42,6 +43,7 @@ func scanTree(path string) (measuredTree, error) {
 		tree.files[name] = measuredFile{info: info, changed: changed}
 		tree.protected = tree.protected || fileDevice != device
 		tree.newest = maxTime(tree.newest, info.ModTime())
+		tree.changedAt = maxTime(tree.changedAt, changed)
 		if info.Mode().IsRegular() {
 			tree.size += info.Size()
 			tree.protected = tree.protected || links != 1

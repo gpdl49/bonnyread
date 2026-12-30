@@ -196,7 +196,11 @@ func CleanOrphans(ctx context.Context, o OrphanOptions) (Report, error) {
 				failures = append(failures, err)
 				continue
 			}
-			if o.Now.Sub(maxTime(tree.newest, candidate.Since)) < o.MinAge || o.Identify != nil && tree.protected {
+			newest := maxTime(tree.newest, candidate.Since)
+			if o.Identify != nil {
+				newest = maxTime(newest, tree.changedAt)
+			}
+			if o.Now.Sub(newest) < o.MinAge || o.Identify != nil && tree.protected {
 				continue
 			}
 			if candidate.Check != nil {
@@ -212,9 +216,13 @@ func CleanOrphans(ctx context.Context, o OrphanOptions) (Report, error) {
 		}
 	}
 
+	slots, err := expiredSlots(quarantine, o.Now, o.PurgeAfter)
+	if err != nil {
+		return report, err
+	}
 	// Resolve symlink claims before moving anything. Library hardlinks and
 	// unreadable link-count metadata are also excluded by scanTree.
-	if o.Identify != nil {
+	if o.Identify != nil && (len(pending) > 0 || len(slots) > 0) {
 		links, err := symlinkClaims(ctx, append(append([]string{}, roots...), o.Libraries...))
 		if err != nil {
 			return report, err
@@ -251,14 +259,14 @@ func CleanOrphans(ctx context.Context, o OrphanOptions) (Report, error) {
 			report.QuarantinedBytes += entry.tree.size
 		}
 	}
-	if o.PurgeClaims != nil {
+	if o.PurgeClaims != nil && len(slots) > 0 {
 		paths, err := o.PurgeClaims(ctx)
 		if err != nil {
 			return report, err
 		}
 		claimed = append(claimed, resolveAll(paths)...)
 	}
-	if err := purge(ctx, quarantine, claimed, o, &report); err != nil {
+	if err := purge(ctx, quarantine, slots, claimed, o, &report); err != nil {
 		failures = append(failures, err)
 	}
 	return report, errors.Join(failures...)
@@ -429,7 +437,7 @@ func moveIdentified(path, quarantine string, now time.Time, unchanged func() boo
 			return "", err
 		}
 		target := filepath.Join(slot, filepath.Base(source))
-		if !unchanged() || resolve(filepath.Dir(path)) != filepath.Dir(path) || resolve(filepath.Join(base, slot)) != filepath.Join(base, slot) {
+		if resolve(filepath.Dir(path)) != filepath.Dir(path) || resolve(filepath.Join(base, slot)) != filepath.Join(base, slot) || !unchanged() {
 			return "", root.Remove(slot)
 		}
 		if err := renameIdentified(root, source, target); err != nil {
@@ -484,35 +492,42 @@ func copyFile(source, target string) (err error) {
 	return out.Sync()
 }
 
-// purge deletes the quarantine slots older than PurgeAfter. Anything else in
-// the quarantine directory is left alone.
-func purge(ctx context.Context, quarantine string, claimed []string, o OrphanOptions, report *Report) error {
+func expiredSlots(quarantine string, now time.Time, retention time.Duration) ([]string, error) {
 	entries, err := os.ReadDir(quarantine)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var failures []error
+	var slots []string
 	for _, entry := range entries {
-		if err := ctx.Err(); err != nil {
-			return errors.Join(append(failures, err)...)
-		}
 		match := quarantineSlot.FindStringSubmatch(entry.Name())
 		if match == nil || !entry.IsDir() {
 			continue
 		}
 		arrived, err := strconv.ParseInt(match[1], 10, 64)
-		if err != nil || o.Now.Sub(time.Unix(arrived, 0)) < o.PurgeAfter {
-			continue
+		if err == nil && now.Sub(time.Unix(arrived, 0)) >= retention {
+			slots = append(slots, entry.Name())
 		}
-		path := filepath.Join(quarantine, entry.Name())
+	}
+	return slots, nil
+}
+
+// purge deletes only expired slots that still have no claims.
+func purge(ctx context.Context, quarantine string, slots, claimed []string, o OrphanOptions, report *Report) error {
+	var failures []error
+	for _, slot := range slots {
+		if err := ctx.Err(); err != nil {
+			return errors.Join(append(failures, err)...)
+		}
+		path := filepath.Join(quarantine, slot)
 		if claimedInside(claimed, path) || resolve(path) != path {
 			continue
 		}
 		tree, err := scanTree(path)
-		if o.Identify != nil && (tree.protected || isClaimed(claimed, path)) {
+		if o.Identify != nil && (tree.protected || isClaimed(claimed, path) ||
+			o.Now.Sub(maxTime(tree.newest, tree.changedAt)) < o.PurgeAfter) {
 			continue
 		}
 		if err == nil && o.Identify != nil {
@@ -521,7 +536,7 @@ func purge(ctx context.Context, quarantine string, claimed []string, o OrphanOpt
 			if err == nil {
 				current, checkErr := scanTree(path)
 				if checkErr == nil && !current.protected && tree.same(current) && resolve(path) == path {
-					err = root.RemoveAll(entry.Name())
+					err = root.RemoveAll(slot)
 				} else {
 					root.Close()
 					continue

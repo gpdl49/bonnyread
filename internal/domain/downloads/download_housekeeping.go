@@ -65,9 +65,9 @@ func (w *downloadOrphanWorker) Work(ctx context.Context, _ *river.Job[OrphanArgs
 	return err
 }
 
-// CleanOrphans runs one DLD-106 pass at now. It returns
-// ErrIncomplete, having changed nothing, unless every client listed all of
-// its items (DLD-107).
+// CleanOrphans runs one DLD-106 pass at now. Each client must provide usable
+// observations. When NZBFast is configured, those observations only veto
+// candidates with positive provenance from Bonnyread.
 func (jobs *Jobs) CleanOrphans(ctx context.Context, now time.Time) (dlhousekeeping.Report, error) {
 	var reason string
 	defer func() { series.DownloadOrphanSkip(reason) }()

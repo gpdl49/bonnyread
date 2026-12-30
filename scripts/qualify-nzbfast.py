@@ -301,10 +301,6 @@ def run(args, root):
             raise RuntimeError("NZBFast queue did not expose the acknowledged UUID and category")
         if list(library.rglob("*.mp4")):
             raise RuntimeError("a paused queue row authorized early import")
-        app = launch(stack, [args.bonnyread], benv, root / "bonnyread-restart.log")
-        eventually(app_up)
-        if endpoint(grab, method="POST", key="qualification-grab", status=202) != job:
-            raise RuntimeError("durable grab response changed after process restart")
         native("queue", name="pause", value=client_id)
         # Restart while the fixture is still queued and paused. The same
         # marker and ID must survive even before there is a history row.
@@ -315,6 +311,20 @@ def run(args, root):
             raise RuntimeError("NZBFast restart changed the queued UUID or ID")
         native("queue", name="resume", value=client_id)
         native("resume")
+        def native_finished():
+            return any(row["status"] == "Completed"
+                       for row in native("history", nzo_ids=client_id)["history"]["slots"])
+        eventually(native_finished, 155)
+        storage = verify_marker_history(marker, client_id)
+        # Verify the native output before import can release its media
+        # source. Keep a fixture sidecar to demonstrate file custody across
+        # the later history deletions.
+        retained = storage / ".qualification-retained"
+        retained.write_text("synthetic retained payload")
+        app = launch(stack, [args.bonnyread], benv, root / "bonnyread-restart.log")
+        eventually(app_up)
+        if endpoint(grab, method="POST", key="qualification-grab", status=202) != job:
+            raise RuntimeError("durable grab response changed after process restart")
         def import_finished():
             return next((row for row in endpoint("/activity")["items"] if row["id"] == marker and row["phase"] == "imported"), None)
         imported = eventually(import_finished, 155)
@@ -341,7 +351,8 @@ def run(args, root):
             raise RuntimeError("NZBFast hidden history no longer protects the UUID payload")
         if not rpc("editqueue", "HistoryFinalDelete", "", [nzb_id]):
             raise RuntimeError("could not erase the qualification history row")
-        if any(row["NZBID"] == nzb_id for row in rpc("history", True)) or not storage.is_dir():
+        if (any(row["NZBID"] == nzb_id for row in rpc("history", True))
+                or retained.read_text() != "synthetic retained payload"):
             raise RuntimeError("erasing history did not leave the fixture payload unlisted on disk")
         existing = library / "pre-existing"
         existing.mkdir()

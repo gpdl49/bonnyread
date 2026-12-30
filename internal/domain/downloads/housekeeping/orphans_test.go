@@ -242,6 +242,7 @@ func TestIdentifiedQuarantineRecoversFromInterruptedRename(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newOrphanFixture(t)
 			source := f.file("released/video.mkv", "payload", old)
+			f.o.Now = f.o.Now.Add(old)
 			f.o.Identify = func(context.Context, string) (Candidate, error) {
 				return Candidate{Identified: true, Check: func(context.Context) (bool, error) { return true, nil }}, nil
 			}
