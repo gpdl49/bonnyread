@@ -23,6 +23,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/oidc"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -64,6 +65,7 @@ func (app *Federation) oidcRedirectURL(slug string) string {
 }
 
 func oidcConfig(row *ent.OIDCProvider, redirect string) oidc.Config {
+	metrics.Secrets.Add(row.ClientSecret)
 	return oidc.Config{Issuer: row.Issuer, ClientID: row.ClientID, ClientSecret: row.ClientSecret,
 		Scopes: row.Scopes, RedirectURL: redirect, CACertificates: row.CaCertificates}
 }

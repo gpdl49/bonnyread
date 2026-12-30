@@ -252,7 +252,7 @@ func (m *Manager) bind(lan bool) (*binding, error) {
 func (m *Manager) server() *http.Server {
 	return &http.Server{
 		Handler: m.handler, ReadHeaderTimeout: m.cfg.ReadHeaderTimeout, ReadTimeout: m.cfg.ReadTimeout,
-		IdleTimeout: m.cfg.IdleTimeout, ErrorLog: slog.NewLogLogger(m.cfg.Logger.Handler(), slog.LevelDebug),
+		IdleTimeout: m.cfg.IdleTimeout, ErrorLog: slog.NewLogLogger(m.cfg.Logger.Handler(), slog.LevelError),
 	}
 }
 

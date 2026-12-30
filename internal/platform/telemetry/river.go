@@ -34,7 +34,21 @@ func (*riverMetrics) Work(ctx context.Context, job *rivertype.JobRow, next func(
 	defer func() {
 		done(jobOutcome(err))
 	}()
-	return next(ctx)
+	return next(context.WithValue(ctx, riverJobKey{}, riverJob{job.ID, job.Kind, job.Attempt}))
+}
+
+type riverJobKey struct{}
+
+type riverJob struct {
+	id      int64
+	kind    string
+	attempt int
+}
+
+// JobFromContext returns the executing job's identity and attempt.
+func JobFromContext(ctx context.Context) (id int64, kind string, attempt int, ok bool) {
+	job, ok := ctx.Value(riverJobKey{}).(riverJob)
+	return job.id, job.kind, job.attempt, ok
 }
 
 // RiverHooks returns the work-end hook that counts abandoned jobs. River

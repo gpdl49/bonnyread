@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pairingsecret"
@@ -48,6 +49,7 @@ func (app *LocalSignIn) NewBootstrapSecret(ctx context.Context) (string, error) 
 	if err != nil {
 		return "", err
 	}
+	metrics.Secrets.Add(secret)
 	return secret, nil
 }
 

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -141,6 +142,7 @@ func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string
 	}
 	var err error
 	store.Queue, err = river.NewClient(driver, &river.Config{
+		Logger:                      slog.Default(),
 		Workers:                     workers,
 		Queues:                      queues,
 		Middleware:                  append(telemetry.RiverMiddleware(), river.WorkerMiddlewareFunc(store.drainWorker)),

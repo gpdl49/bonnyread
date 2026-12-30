@@ -23,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/platform/lan"
 	"github.com/gpdl49/bonnyread/internal/platform/localpeer"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
@@ -30,6 +31,7 @@ import (
 )
 
 func main() {
+	configureLogging(os.Args[1:])
 	ctx, stop := terminationContext()
 	defer stop()
 	if err := run(ctx, os.Args[1:]); err != nil {
@@ -336,7 +338,7 @@ func runWithShutdownGrace(ctx context.Context, args []string, defaultGrace time.
 	}()
 	if adminAddress != "" {
 		admin := &http.Server{
-			Addr: adminAddress, Handler: adminHandler(api, core, enablePprof),
+			Addr: adminAddress, Handler: adminHandler(api, core, enablePprof), ErrorLog: httpErrorLogger(),
 			ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second,
 		}
 		listeners = append(listeners, func(ctx context.Context) error {
@@ -390,6 +392,7 @@ func databaseConfig() (store.DatabaseConfig, error) {
 			return store.DatabaseConfig{}, errors.New("BONNYREAD_DB_DSN_FILE is empty")
 		}
 	}
+	metrics.Secrets.Add(dsn)
 	return store.ParseDatabaseConfig(dsn)
 }
 
@@ -446,7 +449,9 @@ func readSecret(name string) (string, error) {
 	if err != nil || len(value) == 0 || len(value) > 4096 {
 		return "", fmt.Errorf("cannot read %s", name)
 	}
-	return strings.TrimRight(string(value), "\r\n"), nil
+	secret := strings.TrimRight(string(value), "\r\n")
+	metrics.Secrets.Add(secret)
+	return secret, nil
 }
 
 func basePath(raw string) (string, error) {

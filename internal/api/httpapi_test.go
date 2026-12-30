@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/platform/logging"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -318,7 +319,7 @@ func TestGeneratedOperations(t *testing.T) {
 				reply.Location = "/api/v1/jobs/job"
 			}
 			h := handlerFor(t, &fakeBackend{execute: func(ctx context.Context, got Call) (Reply, error) {
-				if (len(got.RequestHash) == 64) != (tc.want.IdempotencyKey != "") || ctx.Value(requestIDKey) == "" {
+				if (len(got.RequestHash) == 64) != (tc.want.IdempotencyKey != "") || logging.RequestID(ctx) == "" {
 					t.Fatalf("unexpected hash or missing request ID: %+v", got)
 				}
 				got.RequestHash = ""

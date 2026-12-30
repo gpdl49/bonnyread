@@ -133,8 +133,8 @@ func runAsService() error {
 					// and io.MultiWriter stops at the first failing writer.
 					// Whatever the core prints, such as the setup URL, goes
 					// to the log file too.
-					slog.SetDefault(slog.New(slog.NewTextHandler(file, nil)))
 					os.Stdout, os.Stderr = file, file
+					setLogOutput(file)
 				}
 			}
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/platform/logging"
 )
 
 const sessionCookie = "bonnyread_session"
@@ -25,9 +26,8 @@ const sessionCookie = "bonnyread_session"
 func (s *server) guard(next http.Handler, mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := rand.Text()
-		ctx := context.WithValue(r.Context(), requestIDKey, id)
+		ctx := logging.WithRequestID(r.Context(), id)
 		r = r.WithContext(ctx)
-		slog.DebugContext(ctx, "HTTP API request", "request_id", id, "method", r.Method)
 		w.Header().Set("X-Request-Id", id)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")

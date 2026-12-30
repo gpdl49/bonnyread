@@ -10,6 +10,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/rssfeed"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
@@ -46,6 +47,7 @@ func newRSSIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, b
 		resp, _, err := solver.Do(client, req, acquisition.IsChallenge, beforeReplay)
 		return resp, err
 	})
+	metrics.Secrets.Add(rssfeed.Secrets(row.Settings)...)
 	feed, err := rssfeed.New(rssfeed.Config{Base: base, Settings: row.Settings, HTTP: doer})
 	if err != nil {
 		client.CloseIdleConnections()

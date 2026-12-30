@@ -4,6 +4,7 @@ package localpeer
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"sync"
@@ -47,6 +48,7 @@ func Listen(path, group string, principals []string, handler http.Handler) (*End
 func newEndpoint(listener net.Listener, identify func(net.Conn) Peer, handler http.Handler) *Endpoint {
 	return &Endpoint{listener: listener, server: &http.Server{
 		Handler:           handler,
+		ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelError),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
