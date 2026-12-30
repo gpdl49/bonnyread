@@ -219,7 +219,7 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 		return work.failTVSearch(ctx, search.ID, nil)
 	}
 	if scope := work.job.Args.TVRequestScope; scope != nil {
-		valid, err := scope.matches(ctx, catalog, slot)
+		valid, err := matchesTVRequestSearchScope(ctx, catalog, slot, *scope)
 		if err != nil {
 			return err
 		}

@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	"context"
 	"encoding/json"
@@ -17,15 +18,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 )
 
-// The TVSearch row pins the episode and slot. Keep the approved placement and
-// numbering in the job so a later catalog or root change cannot retarget it.
-type tvRequestSearchScope struct {
-	Root     string `json:"root"`
-	SeriesID int64  `json:"seriesId,string"`
-	SeasonID int64  `json:"seasonId,string"`
-	Season   int    `json:"season"`
-	Episode  int    `json:"episode"`
-}
+// R8c uses the durable TV scope directly.
+type tvRequestSearchScope = workflow.TVRequestSearchScope
 
 func requestTVSearchScope(slot *ent.ItemSlot) tvRequestSearchScope {
 	placement := slot.Edges.TitleSlot
@@ -34,7 +28,7 @@ func requestTVSearchScope(slot *ent.ItemSlot) tvRequestSearchScope {
 		SeasonID: info.SeasonID, Season: info.SeasonNumber, Episode: info.EpisodeNumber}
 }
 
-func (scope tvRequestSearchScope) matches(ctx context.Context, c *ent.Client, slot *ent.ItemSlot) (bool, error) {
+func matchesTVRequestSearchScope(ctx context.Context, c *ent.Client, slot *ent.ItemSlot, scope tvRequestSearchScope) (bool, error) {
 	if valueOf(slot.Edges.TitleSlot.Edges.Title.SeriesType) != title.SeriesTypeStandard ||
 		scope != requestTVSearchScope(slot) || valueOf(slot.Edges.Item.ContainerID) != scope.SeasonID {
 		return false, nil

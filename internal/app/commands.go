@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -43,29 +44,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-type workArgs struct {
-	Action string `json:"action"`
-	// ItemID is the movie item (RDM-005); zero for TV actions.
-	ItemID    int64  `json:"itemId"`
-	Target    string `json:"target"`
-	Owner     string `json:"owner"`
-	Requester string `json:"requester,omitempty"`
-	Automatic bool   `json:"automatic,omitempty"`
-	// Backlog marks an automatic search from the backlog lane, which spends
-	// the backlog budget class.
-	Backlog           bool                  `json:"backlog,omitempty"`
-	AfterJobID        int64                 `json:"afterJobId,omitempty"`
-	UsenetTarget      string                `json:"usenetTarget,omitempty"`
-	TorrentTarget     string                `json:"torrentTarget,omitempty"`
-	TVRequestScope    *tvRequestSearchScope `json:"tvRequestScope,omitempty"`
-	TVSeasonPlacement string                `json:"tvSeasonPlacement,omitempty"`
-	TVSeasonRoot      string                `json:"tvSeasonRoot,omitempty"`
-	// RootID is the root folder of a recorded import whose source a Clean
-	// job releases.
-	RootID string `json:"rootId,omitempty"`
-}
-
-func (workArgs) Kind() string { return "first_live" }
+// R8b and R8c switch kind callers to workflow.Args.
+type workArgs = workflow.Args
 
 // Execute runs a workflow operation. Operations on movies check the
 // operation's permission against the movie's scope (IAM-060); a denial that
@@ -719,24 +699,11 @@ func response(status int, body any) (httpapi.Reply, error) {
 }
 
 func publishChange(ctx context.Context, tx *store.Tx, topic, kind, id, action string, version int64) error {
-	return tx.Publish(ctx, topic, "resource.changed", map[string]any{
-		"type": "resource.changed", "resource": kind, "id": id, "action": action, "version": version,
-	})
+	return store.PublishChange(ctx, tx, topic, kind, id, action, version)
 }
 
 func appJobState(state rivertype.JobState) string {
-	switch state {
-	case rivertype.JobStateRunning:
-		return "running"
-	case rivertype.JobStateCompleted:
-		return "succeeded"
-	case rivertype.JobStateDiscarded:
-		return "failed"
-	case rivertype.JobStateCancelled:
-		return "cancelled"
-	default:
-		return "queued"
-	}
+	return workflow.JobState(state)
 }
 
 func jobBody(job *rivertype.JobRow) map[string]any {
