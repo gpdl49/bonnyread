@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -25,6 +26,7 @@ import (
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/recycle"
+	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
@@ -164,6 +166,50 @@ func (plan *UpgradePlan) restore() error {
 	return errors.Join(errs...)
 }
 
+// RestoreSharedUpgrade uses G3's verified undo when a new slot link makes
+// a pending retirement unsafe. Legacy entries retain the no-overwrite undo.
+func RestoreSharedUpgrade(ctx context.Context, plan *UpgradePlan) error {
+	ctx = context.WithoutCancel(ctx)
+	var errs []error
+	for _, f := range plan.files {
+		root := plan.roots[f.RootID]
+		if root == nil {
+			continue
+		}
+		rel := filepath.FromSlash(f.RelPath)
+		if f.Witness != nil || f.SHA256 != "" {
+			errs = append(errs, undoWitnessedRetirement(ctx, root, plan.opID, rel, f))
+		} else {
+			errs = append(errs, placement.Unretire(root.Path, root.Marker, rel, plan.opID))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return river.JobCancel(errors.Join(errors.New("a shared file could not be restored"), err))
+	}
+	return nil
+}
+
+func undoWitnessedRetirement(ctx context.Context, root *ent.RootFolder, opID, rel string, f model.RetiredFile) error {
+	library, err := placement.OpenLibrary(root.Path)
+	if err != nil {
+		return err
+	}
+	defer library.Close()
+	if err := placement.VerifyMarker(library, root.Marker); err != nil {
+		return err
+	}
+	var witness model.FileWitness
+	if f.Witness != nil {
+		witness = *f.Witness
+	}
+	if _, err := library.Lstat(placement.RetiredName(rel, opID)); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	return placement.UndoLibraryMove(ctx, library, opID, rel, "", placement.Fingerprint{Size: f.SizeBytes, SHA256: f.SHA256}, witness)
+}
+
 // apply sets the effect's retire hook.
 func (plan *UpgradePlan) Apply(ctx context.Context, rootID string, effect *placement.Effect) {
 	if plan == nil {
@@ -192,7 +238,7 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 		if err != nil || len(files) == 0 {
 			return nil, "", err
 		}
-		code, err := upgradeRejection(ctx, engine, catalog, itemSlotID, row.ReleaseTitle, files)
+		code, err := upgradeRejection(ctx, engine, catalog, itemSlotID, row, files)
 		if err != nil || code != "" {
 			return nil, code, err
 		}
@@ -223,6 +269,13 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 			}
 			set = append(set, extras...)
 		}
+		shared, err := hasOtherFileLinks(ctx, catalog, itemSlotID, set)
+		if err != nil {
+			return nil, "", err
+		}
+		if shared {
+			return nil, importpipeline.AlreadyImported, nil
+		}
 		err = db.Transact(ctx, func(tx *store.Tx) error {
 			if err := checkFence(ctx, tx); err != nil {
 				return err
@@ -248,6 +301,16 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 			return nil, "", err
 		}
 		plan.roots[f.RootID] = root
+	}
+	shared, err := hasOtherFileLinks(ctx, catalog, itemSlotID, plan.files)
+	if err != nil {
+		return nil, "", err
+	}
+	if shared {
+		if err := RestoreSharedUpgrade(ctx, plan); err != nil {
+			return nil, "", err
+		}
+		return nil, importpipeline.AlreadyImported, nil
 	}
 	return plan, "", nil
 }
@@ -333,44 +396,47 @@ func importedFileRelease(ctx context.Context, client *ent.Client, fileID int64) 
 		Order(ent.Desc(download.FieldID)).First(ctx)
 }
 
-// ApplyReleaseLanguages uses the acquisition verdict's language evidence.
-// A file rename and a later indexer configuration change cannot rewrite it.
-func ApplyReleaseLanguages(holder *evaluate.Incumbent, row *ent.Download) {
-	if row != nil && row.ReleaseMetadata != nil && len(row.ReleaseMetadata.Languages) > 0 {
-		holder.Facts.Languages = cond.Is(row.ReleaseMetadata.Languages)
-		if original := row.ReleaseMetadata.OriginalLanguage; original != "" {
-			holder.Facts.OriginalLanguage = cond.Is(original)
-		}
+// ApplyDownloadEvidence overlays the same acquisition evidence on an imported
+// file and on a download in flight. A rename cannot rewrite its languages.
+func ApplyDownloadEvidence(holder *evaluate.Incumbent, row *ent.Download, now time.Time) {
+	if row == nil || row.ReleaseMetadata == nil {
+		return
+	}
+	meta := row.ReleaseMetadata
+	protocol := model.ProtocolUsenet
+	if row.TorrentTarget != "" {
+		protocol = model.ProtocolTorrent
+	}
+	var size int64
+	if row.ReleaseSizeBytes != nil {
+		size = *row.ReleaseSizeBytes
+	}
+	var indexer string
+	if row.IndexerID != nil {
+		indexer = *row.IndexerID
+	}
+	release := evaluation.EvaluateRelease(row.ReleaseID, indexer, acquisition.Release{
+		Protocol: protocol, PublishedAt: meta.PublishedAt, Attributes: meta.Attributes, Size: size,
+		IndexerTags: meta.IndexerTags, IndexerDefinition: meta.IndexerDefinition,
+	})
+	release.Languages = meta.Languages
+	evaluate.ApplyReleaseFacts(&holder.Facts, release, now)
+	if original := meta.OriginalLanguage; original != "" {
+		holder.Facts.OriginalLanguage = cond.Is(original)
 	}
 }
 
 // FileHolder uses the same release-name and probe evidence as a TV rescan.
 func FileHolder(ctx context.Context, engine releaseparser.Engine, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
-	id := strconv.FormatInt(f.ID, 10)
+	var row *ent.Download
 	if mediaKind == "tv" {
-		row, err := importedFileRelease(ctx, client, f.ID)
+		var err error
+		row, err = importedFileRelease(ctx, client, f.ID)
 		if err != nil && !ent.IsNotFound(err) {
 			return evaluate.Incumbent{}, err
 		}
-		name := strings.TrimSuffix(path.Base(filepath.ToSlash(f.Path)), path.Ext(f.Path))
-		if row != nil {
-			name = row.ReleaseTitle
-		}
-		holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, f.CreatedAt, facts.Item{})
-		ApplyReleaseLanguages(&holder, row)
-		info := evaluation.WithProbe(ctx, client, f, &holder)
-		ApplyTVFileQuality(&holder, f.Quality, info)
-		return holder, nil
 	}
-
-	name := strings.TrimSuffix(path.Base(filepath.ToSlash(f.Path)), path.Ext(f.Path))
-	holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, time.Time{}, facts.Item{})
-	if f.Quality != "" {
-		holder.Quality.Quality = f.Quality
-		holder.Facts.Quality = cond.Is(f.Quality)
-	}
-	evaluation.WithProbe(ctx, client, f, &holder)
-	return holder, nil
+	return makeFileHolder(engine, f, mediaKind, row, probe.Cached(ctx, client, f), facts.Item{}), nil
 }
 
 // ApplyTVFileQuality uses the named release's source and modifier when
@@ -412,7 +478,7 @@ func ApplyTVFileQuality(holder *evaluate.Incumbent, stored string, info *library
 // upgradeRejection compares the release with each present file of the slot
 // under the slot's profile (IMP-032): every file must be beaten. A slot
 // without a usable profile keeps its file (AlreadyImported).
-func upgradeRejection(ctx context.Context, engine releaseparser.Engine, client *ent.Client, itemSlotID int64, releaseTitle string, files []*ent.CatalogFile) (importpipeline.Code, error) {
+func upgradeRejection(ctx context.Context, engine releaseparser.Engine, client *ent.Client, itemSlotID int64, row *ent.Download, files []*ent.CatalogFile) (importpipeline.Code, error) {
 	slot, err := client.ItemSlot.Query().Where(itemslot.IDEQ(itemSlotID)).
 		WithTitleSlot(func(q *ent.TitleSlotQuery) { q.WithTitle() }).Only(ctx)
 	if err != nil {
@@ -439,12 +505,15 @@ func upgradeRejection(ctx context.Context, engine releaseparser.Engine, client *
 		return importpipeline.FileQuality{Quality: holder.Quality.Quality, QualityRank: compiled.QualityIndex(holder.Quality.Quality),
 			RevisionVersion: holder.Quality.Revision.Version, RevisionReal: holder.Quality.Revision.Real, Score: score}
 	}
-	candidate := quality(evaluate.NewIncumbent(engine, mediaKind, evaluate.InFlight, "", releaseTitle, time.Time{}, facts.Item{}))
+	newHolder := evaluate.NewIncumbent(engine, mediaKind, evaluate.InFlight, row.ID, row.ReleaseTitle, time.Time{}, facts.Item{})
+	ApplyDownloadEvidence(&newHolder, row, time.Now())
+	candidate := quality(newHolder)
+	holders, err := FileHolders(ctx, engine, client, files, mediaKind)
+	if err != nil {
+		return "", err
+	}
 	for _, f := range files {
-		holder, err := FileHolder(ctx, engine, client, f, mediaKind)
-		if err != nil {
-			return "", err
-		}
+		holder := holders[f.ID]
 		if r, rejected := importpipeline.UpgradeRejection(quality(holder), candidate); rejected {
 			return r.Code, nil
 		}
@@ -511,6 +580,13 @@ func RecordRetired(ctx context.Context, tx *store.Tx, plan *UpgradePlan, now tim
 	journal := plan.prepared
 	if len(journal) != len(plan.files) {
 		return nil, nil, errors.New("retirement was not verified before Record")
+	}
+	shared, err := hasOtherFileLinks(ctx, tx.Catalog, plan.target.ItemSlotID, journal)
+	if err != nil {
+		return nil, nil, err
+	}
+	if shared {
+		return nil, nil, ErrSharedRetirement
 	}
 	for _, f := range journal {
 		if f.Extra {

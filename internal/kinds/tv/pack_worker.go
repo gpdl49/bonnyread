@@ -269,7 +269,7 @@ func (work packAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.Dow
 	}
 	return work.app.search.RevalidatePackOffer(ctx, tx, pack.TitleSlotID, pack.SeasonID, source, model.Release{
 		ID: row.ReleaseID, Title: row.ReleaseTitle, SizeBytes: valueOf(row.ReleaseSizeBytes), Protocol: model.ProtocolUsenet,
-		NZBURL: row.NzbURL, TVPack: pack.OfferSnapshot,
+		NZBURL: row.NzbURL, Metadata: row.ReleaseMetadata, TVPack: pack.OfferSnapshot,
 	}, row.ID)
 }
 

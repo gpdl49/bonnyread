@@ -34,7 +34,8 @@ func RestoreRelease(ctx context.Context, client *ent.Client, selected model.Rele
 }
 
 func ReleaseMetadata(release acquisition.Release, verdicts ...evaluate.Decision) *model.ReleaseMetadata {
-	meta := &model.ReleaseMetadata{PublishedAt: release.PublishedAt, Attributes: map[string]string{}}
+	meta := &model.ReleaseMetadata{PublishedAt: release.PublishedAt, Attributes: map[string]string{},
+		IndexerTags: release.IndexerTags, IndexerDefinition: release.IndexerDefinition}
 	if len(verdicts) > 0 {
 		meta.Languages, meta.OriginalLanguage = verdicts[0].Languages, verdicts[0].OriginalLanguage
 	}

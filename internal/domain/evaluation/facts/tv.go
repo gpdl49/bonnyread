@@ -22,7 +22,9 @@ func TV(engine releaseparser.Engine, title string, base cond.Facts, item Item) (
 // FromTV builds condition facts from an already parsed TV release.
 func FromTV(title string, parsed releaseparser.TVReleaseFacts, base cond.Facts, item Item) cond.Facts {
 	structure := parsed.Structure
-	parsed.Attributes.Multi = parsed.Attributes.Multi || multiTag.MatchString(title)
+	if !parsed.Attributes.Multi && len(item.MultiLanguages) > 0 {
+		parsed.Attributes.Multi = multiTag.MatchString(title)
+	}
 	facts := FromMovie(title, releaseparser.MovieRelease{Title: structure.Title, Year: structure.Year, Attributes: parsed.Attributes}, base, item)
 	facts.Editions = cond.Known[[]string]{}
 	facts.ReleaseType = cond.Known[string]{}

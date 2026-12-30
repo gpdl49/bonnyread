@@ -80,19 +80,16 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 	case sample.Detail != "":
 		return work.BlockImport(ctx, row, sample.Detail)
 	}
-	// An upgrade replaces the episode's file (IMP-032, IMP-044).
-	var upgrade *importing.UpgradePlan
-	if slot.Coverage == itemslot.CoverageComplete {
-		var code importpipeline.Code
-		upgrade, code, err = work.planUpgrade(ctx, row, slotID, row.ID)
-		switch {
-		case err != nil:
-			return err
-		case code != "":
-			return work.BlockImport(ctx, row, string(code))
-		case upgrade == nil:
-			return work.BlockImport(ctx, row, tvImportRefusal(tvcatalog.ErrTVImportSlotCovered))
-		}
+	// A restart-time scan can mark a retired file missing. Reopen the
+	// retire journal even when that scan changed the slot's coverage.
+	upgrade, code, err := work.planUpgrade(ctx, row, slotID, row.ID)
+	switch {
+	case err != nil:
+		return err
+	case code != "":
+		return work.BlockImport(ctx, row, string(code))
+	case upgrade == nil && slot.Coverage == itemslot.CoverageComplete:
+		return work.BlockImport(ctx, row, tvImportRefusal(tvcatalog.ErrTVImportSlotCovered))
 	}
 
 	// The importing phase guarantees a complete journal.
@@ -209,8 +206,10 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 			return err
 		}
 		owner := work.Job.Args.Requester
-		if err := NotifyDownload(ctx, tx, contract.FileImported, updated, slot, owner, file); err != nil {
-			return err
+		if len(retired) == 0 {
+			if err := NotifyDownload(ctx, tx, contract.FileImported, updated, slot, owner, file); err != nil {
+				return err
+			}
 		}
 		if updated.TorrentTarget != "" {
 			// An imported TV torrent goes to the seeding manager (DLD-095).
@@ -229,6 +228,12 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 		}
 		return NotifyDownload(ctx, tx, contract.DownloadImported, updated, slot, owner, nil)
 	})
+	if errors.Is(err, importing.ErrSharedRetirement) {
+		if err := importing.RestoreSharedUpgrade(ctx, upgrade); err != nil {
+			return err
+		}
+		return work.BlockImport(ctx, row, string(importpipeline.AlreadyImported))
+	}
 	if errors.Is(err, errTVUpgradeRefused) {
 		if err := importing.RestoreUpgrade(upgrade); err != nil {
 			return err

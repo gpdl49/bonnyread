@@ -226,7 +226,13 @@
                         {#if candidate.findings.length}
                           <ul class="reasons" aria-label="Evaluation findings">
                             {#each candidate.findings as finding}
-                              <li><code>{finding.code}</code> · {finding.outcome}</li>
+                              <li>
+                                {#if finding.code === 'PackCoveredGain'}
+                                  This pack would replace an episode that already has a file.
+                                {:else}
+                                  <code>{finding.code}</code> · {finding.outcome}
+                                {/if}
+                              </li>
                             {/each}
                           </ul>
                         {/if}

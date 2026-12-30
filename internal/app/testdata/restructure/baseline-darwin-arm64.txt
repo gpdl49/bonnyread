@@ -207,6 +207,7 @@
   TestHardRestartAfterSelectingMovieStage
   TestHardRestartAfterTVImportPublication
   TestHardRestartAfterTVSubmission
+  TestHardRestartAfterTVUpgradePublication
   TestHardRestartBeforeImportPublication
   TestHardRestartKeepsForeignTVFile
   TestHardRestartMovieUpgradeAfterRetirement
@@ -489,11 +490,20 @@
   TestTVCatalogAccessAndPagination
   TestTVCatalogTMDbIMDbLink
   TestTVCopyLeavesRootFoldersResponsive
+  TestTVDailyAdoptAndScan
+  TestTVDailyAutomaticIndexerImport
   TestTVDailyEpisodeWorkflow
+  TestTVDailySeasonScale
   TestTVDelaySlotsAndEvaluationOptions
   TestTVDownloadCategoryHealth
   TestTVDownloadToJournaledImport
   TestTVEpisodeSearchHTTP
+  TestTVEpisodeUpgrade
+  TestTVEpisodeUpgradeFormat
+  TestTVEpisodeUpgradePreservesSharedFile
+  TestTVEpisodeUpgradePropers
+  TestTVEpisodeUpgradeRefusesLateEqualAndWorse
+  TestTVEpisodeUpgradeRevalidatesHoldsAndRaces
   TestTVEpisodeWorkflow
   TestTVFailedGrabPromotesFallback
   TestTVFetchPolicy
@@ -555,6 +565,7 @@
   TestTVPackImportPartialRestoreReplay
   TestTVPackImportRefusalFails
   TestTVPackImportRefusals
+  TestTVPackImportStartupRecovery
   TestTVPackRechecksContentBeforeResumingSavedPlan
   TestTVPackReservationStatusHTTP
   TestTVPackRetryImportCompetingHTTP
@@ -586,6 +597,8 @@
   TestTVTorrentClaimNeedsClient
   TestTVTorrentDownloadToJournaledImport
   TestTVTorrentProcessingHoldReleasesToTheJournal
+  TestTVUpgradeRSSPackGain
+  TestTVUpgradeSearchRejectsPacksWithCoveredGain
   TestTVVanishedGrabResolvesHolds
   TestTorrentActivityBody
   TestTorrentAddUsesTypedPayloads
@@ -1657,6 +1670,7 @@
 [internal/domain/releaseparser/arr]
   TestEngineJSON
   TestEngineSentinels
+  TestTVCutoffFactsUseFullParserQuality
 [internal/domain/releaseparser/arr/movie]
   FuzzDashGroupStart
   FuzzMovieParse
@@ -1689,8 +1703,10 @@
 [internal/domain/releaseparser/arr/tv]
   FuzzMatchCoverage
   FuzzTVParse
+  TestAmbiguousDailyDate
   TestCoverageExcludesSingleEpisode
   TestDailyNamesStayOutOfStandardMatching
+  TestDailyTitleEndingInYear
   TestIntegerFollowsDotNet
   TestMatchCoverage
   TestMatchCoverageSyntheticCorpus
@@ -1779,6 +1795,7 @@
   TestCreateMovieWithoutRoot
   TestUpgradeOldCatalogForAdoption
 [internal/kinds/tv]
+  TestTVDailyIndexerQueries
   TestTVPayloadClaims
   TestTVPayloadDailyClaims
 [internal/kinds/tv/catalog]
@@ -1838,6 +1855,7 @@
   TestTVImportJournalIsWrittenOnce
   TestTVLibraryAndScopedTitles
   TestTVObservationSharesFenceAndQueue
+  TestTVPackClaimRefusesCoveredGain
   TestTVPackGrabExclusionAndRollback
   TestTVPackGrabLogicalBackup
   TestTrackAndRefresh
@@ -2161,6 +2179,7 @@
 [internal/platform/storage]
   TestBackupPublishesDurablyWithoutReplacing
   TestPublishAndSyncDir
+  TestSQLiteCloseUnlocksInheritedFile
   TestSQLiteConformanceWriterLockAndBusy
   TestSQLiteWriterLockAndRestore
 [internal/platform/store]

@@ -44,7 +44,7 @@ func (s *Search) QueueRequestSearch(ctx context.Context, tx *store.Tx, id int64)
 	if err != nil {
 		return err
 	}
-	if !EligibleSearch(slot, s.clock()) {
+	if slot.Coverage == itemslot.CoverageComplete || !EligibleSearch(slot, s.clock()) {
 		return nil
 	}
 	scope := RequestSearchScope(slot)

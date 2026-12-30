@@ -85,6 +85,7 @@ func newTVPackFixtureEpisodes(t *testing.T, database store.DatabaseConfig, count
 		f.pack, err = tvcatalog.ClaimTVPackGrab(ctx, tx, 42, time.Now(), owner.ID, model.Release{
 			ID: managed.ManagedResultID(f.indexerID, strings.Repeat("a", 64)), Title: "Harbor.Signal.S01.1080p.WEB-DL.H264-Test",
 			SizeBytes: 1000000, Protocol: model.ProtocolUsenet, NZBURL: f.indexerURL + "/api?t=get&id=fixture", TVPack: &offer,
+			Metadata: &model.ReleaseMetadata{Languages: []string{"fr"}, Attributes: map[string]string{"language": "fra", "uploader": "PackCrew"}},
 		})
 		if err != nil {
 			return err

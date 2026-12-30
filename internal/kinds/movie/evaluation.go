@@ -168,7 +168,7 @@ func evaluationHolders(ctx context.Context, engine releaseparser.Engine, client 
 			// InFlight: a pending target of a non-terminal Download;
 			// import_blocked counts (EVL-061).
 			holder := evaluate.NewIncumbent(engine, "movie", evaluate.InFlight, d.ID, d.ReleaseTitle, time.Time{}, target.Item)
-			importing.ApplyReleaseLanguages(&holder, d)
+			importing.ApplyDownloadEvidence(&holder, d, now)
 			target.Incumbents = append(target.Incumbents, holder)
 		}
 	}
@@ -188,7 +188,7 @@ func evaluationHolders(ctx context.Context, engine releaseparser.Engine, client 
 			incumbent.Quality.Quality = f.Quality
 			incumbent.Facts.Quality = cond.Is(f.Quality)
 		}
-		importing.ApplyReleaseLanguages(&incumbent, row)
+		importing.ApplyDownloadEvidence(&incumbent, row, now)
 		evaluation.WithProbe(ctx, client, f.CatalogFile, &incumbent)
 		target.Incumbents = append(target.Incumbents, incumbent)
 	}

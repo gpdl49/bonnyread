@@ -144,6 +144,8 @@ type Target struct {
 	Item             facts.Item
 	Monitored        bool
 	Incumbents       []Incumbent
+	// PartialFileCoverage means a single-item release covers only part of an incumbent file (EVL-066).
+	PartialFileCoverage bool
 	// Blocklisted looks up the release identity; nil means no blocklist.
 	Blocklisted func(Release) (Block, bool)
 	// Imported reports whether the same release identity was already
@@ -314,19 +316,8 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	d.Matched = true
 
 	// Stage 3: facts and item gates.
-	base := cond.Facts{IndexerFlags: release.IndexerFlags, Scene: release.Scene}
-	if release.Protocol != "" {
-		base.Protocol = cond.Is(release.Protocol)
-	}
-	if release.IndexerID != "" {
-		base.IndexerID = cond.Is(release.IndexerID)
-	}
-	if release.IndexerTags != nil {
-		base.IndexerTags = cond.Is(release.IndexerTags)
-	}
-	if release.IndexerDefinition != "" {
-		base.IndexerDefinition = cond.Is(release.IndexerDefinition)
-	}
+	var base cond.Facts
+	ApplyReleaseFacts(&base, release, opt.Now)
 	if release.MultiLanguages != nil {
 		target.Item.MultiLanguages = release.MultiLanguages
 	}
@@ -340,22 +331,6 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		}
 		parsedTV.Attributes.Languages = facts.ExcludeEpisodeTitleLanguages(c.engine, release.Title, parsedTV.Attributes.Languages, titles)
 	}
-	if release.Size > 0 {
-		base.Size = cond.Is(release.Size)
-	}
-	if release.Seeders >= 0 {
-		base.Seeders = cond.Is(release.Seeders)
-	}
-	if release.Leechers >= 0 {
-		base.Leechers = cond.Is(release.Leechers)
-	}
-	if release.Languages != nil {
-		base.Languages = cond.Is(release.Languages)
-	}
-	if !release.PublishedAt.IsZero() {
-		base.Age = cond.Is(opt.Now.Sub(release.PublishedAt))
-	}
-	announceFacts(&base, release)
 	var f cond.Facts
 	var attrs releaseparser.MovieAttributes
 	switch {
@@ -415,6 +390,9 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	r.spaceGate(target.FreeSpace, release.Size, target.MinimumFreeBytes)
 
 	// Stage 5b: the candidate must beat every holder (EVL-063).
+	if target.PartialFileCoverage {
+		r.add(StageIncumbent, SameItems, Fail, nil)
+	}
 	if target.Season != nil {
 		if gain := c.seasonIncumbents(ctx, r, d, *target.Season, season, opt); !r.rejected {
 			d.Gain = gain
@@ -627,6 +605,41 @@ func movieIdentityMatches(parsed releaseparser.MovieRelease, reported []string, 
 		}
 	}
 	return false
+}
+
+// ApplyReleaseFacts supplies the same advertised observations for an offer
+// and for an incumbent backed by a stored download.
+func ApplyReleaseFacts(base *cond.Facts, release Release, now time.Time) {
+	base.IndexerFlags = release.IndexerFlags
+	base.Scene = release.Scene
+	if release.Protocol != "" {
+		base.Protocol = cond.Is(release.Protocol)
+	}
+	if release.IndexerID != "" {
+		base.IndexerID = cond.Is(release.IndexerID)
+	}
+	if release.IndexerTags != nil {
+		base.IndexerTags = cond.Is(release.IndexerTags)
+	}
+	if release.IndexerDefinition != "" {
+		base.IndexerDefinition = cond.Is(release.IndexerDefinition)
+	}
+	if release.Size > 0 {
+		base.Size = cond.Is(release.Size)
+	}
+	if release.Seeders >= 0 {
+		base.Seeders = cond.Is(release.Seeders)
+	}
+	if release.Leechers >= 0 {
+		base.Leechers = cond.Is(release.Leechers)
+	}
+	if release.Languages != nil {
+		base.Languages = cond.Is(release.Languages)
+	}
+	if !release.PublishedAt.IsZero() {
+		base.Age = cond.Is(now.Sub(release.PublishedAt))
+	}
+	announceFacts(base, release)
 }
 
 // announceFacts copies announce metadata into the condition facts; absent

@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
@@ -18,7 +17,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/fileclass"
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
@@ -209,11 +207,10 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 		}
 	}
 	offer := pack.OfferSnapshot
-	decision := current.Evaluate(ctx, source, acquisition.Release{
-		Key: strings.TrimPrefix(row.ReleaseID, "managed:"+source.ID+":"), Title: row.ReleaseTitle,
-		Size: valueOf(row.ReleaseSizeBytes), Protocol: model.ProtocolUsenet, Download: link, Priority: source.Priority,
-		PublishedAt: offer.PublishedAt, Attributes: map[string]string{"seeders": offer.Seeders, "peers": offer.Peers},
-	})
+	decision := current.Evaluate(ctx, source, packEvaluationRelease(model.Release{
+		ID: row.ReleaseID, Title: row.ReleaseTitle, SizeBytes: valueOf(row.ReleaseSizeBytes),
+		Protocol: model.ProtocolUsenet, NZBURL: link, Metadata: row.ReleaseMetadata, TVPack: offer,
+	}, source))
 	fresh := current.PackOffer(decision)
 	if decision.ReleaseID != row.ReleaseID || fresh == nil || !SamePackOffer(*offer, *fresh) {
 		return ErrPackStale

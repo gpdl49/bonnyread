@@ -251,3 +251,27 @@ func TestTVPackGrabLogicalBackup(t *testing.T) {
 		}
 	})
 }
+
+func TestTVPackClaimRefusesCoveredGain(t *testing.T) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
+		ctx, db := t.Context(), openTVAcquisition(t, config)
+		release := db.packRelease(t, "covered-gain")
+		offer := release.TVPack
+		file := db.Catalog.CatalogFile.Create().SetTitleSlotID(offer.TitleSlotID).SetRootFolderID(offer.RootID).
+			SetPath("Season 01/Existing episode.mkv").SetSizeBytes(1024).SaveX(ctx)
+		db.Catalog.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(db.first.ID).ExecX(ctx)
+		// The file link is authoritative even before coverage is refreshed.
+		if _, err := db.claimPack(ctx, release); !errors.Is(err, ErrTVPackCoveredGain) {
+			t.Fatalf("covered gain claim: %v", err)
+		}
+		if db.Catalog.Download.Query().ExistX(ctx) {
+			t.Fatal("covered gain was reserved")
+		}
+		offer.Targets[0].Gain = false
+		offer.Targets[1].Gain = true
+		row, err := db.claimPack(ctx, release)
+		if err != nil || len(row.Edges.Targets) != 1 || row.Edges.Targets[0].ItemSlotID != db.second.ID {
+			t.Fatalf("missing-only gain claim: %v, %v", row, err)
+		}
+	})
+}

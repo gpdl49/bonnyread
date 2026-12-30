@@ -274,10 +274,8 @@ func TestTVImportPlanDestinations(t *testing.T) {
 	expect("daily series", tvImportRelease, tvImportFile, series+"Season 1/Harbor Signal - 2021-01-10 - Low - Tide.mkv")
 	daily := series + "Season 1/Harbor Signal - 2021-01-10 - Low - Tide.mkv"
 	expect("daily file by air date", "Harbor.Signal.2021.01.10.1080p", "Harbor.Signal.2021.01.10.1080p.mkv", daily)
-	expect("daily obfuscated file", "Harbor.Signal.2021.01.10.1080p", "xK3s9Qe4Lw.mkv", daily)
-	// The release title confirms the episode, but a filename that names
-	// something else is never imported through that fallback.
-	for _, file := range []string{"Harbor.Signal.2021.01.11.mkv", "Harbor.Signal.2021.01.10.Part.2.mkv", "Harbor.Signal.Extra.2021.01.10.mkv",
+	// Daily download sources need both names to identify the same episode.
+	for _, file := range []string{"xK3s9Qe4Lw.mkv", "Harbor.Signal.2021.01.11.mkv", "Harbor.Signal.2021.01.10.Part.2.mkv", "Harbor.Signal.Extra.2021.01.10.mkv",
 		"Harbor.Signal.2021.01.10-11.mkv", "Mountain.Signal.2021.01.10.E02.mkv", "Mountain.Signal.S01E02.2021.01.10.mkv",
 		"Harbor.Signal.2021.01.10.E02-E03.mkv"} {
 		if _, err := f.planFile("Harbor.Signal.2021.01.10.1080p", file); !errors.Is(err, tv.ErrImportMismatch) {
@@ -292,6 +290,10 @@ func TestTVImportPlanDestinations(t *testing.T) {
 	if _, err := f.planFile("Harbor.Signal.2021.01.10.1080p", "Harbor.Signal.2021.01.10.1080p.mkv"); !errors.Is(err, tv.ErrImportMismatch) ||
 		!errors.Is(err, tv.ErrDailyAmbiguous) {
 		t.Errorf("ambiguous daily air date: %v", err)
+	}
+	expect("daily part despite shared date", "Harbor.Signal.2021.01.10.Part.1.1080p", "Harbor.Signal.S01E02.mkv", daily)
+	if _, err := f.planFile("Harbor.Signal.2021.01.10.Part.2.1080p", "Harbor.Signal.S01E02.mkv"); !errors.Is(err, tv.ErrImportMismatch) {
+		t.Errorf("daily release part contradicts filename: %v", err)
 	}
 	f.must(catalog.Item.DeleteOneID(second.ID).Exec(ctx))
 	f.must(catalog.Title.UpdateOneID(f.place.TitleID).SetSeriesType(title.SeriesTypeStandard).Exec(ctx))

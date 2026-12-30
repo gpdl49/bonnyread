@@ -10,11 +10,13 @@ import (
 	"time"
 
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 	"github.com/gpdl49/bonnyread/internal/kinds/movie"
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -83,12 +85,25 @@ func TestVideoPolicyEditTenThousandHolds(t *testing.T) {
 		h := newAutograbHarnessFor(t, openTestApp(t, cfg))
 		h.useDelay(time.Hour)
 		catalog := h.app.store.Catalog
+		type slot struct {
+			id      int64
+			release string
+		}
+		slots := make([]slot, 250)
+		for i := range slots {
+			name := fmt.Sprintf("Lantern Fixture %03d", i)
+			row := newTestMovie(t, h.app.store, moviecatalog.MovieInput{Title: name, Year: 2024})
+			slots[i] = slot{id: row.ID, release: fmt.Sprintf("Lantern.Fixture.%03d.2024.1080p.WEB-DL.H264-Crew", i)}
+		}
 		for offset := 0; offset < 10_000; offset += 100 {
 			batch := make([]*ent.PendingGrabCreate, 0, 100)
 			for i := offset; i < offset+100; i++ {
 				key := fmt.Sprintf("synthetic-%05d", i)
-				batch = append(batch, catalog.PendingGrab.Create().SetItemID(h.movie).SetSlot(Slot).SetTitle(webAlpha).
-					SetReleaseKey(key).SetRelease(model.IndexerRelease{Title: webAlpha}).SetIndexerID(h.indexer).SetSource(pendinggrab.SourceRss).SetReason(pendinggrab.ReasonDelay).
+				target := slots[i%len(slots)]
+				batch = append(batch, catalog.PendingGrab.Create().SetItemID(target.id).SetSlot(Slot).SetTitle(target.release).
+					SetReleaseKey(key).SetRelease(model.IndexerRelease{Title: target.release, Size: 1 << 30, PublishedAt: h.now,
+					Download: "http://indexer.invalid/api?t=get&id=" + key}).
+					SetIndexerID(h.indexer).SetSource(pendinggrab.SourceRss).SetReason(pendinggrab.ReasonDelay).
 					SetFirstSeenAt(h.now).SetWindowStart(h.now).SetDueAt(h.now.Add(time.Hour)))
 			}
 			if err := catalog.PendingGrab.CreateBulk(batch...).Exec(h.ctx); err != nil {
@@ -96,7 +111,7 @@ func TestVideoPolicyEditTenThousandHolds(t *testing.T) {
 			}
 		}
 		start := time.Now()
-		changeVideoDelay(t, h, 0, false)
+		changeVideoDelay(t, h, 2*time.Hour, false)
 		t.Logf("delay profile edit with 10,000 holds committed in %s", time.Since(start))
 		jobs, err := h.app.store.Queue.JobList(h.ctx, river.NewJobListParams().Kinds("profile_holds_changed"))
 		if err != nil || len(jobs.Jobs) != 1 {
@@ -105,6 +120,37 @@ func TestVideoPolicyEditTenThousandHolds(t *testing.T) {
 		if count := catalog.PendingGrab.Query().CountX(h.ctx); count != 10_000 {
 			t.Fatalf("policy write touched holds: %d left", count)
 		}
+
+		ctx, cancel := context.WithTimeout(h.ctx, 90*time.Second)
+		defer cancel()
+		if err := h.app.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			stop, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = h.app.Stop(stop)
+		})
+		active := river.NewJobListParams().Kinds("profile_holds_changed").States(
+			rivertype.JobStateAvailable, rivertype.JobStateScheduled, rivertype.JobStateRunning,
+			rivertype.JobStateRetryable, rivertype.JobStatePending,
+		).First(1)
+		waitUntil(t, ctx, func() bool {
+			batches, err := h.app.store.Queue.JobList(ctx, active)
+			return err == nil && len(batches.Jobs) == 0
+		})
+		waitUntil(t, ctx, func() bool {
+			var completed int
+			err := h.app.store.State.DB.QueryRowContext(ctx, `SELECT count(*) FROM river_job
+				WHERE kind = 'pending_resolve' AND state = 'completed' AND args ->> 'policyGeneration' IS NOT NULL`).Scan(&completed)
+			return err == nil && completed >= len(slots)
+		})
+		var wakeups int
+		if err := h.app.store.State.DB.QueryRowContext(ctx, `SELECT count(*) FROM river_job
+			WHERE kind = 'pending_resolve' AND args ->> 'policyGeneration' IS NOT NULL`).Scan(&wakeups); err != nil || wakeups != len(slots) {
+			t.Fatalf("policy edit scheduled %d resolves for %d slots: %v", wakeups, len(slots), err)
+		}
+
 	})
 }
 

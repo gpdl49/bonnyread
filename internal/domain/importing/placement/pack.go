@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // WalkDownload lists a validated download directory without following symlinks.
@@ -339,16 +340,23 @@ func LegacyPackPublished(ctx context.Context, library *os.Root, id uuid.UUID, de
 		return false, err
 	}
 	defer target.Close()
-	if _, err := target.Lstat(packStage(id)); errors.Is(err, fs.ErrNotExist) {
+	staged, err := target.Lstat(packStage(id))
+	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
-	} else if err != nil {
+	}
+	if err != nil {
 		return false, err
 	}
 	final := filepath.Base(destination)
-	if _, err := target.Lstat(final); errors.Is(err, fs.ErrNotExist) {
+	placed, err := target.Lstat(final)
+	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
-	} else if err != nil {
+	}
+	if err != nil {
 		return false, err
+	}
+	if !os.SameFile(staged, placed) {
+		return false, ErrConflict
 	}
 	if err := VerifyFingerprint(ctx, target, packStage(id), fingerprint); err != nil {
 		return false, err
@@ -362,16 +370,24 @@ func LegacyPackPublished(ctx context.Context, library *os.Root, id uuid.UUID, de
 // CleanLegacyPack removes a previous schema's stage only after verifying the
 // content at both the stage and recorded destination.
 func CleanLegacyPack(ctx context.Context, library *os.Root, id uuid.UUID, destination string, fingerprint Fingerprint) error {
-	published, err := LegacyPackPublished(ctx, library, id, destination, fingerprint)
-	if err != nil || !published {
-		return err
-	}
 	target, err := openExistingPackTarget(library, destination)
 	if err != nil {
 		return err
 	}
 	defer target.Close()
-	return errors.Join(ignoreMissing(target.Remove(packStage(id))), syncDirectory(target))
+	stage := packStage(id)
+	if _, err := target.Lstat(stage); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if err := VerifyFingerprint(ctx, target, stage, fingerprint); err != nil {
+		return err
+	}
+	if err := VerifyFingerprint(ctx, target, filepath.Base(destination), fingerprint); err != nil {
+		return err
+	}
+	return errors.Join(ignoreMissing(target.Remove(stage)), syncDirectory(target))
 }
 
 // CleanPack removes only the journal's staging link after catalog commit.
@@ -414,3 +430,73 @@ func (roots *Roots) OpenPackLibrary(path string, marker uuid.UUID) (*os.Root, er
 	}
 	return library, nil
 }
+
+// UndoPackPlacement removes only an unpublished catalogue effect's own
+// names. An edited or replaced destination is left for the operator.
+func UndoPackPlacement(ctx context.Context, root *os.Root, effect Effect, staged StagedTransfer) error {
+	if staged.Transfer.PublishedWitness.Key == "" {
+		return nil
+	}
+	if !safeRelative(effect.Destination) || staged.Name != "" && (!component(staged.Name) ||
+		!strings.HasPrefix(staged.Name, ".bonnyread-import-"+effect.ID+".") || !strings.HasSuffix(staged.Name, ".part")) {
+		return ErrConflict
+	}
+	target, err := openDirectory(root, filepath.Dir(effect.Destination), false)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer target.Close()
+	for _, name := range []string{filepath.Base(effect.Destination), staged.Name} {
+		if name == "" {
+			continue
+		}
+		saved := staged.Transfer.PublishedWitness
+		current, err := ReadWitness(target, name)
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, ErrConflict) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if current.Key != saved.Key {
+			continue
+		}
+		if name != staged.Name {
+			// Verify content before deleting a visible name. A private hidden
+			// link can still be removed when this inode was edited in place.
+			if err := VerifyWitness(ctx, target, name, effect.Fingerprint, &saved, false); err != nil {
+				if errors.Is(err, ErrConflict) {
+					continue
+				}
+				return err
+			}
+			if saved.Key != current.Key {
+				continue
+			}
+		}
+		if err := ignoreMissing(target.Remove(name)); err != nil {
+			return err
+		}
+	}
+	return syncDirectory(target)
+}
+
+// VerifyOwnedWitness requires the known inode to remain at the pack path.
+// Legacy recorded paths without a witness are verified using their digest.
+func VerifyOwnedWitness(ctx context.Context, root *os.Root, name string, expected Fingerprint, saved *model.FileWitness, owned bool) error {
+	current, err := ReadWitness(root, name)
+	if err != nil {
+		return errors.Join(ErrConflict, err)
+	}
+	if saved.Key != "" && current.Key != saved.Key {
+		return ErrConflict
+	}
+	return verifyWitness(current, expected, saved, owned, func() (Fingerprint, error) {
+		return inspect(ctx, root, name)
+	})
+}
+
+var ErrSourceChanged = errors.New("source changed after import was planned")

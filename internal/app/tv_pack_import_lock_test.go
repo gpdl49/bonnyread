@@ -91,6 +91,7 @@ func TestTVPackImportLeavesCatalogWritable(t *testing.T) {
 		{name: "publication", phase: "publication"},
 		{name: "cleanup", phase: "cleanup"},
 		{name: "superseded during copy", phase: "copy", supersede: true},
+		{name: "superseded during publication", phase: "publication", supersede: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
@@ -146,7 +147,9 @@ func TestTVPackImportLeavesCatalogWritable(t *testing.T) {
 					dst := filepath.Join(f.library, filepath.FromSlash(op.LibraryPath))
 					entries, err := os.ReadDir(filepath.Dir(dst))
 					f.must(err)
-					if len(entries) != 0 || op.FileID != nil || pendingPackClaims(ctx, s.Catalog) != 1 {
+					_, destinationErr := os.Lstat(dst)
+					if test.phase == "copy" && len(entries) != 0 || !errors.Is(destinationErr, os.ErrNotExist) ||
+						op.FileID != nil || pendingPackClaims(ctx, s.Catalog) != 1 {
 						t.Fatalf("stale import changed the placement or its claims: %v, %v", entries, op)
 					}
 					return

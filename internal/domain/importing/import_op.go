@@ -291,12 +291,6 @@ func CleanPackImportOp(ctx context.Context, db *store.Store, fence ImportFence, 
 	default:
 		return store.ErrStaleClaim
 	}
-	if err := verifyImportPublication(ctx, plan, &op.evidence.Stage.Transfer.PublishedWitness); err != nil {
-		return err
-	}
-	if err := op.advance(ctx, importop.StatePlanned, importop.StateRecorded); err != nil {
-		return err
-	}
 	root, err := placement.OpenLibrary(plan.RootPath)
 	if err != nil {
 		return err
@@ -305,8 +299,24 @@ func CleanPackImportOp(ctx context.Context, db *store.Store, fence ImportFence, 
 	if err := placement.VerifyMarker(root, plan.RootMarker); err != nil {
 		return err
 	}
-	if err := placement.CleanSelectedStage(ctx, root, placement.Effect{ID: plan.EffectID, Destination: plan.Destination,
-		Fingerprint: plan.Fingerprint, PublishedWitness: op.evidence.Stage.Transfer.PublishedWitness}, op.evidence.Stage.Name); err != nil {
+	unlock, err := placement.HoldMutationLock(ctx, root)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if err := db.Transact(ctx, func(tx *store.Tx) error { return fence(ctx, tx) }); err != nil {
+		return err
+	}
+	effect := placement.Effect{ID: plan.EffectID, Destination: plan.Destination, RequireWitness: true,
+		Fingerprint: plan.Fingerprint, PublishedWitness: op.evidence.Stage.Transfer.PublishedWitness}
+	if err := placement.VerifyOwnedWitness(ctx, root, plan.Destination, plan.Fingerprint, &effect.PublishedWitness, false); err != nil {
+		return err
+	}
+	op.evidence.Stage.Transfer.PublishedWitness = effect.PublishedWitness
+	if err := op.advance(ctx, importop.StatePlanned, importop.StateRecorded); err != nil {
+		return err
+	}
+	if err := placement.CleanSelectedStage(ctx, root, effect, op.evidence.Stage.Name); err != nil {
 		return err
 	}
 	if err := cleanLegacy(); err != nil {

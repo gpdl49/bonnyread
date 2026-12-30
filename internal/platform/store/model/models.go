@@ -15,10 +15,12 @@ const (
 )
 
 type ReleaseMetadata struct {
-	OriginalLanguage string            `json:"originalLanguage,omitempty"`
-	Languages        []string          `json:"languages,omitempty"`
-	PublishedAt      time.Time         `json:"publishedAt,omitzero"`
-	Attributes       map[string]string `json:"attributes,omitempty"`
+	IndexerTags       []string          `json:"indexerTags"`
+	IndexerDefinition string            `json:"indexerDefinition,omitempty"`
+	OriginalLanguage  string            `json:"originalLanguage,omitempty"`
+	Languages         []string          `json:"languages,omitempty"`
+	PublishedAt       time.Time         `json:"publishedAt,omitzero"`
+	Attributes        map[string]string `json:"attributes,omitempty"`
 }
 
 type Release struct {

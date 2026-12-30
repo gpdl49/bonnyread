@@ -161,7 +161,7 @@ func Candidates(ctx context.Context, engine releaseparser.Engine, client *ent.Cl
 }
 
 func withinGrace(row wanted.Row, grace time.Duration, now time.Time) bool {
-	if grace <= 0 || !slices.Contains(row.Reasons, wanted.Missing) {
+	if grace <= 0 || (row.ItemKind != "episode" && !slices.Contains(row.Reasons, wanted.Missing)) {
 		return false
 	}
 	at := row.ReleaseAt

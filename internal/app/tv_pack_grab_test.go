@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"context"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -85,6 +87,20 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	if db.TVPackDownload.Query().CountX(ctx) != 0 || db.Download.Query().CountX(ctx) != 0 || db.DownloadTarget.Query().CountX(ctx) != 0 {
 		t.Fatal("a refusal reserved slots")
 	}
+
+	// An upgradable file arrived after search. The old recommendation no
+	// longer grants a claim, even though the pack still ranks above it.
+	lower := db.CatalogFile.Create().SetTitleSlotID(placement.ID).SetRootFolderID(placement.RootFolderID).
+		SetPath("Quiet.Harbor.S01E01.720p.WEB-DL.mkv").SetSizeBytes(1000000).SaveX(ctx)
+	db.CatalogFileLink.Create().SetFileID(lower.ID).SetItemSlotID(slot.ID).ExecX(ctx)
+	refuse(managerCtx, ref, tvcatalog.ErrTVPackCoveredGain)
+	blockedGrab := "/api/v1/tv/season-searches/" + strconv.FormatInt(job.ID, 10) + "/candidates/" + ref.ReleaseID + "/grab"
+	blocked := f.call(http.MethodPost, blockedGrab, "", member)
+	f.expect(blocked, http.StatusConflict, "conflict")
+	if !strings.Contains(blocked.Body.String(), tvcatalog.ErrTVPackCoveredGain.Error()) {
+		t.Fatalf("pack refusal lacked its coverage explanation: %s", blocked.Body)
+	}
+	db.CatalogFile.DeleteOneID(lower.ID).ExecX(ctx)
 
 	original := source.Releases[0]
 	// The grab route (grabTVSeasonPack) reserves the pack and queues its

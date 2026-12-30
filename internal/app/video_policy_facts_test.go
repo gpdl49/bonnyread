@@ -136,7 +136,7 @@ func TestVideoPolicyFacts(t *testing.T) {
 							}
 							if route == "import" {
 								holder := evaluate.NewIncumbent(arr.Engine{}, string(kind.media), evaluate.File, "fixture", "Renamed.mkv", now, facts.Item{})
-								importing.ApplyReleaseLanguages(&holder, &ent.Download{ReleaseMetadata: evaluation.ReleaseMetadata(release, got)})
+								importing.ApplyDownloadEvidence(&holder, &ent.Download{ReleaseMetadata: evaluation.ReleaseMetadata(release, got)}, now)
 								if !slices.Equal(holder.Facts.Languages.Value, tc.want) || holder.Facts.OriginalLanguage.Value != "ja" {
 									t.Fatalf("import evidence = %+v, %+v", holder.Facts.Languages, holder.Facts.OriginalLanguage)
 								}

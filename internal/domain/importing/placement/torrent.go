@@ -114,7 +114,7 @@ func verifyStagedHardlink(ctx context.Context, target *os.Root, stage string, re
 		return err
 	}
 	if got != want {
-		return errors.New("source changed after import was planned")
+		return ErrSourceChanged
 	}
 	return nil
 }
@@ -135,7 +135,7 @@ func verifyStagedClone(ctx context.Context, target *os.Root, stage string, origi
 		return err
 	}
 	if got != want {
-		return errors.New("source changed after import was planned")
+		return ErrSourceChanged
 	}
 	return nil
 }

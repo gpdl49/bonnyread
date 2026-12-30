@@ -9,6 +9,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/riverqueue/river"
@@ -217,8 +218,12 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 			}
 		}
 		opt := tvOptions(base, j.source, now)
+		target, err := snapshot.releaseTarget(j.Release.Title)
+		if err != nil {
+			return result, err
+		}
 		j.decision = snapshot.compiled.Timing(j.decision, evaluation.EvaluateRelease(j.Key, j.IndexerID, j.Release),
-			snapshot.releaseTarget(j.Release.Title), policy, j.window, opt)
+			target, policy, j.window, opt)
 	}
 	for _, j := range judgedAll {
 		j.timed = j.decision
@@ -485,7 +490,7 @@ func (s *Search) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *Seaso
 		return nil, evaluation.UntrustedNZBOrigin, nil
 	}
 	release := model.Release{ID: j.Key, Title: j.Release.Title, Protocol: model.ProtocolUsenet, NZBURL: link,
-		SizeBytes: j.Release.Size, Matched: true, Accepted: true, Reasons: d.Reasons(), Metadata: evaluation.ReleaseMetadata(j.Release, d)}
+		SizeBytes: j.Release.Size, Matched: true, Accepted: true, Reasons: d.Reasons(), Metadata: evaluation.ReleaseMetadata(managed.WithEvaluationIndexer(j.Release, row), d)}
 	if torrent {
 		release.Protocol = model.ProtocolTorrent
 		release.Seed = seeding.PolicyFromAttributes(j.Release.Attributes)

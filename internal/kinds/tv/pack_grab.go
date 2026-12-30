@@ -22,7 +22,7 @@ import (
 
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -121,10 +121,16 @@ func (s *Search) PreparePackGrabTx(ctx context.Context, tx *store.Tx, ref PackRe
 		return nil, false, ErrPackStale
 	}
 	idx := slices.IndexFunc(source.Releases, func(r model.Release) bool { return r.ID == releaseID })
-	if idx < 0 || source.Releases[idx].TVPack == nil {
+	if idx < 0 {
 		return nil, false, ErrPackUnavailable
 	}
 	release := source.Releases[idx]
+	if slices.Contains(release.Reasons, tvcatalog.TVPackCoveredGain) {
+		return nil, false, tvcatalog.ErrTVPackCoveredGain
+	}
+	if release.TVPack == nil {
+		return nil, false, ErrPackUnavailable
+	}
 	if err := s.RevalidatePackOffer(ctx, tx, placement, season, source.Edges.Indexer, release, ""); err != nil {
 		return nil, false, err
 	}
@@ -233,25 +239,33 @@ func (s *Search) RevalidatePackOffer(ctx context.Context, tx *store.Tx, placemen
 			return err
 		}
 	}
-	if release.Metadata == nil {
-		release.Metadata = release.TVPack.Metadata
+	decision := snapshot.Evaluate(ctx, row, packEvaluationRelease(release, row))
+	if slices.Contains(decision.Reasons(), tvcatalog.TVPackCoveredGain) {
+		return fmt.Errorf("%w: %w", ErrPackStale, tvcatalog.ErrTVPackCoveredGain)
 	}
-	evidence, err := evaluation.RestoreRelease(ctx, tx.Catalog, release, row.ID)
-	if err != nil {
-		return err
-	}
-	evidence.Key = strings.TrimPrefix(release.ID, "managed:"+row.ID+":")
-	evidence.Priority = row.Priority
-	if release.Metadata == nil {
-		evidence.PublishedAt = release.TVPack.PublishedAt
-		evidence.Attributes = map[string]string{"seeders": release.TVPack.Seeders, "peers": release.TVPack.Peers}
-	}
-	decision := snapshot.Evaluate(ctx, row, evidence)
 	current := snapshot.PackOffer(decision)
 	if decision.ReleaseID != release.ID || current == nil || !SamePackOffer(*release.TVPack, *current) {
 		return ErrPackStale
 	}
 	return nil
+}
+
+// packEvaluationRelease reconstructs the advertised facts for reservation,
+// submission and import. Legacy offers carry only age and peer counts.
+func packEvaluationRelease(release model.Release, indexer *ent.Indexer) acquisition.Release {
+	meta := release.Metadata
+	if meta == nil {
+		meta = release.TVPack.Metadata
+	}
+	if meta == nil {
+		meta = &model.ReleaseMetadata{PublishedAt: release.TVPack.PublishedAt,
+			Attributes: map[string]string{"seeders": release.TVPack.Seeders, "peers": release.TVPack.Peers}}
+	}
+	return acquisition.Release{
+		Key:   strings.TrimPrefix(release.ID, "managed:"+indexer.ID+":"),
+		Title: release.Title, Size: release.SizeBytes, Protocol: release.Protocol, Download: release.NZBURL,
+		Priority: indexer.Priority, PublishedAt: meta.PublishedAt, Attributes: meta.Attributes,
+	}
 }
 
 // PackIndexerEnabled reports whether a pack's Usenet indexer may still

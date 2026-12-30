@@ -20,7 +20,11 @@ func (s *Search) StartQueuedSearch(ctx context.Context, tx *store.Tx, intent *en
 	if err != nil {
 		return "", "", err
 	}
-	if !EligibleSearch(loaded, now) {
+	wanted, err := s.episodeSearchWanted(ctx, tx.Catalog, loaded, now, false)
+	if err != nil {
+		return "", "", err
+	}
+	if !wanted {
 		return "", "not_eligible", nil
 	}
 	search, err := tvcatalog.QueueTVSearch(ctx, tx, slot.ID)

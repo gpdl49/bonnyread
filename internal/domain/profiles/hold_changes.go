@@ -18,7 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
-const holdChangeBatch = 128
+const holdChangeBatch = 64
 
 type holdChangeArgs struct {
 	Generation  int       `json:"generation"`

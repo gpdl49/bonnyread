@@ -7,6 +7,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 
 	"context"
+	"errors"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -37,8 +38,11 @@ func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *S
 	offer.Peers = j.Release.Attributes["peers"]
 	pack, err := tvcatalog.ClaimTVPackGrab(ctx, tx, 0, time.Time{}, "", model.Release{
 		ID: j.Key, Title: j.Release.Title, SizeBytes: j.Release.Size, Protocol: model.ProtocolUsenet,
-		NZBURL: link, Matched: true, Accepted: true, Reasons: j.decision.Reasons(), Metadata: evaluation.ReleaseMetadata(j.Release, j.decision), TVPack: offer,
+		NZBURL: link, Matched: true, Accepted: true, Reasons: j.decision.Reasons(), Metadata: evaluation.ReleaseMetadata(managed.WithEvaluationIndexer(j.Release, row), j.decision), TVPack: offer,
 	})
+	if errors.Is(err, tvcatalog.ErrTVPackCoveredGain) {
+		return nil, tvcatalog.TVPackCoveredGain, nil
+	}
 	if code, err := ClaimRefusal(err, true); code != "" || err != nil {
 		return nil, code, err
 	}
