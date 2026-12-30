@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 
@@ -42,7 +44,7 @@ type tvPackImportSnapshot struct {
 
 func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *ent.Download) (*tvPackImportSnapshot, error) {
 	if !matchesPackReservation(row) {
-		return nil, errTVPackStale
+		return nil, tv.ErrPackStale
 	}
 	pack := row.Edges.TvPack
 	offer := pack.OfferSnapshot
@@ -51,7 +53,7 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 	if err != nil {
 		return nil, err
 	}
-	ctx, err = tvPackAuthority(ctx, catalog, pack, access.Target{Kind: access.KindTV, LibraryGroups: groups})
+	ctx, err = work.app.tvSearch().PackAuthority(ctx, catalog, pack, access.Target{Kind: access.KindTV, LibraryGroups: groups})
 	if err != nil {
 		return nil, err
 	}
@@ -62,14 +64,14 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 	}
 	// Use season evaluation's current catalog eligibility and canonical
 	// numbering. The journal holds the authorized gains across partial imports.
-	evaluation, err := readTVSeasonEvaluation(ctx, work.app.releaseParser, catalog, pack.TitleSlotID, pack.SeasonID, work.app.clock(), row.ID)
+	evaluation, err := work.app.tvSearch().ReadSeasonEvaluation(ctx, catalog, pack.TitleSlotID, pack.SeasonID, work.app.clock(), row.ID)
 	if err != nil {
 		return nil, err
 	}
-	current := evaluation.offer
+	current := evaluation.Offer
 	current.FullSeason, current.Targets = offer.FullSeason, offer.Targets
-	if !sameTVPackOffer(*offer, current) || offer.FullSeason && len(evaluation.byNumber) != len(offer.Targets) {
-		return nil, errTVPackStale
+	if !tv.SamePackOffer(*offer, current) || offer.FullSeason && len(evaluation.ByNumber) != len(offer.Targets) {
+		return nil, tv.ErrPackStale
 	}
 	if err := validateTVPackImportDecision(ctx, catalog, row, evaluation); err != nil {
 		return nil, err
@@ -140,13 +142,13 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 	// The offer lists every covered episode; only the gain episodes are the
 	// Download's targets (D30), and files of the others are skipped.
 	for _, target := range offer.Targets {
-		i, found := evaluation.byNumber[target.Episode]
-		if !found || evaluation.slotByNumber[target.Episode] != target.ItemSlotID {
-			return nil, errTVPackStale
+		i, found := evaluation.ByNumber[target.Episode]
+		if !found || evaluation.SlotByNumber[target.Episode] != target.ItemSlotID {
+			return nil, tv.ErrPackStale
 		}
-		episode := evaluation.target.Season.Episodes[i]
+		episode := evaluation.Target.Season.Episodes[i]
 		if !episode.Monitored || !episode.Aired {
-			return nil, errTVPackStale
+			return nil, tv.ErrPackStale
 		}
 		targetSlot, err := catalog.ItemSlot.Get(ctx, target.ItemSlotID)
 		if err != nil {
@@ -163,15 +165,15 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 
 // Re-evaluate with the current profile and blocklist. A file recorded by
 // this pack is ignored only as an incumbent of its own authorized slots.
-func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row *ent.Download, current *tvSeasonEvaluation) error {
+func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row *ent.Download, current *tv.SeasonEvaluation) error {
 	pack := row.Edges.TvPack
 	source, err := managed.ReadIndexer(ctx, catalog, valueOf(row.IndexerID))
 	if err != nil {
 		return err
 	}
-	link, err := safeTVNZBURL(source, row.NzbURL)
-	if err != nil || link != row.NzbURL || !tvPackIndexerEnabled(ctx, source) || managed.ManagedResultIndexer(row.ReleaseID) != source.ID {
-		return errTVPackStale
+	link, err := tv.SafeNZBURL(source, row.NzbURL)
+	if err != nil || link != row.NzbURL || !tv.PackIndexerEnabled(ctx, source) || managed.ManagedResultIndexer(row.ReleaseID) != source.ID {
+		return tv.ErrPackStale
 	}
 	journal, err := readPackJournal(ctx, catalog, row.ID)
 	if err != nil {
@@ -194,8 +196,8 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 		}
 		fileID := strconv.FormatInt(file.ID, 10)
 		for _, target := range pack.OfferSnapshot.Targets {
-			if i, found := current.byNumber[target.Episode]; found && target.Gain && slices.Contains(op.ItemSlotIds, target.ItemSlotID) {
-				ep := &current.target.Season.Episodes[i]
+			if i, found := current.ByNumber[target.Episode]; found && target.Gain && slices.Contains(op.ItemSlotIds, target.ItemSlotID) {
+				ep := &current.Target.Season.Episodes[i]
 				ep.Incumbents = slices.DeleteFunc(ep.Incumbents, func(entry evaluate.Incumbent) bool {
 					return entry.Kind == evaluate.File && entry.ID == fileID
 				})
@@ -203,14 +205,14 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 		}
 	}
 	offer := pack.OfferSnapshot
-	decision := current.evaluate(ctx, source, acquisition.Release{
+	decision := current.Evaluate(ctx, source, acquisition.Release{
 		Key: strings.TrimPrefix(row.ReleaseID, "managed:"+source.ID+":"), Title: row.ReleaseTitle,
 		Size: valueOf(row.ReleaseSizeBytes), Protocol: model.ProtocolUsenet, Download: link, Priority: source.Priority,
 		PublishedAt: offer.PublishedAt, Attributes: map[string]string{"seeders": offer.Seeders, "peers": offer.Peers},
 	})
-	fresh := current.packOffer(decision)
-	if decision.ReleaseID != row.ReleaseID || fresh == nil || !sameTVPackOffer(*offer, *fresh) {
-		return errTVPackStale
+	fresh := current.PackOffer(decision)
+	if decision.ReleaseID != row.ReleaseID || fresh == nil || !tv.SamePackOffer(*offer, *fresh) {
+		return tv.ErrPackStale
 	}
 	return nil
 }

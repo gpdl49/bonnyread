@@ -9,6 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
@@ -46,7 +47,7 @@ func (s *Search) evaluateGrab(ctx context.Context, tx *store.Tx, movie *catalogr
 	switch {
 	case slices.Contains(checked.Reasons, string(evaluate.Blocklisted)):
 		refusal = problem(http.StatusUnprocessableEntity, "release_blocklisted", "This release is on the blocklist")
-	case hasFailedFinding(checked, evaluate.FreeSpace):
+	case evaluation.HasFailedFinding(checked, evaluate.FreeSpace):
 		refusal = problem(http.StatusUnprocessableEntity, "minimum_free_space", "There is insufficient free space for this release and the configured reserve")
 	}
 	if err := writeReleaseDecision(ctx, tx, movie, releasedecision.SourceGrab, "", checked, nil); err != nil {
@@ -59,9 +60,4 @@ func (e *Evaluation) loadSpace(ctx context.Context, catalog *ent.Client, clientS
 	var err error
 	e.Target.FreeSpace, e.Target.MinimumFreeBytes, err = movieSpaceSnapshot(ctx, catalog, clientSpace, availableBytes)
 	return err
-}
-func hasFailedFinding(r model.Release, code evaluate.Code) bool {
-	return r.Evaluation != nil && slices.ContainsFunc(r.Evaluation.Findings, func(f model.EvaluationFinding) bool {
-		return f.Code == string(code) && f.Outcome == string(evaluate.Fail)
-	})
 }

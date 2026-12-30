@@ -1,6 +1,9 @@
-package app
+package tv
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	"context"
 	"errors"
 	"slices"
@@ -14,7 +17,6 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
@@ -31,7 +33,7 @@ import (
 
 // Automatic grabbing for TV (04-evaluation §3.12–3.17, §5.1, §5.3).
 //
-// autograbTV is the TV grab transaction of EVL-093 for one TitleSlot and
+// Autograb is the TV grab transaction of EVL-093 for one TitleSlot and
 // season. It reuses the movie path's candidate pool, hold and decision
 // tables and the evaluate package's stage 5c (Timing) and stage 6
 // (SelectTV): every candidate is evaluated against one season snapshot read
@@ -60,20 +62,20 @@ const (
 
 type automaticTVEvaluationKey struct{}
 
-// withAutomaticTVEvaluation marks a context as the server's own TV grab
+// WithAutomaticEvaluation marks a context as the server's own TV grab
 // transaction, which runs without a principal.
-func withAutomaticTVEvaluation(ctx context.Context) context.Context {
+func WithAutomaticEvaluation(ctx context.Context) context.Context {
 	return context.WithValue(ctx, automaticTVEvaluationKey{}, true)
 }
 
-func automaticTVEvaluation(ctx context.Context) bool {
+func AutomaticEvaluation(ctx context.Context) bool {
 	marked, _ := ctx.Value(automaticTVEvaluationKey{}).(bool)
 	return marked
 }
 
 // tvJudged is one evaluated TV candidate.
 type tvJudged struct {
-	*grabCandidate
+	*Candidate
 	decision evaluate.Decision
 	timed    evaluate.Decision // the stage 5 decision selection starts from
 	extra    []string          // grab refusals beyond the evaluation
@@ -89,44 +91,44 @@ func (j *tvJudged) selectable() bool {
 		(d.Verdict == evaluate.Accept || d.Verdict == evaluate.Deferred)
 }
 
-// tvAutograbResult reports what one TV grab transaction did.
-type tvAutograbResult struct {
+// AutograbResult reports what one TV grab transaction did.
+type AutograbResult struct {
 	Grabbed []*ent.Download
 	Held    []string // release keys of Delay holds
 	DueAt   time.Time
 }
 
-// autograbTVEpisode runs the TV grab transaction for the TitleSlot and
+// AutograbEpisode runs the TV grab transaction for the TitleSlot and
 // season of an episode ItemSlot; it is the entry point for episode searches.
-func (app *App) autograbTVEpisode(ctx context.Context, tx *store.Tx, itemSlotID int64, source grabdecision.Source,
-	offered []grabCandidate, now time.Time) (tvAutograbResult, error) {
+func (s *Search) AutograbEpisode(ctx context.Context, tx *store.Tx, itemSlotID int64, source grabdecision.Source,
+	offered []Candidate, now time.Time) (AutograbResult, error) {
 	slot, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(itemSlotID)).
 		WithItem(func(q *ent.ItemQuery) { q.WithEpisodeInfo() }).Only(ctx)
 	if ent.IsNotFound(err) {
-		return tvAutograbResult{}, nil
+		return AutograbResult{}, nil
 	}
 	if err != nil {
-		return tvAutograbResult{}, err
+		return AutograbResult{}, err
 	}
 	info := slot.Edges.Item.Edges.EpisodeInfo
 	if info == nil {
-		return tvAutograbResult{}, nil
+		return AutograbResult{}, nil
 	}
-	return app.autograbTV(ctx, tx, slot.TitleSlotID, info.SeasonID, source, offered, now)
+	return s.Autograb(ctx, tx, slot.TitleSlotID, info.SeasonID, source, offered, now)
 }
 
-// autograbTV evaluates the offered releases together with the holds of one
+// Autograb evaluates the offered releases together with the holds of one
 // TitleSlot and season, selects the best combination, grabs the selected
 // accepted releases, persists holds and decisions, and schedules the
 // resolve job at the next due time.
-func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seasonID int64, source grabdecision.Source,
-	offered []grabCandidate, now time.Time) (tvAutograbResult, error) {
-	var result tvAutograbResult
+func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, seasonID int64, source grabdecision.Source,
+	offered []Candidate, now time.Time) (AutograbResult, error) {
+	var result AutograbResult
 	now = now.UTC()
-	ctx = withAutomaticTVEvaluation(ctx)
+	ctx = WithAutomaticEvaluation(ctx)
 	ofSeason := []predicate.PendingGrab{pendinggrab.TitleSlotIDEQ(titleSlotID), pendinggrab.SeasonIDEQ(seasonID)}
-	snapshot, err := readTVSeasonEvaluation(ctx, app.releaseParser, tx.Catalog, titleSlotID, seasonID, now, "")
-	var refusal *httpapi.Problem
+	snapshot, err := s.ReadSeasonEvaluation(ctx, tx.Catalog, titleSlotID, seasonID, now, "")
+	var refusal *Problem
 	if errors.As(err, &refusal) {
 		// The season is no longer eligible (unmonitored, renumbered, not a
 		// standard series): nothing can be grabbed and its holds are void.
@@ -136,8 +138,8 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 	if err != nil {
 		return result, err
 	}
-	slotIDs := make([]int64, 0, len(snapshot.slotByNumber))
-	for _, id := range snapshot.slotByNumber {
+	slotIDs := make([]int64, 0, len(snapshot.SlotByNumber))
+	for _, id := range snapshot.SlotByNumber {
 		slotIDs = append(slotIDs, id)
 	}
 	slices.Sort(slotIDs)
@@ -162,13 +164,13 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 	if len(pool) == 0 {
 		return result, nil
 	}
-	policy, err := loadTVDelayPolicy(ctx, tx.Catalog, snapshot.placement)
+	policy, err := LoadDelayPolicy(ctx, tx.Catalog, snapshot.placement)
 	if err != nil {
 		return result, err
 	}
 	if root, err := tx.Catalog.RootFolder.Get(ctx, snapshot.rootID); err == nil {
-		if issue, free := inspectRoot(root); issue == "" {
-			snapshot.target.FreeSpace = []evaluate.Space{{Location: "library", Available: free}}
+		if issue, free := s.inspectRoot(root); issue == "" {
+			snapshot.Target.FreeSpace = []evaluate.Space{{Location: "library", Available: free}}
 		}
 	} else if !ent.IsNotFound(err) {
 		return result, err
@@ -182,14 +184,14 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 	base := snapshot.options
 	judgedAll := make([]*tvJudged, 0, len(pool))
 	for _, c := range pool {
-		j := &tvJudged{grabCandidate: c}
-		row := indexers[c.indexerID]
+		j := &tvJudged{Candidate: c}
+		row := indexers[c.IndexerID]
 		if row == nil {
-			j.decision = evaluate.Decision{ReleaseID: c.key, Matched: c.hold != nil}
+			j.decision = evaluate.Decision{ReleaseID: c.Key, Matched: c.hold != nil}
 			j.extra = append(j.extra, IndexerUnavailable)
 		} else {
 			snapshot.options = tvOptions(base, c.source, now)
-			j.decision = snapshot.evaluate(ctx, row, c.release)
+			j.decision = snapshot.Evaluate(ctx, row, c.Release)
 		}
 		judgedAll = append(judgedAll, j)
 	}
@@ -203,7 +205,7 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 		if !j.selectable() {
 			continue
 		}
-		start := evaluate.WindowStart(j.release.PublishedAt, j.firstSeen)
+		start := evaluate.WindowStart(j.Release.PublishedAt, j.firstSeen)
 		for _, episode := range j.decision.Gain {
 			if prior, ok := itemWindows[episode]; !ok || start.Before(prior) {
 				itemWindows[episode] = start
@@ -220,8 +222,8 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 			}
 		}
 		opt := tvOptions(base, j.source, now)
-		j.decision = snapshot.compiled.Timing(j.decision, evaluation.EvaluateRelease(j.key, j.indexerID, j.release),
-			snapshot.releaseTarget(j.release.Title), policy, j.window, opt)
+		j.decision = snapshot.compiled.Timing(j.decision, evaluation.EvaluateRelease(j.Key, j.IndexerID, j.Release),
+			snapshot.releaseTarget(j.Release.Title), policy, j.window, opt)
 	}
 	for _, j := range judgedAll {
 		j.timed = j.decision
@@ -239,9 +241,9 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 			if !j.selectable() || j.download != nil || overlaps(j.decision.Episodes, committed) {
 				continue
 			}
-			byID[j.key] = j
+			byID[j.Key] = j
 			j.decision, j.verdict, j.params = j.timed, "", nil
-			if j.hold != nil && !slices.ContainsFunc(offered, func(o grabCandidate) bool { return o.key == j.key }) {
+			if j.hold != nil && !slices.ContainsFunc(offered, func(o Candidate) bool { return o.Key == j.Key }) {
 				held = append(held, j.timed)
 			} else {
 				batch = append(batch, j.timed)
@@ -249,14 +251,14 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 		}
 		selections := evaluate.SelectTV(batch, held, 0)
 		refused := false
-		for _, s := range selections {
-			j := byID[s.Decision.ReleaseID]
+		for _, selection := range selections {
+			j := byID[selection.Decision.ReleaseID]
 			if j == nil {
 				continue
 			}
 			switch {
-			case s.Selected && s.Decision.Verdict == evaluate.Accept:
-				row, code, err := app.commitTVGrab(ctx, tx, snapshot, indexers[j.indexerID], j)
+			case selection.Selected && selection.Decision.Verdict == evaluate.Accept:
+				row, code, err := s.commitTVGrab(ctx, tx, snapshot, indexers[j.IndexerID], j)
 				if err != nil {
 					return result, err
 				}
@@ -267,16 +269,16 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 				}
 				j.download, j.verdict, j.params = row, grabdecision.VerdictGrabbed, nil
 				result.Grabbed = append(result.Grabbed, row)
-				committedIDs = append(committedIDs, j.key)
+				committedIDs = append(committedIDs, j.Key)
 				for _, episode := range j.decision.Episodes {
-					committed[episode] = j.key
+					committed[episode] = j.Key
 				}
-			case s.Decision.Verdict == evaluate.Deferred:
+			case selection.Decision.Verdict == evaluate.Deferred:
 				j.verdict, j.params = grabdecision.VerdictHeld, nil
-			case s.Fallback:
-				j.verdict, j.params = grabdecision.VerdictFallback, selectionParams(s.Decision)
+			case selection.Fallback:
+				j.verdict, j.params = grabdecision.VerdictFallback, selectionParams(selection.Decision)
 			}
-			j.decision.Findings, j.decision.SelectionFallback = s.Decision.Findings, s.Decision.SelectionFallback
+			j.decision.Findings, j.decision.SelectionFallback = selection.Decision.Findings, selection.Decision.SelectionFallback
 		}
 		if !refused {
 			break
@@ -286,7 +288,7 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 	for _, j := range judgedAll {
 		if !j.decision.Matched {
 			// Unmatched releases keep no hold and no decision (EVL-099).
-			if err := deleteHold(ctx, tx, j.hold); err != nil {
+			if err := evaluation.DeleteHold(ctx, tx, j.hold); err != nil {
 				return result, err
 			}
 			continue
@@ -309,19 +311,19 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 		var err error
 		switch verdict {
 		case grabdecision.VerdictHeld:
-			result.Held = append(result.Held, j.key)
+			result.Held = append(result.Held, j.Key)
 			if result.DueAt.IsZero() || j.decision.Until.Before(result.DueAt) {
 				result.DueAt = j.decision.Until
 			}
-			err = saveTVHold(ctx, tx, snapshot, j, pendinggrab.ReasonDelay, delayParams(j.decision), j.decision.Until, nil)
+			err = saveTVHold(ctx, tx, snapshot, j, pendinggrab.ReasonDelay, evaluation.DelayParams(j.decision), j.decision.Until, nil)
 		case grabdecision.VerdictFallback:
-			expires := now.Add(fallbackTTL)
+			expires := now.Add(evaluation.FallbackTTL)
 			if j.hold != nil && j.hold.Reason == pendinggrab.ReasonFallback && j.hold.ExpiresAt != nil {
 				expires = *j.hold.ExpiresAt
 			}
 			err = saveTVHold(ctx, tx, snapshot, j, pendinggrab.ReasonFallback, j.params, expires, &expires)
 		default:
-			err = deleteHold(ctx, tx, j.hold)
+			err = evaluation.DeleteHold(ctx, tx, j.hold)
 		}
 		if err != nil {
 			return result, err
@@ -331,7 +333,7 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 		}
 	}
 	if len(result.Held) > 0 {
-		if err := app.scheduleTVResolve(ctx, tx, titleSlotID, seasonID, result.DueAt); err != nil {
+		if err := s.ScheduleResolve(ctx, tx, titleSlotID, seasonID, result.DueAt); err != nil {
 			return result, err
 		}
 	}
@@ -346,31 +348,31 @@ func tvOptions(base evaluate.Options, source pendinggrab.Source, now time.Time) 
 
 // mergeCandidates merges holds with offered releases: an offered release
 // refreshes its hold's snapshot and keeps its first-seen time.
-func mergeCandidates(holds []*ent.PendingGrab, offered []grabCandidate) []*grabCandidate {
-	var pool []*grabCandidate
-	byKey := map[string]*grabCandidate{}
+func mergeCandidates(holds []*ent.PendingGrab, offered []Candidate) []*Candidate {
+	var pool []*Candidate
+	byKey := map[string]*Candidate{}
 	for _, h := range holds {
-		c := newGrabCandidate(h.ReleaseKey, h.IndexerID, h.Release, h.Source, h.FirstSeenAt)
+		c := NewCandidate(h.ReleaseKey, h.IndexerID, h.Release, h.Source, h.FirstSeenAt)
 		c.hold = h
-		byKey[c.key] = &c
+		byKey[c.Key] = &c
 		pool = append(pool, &c)
 	}
 	for _, o := range offered {
-		if prior, ok := byKey[o.key]; ok {
-			prior.release, prior.source = o.release, o.source
+		if prior, ok := byKey[o.Key]; ok {
+			prior.Release, prior.source = o.Release, o.source
 			continue
 		}
 		c := o
-		byKey[c.key] = &c
+		byKey[c.Key] = &c
 		pool = append(pool, &c)
 	}
 	return pool
 }
 
-func tvIndexers(ctx context.Context, client *ent.Client, pool []*grabCandidate) (map[string]*ent.Indexer, error) {
+func tvIndexers(ctx context.Context, client *ent.Client, pool []*Candidate) (map[string]*ent.Indexer, error) {
 	ids := make([]string, 0, len(pool))
 	for _, c := range pool {
-		ids = append(ids, c.indexerID)
+		ids = append(ids, c.IndexerID)
 	}
 	rows, err := client.Indexer.Query().Where(indexer.IDIn(ids...), indexer.DriverEQ(indexer.DriverNewznab)).All(ctx)
 	if err != nil {
@@ -426,76 +428,76 @@ func selectionParams(d evaluate.Decision) map[string]any {
 // the interactive claims: Usenet to NZBFast, torrents to the selected
 // torrent client (DLD-023) with the seed obligation captured at grab. Season
 // packs and multi-episode releases become pack Downloads (commitTVPackGrab).
-func (app *App) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *tvSeasonEvaluation, row *ent.Indexer, j *tvJudged) (*ent.Download, string, error) {
+func (s *Search) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *SeasonEvaluation, row *ent.Indexer, j *tvJudged) (*ent.Download, string, error) {
 	d := j.decision
 	if row == nil {
 		return nil, IndexerUnavailable, nil
 	}
 	if d.FullSeason || len(d.Episodes) > 1 {
-		return app.commitTVPackGrab(ctx, tx, snapshot, row, j)
+		return s.commitTVPackGrab(ctx, tx, snapshot, row, j)
 	}
-	torrent := j.release.Protocol == model.ProtocolTorrent
-	if len(d.Episodes) != 1 || (j.release.Protocol != "" && j.release.Protocol != model.ProtocolUsenet && !torrent) {
+	torrent := j.Release.Protocol == model.ProtocolTorrent
+	if len(d.Episodes) != 1 || (j.Release.Protocol != "" && j.Release.Protocol != model.ProtocolUsenet && !torrent) {
 		return nil, TVCommitUnsupported, nil
 	}
-	slotID := snapshot.slotByNumber[d.Episodes[0]]
+	slotID := snapshot.SlotByNumber[d.Episodes[0]]
 	if slotID == 0 {
 		return nil, TVSlotNotAcquirable, nil
 	}
 	// A Download of the same release for this series that is still
 	// fetching takes the slot as a new target (EVL-091).
-	attached, err := tx.AttachTVGrab(ctx, slotID, j.key)
-	if code, err := tvClaimRefusal(err, true); code != "" || err != nil {
+	attached, err := tvcatalog.AttachTVGrab(ctx, tx, slotID, j.Key)
+	if code, err := ClaimRefusal(err, true); code != "" || err != nil {
 		return nil, code, err
 	}
 	if attached != nil {
-		return attached, "", app.tvTargetAttached(ctx, tx, attached, slotID, "")
+		return attached, "", s.tvTargetAttached(ctx, tx, attached, slotID, "")
 	}
-	release := model.Release{ID: j.key, Title: j.release.Title, Protocol: model.ProtocolUsenet,
-		SizeBytes: j.release.Size, Matched: true, Accepted: true, Reasons: d.Reasons()}
+	release := model.Release{ID: j.Key, Title: j.Release.Title, Protocol: model.ProtocolUsenet,
+		SizeBytes: j.Release.Size, Matched: true, Accepted: true, Reasons: d.Reasons()}
 	var download *ent.Download
 	var created bool
 	var torrentTarget string
 	if torrent {
-		link, err := safeTVTorrentURL(row, j.release.Download)
+		link, err := SafeTorrentURL(row, j.Release.Download)
 		if err != nil {
-			return nil, UntrustedNZBOrigin, nil
+			return nil, evaluation.UntrustedNZBOrigin, nil
 		}
 		release.Protocol, release.NZBURL = model.ProtocolTorrent, link
-		release.Seed = seeding.PolicyFromAttributes(j.release.Attributes)
-		claim, err := tvTorrentClaim(ctx, tx.Catalog, release)
-		var refused *httpapi.Problem
+		release.Seed = seeding.PolicyFromAttributes(j.Release.Attributes)
+		claim, err := s.TorrentClaim(ctx, tx.Catalog, release)
+		var refused *Problem
 		switch {
-		case errors.Is(err, errTorrentNotConfigured), errors.As(err, &refused):
+		case errors.Is(err, s.refusals.TorrentNotConfigured), errors.As(err, &refused):
 			return nil, acquisition.TorrentClientUnavailable, nil
 		case err != nil:
 			return nil, "", err
 		}
 		torrentTarget = claim.Target
-		download, created, err = tx.ClaimTVTorrentGrab(ctx, slotID, release, claim)
-		if code, err := tvClaimRefusal(err, created); code != "" || err != nil {
+		download, created, err = tvcatalog.ClaimTVTorrentGrab(ctx, tx, slotID, release, claim)
+		if code, err := ClaimRefusal(err, created); code != "" || err != nil {
 			return nil, code, err
 		}
 	} else {
-		link, err := safeTVNZBURL(row, j.release.Download)
+		link, err := SafeNZBURL(row, j.Release.Download)
 		if err != nil {
-			return nil, UntrustedNZBOrigin, nil
+			return nil, evaluation.UntrustedNZBOrigin, nil
 		}
 		release.NZBURL = link
-		download, created, err = tx.ClaimTVGrab(ctx, slotID, release)
-		if code, err := tvClaimRefusal(err, created); code != "" || err != nil {
+		download, created, err = tvcatalog.ClaimTVGrab(ctx, tx, slotID, release)
+		if code, err := ClaimRefusal(err, created); code != "" || err != nil {
 			return nil, code, err
 		}
 	}
 	if torrentTarget == "" {
-		if err := app.captureNZBFastTarget(ctx, tx, download); err != nil {
+		if err := s.captureNZBFastTarget(ctx, tx, download); err != nil {
 			return nil, "", err
 		}
 	}
-	if err := publishTVDownload(ctx, tx, download, "created"); err != nil {
+	if err := s.publishDownload(ctx, tx, download, "created"); err != nil {
 		return nil, "", err
 	}
-	if _, err := app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: download.ID, Owner: app.server.OwnerName,
+	if _, err := s.enqueue(ctx, tx, workflow.Args{Action: workflow.TVSubmitAction, Target: download.ID, Owner: s.owner(),
 		TorrentTarget: torrentTarget, UsenetTarget: download.UsenetTarget}, 0); err != nil {
 		return nil, "", err
 	}
@@ -503,33 +505,33 @@ func (app *App) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *tvSeas
 	if err != nil {
 		return nil, "", err
 	}
-	return download, "", notifyTVDownload(ctx, tx, contract.Grabbed, download, slot, "", nil)
+	return download, "", s.notifyDownload(ctx, tx, contract.Grabbed, download, slot, "", nil)
 }
 
 // tvTargetAttached publishes and announces a slot attached to an existing
 // Download (EVL-091, TargetAttached). The Download is already submitted, so
 // no submit job follows.
-func (app *App) tvTargetAttached(ctx context.Context, tx *store.Tx, row *ent.Download, slotID int64, requester string) error {
-	if err := publishTVDownload(ctx, tx, row, "target_attached"); err != nil {
+func (s *Search) tvTargetAttached(ctx context.Context, tx *store.Tx, row *ent.Download, slotID int64, requester string) error {
+	if err := s.publishDownload(ctx, tx, row, "target_attached"); err != nil {
 		return err
 	}
 	slot, err := tx.Catalog.ItemSlot.Get(ctx, slotID)
 	if err != nil {
 		return err
 	}
-	return notifyTVDownload(ctx, tx, contract.Grabbed, row, slot, requester, nil)
+	return s.notifyDownload(ctx, tx, contract.Grabbed, row, slot, requester, nil)
 }
 
-// tvClaimRefusal maps a TV grab claim's outcome to a refusal code; an
+// ClaimRefusal maps a TV grab claim's outcome to a refusal code; an
 // unexpected error is returned as is.
-func tvClaimRefusal(err error, created bool) (string, error) {
+func ClaimRefusal(err error, created bool) (string, error) {
 	switch {
 	case errors.Is(err, store.ErrTVSlotBusy):
 		return TVSlotBusy, nil
 	case errors.Is(err, store.ErrTVReleaseUsed), errors.Is(err, store.ErrTVDownloadRestored):
-		return DownloadExists, nil
+		return evaluation.DownloadExists, nil
 	case errors.Is(err, store.ErrTVReleaseInvalid):
-		return UntrustedNZBOrigin, nil
+		return evaluation.UntrustedNZBOrigin, nil
 	case errors.Is(err, store.ErrTVSlotNotEligible), errors.Is(err, store.ErrTVMonitoringRootUnavailable),
 		errors.Is(err, store.ErrTVMonitoringSlotUnavailable), errors.Is(err, store.ErrTVMonitoringProfileUnavailable),
 		errors.Is(err, store.ErrTVMonitoringPathInvalid), errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch):
@@ -537,15 +539,15 @@ func tvClaimRefusal(err error, created bool) (string, error) {
 	case err != nil:
 		return "", err
 	case !created:
-		return DownloadExists, nil
+		return evaluation.DownloadExists, nil
 	}
 	return "", nil
 }
 
-func (snapshot *tvSeasonEvaluation) payloadSlots(episodes []int) []int64 {
+func (snapshot *SeasonEvaluation) payloadSlots(episodes []int) []int64 {
 	out := make([]int64, 0, len(episodes))
 	for _, episode := range episodes {
-		if id := snapshot.slotByNumber[episode]; id != 0 {
+		if id := snapshot.SlotByNumber[episode]; id != 0 {
 			out = append(out, id)
 		}
 	}
@@ -554,7 +556,7 @@ func (snapshot *tvSeasonEvaluation) payloadSlots(episodes []int) []int64 {
 
 // anchorItem is the Item a TV hold or decision row is keyed by: the first
 // episode of the release's payload with a catalog Item.
-func (snapshot *tvSeasonEvaluation) anchorItem(d evaluate.Decision) int64 {
+func (snapshot *SeasonEvaluation) anchorItem(d evaluate.Decision) int64 {
 	for _, episode := range d.Episodes {
 		if id := snapshot.itemByNumber[episode]; id != 0 {
 			return id
@@ -566,11 +568,11 @@ func (snapshot *tvSeasonEvaluation) anchorItem(d evaluate.Decision) int64 {
 	return 0
 }
 
-func saveTVHold(ctx context.Context, tx *store.Tx, snapshot *tvSeasonEvaluation, j *tvJudged, reason pendinggrab.Reason,
+func saveTVHold(ctx context.Context, tx *store.Tx, snapshot *SeasonEvaluation, j *tvJudged, reason pendinggrab.Reason,
 	params map[string]any, due time.Time, expires *time.Time) error {
 	slots := snapshot.payloadSlots(j.decision.Episodes)
 	if j.hold != nil {
-		update := tx.Catalog.PendingGrab.UpdateOneID(j.hold.ID).SetTitle(j.release.Title).SetRelease(j.release).
+		update := tx.Catalog.PendingGrab.UpdateOneID(j.hold.ID).SetTitle(j.Release.Title).SetRelease(j.Release).
 			SetSource(j.source).SetReason(reason).SetReasonParams(params).SetWindowStart(j.window).SetDueAt(due).
 			SetItemSlotIds(slots)
 		if expires != nil {
@@ -582,13 +584,13 @@ func saveTVHold(ctx context.Context, tx *store.Tx, snapshot *tvSeasonEvaluation,
 	}
 	placement := snapshot.placement
 	return tx.Catalog.PendingGrab.Create().SetItemID(snapshot.anchorItem(j.decision)).SetSlot(placement.SlotDefinitionID).
-		SetTitleSlotID(placement.ID).SetSeasonID(snapshot.offer.SeasonID).SetItemSlotIds(slots).
-		SetReleaseKey(j.key).SetIndexerID(j.indexerID).SetTitle(j.release.Title).SetRelease(j.release).SetSource(j.source).
+		SetTitleSlotID(placement.ID).SetSeasonID(snapshot.Offer.SeasonID).SetItemSlotIds(slots).
+		SetReleaseKey(j.Key).SetIndexerID(j.IndexerID).SetTitle(j.Release.Title).SetRelease(j.Release).SetSource(j.source).
 		SetReason(reason).SetReasonParams(params).SetFirstSeenAt(j.firstSeen).SetWindowStart(j.window).SetDueAt(due).
 		SetNillableExpiresAt(expires).Exec(ctx)
 }
 
-func recordTVDecision(ctx context.Context, tx *store.Tx, snapshot *tvSeasonEvaluation, version int64, source grabdecision.Source,
+func recordTVDecision(ctx context.Context, tx *store.Tx, snapshot *SeasonEvaluation, version int64, source grabdecision.Source,
 	j *tvJudged, verdict grabdecision.Verdict) error {
 	d := j.decision
 	codes := append(d.Reasons(), j.extra...)
@@ -605,14 +607,14 @@ func recordTVDecision(ctx context.Context, tx *store.Tx, snapshot *tvSeasonEvalu
 			codes = append(codes, code)
 		}
 	}
-	protocol := j.release.Protocol
+	protocol := j.Release.Protocol
 	if protocol == "" {
 		protocol = model.ProtocolUsenet
 	}
 	placement := snapshot.placement
 	create := tx.Catalog.GrabDecision.Create().SetItemID(snapshot.anchorItem(d)).SetSlot(placement.SlotDefinitionID).
 		SetTitleSlotID(placement.ID).SetItemSlotIds(snapshot.payloadSlots(d.Episodes)).SetGainItemSlotIds(snapshot.payloadSlots(d.Gain)).
-		SetReleaseKey(j.key).SetIndexerID(j.indexerID).SetTitle(j.release.Title).SetProtocol(string(protocol)).SetSource(source).
+		SetReleaseKey(j.Key).SetIndexerID(j.IndexerID).SetTitle(j.Release.Title).SetProtocol(string(protocol)).SetSource(source).
 		SetVerdict(verdict).SetCodes(codes).SetFindings(findings).SetQuality(d.Quality.Quality).SetScore(d.Score).
 		SetProfileID(placement.QualityProfileID).SetSlotVersion(version)
 	if j.selectable() || verdict == grabdecision.VerdictGrabbed {
@@ -627,20 +629,20 @@ func recordTVDecision(ctx context.Context, tx *store.Tx, snapshot *tvSeasonEvalu
 	return create.Exec(ctx)
 }
 
-// tvPendingResolveArgs is the TV resolve job of EVL-077 and §5.3, per
+// ResolveArgs is the TV resolve job of EVL-077 and §5.3, per
 // TitleSlot and season. Due is part of the arguments, as for movies.
-type tvPendingResolveArgs struct {
+type ResolveArgs struct {
 	TitleSlotID int64 `json:"titleSlotId"`
 	SeasonID    int64 `json:"seasonId"`
 	Due         int64 `json:"due"`
 }
 
-func (tvPendingResolveArgs) Kind() string { return "tv_pending_resolve" }
+func (ResolveArgs) Kind() string { return "tv_pending_resolve" }
 
-// scheduleTVResolve enqueues the TV resolve job at due, rounded up to the
+// ScheduleResolve enqueues the TV resolve job at due, rounded up to the
 // next second.
-func (app *App) scheduleTVResolve(ctx context.Context, tx *store.Tx, titleSlotID, seasonID int64, due time.Time) error {
-	args := tvPendingResolveArgs{TitleSlotID: titleSlotID, SeasonID: seasonID, Due: due.Unix() + 1}
+func (s *Search) ScheduleResolve(ctx context.Context, tx *store.Tx, titleSlotID, seasonID int64, due time.Time) error {
+	args := ResolveArgs{TitleSlotID: titleSlotID, SeasonID: seasonID, Due: due.Unix() + 1}
 	var placement, season, dueSecond any = args.TitleSlotID, args.SeasonID, args.Due
 	if tx.IsPostgres() {
 		placement, season = strconv.FormatInt(args.TitleSlotID, 10), strconv.FormatInt(args.SeasonID, 10)
@@ -650,17 +652,17 @@ func (app *App) scheduleTVResolve(ctx context.Context, tx *store.Tx, titleSlotID
 		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled,
 	).Where(`args ->> 'titleSlotId' = @placement AND args ->> 'seasonId' = @season AND args ->> 'due' = @due`,
 		river.NamedArgs{"placement": placement, "season": season, "due": dueSecond})
-	existing, err := app.store.Queue.JobListTx(ctx, tx.SQL, match)
+	existing, err := s.db.Queue.JobListTx(ctx, tx.SQL, match)
 	if err != nil || len(existing.Jobs) > 0 {
 		return err
 	}
-	_, err = app.store.Queue.InsertTx(ctx, tx.SQL, args, &river.InsertOpts{ScheduledAt: time.Unix(args.Due, 0).UTC()})
+	_, err = s.db.Queue.InsertTx(ctx, tx.SQL, args, &river.InsertOpts{ScheduledAt: time.Unix(args.Due, 0).UTC()})
 	return err
 }
 
-// resolveTVHolds schedules the TV resolve job of each (TitleSlot, season)
+// ResolveHolds schedules the TV resolve job of each (TitleSlot, season)
 // with a matching hold, due now (EVL-079).
-func (app *App) resolveTVHolds(ctx context.Context, tx *store.Tx, query *ent.PendingGrabQuery) error {
+func (s *Search) ResolveHolds(ctx context.Context, tx *store.Tx, query *ent.PendingGrabQuery) error {
 	holds, err := query.Where(pendinggrab.TitleSlotIDNotNil(), pendinggrab.SeasonIDNotNil()).All(ctx)
 	if err != nil {
 		return err
@@ -673,18 +675,18 @@ func (app *App) resolveTVHolds(ctx context.Context, tx *store.Tx, query *ent.Pen
 			continue
 		}
 		seen[key] = true
-		if err := app.scheduleTVResolve(ctx, tx, key[0], key[1], now); err != nil {
+		if err := s.ScheduleResolve(ctx, tx, key[0], key[1], now); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// resolveTVItemSlotHolds re-evaluates at once the holds covering any of
+// ResolveItemSlotHolds re-evaluates at once the holds covering any of
 // the ItemSlots (EVL-079): after an import, a failed or terminated grab, or
 // a monitoring change touching them. A failed grab's release is then
 // blocklisted, so the best remaining hold is grabbed without a new search.
-func (app *App) resolveTVItemSlotHolds(ctx context.Context, tx *store.Tx, itemSlotIDs ...int64) error {
+func (s *Search) ResolveItemSlotHolds(ctx context.Context, tx *store.Tx, itemSlotIDs ...int64) error {
 	if len(itemSlotIDs) == 0 {
 		return nil
 	}
@@ -702,24 +704,24 @@ func (app *App) resolveTVItemSlotHolds(ctx context.Context, tx *store.Tx, itemSl
 	if len(seasons) == 0 {
 		return nil
 	}
-	return app.resolveTVHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.Or(seasons...)))
+	return s.ResolveHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.Or(seasons...)))
 }
 
-type tvPendingResolveWorker struct {
-	river.WorkerDefaults[tvPendingResolveArgs]
-	app *App
+type ResolveWorker struct {
+	river.WorkerDefaults[ResolveArgs]
+	search *Search
 }
 
 // Work re-evaluates the season's holds on the current state and commits the
 // winners (EVL-078, §5.3). Holds and the job are durable (EVL-080).
-func (w *tvPendingResolveWorker) Work(ctx context.Context, job *river.Job[tvPendingResolveArgs]) error {
+func (w *ResolveWorker) Work(ctx context.Context, job *river.Job[ResolveArgs]) error {
 	key := "autograb:tv:" + strconv.FormatInt(job.Args.TitleSlotID, 10) + ":" + strconv.FormatInt(job.Args.SeasonID, 10)
-	fence, err := w.app.store.Claim(ctx, key, job.JobRow)
+	fence, err := w.search.db.Claim(ctx, key, job.JobRow)
 	if err != nil {
 		return err
 	}
-	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		_, err := w.app.autograbTV(ctx, tx, job.Args.TitleSlotID, job.Args.SeasonID, grabdecision.SourceResolve, nil, time.Now())
+	return store.Complete(ctx, w.search.db, fence, job, func(tx *store.Tx) error {
+		_, err := w.search.Autograb(ctx, tx, job.Args.TitleSlotID, job.Args.SeasonID, grabdecision.SourceResolve, nil, time.Now())
 		return err
 	})
 }

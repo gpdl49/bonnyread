@@ -1,4 +1,4 @@
-package app
+package tv
 
 import (
 	"context"
@@ -12,13 +12,13 @@ import (
 // maxSearchAliases bounds the extra title queries one TV search sends.
 const maxSearchAliases = 3
 
-// tvSceneTitles returns a series' approved alternate titles for one season:
+// SceneTitles returns a series' approved alternate titles for one season:
 // scene mappings, XEM names and user titles, unscoped or scoped to the
 // season (DOM-018, MET-030). parse holds the titles releases may be matched
 // by (usage parse or all); search the titles searched in addition to the
 // series title (usage search or all). Metadata aliases are left out: they are
 // not approved for matching.
-func tvSceneTitles(ctx context.Context, catalog *ent.Client, seriesID int64, season int) (parse, search []string, err error) {
+func SceneTitles(ctx context.Context, catalog *ent.Client, seriesID int64, season int) (parse, search []string, err error) {
 	rows, err := catalog.AltTitle.Query().Where(alttitle.EntityIDEQ(seriesID),
 		alttitle.SourceIn(alttitle.SourceSceneMapping, alttitle.SourceXem, alttitle.SourceUser),
 		alttitle.Or(alttitle.SeasonScopeIsNil(), alttitle.SeasonScopeEQ(season))).

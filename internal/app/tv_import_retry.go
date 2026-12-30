@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -31,7 +32,7 @@ func authorizeTVImportRetry(ctx context.Context, catalog *ent.Client, id string)
 		return notFound(err, "TV download not found.")
 	}
 	slot := tvTargetSlot(row)
-	if err := authorizeTVAcquisitionSlot(ctx, catalog, tvImportPermission, slot); err != nil {
+	if err := tv.AuthorizeAcquisitionSlot(ctx, catalog, tvImportPermission, slot, authorizeTarget); err != nil {
 		return err
 	}
 	if row.RootFolderID == nil || *row.RootFolderID == slot.Edges.TitleSlot.RootFolderID {

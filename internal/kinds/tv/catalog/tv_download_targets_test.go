@@ -1,6 +1,8 @@
-package store
+package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+
 	"errors"
 	"testing"
 
@@ -15,7 +17,7 @@ import (
 // Title already fetches attaches targets to it (EVL-091, ACQ-133); in a later
 // phase there is nothing to attach to, so the caller creates a new grab.
 func TestAttachDownloadTargets(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		db, ctx := openTVAcquisition(t, config), t.Context()
 		release := tvTestRelease("shared")
 		row, created, err := db.claimGrab(ctx, db.first.ID, release)
@@ -23,7 +25,7 @@ func TestAttachDownloadTargets(t *testing.T) {
 			t.Fatalf("claim = %v, %t", err, created)
 		}
 		attach := func(slots ...int64) (got *ent.Download, added []*ent.DownloadTarget, err error) {
-			err = db.Transact(ctx, func(tx *Tx) error {
+			err = db.Transact(ctx, func(tx *store.Tx) error {
 				got, added, err = downloadrow.AttachDownloadTargets(ctx, tx.Catalog, release.ID, slots...)
 				return err
 			})
@@ -76,12 +78,12 @@ func TestAttachDownloadTargets(t *testing.T) {
 // fetches attaches the slot to it, but only when the slot is free; the
 // Download's first target stays the slot it was grabbed for (EVL-091).
 func TestAttachTVGrab(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		db, ctx := openTVAcquisition(t, config), t.Context()
 		shared, other := tvTestRelease("shared"), tvTestRelease("other")
 		attach := func(slot int64, releaseID string) (got *ent.Download, err error) {
-			err = db.Transact(ctx, func(tx *Tx) error {
-				got, err = tx.AttachTVGrab(ctx, slot, releaseID)
+			err = db.Transact(ctx, func(tx *store.Tx) error {
+				got, err = AttachTVGrab(ctx, tx, slot, releaseID)
 				return err
 			})
 			return got, err
@@ -97,7 +99,7 @@ func TestAttachTVGrab(t *testing.T) {
 		if err != nil || !created {
 			t.Fatalf("claim other = %v, %t", err, created)
 		}
-		if _, err := attach(db.second.ID, shared.ID); !errors.Is(err, ErrTVSlotBusy) {
+		if _, err := attach(db.second.ID, shared.ID); !errors.Is(err, store.ErrTVSlotBusy) {
 			t.Fatalf("attach to a busy slot: %v", err)
 		}
 		db.Catalog.Download.UpdateOneID(busy.ID).SetPhase(download.PhaseFailed).ExecX(ctx)

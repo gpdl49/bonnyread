@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"bytes"
@@ -20,7 +21,6 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
@@ -70,13 +70,13 @@ func newTVPackFixtureEpisodes(t *testing.T, database store.DatabaseConfig, count
 	file := db.CatalogFile.Create().SetTitleSlotID(f.place.ID).SetRootFolderID(f.place.RootFolderID).
 		SetPath("Harbor.Signal.S01E01.1080p.BluRay.H264-Test.mkv").SetSizeBytes(1000000).SaveX(ctx)
 	db.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(first.ID).ExecX(ctx)
-	snapshot, err := readTVSeasonEvaluation(ctx, arr.Engine{}, db, f.place.ID, f.info.SeasonID, app.clock(), "")
+	snapshot, err := app.tvSearch().ReadSeasonEvaluation(ctx, db, f.place.ID, f.info.SeasonID, app.clock(), "")
 	f.must(err)
-	offer := snapshot.offer
+	offer := snapshot.Offer
 	offer.FullSeason = true
 	for number := 1; number <= count; number++ {
 		offer.Targets = append(offer.Targets, model.TVPackTarget{
-			ItemSlotID: snapshot.slotByNumber[number], Episode: number, Gain: number != 1,
+			ItemSlotID: snapshot.SlotByNumber[number], Episode: number, Gain: number != 1,
 		})
 	}
 	f.must(app.store.Transact(ctx, func(tx *store.Tx) error {
@@ -184,7 +184,7 @@ func TestTVPackWorkerRecovery(t *testing.T) {
 		}
 		f.queuePack(ctx) // terminal handoff is idempotent
 		err = f.app.store.Transact(ctx, func(tx *store.Tx) error {
-			_, _, err := tx.ClaimTVGrab(ctx, f.pack.Edges.Targets[0].ItemSlotID, model.Release{
+			_, _, err := tvcatalog.ClaimTVGrab(ctx, tx, f.pack.Edges.Targets[0].ItemSlotID, model.Release{
 				ID: managed.ManagedResultID(f.indexerID, strings.Repeat("b", 64)), Protocol: model.ProtocolUsenet, NZBURL: f.pack.NzbURL,
 				Title: "Harbor.Signal.S01E01.1080p.WEB-DL.H264-Test",
 			})
@@ -396,7 +396,7 @@ func TestUserActionsOnTVPackDownload(t *testing.T) {
 				gain := f.pack.Edges.Targets[0].ItemSlotID
 				claim := func(key string) error {
 					return s.Transact(ctx, func(tx *store.Tx) error {
-						_, _, err := tx.ClaimTVGrab(ctx, gain, model.Release{
+						_, _, err := tvcatalog.ClaimTVGrab(ctx, tx, gain, model.Release{
 							ID: managed.ManagedResultID(f.indexerID, strings.Repeat(key, 64)), Protocol: model.ProtocolUsenet, NZBURL: f.pack.NzbURL,
 							Title: "Harbor.Signal.S01E02.1080p.WEB-DL.H264-Test",
 						})

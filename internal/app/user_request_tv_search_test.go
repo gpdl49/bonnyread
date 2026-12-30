@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -51,7 +53,7 @@ func requestTVSearchJobs(h *fulfilHarness, want int) []*rivertype.JobRow {
 	h.t.Helper()
 	ctx := h.t.Context()
 	jobs, err := h.core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()).
-		Where("args ->> 'action' = @action", river.NamedArgs{"action": tvSearchAction}))
+		Where("args ->> 'action' = @action", river.NamedArgs{"action": workflow.TVSearchAction}))
 	h.must(err)
 	if rows := h.catalog().TVSearch.Query().CountX(ctx); rows != want || len(jobs.Jobs) != want {
 		h.t.Fatalf("searches = %d, jobs = %d, want %d of each", rows, len(jobs.Jobs), want)
@@ -130,7 +132,7 @@ func TestRequestTVSearchImmediate(t *testing.T) {
 		search := c.TVSearch.Query().WithItemSlot().OnlyX(ctx)
 		var args workArgs
 		h.must(json.Unmarshal(job.EncodedArgs, &args))
-		scope := tvRequestSearchScope{Root: tvMonitoringRootID, SeriesID: series[0], SeasonID: series[1], Season: 1, Episode: 1}
+		scope := workflow.TVRequestSearchScope{Root: tvMonitoringRootID, SeriesID: series[0], SeasonID: series[1], Season: 1, Episode: 1}
 		if args.Target != search.ID || valueOf(args.TVRequestScope) != scope ||
 			search.Edges.ItemSlot.ItemID != first[0] || search.Edges.ItemSlot.SlotDefinitionID != tvMonitoringSlotID ||
 			c.Follow.Query().Where(follow.SearchOnAddEQ(true)).ExistX(ctx) {

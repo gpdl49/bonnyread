@@ -1,6 +1,8 @@
-package app
+package tv
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 
 	"context"
@@ -16,36 +18,36 @@ import (
 // targets are exactly its gain episodes (EVL-090), with no season search or
 // requester, and its submission is queued in the grab transaction. Packs are
 // Usenet only. A refusal returns a code so selection can fall back.
-func (app *App) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *tvSeasonEvaluation, row *ent.Indexer, j *tvJudged) (*ent.Download, string, error) {
+func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *SeasonEvaluation, row *ent.Indexer, j *tvJudged) (*ent.Download, string, error) {
 	// The pack's workers revalidate it by its managed result ID.
-	if j.release.Protocol != "" && j.release.Protocol != model.ProtocolUsenet || managed.ManagedResultIndexer(j.key) != row.ID {
+	if j.Release.Protocol != "" && j.Release.Protocol != model.ProtocolUsenet || managed.ManagedResultIndexer(j.Key) != row.ID {
 		return nil, TVCommitUnsupported, nil
 	}
-	offer := snapshot.packOffer(j.decision)
+	offer := snapshot.PackOffer(j.decision)
 	if offer == nil {
 		return nil, TVSlotNotAcquirable, nil
 	}
-	link, err := safeTVNZBURL(row, j.release.Download)
+	link, err := SafeNZBURL(row, j.Release.Download)
 	if err != nil {
-		return nil, UntrustedNZBOrigin, nil
+		return nil, evaluation.UntrustedNZBOrigin, nil
 	}
-	offer.PublishedAt = j.release.PublishedAt
-	offer.Seeders = j.release.Attributes["seeders"]
-	offer.Peers = j.release.Attributes["peers"]
+	offer.PublishedAt = j.Release.PublishedAt
+	offer.Seeders = j.Release.Attributes["seeders"]
+	offer.Peers = j.Release.Attributes["peers"]
 	pack, err := tx.ClaimTVPackGrab(ctx, 0, time.Time{}, "", model.Release{
-		ID: j.key, Title: j.release.Title, SizeBytes: j.release.Size, Protocol: model.ProtocolUsenet,
+		ID: j.Key, Title: j.Release.Title, SizeBytes: j.Release.Size, Protocol: model.ProtocolUsenet,
 		NZBURL: link, Matched: true, Accepted: true, Reasons: j.decision.Reasons(), TVPack: offer,
 	})
-	if code, err := tvClaimRefusal(err, true); code != "" || err != nil {
+	if code, err := ClaimRefusal(err, true); code != "" || err != nil {
 		return nil, code, err
 	}
-	if err := app.captureNZBFastTarget(ctx, tx, pack); err != nil {
+	if err := s.captureNZBFastTarget(ctx, tx, pack); err != nil {
 		return nil, "", err
 	}
-	if err := publishTVDownload(ctx, tx, pack, "created"); err != nil {
+	if err := s.publishDownload(ctx, tx, pack, "created"); err != nil {
 		return nil, "", err
 	}
-	if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, tvPackArgs{GrabID: pack.ID}, nil); err != nil {
+	if err := s.enqueuePack(ctx, tx, pack.ID); err != nil {
 		return nil, "", err
 	}
 	return pack, "", nil

@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"fmt"
 	stdmaps "maps"
@@ -246,13 +247,13 @@ func TestDownloadContentCheckpoint(t *testing.T) {
 		ctx := f.Context()
 		release := model.Release{Protocol: model.ProtocolTorrent, ID: managed.ManagedResultID(f.indexerID, strings.Repeat("d", 64)),
 			Title: tvImportRelease, NZBURL: "magnet:?xt=urn:btih:" + strings.Repeat("d", 40)}
-		var claim store.TVTorrentClaim
+		var claim tvcatalog.TVTorrentClaim
 		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
 			var err error
-			if claim, err = tvTorrentClaim(ctx, tx.Catalog, release); err != nil {
+			if claim, err = f.app.tvSearch().TorrentClaim(ctx, tx.Catalog, release); err != nil {
 				return err
 			}
-			f.row, _, err = tx.ClaimTVTorrentGrab(ctx, f.slot.ID, release, claim)
+			f.row, _, err = tvcatalog.ClaimTVTorrentGrab(ctx, tx, f.slot.ID, release, claim)
 			return err
 		}))
 		verdicts := func() map[string]downloadfile.Verdict {

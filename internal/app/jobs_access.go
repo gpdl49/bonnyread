@@ -1,6 +1,9 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 	"encoding/json"
 	"slices"
@@ -69,7 +72,7 @@ func jobLibraryScope(scope access.Scope, kind, roots string) jobs.Predicate {
 
 func (app *App) jobAccess(ctx context.Context, catalog *ent.Client, p access.Principal) (visible, cancel jobs.Predicate, err error) {
 	origin := []jobs.Predicate{jobWhere("1=0")}
-	for _, permission := range []string{"library:create", tvSearchPermission, tvGrabPermission, tvImportPermission} {
+	for _, permission := range []string{"library:create", tv.SearchPermission, tv.GrabPermission, tvImportPermission} {
 		if !p.Can(permission) {
 			continue
 		}
@@ -148,8 +151,8 @@ func workflowJobMetadata(ctx context.Context, args workArgs) []byte {
 	var permission string
 	switch operation {
 	case "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch":
-		if args.Action == "search" || args.Action == tvSearchAction || args.Action == tvSeasonSearchAction {
-			permission = tvSearchPermission
+		if args.Action == "search" || args.Action == workflow.TVSearchAction || args.Action == tvSeasonSearchAction {
+			permission = tv.SearchPermission
 		}
 	case "monitorMovie":
 		if args.Action == "search" {
@@ -157,7 +160,7 @@ func workflowJobMetadata(ctx context.Context, args workArgs) []byte {
 		}
 	case "grabRelease", "grabTVRelease":
 		if args.Action == "submit" || args.Action == tvSubmitAction {
-			permission = tvGrabPermission
+			permission = tv.GrabPermission
 		}
 	case "reindexLibrary", "retryTVImport":
 		if args.Action == "reindex" || args.Action == tvImportAction {

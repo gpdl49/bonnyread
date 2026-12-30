@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,12 +33,12 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	t.Helper()
 	ctx, app := t.Context(), f.core
 	db := app.store.Catalog
-	source := db.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(tvPackSearchKey(job.ID, job.CreatedAt)),
+	source := db.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(tv.PackSearchKey(job.ID, job.CreatedAt)),
 		indexersearch.IndexerIDEQ(indexerID)).OnlyX(ctx)
 	if len(source.Releases) != 1 || source.Releases[0].TVPack == nil {
 		t.Fatal("only the selected pack should be retained for preparation")
 	}
-	ref := tvPackRecommendationRef{JobID: job.ID, SearchCreatedAt: job.CreatedAt, ReleaseID: source.Releases[0].ID}
+	ref := tv.PackRecommendationRef{JobID: job.ID, SearchCreatedAt: job.CreatedAt, ReleaseID: source.Releases[0].ID}
 	principalContext := func(cookie *http.Cookie) context.Context {
 		p, err := app.Authenticate(ctx, access.CredentialSession, cookie.Value)
 		if err != nil {
@@ -44,28 +46,28 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 		}
 		return httpapi.WithPrincipal(ctx, p)
 	}
-	refuse := func(ctx context.Context, ref tvPackRecommendationRef, want error) {
+	refuse := func(ctx context.Context, ref tv.PackRecommendationRef, want error) {
 		t.Helper()
-		row, created, err := app.prepareTVPackGrab(ctx, ref)
+		row, created, err := app.tvSearch().PreparePackGrab(ctx, ref, requestPrincipal(ctx))
 		if row != nil || created || err == nil || want != nil && !errors.Is(err, want) {
 			t.Fatalf("unexpected refused preparation: created=%t err=%v want=%v", created, err, want)
 		}
 	}
-	refuse(principalContext(f.owner), ref, errTVPackUnavailable)
+	refuse(principalContext(f.owner), ref, tv.ErrPackUnavailable)
 	refuse(principalContext(member), ref, nil) // Search permission alone cannot reserve.
 	manager := f.assign(memberID, `{"role":"manager","kinds":["tv"],"libraryGroupIds":["`+tvGroup+`"]}`, f.owner)
 	managerCtx := principalContext(member)
 	staleRef := ref
 	staleRef.SearchCreatedAt = staleRef.SearchCreatedAt.Add(-time.Second)
-	refuse(managerCtx, staleRef, errTVPackUnavailable)
+	refuse(managerCtx, staleRef, tv.ErrPackUnavailable)
 
 	slot := db.ItemSlot.Query().Order(itemslot.ByID()).FirstX(ctx)
 	db.ItemSlot.UpdateOneID(slot.ID).SetMonitored(false).ExecX(ctx)
-	refuse(managerCtx, ref, errTVPackStale)
+	refuse(managerCtx, ref, tv.ErrPackStale)
 	db.ItemSlot.UpdateOneID(slot.ID).SetMonitored(true).ExecX(ctx)
 	placement := db.TitleSlot.GetX(ctx, slot.TitleSlotID)
 	db.TitleSlot.UpdateOneID(placement.ID).SetPath("moved").ExecX(ctx)
-	refuse(managerCtx, ref, errTVPackStale)
+	refuse(managerCtx, ref, tv.ErrPackStale)
 	db.TitleSlot.UpdateOneID(placement.ID).SetPath(placement.Path).ExecX(ctx)
 	// The pack still passes Any after this file arrives, but its exact gain
 	// changed. A range must still pass every payload episode.
@@ -73,12 +75,12 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	file := db.CatalogFile.Create().SetTitleSlotID(placement.ID).SetRootFolderID(placement.RootFolderID).
 		SetPath("Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Test.mkv").SetSizeBytes(1000000).SaveX(ctx)
 	db.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(slot.ID).ExecX(ctx)
-	refuse(managerCtx, ref, errTVPackStale)
+	refuse(managerCtx, ref, tv.ErrPackStale)
 	db.CatalogFile.DeleteOneID(file.ID).ExecX(ctx)
 	db.TitleSlot.UpdateOneID(placement.ID).ClearPackPolicyOverride().ExecX(ctx)
 
 	db.User.UpdateOneID(memberID).SetDisabled(true).ExecX(ctx)
-	refuse(managerCtx, ref, errTVPackUnavailable)
+	refuse(managerCtx, ref, tv.ErrPackUnavailable)
 	db.User.UpdateOneID(memberID).SetDisabled(false).ExecX(ctx)
 	if db.TVPackDownload.Query().CountX(ctx) != 0 || db.Download.Query().CountX(ctx) != 0 || db.DownloadTarget.Query().CountX(ctx) != 0 {
 		t.Fatal("a refusal reserved slots")
@@ -142,7 +144,7 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 		t.Fatalf("reservation targets %v, want gain slots %v", targets, gains)
 	}
 	db.IndexerSearch.DeleteOneID(source.ID).ExecX(ctx)
-	replay, created, err := app.prepareTVPackGrab(managerCtx, ref)
+	replay, created, err := app.tvSearch().PreparePackGrab(managerCtx, ref, requestPrincipal(managerCtx))
 	if err != nil || created || replay.ID != row.ID || len(replay.Edges.Targets) != len(row.Edges.Targets) {
 		t.Fatalf("replay after source removal: created=%t err=%v", created, err)
 	}

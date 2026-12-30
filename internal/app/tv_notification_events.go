@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 	"encoding/json"
 	"strconv"
@@ -35,7 +37,7 @@ func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal 
 	if err != nil {
 		return false, err
 	}
-	target, err := tvAcquisitionTarget(ctx, catalog, slot)
+	target, err := tv.AcquisitionTarget(ctx, catalog, slot)
 	if err != nil {
 		return false, err
 	}

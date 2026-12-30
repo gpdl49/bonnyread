@@ -1,8 +1,9 @@
-package app
+package tv
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"context"
 	"encoding/json"
@@ -18,19 +19,16 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 )
 
-// R8c uses the durable TV scope directly.
-type tvRequestSearchScope = workflow.TVRequestSearchScope
-
-func requestTVSearchScope(slot *ent.ItemSlot) tvRequestSearchScope {
+func RequestSearchScope(slot *ent.ItemSlot) workflow.TVRequestSearchScope {
 	placement := slot.Edges.TitleSlot
 	info := slot.Edges.Item.Edges.EpisodeInfo
-	return tvRequestSearchScope{Root: placement.RootFolderID, SeriesID: valueOf(placement.Edges.Title.EntityID),
+	return workflow.TVRequestSearchScope{Root: placement.RootFolderID, SeriesID: valueOf(placement.Edges.Title.EntityID),
 		SeasonID: info.SeasonID, Season: info.SeasonNumber, Episode: info.EpisodeNumber}
 }
 
-func matchesTVRequestSearchScope(ctx context.Context, c *ent.Client, slot *ent.ItemSlot, scope tvRequestSearchScope) (bool, error) {
+func matchesRequestSearchScope(ctx context.Context, c *ent.Client, slot *ent.ItemSlot, scope workflow.TVRequestSearchScope) (bool, error) {
 	if valueOf(slot.Edges.TitleSlot.Edges.Title.SeriesType) != title.SeriesTypeStandard ||
-		scope != requestTVSearchScope(slot) || valueOf(slot.Edges.Item.ContainerID) != scope.SeasonID {
+		scope != RequestSearchScope(slot) || valueOf(slot.Edges.Item.ContainerID) != scope.SeasonID {
 		return false, nil
 	}
 	return c.Entity.Query().Where(entity.IDEQ(scope.SeasonID), entity.KindEQ(entity.KindSeason),
@@ -39,34 +37,34 @@ func matchesTVRequestSearchScope(ctx context.Context, c *ent.Client, slot *ent.I
 			entity.CatalogStateEQ(entity.CatalogStateComplete))).Exist(ctx)
 }
 
-func (app *App) queueRequestTVSearch(ctx context.Context, tx *store.Tx, id int64) error {
+func (s *Search) QueueRequestSearch(ctx context.Context, tx *store.Tx, id int64) error {
 	query := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(id))
-	withTVSearchSlot(query)
+	WithSearchSlot(query)
 	slot, err := query.Only(ctx)
 	if err != nil {
 		return err
 	}
-	if !eligibleTVSearch(slot, app.clock()) {
+	if !EligibleSearch(slot, s.clock()) {
 		return nil
 	}
-	scope := requestTVSearchScope(slot)
+	scope := RequestSearchScope(slot)
 	active, err := requestpolicy.HasActiveTVSearch(ctx, tx, id, managed.IndexerSearchTTL, func(searchID string) (bool, error) {
-		return app.matchesActiveTVRequestSearch(ctx, tx, searchID, scope)
+		return s.matchesActiveTVRequestSearch(ctx, tx, searchID, scope)
 	})
 	if err != nil || active {
 		return err
 	}
-	search, err := tx.QueueTVSearch(ctx, id)
+	search, err := tvcatalog.QueueTVSearch(ctx, tx, id)
 	if err != nil {
 		return err
 	}
-	_, err = app.enqueue(ctx, tx, workArgs{Action: tvSearchAction, Target: search.ID,
-		Owner: app.server.OwnerName, TVRequestScope: &scope}, 0)
+	_, err = s.enqueue(ctx, tx, workflow.Args{Action: tvSearchAction, Target: search.ID,
+		Owner: s.owner(), TVRequestScope: &scope}, 0)
 	return err
 }
 
-func (app *App) matchesActiveTVRequestSearch(ctx context.Context, tx *store.Tx, searchID string, scope tvRequestSearchScope) (bool, error) {
-	jobs, err := app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(workArgs{}.Kind()).First(1).
+func (s *Search) matchesActiveTVRequestSearch(ctx context.Context, tx *store.Tx, searchID string, scope workflow.TVRequestSearchScope) (bool, error) {
+	jobs, err := s.db.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(workflow.Args{}.Kind()).First(1).
 		States(rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable,
 			rivertype.JobStateScheduled, rivertype.JobStateRunning).
 		Where("args ->> 'action' = @action AND args ->> 'target' = @target",
@@ -75,7 +73,7 @@ func (app *App) matchesActiveTVRequestSearch(ctx context.Context, tx *store.Tx, 
 		return false, err
 	}
 	for _, job := range jobs.Jobs {
-		var args workArgs
+		var args workflow.Args
 		if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 			return false, err
 		}

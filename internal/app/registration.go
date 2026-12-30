@@ -53,7 +53,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 			return errors.Join(
 				app.managed.RegisterIndexerJobs(r, app.movieSearch().PrepareFeed),
 				app.movieSearch().RegisterResolve(r),
-				registry.Job(r, &tvPendingResolveWorker{app: app}, unscheduled),
+				app.tvSearch().RegisterResolve(r),
 				app.managed.RegisterSearchQueue(r),
 			)
 		}},

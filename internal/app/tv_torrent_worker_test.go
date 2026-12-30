@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"encoding/json"
 	"fmt"
@@ -58,13 +59,13 @@ func TestTVTorrentDownloadToJournaledImport(t *testing.T) {
 
 		release := model.Release{Protocol: model.ProtocolTorrent, ID: managed.ManagedResultID(f.indexerID, strings.Repeat("b", 64)),
 			Title: tvImportRelease, NZBURL: "magnet:?xt=urn:btih:" + qbtest.Hash}
-		var claim store.TVTorrentClaim
+		var claim tvcatalog.TVTorrentClaim
 		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
 			var err error
-			if claim, err = tvTorrentClaim(ctx, tx.Catalog, release); err != nil {
+			if claim, err = f.app.tvSearch().TorrentClaim(ctx, tx.Catalog, release); err != nil {
 				return err
 			}
-			f.row, _, err = tx.ClaimTVTorrentGrab(ctx, f.slot.ID, release, claim)
+			f.row, _, err = tvcatalog.ClaimTVTorrentGrab(ctx, tx, f.slot.ID, release, claim)
 			return err
 		}))
 		if f.row.TorrentTarget != claim.Target || f.row.SeedObligation == nil {
@@ -120,7 +121,7 @@ func TestTVTorrentClaimNeedsClient(t *testing.T) {
 	release := model.Release{Protocol: model.ProtocolTorrent, ID: managed.ManagedResultID(f.indexerID, strings.Repeat("c", 64)),
 		Title: tvImportRelease, NZBURL: "magnet:?xt=urn:btih:" + qbtest.Hash}
 	err := f.app.store.Transact(f.Context(), func(tx *store.Tx) error {
-		_, err := tvTorrentClaim(f.Context(), tx.Catalog, release)
+		_, err := f.app.tvSearch().TorrentClaim(f.Context(), tx.Catalog, release)
 		return err
 	})
 	if err != errTorrentNotConfigured {

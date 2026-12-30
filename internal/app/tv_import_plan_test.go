@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"context"
@@ -192,7 +194,7 @@ func (f tvImportFixture) download(release string, names ...string) (*ent.Downloa
 	var row *ent.Download
 	err := f.app.store.Transact(ctx, func(tx *store.Tx) error {
 		var err error
-		row, _, err = tx.ClaimTVGrab(ctx, f.slot.ID, model.Release{Protocol: model.ProtocolUsenet, ID: "managed:fixture:" + uuid.NewString(),
+		row, _, err = tvcatalog.ClaimTVGrab(ctx, tx, f.slot.ID, model.Release{Protocol: model.ProtocolUsenet, ID: "managed:fixture:" + uuid.NewString(),
 			Title: release, NZBURL: "http://127.0.0.1/api?t=get&id=fixture"})
 		if err != nil {
 			return err
@@ -362,7 +364,7 @@ func TestTVImportPlanDestinations(t *testing.T) {
 		EpisodeNumber: 3, AirDate: &sameDay})
 	f.must(err)
 	if _, err := f.planFile("Harbor.Signal.2021.01.10.1080p", "Harbor.Signal.2021.01.10.1080p.mkv"); !errors.Is(err, errTVImportMismatch) ||
-		!errors.Is(err, errTVDailyAmbiguous) {
+		!errors.Is(err, tv.ErrDailyAmbiguous) {
 		t.Errorf("ambiguous daily air date: %v", err)
 	}
 	f.must(catalog.Item.DeleteOneID(second.ID).Exec(ctx))

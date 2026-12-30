@@ -97,7 +97,7 @@ func (app *App) fulfilRequestedTVScope(ctx context.Context, tx *store.Tx, row *e
 		return err
 	}
 	for _, target := range searches {
-		if err := app.queueRequestTVSearch(ctx, tx, target.ItemSlotID); err != nil {
+		if err := app.tvSearch().QueueRequestSearch(ctx, tx, target.ItemSlotID); err != nil {
 			return err
 		}
 	}

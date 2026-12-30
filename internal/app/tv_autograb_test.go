@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
@@ -99,29 +101,29 @@ func checkTVAutograb(t *testing.T, database store.DatabaseConfig) {
 	indexerID := index.Id.String()
 
 	now := time.Now().UTC().Truncate(time.Second)
-	offer := func(name string, published time.Time) grabCandidate {
+	offer := func(name string, published time.Time) tv.Candidate {
 		key := hex.EncodeToString([]byte(name))
-		return newGrabCandidate(managed.ManagedResultID(indexerID, key), indexerID, acquisition.Release{
+		return tv.NewCandidate(managed.ManagedResultID(indexerID, key), indexerID, acquisition.Release{
 			Key: key, Title: name, Size: 1_500_000_000, Download: server.URL + "/getnzb/" + key + ".nzb", PublishedAt: published,
 		}, pendinggrab.SourceAutomatic, now)
 	}
-	run := func(source grabdecision.Source, at time.Time, offered ...grabCandidate) tvAutograbResult {
+	run := func(source grabdecision.Source, at time.Time, offered ...tv.Candidate) tv.AutograbResult {
 		t.Helper()
-		var result tvAutograbResult
+		var result tv.AutograbResult
 		if err := app.store.Transact(ctx, func(tx *store.Tx) error {
 			var err error
-			result, err = app.autograbTVEpisode(ctx, tx, slot(1), source, offered, at)
+			result, err = app.tvSearch().AutograbEpisode(ctx, tx, slot(1), source, offered, at)
 			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
 		return result
 	}
-	latest := func(c grabCandidate) *ent.GrabDecision {
+	latest := func(c tv.Candidate) *ent.GrabDecision {
 		t.Helper()
-		row, err := db.GrabDecision.Query().Where(grabdecision.ReleaseKeyEQ(c.key)).Order(ent.Desc(grabdecision.FieldID)).First(ctx)
+		row, err := db.GrabDecision.Query().Where(grabdecision.ReleaseKeyEQ(c.Key)).Order(ent.Desc(grabdecision.FieldID)).First(ctx)
 		if err != nil {
-			t.Fatalf("decision for %s: %v", c.release.Title, err)
+			t.Fatalf("decision for %s: %v", c.Release.Title, err)
 		}
 		return row
 	}
@@ -143,15 +145,15 @@ func checkTVAutograb(t *testing.T, database store.DatabaseConfig) {
 		}
 		t.Fatalf("phase 1 result %+v", result)
 	}
-	if got := latest(pack); got.Verdict != grabdecision.VerdictRejected || !slices.Contains(got.Codes, TVCommitUnsupported) ||
+	if got := latest(pack); got.Verdict != grabdecision.VerdictRejected || !slices.Contains(got.Codes, tv.TVCommitUnsupported) ||
 		got.TitleSlotID == nil || *got.TitleSlotID != placement.ID || len(got.ItemSlotIds) != 3 {
 		t.Fatalf("pack decision %+v", got)
 	}
-	for episode, c := range map[int]grabCandidate{1: pilot, 2: second} {
+	for episode, c := range map[int]tv.Candidate{1: pilot, 2: second} {
 		got := latest(c)
 		downloads := grabbedFor(episode)
 		if got.Verdict != grabdecision.VerdictGrabbed || got.DownloadID == nil || len(downloads) != 1 ||
-			downloads[0].ID != *got.DownloadID || downloads[0].ReleaseID != c.key ||
+			downloads[0].ID != *got.DownloadID || downloads[0].ReleaseID != c.Key ||
 			!slices.Equal(got.GainItemSlotIds, []int64{slot(episode)}) {
 			t.Fatalf("episode %d decision %+v downloads %+v", episode, got, downloads)
 		}
@@ -200,11 +202,11 @@ func checkTVAutograb(t *testing.T, database store.DatabaseConfig) {
 		t.Fatalf("early resolve %+v", result)
 	}
 	// After it, the Blu-ray is grabbed and the WEB-DL kept as a Fallback.
-	if result = run(grabdecision.SourceResolve, now.Add(2*time.Hour)); len(result.Grabbed) != 1 || result.Grabbed[0].ReleaseID != bluray.key {
+	if result = run(grabdecision.SourceResolve, now.Add(2*time.Hour)); len(result.Grabbed) != 1 || result.Grabbed[0].ReleaseID != bluray.Key {
 		t.Fatalf("resolve %+v", result)
 	}
 	holds = db.PendingGrab.Query().AllX(ctx)
-	if len(holds) != 1 || holds[0].ReleaseKey != web.key || holds[0].Reason != pendinggrab.ReasonFallback || holds[0].ExpiresAt == nil ||
+	if len(holds) != 1 || holds[0].ReleaseKey != web.Key || holds[0].Reason != pendinggrab.ReasonFallback || holds[0].ExpiresAt == nil ||
 		holds[0].ReasonParams["code"] != "SupersededBy" {
 		t.Fatalf("fallback holds %+v", holds)
 	}
@@ -217,7 +219,7 @@ func checkTVAutograb(t *testing.T, database store.DatabaseConfig) {
 		if err := tx.Catalog.TitleSlot.UpdateOneID(placement.ID).SetMonitored(false).Exec(ctx); err != nil {
 			return err
 		}
-		_, err := app.autograbTV(ctx, tx, placement.ID, season.ID, grabdecision.SourceResolve, nil, now.Add(3*time.Hour))
+		_, err := app.tvSearch().Autograb(ctx, tx, placement.ID, season.ID, grabdecision.SourceResolve, nil, now.Add(3*time.Hour))
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -227,15 +229,15 @@ func checkTVAutograb(t *testing.T, database store.DatabaseConfig) {
 	}
 }
 
-func tvResolveJobs(t *testing.T, app *App, ctx context.Context) []tvPendingResolveArgs {
+func tvResolveJobs(t *testing.T, app *App, ctx context.Context) []tv.ResolveArgs {
 	t.Helper()
-	listed, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPendingResolveArgs{}).Kind()))
+	listed, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.ResolveArgs{}).Kind()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []tvPendingResolveArgs
+	var out []tv.ResolveArgs
 	for _, job := range listed.Jobs {
-		var args tvPendingResolveArgs
+		var args tv.ResolveArgs
 		if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 			t.Fatal(err)
 		}
