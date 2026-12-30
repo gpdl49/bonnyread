@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
 )
 
@@ -320,6 +321,102 @@ func TestJobsCancelTVSearchTerminatesSearch(t *testing.T) {
 					if !errors.Is(err, store.ErrStaleClaim) {
 						t.Fatalf("cancelled search could still commit: %v", err)
 					}
+				}
+			})
+		}
+	})
+}
+
+func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		for _, state := range []string{"queued", "running", "add-intent", "client-accepted"} {
+			t.Run(state, func(t *testing.T) {
+				f := newTVWorkerFixture(t, database)
+				daemon := &conformanceDownloader{}
+				f.app.downloader = daemon
+				web := f.http()
+				ctx, db := t.Context(), f.app.store
+				movieSearch := uuid.NewString()
+				downloadID := uuid.NewString()
+				var movieID int64
+				f.must(db.Transact(ctx, func(tx *store.Tx) error {
+					movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Movie", Year: 2024, Slot: Slot})
+					if err != nil {
+						return err
+					}
+					movieID = movie.ID
+					if err := tx.Catalog.Search.Create().SetID(movieSearch).SetItemID(movieID).Exec(ctx); err != nil {
+						return err
+					}
+					if err := tx.Catalog.Download.Create().SetID(downloadID).SetReleaseID("fixture:movie").
+						SetReleaseTitle("Movie release").SetNzbURL("https://tracker.invalid/release").Exec(ctx); err != nil {
+						return err
+					}
+					return targetMovie(ctx, tx, downloadID, movie)
+				}))
+				enqueue := func(action, target string, running bool) attempt {
+					t.Helper()
+					args := workArgs{Action: action, ItemID: movieID, Target: target}
+					var row *rivertype.JobRow
+					f.must(db.Transact(ctx, func(tx *store.Tx) (err error) {
+						row, err = f.app.enqueue(ctx, tx, args, 0)
+						return err
+					}))
+					if !running {
+						return attempt{app: f.app, job: &river.Job[workArgs]{JobRow: row, Args: args}}
+					}
+					_, err := db.State.DB.ExecContext(ctx, store.Bind(db.IsPostgres(),
+						"UPDATE river_job SET state='running', attempt=1, attempted_at=CURRENT_TIMESTAMP WHERE id=?"), row.ID)
+					f.must(err)
+					row, err = db.Queue.JobGet(ctx, row.ID)
+					f.must(err)
+					fence, err := db.Claim(ctx, workSubject(args), row)
+					f.must(err)
+					return attempt{app: f.app, job: &river.Job[workArgs]{JobRow: row, Args: args}, fence: fence}
+				}
+				cancel := func(work attempt) {
+					t.Helper()
+					web.expect(web.call(http.MethodPost, fmt.Sprintf("/api/v1/jobs/%d/cancel", work.job.ID), "", web.owner), http.StatusOK, "")
+					if state != "queued" {
+						if err := work.complete(ctx, func(*store.Tx) error { return nil }); !errors.Is(err, store.ErrStaleClaim) {
+							t.Fatalf("cancelled movie attempt could commit: %v", err)
+						}
+					}
+				}
+				if state == "queued" || state == "running" {
+					cancel(enqueue("search", movieSearch, state == "running"))
+					if row := db.Catalog.Search.GetX(ctx, movieSearch); row.State != search.StateFailed {
+						t.Fatal("movie search stayed pending")
+					}
+				}
+				work := enqueue("submit", downloadID, state != "queued")
+				consumed := state == "add-intent" || state == "client-accepted"
+				if consumed {
+					_, err := work.consumeIntent(ctx, db.Catalog.Download.GetX(ctx, downloadID))
+					f.must(err)
+				}
+				if state == "client-accepted" {
+					_, err := daemon.Add(ctx, downloadID, []byte("synthetic payload"))
+					f.must(err)
+				}
+				cancel(work)
+				row := db.Catalog.Download.GetX(ctx, downloadID)
+				if !consumed {
+					if row.Phase != download.PhaseAbandoned || row.AddIntent || daemon.adds.Load() != 0 {
+						t.Fatalf("unused intent was not cancelled: %s/%t", row.Phase, row.AddIntent)
+					}
+					return
+				}
+				if row.Phase != download.PhaseSubmissionUnknown || !row.AddIntent {
+					t.Fatalf("consumed intent was released: %s/%t", row.Phase, row.AddIntent)
+				}
+				_, err := db.State.DB.ExecContext(ctx, store.Bind(db.IsPostgres(),
+					"UPDATE river_job SET state='cancelled', finalized_at=CURRENT_TIMESTAMP WHERE id=?"), work.job.ID)
+				f.must(err)
+				adds := daemon.adds.Load()
+				f.must(enqueue("observe", downloadID, true).download(ctx))
+				if daemon.adds.Load() != adds {
+					t.Fatal("observation repeated the movie client's add")
 				}
 			})
 		}
