@@ -172,8 +172,11 @@ func (work packAttempt) submit(ctx context.Context, row *ent.Download, client Us
 	fetchCtx, cancel := context.WithTimeout(ctx, FetchTimeout)
 	payload, err := work.app.ports.FetchIndexerPayload(fetchCtx, source, row.NzbURL, false)
 	cancel()
-	if PermanentFetchFailure(err) != "" {
-		return work.record(ctx, row, download.PhaseFailed, nzbfast.Observation{Detail: "nzb_fetch_unavailable"}, false, 0)
+	if detail := PermanentFetchFailure(err); detail != "" {
+		if detail != downloads.DetailReleaseUnavailable {
+			detail = "nzb_fetch_unavailable"
+		}
+		return work.record(ctx, row, download.PhaseFailed, nzbfast.Observation{Detail: detail}, false, 0)
 	}
 	if err != nil {
 		delay := workflow.ObservationDelay
@@ -410,7 +413,17 @@ func (work packAttempt) packEnded(ctx context.Context, tx *store.Tx, before, aft
 	if after.Detail == "submission_revalidation_refused" {
 		return app.search.ResolveDownloadHolds(ctx, tx, after.ID)
 	}
-	return app.search.GrabEnded(ctx, tx, after)
+	if err := app.search.GrabEnded(ctx, tx, after); err != nil {
+		return err
+	}
+	if after.Detail == downloads.DetailReleaseUnavailable && after.Phase == download.PhaseFailed {
+		requester := valueOf(before.Edges.TvPack.RequesterID)
+		if err := NotifyObservation(ctx, tx, after, requester); err != nil {
+			return err
+		}
+		return app.search.Redownload(ctx, tx, after, requester)
+	}
+	return nil
 }
 
 // Packs re-evaluate existing holds on failure. V10 adds fresh pack searches.
