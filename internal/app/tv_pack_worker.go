@@ -20,6 +20,7 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -401,6 +402,9 @@ func (work tvPackAttempt) packEnded(ctx context.Context, tx *store.Tx, before, a
 	}
 	app := work.app
 	if after.Phase == download.PhaseFailed {
+		if after.Detail == nzbfast.DetailEncrypted {
+			return app.failLockedTVPack(ctx, tx, after, valueOf(before.Edges.TvPack.RequesterID))
+		}
 		if err := app.planFailedUsenetCleanup(ctx, tx, after.ID, after.Detail); err != nil {
 			return err
 		}
@@ -409,4 +413,18 @@ func (work tvPackAttempt) packEnded(ctx context.Context, tx *store.Tx, before, a
 		return app.resolveDownloadHolds(ctx, tx, after.ID)
 	}
 	return app.tvGrabEnded(ctx, tx, after)
+}
+
+// Packs re-evaluate existing holds on failure. V10 adds fresh pack searches.
+func (app *App) failLockedTVPack(ctx context.Context, tx *store.Tx, row *ent.Download, requester string) error {
+	if err := app.failDownload(ctx, tx, row, downloads.FailureClient{}, row.Detail, policy.ActionParams{Blocklist: true}); err != nil {
+		return err
+	}
+	if err := app.planFailedUsenetCleanup(ctx, tx, row.ID, row.Detail); err != nil {
+		return err
+	}
+	if err := notifyTVObservation(ctx, tx, row, requester); err != nil {
+		return err
+	}
+	return app.tvGrabEnded(ctx, tx, row)
 }

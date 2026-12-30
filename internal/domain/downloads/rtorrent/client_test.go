@@ -179,3 +179,34 @@ func TestCredentialSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestRTorrentClassification(t *testing.T) {
+	fault := func(message string) string {
+		return strings.Replace(absentFault, "Could not find info-hash.", message, 1)
+	}
+	for _, tt := range []struct {
+		name   string
+		status int
+		body   string
+		want   error
+	}{
+		{"unavailable", 503, "", ErrRejected},
+		{"unauthorised", 401, "", ErrAuth},
+		{"gateway not found", 404, "", ErrRejected},
+		{"torrent not found", 200, absentFault, ErrNotFound},
+		{"rejected", 200, fault("Unknown method"), ErrRejected},
+		{"archive text is an RPC rejection", 200, fault("password required to unpack"), ErrRejected},
+		{"unknown", 200, "unrecognised reply", ErrResponse},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			endpoint := gateway(t, exchange{"d.stop", strings.ToUpper(fixtureHash), tt.body, tt.status})
+			client, err := New(endpoint, "fixture", "synthetic")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := client.Stop(t.Context(), fixtureHash); !errors.Is(err, tt.want) {
+				t.Fatalf("stop = %v, want %v", err, tt.want)
+			}
+		})
+	}
+}
