@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/filecontentpolicy"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -137,6 +139,36 @@ func ReplacePolicies(ctx context.Context, tx *store.Tx, policies []policy.Policy
 	}
 	if err := tx.Catalog.DownloadPolicySettings.Create().SetID(PolicySettingsID).SetSimulate(simulate).Exec(ctx); err != nil {
 		return err
+	}
+	return nil
+}
+
+type FileContentSettings struct {
+	MediaKind      string
+	Mode           string
+	Rules          []string
+	OnBlocked      string
+	PushToClient   bool
+	SourceURL      string
+	RefreshSeconds int64
+}
+
+func ReplaceFileContentPolicies(ctx context.Context, tx *store.Tx, items []FileContentSettings) error {
+
+	for _, item := range items {
+		create := tx.Catalog.FileContentPolicy.Create().SetID(item.MediaKind).SetMode(filecontentpolicy.Mode(item.Mode)).
+			SetRules(item.Rules).SetOnBlocked(filecontentpolicy.OnBlocked(item.OnBlocked)).SetPushToClient(item.PushToClient).
+			SetRefreshSeconds(item.RefreshSeconds)
+		if item.SourceURL != "" {
+			create.SetSourceURL(item.SourceURL)
+		}
+		// Replace the row so that a cleared source URL is cleared.
+		if _, err := tx.Catalog.FileContentPolicy.Delete().Where(filecontentpolicy.IDEQ(item.MediaKind)).Exec(ctx); err != nil {
+			return err
+		}
+		if err := create.Exec(ctx); err != nil {
+			return err
+		}
 	}
 	return nil
 }

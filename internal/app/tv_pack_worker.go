@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -203,12 +204,12 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client 
 		if err := work.validate(ctx, tx, current, source); err != nil {
 			return err
 		}
-		reserve, err := minimumFreeBytes(ctx, tx.Catalog)
+		reserve, err := downloads.MinimumFreeBytes(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
 		if short, _ := evaluate.SpaceShortfall(space, valueOf(row.ReleaseSizeBytes), reserve); short {
-			return errMinimumFreeSpace
+			return downloads.ErrMinimumFreeSpace
 		}
 		// The intent is claimed in submitting, as for an episode, so that
 		// every client answer is an allowed transition (DLD-042).
@@ -264,7 +265,7 @@ func (work tvPackAttempt) validationFailure(ctx context.Context, row *ent.Downlo
 	switch {
 	case errors.Is(err, managed.ErrIndexerChanged):
 		return work.retrySubmit(ctx, row, "indexer_settings_changed", observationDelay)
-	case errors.Is(err, errMinimumFreeSpace):
+	case errors.Is(err, downloads.ErrMinimumFreeSpace):
 		return work.retrySubmit(ctx, row, "download_space_insufficient", time.Minute)
 	case errors.Is(err, errTVPackStale), errors.Is(err, errTVPackUnavailable),
 		errors.Is(err, store.ErrTVMonitoringPathInvalid), errors.Is(err, store.ErrTVMonitoringRootUnavailable),

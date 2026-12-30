@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"context"
 	"encoding/json"
@@ -269,7 +270,7 @@ func (app *App) revalidateTVPackOffer(ctx context.Context, tx *store.Tx, placeme
 	}
 	snapshot.target.FreeSpace = []evaluate.Space{{Location: "library", Available: free}}
 	if ownGrabID != "" {
-		snapshot.target.MinimumFreeBytes, err = minimumFreeBytes(ctx, tx.Catalog)
+		snapshot.target.MinimumFreeBytes, err = downloads.MinimumFreeBytes(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}

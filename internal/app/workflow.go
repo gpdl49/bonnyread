@@ -53,8 +53,8 @@ func (*worker) Timeout(job *river.Job[workArgs]) time.Duration {
 	switch job.Args.Action {
 	case tvSubmitAction, tvObserveAction, tvImportAction:
 		return tvFileTimeout
-	case extractAction, processingResumeAction, processingTimeoutAction:
-		return extractTimeout
+	case downloads.ExtractAction, downloads.ProcessingResumeAction, downloads.ProcessingTimeoutAction:
+		return downloads.ExtractTimeout
 	default:
 		return 0
 	}
@@ -114,7 +114,7 @@ func workSubject(args workArgs) string {
 		return "tv_season_search:" + args.Requester + ":" + args.TVSeasonPlacement + ":" + args.Target + ":" + args.TVSeasonRoot
 	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
 		return tvDownloadSubject(args.Target)
-	case extractAction, processingResumeAction, processingTimeoutAction, downloads.ClientCleanupAction, retireCleanAction:
+	case downloads.ExtractAction, downloads.ProcessingResumeAction, downloads.ProcessingTimeoutAction, downloads.ClientCleanupAction, retireCleanAction:
 		if args.ItemID == 0 {
 			return tvDownloadSubject(args.Target)
 		}
@@ -154,9 +154,9 @@ func (work attempt) run(ctx context.Context) error {
 		return work.cleanRetired(ctx)
 	case writeMetadataAction, tvWriteMetadataAction:
 		return work.writeMetadata(ctx)
-	case extractAction:
+	case downloads.ExtractAction:
 		return work.extractPayload(ctx)
-	case processingResumeAction, processingTimeoutAction:
+	case downloads.ProcessingResumeAction, downloads.ProcessingTimeoutAction:
 		return work.processingStep(ctx)
 	default:
 		return river.JobCancel(errors.New("unknown Bonnyread job"))
@@ -431,7 +431,7 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			// a configuration gap, not a bad release.
 			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed &&
 				observation.Detail != "protocol_unsupported" && observation.Detail != "nzb_fetch_unavailable" && observation.Detail != "torrent_fetch_unavailable" &&
-				!slices.Contains(releaseNeutralFailures, observation.Detail) {
+				!slices.Contains(downloads.ReleaseNeutralFailures, observation.Detail) {
 				var failed error
 				if work.job.Args.TorrentTarget != "" {
 					failed = work.torrentFailed(ctx, tx, row, observation.Detail)
@@ -570,7 +570,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
 		Mode:        importMode(work.job.Args.TorrentTarget != ""),
 	}
-	reserve, err := minimumFreeBytes(ctx, work.app.store.Catalog)
+	reserve, err := downloads.MinimumFreeBytes(ctx, work.app.store.Catalog)
 	if err != nil {
 		return err
 	}
@@ -604,15 +604,15 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	upgrade.apply(root.ID, &effect)
-	effect.BeforeCopy = importSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
+	effect.BeforeCopy = downloads.ImportSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
 	transfer, err := work.placeImport(ctx, root, work.app.adoption, effect)
 	if err != nil {
 		if err := work.restoreUpgrade(upgrade); err != nil {
 			return err
 		}
 	}
-	if errors.Is(err, errMinimumFreeSpace) {
-		return work.refuseMovieImport(ctx, row, errMinimumFreeSpace.Error(), true)
+	if errors.Is(err, downloads.ErrMinimumFreeSpace) {
+		return work.refuseMovieImport(ctx, row, downloads.ErrMinimumFreeSpace.Error(), true)
 	}
 	if errors.Is(err, placement.ErrConflict) {
 		return work.refuseMovieImport(ctx, row, "library_path_conflict", false)
