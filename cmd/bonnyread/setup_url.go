@@ -25,12 +25,9 @@ func runSetupURL(ctx context.Context, args []string, out io.Writer) error {
 		return errors.New("setup-url is not yet supported on Windows; use the desktop app's local pairing")
 	}
 	path := plainBootstrap("BONNYREAD_LOCAL_ENDPOINT")
-	if path == "" || path == "default" {
-		state, err := filepath.EvalSymlinks(stateDirectory())
-		if err != nil {
-			return fmt.Errorf("resolve state directory: %w", err)
-		}
-		path = filepath.Join(state, "run", "bonnyread.sock")
+	path, err := localSocketPath(path, stateDirectory())
+	if err != nil {
+		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -44,6 +41,17 @@ func runSetupURL(ctx context.Context, args []string, out io.Writer) error {
 		_ = conn.SetDeadline(deadline)
 	}
 	return requestSetupURL(conn, out)
+}
+
+func localSocketPath(path, stateDir string) (string, error) {
+	if path != "" && path != "default" {
+		return path, nil
+	}
+	state, err := filepath.EvalSymlinks(stateDir)
+	if err != nil {
+		return "", fmt.Errorf("resolve state directory: %w", err)
+	}
+	return filepath.Join(state, "run", "bonnyread.sock"), nil
 }
 
 func requestSetupURL(conn io.ReadWriter, out io.Writer) error {

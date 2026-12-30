@@ -374,7 +374,7 @@ func RevokeCredentials(ctx context.Context, client *ent.Client, userID, keep str
 	if err != nil {
 		return nil, 0, err
 	}
-	if _, err := client.Session.Delete().Where(session.IDIn(sessions...)).Exec(ctx); err != nil {
+	if _, err := client.Session.Delete().Where(session.UserIDEQ(u.ID), session.IDNEQ(keepSession)).Exec(ctx); err != nil {
 		return nil, 0, err
 	}
 	if _, err := client.LoginChallenge.Delete().Where(loginchallenge.UserIDEQ(userID)).Exec(ctx); err != nil {
@@ -497,26 +497,16 @@ func (app *Service) SetUserPassword(ctx context.Context, userID, password string
 		if err := CheckActsOn(actor, u); err != nil {
 			return err
 		}
-		sessions, err := tx.Catalog.Session.Query().Where(session.UserIDEQ(u.ID)).IDs(ctx)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Catalog.Session.Delete().Where(session.UserIDEQ(u.ID)).Exec(ctx); err != nil {
-			return err
-		}
 		if _, err := tx.Catalog.LoginChallenge.Delete().Where(loginchallenge.UserIDEQ(u.ID)).Exec(ctx); err != nil {
 			return err
 		}
-		if u, err = tx.Catalog.User.UpdateOne(u).SetPasswordHash(hash).Save(ctx); err != nil {
+		u, signedOut, err := app.replacePassword(ctx, log, u, hash, "")
+		if err != nil {
 			return err
 		}
-		if _, err = app.BumpPrincipal(ctx, log, u); err != nil {
-			return err
-		}
-		log.AfterCommit(func() { app.closeSessions(log.Context(), sessions) })
 		record := UserTarget(u)
 		record.Action, record.Outcome = "auth.password.reset", auditevent.OutcomeOk
-		record.Diff = map[string]any{"signedOutSessions": len(sessions)}
+		record.Diff = map[string]any{"signedOutSessions": signedOut}
 		return log.Record(record)
 	})
 }
@@ -576,29 +566,41 @@ func (app *Service) ChangePassword(ctx context.Context, current, replacement str
 		if u.PasswordHash != verified {
 			return problem(409, "conflict", "The password changed meanwhile; try again.")
 		}
-		sessions, err := tx.Catalog.Session.Query().
-			Where(session.UserIDEQ(u.ID), session.IDNEQ(meta.Principal.CredentialID)).IDs(ctx)
+		u, signedOut, err := app.replacePassword(ctx, log, u, hash, meta.Principal.CredentialID)
 		if err != nil {
-			return err
-		}
-		if _, err := tx.Catalog.Session.Delete().Where(session.IDIn(sessions...)).Exec(ctx); err != nil {
-			return err
-		}
-		if u, err = tx.Catalog.User.UpdateOne(u).SetPasswordHash(hash).Save(ctx); err != nil {
-			return err
-		}
-		if _, err = app.BumpPrincipal(ctx, log, u); err != nil {
 			return err
 		}
 		if err := ThrottleClear(ctx, tx.Catalog, keys); err != nil {
 			return err
 		}
-		log.AfterCommit(func() { app.closeSessions(log.Context(), sessions) })
 		record := UserTarget(u)
 		record.Action, record.Outcome = "auth.password.changed", auditevent.OutcomeOk
-		record.Diff = map[string]any{"signedOutSessions": len(sessions)}
+		record.Diff = map[string]any{"signedOutSessions": signedOut}
 		return log.Record(record)
 	})
+}
+
+// replacePassword installs a hash, ends sessions other than keepSession,
+// and uses the standard principal bump to revoke devices and publish the change.
+func (app *Service) replacePassword(ctx context.Context, log *AuditSink, u *ent.User, hash, keepSession string) (*ent.User, int, error) {
+	client := log.Tx().Catalog
+	sessions, err := client.Session.Query().Where(session.UserIDEQ(u.ID), session.IDNEQ(keepSession)).IDs(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	if _, err := client.Session.Delete().Where(session.UserIDEQ(u.ID), session.IDNEQ(keepSession)).Exec(ctx); err != nil {
+		return nil, 0, err
+	}
+	u, err = client.User.UpdateOne(u).SetPasswordHash(hash).Save(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	u, err = app.BumpPrincipal(ctx, log, u)
+	if err != nil {
+		return nil, 0, err
+	}
+	log.AfterCommit(func() { app.closeSessions(log.Context(), sessions) })
+	return u, len(sessions), nil
 }
 
 // BumpPrincipal increments the user's principal_version (IAM-016) and keeps

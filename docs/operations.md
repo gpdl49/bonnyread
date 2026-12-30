@@ -34,6 +34,26 @@ helm install "$release" "$chart" --namespace "$namespace" -f "$values_file" --wa
 
 Open the app through your configured ingress or a loopback port-forward on that origin. Sign in with the bootstrap Owner, enrol TOTP when prompted, and keep the recovery codes in private storage. Check **Health**, the registered movie and TV roots, and the NZBFast connection. Keep the library's `.bonnyread-root` marker files with the library.
 
+### Reset an Owner password
+
+Run the command from your operator shell. The image runs the binary directly through container exec. For Docker set `container` to the running container name. For Kubernetes set `namespace` and `deployment` to the Bonnyread namespace and Deployment name.
+
+```fish
+docker exec -it "$container" /bonnyread admin reset-password
+kubectl -n "$namespace" exec -it "deployment/$deployment" -c bonnyread -- /bonnyread admin reset-password
+```
+
+Enter the new password twice. If more than one enabled human Owner exists, the command lists their names. Rerun with `--username NAME`. For non-interactive use, pass `--password-file PATH` for a private file inside the container, or drop `-t` and pipe a private file from your shell.
+
+```fish
+docker exec -i "$container" /bonnyread admin reset-password --password-file - < "$password_file"
+kubectl -n "$namespace" exec -i "deployment/$deployment" -c bonnyread -- /bonnyread admin reset-password --password-file - < "$password_file"
+```
+
+PostgreSQL connects directly to the configured database. For a running SQLite development container, set `BONNYREAD_LOCAL_ENDPOINT=default` when creating it, for example with `docker run -e BONNYREAD_LOCAL_ENDPOINT=default`. The state directory and its ancestors must meet the local endpoint's ownership and write-permission checks. With the SQLite core stopped, run the command against its state directory directly.
+
+The reset uses the offline password policy, revokes the selected Owner's sessions and paired devices, and records an audit event under `cli`. Two-step verification still applies when enrolled. An active username-wide lockout is cleared. IP-based limits still expire on their usual schedule.
+
 ## 3. Back up PostgreSQL
 
 Pause new grabs and NZBFast activity for a backup you can line up with media and downloader state. Stop Bonnyread and wait for its pod to exit. Set `deployment` to the chart's Deployment name, normally `bonnyread` for that release name. Suspend GitOps reconciliation of this release during manual maintenance.

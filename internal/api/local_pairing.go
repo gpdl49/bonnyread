@@ -41,11 +41,21 @@ type LocalPairResult struct {
 	RecoveryCodes    []string `json:"recoveryCodes,omitempty"`
 }
 
+// LocalOwnerResetPath is served only on the OS-authenticated local endpoint.
+const LocalOwnerResetPath = "/api/v1/local/reset-password"
+
+type LocalOwnerResetInput struct {
+	Username string `json:"username"`
+	Password []byte `json:"password"` // Base64 preserves the password file’s exact bytes.
+}
+
 type LocalPairingBackend interface {
 	LocalMeta(context.Context) (any, error)
 	BeginLocalPair(context.Context, identity.LocalDevice) (identity.LocalPairResult, error)
 	CompleteLocalPair(context.Context, identity.LocalPairComplete) (identity.LocalPairResult, error)
 	AuditLocalPeerDenied(context.Context) error
+	AuditOwnerResetPeerDenied(context.Context) error
+	ResetOwnerPassword(context.Context, string, string) (identity.OwnerPasswordResetResult, error)
 	// SetupURL returns a fresh first-Owner setup URL (`bonnyread setup-url`,
 	// API-094, API-100). Only break-glass peers reach it.
 	SetupURL(context.Context) (string, error)
@@ -71,11 +81,18 @@ func NewLocalPairingHandler(backend LocalPairingBackend) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		operation := r.URL.EscapedPath()
 		switch operation {
-		case "/api/v1/meta", "/api/v1/local/pair", "/api/v1/local/pair/complete", "/api/v1/local/setup-url":
+		case "/api/v1/meta", "/api/v1/local/pair", "/api/v1/local/pair/complete", "/api/v1/local/setup-url", LocalOwnerResetPath:
 			ctx = context.WithValue(ctx, requestInfoKey, requestInfo{operation: operation})
 		}
 
 		peer := localpeer.FromContext(ctx)
+		if operation == LocalOwnerResetPath && (!peer.Allowed || peer.Subject == "" || !peer.BreakGlass) {
+			if err := backend.AuditOwnerResetPeerDenied(ctx); err != nil {
+				slog.WarnContext(ctx, "Could not record Owner reset denial", "error", err)
+			}
+			writeProblem(w, ctx, Problem{Status: 403, Code: "local_peer_not_allowed", Detail: "Only the service account or an administrator may reset the Owner password."}, nil)
+			return
+		}
 		if !peer.Allowed || peer.Subject == "" {
 			if err := backend.AuditLocalPeerDenied(ctx); err != nil {
 				slog.WarnContext(ctx, "Could not record local endpoint denial", "error", err)
@@ -126,6 +143,13 @@ func NewLocalPairingHandler(backend LocalPairingBackend) http.Handler {
 				TOTP: proof, Device: identity.LocalDevice(input.Device),
 			})
 			body, err = LocalPairResult(result), pairErr
+		case r.Method == http.MethodPost && operation == LocalOwnerResetPath:
+			var input LocalOwnerResetInput
+			if !readLocalJSON(w, r, ctx, &input) {
+				return
+			}
+			body, err = backend.ResetOwnerPassword(ctx, input.Username, string(input.Password))
+			clear(input.Password)
 		case r.Method == http.MethodPost && operation == "/api/v1/local/setup-url":
 			if !peer.BreakGlass {
 				if err := backend.AuditLocalPeerDenied(ctx); err != nil {

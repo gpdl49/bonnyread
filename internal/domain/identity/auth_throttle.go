@@ -55,9 +55,13 @@ func ThrottleKeys(ip, username string) []ThrottleKey {
 	folded := FoldUsername(username)
 	return []ThrottleKey{
 		{id: TokenHash("ip:" + ip), ip: true},
-		{id: TokenHash("user:" + folded)},
+		usernameThrottleKey(username),
 		{id: TokenHash("ipuser:" + ip + "\n" + folded)},
 	}
+}
+
+func usernameThrottleKey(username string) ThrottleKey {
+	return ThrottleKey{id: TokenHash("user:" + FoldUsername(username))}
 }
 
 func IpThrottleKeys(ip string) []ThrottleKey {
