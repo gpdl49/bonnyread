@@ -210,6 +210,9 @@ func (tx *Tx) RecordTVFileInPlace(ctx context.Context, input TVFileInput) (*ent.
 			return nil, ErrTVImportSlotCovered
 		}
 	}
+	if err := tx.BeforeAvailabilityChange(ctx, AvailabilityImpact{Slot: placement.SlotDefinitionID, ItemIDs: ids}); err != nil {
+		return nil, err
+	}
 	for _, id := range ids {
 		if have[id] {
 			continue
@@ -273,6 +276,9 @@ func (tx *Tx) RefreshTVCoverage(ctx context.Context, itemSlotIDs ...int64) ([]*e
 		}
 		if slot.Coverage == want {
 			continue
+		}
+		if err := tx.BeforeAvailabilityChange(ctx, AvailabilityImpact{Slot: slot.SlotDefinitionID, ItemIDs: []int64{slot.ItemID}}); err != nil {
+			return nil, err
 		}
 		updated, err := slot.Update().SetCoverage(want).AddVersion(1).Save(ctx)
 		if err != nil {

@@ -110,6 +110,7 @@ func (app *App) setupRequests() {
 			InspectRoot:     requestRootIssue,
 		}, requestpolicy.DiscoverySources{Search: app.searchRequestMetadata, Resolve: app.resolveRequestMetadata}, requestapi.WireFormat(),
 	)
+	app.store.AvailabilityObserver = app.requests.BeforeAvailabilityChange
 	app.requestBackend = requestapi.NewServiceBackend(app.requests, app.AuditDenied)
 }
 

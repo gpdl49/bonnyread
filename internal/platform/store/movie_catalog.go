@@ -105,6 +105,11 @@ func CreateMovie(ctx context.Context, tx *Tx, in MovieInput) (*Movie, error) {
 			SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(in.RuntimeMinutes).
 			SetSortKey(0).SetCatalogState(item.CatalogStateComplete).Save(ctx)
 	} else {
+		if row.CatalogState == item.CatalogStateTombstoned {
+			if err := tx.BeforeAvailabilityChange(ctx, AvailabilityImpact{ItemIDs: []int64{row.ID}}); err != nil {
+				return nil, err
+			}
+		}
 		row, err = row.Update().SetTitle(in.Title).SetCleanTitle(cleanTVTitle(in.Title)).SetReleaseAt(release).
 			SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(in.RuntimeMinutes).
 			SetCatalogState(item.CatalogStateComplete).Save(ctx)
@@ -232,6 +237,11 @@ func refreshMovie(ctx context.Context, tx *Tx, itemID int64, filesChanged bool) 
 	coverage := itemslot.CoverageNone
 	if covered {
 		coverage = itemslot.CoverageComplete
+	}
+	if slot.Coverage != coverage {
+		if err := tx.BeforeAvailabilityChange(ctx, AvailabilityImpact{Slot: slot.SlotDefinitionID, ItemIDs: []int64{itemID}}); err != nil {
+			return out, err
+		}
 	}
 	if filesChanged || slot.Coverage != coverage {
 		// DOM-047: incumbent changes bump the version.
