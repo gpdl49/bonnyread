@@ -487,3 +487,36 @@ func TestEvaluationStageMetrics(t *testing.T) {
 		}
 	}
 }
+
+func TestTVRSSPropersAndRepacks(t *testing.T) {
+	profile := hdProfile()
+	profile.Cutoff = "WEB 1080p"
+	c := compile(t, profile)
+	episode := &EpisodeTarget{SeriesTitle: "Harbor Signal", Season: 1, Episode: 2}
+	base := "Harbor.Signal.S01E02.1080p.WEB-DL.H264-Alpha"
+	for _, test := range []struct {
+		name, revision string
+		added          time.Time
+		policy         Propers
+		want           Code
+	}{
+		{"recent proper at cutoff", "PROPER.1080p.WEB-DL.H264-Other", now, PreferAndUpgrade, Upgrade},
+		{"proper outside the RSS window", "PROPER.1080p.WEB-DL.H264-Other", now.AddDate(0, 0, -8), PreferAndUpgrade, ProperForOldFile},
+		{"same group repack", "REPACK.1080p.WEB-DL.H264-Alpha", now, PreferAndUpgrade, Upgrade},
+		{"different group repack", "REPACK.1080p.WEB-DL.H264-Other", now, PreferAndUpgrade, RepackGroupMismatch},
+		{"revisions disabled", "PROPER.1080p.WEB-DL.H264-Other", now, DoNotUpgrade, PropersDisabled},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			snapshot := target(NewIncumbent(c.engine, "tv", File, "file", base, test.added, facts.Item{}))
+			snapshot.Episode = episode
+			release := release("r", "Harbor.Signal.S01E02."+test.revision)
+			d := evaluate(t, c, release, snapshot, Options{Mode: RSS, Propers: test.policy, Explain: true})
+			for _, f := range d.Findings {
+				if f.Stage == StageIncumbent && f.Code == test.want {
+					return
+				}
+			}
+			t.Fatalf("findings = %+v, want %s", d.Findings, test.want)
+		})
+	}
+}

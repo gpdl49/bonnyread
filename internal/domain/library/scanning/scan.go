@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -486,6 +487,18 @@ func genCounts(counts libraryscan.Counts) *eventCounts {
 func (service *Service) applyScan(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, root *ent.RootFolder, args Args, outcome scanOutcome,
 	dir *os.Root, known []libraryscan.Known, now int64) (counts libraryscan.Counts, newUnmapped int, err error) {
 	rootID, result := root.ID, outcome.result
+	protected, err := importing.PendingRenamePaths(ctx, tx.Catalog, rootID)
+	if err != nil {
+		return counts, 0, err
+	}
+	reserved := func(path string) bool { return protected[placement.LibraryPathKey(path)] }
+	result.ExtrasAdd = slices.DeleteFunc(result.ExtrasAdd, func(extra libraryscan.ExtraAdd) bool {
+		return reserved(extra.Path) || reserved(extra.OwnerPath)
+	})
+	result.ExtrasRemove = slices.DeleteFunc(result.ExtrasRemove, func(extra libraryscan.KnownExtra) bool {
+		return reserved(extra.Path)
+	})
+	result.Unmapped = slices.DeleteFunc(result.Unmapped, func(file libraryscan.Unmapped) bool { return reserved(file.Path) })
 	tv := root.MediaKind == rootfolder.MediaKindTv
 	counts = libraryscan.Counts{Scanned: result.Counts.Scanned}
 	byID := make(map[int]libraryscan.Known, len(known))
@@ -558,6 +571,9 @@ func (service *Service) applyScan(ctx context.Context, tx *store.Tx, audit *iden
 		}
 	}
 	for _, move := range result.Moves {
+		if reserved(move.From) || reserved(move.To) {
+			continue
+		}
 		taken, err := client.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(move.To)).Exist(ctx)
 		if err != nil {
 			return counts, 0, err
@@ -603,6 +619,9 @@ func (service *Service) applyScan(ctx context.Context, tx *store.Tx, audit *iden
 		}
 	}
 	for _, missing := range result.Missing {
+		if reserved(missing.Path) {
+			continue
+		}
 		// A file re-created since the walk is not missing.
 		if _, present, err := libraryscan.Stat(dir, missing.Path); err != nil || present {
 			continue
@@ -621,6 +640,9 @@ func (service *Service) applyScan(ctx context.Context, tx *store.Tx, audit *iden
 		}
 	}
 	for _, expired := range result.Expired {
+		if reserved(expired.Path) {
+			continue
+		}
 		cutoff := now - service.grace.Milliseconds()
 		row, err := client.CatalogFile.Query().Where(catalogfile.IDEQ(int64(expired.ID)), catalogfile.StateEQ(catalogfile.StateMissing),
 			catalogfile.MissingSinceLTE(time.UnixMilli(cutoff).UTC())).Only(ctx)
@@ -660,6 +682,9 @@ func (service *Service) applyScan(ctx context.Context, tx *store.Tx, audit *iden
 		}
 	}
 	for _, link := range result.Links {
+		if reserved(link.Path) {
+			continue
+		}
 		taken, err := client.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(link.Path)).Exist(ctx)
 		if err != nil {
 			return counts, 0, err

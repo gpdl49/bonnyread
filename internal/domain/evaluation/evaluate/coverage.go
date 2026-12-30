@@ -49,6 +49,7 @@ type SeasonEpisode struct {
 // standard season. Single episodes use EpisodeTarget, which stays strict.
 type SeasonTarget struct {
 	SeriesTitle string
+	SeriesYear  int
 	// Aliases are explicitly approved alternate names for the same series.
 	Aliases []string
 	Season  int
@@ -103,7 +104,7 @@ func (r *run) matchSeason(title string, target SeasonTarget) (releaseparser.TVRe
 	var coverage releaseparser.Coverage
 	matched := false
 	for _, name := range append([]string{target.SeriesTitle}, target.Aliases...) {
-		if coverage, _, matched = r.c.engine.MatchTVCoverage(title, name); matched {
+		if coverage, _, matched = r.c.engine.MatchTVCoverage(title, name, target.SeriesYear); matched {
 			break
 		}
 	}

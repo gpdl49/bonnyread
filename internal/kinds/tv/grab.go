@@ -55,7 +55,7 @@ func (s *Search) GrabRelease(ctx context.Context, tx *store.Tx, search *ent.TVSe
 	if err != nil {
 		return nil, err
 	}
-	if !EligibleSearch(slot, s.clock()) {
+	if !eligibleEpisodeSearch(slot, s.clock(), true) {
 		return nil, problem(http.StatusConflict, "conflict", "This TV episode has no eligible acquisition slot.")
 	}
 	if err := s.revalidateTVGrab(ctx, tx.Catalog, slot, candidate, indexerID); err != nil {
@@ -289,7 +289,7 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 	} else if err != nil {
 		return err
 	}
-	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0), candidate.ID, s.clock())
+	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0), valueOf(series.Edges.Entity.Year), candidate.ID, s.clock())
 	if err != nil {
 		return err
 	}

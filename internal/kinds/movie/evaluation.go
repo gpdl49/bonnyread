@@ -23,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
@@ -48,6 +49,7 @@ type Evaluation struct {
 // and the blocklist.
 func LoadEvaluation(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *catalogrow.Movie, mode evaluate.Mode) (*Evaluation, error) {
 	now := time.Now()
+	engine = releaseparser.FeedEngine(ctx, engine)
 	e := &Evaluation{engine: engine, options: evaluate.Options{
 		Mode: mode, Explain: mode == evaluate.Interactive, Propers: evaluate.PreferAndUpgrade, Now: now,
 	}}
@@ -58,7 +60,10 @@ func LoadEvaluation(ctx context.Context, engine releaseparser.Engine, client *en
 	if e.profileGen, err = evaluation.Generation(ctx, client, "profiles"); err != nil {
 		return nil, err
 	}
-	e.Target.MovieTitle, e.Target.MovieYear = movie.Title, movie.Year
+	e.Target, err = movieEvaluationIdentity(ctx, client, movie, movie.Monitored)
+	if err != nil {
+		return nil, err
+	}
 	// The TitleSlot holds the profile binding (DOM-043, PRF-084). A movie
 	// that is not projected yet reads the legacy slot link.
 	slot, err := moviecatalog.Slot(ctx, client, movie)
@@ -93,7 +98,8 @@ func LoadEvaluation(ctx context.Context, engine releaseparser.Engine, client *en
 	if e.Compiled, err = CompileProfile(ctx, engine, client, e.Profile); err != nil {
 		return nil, err
 	}
-	if e.Target, err = EvaluationTarget(ctx, engine, client, movie, monitored, now); err != nil {
+	e.Target.Monitored = monitored
+	if e.Target, err = evaluationHolders(ctx, engine, client, movie, e.Target, now); err != nil {
 		return nil, err
 	}
 	return e, nil
@@ -109,7 +115,22 @@ func CompileProfile(ctx context.Context, engine releaseparser.Engine, client *en
 // EvaluationTarget loads the holders (EVL-061), the blocklist (EVL-058) and the
 // imported release identities of the movie.
 func EvaluationTarget(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *catalogrow.Movie, monitored bool, now time.Time) (evaluate.Target, error) {
-	target := evaluate.Target{MovieTitle: movie.Title, MovieYear: movie.Year, Monitored: monitored}
+	target, err := movieEvaluationIdentity(ctx, client, movie, monitored)
+	if err != nil {
+		return target, err
+	}
+	return evaluationHolders(ctx, engine, client, movie, target, now)
+}
+
+func movieEvaluationIdentity(ctx context.Context, client *ent.Client, movie *catalogrow.Movie, monitored bool) (evaluate.Target, error) {
+	aliases, err := client.AltTitle.Query().Where(alttitle.ItemIDEQ(movie.ID),
+		alttitle.UsageIn(alttitle.UsageParse, alttitle.UsageAll)).Select(alttitle.FieldTitle).Strings(ctx)
+	return evaluate.Target{MovieTitle: movie.Title, MovieYear: movie.Year, Monitored: monitored,
+		MovieAliases: aliases, MovieExternalIDs: movie.ExternalIds}, err
+}
+
+func evaluationHolders(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *catalogrow.Movie,
+	target evaluate.Target, now time.Time) (evaluate.Target, error) {
 	// The movie's downloads are its ItemSlot's targets (D20, DLD-048).
 	targets, err := client.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDEQ(movie.ItemSlotID)).
 		WithDownload().Order(downloadtarget.ByDownloadID()).All(ctx)

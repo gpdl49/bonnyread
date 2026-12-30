@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/egress"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/native"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/native/drivers"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
@@ -41,11 +42,11 @@ func (app *Service) nativeIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *
 	if err != nil || base.Hostname() == "" {
 		return nil, &acquisition.RequestError{Class: "definition"}
 	}
-	client, err := httpx.New(httpx.Policy{
+	client, err := egress.NewTrackerHTTP(httpx.Policy{
 		Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured, Timeout: 30 * time.Second,
-		MaxResponseBytes: native.MaxResponseBytes, DisableRetries: true, Proxy: proxy, EnvironmentProxy: proxy == nil && solver == nil,
+		MaxResponseBytes: native.MaxResponseBytes, DisableRetries: true, Proxy: proxy,
 		UserAgent: "bonnyread (+https://github.com/gpdl49/bonnyread)",
-	})
+	}, solver)
 	if err != nil {
 		return nil, err
 	}

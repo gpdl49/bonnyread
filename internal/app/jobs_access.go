@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	tvkind "github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
@@ -160,8 +161,8 @@ func workflowJobMetadata(ctx context.Context, args workflow.Args) []byte {
 		if args.Action == "submit" || args.Action == workflow.TVSubmitAction {
 			permission = tvkind.GrabPermission
 		}
-	case "reindexLibrary", "retryTVImport":
-		if args.Action == "reindex" || args.Action == workflow.TVImportAction {
+	case "reindexLibrary", "retryTVImport", "retryMovieImport":
+		if args.Action == "reindex" || args.Action == workflow.TVImportAction || args.Action == "import" || args.Action == importing.RetireCleanAction {
 			permission = tvkind.ImportPermission
 		}
 	}

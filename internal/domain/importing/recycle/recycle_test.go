@@ -198,8 +198,14 @@ func TestPlanAndMoveToReplay(t *testing.T) {
 	if err != nil || target != filepath.Join(bin, "root-1", "Movie (2024)", "Movie (2024).br-op.mkv") {
 		t.Fatalf("plan with a taken name = %q, %v", target, err)
 	}
-	// A partial copy at the target is redone from the original.
+	// A foreign target is never replaced, even when it looks like a partial copy.
 	write(t, target, "o")
+	if err := MoveTo(root, retired, bin, target); !errors.Is(err, ErrConflict) || read(t, target) != "o" {
+		t.Fatalf("foreign target was not preserved: %v", err)
+	}
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
 	for range 2 {
 		if err := MoveTo(root, retired, bin, target); err != nil {
 			t.Fatal(err)

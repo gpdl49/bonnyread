@@ -20,7 +20,7 @@ func (s *Search) StartQueuedSearch(ctx context.Context, tx *store.Tx, intent *en
 	if err != nil {
 		return "", "", err
 	}
-	wanted, err := s.episodeSearchWanted(ctx, tx.Catalog, loaded, now)
+	wanted, err := s.episodeSearchWanted(ctx, tx.Catalog, loaded, now, false)
 	if err != nil {
 		return "", "", err
 	}

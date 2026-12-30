@@ -1321,9 +1321,31 @@ export interface paths {
         put?: never;
         /**
          * Retry a planned TV import
-         * @description Runs the recorded import of a finished download again, for example after a conflicting library file was moved. The download must have a recorded import plan, be `import_blocked` or `importing`, and have no import job that is waiting or running. The retry keeps the plan. It does not contact the indexer or the download client, and never replaces a library file. Access is scoped to the episode's current TV library target and to the target of the recorded plan. The accepted job uses target.type `tv_download` and target.id identifies the TV download.
+         * @description Resumes a recorded episode import or retries cleanup after a library conflict is resolved. The download version must match. Access covers both the episode's current library target and the journalled root.
          */
         post: operations["retryTVImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/downloads/{downloadId}/retry-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry a planned movie import
+         * @description Resumes the recorded movie import or its cleanup after the operator resolves a library conflict. The download version must match and the caller must have import permission on every affected library.
+         */
+        post: operations["retryMovieImport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10433,7 +10455,7 @@ export interface components {
             includeSpecials?: boolean;
             bypassQuota?: boolean;
             preset?: components["schemas"]["RequestPreset"];
-            /** @description Queue exact episode searches for eligible episodes in scope when the request is fulfilled. */
+            /** @description When true, queue a search after the request is approved and fulfilled. For TV requests, each missing, aired regular episode in scope gets an exact search that can automatically grab a release that meets the slot's quality profile. */
             searchOnFulfil?: boolean;
         };
         /**
@@ -12906,6 +12928,54 @@ export interface operations {
         };
     };
     retryTVImport: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetryTVImport"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            /** @description The download has no import that can be retried, or an import job is still active. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The download changed since the given version. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The idempotency key was reused with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    retryMovieImport: {
         parameters: {
             query?: never;
             header: {

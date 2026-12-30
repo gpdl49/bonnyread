@@ -201,8 +201,7 @@ func checkTVSlotAcquirable(ctx context.Context, tx *store.Tx, id int64) error {
 	episode, placement := slot.Edges.Item, slot.Edges.TitleSlot
 	info, series := episode.Edges.EpisodeInfo, placement.Edges.Title
 	if episode.Kind != item.KindEpisode || info == nil || episode.CatalogState != item.CatalogStateComplete ||
-		series.MediaKind != title.MediaKindTv || !slot.Monitored || !placement.Monitored ||
-		(info.SeasonNumber == 0 && !series.IncludeSpecials) {
+		series.MediaKind != title.MediaKindTv || !slot.Monitored || !placement.Monitored {
 		return store.ErrTVSlotNotEligible
 	}
 	if slot.Coverage == itemslot.CoverageComplete {

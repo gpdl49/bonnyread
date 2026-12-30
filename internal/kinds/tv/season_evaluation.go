@@ -84,7 +84,7 @@ func (s *Search) ReadSeasonEvaluation(ctx context.Context, catalog *ent.Client, 
 		return nil, notFound(err, "TV season not found in this placement.")
 	}
 	number := valueOf(season.Number)
-	if !placement.Monitored || number <= 0 || valueOf(libraryTitle.SeriesType) != title.SeriesTypeStandard || valueOf(libraryTitle.UseSceneNumbering) {
+	if !placement.Monitored || number < 0 || number == 0 && !AutomaticEvaluation(ctx) || valueOf(libraryTitle.SeriesType) != title.SeriesTypeStandard || valueOf(libraryTitle.UseSceneNumbering) {
 		return nil, SeasonSearchConflict()
 	}
 	series, err := SeriesRecord(ctx, catalog, seriesID)
@@ -105,7 +105,8 @@ func (s *Search) ReadSeasonEvaluation(ctx context.Context, catalog *ent.Client, 
 	if err != nil {
 		return nil, err
 	}
-	compiled, err := evaluation.CompileProfileForDomain(ctx, s.engine, catalog, profile, "tv")
+	engine := releaseparser.FeedEngine(ctx, s.engine)
+	compiled, err := evaluation.CompileProfileForDomain(ctx, engine, catalog, profile, "tv")
 	if err != nil {
 		return nil, err
 	}
@@ -117,11 +118,11 @@ func (s *Search) ReadSeasonEvaluation(ctx context.Context, catalog *ent.Client, 
 	if err != nil {
 		return nil, err
 	}
-	snapshot := &SeasonEvaluation{engine: s.engine,
+	snapshot := &SeasonEvaluation{engine: engine,
 		rootID: placement.RootFolderID, tvdbID: tvdbID, compiled: compiled, placement: placement,
 		Offer: model.TVPackOffer{TitleSlotID: placement.ID, SeasonID: season.ID, SeasonNumber: number, TVDBID: tvdbID,
 			RootID: placement.RootFolderID, RootPath: root.Path, Path: placement.Path, SlotDefinitionID: placement.SlotDefinitionID, QualityProfileID: placement.QualityProfileID},
-		Target: evaluate.Target{Season: &evaluate.SeasonTarget{SeriesTitle: series.Edges.Entity.Title, Aliases: aliases, Season: number, Pack: pack}},
+		Target: evaluate.Target{Season: &evaluate.SeasonTarget{SeriesTitle: series.Edges.Entity.Title, SeriesYear: valueOf(series.Edges.Entity.Year), Aliases: aliases, Season: number, Pack: pack}},
 	}
 	if snapshot.options, err = EpisodeEvaluationOptions(ctx, catalog, placement, now); err != nil {
 		return nil, err
@@ -226,7 +227,7 @@ func (snapshot *SeasonEvaluation) loadEpisodes(ctx context.Context, catalog *ent
 			snapshot.SlotByNumber[number] = slot.ID
 			slotEpisodes[slot.ID] = len(season.Episodes)
 		}
-		eligible = eligible || episode.Monitored && episode.Aired
+		eligible = eligible || episode.Monitored && (episode.Aired || AutomaticEvaluation(ctx))
 		snapshot.runtime[number] = runtime
 		snapshot.itemByNumber[number] = row.ID
 		snapshot.ByNumber[number] = len(season.Episodes)

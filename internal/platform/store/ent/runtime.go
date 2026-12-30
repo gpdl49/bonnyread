@@ -53,6 +53,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importlist"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importreasonpolicy"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerdiscoveredrelease"
@@ -1656,6 +1657,16 @@ func init() {
 	importlist.DefaultLastFetchEntries = importlistDescLastFetchEntries.Default.(int)
 	// importlist.LastFetchEntriesValidator is a validator for the "last_fetch_entries" field. It is called by the builders before save.
 	importlist.LastFetchEntriesValidator = importlistDescLastFetchEntries.Validators[0].(func(int) error)
+	importopFields := schema.ImportOp{}.Fields()
+	_ = importopFields
+	// importopDescOwner is the schema descriptor for owner field.
+	importopDescOwner := importopFields[1].Descriptor()
+	// importop.OwnerValidator is a validator for the "owner" field. It is called by the builders before save.
+	importop.OwnerValidator = importopDescOwner.Validators[0].(func(string) error)
+	// importopDescID is the schema descriptor for id field.
+	importopDescID := importopFields[0].Descriptor()
+	// importop.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	importop.IDValidator = importopDescID.Validators[0].(func(string) error)
 	importreasonpolicyFields := schema.ImportReasonPolicy{}.Fields()
 	_ = importreasonpolicyFields
 	// importreasonpolicyDescUpdatedAt is the schema descriptor for updated_at field.

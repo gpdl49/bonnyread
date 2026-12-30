@@ -186,6 +186,8 @@
   TestExternalBackupAcknowledgement
   TestFailedGrabBlocklistsTheFixtureRelease
   TestFailedGrabPromotesFallbackHold
+  TestFeedAndSearchMatchCatalogueTitles
+  TestFeedMatchingScale
   TestFileContentPoliciesRoundTripAndValidate
   TestFileQualityPrefersProbeResolution
   TestFirstLiveMovieReplay
@@ -221,6 +223,7 @@
   TestIndexerPolicyAndTVCapsSettings
   TestIndexerRateBudgetsKeepUsageAndPrune
   TestIndexerRequestMetric
+  TestInitialMovieRefreshPassesBackfill
   TestIssuesOverHTTP
   TestJobsCancelMovieSearchAndGrab
   TestJobsCancelRacesWithCompletion
@@ -272,6 +275,8 @@
   TestMissingSlotProfileRejectsEveryRelease
   TestMonitorTMDbMovie
   TestMonitoredMovieFileTransfer
+  TestMovieAvailabilityGatesAutomaticSearchAndRSS
+  TestMovieAvailabilityHTTP
   TestMovieEvaluationReadsTheTitleSlot
   TestMovieGrabBudgetHoldResolvesFromStoredCandidate
   TestMovieImportNamingAndConflicts
@@ -381,6 +386,8 @@
   TestQueuedNZBFastAddAndCleanupRequireCapturedClient
   TestQueuedTorrentActionsRequireCapturedClient
   TestQueuedTorrentAddAndRemovalRequireCapturedClient
+  TestRSSCatchupQueueDoesNotHideUserSearch
+  TestRSSGapQueuesAutomaticCatchup
   TestRSSIndexerPollAndGrab
   TestRSSReleaseKeyUsesTrackerTorrentID
   TestRTorrentFreeSpace
@@ -541,6 +548,9 @@
   TestTVPackWorkerRiverScheduling
   TestTVProviderRequestsOverHTTP
   TestTVQueueSearchAutograbs
+  TestTVRSSPackAndRange
+  TestTVRSSRaceAcrossIndexers
+  TestTVRSSSpecialOutsideWanted
   TestTVRequestPlan
   TestTVRequestSlotBackfill
   TestTVRestartProcess
@@ -802,6 +812,7 @@
   TestSourceValidate
   TestValidate
 [internal/domain/acquisition/egress]
+[internal/domain/acquisition/feedmatch]
 [internal/domain/acquisition/irc]
   TestBaselineDefinitionsValidate
   TestBaselineSamplesBecomeReleases
@@ -1166,6 +1177,7 @@
   TestQualityOrderingAndGroups
   TestSearchRanking
   TestTVAttributeParity
+  TestTVRSSPropersAndRepacks
   TestTVRankCoverageAndOptionalFlags
   TestTVSelectionDeferredHoldAndDominance
   TestTVSelectionExplainsWinningCombination
@@ -1295,6 +1307,8 @@
   TestSingleMovieSidecars
   TestTVHints
 [internal/domain/library/lists]
+[internal/domain/library/movieavailability]
+  TestMovieAvailabilityReleaseDatesAndFallback
 [internal/domain/library/probe]
 [internal/domain/library/repo]
   TestApplyImportListEntries
@@ -1596,6 +1610,7 @@
   TestLoadCorpusRejectsMalformedFixtures
   TestLoadCorpusValidatesProvenance
   TestNearestRank
+  TestNormalizeExternalID
   TestUpstreamIssueReferences
   TestUpstreamProvenanceRequiresPinnedAttribution
 [internal/domain/releaseparser/arr]
@@ -1673,6 +1688,8 @@
   TestRadarrRuntimeFloor
   TestSonarrRuntimeFloor
   TestTitleCandidatesDoNotParsePaths
+[internal/domain/releaseparser/titlekey]
+  TestTitleKeysAndQueryText
 [internal/domain/request]
   TestResolveRequestQuota
   TestResolveRequestSlotRights
@@ -1715,7 +1732,7 @@
 [internal/kinds/movie]
   TestMovieChangePlannerWith5000Movies
   TestMovieMetadataNotFoundAnd200DayOutage
-  TestMovieRefreshKeepsAdoptionTitleAndYear
+  TestMovieRefreshFollowsAdoptionTitleAndYearOnceTheyMatchTMDb
 [internal/kinds/movie/catalog]
   TestCreateMovie
   TestCreateMovieWithoutRoot
@@ -2144,6 +2161,7 @@
   TestMigrationRefusesUnknownRevision
   TestMigrationsAndAtomicWorker
   TestMigrationsOff
+  TestMovieAvailabilityPopulatedUpgrade
   TestMovieCatalogFilesMigrationIsExpandOnly
   TestMovieCatalogMigrationIsExpandOnly
   TestMovieItemIDsMigrationIsPrereleaseException

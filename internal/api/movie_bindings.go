@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
@@ -43,6 +44,8 @@ type MovieCatalogue interface {
 
 type MovieSearch interface {
 	SetAvailability(context.Context, *store.Tx, access.Principal, string, string, titleslot.MinimumAvailability) error
+	AuthorizeImportRetry(context.Context, *ent.Client, access.Principal, string) error
+	RetryImport(context.Context, *store.Tx, *identity.AuditSink, string, int64, string) (*rivertype.JobRow, error)
 	Create(context.Context, *store.Tx, access.Principal, string) (string, error)
 	Grab(context.Context, *store.Tx, access.Principal, string, string, evaluate.Space) (*rivertype.JobRow, error)
 	EnqueueReindex(context.Context, *store.Tx, access.Principal) (*rivertype.JobRow, error)
@@ -59,6 +62,18 @@ type MovieAPI struct {
 
 func NewMovieAPI(client func() *ent.Client, catalogue func() MovieCatalogue, search func() MovieSearch, slot string, problem func(error) error) *MovieAPI {
 	return &MovieAPI{client: client, catalogue: catalogue, search: search, slot: slot, problem: problem}
+}
+
+func (api *MovieAPI) AuthorizeImportRetry(ctx context.Context, catalog *ent.Client, id string) error {
+	return api.problem(api.search().AuthorizeImportRetry(ctx, catalog, RequestPrincipal(ctx), id))
+}
+
+func (api *MovieAPI) RetryImport(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, id string, version int64) (Reply, error) {
+	job, err := api.search().RetryImport(ctx, tx, audit, id, version, RequestPrincipal(ctx).UserID)
+	if err != nil {
+		return Reply{}, api.problem(err)
+	}
+	return AcceptedJob(job)
 }
 
 func (api *MovieAPI) ListItems(ctx context.Context, call Call) (Reply, error) {

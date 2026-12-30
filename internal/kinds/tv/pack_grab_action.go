@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
@@ -82,6 +83,8 @@ func (s *Search) GrabSeasonPack(ctx context.Context, tx *store.Tx, job *rivertyp
 
 func packGrabProblem(err error) error {
 	switch {
+	case errors.Is(err, tvcatalog.ErrTVPackCoveredGain):
+		return problem(http.StatusConflict, "pack_covered_gain", tvcatalog.ErrTVPackCoveredGain.Error())
 	case errors.Is(err, ErrPackUnavailable):
 		return problem(http.StatusNotFound, "not_found", "Season pack candidate not found.")
 	case errors.Is(err, ErrPackStale):

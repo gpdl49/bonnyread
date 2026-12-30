@@ -16,6 +16,7 @@ import (
 func (app *App) movieAttempt(work workflow.Attempt) *movie.DownloadAttempt {
 	routing := work.ClientRouting(app.store, app.nzbfastTarget, recordBlockedSubmission)
 	return app.movieSearch().DownloadAttempt(work, &app.rootMu, movie.DownloadRuntime{
+		KeepCompleted:  app.keepCompleted,
 		BlackholeOwner: app.blackholeOwner, ClientSnapshots: &app.clientSnapshots, StateDir: app.stateDir, Files: app.files, Downloader: app.downloader, DownloadDir: app.downloadDir, UsenetTarget: app.nzbfastTarget,
 	}, movie.DownloadPorts{
 		PublishDownload: publishDownloadRow,

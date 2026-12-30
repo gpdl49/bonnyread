@@ -57,6 +57,7 @@ section, #movie { scroll-margin-top: 16px; }
 .fixture-mark span:first-child { width: 13px; }
 .fixture-mark span:last-child { width: 30px; }
 .movie-action { margin-top: 18px; }
+.movie-card label, .movie-card .detail { color: #bbd7cc; }
 .button { border: 1px solid transparent; border-radius: 6px; min-height: 38px; padding: 8px 12px; font-size: .83rem; line-height: 1.25; font-weight: 700; }
 .primary { color: white; background: var(--green); }
 .primary:hover:not(:disabled) { background: #07513f; }

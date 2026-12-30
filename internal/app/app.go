@@ -226,7 +226,6 @@ type mediaRoots interface {
 	ReleaseSource(placement.Effect) error
 	WalkDownload(string, fs.WalkDirFunc) error
 	OpenPackLibrary(string, uuid.UUID) (*os.Root, error)
-	PreparePack(context.Context, *os.Root, uuid.UUID, placement.Effect) (*placement.PreparedPack, error)
 }
 
 func Open(ctx context.Context, config Config) (*App, error) {
@@ -441,6 +440,9 @@ func (app *App) Start(ctx context.Context) error {
 	app.node.Start(ctx)
 	// An api-only node does not claim jobs or hold leases (ARC-029).
 	if app.isWorker() {
+		if err := app.namingService().RecoverRenames(ctx); err != nil {
+			return err
+		}
 		if err := app.store.Queue.Start(ctx); err != nil {
 			return err
 		}

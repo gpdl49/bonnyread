@@ -261,6 +261,8 @@ Work placement summary (normative through the requirements above):
 
 **ARC-048** (MUST) Transactions **MUST NOT** perform network calls or long file operations while open. Handlers do external I/O first, then commit results in a short fenced transaction. _Source: design/runtime.md §3.4, §4.1 (derived: short transactions keep the job queue, SQLite writer and event log unblocked)._
 
+Movie, episode, season pack and rename jobs commit journal state and catalogue writes in short fenced transactions. Staging, transfer verification, publication and cleanup run outside those transactions. [Import journal design](../design/import-journal.md)
+
 ### 8. Rolling upgrades and version skew
 
 **ARC-049** (MUST) Schema migrations **MUST** follow expand/contract: a release **MAY** only add tables, columns (nullable or defaulted), indexes and constraints that N-1 code tolerates; renames, drops and tightening constraints **MUST** land in a later release, after the release that stopped using the old shape. Before the first stable release, D25 allows explicitly marked exceptions, including D34. _Source: open-issues A7; design/runtime.md §3.2._

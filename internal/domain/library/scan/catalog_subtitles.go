@@ -69,14 +69,8 @@ func ApplyCatalogSubtitles(ctx context.Context, tx *store.Tx, dir *os.Root, file
 	if err != nil || !present || actual != observation.video {
 		return nil
 	}
-	key := subtitleProbeKey(actual)
-	if observation.info != nil && (file.SubtitleProbeKey == nil || *file.SubtitleProbeKey != key) {
-		if err := ReconcileEmbeddedSubtitles(ctx, tx, file, observation.info, nil); err != nil {
-			return err
-		}
-		if err := file.Update().SetSubtitleProbeKey(key).Exec(ctx); err != nil {
-			return err
-		}
+	if err := recordObservedSubtitles(ctx, tx, file, observation); err != nil {
+		return err
 	}
 	if checkSidecars {
 		extras, err := tx.Catalog.CatalogExtraFile.Query().Where(catalogextrafile.HasSubtitleWith(subtitle.MediaFileIDEQ(file.ID))).All(ctx)
@@ -98,6 +92,36 @@ func ApplyCatalogSubtitles(ctx context.Context, tx *store.Tx, dir *os.Root, file
 			if err := IndexSubtitleSidecar(ctx, tx, file, sidecar); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// RecordImportedSubtitles applies the observation collected immediately
+// before the import transaction. The import owns the path during Record.
+func RecordImportedSubtitles(ctx context.Context, tx *store.Tx, file *ent.CatalogFile, observation SubtitleObservation) error {
+	if file.Path != observation.video.Path || file.State != catalogfile.StatePresent {
+		return nil
+	}
+	if err := recordObservedSubtitles(ctx, tx, file, observation); err != nil {
+		return err
+	}
+	for _, sidecar := range observation.sidecars {
+		if err := IndexSubtitleSidecar(ctx, tx, file, sidecar); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func recordObservedSubtitles(ctx context.Context, tx *store.Tx, file *ent.CatalogFile, observation SubtitleObservation) error {
+	key := subtitleProbeKey(observation.video)
+	if observation.info != nil && (file.SubtitleProbeKey == nil || *file.SubtitleProbeKey != key) {
+		if err := ReconcileEmbeddedSubtitles(ctx, tx, file, observation.info, nil); err != nil {
+			return err
+		}
+		if err := file.Update().SetSubtitleProbeKey(key).Exec(ctx); err != nil {
+			return err
 		}
 	}
 	return nil

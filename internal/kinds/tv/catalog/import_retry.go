@@ -5,11 +5,15 @@ import (
 
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 )
@@ -48,7 +52,34 @@ func RetryTVImport(ctx context.Context, tx *store.Tx, id string, version int64) 
 	case slot.Edges.Item.CatalogState == item.CatalogStateTombstoned:
 		return nil, ErrTVImportTargetInvalid
 	case slot.Coverage == itemslot.CoverageComplete:
-		return nil, ErrTVImportSlotCovered
+		// An upgrade is expected to find its original files in this slot.
+		// Admit the retry only if the saved retire set still owns all of
+		// that coverage.
+		target, err := tx.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(id),
+			downloadtarget.ItemSlotIDEQ(slotID), downloadtarget.OutcomeEQ(downloadtarget.OutcomePending),
+			downloadtarget.RetireNotNil()).Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil, ErrTVImportSlotCovered
+		}
+		if err != nil {
+			return nil, err
+		}
+		present, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.StateEQ(catalogfile.StatePresent),
+			catalogfile.HasLinksWith(catalogfilelink.ItemSlotIDEQ(slotID))).IDs(ctx)
+		if err != nil {
+			return nil, err
+		}
+		var planned []int64
+		for _, file := range target.Retire {
+			if !file.Extra {
+				planned = append(planned, file.FileID)
+			}
+		}
+		slices.Sort(present)
+		slices.Sort(planned)
+		if len(planned) == 0 || !slices.Equal(present, planned) {
+			return nil, ErrTVImportSlotCovered
+		}
 	}
 	updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, id, version, row.Phase, download.PhaseImporting, func(update *ent.DownloadUpdateOne) {
 		update.Where(download.NzbURLNEQ("")).SetDetail("operator_retry")

@@ -20,6 +20,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/fileclass"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv/importplan"
@@ -39,6 +41,7 @@ type PackImportSnapshot struct {
 	auth    tvimportplan.Authorization
 	current tvimportplan.Snapshot
 	gains   map[int64]*ent.ItemSlot // catalog Item ID to claimed ItemSlot
+	samples map[int64]packSampleInput
 }
 
 func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *ent.Download) (*PackImportSnapshot, error) {
@@ -128,8 +131,10 @@ func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *e
 	if err != nil {
 		return nil, err
 	}
+	snapshot.samples = make(map[int64]packSampleInput, len(episodes))
 	for _, episode := range episodes {
 		info := episode.Edges.EpisodeInfo
+		snapshot.samples[episode.ID] = packSampleInput{expected: valueOf(episode.RuntimeMin), special: info.SeasonNumber == 0}
 		snapshot.current.Episodes = append(snapshot.current.Episodes, tvimportplan.Episode{
 			EpisodeRef: tvimportplan.EpisodeRef{ItemID: episode.ID, Number: info.EpisodeNumber}, Title: episode.Title,
 			Absolute: info.AbsoluteNumber, AirDate: valueOf(info.AirDate),
@@ -260,9 +265,21 @@ func listPackPayload(ctx context.Context, roots PackFiles, directory string) ([]
 		if err != nil {
 			return err
 		}
-		if name != "." {
-			entries = append(entries, tvimportplan.Entry{Path: filepath.ToSlash(name), Mode: entry.Type()})
+		if name == "." {
+			return ctx.Err()
 		}
+		payload := tvimportplan.Entry{Path: filepath.ToSlash(name), Mode: entry.Type()}
+		if !entry.IsDir() {
+			switch fileclass.Of(payload.Path, fileclass.TV) {
+			case fileclass.Dangerous:
+				return packCheckRefusal(importpipeline.DangerousFile)
+			case fileclass.Executable:
+				return packCheckRefusal(importpipeline.ExecutableFile)
+			case fileclass.Sample:
+				payload.Sample = true
+			}
+		}
+		entries = append(entries, payload)
 		return ctx.Err()
 	})
 	return entries, err

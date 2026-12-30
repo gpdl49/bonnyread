@@ -64,6 +64,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importlist"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importreasonpolicy"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerdiscoveredrelease"
@@ -262,6 +263,8 @@ type Client struct {
 	IdentitySettings *IdentitySettingsClient
 	// ImportList is the client for interacting with the ImportList builders.
 	ImportList *ImportListClient
+	// ImportOp is the client for interacting with the ImportOp builders.
+	ImportOp *ImportOpClient
 	// ImportReasonPolicy is the client for interacting with the ImportReasonPolicy builders.
 	ImportReasonPolicy *ImportReasonPolicyClient
 	// Indexer is the client for interacting with the Indexer builders.
@@ -507,6 +510,7 @@ func (c *Client) init() {
 	c.Identity = NewIdentityClient(c.config)
 	c.IdentitySettings = NewIdentitySettingsClient(c.config)
 	c.ImportList = NewImportListClient(c.config)
+	c.ImportOp = NewImportOpClient(c.config)
 	c.ImportReasonPolicy = NewImportReasonPolicyClient(c.config)
 	c.Indexer = NewIndexerClient(c.config)
 	c.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(c.config)
@@ -740,6 +744,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Identity:                 NewIdentityClient(cfg),
 		IdentitySettings:         NewIdentitySettingsClient(cfg),
 		ImportList:               NewImportListClient(cfg),
+		ImportOp:                 NewImportOpClient(cfg),
 		ImportReasonPolicy:       NewImportReasonPolicyClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
@@ -900,6 +905,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Identity:                 NewIdentityClient(cfg),
 		IdentitySettings:         NewIdentitySettingsClient(cfg),
 		ImportList:               NewImportListClient(cfg),
+		ImportOp:                 NewImportOpClient(cfg),
 		ImportReasonPolicy:       NewImportReasonPolicyClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
@@ -1033,27 +1039,27 @@ func (c *Client) Use(hooks ...Hook) {
 		c.EvaluationSettings, c.Event, c.Exclusion, c.ExternalID, c.FileContentPolicy,
 		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
 		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
-		c.ImportList, c.ImportReasonPolicy, c.Indexer, c.IndexerDiscoveredRelease,
-		c.IndexerSearch, c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope,
-		c.IrcChannel, c.IrcNetwork, c.Issue, c.IssueComment, c.Item, c.ItemSlot,
-		c.Lease, c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
-		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MappingDataset,
-		c.MediaServer, c.MediaSettings, c.MediaSettingsPreset, c.MetadataDoc,
-		c.MetadataRefresh, c.MetadataSourceState, c.MetadataWriterSettings,
-		c.NamingPreset, c.NamingScheme, c.Node, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
-		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
-		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProbeResult, c.ProcessingRule,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.QualitySizePreset,
-		c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry,
-		c.ReleaseDecision, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
-		c.SearchLedger, c.SeedingRule, c.SeriesInfo, c.Server, c.Session,
-		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
-		c.Subtitle, c.TVPackDownload, c.TVPackPlacement, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
-		c.UnmappedFile, c.User, c.WatcherNode,
+		c.ImportList, c.ImportOp, c.ImportReasonPolicy, c.Indexer,
+		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
+		c.Intent, c.IntentScope, c.IrcChannel, c.IrcNetwork, c.Issue, c.IssueComment,
+		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
+		c.LoginThrottle, c.MappingDataset, c.MediaServer, c.MediaSettings,
+		c.MediaSettingsPreset, c.MetadataDoc, c.MetadataRefresh, c.MetadataSourceState,
+		c.MetadataWriterSettings, c.NamingPreset, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProbeResult,
+		c.ProcessingRule, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.QualitySizePreset, c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings,
+		c.RecycleEntry, c.ReleaseDecision, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search,
+		c.SearchIntent, c.SearchLedger, c.SeedingRule, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVPackDownload, c.TVPackPlacement, c.TVSearch,
+		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
+		c.Track, c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -1074,27 +1080,27 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.EvaluationSettings, c.Event, c.Exclusion, c.ExternalID, c.FileContentPolicy,
 		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
 		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
-		c.ImportList, c.ImportReasonPolicy, c.Indexer, c.IndexerDiscoveredRelease,
-		c.IndexerSearch, c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope,
-		c.IrcChannel, c.IrcNetwork, c.Issue, c.IssueComment, c.Item, c.ItemSlot,
-		c.Lease, c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
-		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MappingDataset,
-		c.MediaServer, c.MediaSettings, c.MediaSettingsPreset, c.MetadataDoc,
-		c.MetadataRefresh, c.MetadataSourceState, c.MetadataWriterSettings,
-		c.NamingPreset, c.NamingScheme, c.Node, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
-		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
-		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProbeResult, c.ProcessingRule,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.QualitySizePreset,
-		c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry,
-		c.ReleaseDecision, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
-		c.SearchLedger, c.SeedingRule, c.SeriesInfo, c.Server, c.Session,
-		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
-		c.Subtitle, c.TVPackDownload, c.TVPackPlacement, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
-		c.UnmappedFile, c.User, c.WatcherNode,
+		c.ImportList, c.ImportOp, c.ImportReasonPolicy, c.Indexer,
+		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
+		c.Intent, c.IntentScope, c.IrcChannel, c.IrcNetwork, c.Issue, c.IssueComment,
+		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
+		c.LoginThrottle, c.MappingDataset, c.MediaServer, c.MediaSettings,
+		c.MediaSettingsPreset, c.MetadataDoc, c.MetadataRefresh, c.MetadataSourceState,
+		c.MetadataWriterSettings, c.NamingPreset, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProbeResult,
+		c.ProcessingRule, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.QualitySizePreset, c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings,
+		c.RecycleEntry, c.ReleaseDecision, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search,
+		c.SearchIntent, c.SearchLedger, c.SeedingRule, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVPackDownload, c.TVPackPlacement, c.TVSearch,
+		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
+		c.Track, c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -1199,6 +1205,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.IdentitySettings.mutate(ctx, m)
 	case *ImportListMutation:
 		return c.ImportList.mutate(ctx, m)
+	case *ImportOpMutation:
+		return c.ImportOp.mutate(ctx, m)
 	case *ImportReasonPolicyMutation:
 		return c.ImportReasonPolicy.mutate(ctx, m)
 	case *IndexerMutation:
@@ -8491,6 +8499,139 @@ func (c *ImportListClient) mutate(ctx context.Context, m *ImportListMutation) (V
 		return (&ImportListDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ImportList mutation op: %q", m.Op())
+	}
+}
+
+// ImportOpClient is a client for the ImportOp schema.
+type ImportOpClient struct {
+	config
+}
+
+// NewImportOpClient returns a client for the ImportOp from the given config.
+func NewImportOpClient(c config) *ImportOpClient {
+	return &ImportOpClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `importop.Hooks(f(g(h())))`.
+func (c *ImportOpClient) Use(hooks ...Hook) {
+	c.hooks.ImportOp = append(c.hooks.ImportOp, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `importop.Intercept(f(g(h())))`.
+func (c *ImportOpClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ImportOp = append(c.inters.ImportOp, interceptors...)
+}
+
+// Create returns a builder for creating a ImportOp entity.
+func (c *ImportOpClient) Create() *ImportOpCreate {
+	mutation := newImportOpMutation(c.config, OpCreate)
+	return &ImportOpCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ImportOp entities.
+func (c *ImportOpClient) CreateBulk(builders ...*ImportOpCreate) *ImportOpCreateBulk {
+	return &ImportOpCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ImportOpClient) MapCreateBulk(slice any, setFunc func(*ImportOpCreate, int)) *ImportOpCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ImportOpCreateBulk{err: fmt.Errorf("calling to ImportOpClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ImportOpCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ImportOpCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ImportOp.
+func (c *ImportOpClient) Update() *ImportOpUpdate {
+	mutation := newImportOpMutation(c.config, OpUpdate)
+	return &ImportOpUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ImportOpClient) UpdateOne(_m *ImportOp) *ImportOpUpdateOne {
+	mutation := newImportOpMutation(c.config, OpUpdateOne, withImportOp(_m))
+	return &ImportOpUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ImportOpClient) UpdateOneID(id string) *ImportOpUpdateOne {
+	mutation := newImportOpMutation(c.config, OpUpdateOne, withImportOpID(id))
+	return &ImportOpUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ImportOp.
+func (c *ImportOpClient) Delete() *ImportOpDelete {
+	mutation := newImportOpMutation(c.config, OpDelete)
+	return &ImportOpDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ImportOpClient) DeleteOne(_m *ImportOp) *ImportOpDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ImportOpClient) DeleteOneID(id string) *ImportOpDeleteOne {
+	builder := c.Delete().Where(importop.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ImportOpDeleteOne{builder}
+}
+
+// Query returns a query builder for ImportOp.
+func (c *ImportOpClient) Query() *ImportOpQuery {
+	return &ImportOpQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeImportOp},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ImportOp entity by its id.
+func (c *ImportOpClient) Get(ctx context.Context, id string) (*ImportOp, error) {
+	return c.Query().Where(importop.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ImportOpClient) GetX(ctx context.Context, id string) *ImportOp {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ImportOpClient) Hooks() []Hook {
+	return c.hooks.ImportOp
+}
+
+// Interceptors returns the client interceptors.
+func (c *ImportOpClient) Interceptors() []Interceptor {
+	return c.inters.ImportOp
+}
+
+func (c *ImportOpClient) mutate(ctx context.Context, m *ImportOpMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ImportOpCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ImportOpUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ImportOpUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ImportOpDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ImportOp mutation op: %q", m.Op())
 	}
 }
 
@@ -22267,7 +22408,7 @@ type (
 		Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
 		Exclusion, ExternalID, FileContentPolicy, Follow, ForwardAuthSettings,
 		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
-		IdentitySettings, ImportList, ImportReasonPolicy, Indexer,
+		IdentitySettings, ImportList, ImportOp, ImportReasonPolicy, Indexer,
 		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState, Intent,
 		IntentScope, IrcChannel, IrcNetwork, Issue, IssueComment, Item, ItemSlot,
 		Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
@@ -22296,7 +22437,7 @@ type (
 		Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
 		Exclusion, ExternalID, FileContentPolicy, Follow, ForwardAuthSettings,
 		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
-		IdentitySettings, ImportList, ImportReasonPolicy, Indexer,
+		IdentitySettings, ImportList, ImportOp, ImportReasonPolicy, Indexer,
 		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState, Intent,
 		IntentScope, IrcChannel, IrcNetwork, Issue, IssueComment, Item, ItemSlot,
 		Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,

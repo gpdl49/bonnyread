@@ -32,7 +32,9 @@ type IndexerEvaluateArgs struct {
 	IDs []int `json:"ids"`
 	// Links carries payload URLs by discovered release ID for evaluation
 	// and holds. The discovery audit rows stay link-free (EVL-093).
-	Links map[string]string `json:"links,omitempty"`
+	Links      map[string]string `json:"links,omitempty"`
+	GapIndexer string            `json:"gapIndexer,omitempty"`
+	GapAt      time.Time         `json:"gapAt,omitzero"`
 }
 
 func (IndexerEvaluateArgs) Kind() string { return "indexer_evaluate_rss" }
@@ -175,12 +177,17 @@ func (app *Service) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.
 			links[strconv.Itoa(saved.ID)] = link
 		}
 	}
-	if len(ids) > 0 {
-		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, IndexerEvaluateArgs{IDs: ids, Links: links}, nil); err != nil {
+	newGap := gap && !state.RssGap
+	if len(ids) > 0 || newGap {
+		args := IndexerEvaluateArgs{IDs: ids, Links: links}
+		if newGap {
+			args.GapIndexer, args.GapAt = row.ID, app.clock()
+		}
+		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, args, nil); err != nil {
 			return err
 		}
 	}
-	if gap && !state.RssGap {
+	if newGap {
 		to := state.RssGUID
 		if len(releases) > 0 {
 			to = releases[0].Key
@@ -201,29 +208,33 @@ type indexerEvaluateWorker struct {
 }
 
 func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[IndexerEvaluateArgs]) error {
-	ids := indexerdiscoveredrelease.IDIn(job.Args.IDs...)
-	exists, err := w.app.store.Catalog.IndexerDiscoveredRelease.Query().Where(ids).Exist(ctx)
-	if err != nil || !exists {
+	rows, err := w.app.store.Catalog.IndexerDiscoveredRelease.Query().
+		Where(indexerdiscoveredrelease.IDIn(job.Args.IDs...)).WithIndexer().All(ctx)
+	if err != nil || len(rows) == 0 && job.Args.GapIndexer == "" {
 		return err
 	}
 	fence, err := w.app.store.Claim(ctx, "indexer:rss-evaluate", job.JobRow)
 	if err != nil {
 		return err
 	}
-	evaluators := make([]EvaluateDiscovered, 0, len(w.prepare))
+	commits := make([]CommitDiscovered, 0, len(w.prepare))
 	for _, prepare := range w.prepare {
-		var evaluate EvaluateDiscovered
-		ctx, evaluate = prepare(ctx)
-		evaluators = append(evaluators, evaluate)
-	}
-	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		rows, err := tx.Catalog.IndexerDiscoveredRelease.Query().Where(ids).WithIndexer().All(ctx)
-		if err != nil || len(rows) == 0 {
+		prepared, err := prepare(ctx, rows, job.Args.Links)
+		if err != nil {
 			return err
 		}
-		load := func() ([]*ent.IndexerDiscoveredRelease, error) { return rows, nil }
-		for _, evaluate := range evaluators {
-			if err := evaluate(ctx, tx, load, job.Args.Links); err != nil {
+		if prepared != nil && prepared.Commit != nil {
+			commits = append(commits, prepared.Commit)
+		}
+	}
+	if job.Args.GapIndexer != "" {
+		if err := w.app.queueRSSCatchup(ctx, fence, job); err != nil {
+			return err
+		}
+	}
+	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
+		for _, commit := range commits {
+			if err := commit(ctx, tx); err != nil {
 				return err
 			}
 		}
@@ -317,9 +328,12 @@ func ManagedResultID(id, key string) string {
 const MaxIndexerResults = 1000
 const maxIndexerPages = 20
 
-type LoadDiscovered func() ([]*ent.IndexerDiscoveredRelease, error)
-type EvaluateDiscovered func(context.Context, *store.Tx, LoadDiscovered, map[string]string) error
-type PrepareDiscovered func(context.Context) (context.Context, EvaluateDiscovered)
+type CommitDiscovered func(context.Context, *store.Tx) error
+type PreparedDiscovered struct {
+	Commit          CommitDiscovered
+	EvaluatedTitles int
+}
+type PrepareDiscovered func(context.Context, []*ent.IndexerDiscoveredRelease, map[string]string) (*PreparedDiscovered, error)
 
 func (app *Service) DispatchWorker() river.Worker[IndexerDispatchArgs] {
 	return &indexerDispatchWorker{app: app}

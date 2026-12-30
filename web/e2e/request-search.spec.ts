@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Page, Response } from '@playwright/test';
-import { fakeTVIndexer } from './support/fake-tv-indexer';
+import { tvCategory } from './support/fake-nzbfast';
+import { fakeTVIndexer, tvNZB } from './support/fake-tv-indexer';
 import { expect, expectAccessible, signIn, test } from './support/fixtures';
 import { addHarborSignal, createUser, ownerAPI, saveMetadataKeys, signInAs } from './support/request-catalog';
 import type { Stack } from './support/stack';
@@ -9,8 +10,8 @@ import { region } from './support/workflow';
 
 // Search on fulfilment (#96) from the requester's form, against the real
 // adapter in the shipped binary. The choice is off by default.
-// When it is on, fulfilment queues one exact search per wanted, aired, regular
-// episode in scope; results are stored for review and nothing is grabbed.
+// When it is on, fulfilment queues automatic searches for wanted, aired
+// regular episodes in scope.
 // Harbor Signal has two aired episodes in season 1 and a separate absolute
 // order; only the official season is requested.
 test.use({ tvMonitoring: true });
@@ -18,10 +19,12 @@ test.use({ tvMonitoring: true });
 type Indexer = Awaited<ReturnType<typeof fakeTVIndexer>>;
 type CreateBody = { searchOnFulfil?: boolean; preset?: string };
 
-// Episode 1 matches on its TVDB ID search. Episode 2 has no releases, so the
+// Episode 1's TVDB ID search also offers the season pack. Episode 2 has no releases, so the
 // server follows with the same season and episode by title (no TVDB ID).
 const episodeSearches = [['', '1', '2', '5000'], [String(harborSignal.id), '1', '1', '5000'], [String(harborSignal.id), '1', '2', '5000']];
-const scopeText = 'When the request is fulfilled, search indexers once for each regular episode in scope that has already aired';
+const searchDescription = 'When the request is approved and fulfilled, the app searches for aired regular episodes in scope that are still missing.';
+const downloadDescription = 'If a release meets the quality profile, the app downloads it automatically.';
+const requestSearchSummary = 'Searches aired regular episodes when fulfilled and downloads matching releases.';
 
 async function registerTVIndexer(page: Page, indexer: Indexer) {
   await page.getByRole('link', { name: 'Indexers', exact: true }).click();
@@ -48,20 +51,12 @@ function tvSearchStates(stack: Stack) {
 
 const sorted = (searches: string[][]) => [...searches].sort((a, b) => a.join(':').localeCompare(b.join(':')));
 
-/** Every search has finished, and the stack holds no grab: no NZB fetched and nothing sent to NZBFast. */
-async function expectSearchedWithoutGrabs(stack: Stack, indexer: Indexer, count: number) {
-  await expect.poll(() => tvSearchStates(stack), { timeout: 60_000 }).toEqual(Array(count).fill('succeeded'));
-  expect(sorted(indexer.searches)).toEqual(episodeSearches);
-  expect(indexer.nzbRequests).toEqual([]);
-  expect(stack.nzbfast.adds).toEqual([]);
-}
-
 async function openRequests(page: Page) {
   await page.getByRole('link', { name: 'Requests', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'My requests', level: 1 })).toBeVisible();
 }
 
-test('a Requester opts in; approval queues exact searches for aired regular episodes and grabs nothing', async ({ page, stack, playwright, browser }) => {
+test('approval searches aired episodes and grabs the season pack once after a replayed request', async ({ page, stack, playwright, browser }) => {
   const indexer = await fakeTVIndexer();
   try {
     const owner = await ownerAPI(playwright, stack);
@@ -83,9 +78,7 @@ test('a Requester opts in; approval queues exact searches for aired regular epis
 
     // Off by default, with the scope explained next to the choice.
     await expect(search).not.toBeChecked();
-    await expect(search).toHaveAccessibleDescription(new RegExp(`^${scopeText}`));
-    await expect(form.getByText('Specials and episodes that have not aired yet are not searched.', { exact: false })).toBeVisible();
-    await expect(form.getByText('nothing is downloaded automatically', { exact: false })).toBeVisible();
+    await expect(search).toHaveAccessibleDescription(`${searchDescription} ${downloadDescription}`);
     await search.check();
     await expectAccessible(rhea, 'TV request form with search on fulfilment');
 
@@ -125,11 +118,13 @@ test('a Requester opts in; approval queues exact searches for aired regular epis
     await expect(search).not.toBeChecked();
     const mine = form.getByRole('list', { name: `Your requests for ${harborSignal.name}` }).getByRole('listitem');
     await expect(mine).toHaveCount(1);
-    await expect(mine.getByText('Searches aired regular episodes when fulfilled.')).toBeVisible();
+    await expect(mine.getByText(requestSearchSummary)).toBeVisible();
 
-    // Nothing is searched while the request is pending.
+    // A pending request has no search, release fetch or downloader submission.
     expect(indexer.searches).toEqual([]);
     expect(tvSearchStates(stack)).toEqual([]);
+    expect(indexer.nzbRequests).toEqual([]);
+    expect(stack.nzbfast.adds).toEqual([]);
 
     // The Owner approves; fulfilment monitors the season and queues the searches.
     await openRequests(page);
@@ -139,20 +134,27 @@ test('a Requester opts in; approval queues exact searches for aired regular epis
     await expect(region(page, 'Requests to review').getByRole('status')).toHaveText('Request approved.');
     await expect(queued.getByText('Fulfilled', { exact: true })).toBeVisible();
 
-    // One exact search per aired episode, once despite the replay. Episode 1
-    // has releases, episode 2 has none; neither is grabbed.
-    await expectSearchedWithoutGrabs(stack, indexer, 2);
+    // Both episodes are missing, so the pack that covers both wins over the
+    // single episode found by the same search.
+    await expect.poll(() => tvSearchStates(stack), { timeout: 60_000 }).toEqual(['succeeded', 'succeeded']);
+    await expect.poll(() => stack.nzbfast.adds.length, { timeout: 60_000 }).toBe(1);
+    expect(stack.nzbfast.adds[0]).toMatchObject({ category: tvCategory, nzb: tvNZB });
     await page.getByRole('link', { name: 'TV', exact: true }).click();
-    const wanted = region(page, 'Wanted episodes').getByRole('list', { name: 'Wanted episodes list' }).getByRole('listitem');
-    await expect(wanted).toHaveCount(2);
     await region(page, 'TV series').getByRole('button', { name: `Open ${harborSignal.name}` }).click();
-    await expect(region(page, 'TV downloads').getByRole('list', { name: 'Series downloads' })).toHaveCount(0);
+    const packs = region(page, 'TV pack reservations').getByRole('list', { name: 'Reservations', exact: true }).locator(':scope > li');
+    await expect(packs).toHaveCount(1);
+    await expect(packs.getByText('Full season pack', { exact: true })).toBeVisible();
+    await expect(packs.getByText('Downloading', { exact: true })).toBeVisible();
 
     await rhea.reload();
     await openRequests(rhea);
     const own = rhea.getByRole('list', { name: 'Your requests' }).getByRole('listitem');
     await expect(own.getByText('Approved', { exact: true })).toBeVisible();
-    await expect(own.getByText('Searches aired regular episodes when fulfilled.')).toBeVisible();
+    await expect(own.getByText(requestSearchSummary)).toBeVisible();
+    expect(tvSearchStates(stack)).toEqual(['succeeded', 'succeeded']);
+    expect(sorted(indexer.searches)).toEqual(episodeSearches);
+    expect(indexer.nzbRequests).toEqual(['pack']);
+    expect(stack.nzbfast.adds).toHaveLength(1);
     await context.close();
   } finally {
     await indexer.close();
@@ -178,7 +180,7 @@ test('left at its default, an auto-approved request is fulfilled without any sea
     expect(reply.request().postDataJSON()).toMatchObject({ searchOnFulfil: false });
     expect(await reply.json()).toMatchObject({ status: 'approved', searchOnFulfil: false });
     await expect(form.getByRole('status').filter({ hasText: 'Request approved and fulfilled.' })).toBeVisible();
-    await expect(form.getByText('Searches aired regular episodes when fulfilled.')).toHaveCount(0);
+    await expect(form.getByText(requestSearchSummary)).toHaveCount(0);
 
     // Fulfilment monitored both aired episodes in the same transaction that
     // would have queued searches, so none exist now or later.
