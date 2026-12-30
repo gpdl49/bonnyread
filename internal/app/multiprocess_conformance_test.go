@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
@@ -350,7 +352,7 @@ func clusterCommand(t *testing.T, ctx context.Context, node, command string, lea
 		attempt, _ := strconv.Atoi(fields[1])
 		key, limit := jobkey.Title(clusterTitle), 1
 		if fields[0] == "root" {
-			key, limit = jobkey.Root(clusterRoot), rootIOLimit
+			key, limit = jobkey.Root(clusterRoot), libraryroots.RootIOLimit
 		}
 		slot, ok, err := jobkey.TryAcquire(ctx, child.store.State.DB, key, limit, jobkey.Holder(node, int64(attempt), 1))
 		if err != nil {

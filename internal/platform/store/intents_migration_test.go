@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 )
 
@@ -110,7 +112,7 @@ func TestIntentsMigrationBackfillsTitles(t *testing.T) {
 				t.Errorf("intent %d = %+v, want %+v", i, r, w)
 			}
 		}
-		ids, err := upgraded.TitlesWithoutActiveIntent(ctx)
+		ids, err := catalogrow.TitlesWithoutActiveIntent(ctx, upgraded.State.DB)
 		if err != nil || len(ids) != 0 {
 			t.Errorf("titles without an active intent = %v %v", ids, err)
 		}

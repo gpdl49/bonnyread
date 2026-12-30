@@ -12,6 +12,9 @@ import (
 	"sync"
 	"testing"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -107,7 +110,7 @@ func TestNamingRadarrSettingsImport(t *testing.T) {
 			t.Fatalf("expected defaulted field at index %d in %+v", i, defaulted.Fields)
 		}
 	}
-	if defaulted.Scheme.Templates != builtinMovieScheme().Templates || defaulted.Scheme.Options.Rename {
+	if defaulted.Scheme.Templates != httpapi.NamingSchemeToWire(namingsvc.BuiltinMovieScheme()).Templates || defaulted.Scheme.Options.Rename {
 		t.Fatalf("defaulted scheme = %+v", defaulted.Scheme)
 	}
 

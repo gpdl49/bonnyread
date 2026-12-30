@@ -1,0 +1,112 @@
+package naming
+
+import (
+	"context"
+	"strconv"
+	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
+
+	"golang.org/x/text/language"
+
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+)
+
+// namingVideoCodecs and namingAudioCodecs are the display names of the
+// {MediaInfo VideoCodec} and {MediaInfo AudioCodec} tokens, as Radarr's
+// media info formatter writes them for ffprobe codec names. Without the
+// encoder library, h264 and hevc render as h264 and h265, not x264/x265.
+var (
+	namingVideoCodecs = map[string]string{
+		"h264": "h264", "hevc": "h265", "av1": "AV1", "vp9": "VP9", "mpeg2video": "MPEG2", "vc1": "VC1", "mpeg4": "MPEG4",
+	}
+	namingAudioCodecs = map[string]string{
+		"aac": "AAC", "ac3": "AC3", "eac3": "EAC3", "dts": "DTS", "truehd": "TrueHD", "flac": "FLAC", "opus": "Opus",
+		"mp3": "MP3", "mp2": "MP2", "vorbis": "Vorbis", "alac": "ALAC",
+	}
+)
+
+// namingMediaInfo formats a probe for the {MediaInfo …} tokens. The audio
+// codec and channels are the default audio stream's, else the first's.
+func MediaInfoFromProbe(info libraryscan.MediaInfo) *MediaInfo {
+	out := &MediaInfo{VideoBitDepth: info.BitDepth, VideoDynamicRangeType: info.HDR}
+	if codec, ok := namingVideoCodecs[strings.ToLower(info.Codec)]; ok {
+		out.VideoCodec = codec
+	} else {
+		out.VideoCodec = strings.ToUpper(info.Codec)
+	}
+	if info.HDR != "" {
+		out.VideoDynamicRange = "HDR"
+	}
+	if len(info.AudioStreams) > 0 {
+		main := info.AudioStreams[0]
+		for _, stream := range info.AudioStreams {
+			if stream.Default {
+				main = stream
+				break
+			}
+		}
+		codec := strings.ToLower(main.Codec)
+		switch {
+		case strings.HasPrefix(codec, "pcm_"):
+			out.AudioCodec = "PCM"
+		case namingAudioCodecs[codec] != "":
+			out.AudioCodec = namingAudioCodecs[codec]
+		default:
+			out.AudioCodec = strings.ToUpper(codec)
+		}
+		out.AudioChannels = audioChannels(main.Channels)
+	}
+	for _, stream := range info.AudioStreams {
+		out.AudioLanguages = append(out.AudioLanguages, twoLetter(stream.Language))
+	}
+	for _, stream := range info.SubtitleStreams {
+		out.SubtitleLanguages = append(out.SubtitleLanguages, twoLetter(stream.Language))
+	}
+	return out
+}
+
+// audioChannels writes a channel count as a layout: 2 is "2.0", 6 is "5.1"
+// and 8 is "7.1".
+func audioChannels(channels int) string {
+	switch {
+	case channels <= 0:
+		return ""
+	case channels <= 2:
+		return strconv.Itoa(channels) + ".0"
+	default:
+		return strconv.Itoa(channels-1) + ".1"
+	}
+}
+
+// bibliographic maps the ISO 639-2/B codes Matroska tags often carry to
+// their terminology (639-2/T) codes, which the language package parses.
+var bibliographic = map[string]string{
+	"alb": "sqi", "arm": "hye", "baq": "eus", "bur": "mya", "chi": "zho", "cze": "ces", "dut": "nld", "fre": "fra",
+	"geo": "kat", "ger": "deu", "gre": "ell", "ice": "isl", "mac": "mkd", "mao": "mri", "may": "msa", "per": "fas",
+	"rum": "ron", "slo": "slk", "tib": "bod", "wel": "cym",
+}
+
+// twoLetter maps an ffprobe ISO 639-2 language tag to its ISO 639-1 code
+// for the naming tokens; "und" and unknown tags become "".
+func twoLetter(tag string) string {
+	tag = strings.ToLower(strings.TrimSpace(tag))
+	if alias, ok := bibliographic[tag]; ok {
+		tag = alias
+	}
+	base, err := language.ParseBase(tag)
+	if err != nil || tag == "" || tag == "und" {
+		return ""
+	}
+	return base.String()
+}
+
+// fileMediaInfo is the {MediaInfo …} naming input of a library file, nil
+// when it has no cached probe.
+func FileMediaInfo(ctx context.Context, client *ent.Client, file *ent.CatalogFile) *MediaInfo {
+	if info := probe.Cached(ctx, client, file); info != nil {
+		return MediaInfoFromProbe(*info)
+	}
+	return nil
+}

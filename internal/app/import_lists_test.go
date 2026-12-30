@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/library"
@@ -65,7 +67,7 @@ func testImportListSync(t *testing.T, config store.DatabaseConfig) {
 
 	var list int64
 	if err := db.Transact(ctx, func(tx *store.Tx) error {
-		row, err := tx.CreateImportList(ctx, store.ImportListInput{Name: "Shows", Provider: "custom_json", MediaKind: "tv", Enabled: true,
+		row, err := libraryrepo.CreateImportList(ctx, tx, libraryrepo.ImportListInput{Name: "Shows", Provider: "custom_json", MediaKind: "tv", Enabled: true,
 			Settings: map[string]any{"url": "https://lists.invalid/shows.json"}, Retraction: importlist.RetractionUnmonitor,
 			SlotTemplates: []model.ImportListSlotTemplate{{SlotDefinitionID: tvMonitoringSlotID}}})
 		if row != nil {
@@ -81,7 +83,7 @@ func testImportListSync(t *testing.T, config store.DatabaseConfig) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !report.Retracted || report.Fulfilled != 1 || report.Waiting != 0 || report.Lists[list] != (store.ListSyncCounts{Entries: 2, Intents: 1, Unresolved: 1}) {
+	if !report.Retracted || report.Fulfilled != 1 || report.Waiting != 0 || report.Lists[list] != (libraryrepo.ListSyncCounts{Entries: 2, Intents: 1, Unresolved: 1}) {
 		t.Fatalf("first sync = %+v", report)
 	}
 	owner := c.Title.Query().Where(title.EntityIDEQ(series.ID)).OnlyX(ctx)
@@ -123,7 +125,7 @@ func testImportListSync(t *testing.T, config store.DatabaseConfig) {
 	if c.Intent.GetX(ctx, row.ID).Status != intent.StatusWithdrawn || monitored() != 0 {
 		t.Errorf("retraction left %d monitored episodes", monitored())
 	}
-	ids, err := db.TitlesWithoutActiveIntent(ctx)
+	ids, err := libraryrepo.TitlesWithoutActiveIntent(ctx, db)
 	if err != nil || len(ids) == 0 || !containsID(ids, owner.ID) {
 		t.Errorf("retracted title not in the no-active-intent filter: %v %v", ids, err)
 	}
@@ -131,7 +133,7 @@ func testImportListSync(t *testing.T, config store.DatabaseConfig) {
 	// DOM-097: an exclusion for user requests refuses a request.
 	all, search := request.RequestPresetAll, false
 	if err := db.Transact(ctx, func(tx *store.Tx) error {
-		if _, err := tx.CreateExclusion(ctx, store.ExclusionInput{EntityID: series.ID, AppliesTo: exclusion.AppliesToUserRequests}); err != nil {
+		if _, err := libraryrepo.CreateExclusion(ctx, tx, libraryrepo.ExclusionInput{EntityID: series.ID, AppliesTo: exclusion.AppliesToUserRequests}); err != nil {
 			return err
 		}
 		err := f.app.requests.CheckSupport(ctx, tx, "alice", request.Scope{Kind: "tv", SlotID: tvMonitoringSlotID, EntityID: series.ID},

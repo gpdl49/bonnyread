@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strconv"
 
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -98,7 +100,7 @@ func notifyTVDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.D
 			"id": strconv.FormatInt(file.ID, 10), "rootId": file.RootFolderID,
 			"path": scrub(file.Path), "sizeBytes": file.SizeBytes,
 		}
-		data["source"], data["sourcePath"], data["transferMethod"] = "download", scrub(row.SourcePath), transferMethod(file)
+		data["source"], data["sourcePath"], data["transferMethod"] = "download", scrub(row.SourcePath), importing.TransferMethod(file)
 		if file.TransferSourceKey != nil {
 			data["inode"] = *file.TransferSourceKey
 		}

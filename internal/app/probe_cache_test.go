@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/proberesult"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
@@ -22,7 +24,7 @@ func TestProbeCache(t *testing.T) {
 		config := rootFolderTestConfig(t, false)
 		config.Database = store.PostgreSQL(storetest.PostgresDSN(t))
 		core := openTestApp(t, config)
-		root, err := defaultMovieRoot(t.Context(), core.store.Catalog)
+		root, err := libraryroots.DefaultMovieRoot(t.Context(), core.store.Catalog)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -57,7 +59,7 @@ func testProbeCache(t *testing.T, f *scanFixture) {
 	}
 	prober := &fakeProber{info: &libraryscan.MediaInfo{Width: 1920, Height: 1080, Codec: "hevc", HDR: "HDR10",
 		AudioStreams: []libraryscan.AudioStream{{Index: 1, Codec: "eac3", Channels: 6, Language: "eng"}}}}
-	f.core.scans.prober = prober
+	f.core.scans.SetProber(prober)
 	entry := write("first", time.Unix(1_800_000_000, 0))
 
 	for range 3 {
@@ -71,11 +73,11 @@ func testProbeCache(t *testing.T, f *scanFixture) {
 	}
 
 	// A node without ffprobe reads the cached result.
-	f.core.scans.prober = nil
+	f.core.scans.SetProber(nil)
 	if info, err := f.core.probeFile(f.ctx, f.root, entry); err != nil || info.Codec != "hevc" {
 		t.Fatalf("cached read without prober = %+v, %v", info, err)
 	}
-	f.core.scans.prober = prober
+	f.core.scans.SetProber(prober)
 
 	// New content has a new ContentKey and is probed.
 	changed := write("second, longer", time.Unix(1_800_000_100, 0))

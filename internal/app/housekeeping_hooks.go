@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
@@ -61,10 +63,7 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 			if err := register(task.Name, task.Timeout, task.Run); err != nil {
 				return err
 			}
-			if err := register("import.recycle_bin", 10*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
-				purged, err := app.purgeRecycleBins(ctx, now())
-				return housekeeping.Result{Deleted: purged}, err
-			}); err != nil {
+			if err := importing.RegisterRecyclePurge(register, db, now); err != nil {
 				return err
 			}
 			if err := evaluation.RegisterHistoryPrune(register, db, now); err != nil {

@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
@@ -18,7 +21,7 @@ import (
 )
 
 const (
-	tvMonitoringRootID      = "tv-library"
+	tvMonitoringRootID      = libraryroots.TVMonitoringRootID
 	tvMonitoringSlotID      = "tv-hd"
 	tvMonitoringProfileName = "Bonnyread TV HD"
 )
@@ -35,7 +38,7 @@ func (app *App) setupTVMonitoringRoot(ctx context.Context, configured string) er
 		return nil
 	}
 	if !filepath.IsAbs(configured) {
-		return invalidRootPath()
+		return httpapi.RootProblem(libraryroots.InvalidRootPath())
 	}
 	root, err := app.store.Catalog.RootFolder.Get(ctx, tvMonitoringRootID)
 	if err == nil {
@@ -50,7 +53,7 @@ func (app *App) setupTVMonitoringRoot(ctx context.Context, configured string) er
 	}
 	path, err := filepath.EvalSymlinks(configured)
 	if err != nil {
-		return invalidRootPath()
+		return httpapi.RootProblem(libraryroots.InvalidRootPath())
 	}
 	dir, err := placement.OpenLibrary(path)
 	if err != nil {
@@ -64,8 +67,8 @@ func (app *App) setupTVMonitoringRoot(ctx context.Context, configured string) er
 		if err != nil {
 			return err
 		}
-		if err := app.validateRootLocation(ctx, path, roots, ""); err != nil {
-			return err
+		if err := app.rootService().ValidateRootLocation(ctx, path, roots, ""); err != nil {
+			return httpapi.RootProblem(err)
 		}
 		if err := tx.Catalog.SlotDefinition.Create().SetID(tvMonitoringSlotID).SetName("HD").
 			SetMediaKind(slotdefinition.MediaKindTv).SetQualityFamily(slotdefinition.QualityFamilyVideo).

@@ -8,9 +8,13 @@ import (
 	"slices"
 	"strconv"
 
+	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
+
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -109,16 +113,16 @@ func publishTVCoverage(ctx context.Context, tx *store.Tx, affected map[int64]boo
 
 // missingTVFiles lists the missing TV episode files in roots with their
 // series and episode numbers (DOM-064).
-func (app *App) missingTVFiles(ctx context.Context, roots []string) ([]gen.MissingFile, error) {
-	files, err := store.TVFiles(ctx, app.store.Catalog, catalogfile.RootFolderIDIn(roots...), catalogfile.StateEQ(catalogfile.StateMissing))
+func (app *App) missingTVFiles(ctx context.Context, roots []string) ([]scanning.MissingFile, error) {
+	files, err := libraryrepo.TVFiles(ctx, app.store.Catalog, catalogfile.RootFolderIDIn(roots...), catalogfile.StateEQ(catalogfile.StateMissing))
 	if err != nil || len(files) == 0 {
 		return nil, err
 	}
-	kind := gen.LibraryMediaKindTv
-	out := make([]gen.MissingFile, 0, len(files))
+	kind := string(rootfolder.MediaKindTv)
+	out := make([]scanning.MissingFile, 0, len(files))
 	for _, file := range files {
 		since := file.MissingSince.UTC()
-		row := gen.MissingFile{Id: strconv.FormatInt(file.ID, 10), RootId: file.RootFolderID, Path: file.Path,
+		row := scanning.MissingFile{Id: strconv.FormatInt(file.ID, 10), RootId: file.RootFolderID, Path: file.Path,
 			SizeBytes: file.SizeBytes, MissingSince: since, DeleteAfter: since.Add(scanGrace), MediaKind: &kind}
 		if len(file.EpisodeIDs) != 0 {
 			row.ItemId = strconv.FormatInt(file.EpisodeIDs[0], 10)

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"path/filepath"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
@@ -14,7 +16,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 )
 
 func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Download) error {
@@ -47,52 +48,9 @@ func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Downl
 	return err
 }
 
-// releaseImportedSource runs the IMP-044 Clean step for an imported Usenet
-// Download. It is idempotent with the release_source job.
+// R8c owns the TV pack evidence check; the standard import journal is owned by importing.
 func (work attempt) releaseImportedSource(ctx context.Context, row *ent.Download) error {
-	catalog := work.app.store.Catalog
-	if row.SourcePath == "" || row.LibraryPath == "" {
-		return work.verifyImportedPack(ctx, row)
-	}
-	// The primary placement is on the Download, with any extra placements
-	// journaled on its targets. Verify those before releasing the source.
-	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID),
-		downloadtarget.OutcomeEQ(downloadtarget.OutcomeImported), downloadtarget.LibraryPathNotNil()).All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, target := range targets {
-		if target.RootFolderID == nil || target.LibraryPath == nil {
-			return placement.ErrConflict
-		}
-		root, err := catalog.RootFolder.Get(ctx, *target.RootFolderID)
-		if ent.IsNotFound(err) {
-			return placement.ErrConflict
-		}
-		if err != nil {
-			return err
-		}
-		if err := verifyCleanupPlacement(root, *target.LibraryPath, row.SizeBytes); err != nil {
-			return err
-		}
-	}
-	var root *ent.RootFolder
-	if row.RootFolderID != nil {
-		root, err = work.app.store.Catalog.RootFolder.Get(ctx, *row.RootFolderID)
-	} else {
-		work.app.rootMu.RLock()
-		defer work.app.rootMu.RUnlock()
-		root, err = defaultMovieRoot(ctx, work.app.store.Catalog)
-	}
-	if ent.IsNotFound(err) {
-		return placement.ErrConflict
-	}
-	if err != nil {
-		return err
-	}
-	return work.app.files.ReleaseSource(placement.Effect{ID: row.ID, Source: filepath.FromSlash(row.SourcePath),
-		Destination: filepath.FromSlash(row.LibraryPath), RootPath: root.Path, RootMarker: root.Marker,
-		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256}})
+	return importing.ReleaseImportedSource(ctx, work.app.store, work.app.rootMu.RLocker(), work.app.files, row, work.verifyImportedPack)
 }
 
 func (work attempt) verifyImportedPack(ctx context.Context, row *ent.Download) error {
@@ -139,19 +97,6 @@ func (work attempt) verifyImportedPack(ctx context.Context, row *ent.Download) e
 	return nil
 }
 
-func verifyCleanupPlacement(root *ent.RootFolder, path string, size int64) error {
-	library, err := placement.OpenLibrary(root.Path)
-	if err != nil {
-		return err
-	}
-	defer library.Close()
-	if err := placement.VerifyMarker(library, root.Marker); err != nil {
-		return err
-	}
-	return placement.VerifyPublishedFile(library, filepath.FromSlash(path), size)
-}
-
-// Cleanup dispatch uses the shared workflow job until R8.
 func (app *App) downloadCleanup() *downloads.Cleanup {
 	return downloads.NewCleanup(app.store, app.keepCompleted, app.keepFailed, app.enqueueCleanup)
 }
@@ -179,7 +124,7 @@ func (work attempt) cleanupClient(ctx context.Context) error {
 			remover, ok := work.app.downloader.(downloads.UsenetRemover)
 			return remover, ok
 		},
-		// R7b supplies the import journal evidence. TV pack verification moves in R8.
+		// TV pack verification stays on the R8c callback.
 		func(ctx context.Context, row *ent.Download) error {
 			err := work.releaseImportedSource(ctx, row)
 			if errors.Is(err, placement.ErrConflict) {

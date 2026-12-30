@@ -9,7 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/library"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
@@ -155,11 +157,11 @@ func CreateMovie(ctx context.Context, tx *Tx, in MovieInput) (*Movie, error) {
 		return nil, err
 	}
 	if !in.IntentRecorded {
-		origin := library.OriginManual
+		origin := model.OriginManual
 		if !monitored {
-			origin = library.OriginDiskImport
+			origin = model.OriginDiskImport
 		}
-		if _, err := tx.EnsureTitleIntent(ctx, owner, origin, slotID, in.RequestedBy); err != nil {
+		if _, err := catalogrow.EnsureTitleIntent(ctx, tx.Catalog, owner, origin, slotID, in.RequestedBy); err != nil {
 			return nil, err
 		}
 	}

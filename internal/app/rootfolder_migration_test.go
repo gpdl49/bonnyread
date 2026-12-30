@@ -12,12 +12,14 @@ import (
 	"strings"
 	"testing"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 
@@ -38,7 +40,7 @@ func TestRootFolderUpgradeFromAB28FB1(t *testing.T) {
 	if err != nil || len(roots.Roots) != 2 {
 		t.Fatalf("backfilled roots = %+v, %v", roots, err)
 	}
-	root, err := defaultMovieRoot(ctx, app.store.Catalog)
+	root, err := libraryroots.DefaultMovieRoot(ctx, app.store.Catalog)
 	// naming_assignments is dropped before the root bootstrap runs (pre-release,
 	// see docs/decisions.md), so the legacy selection is not carried over.
 	if err != nil || root.Path != config.LibraryDir || root.DefaultNamingSchemeID != nil {
@@ -190,14 +192,14 @@ func createLegacyRootCatalog(t *testing.T, config Config, adoptionRootID string,
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO root_folders (id, path, media_kind, marker, default_import, read_only, legacy_unmarked, created_at)
 			  VALUES (?, ?, 'movie', ?, true, false, false, CURRENT_TIMESTAMP), (?, ?, 'movie', ?, false, true, true, CURRENT_TIMESTAMP)`,
-			legacyLibraryRootID, config.LibraryDir, uuid.NewString(), adoptionRootID, config.AdoptionRoots[0], uuid.NewString())
+			libraryroots.LegacyLibraryRootID, config.LibraryDir, uuid.NewString(), adoptionRootID, config.AdoptionRoots[0], uuid.NewString())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE media_files SET root_id = ? WHERE root_id = ''", legacyLibraryRootID); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE media_files SET root_id = ? WHERE root_id = ''", libraryroots.LegacyLibraryRootID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO root_folder_bootstraps (id) VALUES (?)", rootFolderBootstrapID); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO root_folder_bootstraps (id) VALUES (?)", libraryroots.RootFolderBootstrapID); err != nil {
 			t.Fatal(err)
 		}
 	}

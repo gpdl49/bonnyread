@@ -4,9 +4,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
-	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -32,7 +33,7 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 	}
 	series := c.Entity.Query().Where(entity.KindEQ(entity.KindSeries)).FirstIDX(ctx)
 	charge := func(id string, age time.Duration, units int64, bypass bool) {
-		c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy(id).SetEntityID(series).SetTargetKey(library.EntityTargetKey(series)).SetSlotDefinitionID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(int(units)).SetStatus("pending").SetIgnoreQuota(bypass).SetCreatedAt(now.Add(-age)).SaveX(ctx)
+		c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy(id).SetEntityID(series).SetTargetKey(model.EntityTargetKey(series)).SetSlotDefinitionID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(int(units)).SetStatus("pending").SetIgnoreQuota(bypass).SetCreatedAt(now.Add(-age)).SaveX(ctx)
 	}
 	charge("alice", 24*time.Hour, 3, false)
 	charge("alice", 7*24*time.Hour, 4, false)

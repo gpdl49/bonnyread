@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
@@ -96,7 +96,7 @@ func TestPostgresWatcherLeasesSpreadAndWake(t *testing.T) {
 	await("release did not wake both followers before their polling interval", func() bool { return counts(0, 3, 3) })
 	added := createRoot(a)
 	await("remote watchers did not discover the seventh root before their five-minute poll", func() bool {
-		owner, live, _ := a.scans.leases.Holder(ctx, libraryscan.LeaseName(added.Id))
+		owner, live, _ := a.scans.LeaseHolder(ctx, libraryscan.LeaseName(added.Id))
 		return owner != "spread-a" && live
 	})
 	if !counts(0, 4, 3) && !counts(0, 3, 4) {

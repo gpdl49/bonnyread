@@ -168,3 +168,6 @@ func ComicArchive(ext string) bool {
 		return false
 	}
 }
+
+// Classify supplies the string-valued classification used by staged jobs.
+func Classify(name, kind string) string { return string(Of(name, Kind(kind))) }

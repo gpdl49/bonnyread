@@ -12,12 +12,13 @@ import (
 	"strings"
 	"unicode"
 
+	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
@@ -152,7 +153,7 @@ func planTVSlot(ctx context.Context, catalog *ent.Client, row *ent.Download, slo
 		return none, fmt.Errorf("%w: %s", errTVImportRoot, issue)
 	}
 	// The TitleSlot's scheme, else the root's, else the built-in (DOM-044).
-	scheme, err := resolveTVScheme(ctx, catalog, titleSlot)
+	scheme, err := namingsvc.ResolveTVScheme(ctx, catalog, titleSlot)
 	if err != nil {
 		return none, fmt.Errorf("%w: %w", errTVImportName, err)
 	}
@@ -198,8 +199,8 @@ func checkTVImportPlannable(row *ent.Download) error {
 // renderTVDestination renders the library path of an episode file with the
 // resolved scheme. An invalid stored scheme or an empty component fails
 // planning rather than being rewritten.
-func renderTVDestination(titleSlot *ent.TitleSlot, scheme gen.NamingScheme, tv naming.TV, originalName string) (string, error) {
-	if hasNamingErrors(namingIssues(namingscheme.KindTv, scheme.Templates, scheme.Options)) {
+func renderTVDestination(titleSlot *ent.TitleSlot, scheme namingsvc.NamingScheme, tv naming.TV, originalName string) (string, error) {
+	if namingsvc.HasNamingErrors(namingsvc.NamingIssues(namingscheme.KindTv, scheme.Templates, scheme.Options)) {
 		return "", errTVImportName
 	}
 	// The same preference as Store.TVSeasonFolders, read in this Tx.
@@ -207,7 +208,7 @@ func renderTVDestination(titleSlot *ent.TitleSlot, scheme gen.NamingScheme, tv n
 	if seasonFolder == nil {
 		seasonFolder = titleSlot.Edges.SlotDefinition.SeasonFolder
 	}
-	rest, _ := renderTVScheme(scheme, tv, seasonFolder == nil || *seasonFolder, originalName)
+	rest, _ := namingsvc.RenderTVScheme(scheme, tv, seasonFolder == nil || *seasonFolder, originalName)
 	if rest == "" {
 		return "", errTVImportName
 	}

@@ -4,7 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -22,11 +24,11 @@ import (
 func TestTVImportRejectsSample(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, _, row := journaledTVFixture(t, database)
-		f.app.scans.importProber = runtimeProber{seconds: 90}
+		f.app.scans.SetImportProber(runtimeProber{seconds: 90})
 		f.app.store.Catalog.ImportReasonPolicy.Create().SetID(string(importpipeline.NoMediaFiles)).
 			SetAction(importreasonpolicy.ActionBlock).ExecX(f.Context())
 		f.must(f.work(f.start(tvImportAction)))
-		f.want(download.PhaseImportBlocked, sampleOnlyDetail)
+		f.want(download.PhaseImportBlocked, importing.SampleOnlyDetail)
 		wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomePending, "")
 		f.wantSlot(itemslot.CoverageNone, 0)
 		rejected := notificationsOf(t, f.app.store.Catalog, contract.ImportRejected)
@@ -43,7 +45,7 @@ func TestTVImportSampleIndeterminate(t *testing.T) {
 	t.Run("accepted by default", func(t *testing.T) {
 		checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 			f, _, row := journaledTVFixture(t, database)
-			f.app.scans.importProber = runtimeProber{}
+			f.app.scans.SetImportProber(runtimeProber{})
 			f.must(f.work(f.start(tvImportAction)))
 			f.want(download.PhaseImported, "library_file_recorded")
 			wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomeImported, "")
@@ -60,7 +62,7 @@ func TestTVImportSampleIndeterminate(t *testing.T) {
 	t.Run("blocked by policy", func(t *testing.T) {
 		checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 			f, _, row := journaledTVFixture(t, database)
-			f.app.scans.importProber = runtimeProber{}
+			f.app.scans.SetImportProber(runtimeProber{})
 			f.app.store.Catalog.ImportReasonPolicy.Create().SetID(string(importpipeline.SampleIndeterminate)).
 				SetAction(importreasonpolicy.ActionBlock).ExecX(f.Context())
 			f.must(f.work(f.start(tvImportAction)))
@@ -76,12 +78,12 @@ func TestTVImportSampleIndeterminate(t *testing.T) {
 func TestTVImportWaitsForProbeTool(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, _, row := journaledTVFixture(t, database)
-		f.app.scans.importProber = nil
+		f.app.scans.SetImportProber(nil)
 		work := f.start(tvImportAction)
 		if err := f.work(work); !isSnooze(err) {
 			t.Fatalf("import without ffprobe = %v, want a snooze", err)
 		}
-		f.want(download.PhaseImporting, probeToolMissingDetail)
+		f.want(download.PhaseImporting, importing.ProbeToolMissingDetail)
 
 		check := node.ToolMissingCheck{
 			Waiting: func(context.Context) ([]node.WaitingQueue, error) { return nil, nil },
@@ -104,11 +106,11 @@ func TestTVImportWaitsForProbeTool(t *testing.T) {
 
 		// Another node probed the source meanwhile.
 		prober := runtimeProber{seconds: 3600}
-		f.app.scans.importProber = prober
+		f.app.scans.SetImportProber(prober)
 		if _, err := f.app.probeSource(f.Context(), row.SourcePath); err != nil {
 			t.Fatal(err)
 		}
-		f.app.scans.importProber = nil
+		f.app.scans.SetImportProber(nil)
 		f.must(f.work(work))
 		f.want(download.PhaseImported, "library_file_recorded")
 		if waiting, err := f.app.probeWaitingImports(f.Context()); err != nil || len(waiting) != 0 {
@@ -131,10 +133,10 @@ func TestMovieImportRejectsSample(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
 		s := newStagingHarness(t, db, func(app *App) {
 			if app.scans != nil {
-				app.scans.importProber = runtimeProber{seconds: 30}
+				app.scans.SetImportProber(runtimeProber{seconds: 30})
 			}
 		})
 		s.complete(t, map[string][]byte{"movie.mp4": []byte("a short sample payload")})
-		s.wait(t, download.PhaseFailed, sampleOnlyDetail)
+		s.wait(t, download.PhaseFailed, importing.SampleOnlyDetail)
 	})
 }

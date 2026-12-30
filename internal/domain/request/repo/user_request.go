@@ -6,7 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/library"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -98,7 +99,7 @@ func CreateUserRequest(ctx context.Context, tx *store.Tx, input UserRequestInput
 		if len(active) != 0 {
 			return nil, &request.OverlapError{RequestIDs: active}
 		}
-		create.SetItemID(row.ID).SetTargetKey(library.ItemTargetKey(row.ID))
+		create.SetItemID(row.ID).SetTargetKey(model.ItemTargetKey(row.ID))
 	} else {
 		target, err := requestEntity(ctx, tx, scope)
 		if err != nil {
@@ -107,7 +108,7 @@ func CreateUserRequest(ctx context.Context, tx *store.Tx, input UserRequestInput
 		if units, err = admitTVScope(ctx, tx, req, target); err != nil {
 			return nil, err
 		}
-		create.SetEntityID(target.ID).SetTargetKey(library.EntityTargetKey(target.ID))
+		create.SetEntityID(target.ID).SetTargetKey(model.EntityTargetKey(target.ID))
 	}
 	if !input.BypassQuota {
 		usage, err := UserRequestQuota(ctx, tx, req.RequestedBy(), scope.Kind, input.Quota, now)

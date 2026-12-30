@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"context"
@@ -74,7 +75,7 @@ func checkTVEpisodeSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 		return decode[struct{ ID string }](t, w).ID
 	}
 	tvGroup := group("TV", tvMonitoringRootID)
-	movieRoot, err := defaultMovieRoot(ctx, h.core.store.Catalog)
+	movieRoot, err := libraryroots.DefaultMovieRoot(ctx, h.core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}
