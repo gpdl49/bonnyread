@@ -751,9 +751,13 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 	case "reindex":
 		kind = "item"
 	}
+	var metadata struct {
+		Creator string `json:"job_creator"`
+	}
+	_ = json.Unmarshal(job.Metadata, &metadata)
 	return map[string]any{
 		"id": strconv.FormatInt(job.ID, 10), "type": args.Action, "state": appJobState(job.State),
-		"createdAt": job.CreatedAt.UTC(), "startedAt": job.AttemptedAt, "finishedAt": job.FinalizedAt, "createdBy": args.Owner,
+		"createdAt": job.CreatedAt.UTC(), "startedAt": job.AttemptedAt, "finishedAt": job.FinalizedAt, "createdBy": metadata.Creator,
 		"target": map[string]string{"type": kind, "id": args.Target}, "progress": map[string]any{},
 	}
 }

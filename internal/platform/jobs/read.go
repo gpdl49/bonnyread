@@ -3,15 +3,16 @@ package jobs
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/riverqueue/river/rivertype"
@@ -108,7 +109,8 @@ func List(ctx context.Context, db *store.Store, tx *store.Tx, visible, cancel Pr
 	if err != nil {
 		return result, err
 	}
-	scope := identity.TokenHash(string(binding))
+	digest := sha256.Sum256(binding)
+	scope := hex.EncodeToString(digest[:])
 	var after struct {
 		Scope, Time string
 		ID          int64
