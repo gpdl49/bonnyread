@@ -99,6 +99,8 @@ func testAddLostReplyThenObserve(t *testing.T, category string) {
 			t.Error("incorrect client authentication")
 		}
 		switch r.URL.Query().Get("mode") {
+		case "version":
+			_, _ = w.Write([]byte(`{"nzbfast":"` + Version + `"}`))
 		case "addfile":
 			adds.Add(1)
 			query := r.URL.Query()
@@ -142,6 +144,10 @@ func testAddLostReplyThenObserve(t *testing.T, category string) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
+	// Warm the keep-alive connection before dropping a reply to the add.
+	if err := client.CheckVersion(ctx); err != nil {
+		t.Fatal(err)
+	}
 	var addErr error
 	if category == MovieCategory {
 		_, addErr = client.Add(ctx, marker, []byte("<nzb/>"))

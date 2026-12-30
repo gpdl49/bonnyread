@@ -10,26 +10,20 @@ import (
 	"net/http"
 )
 
-// endpointFailure keeps an underlying error available to callers without
-// rendering transport or parser diagnostics that can quote provider data.
-type endpointFailure struct {
-	operation string
-	cause     error
-}
-
-func (e endpointFailure) Error() string {
+// endpointError reports a safe diagnostic without retaining provider input.
+func endpointError(operation string, cause error) error {
 	var network net.Error
 	switch {
-	case errors.Is(e.cause, context.Canceled):
-		return e.operation + ": canceled"
-	case errors.Is(e.cause, context.DeadlineExceeded), errors.As(e.cause, &network) && network.Timeout():
-		return e.operation + ": timeout"
+	case errors.Is(cause, context.Canceled):
+		return fmt.Errorf("%s: %w", operation, context.Canceled)
+	case errors.Is(cause, context.DeadlineExceeded):
+		return fmt.Errorf("%s: %w", operation, context.DeadlineExceeded)
+	case errors.As(cause, &network) && network.Timeout():
+		return errors.New(operation + ": timeout")
 	default:
-		return e.operation
+		return errors.New(operation)
 	}
 }
-
-func (e endpointFailure) Unwrap() error { return e.cause }
 
 func tokenEndpointError(resp *http.Response) error {
 	var body struct {

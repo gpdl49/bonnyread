@@ -12,9 +12,12 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
 const (
@@ -30,27 +33,63 @@ var (
 	ErrUncertain = errors.New("NZBFast add outcome is unknown")
 )
 
+// ProxyResolver returns the effective proxy and its settings revision.
+type ProxyResolver func(context.Context) (*httpx.Proxy, string, error)
+
 type Client struct {
 	endpoint *url.URL
 	key      string
-	http     *http.Client
+	resolve  ProxyResolver
+
+	mu       sync.Mutex
+	http     *httpx.Client
+	revision string
 }
 
 func New(origin, key string) (*Client, error) {
+	return NewWithEgress(origin, key, nil)
+}
+
+// NewWithEgress resolves the current egress before each request and reuses
+// the transport while the proxy settings revision is current.
+func NewWithEgress(origin, key string, resolve ProxyResolver) (*Client, error) {
 	base, err := url.Parse(origin)
 	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" ||
 		base.User != nil || base.RawQuery != "" || base.Fragment != "" || key == "" {
 		return nil, errors.New("invalid NZBFast origin or credential")
 	}
-	return &Client{
-		endpoint: base.JoinPath("api"), key: key,
-		http: &http.Client{
-			Timeout: 10 * time.Second,
-			CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
-	}, nil
+	return &Client{endpoint: base.JoinPath("api"), key: key, resolve: resolve}, nil
+}
+
+func (client *Client) transport(ctx context.Context) (*httpx.Client, error) {
+	client.mu.Lock()
+	defer client.mu.Unlock()
+	var proxy *httpx.Proxy
+	var revision string
+	if client.resolve != nil {
+		var err error
+		proxy, revision, err = client.resolve(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if client.http != nil && client.revision == revision {
+		return client.http, nil
+	}
+	h, err := httpx.New(httpx.Policy{
+		Purpose: "nzbfast", Class: httpx.AdminConfigured, Host: client.endpoint.Hostname(),
+		Proxy: proxy, EnvironmentProxy: proxy == nil, DisableRetries: true,
+		Timeout: 10 * time.Second, MaxResponseBytes: maxResponse, UserAgent: "bonnyread/0.1.0",
+		DialTimeout: 30 * time.Second, TLSHandshakeTimeout: 10 * time.Second, IdleConnTimeout: 90 * time.Second,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if client.http != nil {
+		client.http.CloseIdleConnections()
+	}
+	client.http, client.revision = h, revision
+	return h, nil
 }
 
 type AddReceipt struct {
@@ -135,7 +174,14 @@ func (client *Client) request(ctx context.Context, method string, query url.Valu
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	response, err := client.http.Do(req)
+	h, err := client.transport(ctx)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errors.New("NZBFast egress unavailable")
+	}
+	response, err := h.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
