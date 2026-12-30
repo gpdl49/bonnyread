@@ -402,6 +402,3 @@ func (tx *Tx) PublishFor(ctx context.Context, topic, kind string, payload any, a
 	}
 	return err
 }
-
-// IsPostgres reports the dialect of this transaction.
-func (tx *Tx) IsPostgres() bool { return tx.postgres }
