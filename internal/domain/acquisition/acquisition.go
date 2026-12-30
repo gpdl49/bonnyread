@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/egress"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
@@ -50,13 +51,14 @@ func NewWithEgress(origin, key string, trackers, metadataProxy httpx.ProxyResolv
 	}
 	base.Path = "/" + strings.Trim(base.Path, "/")
 	policy := httpx.Policy{Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured,
-		Timeout: 10 * time.Second, MaxResponseBytes: maxDocument, DisableRetries: true, EnvironmentProxy: true,
+		Timeout: 10 * time.Second, MaxResponseBytes: maxDocument, DisableRetries: true,
 		UserAgent: "Go-http-client/1.1"}
-	indexer, err := httpx.NewWithEgress(policy, trackers)
+	indexer, err := egress.NewTrackerHTTPWithDefault(policy, trackers)
 	if err != nil {
 		return nil, err
 	}
 	policy.Purpose = "metadata"
+	policy.EnvironmentProxy = true
 	metadata, err := httpx.NewWithEgress(policy, metadataProxy)
 	if err != nil {
 		return nil, err
