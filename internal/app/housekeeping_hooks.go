@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
@@ -77,7 +79,7 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 			return nil
 		},
 		AfterMaintenance: func(register housekeeping.RegisterTask) error {
-			if err := app.registerTorrentSeeding(register); err != nil {
+			if err := downloads.RegisterSeeding(app.store, app.enqueueSeed, register); err != nil {
 				return err
 			}
 			if err := app.downloadCleanup().Register(register); err != nil {

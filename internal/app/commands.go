@@ -469,7 +469,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 			return nil, nil, errTorrentNotConfigured
 		}
 		clientTarget = clients[0].Target
-		captured := captureSeedObligation(candidate.Seed, clients[0].Settings)
+		captured := downloads.CaptureSeedObligation(candidate.Seed, clients[0].Settings)
 		obligation = &captured
 	}
 	// The blocklist may have grown since the search was evaluated (EVL-058).
@@ -849,7 +849,7 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 		if row.HeldClientID != "" {
 			body["heldClientId"] = row.HeldClientID
 		}
-		if torrent := torrentBody(row, policies); torrent != nil {
+		if torrent := downloads.TorrentBody(row, policies); torrent != nil {
 			body["torrent"] = torrent
 		}
 		// Running policy clocks with their thresholds (DLD-061).

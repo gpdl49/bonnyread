@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -153,7 +155,7 @@ func TestCrossSeededOverlap(t *testing.T) {
 		{[]string{"/data/movies/a/Movie/Movie.mkv"}, true},
 		{[]string{"/data/movies/a"}, true},
 	} {
-		got, err := crossSeeded(t.Context(), adapter(tc.paths...), own, "/data/movies/a/Movie")
+		got, err := downloads.CrossSeeded(t.Context(), adapter(tc.paths...), own, "/data/movies/a/Movie")
 		if err != nil || got != tc.want {
 			t.Errorf("%v: crossSeeded = %v %v, want %v", tc.paths, got, err, tc.want)
 		}

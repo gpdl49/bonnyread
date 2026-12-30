@@ -221,7 +221,7 @@ func tvTorrentClaim(ctx context.Context, catalog *ent.Client, candidate model.Re
 	if clients[0].Settings.Mode == torrentclient.Mode(torrenttransport.BlackholeMode) {
 		return store.TVTorrentClaim{}, problem(http.StatusConflict, "protocol_unsupported", "The torrent blackhole accepts movie grabs only.")
 	}
-	return store.TVTorrentClaim{Target: clients[0].Target, Obligation: captureSeedObligation(candidate.Seed, clients[0].Settings)}, nil
+	return store.TVTorrentClaim{Target: clients[0].Target, Obligation: downloads.CaptureSeedObligation(candidate.Seed, clients[0].Settings)}, nil
 }
 
 func (app *App) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot, candidate model.Release, indexerID string) error {

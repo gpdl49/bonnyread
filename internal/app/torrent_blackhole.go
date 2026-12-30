@@ -98,10 +98,10 @@ func (app *App) validateBlackhole(input gen.TorrentBlackholeSettings) (*model.Bl
 	if err != nil {
 		return nil, invalid("The completed folder must be an existing directory, given as an absolute path without symlinks.")
 	}
-	if completed == app.downloadDir || !pathWithin(app.downloadDir, completed) {
+	if completed == app.downloadDir || !downloads.PathWithin(app.downloadDir, completed) {
 		return nil, invalid("The completed folder must be inside the download folder.")
 	}
-	if watchPin == completedPin || pathWithin(watch, completed) || pathWithin(completed, watch) {
+	if watchPin == completedPin || downloads.PathWithin(watch, completed) || downloads.PathWithin(completed, watch) {
 		return nil, invalid("The watch and completed folders must not overlap.")
 	}
 	return &model.BlackholeClient{

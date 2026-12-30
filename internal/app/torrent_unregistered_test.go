@@ -75,9 +75,9 @@ func TestTorrentPublicUnregisteredNotReannounced(t *testing.T) {
 // obligation; linked data is removed without its data even when the client
 // removes data by default (DLD-101).
 func TestTorrentSeedingUnregisteredVoidsObligation(t *testing.T) {
-	after := seedUnregisteredAfter
-	seedUnregisteredAfter = 2
-	t.Cleanup(func() { seedUnregisteredAfter = after })
+	after := downloads.SeedUnregisteredAfter
+	downloads.SeedUnregisteredAfter = 2
+	t.Cleanup(func() { downloads.SeedUnregisteredAfter = after })
 	s := newSeedingHarness(t, map[string]string{"minimumratio": "5", "minimumseedtime": "9999999"}, boolPointer(true),
 		func(update *ent.TorrentClientUpdateOne) { update.SetRemoval(torrentclient.RemovalRemoveData) })
 	payload, library := s.importAndSeed()
