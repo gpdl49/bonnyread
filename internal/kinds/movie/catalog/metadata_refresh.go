@@ -185,7 +185,7 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 	if imdb := movieIMDbID(*movie); imdb != "" {
 		id := tx.Catalog.ExternalID.Query().Where(externalid.ItemIDEQ(itemID), externalid.ProviderEQ("imdb"),
 			externalid.NamespaceEQ("title"), externalid.ValueEQ(imdb), externalid.StateEQ(externalid.StateActive))
-		had, err := id.Exist(ctx)
+		had, err := id.Clone().Exist(ctx)
 		if err != nil {
 			return err
 		}

@@ -136,6 +136,11 @@ func (*tvSearchDispatchStub) Work(context.Context, *river.Job[managed.SearchQueu
 	return nil
 }
 
+// Provider merges schedule automatic renames, which these tests leave queued.
+type tvRenameStubArgs struct{}
+
+func (tvRenameStubArgs) Kind() string { return autoRenameJob }
+
 func (f *tvWorkerFixture) addIndexerWorkers(workers *river.Workers) {
 	app := f.app
 	river.AddWorker(workers, app.managed.DispatchWorker())
@@ -153,6 +158,7 @@ func (f *tvWorkerFixture) holdQueue(extraQueues ...string) {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, gate)
 	river.AddWorker(workers, &tvSearchDispatchStub{})
+	river.AddWorker(workers, river.WorkFunc(func(context.Context, *river.Job[tvRenameStubArgs]) error { return nil }))
 	river.AddWorker(workers, &worker{app: f.app})
 	river.AddWorker(workers, tv.NewImportRecoveryWorker(f.app.store))
 	river.AddWorker(workers, tv.NewPackWorker(f.app.tvPacks))
