@@ -11,29 +11,10 @@ import (
 
 	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
-	entsql "entgo.io/ent/dialect/sql"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
-
-func (db tvAcquisitionFixture) packRelease(t *testing.T, key string) model.Release {
-	t.Helper()
-	ctx := t.Context()
-	item := db.Catalog.Item.GetX(ctx, db.first.ItemID)
-	placement := db.Catalog.TitleSlot.GetX(ctx, db.first.TitleSlotID)
-	release := tvTestRelease(key)
-	release.TVPack = &model.TVPackOffer{
-		TitleSlotID: placement.ID, SeasonID: *item.ContainerID, RootID: placement.RootFolderID, Path: placement.Path,
-		FullSeason: true, Targets: []model.TVPackTarget{
-			{ItemSlotID: db.first.ID, Episode: 1, Gain: true},
-			{ItemSlotID: db.second.ID, Episode: 2, Gain: false},
-		},
-	}
-	return release
-}
 
 func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
@@ -78,21 +59,8 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 		if err := migrateCatalogDialect(ctx, db, engine, previous.Version()); err != nil {
 			t.Fatal(err)
 		}
-		// Seed a real active single with the old schema, using its existing
-		// writable catalog connection.
-		old := &Store{Catalog: ent.NewClient(ent.Driver(entsql.OpenDB(engine, db))), State: &State{DB: db}}
-		if config.IsPostgres() {
-			old.postgres, err = pgxpool.New(ctx, config.dsn)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer old.postgres.Close()
-		}
-
-		// These steps stop long before the migration that adds these columns.
-		storetest.AddLaterItemSlotColumns(t, db)
-		fixture := seedTVAcquisition(t, old)
-		insertLegacyTVActive(t, db, engine == dialect.Postgres, fixture.second.ID, "pre-pack-active")
+		fixture := storetest.SeedLegacyTVAcquisition(t, db, config.IsPostgres(), tvAcquisitionRoot)
+		insertLegacyTVActive(t, db, engine == dialect.Postgres, fixture.SecondItemSlotID, "pre-pack-active")
 		before := dumpTestTable(t, db, "tv_downloads")
 		if err := migrateCatalogDialect(ctx, db, engine, last.Version()); err != nil {
 			t.Fatal(err)
@@ -106,20 +74,19 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 		}
 		// Insert a reservation in the pre-worker schema using precisely its old
 		// columns. The submission migration must keep the existing claim.
-		pack := fixture.packRelease(t, "legacy-pack")
-		o := pack.TVPack
+		pack := tvTestRelease("legacy-pack")
 		_, err = db.ExecContext(ctx, Bind(config.IsPostgres(), `
 			INSERT INTO tv_pack_grabs
 			(id, created_at, search_job_id, search_created_at, requester_id, placement_path, release_id, indexer_id,
 			 release_title, release_size_bytes, nzb_url, full_season, title_slot_id, season_id, root_folder_id)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-			"legacy-pack", time.Now().UTC(), 43, time.Now().UTC(), "synthetic", o.Path, pack.ID, "indexer",
-			pack.Title, pack.SizeBytes, pack.NZBURL, true, o.TitleSlotID, o.SeasonID, o.RootID)
+			"legacy-pack", time.Now().UTC(), 43, time.Now().UTC(), "synthetic", fixture.Path, pack.ID, "indexer",
+			pack.Title, pack.SizeBytes, pack.NZBURL, true, fixture.TitleSlotID, fixture.SeasonID, tvAcquisitionRoot)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := db.ExecContext(ctx, Bind(config.IsPostgres(), `INSERT INTO tv_pack_grab_targets (grab_id, item_slot_id, episode, gain)
-			VALUES ('legacy-pack', ?, 1, ?)`), fixture.first.ID, true); err != nil {
+			VALUES ('legacy-pack', ?, 1, ?)`), fixture.FirstItemSlotID, true); err != nil {
 			t.Fatal(err)
 		}
 		claims := dumpTestTable(t, db, "tv_pack_grab_targets")

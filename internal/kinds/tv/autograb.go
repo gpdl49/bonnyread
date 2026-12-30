@@ -151,7 +151,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 	if err != nil {
 		return result, err
 	}
-	if _, err := tx.Catalog.PendingGrab.Delete().Where(append(ofSeason, pendinggrab.ExpiresAtLT(now))...).Exec(ctx); err != nil {
+	if _, err := tx.Catalog.PendingGrab.Delete().Where(append(ofSeason, pendinggrab.ExpiresAtLTE(now))...).Exec(ctx); err != nil {
 		return result, err
 	}
 	holds, err := tx.Catalog.PendingGrab.Query().Where(ofSeason...).Order(ent.Asc(pendinggrab.FieldID)).All(ctx)
@@ -259,6 +259,12 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 				row, code, err := s.commitTVGrab(ctx, tx, snapshot, indexers[j.IndexerID], j, now)
 				var hold *evaluation.GrabHold
 				if errors.As(err, &hold) {
+					hold.LimitLifetime(j.firstSeen)
+					if !hold.ExpiresAt.After(now) {
+						j.extra = append(j.extra, "HoldExpired")
+						refused = true
+						continue
+					}
 					j.deferred = hold
 					j.timed = hold.Defer(j.timed)
 					refused = true
@@ -321,10 +327,11 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 				result.DueAt = j.decision.Until
 			}
 			reason, params := pendinggrab.ReasonDelay, evaluation.DelayParams(j.decision)
+			var expires *time.Time
 			if j.deferred != nil {
-				reason, params = j.deferred.Reason, j.deferred.Params()
+				reason, params, expires = j.deferred.Reason, j.deferred.Params(), &j.deferred.ExpiresAt
 			}
-			err = saveTVHold(ctx, tx, snapshot, j, reason, params, j.decision.Until, nil)
+			err = saveTVHold(ctx, tx, snapshot, j, reason, params, j.decision.Until, expires)
 		case grabdecision.VerdictFallback:
 			expires := now.Add(evaluation.FallbackTTL)
 			if j.hold != nil && j.hold.Reason == pendinggrab.ReasonFallback && j.hold.ExpiresAt != nil {

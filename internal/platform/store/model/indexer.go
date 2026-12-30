@@ -59,3 +59,14 @@ type IndexerRelease struct {
 	// serialised. No P1 driver sets it.
 	LinkGroups []LinkGroup `json:"-"`
 }
+
+// TorrentPolicy holds optional indexer hints. Each nil field inherits the
+// behaviour in effect without an indexer override.
+type TorrentPolicy struct {
+	MinSeeders       *int     `json:"minSeeders,omitempty"`
+	SeedRatio        *float64 `json:"seedRatio,omitempty"`
+	SeedSeconds      *int64   `json:"seedSeconds,omitempty"`
+	PackSeedSeconds  *int64   `json:"packSeedSeconds,omitempty"`
+	PreferMagnet     *bool    `json:"preferMagnet,omitempty"`
+	RejectBlockedExt *bool    `json:"rejectBlockedExtensions,omitempty"`
+}

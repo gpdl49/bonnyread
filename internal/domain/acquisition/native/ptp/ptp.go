@@ -134,13 +134,13 @@ func (t *tracker) search(ctx context.Context, values url.Values) (response, erro
 		return response{}, err
 	}
 	trimmed := bytes.TrimSpace(body)
-	if len(trimmed) == 0 || trimmed[0] != '{' {
+	if native.HTMLResponse(trimmed) {
 		// PTP answers rejected credentials with its login page.
 		return response{}, native.Fail(native.ClassAuth)
 	}
 	var result response
 	if err := json.Unmarshal(trimmed, &result); err != nil {
-		return response{}, native.Fail(native.ClassTransient)
+		return response{}, native.Fail(native.ClassDefinition)
 	}
 	return result, nil
 }

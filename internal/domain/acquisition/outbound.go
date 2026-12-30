@@ -27,5 +27,10 @@ func BuildOutboundIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.So
 	if factory := factories[row.Driver]; factory != nil {
 		return factory(proxy, solver, beforeReplay)
 	}
-	return NewIndexerWithEgress(row.BaseURL, row.APIKey, proxy, solver, beforeReplay)
+	switch row.Driver {
+	case indexer.DriverNewznab, indexer.DriverTorznab:
+		return NewIndexerWithEgress(row.BaseURL, row.APIKey, proxy, solver, beforeReplay)
+	default:
+		return nil, &RequestError{Class: "definition"}
+	}
 }

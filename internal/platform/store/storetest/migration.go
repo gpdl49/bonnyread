@@ -71,22 +71,3 @@ func DumpSelect(t *testing.T, db *sql.DB, query string) []string {
 	}
 	return dump
 }
-
-// AddLaterItemSlotColumns lets today's client use item_slots on an older
-// schema. The returned function removes the columns again.
-func AddLaterItemSlotColumns(t *testing.T, db *sql.DB) (drop func()) {
-	t.Helper()
-	alter := func(changes ...string) {
-		t.Helper()
-		for _, change := range changes {
-			if _, err := db.ExecContext(t.Context(), "ALTER TABLE item_slots "+change); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	alter("ADD COLUMN target_edition_id bigint", "ADD COLUMN edition_locked boolean NOT NULL DEFAULT false")
-	return func() {
-		t.Helper()
-		alter("DROP COLUMN target_edition_id", "DROP COLUMN edition_locked")
-	}
-}

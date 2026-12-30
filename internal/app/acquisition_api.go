@@ -66,6 +66,10 @@ func valueOr[T any](value *T, fallback T) T {
 	return *value
 }
 
+func (app *App) ListIndexerCatalogue(ctx context.Context, params gen.ListIndexerCatalogueParams) (gen.IndexerCataloguePage, error) {
+	return httpapi.ListManagedIndexerCatalogue(ctx, app.managed, params)
+}
+
 func (app *App) ListDefinitionFeeds(ctx context.Context) ([]gen.DefinitionFeed, error) {
 	feeds, err := app.managed.ListDefinitionFeeds(ctx)
 	if err != nil {

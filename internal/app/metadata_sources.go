@@ -6,11 +6,12 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/sources"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 func (app *App) setupMetadata(ctx context.Context, config Config) (err error) {
 	app.metadataSources, err = sources.New(ctx, app.Credentials(), settings.DefaultProxy(app.store.Catalog, settings.Metadata()),
-		app.managed.RateLimiter, app.clock, sources.Origins{TVDB: config.TVDBOrigin, TMDb: config.TMDbOrigin})
+		app.managed.RateLimiter, app.clock, sources.Origins{TVDB: config.TVDBOrigin, TMDb: config.TMDbOrigin}, func() *store.Store { return app.store })
 	return err
 }
 

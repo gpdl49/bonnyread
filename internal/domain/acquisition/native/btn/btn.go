@@ -98,13 +98,13 @@ func (t *tracker) call(ctx context.Context, method string, params []any, result 
 	}
 	var response rpcResponse
 	if err := json.Unmarshal(data, &response); err != nil {
-		return native.Fail(native.ClassTransient)
+		return native.Fail(native.ClassDefinition)
 	}
 	if response.Error != nil {
 		return classify(response.Error.Code, response.Error.Message)
 	}
 	if result != nil && json.Unmarshal(response.Result, result) != nil {
-		return native.Fail(native.ClassTransient)
+		return native.Fail(native.ClassDefinition)
 	}
 	return nil
 }
@@ -213,7 +213,7 @@ func decodeTorrents(raw json.RawMessage) ([]torrent, error) {
 	}
 	var byID map[string]torrent
 	if err := json.Unmarshal(raw, &byID); err != nil {
-		return nil, native.Fail(native.ClassTransient)
+		return nil, native.Fail(native.ClassDefinition)
 	}
 	items := make([]torrent, 0, len(byID))
 	for _, item := range byID {

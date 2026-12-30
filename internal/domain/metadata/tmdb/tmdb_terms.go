@@ -2,6 +2,7 @@ package tmdb
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
@@ -22,23 +23,27 @@ type CoverEvictor interface {
 // TMDbTermsSweep purges the TMDb descriptions, ratings, certification text and
 // image references of every cached TMDb document past its 180-day deadline,
 // and evicts the referenced images, keeping ids, titles, years, release dates
-// and user state (MET-065–MET-067). Refresh roots past their deadline become
-// due now; a later full refresh restores the purged fields. Library rows hold
-// no TMDb-derived copies yet (MET-069), so documents and cached images are the
-// whole scope.
+// and user state (MET-065–MET-067). A later full refresh restores the
+// source-owned fields. Image evictions survive failed cache access.
 func TMDbTermsSweep(ctx context.Context, db *store.Store, covers CoverEvictor, now time.Time) (housekeeping.Result, error) {
-	purged, err := metadatarepo.New(db).PurgeExpiredMetadataDocs(ctx, string(SourceID), now, PurgeDocument)
-	if covers != nil {
-		for _, doc := range purged {
-			if len(doc.Images) == 0 {
-				continue
-			}
-			if evictErr := covers.EvictTMDbImages(ctx, doc.Images); evictErr != nil && err == nil {
-				err = evictErr
-			}
-		}
+	repo := metadatarepo.New(db)
+	purged, err := repo.PurgeExpiredMetadataDocs(ctx, string(SourceID), now, PurgeDocument, covers != nil)
+	result := housekeeping.Result{Deleted: len(purged)}
+	if covers == nil {
+		return result, err
 	}
-	return housekeeping.Result{Deleted: len(purged)}, err
+	pending, loadErr := repo.PendingImageEvictions(ctx, string(SourceID))
+	if loadErr != nil {
+		return result, errors.Join(err, loadErr)
+	}
+	for _, batch := range pending {
+		if evictErr := covers.EvictTMDbImages(ctx, batch.PendingImageEvictions); evictErr != nil {
+			err = errors.Join(err, evictErr)
+			continue
+		}
+		err = errors.Join(err, repo.AcknowledgeImageEvictions(ctx, batch))
+	}
+	return result, err
 }
 
 func TMDbTermsTask(db *store.Store, covers CoverEvictor, now func() time.Time) housekeeping.Task {

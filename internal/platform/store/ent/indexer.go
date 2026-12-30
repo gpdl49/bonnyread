@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -41,6 +42,12 @@ type Indexer struct {
 	Priority int `json:"priority,omitempty"`
 	// MovieCategories holds the value of the "movie_categories" field.
 	MovieCategories []int `json:"movie_categories,omitempty"`
+	// TvCategories holds the value of the "tv_categories" field.
+	TvCategories []int `json:"tv_categories,omitempty"`
+	// TorrentPolicy holds the value of the "torrent_policy" field.
+	TorrentPolicy *model.TorrentPolicy `json:"torrent_policy,omitempty"`
+	// DownloadClientHint holds the value of the "download_client_hint" field.
+	DownloadClientHint *string `json:"download_client_hint,omitempty"`
 	// Tags holds the value of the "tags" field.
 	Tags []string `json:"tags,omitempty"`
 	// SearchParameters holds the value of the "search_parameters" field.
@@ -73,6 +80,8 @@ type Indexer struct {
 type IndexerEdges struct {
 	// State holds the value of the state edge.
 	State *IndexerState `json:"state,omitempty"`
+	// HintedClient holds the value of the hinted_client edge.
+	HintedClient *TorrentClient `json:"hinted_client,omitempty"`
 	// Releases holds the value of the releases edge.
 	Releases []*IndexerDiscoveredRelease `json:"releases,omitempty"`
 	// Searches holds the value of the searches edge.
@@ -81,7 +90,7 @@ type IndexerEdges struct {
 	IrcChannels []*IrcChannel `json:"irc_channels,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes [5]bool
 }
 
 // StateOrErr returns the State value or an error if the edge
@@ -95,10 +104,21 @@ func (e IndexerEdges) StateOrErr() (*IndexerState, error) {
 	return nil, &NotLoadedError{edge: "state"}
 }
 
+// HintedClientOrErr returns the HintedClient value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e IndexerEdges) HintedClientOrErr() (*TorrentClient, error) {
+	if e.HintedClient != nil {
+		return e.HintedClient, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: torrentclient.Label}
+	}
+	return nil, &NotLoadedError{edge: "hinted_client"}
+}
+
 // ReleasesOrErr returns the Releases value or an error if the edge
 // was not loaded in eager-loading.
 func (e IndexerEdges) ReleasesOrErr() ([]*IndexerDiscoveredRelease, error) {
-	if e.loadedTypes[1] {
+	if e.loadedTypes[2] {
 		return e.Releases, nil
 	}
 	return nil, &NotLoadedError{edge: "releases"}
@@ -107,7 +127,7 @@ func (e IndexerEdges) ReleasesOrErr() ([]*IndexerDiscoveredRelease, error) {
 // SearchesOrErr returns the Searches value or an error if the edge
 // was not loaded in eager-loading.
 func (e IndexerEdges) SearchesOrErr() ([]*IndexerSearch, error) {
-	if e.loadedTypes[2] {
+	if e.loadedTypes[3] {
 		return e.Searches, nil
 	}
 	return nil, &NotLoadedError{edge: "searches"}
@@ -116,7 +136,7 @@ func (e IndexerEdges) SearchesOrErr() ([]*IndexerSearch, error) {
 // IrcChannelsOrErr returns the IrcChannels value or an error if the edge
 // was not loaded in eager-loading.
 func (e IndexerEdges) IrcChannelsOrErr() ([]*IrcChannel, error) {
-	if e.loadedTypes[3] {
+	if e.loadedTypes[4] {
 		return e.IrcChannels, nil
 	}
 	return nil, &NotLoadedError{edge: "irc_channels"}
@@ -127,13 +147,13 @@ func (*Indexer) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case indexer.FieldMovieCategories, indexer.FieldTags, indexer.FieldSearchParameters, indexer.FieldLimits, indexer.FieldSettings, indexer.FieldIrcSettings:
+		case indexer.FieldMovieCategories, indexer.FieldTvCategories, indexer.FieldTorrentPolicy, indexer.FieldTags, indexer.FieldSearchParameters, indexer.FieldLimits, indexer.FieldSettings, indexer.FieldIrcSettings:
 			values[i] = new([]byte)
 		case indexer.FieldEnableInteractiveSearch, indexer.FieldEnableAutoSearch, indexer.FieldEnableRss, indexer.FieldEnableIrc:
 			values[i] = new(sql.NullBool)
 		case indexer.FieldPriority, indexer.FieldRssIntervalMinutes, indexer.FieldVersion:
 			values[i] = new(sql.NullInt64)
-		case indexer.FieldID, indexer.FieldName, indexer.FieldProxyID, indexer.FieldSolverID, indexer.FieldDriver, indexer.FieldBaseURL, indexer.FieldAPIKey, indexer.FieldDefinitionID, indexer.FieldDefinitionPin, indexer.FieldIrcDefinitionID:
+		case indexer.FieldID, indexer.FieldName, indexer.FieldProxyID, indexer.FieldSolverID, indexer.FieldDriver, indexer.FieldBaseURL, indexer.FieldAPIKey, indexer.FieldDownloadClientHint, indexer.FieldDefinitionID, indexer.FieldDefinitionPin, indexer.FieldIrcDefinitionID:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -225,6 +245,29 @@ func (_m *Indexer) assignValues(columns []string, values []any) error {
 				if err := json.Unmarshal(*value, &_m.MovieCategories); err != nil {
 					return fmt.Errorf("unmarshal field movie_categories: %w", err)
 				}
+			}
+		case indexer.FieldTvCategories:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field tv_categories", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.TvCategories); err != nil {
+					return fmt.Errorf("unmarshal field tv_categories: %w", err)
+				}
+			}
+		case indexer.FieldTorrentPolicy:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field torrent_policy", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.TorrentPolicy); err != nil {
+					return fmt.Errorf("unmarshal field torrent_policy: %w", err)
+				}
+			}
+		case indexer.FieldDownloadClientHint:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field download_client_hint", values[i])
+			} else if value.Valid {
+				_m.DownloadClientHint = new(string)
+				*_m.DownloadClientHint = value.String
 			}
 		case indexer.FieldTags:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -320,6 +363,11 @@ func (_m *Indexer) QueryState() *IndexerStateQuery {
 	return NewIndexerClient(_m.config).QueryState(_m)
 }
 
+// QueryHintedClient queries the "hinted_client" edge of the Indexer entity.
+func (_m *Indexer) QueryHintedClient() *TorrentClientQuery {
+	return NewIndexerClient(_m.config).QueryHintedClient(_m)
+}
+
 // QueryReleases queries the "releases" edge of the Indexer entity.
 func (_m *Indexer) QueryReleases() *IndexerDiscoveredReleaseQuery {
 	return NewIndexerClient(_m.config).QueryReleases(_m)
@@ -393,6 +441,17 @@ func (_m *Indexer) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("movie_categories=")
 	builder.WriteString(fmt.Sprintf("%v", _m.MovieCategories))
+	builder.WriteString(", ")
+	builder.WriteString("tv_categories=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TvCategories))
+	builder.WriteString(", ")
+	builder.WriteString("torrent_policy=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TorrentPolicy))
+	builder.WriteString(", ")
+	if v := _m.DownloadClientHint; v != nil {
+		builder.WriteString("download_client_hint=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("tags=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Tags))

@@ -161,7 +161,7 @@ func (c *Client) authenticate(ctx context.Context, explicit *Credentials) (strin
 				return "", err
 			}
 		}
-		token, err := c.loginRequest(ctx, credentials)
+		token, err := c.loginRequest(ctx, credentials, explicit == nil)
 		if err != nil {
 			return "", err
 		}
@@ -195,7 +195,7 @@ func (c *Client) loadCredentials(ctx context.Context) (Credentials, error) {
 	return credentials, nil
 }
 
-func (c *Client) loginRequest(ctx context.Context, credentials Credentials) (string, error) {
+func (c *Client) loginRequest(ctx context.Context, credentials Credentials, active bool) (string, error) {
 	if credentials.APIKey == "" {
 		return "", authError()
 	}
@@ -209,7 +209,10 @@ func (c *Client) loginRequest(ctx context.Context, credentials Credentials) (str
 	var result response[struct {
 		Token string `json:"token"`
 	}]
-	if _, err := c.request(ctx, http.MethodPost, "/login", nil, body, "", &result); err != nil {
+	if status, err := c.request(ctx, http.MethodPost, "/login", nil, body, "", &result); err != nil {
+		if active && c.rejected != nil && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
+			c.rejected(ctx, credentials)
+		}
 		if _, ok := errors.AsType[*metadata.AuthError](err); ok || ctx.Err() != nil {
 			return "", err
 		}
