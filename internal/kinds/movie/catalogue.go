@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
 const Slot = "1080p"
@@ -55,7 +56,7 @@ func AuthorizeMonitor(ctx context.Context, catalog *ent.Client, principal access
 	return access.AuthorizeMutation(principal, "library:create", target)
 }
 
-func (s *Catalogue) Monitor(ctx context.Context, tx *store.Tx, principal access.Principal, input acquisition.Movie, searchOnAdd bool, providerErr error) (*catalogrow.Movie, error) {
+func (s *Catalogue) Monitor(ctx context.Context, tx *store.Tx, principal access.Principal, input acquisition.Movie, searchOnAdd bool, providerErr error, minimum ...titleslot.MinimumAvailability) (*catalogrow.Movie, error) {
 	if providerErr != nil {
 		return nil, providerErr
 	}
@@ -93,8 +94,14 @@ func (s *Catalogue) Monitor(ctx context.Context, tx *store.Tx, principal access.
 			return nil, problem(409, "title_exists", "This movie already exists in the library")
 		}
 	}
+	var availability *titleslot.MinimumAvailability
+	if len(minimum) > 0 && minimum[0] != "" {
+		availability = &minimum[0]
+	} else if strings.HasPrefix(input.ID, "tmdb:") {
+		availability = new(titleslot.MinimumAvailabilityReleased)
+	}
 	view, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: input.Title, Year: input.Year,
-		RuntimeMinutes: input.RuntimeMinutes, Slot: Slot, ExternalIDs: append([]string{input.ID}, input.ExternalIDs...)})
+		RuntimeMinutes: input.RuntimeMinutes, MinimumAvailability: availability, Slot: Slot, ExternalIDs: append([]string{input.ID}, input.ExternalIDs...)})
 	if errors.Is(err, moviecatalog.ErrMovieHasNoSlot) {
 		return nil, problem(409, "conflict", "Configure a default movie root folder and a movie quality profile before monitoring a movie")
 	}

@@ -21,10 +21,11 @@ import (
 )
 
 type MetadataRefresh struct {
-	Store  *store.Store
-	Source metadata.Fetcher
-	Now    func() time.Time
-	Random func() float64
+	Store            *store.Store
+	Source           metadata.Fetcher
+	Now              func() time.Time
+	Random           func() float64
+	WakeAvailability func(context.Context, *store.Tx, int64) error
 }
 
 // RefreshMovie is the interactive entry point for a single library movie.
@@ -72,7 +73,7 @@ func (worker MetadataRefresh) ApplyMetadataRoot(ctx context.Context, root *ent.M
 		FetchedAt: now, HardMaxAge: tmdb.HardMaxAge}
 	if errors.Is(err, metadata.ErrNotFound) {
 		_, saved, saveErr := catalog.ApplyMovieMetadata(ctx, worker.Store, root, nil, input, nil,
-			metadatarepo.RefreshOutcome{At: now, NextDueAt: now.Add(refresh.MovieInterval(nil, now))})
+			metadatarepo.RefreshOutcome{At: now, NextDueAt: now.Add(refresh.MovieInterval(nil, now))}, nil)
 		return refresh.Result{Outcome: refresh.OutcomeNotFound, Err: err, Root: saved}, saveErr
 	}
 	if err != nil {
@@ -113,7 +114,7 @@ func (worker MetadataRefresh) ApplyMetadataRoot(ctx context.Context, root *ent.M
 	}
 	due := refresh.NextDue(refresh.MovieInterval(releases, now), now, &deadline, random)
 	changed, saved, err := catalog.ApplyMovieMetadata(ctx, worker.Store, root, record, input, revalidated,
-		metadatarepo.RefreshOutcome{At: now, Success: true, NextDueAt: due})
+		metadatarepo.RefreshOutcome{At: now, Success: true, NextDueAt: due}, worker.WakeAvailability)
 	if errors.Is(err, catalog.ErrMovieRevalidationStale) {
 		return worker.failed(ctx, root, now, err)
 	}

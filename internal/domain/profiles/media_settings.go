@@ -10,8 +10,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 )
 
 var propersByStored = map[mediasettings.PropersRepacks]evaluate.Propers{
@@ -36,16 +38,29 @@ func LoadPropers(ctx context.Context, client *ent.Client, kind mediasettings.Med
 
 // SaveMediaSettings writes a kind's settings, re-evaluates its Delay holds and
 // publishes the change.
-func (app *Service) SaveMediaSettings(ctx context.Context, tx *store.Tx, kind mediasettings.MediaKind, propers mediasettings.PropersRepacks) (*ent.MediaSettings, error) {
+func (app *Service) SaveMediaSettings(ctx context.Context, tx *store.Tx, kind mediasettings.MediaKind, propers mediasettings.PropersRepacks, delay ...*int) (*ent.MediaSettings, error) {
 	row, err := tx.Catalog.MediaSettings.Query().Where(mediasettings.MediaKindEQ(kind)).Only(ctx)
+	var days *int
+	if len(delay) != 0 {
+		days = delay[0]
+	}
+	changedDelay := days != nil && (row == nil || row.MovieAvailabilityDelayDays != *days)
 	switch {
 	case ent.IsNotFound(err):
-		row, err = tx.Catalog.MediaSettings.Create().SetMediaKind(kind).SetPropersRepacks(propers).Save(ctx)
-	case err == nil && row.PropersRepacks != propers:
-		row, err = row.Update().SetPropersRepacks(propers).AddVersion(1).Save(ctx)
+		row, err = tx.Catalog.MediaSettings.Create().SetMediaKind(kind).SetPropersRepacks(propers).
+			SetNillableMovieAvailabilityDelayDays(days).Save(ctx)
+	case err == nil && (row.PropersRepacks != propers || changedDelay):
+		row, err = row.Update().SetPropersRepacks(propers).SetNillableMovieAvailabilityDelayDays(days).AddVersion(1).Save(ctx)
 	}
 	if err != nil {
 		return nil, err
+	}
+	if changedDelay {
+		if err := tx.Catalog.SearchIntent.Update().Where(searchintent.HasItemWith(item.KindEQ(item.KindMovie)),
+			searchintent.StateEQ(searchintent.StateQueued), searchintent.LaneNEQ(searchintent.LaneUser)).
+			ClearNotBefore().Exec(ctx); err != nil {
+			return nil, err
+		}
 	}
 	if err := app.resolveKindHolds(ctx, tx, kind); err != nil {
 		return nil, err
@@ -90,7 +105,7 @@ func StoredPropers(policy evaluate.Propers) (mediasettings.PropersRepacks, bool)
 
 // ReplaceMediaSettings saves a kind's settings. Delay holds of the kind are
 // re-evaluated under the new policy (EVL-079).
-func (app *Service) ReplaceMediaSettings(ctx context.Context, stored mediasettings.MediaKind, propers mediasettings.PropersRepacks, policy string) (*ent.MediaSettings, error) {
+func (app *Service) ReplaceMediaSettings(ctx context.Context, stored mediasettings.MediaKind, propers mediasettings.PropersRepacks, policy string, delay ...*int) (*ent.MediaSettings, error) {
 	var body *ent.MediaSettings
 	err := app.transact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if mediasettings.MediaKindValidator(stored) != nil {
@@ -99,14 +114,17 @@ func (app *Service) ReplaceMediaSettings(ctx context.Context, stored mediasettin
 		if propers == "" {
 			return profileError("validation_failed", "Unknown propers and repacks policy.")
 		}
-		row, err := app.SaveMediaSettings(ctx, tx, stored, propers)
+		if len(delay) != 0 && delay[0] != nil && stored != mediasettings.MediaKindMovie {
+			return profileError("validation_failed", "Movie availability delay applies only to movies.")
+		}
+		row, err := app.SaveMediaSettings(ctx, tx, stored, propers, delay...)
 		if err != nil {
 			return err
 		}
 		body = row
 		return audit.Record(identity.AuditRecord{Action: "media_settings.updated", TargetType: "media_settings", TargetID: string(stored),
 			TargetName: string(stored), Outcome: auditevent.OutcomeOk,
-			Diff: map[string]any{"after": map[string]any{"propersRepacks": policy}}})
+			Diff: map[string]any{"after": map[string]any{"propersRepacks": policy, "movieAvailabilityDelayDays": row.MovieAvailabilityDelayDays}}})
 	})
 	return body, err
 }

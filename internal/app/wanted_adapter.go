@@ -77,6 +77,10 @@ func wantedItemBody(row wanted.Row) gen.WantedItem {
 		ItemKind: gen.WantedItemItemKind(row.ItemKind), Title: row.ItemTitle, ReleaseAt: row.ReleaseAt, ReleasedAt: row.ReleasedAt,
 		Coverage: gen.WantedItemCoverage(row.Coverage), Reasons: make([]gen.WantedItemReasons, 0, len(row.Reasons)),
 		SeasonNumber: row.SeasonNumber, EpisodeNumber: row.EpisodeNumber}
+	if status := row.MovieAvailability; status != nil {
+		minimum, pending := gen.MovieMinimumAvailability(status.Minimum), !status.Available
+		out.MinimumAvailability, out.AvailableOn, out.AvailabilityPending = &minimum, status.On, &pending
+	}
 	for _, reason := range row.Reasons {
 		out.Reasons = append(out.Reasons, gen.WantedItemReasons(reason))
 	}
@@ -100,6 +104,7 @@ func (app *App) ListWantedMissing(ctx context.Context, params gen.ListWantedMiss
 	if err != nil {
 		return gen.WantedPage{}, httpapi.WantedProblem(err)
 	}
+	f.ShowUnavailableMovies = true
 	return wantedPageBody(app.wantedQueries(app.store.Catalog).Missing(ctx, f))
 }
 

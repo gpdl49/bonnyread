@@ -134,8 +134,17 @@ func EnsureRequestedMovie(ctx context.Context, tx *store.Tx, itemID int64, slotD
 	}
 	titleSlotID := plan.TitleSlotID
 	if titleSlotID == 0 {
-		ts, err := tx.Catalog.TitleSlot.Create().SetTitleID(titleID).SetSlotDefinitionID(slotDefinitionID).
-			SetRootFolderID(plan.RootFolderID).SetPath(plan.Path).SetQualityProfileID(plan.QualityProfileID).Save(ctx)
+		create := tx.Catalog.TitleSlot.Create().SetTitleID(titleID).SetSlotDefinitionID(slotDefinitionID).
+			SetRootFolderID(plan.RootFolderID).SetPath(plan.Path).SetQualityProfileID(plan.QualityProfileID)
+		native, err := tx.Catalog.ExternalID.Query().Where(externalid.ItemIDEQ(itemID), externalid.ProviderEQ("tmdb"),
+			externalid.NamespaceEQ("movie"), externalid.StateEQ(externalid.StateActive)).Exist(ctx)
+		if err != nil {
+			return nil, false, err
+		}
+		if native {
+			create.SetMinimumAvailability(titleslot.MinimumAvailabilityReleased)
+		}
+		ts, err := create.Save(ctx)
 		if err != nil {
 			return nil, false, err
 		}

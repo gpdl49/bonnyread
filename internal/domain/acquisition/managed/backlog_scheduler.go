@@ -2,6 +2,7 @@ package managed
 
 import (
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 
@@ -423,6 +424,15 @@ func (app *Service) dispatchSearchIntent(ctx context.Context, tx *store.Tx, inte
 	}
 	if err != nil {
 		return false, err
+	}
+	if it.Kind == item.KindMovie && intent.Lane != searchintent.LaneUser {
+		status, err := movieavailability.ForItem(ctx, tx.Catalog, it.ID, slot.TitleSlotID, now)
+		if err != nil {
+			return false, err
+		}
+		if !status.Available {
+			return false, intent.Update().SetNotBefore(status.WakeAt()).Exec(ctx)
+		}
 	}
 	route := app.routeSearch(it, intent.Lane)
 	state := budgets[route.ID] // unchecked reads as no indexer

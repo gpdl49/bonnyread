@@ -62,7 +62,8 @@ const (
 	ProperForOldFile     Code = "ProperForOldFile"
 	PropersDisabled      Code = "PropersDisabled"
 
-	Delay Code = "Delay"
+	Delay        Code = "Delay"
+	Availability Code = "Availability"
 
 	SupersededBy Code = "SupersededBy"
 	HeldBy       Code = "HeldBy"

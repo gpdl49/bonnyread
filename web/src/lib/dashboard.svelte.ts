@@ -27,6 +27,7 @@ export class Dashboard {
   streamState = $state<'connecting' | 'live' | 'polling'>('connecting');
   items = $state<Schema['Item'][]>([]);
   downloads = $state<Schema['Download'][]>([]);
+  waitingMovies = $state<Schema['WantedItem'][]>([]);
   releases = $state<Schema['ReleaseResult'][]>([]);
   searchId = $state('');
   searchOutcome = $state<Schema['IndexerCompletedEvent']>();
@@ -208,14 +209,25 @@ export class Dashboard {
     }
   }
 
-  async monitor(metadataId = fixtureId) {
+  async monitor(metadataId = fixtureId, minimumAvailability?: Schema['MovieMinimumAvailability']) {
     await this.act(`monitor:${metadataId}`, async (header) => {
       const item = await read(this.api.POST('/api/v1/items', {
         params: { header },
-        body: { metadataId }
+        body: { metadataId, minimumAvailability }
       }));
       this.items = [...this.items.filter((current) => current.id !== item.id), item];
       this.notice = `Monitoring ${item.title}.`;
+    });
+  }
+
+  async setMovieAvailability(itemId: string, minimumAvailability: Schema['MovieMinimumAvailability']) {
+    await this.act(`availability:${itemId}`, async () => {
+      await request(this.api.PUT('/api/v1/items/{itemId}/availability', {
+        params: { path: { itemId } },
+        body: { minimumAvailability }
+      }));
+      this.items = await this.getItems();
+      this.notice = 'Minimum availability updated.';
     });
   }
 
@@ -464,15 +476,18 @@ export class Dashboard {
     const searchId = this.searchId;
     const jobIds = [...this.jobIds];
     const revision = this.revision;
-    const [items, downloads, results, ...jobs] = await Promise.allSettled([
+    const [items, downloads, wanted, results, ...jobs] = await Promise.allSettled([
       this.getItems().catch(withoutLibrary),
       this.getDownloads().catch(withoutLibrary),
+      readPages((cursor) => read(this.api.GET('/api/v1/wanted/missing', {
+        params: { query: { mediaKind: 'movie', limit: pageSize, cursor } }
+      }))).catch(withoutLibrary),
       searchId ? this.getReleases(searchId) : Promise.resolve([]),
       ...jobIds.map((id) => this.getJob(id))
     ]);
     if (this.disposed || this.session !== 'ready' || revision !== this.revision) return;
 
-    const failures = [items, downloads, results, ...jobs]
+    const failures = [items, downloads, wanted, results, ...jobs]
       .filter((result) => result.status === 'rejected');
     if (failures.some(({ reason }) => reason instanceof APIError && reason.status === 401)) {
       this.signInRequired();
@@ -482,6 +497,8 @@ export class Dashboard {
     const errors = [];
     if (items.status === 'fulfilled') this.items = items.value;
     else errors.push(`Library · ${describe(items.reason)}`);
+    if (wanted.status === 'fulfilled') this.waitingMovies = wanted.value.filter((item) => item.availabilityPending);
+    else errors.push(`Wanted · ${describe(wanted.reason)}`);
     if (downloads.status === 'fulfilled') this.downloads = downloads.value;
     else errors.push(`Activity · ${describe(downloads.reason)}`);
     if (searchId === this.searchId) {

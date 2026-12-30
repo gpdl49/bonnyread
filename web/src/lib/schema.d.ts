@@ -3362,6 +3362,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{itemId}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a movie slot's minimum availability */
+        put: operations["setMovieAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{itemId}/release-decisions": {
         parameters: {
             query?: never;
@@ -6334,7 +6351,10 @@ export interface components {
             items: components["schemas"]["AuditEvent"][];
             nextCursor: string | null;
         };
+        /** @enum {string} */
+        MovieMinimumAvailability: "announced" | "in_cinemas" | "released";
         MonitorMovie: {
+            minimumAvailability?: components["schemas"]["MovieMinimumAvailability"];
             metadataId: string;
             /** @description Queue a search for the movie's slots in the `added` lane once it is monitored. Omitted means false. */
             searchOnAdd?: boolean;
@@ -6529,6 +6549,10 @@ export interface components {
             nextCursor: string | null;
         };
         WantedItem: {
+            minimumAvailability?: components["schemas"]["MovieMinimumAvailability"];
+            /** Format: date-time */
+            availableOn?: string;
+            availabilityPending?: boolean;
             itemSlotId: string;
             itemId: string;
             titleId: string;
@@ -6551,7 +6575,7 @@ export interface components {
             releasedAt?: string;
             /** @enum {string} */
             coverage: "none" | "partial" | "complete";
-            reasons: ("missing" | "cutoff_unmet" | "cf_below_cutoff")[];
+            reasons: ("missing" | "cutoff_unmet" | "cf_below_cutoff" | "awaiting_availability")[];
             seriesId?: components["schemas"]["TVCatalogID"];
             seriesTitle?: string;
             seasonNumber?: number;
@@ -6580,6 +6604,10 @@ export interface components {
             itemId: string;
         };
         Item: {
+            minimumAvailability?: components["schemas"]["MovieMinimumAvailability"];
+            /** Format: date-time */
+            availableOn?: string;
+            availabilityPending?: boolean;
             id: string;
             /** @description The library Title of the movie, which issue reports name (createIssue). */
             titleId?: components["schemas"]["LocalID"];
@@ -9738,9 +9766,13 @@ export interface components {
          */
         PropersRepacks: "preferAndUpgrade" | "doNotUpgrade" | "doNotPrefer";
         MediaSettingsInput: {
+            /** @description Global movie availability delay (library.movie_availability_delay_days), in days. */
+            movieAvailabilityDelayDays?: number;
             propersRepacks: components["schemas"]["PropersRepacks"];
         };
         MediaSettings: {
+            /** @description Global movie availability delay (library.movie_availability_delay_days), in days. */
+            movieAvailabilityDelayDays?: number;
             mediaKind: components["schemas"]["LibraryMediaKind"];
             propersRepacks: components["schemas"]["PropersRepacks"];
             /** @description Zero for a kind that was never saved. */
@@ -16454,6 +16486,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FreeSpaceSettings"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setMovieAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Slot definition ID. Omit to edit the movie's displayed slot. */
+                    slotId?: string;
+                    minimumAvailability: components["schemas"]["MovieMinimumAvailability"];
+                };
+            };
+        };
+        responses: {
+            /** @description Availability updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

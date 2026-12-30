@@ -5082,6 +5082,37 @@ paths:
                 $ref: '#/components/schemas/FreeSpaceSettings'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/items/{itemId}/availability:
+    put:
+      operationId: setMovieAvailability
+      summary: Set a movie slot's minimum availability
+      x-permission: library:update
+      x-scope:
+        kind: movie
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [minimumAvailability]
+              properties:
+                slotId:
+                  type: string
+                  description: Slot definition ID. Omit to edit the movie's displayed slot.
+                minimumAvailability:
+                  $ref: '#/components/schemas/MovieMinimumAvailability'
+      responses:
+        '204':
+          description: Availability updated.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/items/{itemId}/release-decisions:
     get:
       operationId: listReleaseDecisions
@@ -10722,12 +10753,17 @@ components:
           type:
             - string
             - 'null'
+    MovieMinimumAvailability:
+      type: string
+      enum: [announced, in_cinemas, released]
     MonitorMovie:
       type: object
       additionalProperties: false
       required:
         - metadataId
       properties:
+        minimumAvailability:
+          $ref: '#/components/schemas/MovieMinimumAvailability'
         metadataId:
           type: string
           minLength: 1
@@ -11249,6 +11285,13 @@ components:
         - coverage
         - reasons
       properties:
+        minimumAvailability:
+          $ref: '#/components/schemas/MovieMinimumAvailability'
+        availableOn:
+          type: string
+          format: date-time
+        availabilityPending:
+          type: boolean
         itemSlotId:
           type: string
         itemId:
@@ -11315,10 +11358,12 @@ components:
               - missing
               - cutoff_unmet
               - cf_below_cutoff
+              - awaiting_availability
             x-enum-varnames:
               - WantedReasonMissing
               - WantedReasonCutoffUnmet
               - WantedReasonFormatBelowCutoff
+              - WantedReasonAwaitingAvailability
         seriesId:
           $ref: '#/components/schemas/TVCatalogID'
         seriesTitle:
@@ -11411,6 +11456,13 @@ components:
         - monitored
         - files
       properties:
+        minimumAvailability:
+          $ref: '#/components/schemas/MovieMinimumAvailability'
+        availableOn:
+          type: string
+          format: date-time
+        availabilityPending:
+          type: boolean
         id:
           type: string
         titleId:
@@ -19671,6 +19723,11 @@ components:
       required:
         - propersRepacks
       properties:
+        movieAvailabilityDelayDays:
+          type: integer
+          minimum: -36500
+          maximum: 36500
+          description: Global movie availability delay (library.movie_availability_delay_days), in days.
         propersRepacks:
           $ref: '#/components/schemas/PropersRepacks'
     MediaSettings:
@@ -19680,6 +19737,11 @@ components:
         - propersRepacks
         - version
       properties:
+        movieAvailabilityDelayDays:
+          type: integer
+          minimum: -36500
+          maximum: 36500
+          description: Global movie availability delay (library.movie_availability_delay_days), in days.
         mediaKind:
           $ref: '#/components/schemas/LibraryMediaKind'
         propersRepacks:

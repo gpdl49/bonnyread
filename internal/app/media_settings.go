@@ -58,7 +58,7 @@ func (app *App) ReplaceTVDelaySlot(ctx context.Context, slotDefinitionID string,
 
 func (app *App) ReplaceMediaSettings(ctx context.Context, kind gen.LibraryMediaKind, input gen.MediaSettingsInput) (gen.MediaSettings, error) {
 	stored := mediasettings.MediaKind(kind)
-	row, err := app.profileService().ReplaceMediaSettings(ctx, stored, propersByAPI[input.PropersRepacks], string(input.PropersRepacks))
+	row, err := app.profileService().ReplaceMediaSettings(ctx, stored, propersByAPI[input.PropersRepacks], string(input.PropersRepacks), input.MovieAvailabilityDelayDays)
 	if row == nil {
 		return gen.MediaSettings{}, httpapi.ProfileProblem(err)
 	}

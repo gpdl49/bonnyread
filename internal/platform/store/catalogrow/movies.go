@@ -3,11 +3,13 @@ package catalogrow
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -17,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
 // MovieSlotDefinitionID names the SlotDefinition that a first-live movie slot
@@ -73,10 +76,13 @@ func MovieCount(ctx context.Context, client *ent.Client) (int, error) {
 // placement and monitoring from the ItemSlot and TitleSlot. ID is the item
 // id, which clients, jobs and the item_id columns use.
 type Movie struct {
-	ID             int64
-	Title          string
-	Year           int
-	RuntimeMinutes *int
+	ID                  int64
+	Title               string
+	Year                int
+	RuntimeMinutes      *int
+	ReleaseAt           *time.Time
+	TMDbMetadata        json.RawMessage
+	MinimumAvailability *titleslot.MinimumAvailability
 	// MetadataID is "<provider>:<value>" of the movie's metadata fixture id,
 	// else its TMDb id, else its IMDb id, prefixed "library:" for an adopted
 	// movie. An adopted movie without any has LocalMovieMetadataID.
@@ -171,7 +177,7 @@ func Movies(ctx context.Context, client *ent.Client, preds ...predicate.Item) ([
 }
 
 func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *Movie {
-	m := &Movie{ID: it.ID, Title: it.Title, RuntimeMinutes: it.RuntimeMin}
+	m := &Movie{ID: it.ID, Title: it.Title, RuntimeMinutes: it.RuntimeMin, ReleaseAt: it.ReleaseAt, TMDbMetadata: it.TmdbMetadata}
 	if it.ReleaseAt != nil {
 		m.Year = it.ReleaseAt.Year()
 	}
@@ -199,6 +205,7 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 	m.Slot, m.Monitored, m.ItemSlotID, m.TitleSlotID = slot.Edges.SlotDefinition.Name, slot.Monitored, slot.ID, slot.TitleSlotID
 	if ts := slot.Edges.TitleSlot; ts != nil {
 		m.RootID, m.Folder, m.TitleID = ts.RootFolderID, ts.Path, ts.TitleID
+		m.MinimumAvailability = ts.MinimumAvailability
 		if !m.Monitored && ts.Edges.RootFolder != nil {
 			m.SlotPath = filepath.Join(ts.Edges.RootFolder.Path, filepath.FromSlash(ts.Path))
 		}

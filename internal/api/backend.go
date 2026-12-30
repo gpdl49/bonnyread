@@ -15,27 +15,29 @@ import (
 
 // Login steps beyond the password (F1 steps 3 and 4).
 type Call struct {
-	Operation      string
-	Adoption       *gen.LibraryAdoptionConfirmation
-	SettingsSource gen.SettingsSource
-	MetadataID     string
-	MetadataQuery  string
-	SearchOnAdd    bool
-	SeriesID       string
-	EpisodeID      string
-	SeasonID       string
-	Monitored      bool
-	SeriesType     string
-	ItemID         string
-	SearchID       string
-	ResultID       string
-	IndexerID      string
-	JobID          string
-	JobFilter      jobs.Filter
-	Count          bool
-	DownloadID     string
-	ReservationID  string
-	Version        int64
+	Operation           string
+	Adoption            *gen.LibraryAdoptionConfirmation
+	SettingsSource      gen.SettingsSource
+	MetadataID          string
+	MetadataQuery       string
+	SearchOnAdd         bool
+	MinimumAvailability string
+	SlotID              string
+	SeriesID            string
+	EpisodeID           string
+	SeasonID            string
+	Monitored           bool
+	SeriesType          string
+	ItemID              string
+	SearchID            string
+	ResultID            string
+	IndexerID           string
+	JobID               string
+	JobFilter           jobs.Filter
+	Count               bool
+	DownloadID          string
+	ReservationID       string
+	Version             int64
 	// Blocklist, Search and DeleteData are the options of the user actions on
 	// a Download (DLD-094).
 	Blocklist, Search, DeleteData bool

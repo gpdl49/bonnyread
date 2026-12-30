@@ -22,6 +22,8 @@ const (
 	FieldMediaKind = "media_kind"
 	// FieldPropersRepacks holds the string denoting the propers_repacks field in the database.
 	FieldPropersRepacks = "propers_repacks"
+	// FieldMovieAvailabilityDelayDays holds the string denoting the movie_availability_delay_days field in the database.
+	FieldMovieAvailabilityDelayDays = "movie_availability_delay_days"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
 	// Table holds the table name of the mediasettings in the database.
@@ -35,6 +37,7 @@ var Columns = []string{
 	FieldUpdatedAt,
 	FieldMediaKind,
 	FieldPropersRepacks,
+	FieldMovieAvailabilityDelayDays,
 	FieldVersion,
 }
 
@@ -55,6 +58,8 @@ var (
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
+	// DefaultMovieAvailabilityDelayDays holds the default value on creation for the "movie_availability_delay_days" field.
+	DefaultMovieAvailabilityDelayDays int
 	// DefaultVersion holds the default value on creation for the "version" field.
 	DefaultVersion int64
 	// VersionValidator is a validator for the "version" field. It is called by the builders before save.
@@ -137,6 +142,11 @@ func ByMediaKind(opts ...sql.OrderTermOption) OrderOption {
 // ByPropersRepacks orders the results by the propers_repacks field.
 func ByPropersRepacks(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPropersRepacks, opts...).ToFunc()
+}
+
+// ByMovieAvailabilityDelayDays orders the results by the movie_availability_delay_days field.
+func ByMovieAvailabilityDelayDays(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMovieAvailabilityDelayDays, opts...).ToFunc()
 }
 
 // ByVersion orders the results by the version field.

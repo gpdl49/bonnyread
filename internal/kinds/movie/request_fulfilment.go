@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	requestmodel "github.com/gpdl49/bonnyread/internal/domain/request/model"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 )
 
 // ApprovedRequestRoot is the root that fulfilment of a movie request may use:
@@ -75,6 +77,14 @@ func (s *Search) FulfilRequestedMovie(ctx context.Context, tx *store.Tx, row *en
 	}
 	if !row.SearchOnFulfil {
 		return nil
+	}
+	availability, err := movieavailability.ForItem(ctx, tx.Catalog, slot.ItemID, slot.TitleSlotID, s.clock())
+	if err != nil {
+		return err
+	}
+	if !availability.Available {
+		_, err = s.managed.QueueItemSearch(ctx, tx, slot.ItemID, searchintent.LaneAdded, "request_fulfilled", row.RequestedBy)
+		return err
 	}
 	searchID, err := uuid.NewV7()
 	if err != nil {

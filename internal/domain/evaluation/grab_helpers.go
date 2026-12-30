@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"maps"
 
 	"context"
 	"time"
@@ -26,6 +27,13 @@ const (
 )
 
 func DelayParams(d evaluate.Decision) map[string]any {
+	for _, f := range d.Findings {
+		if f.Code == evaluate.Availability && f.Outcome == evaluate.Defer {
+			params := maps.Clone(f.Params)
+			params["code"] = string(f.Code)
+			return params
+		}
+	}
 	for _, f := range d.Findings {
 		if f.Code == evaluate.Delay && f.Outcome == evaluate.Defer {
 			return map[string]any{"code": string(evaluate.Delay), "until": f.Params["until"],

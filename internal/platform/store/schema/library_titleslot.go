@@ -52,6 +52,7 @@ func (TitleSlot) Fields() []ent.Field {
 		field.String("naming_scheme_id").Optional().NotEmpty().Nillable(),
 		field.Bool("monitored").Default(true),
 		field.Bool("season_folder").Optional().Nillable(),
+		field.Enum("minimum_availability").Values("announced", "in_cinemas", "released").Optional().Nillable(),
 		field.JSON("pack_policy_override", map[string]any{}).Optional(),
 	)
 }

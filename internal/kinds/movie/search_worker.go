@@ -3,7 +3,9 @@ package movie
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"time"
 
 	"context"
 
@@ -26,6 +28,16 @@ func (work searchAttempt) search(ctx context.Context) error {
 	}
 	if !movie.Monitored {
 		return river.JobCancel(work.service.refusals.AdoptedReadOnly())
+	}
+	if work.job.Args.Automatic {
+		now := work.service.clock()
+		status, err := movieavailability.ForItem(ctx, work.service.store.Catalog, movie.ID, movie.TitleSlotID, now)
+		if err != nil {
+			return err
+		}
+		if !status.Available {
+			return river.JobSnooze(min(status.WakeAt().Sub(now), 24*time.Hour))
+		}
 	}
 	indexers, err := work.service.store.Catalog.Indexer.Query().WithState().Order(ent.Asc(indexer.FieldPriority, indexer.FieldID)).All(ctx)
 	if err != nil {

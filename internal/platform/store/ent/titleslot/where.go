@@ -600,6 +600,36 @@ func SeasonFolderNotNil() predicate.TitleSlot {
 	return predicate.TitleSlot(sql.FieldNotNull(FieldSeasonFolder))
 }
 
+// MinimumAvailabilityEQ applies the EQ predicate on the "minimum_availability" field.
+func MinimumAvailabilityEQ(v MinimumAvailability) predicate.TitleSlot {
+	return predicate.TitleSlot(sql.FieldEQ(FieldMinimumAvailability, v))
+}
+
+// MinimumAvailabilityNEQ applies the NEQ predicate on the "minimum_availability" field.
+func MinimumAvailabilityNEQ(v MinimumAvailability) predicate.TitleSlot {
+	return predicate.TitleSlot(sql.FieldNEQ(FieldMinimumAvailability, v))
+}
+
+// MinimumAvailabilityIn applies the In predicate on the "minimum_availability" field.
+func MinimumAvailabilityIn(vs ...MinimumAvailability) predicate.TitleSlot {
+	return predicate.TitleSlot(sql.FieldIn(FieldMinimumAvailability, vs...))
+}
+
+// MinimumAvailabilityNotIn applies the NotIn predicate on the "minimum_availability" field.
+func MinimumAvailabilityNotIn(vs ...MinimumAvailability) predicate.TitleSlot {
+	return predicate.TitleSlot(sql.FieldNotIn(FieldMinimumAvailability, vs...))
+}
+
+// MinimumAvailabilityIsNil applies the IsNil predicate on the "minimum_availability" field.
+func MinimumAvailabilityIsNil() predicate.TitleSlot {
+	return predicate.TitleSlot(sql.FieldIsNull(FieldMinimumAvailability))
+}
+
+// MinimumAvailabilityNotNil applies the NotNil predicate on the "minimum_availability" field.
+func MinimumAvailabilityNotNil() predicate.TitleSlot {
+	return predicate.TitleSlot(sql.FieldNotNull(FieldMinimumAvailability))
+}
+
 // PackPolicyOverrideIsNil applies the IsNil predicate on the "pack_policy_override" field.
 func PackPolicyOverrideIsNil() predicate.TitleSlot {
 	return predicate.TitleSlot(sql.FieldIsNull(FieldPackPolicyOverride))

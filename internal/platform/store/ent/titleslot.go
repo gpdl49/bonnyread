@@ -44,6 +44,8 @@ type TitleSlot struct {
 	Monitored bool `json:"monitored,omitempty"`
 	// SeasonFolder holds the value of the "season_folder" field.
 	SeasonFolder *bool `json:"season_folder,omitempty"`
+	// MinimumAvailability holds the value of the "minimum_availability" field.
+	MinimumAvailability *titleslot.MinimumAvailability `json:"minimum_availability,omitempty"`
 	// PackPolicyOverride holds the value of the "pack_policy_override" field.
 	PackPolicyOverride map[string]interface{} `json:"pack_policy_override,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -122,7 +124,7 @@ func (*TitleSlot) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case titleslot.FieldID, titleslot.FieldTitleID, titleslot.FieldQualityProfileID, titleslot.FieldDelayProfileOverrideID:
 			values[i] = new(sql.NullInt64)
-		case titleslot.FieldSlotDefinitionID, titleslot.FieldRootFolderID, titleslot.FieldPath, titleslot.FieldNamingSchemeID:
+		case titleslot.FieldSlotDefinitionID, titleslot.FieldRootFolderID, titleslot.FieldPath, titleslot.FieldNamingSchemeID, titleslot.FieldMinimumAvailability:
 			values[i] = new(sql.NullString)
 		case titleslot.FieldCreatedAt, titleslot.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -215,6 +217,13 @@ func (_m *TitleSlot) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.SeasonFolder = new(bool)
 				*_m.SeasonFolder = value.Bool
+			}
+		case titleslot.FieldMinimumAvailability:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field minimum_availability", values[i])
+			} else if value.Valid {
+				_m.MinimumAvailability = new(titleslot.MinimumAvailability)
+				*_m.MinimumAvailability = titleslot.MinimumAvailability(value.String)
 			}
 		case titleslot.FieldPackPolicyOverride:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -316,6 +325,11 @@ func (_m *TitleSlot) String() string {
 	builder.WriteString(", ")
 	if v := _m.SeasonFolder; v != nil {
 		builder.WriteString("season_folder=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.MinimumAvailability; v != nil {
+		builder.WriteString("minimum_availability=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteString(", ")
