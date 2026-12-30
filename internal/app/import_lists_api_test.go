@@ -7,6 +7,8 @@ import (
 
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -14,8 +16,10 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/exclusion"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
 func problemCode(err error) string {
@@ -166,14 +170,33 @@ func testImportListAPI(t *testing.T, config store.DatabaseConfig) {
 		t.Fatalf("out-of-scope removal = %v", err)
 	}
 
-	// DOM-055: files are kept; removal can exclude the node.
-	yes := true
-	if err := app.RemoveLibraryTitle(ctx, owner.ID, gen.RemoveLibraryTitleParams{DeleteFiles: &yes}); problemCode(err) != "file_deletion_unsupported" {
-		t.Fatalf("delete files = %v", err)
-	}
-	auto := gen.ExclusionAppliesToAutoAdds
-	if err := app.RemoveLibraryTitle(ctx, owner.ID, gen.RemoveLibraryTitleParams{Exclude: &auto}); err != nil {
+	// DOM-055: the file retirement option and an exclusion can be used together.
+	placement := c.TitleSlot.Query().Where(titleslot.TitleIDEQ(owner.ID)).OnlyX(ctx)
+	episode, err := db.TVEpisodeByTVDBID(ctx, 801)
+	if err != nil {
 		t.Fatal(err)
+	}
+	rel := filepath.ToSlash(filepath.Join(placement.Path, "An API Series - S01E01.mkv"))
+	writeTree(t, f.library, map[string]string{rel: "episode"})
+	if err := db.Transact(ctx, func(tx *store.Tx) error {
+		_, err := tvcatalog.RecordTVFileInPlace(ctx, tx, tvcatalog.TVFileInput{
+			RootID: tv.MonitoringRootID, Path: rel, SizeBytes: 7, Source: catalogfile.SourceImport,
+			TitleSlotID: placement.ID, EpisodeIDs: []int64{episode.ID},
+		})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	yes := true
+	auto := gen.ExclusionAppliesToAutoAdds
+	if err := app.RemoveLibraryTitle(ctx, owner.ID, gen.RemoveLibraryTitleParams{DeleteFiles: &yes, Exclude: &auto}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(f.library, filepath.FromSlash(rel))); !os.IsNotExist(err) {
+		t.Fatalf("title file still exists: %v", err)
+	}
+	if c.CatalogFile.Query().Where(catalogfile.PathEQ(rel)).ExistX(ctx) {
+		t.Fatal("deleted file still in the catalog")
 	}
 	if c.Title.Query().Where(title.IDEQ(owner.ID)).ExistX(ctx) {
 		t.Fatal("title still exists")
