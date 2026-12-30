@@ -68,6 +68,7 @@ func ClaimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release mo
 type TVTorrentClaim struct {
 	Target     string
 	Obligation model.SeedObligation
+	Private    *bool
 }
 
 // ClaimTVTorrentGrab is ClaimTVGrab for a managed torrent release. The new
@@ -117,6 +118,7 @@ func claimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release mo
 	if torrent != nil {
 		obligation := torrent.Obligation
 		create.SetTorrentTarget(torrent.Target).SetSeedObligation(&obligation)
+		create.SetNillablePrivate(torrent.Private)
 	}
 	row, err := create.Save(ctx)
 	if err != nil {

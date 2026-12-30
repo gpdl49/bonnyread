@@ -113,6 +113,12 @@ func (c *cardigannIndexer) Query(ctx context.Context, values url.Values, offset,
 		// A magnet's tracker URLs can carry a passkey, and only Download is
 		// kept from view (ACQ-062).
 		delete(r.Attributes, "magneturl")
+		if c.client.Def.Private() {
+			if r.Attributes == nil {
+				r.Attributes = make(map[string]string)
+			}
+			r.Attributes["private"] = "true"
+		}
 		for name, value := range r.Attributes {
 			r.Attributes[name] = c.redact(value)
 		}

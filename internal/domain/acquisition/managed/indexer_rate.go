@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/ratelimit"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
 )
@@ -95,7 +97,7 @@ func IndexerRateConfig(row *ent.Indexer) ratelimit.KeyConfig {
 	}
 	interactive := float64(acquisition.DefaultInteractiveReservePercent) / 100
 	reserve := 0.0
-	if row.EnableRss && row.Limits.QueryLimit > 0 {
+	if row.EnableRss && row.Limits.QueryLimit > 0 && row.RssIntervalMinutes > 0 {
 		window := int(budgetWindow(row.Limits.QueryWindow))
 		interval := row.RssIntervalMinutes * 60
 		reserve = min(1-interactive, float64((window+interval-1)/interval)/float64(row.Limits.QueryLimit))
@@ -149,6 +151,24 @@ func (app *Service) IndexerBudget(ctx context.Context, indexerID, class string) 
 	}
 	lane, kind := indexerLane(class)
 	return limiter.Available(ctx, IndexerRateKey(row.ID), lane, kind+".hour", kind+".day")
+}
+
+// GrabBudgetReset reports the earliest time a payload fetch may fit the
+// configured grab quota, or zero if it currently fits. The submit worker
+// acquires the actual slot, independently of this read.
+func (app *Service) GrabBudgetReset(ctx context.Context, tx *store.Tx, row *ent.Indexer) (time.Time, error) {
+	if row.Limits.GrabLimit <= 0 {
+		return time.Time{}, nil
+	}
+	config := IndexerRateConfig(row)
+	config.Quotas = slices.DeleteFunc(config.Quotas, func(quota ratelimit.Quota) bool {
+		return quota.Name != "grab.hour" && quota.Name != "grab.day"
+	})
+	n, reset, err := ratelimit.GlobalAvailableTx(ctx, tx.SQL, tx.IsPostgres(), config, indexerLaneGrab, app.clock())
+	if n != 0 || err != nil {
+		return time.Time{}, err
+	}
+	return reset, nil
 }
 
 // indexerBudgetClasses are the budget classes of IndexerBudget.

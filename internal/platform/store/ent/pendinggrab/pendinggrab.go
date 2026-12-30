@@ -144,8 +144,10 @@ type Reason string
 
 // Reason values.
 const (
-	ReasonDelay    Reason = "delay"
-	ReasonFallback Reason = "fallback"
+	ReasonDelay             Reason = "delay"
+	ReasonFallback          Reason = "fallback"
+	ReasonClientUnavailable Reason = "client_unavailable"
+	ReasonGrabBudget        Reason = "grab_budget"
 )
 
 func (r Reason) String() string {
@@ -155,7 +157,7 @@ func (r Reason) String() string {
 // ReasonValidator is a validator for the "reason" field enum values. It is called by the builders before save.
 func ReasonValidator(r Reason) error {
 	switch r {
-	case ReasonDelay, ReasonFallback:
+	case ReasonDelay, ReasonFallback, ReasonClientUnavailable, ReasonGrabBudget:
 		return nil
 	default:
 		return fmt.Errorf("pendinggrab: invalid enum value for reason field: %q", r)

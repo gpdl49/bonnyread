@@ -29,9 +29,8 @@ type Release struct {
 	// Evaluation is the profile evaluation of the release for its movie slot
 	// (EVL-097 to EVL-100). Records written before profiles existed have none.
 	Evaluation *ReleaseEvaluation `json:"evaluation,omitempty"`
-	// Seed is the indexer's seed policy for a torrent release (Torznab or
-	// Cardigann minimumratio and minimumseedtime). A grab captures it into
-	// Download.seed_obligation (DLD-011).
+	// Seed contains the torrent release's advertised policy. The grab captures
+	// its minimums and any declared privacy on the Download (DLD-011/012).
 	Seed *SeedPolicy `json:"seed,omitempty"`
 }
 
@@ -45,8 +44,10 @@ type BlocklistTarget struct {
 // SeedPolicy holds the seed requirements an indexer advertised. Nil fields
 // were not advertised.
 type SeedPolicy struct {
-	MinRatio   *float64 `json:"minRatio,omitempty"`
-	MinSeconds *int64   `json:"minSeconds,omitempty"`
+	MinRatio       *float64 `json:"minRatio,omitempty"`
+	MinSeconds     *int64   `json:"minSeconds,omitempty"`
+	PackMinSeconds *int64   `json:"packMinSeconds,omitempty"`
+	Private        *bool    `json:"private,omitempty"`
 }
 
 // Seed obligation modes (DLD-099).
@@ -59,9 +60,10 @@ const (
 // SeedObligation is the seeding requirement captured at grab (DLD-011). A
 // zero ratio or zero seconds means that component does not apply.
 type SeedObligation struct {
-	Mode       string  `json:"mode"`
-	MinRatio   float64 `json:"minRatio"`
-	MinSeconds int64   `json:"minSeconds"`
+	Mode           string  `json:"mode"`
+	MinRatio       float64 `json:"minRatio"`
+	MinSeconds     int64   `json:"minSeconds"`
+	PackMinSeconds int64   `json:"packMinSeconds,omitempty"`
 	// Source is "indexer" when any value came from the indexer, otherwise
 	// "default".
 	Source string `json:"source"`

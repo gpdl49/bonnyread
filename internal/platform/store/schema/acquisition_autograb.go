@@ -52,7 +52,7 @@ func (PendingGrab) Fields() []ent.Field {
 		field.JSON("release", model.IndexerRelease{}),
 		// source is the evaluation mode the hold was found in (EVL-070).
 		field.Enum("source").Values("rss", "automatic"),
-		field.Enum("reason").Values("delay", "fallback"),
+		field.Enum("reason").Values("delay", "fallback", "client_unavailable", "grab_budget"),
 		field.JSON("reason_params", map[string]any{}).Optional(),
 		field.Time("first_seen_at").Immutable(),
 		field.Time("window_start"),

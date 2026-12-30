@@ -2,7 +2,6 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
-	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 
@@ -57,7 +56,7 @@ func (app *App) setupManagedIndexers() {
 	if app.outbound == nil {
 		app.outbound = settings.New(app.store, app.nodeID)
 	}
-	app.managed = managed.New(app.store, app.clock, app.auditTransact, app.schedules, app.outbound.Resolve, torrenttransport.Configured)
+	app.managed = managed.New(app.store, app.clock, app.auditTransact, app.schedules, app.outbound.Resolve)
 }
 
 func valueOr[T any](value *T, fallback T) T {

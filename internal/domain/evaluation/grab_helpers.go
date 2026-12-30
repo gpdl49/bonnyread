@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 
 	"context"
 	"time"
@@ -44,4 +45,38 @@ func DeleteHold(ctx context.Context, tx *store.Tx, hold *ent.PendingGrab) error 
 		return nil
 	}
 	return err
+}
+
+// GrabHold records an otherwise accepted candidate's temporary admission
+// failure. Delay and availability use the same durable resolve worker.
+type GrabHold struct {
+	Reason pendinggrab.Reason
+	Code   string
+	Due    time.Time
+}
+
+func (h *GrabHold) Error() string { return h.Code }
+
+func ClientHold(now time.Time, code string, prior *ent.PendingGrab) *GrabHold {
+	delay := time.Minute
+	if prior != nil && prior.Reason == pendinggrab.ReasonClientUnavailable {
+		delay = min(2*prior.DueAt.Sub(prior.UpdatedAt), time.Hour)
+		delay = max(delay, time.Minute)
+	}
+	return &GrabHold{Reason: pendinggrab.ReasonClientUnavailable, Code: code, Due: now.Add(delay)}
+}
+
+func BudgetHold(reset time.Time) *GrabHold {
+	return &GrabHold{Reason: pendinggrab.ReasonGrabBudget, Code: "GrabBudget", Due: reset}
+}
+
+func (h *GrabHold) Defer(d evaluate.Decision) evaluate.Decision {
+	d.Verdict, d.Until = evaluate.Deferred, h.Due
+	d.Findings = append(d.Findings, evaluate.Finding{Stage: evaluate.StageSelection,
+		Code: evaluate.Code(h.Code), Outcome: evaluate.Defer, Params: h.Params()})
+	return d
+}
+
+func (h *GrabHold) Params() map[string]any {
+	return map[string]any{"code": h.Code, "until": h.Due}
 }

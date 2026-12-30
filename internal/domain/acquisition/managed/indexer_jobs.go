@@ -30,9 +30,8 @@ func (IndexerDispatchArgs) Kind() string { return "indexer_dispatch" }
 
 type IndexerEvaluateArgs struct {
 	IDs []int `json:"ids"`
-	// Links carries each new Usenet release's NZB link, API key removed, by
-	// discovered release ID. The discovered rows stay link-free audit
-	// records; automatic grab needs the link (EVL-093).
+	// Links carries payload URLs by discovered release ID for evaluation
+	// and holds. The discovery audit rows stay link-free (EVL-093).
 	Links map[string]string `json:"links,omitempty"`
 }
 
@@ -140,10 +139,6 @@ func (app *Service) PollIndexerRSS(ctx context.Context, row *ent.Indexer) ([]acq
 }
 
 func (app *Service) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.Indexer, releases []acquisition.Release, gap bool) error {
-	torrentEnabled, err := app.torrentConfigured(ctx, tx.Catalog)
-	if err != nil {
-		return err
-	}
 	state := row.Edges.State
 	update := tx.Catalog.IndexerState.UpdateOneID(state.ID).SetRssGap(gap)
 	var ids []int
@@ -176,7 +171,7 @@ func (app *Service) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.
 			return err
 		}
 		ids = append(ids, saved.ID)
-		if link != "" && (release.Protocol != model.ProtocolTorrent || torrentEnabled) {
+		if link != "" {
 			links[strconv.Itoa(saved.ID)] = link
 		}
 	}

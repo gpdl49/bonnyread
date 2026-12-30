@@ -3326,7 +3326,7 @@ var (
 		{Name: "title", Type: field.TypeString},
 		{Name: "release", Type: field.TypeJSON},
 		{Name: "source", Type: field.TypeEnum, Enums: []string{"rss", "automatic"}},
-		{Name: "reason", Type: field.TypeEnum, Enums: []string{"delay", "fallback"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"delay", "fallback", "client_unavailable", "grab_budget"}},
 		{Name: "reason_params", Type: field.TypeJSON, Nullable: true},
 		{Name: "first_seen_at", Type: field.TypeTime},
 		{Name: "window_start", Type: field.TypeTime},

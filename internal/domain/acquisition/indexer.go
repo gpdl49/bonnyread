@@ -348,7 +348,7 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 					r.Size = size
 				}
 			case "seeders", "peers", "infohash", "downloadvolumefactor", "uploadvolumefactor",
-				"minimumratio", "minimumseedtime", "imdb", "imdbid", "tmdbid", "tvdbid",
+				"minimumratio", "minimumseedtime", "minimumseedtimepack", "private", "imdb", "imdbid", "tmdbid", "tvdbid",
 				"tvmazeid", "poster", "group", "usenetdate", "magneturl":
 				r.Attributes[attr.Name] = redact(attr.Value)
 			}

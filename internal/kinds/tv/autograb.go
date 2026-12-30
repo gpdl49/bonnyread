@@ -1,9 +1,6 @@
 package tv
 
 import (
-	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
-	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
-
 	"context"
 	"errors"
 	"slices"
@@ -18,6 +15,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -25,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
@@ -46,9 +45,8 @@ import (
 // Bonnyread reason codes recorded on TV automatic grab decisions, additive
 // under EVL-111.
 const (
-	// TVCommitUnsupported: the selected release cannot be committed
-	// automatically yet (a pack or a torrent). Selection then picks the best
-	// alternative for its Items.
+	// TVCommitUnsupported leaves selection free to pick an alternative for
+	// a release outside the supported single-episode and Usenet pack paths.
 	TVCommitUnsupported = "TVCommitUnsupported"
 	// TVSlotBusy: another download or pack claim holds the episode.
 	TVSlotBusy = "TVSlotBusy"
@@ -83,6 +81,7 @@ type tvJudged struct {
 	verdict  grabdecision.Verdict
 	params   map[string]any // the selection finding of a Fallback hold
 	download *ent.Download
+	deferred *evaluation.GrabHold
 }
 
 func (j *tvJudged) selectable() bool {
@@ -94,7 +93,7 @@ func (j *tvJudged) selectable() bool {
 // AutograbResult reports what one TV grab transaction did.
 type AutograbResult struct {
 	Grabbed []*ent.Download
-	Held    []string // release keys of Delay holds
+	Held    []string // release keys deferred for a later resolve
 	DueAt   time.Time
 }
 
@@ -127,26 +126,25 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 	now = now.UTC()
 	ctx = WithAutomaticEvaluation(ctx)
 	ofSeason := []predicate.PendingGrab{pendinggrab.TitleSlotIDEQ(titleSlotID), pendinggrab.SeasonIDEQ(seasonID)}
+	// Lock before taking the evaluation snapshot so the incumbents are
+	// current when a scheduled search, feed or manual grab races this work.
+	slotIDs, err := tx.Catalog.ItemSlot.Query().Where(itemslot.TitleSlotIDEQ(titleSlotID),
+		itemslot.HasItemWith(item.KindEQ(item.KindEpisode), item.ContainerIDEQ(seasonID))).
+		Order(itemslot.ByID()).IDs(ctx)
+	if err != nil {
+		return result, err
+	}
+	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, slotIDs...); err != nil {
+		return result, err
+	}
 	snapshot, err := s.ReadSeasonEvaluation(ctx, tx.Catalog, titleSlotID, seasonID, now, "")
 	var refusal *Problem
 	if errors.As(err, &refusal) {
-		// The season is no longer eligible (unmonitored, renumbered, not a
-		// standard series): nothing can be grabbed and its holds are void.
+		// Stale holds cannot be used after a monitoring or numbering change.
 		_, err := tx.Catalog.PendingGrab.Delete().Where(ofSeason...).Exec(ctx)
 		return result, err
 	}
 	if err != nil {
-		return result, err
-	}
-	slotIDs := make([]int64, 0, len(snapshot.SlotByNumber))
-	for _, id := range snapshot.SlotByNumber {
-		slotIDs = append(slotIDs, id)
-	}
-	slices.Sort(slotIDs)
-	// EVL-093 steps 1 and 5: bump every ItemSlot of the season first, so a
-	// racing transaction serialises behind this one and then sees its
-	// Downloads as InFlight incumbents (04-evaluation §5.4).
-	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, slotIDs...); err != nil {
 		return result, err
 	}
 	version, err := tvSlotVersion(ctx, tx.Catalog, slotIDs)
@@ -258,7 +256,14 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 			}
 			switch {
 			case selection.Selected && selection.Decision.Verdict == evaluate.Accept:
-				row, code, err := s.commitTVGrab(ctx, tx, snapshot, indexers[j.IndexerID], j)
+				row, code, err := s.commitTVGrab(ctx, tx, snapshot, indexers[j.IndexerID], j, now)
+				var hold *evaluation.GrabHold
+				if errors.As(err, &hold) {
+					j.deferred = hold
+					j.timed = hold.Defer(j.timed)
+					refused = true
+					continue
+				}
 				if err != nil {
 					return result, err
 				}
@@ -315,7 +320,11 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 			if result.DueAt.IsZero() || j.decision.Until.Before(result.DueAt) {
 				result.DueAt = j.decision.Until
 			}
-			err = saveTVHold(ctx, tx, snapshot, j, pendinggrab.ReasonDelay, evaluation.DelayParams(j.decision), j.decision.Until, nil)
+			reason, params := pendinggrab.ReasonDelay, evaluation.DelayParams(j.decision)
+			if j.deferred != nil {
+				reason, params = j.deferred.Reason, j.deferred.Params()
+			}
+			err = saveTVHold(ctx, tx, snapshot, j, reason, params, j.decision.Until, nil)
 		case grabdecision.VerdictFallback:
 			expires := now.Add(evaluation.FallbackTTL)
 			if j.hold != nil && j.hold.Reason == pendinggrab.ReasonFallback && j.hold.ExpiresAt != nil {
@@ -428,15 +437,34 @@ func selectionParams(d evaluate.Decision) map[string]any {
 // the interactive claims: Usenet to NZBFast, torrents to the selected
 // torrent client (DLD-023) with the seed obligation captured at grab. Season
 // packs and multi-episode releases become pack Downloads (commitTVPackGrab).
-func (s *Search) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *SeasonEvaluation, row *ent.Indexer, j *tvJudged) (*ent.Download, string, error) {
+func (s *Search) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *SeasonEvaluation, row *ent.Indexer, j *tvJudged, now time.Time) (*ent.Download, string, error) {
 	d := j.decision
 	if row == nil {
 		return nil, IndexerUnavailable, nil
 	}
+	torrent := j.Release.Protocol == model.ProtocolTorrent
+	admit := func() error {
+		if !torrent && s.usenetTarget() == "" {
+			return evaluation.ClientHold(now, "ClientUnavailable", j.hold)
+		}
+		if torrent && qbittorrent.Magnet(j.Release.Download) {
+			return nil
+		}
+		reset, err := s.managed.GrabBudgetReset(ctx, tx, row)
+		if err == nil && !reset.IsZero() {
+			return evaluation.BudgetHold(reset)
+		}
+		return err
+	}
 	if d.FullSeason || len(d.Episodes) > 1 {
+		if torrent || !PackIndexerEnabled(ctx, row) {
+			return nil, TVCommitUnsupported, nil
+		}
+		if err := admit(); err != nil {
+			return nil, "", err
+		}
 		return s.commitTVPackGrab(ctx, tx, snapshot, row, j)
 	}
-	torrent := j.Release.Protocol == model.ProtocolTorrent
 	if len(d.Episodes) != 1 || (j.Release.Protocol != "" && j.Release.Protocol != model.ProtocolUsenet && !torrent) {
 		return nil, TVCommitUnsupported, nil
 	}
@@ -444,68 +472,28 @@ func (s *Search) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *Seaso
 	if slotID == 0 {
 		return nil, TVSlotNotAcquirable, nil
 	}
-	// A Download of the same release for this series that is still
-	// fetching takes the slot as a new target (EVL-091).
-	attached, err := tvcatalog.AttachTVGrab(ctx, tx, slotID, j.Key)
-	if code, err := ClaimRefusal(err, true); code != "" || err != nil {
+	check := SafeNZBURL
+	if torrent {
+		check = SafeTorrentURL
+	}
+	link, err := check(row, j.Release.Download)
+	if err != nil {
+		return nil, evaluation.UntrustedNZBOrigin, nil
+	}
+	release := model.Release{ID: j.Key, Title: j.Release.Title, Protocol: model.ProtocolUsenet, NZBURL: link,
+		SizeBytes: j.Release.Size, Matched: true, Accepted: true, Reasons: d.Reasons()}
+	if torrent {
+		release.Protocol = model.ProtocolTorrent
+		release.Seed = seeding.PolicyFromAttributes(j.Release.Attributes)
+	}
+	download, _, created, err := s.reserveEpisodeGrab(ctx, tx, slotID, release, "", admit)
+	if errors.Is(err, s.refusals.TorrentNotConfigured) {
+		return nil, "", evaluation.ClientHold(now, acquisition.TorrentClientUnavailable, j.hold)
+	}
+	if code, err := ClaimRefusal(err, created); code != "" || err != nil {
 		return nil, code, err
 	}
-	if attached != nil {
-		return attached, "", s.tvTargetAttached(ctx, tx, attached, slotID, "")
-	}
-	release := model.Release{ID: j.Key, Title: j.Release.Title, Protocol: model.ProtocolUsenet,
-		SizeBytes: j.Release.Size, Matched: true, Accepted: true, Reasons: d.Reasons()}
-	var download *ent.Download
-	var created bool
-	var torrentTarget string
-	if torrent {
-		link, err := SafeTorrentURL(row, j.Release.Download)
-		if err != nil {
-			return nil, evaluation.UntrustedNZBOrigin, nil
-		}
-		release.Protocol, release.NZBURL = model.ProtocolTorrent, link
-		release.Seed = seeding.PolicyFromAttributes(j.Release.Attributes)
-		claim, err := s.TorrentClaim(ctx, tx.Catalog, release)
-		var refused *Problem
-		switch {
-		case errors.Is(err, s.refusals.TorrentNotConfigured), errors.As(err, &refused):
-			return nil, acquisition.TorrentClientUnavailable, nil
-		case err != nil:
-			return nil, "", err
-		}
-		torrentTarget = claim.Target
-		download, created, err = tvcatalog.ClaimTVTorrentGrab(ctx, tx, slotID, release, claim)
-		if code, err := ClaimRefusal(err, created); code != "" || err != nil {
-			return nil, code, err
-		}
-	} else {
-		link, err := SafeNZBURL(row, j.Release.Download)
-		if err != nil {
-			return nil, evaluation.UntrustedNZBOrigin, nil
-		}
-		release.NZBURL = link
-		download, created, err = tvcatalog.ClaimTVGrab(ctx, tx, slotID, release)
-		if code, err := ClaimRefusal(err, created); code != "" || err != nil {
-			return nil, code, err
-		}
-	}
-	if torrentTarget == "" {
-		if err := s.captureNZBFastTarget(ctx, tx, download); err != nil {
-			return nil, "", err
-		}
-	}
-	if err := PublishDownload(ctx, tx, download, "created"); err != nil {
-		return nil, "", err
-	}
-	if _, err := s.enqueue(ctx, tx, workflow.Args{Action: workflow.TVSubmitAction, Target: download.ID, Owner: s.owner(),
-		TorrentTarget: torrentTarget, UsenetTarget: download.UsenetTarget}, 0); err != nil {
-		return nil, "", err
-	}
-	slot, err := tx.Catalog.ItemSlot.Get(ctx, slotID)
-	if err != nil {
-		return nil, "", err
-	}
-	return download, "", NotifyDownload(ctx, tx, contract.Grabbed, download, slot, "", nil)
+	return download, "", nil
 }
 
 // tvTargetAttached publishes and announces a slot attached to an existing

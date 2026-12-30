@@ -167,6 +167,9 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 	if projection.ItemSlotID == 0 {
 		return nil, nil, moviecatalog.ErrMovieHasNoSlot
 	}
+	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, projection.ItemSlotID); err != nil {
+		return nil, nil, err
+	}
 	// A Download of the same release for this movie that is still fetching
 	// takes the slot as a new target instead of a second grab (EVL-091).
 	attached, added, err := downloadrow.AttachDownloadTargets(ctx, tx.Catalog, candidate.ID, projection.ItemSlotID)
@@ -194,16 +197,14 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 	}
 	if obligation != nil {
 		create.SetTorrentTarget(clientTarget).SetSeedObligation(obligation)
+		if candidate.Seed != nil {
+			create.SetNillablePrivate(candidate.Seed.Private)
+		}
 	} else if usenetTarget := s.usenetTarget(); usenetTarget != "" {
 		create.SetUsenetTarget(usenetTarget)
 	}
 	row, err := create.Save(ctx)
 	if err != nil {
-		return nil, nil, err
-	}
-	// The grab's one target is the movie in its slot (D20, DLD-008),
-	// committed with the ItemSlot's version bump (EVL-093).
-	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, projection.ItemSlotID); err != nil {
 		return nil, nil, err
 	}
 	if _, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, row.ID, projection.ItemSlotID); err != nil {
