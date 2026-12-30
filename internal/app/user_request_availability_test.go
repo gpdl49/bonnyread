@@ -267,6 +267,13 @@ func TestRequestedAvailabilityPackImport(t *testing.T) {
 		f.finish(packShared)
 		f.finish(packLast)
 		catalog := f.app.store.Catalog
+		// The pack fixture inserts an incumbent link directly. Derive its
+		// coverage before adding the request, as a library scan would.
+		incumbent := catalog.CatalogFileLink.Query().OnlyX(ctx)
+		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
+			_, err := tx.RefreshTVCoverage(ctx, incumbent.ItemSlotID)
+			return err
+		}))
 		catalog.User.Create().SetID("requester").SetKind("human").SetUsername("requester").
 			SetUsernameFolded("requester").SetRole("member").SaveX(ctx)
 		request := catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetStatus(intent.StatusApproved).

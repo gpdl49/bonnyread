@@ -20,6 +20,7 @@ func testRequestAvailableDelivery(t *testing.T, db store.DatabaseConfig) {
 	s := newRequestServer(t, db)
 	k := newSinks(s)
 	owner := s.login("owner")
+	s.must(s.db.QueryRowContext(s.Context(), "SELECT id FROM users WHERE username = 'owner'").Scan(&owner.id))
 	alice := s.user(owner, "alice", "requester", "")
 	bob := s.user(owner, "bob", "requester", "")
 	preparer := s.user(owner, "preparer", "requester", "")
