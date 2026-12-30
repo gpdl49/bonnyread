@@ -2,6 +2,7 @@
 """Exercise the first-live workflow against a specified NZBFast release."""
 
 import argparse
+import base64
 import contextlib
 import http.client
 import http.cookiejar
@@ -223,6 +224,33 @@ def run(args, root):
         def native(mode, **parameters):
             query = urllib.parse.urlencode(dict(mode=mode, output="json", **parameters))
             return request(nzb + "/api?" + query, headers={"X-Api-Key": nzb_key})
+        def rpc(method, *parameters):
+            auth = base64.b64encode(f"bonnyread:{nzb_key}".encode()).decode()
+            result = request(nzb + "/jsonrpc", headers={"Authorization": f"Basic {auth}"},
+                             data={"jsonrpc": "2.0", "method": method, "params": parameters, "id": 1})
+            if result["id"] != 1 or result.get("error") is not None:
+                raise RuntimeError("NZBFast JSON-RPC qualification call failed")
+            return result["result"]
+
+        def marker_in_queue(marker, client_id):
+            queue = native("queue", limit=500)["queue"]
+            return (queue["noofslots"] == queue["noofslots_total"] == len(queue["slots"])
+                    and any(row["filename"] == marker and row["nzo_id"] == client_id
+                            and row["cat"] == "bonnyread-movies" for row in queue["slots"]))
+
+        def verify_marker_history(marker, client_id):
+            expected_storage = downloads / "bonnyread-movies" / marker
+            for selector in ({"search": marker, "limit": 500}, {"nzo_ids": client_id}):
+                history = native("history", **selector)["history"]
+                slots = history["slots"]
+                if (history["noofslots"] != 1 or len(slots) != 1 or slots[0]["status"] != "Completed"
+                        or slots[0]["name"] != marker or slots[0]["nzo_id"] != client_id
+                        or slots[0]["category"] != "bonnyread-movies"
+                        or Path(slots[0]["storage"]) != expected_storage
+                        or not expected_storage.is_dir()):
+                    raise RuntimeError("NZBFast history does not prove the UUID payload path")
+            return expected_storage
+
         def nzb_up():
             return native("version").get("nzbfast") == args.version
         eventually(nzb_up)
@@ -268,12 +296,24 @@ def run(args, root):
         app.kill()
         app.wait(timeout=5)
         marker = job["target"]["id"]
+        client_id = proxy.add_receipt["nzo_ids"][0]
+        if not marker_in_queue(marker, client_id):
+            raise RuntimeError("NZBFast queue did not expose the acknowledged UUID and category")
         if list(library.rglob("*.mp4")):
             raise RuntimeError("a paused queue row authorized early import")
         app = launch(stack, [args.bonnyread], benv, root / "bonnyread-restart.log")
         eventually(app_up)
         if endpoint(grab, method="POST", key="qualification-grab", status=202) != job:
             raise RuntimeError("durable grab response changed after process restart")
+        native("queue", name="pause", value=client_id)
+        # Restart while the fixture is still queued and paused. The same
+        # marker and ID must survive even before there is a history row.
+        stop(daemon)
+        daemon = launch(stack, command, nzenv, root / "nzbfast-queue-restart.log", cwd=config)
+        eventually(nzb_up)
+        if not marker_in_queue(marker, client_id):
+            raise RuntimeError("NZBFast restart changed the queued UUID or ID")
+        native("queue", name="resume", value=client_id)
         native("resume")
         def import_finished():
             return next((row for row in endpoint("/activity")["items"] if row["id"] == marker and row["phase"] == "imported"), None)
@@ -284,12 +324,25 @@ def run(args, root):
         if len(placed) != 1 or placed[0].read_bytes() != Path(args.media).read_bytes():
             raise RuntimeError("unexpected imported movie content or placement count")
         before = placed[0].stat()
+        verify_marker_history(marker, client_id)
         stop(daemon)
         daemon = launch(stack, command, nzenv, root / "nzbfast-restart.log", cwd=config)
         eventually(nzb_up)
-        history = native("history", nzo_ids=imported["clientId"])["history"]["slots"]
-        if len(history) != 1 or history[0]["status"] != "Completed" or history[0]["name"] != marker:
-            raise RuntimeError("native acknowledgement did not survive the graceful NZBFast restart")
+        storage = verify_marker_history(marker, client_id)
+        if not isinstance(rpc("status")["UpTimeSec"], int):
+            raise RuntimeError("NZBFast did not expose integer uptime for the restart guard")
+        nzb_id = int(client_id.removeprefix("SABnzbd_nzo_nzbfast"))
+        if not rpc("editqueue", "HistoryDelete", "", [nzb_id]):
+            raise RuntimeError("could not hide the qualification history row")
+        hidden = rpc("history", True)
+        if (any(row["NZBID"] == nzb_id for row in rpc("history", False))
+                or not any(row["NZBID"] == nzb_id and row["NZBName"] == marker
+                           and Path(row["DestDir"]) == storage for row in hidden)):
+            raise RuntimeError("NZBFast hidden history no longer protects the UUID payload")
+        if not rpc("editqueue", "HistoryFinalDelete", "", [nzb_id]):
+            raise RuntimeError("could not erase the qualification history row")
+        if any(row["NZBID"] == nzb_id for row in rpc("history", True)) or not storage.is_dir():
+            raise RuntimeError("erasing history did not leave the fixture payload unlisted on disk")
         existing = library / "pre-existing"
         existing.mkdir()
         video = existing / placed[0].name
@@ -306,7 +359,7 @@ def run(args, root):
             raise RuntimeError("reindex or reconciliation rewrote a media file")
         if sidecar.read_text() != "unchanged test sidecar":
             raise RuntimeError("reindex rewrote the synthetic sidecar")
-        print(f"Qualified NZBFast v{args.version}: authenticated workflow, native add and lost reply, Bonnyread SIGKILL/restart, exact association, one placement, NZBFast graceful restart, and in-place reindex.")
+        print(f"Qualified NZBFast v{args.version}: authenticated workflow, native add and lost reply, Bonnyread SIGKILL/restart, exact association, one placement, NZBFast queue and history restarts, UUID storage, hidden and erased history, and in-place reindex.")
 
 
 if __name__ == "__main__":

@@ -232,3 +232,45 @@ func TestCleanStagingDeletesFinishedAndUnknownDownloads(t *testing.T) {
 		t.Fatalf("overlap err = %v", err)
 	}
 }
+
+func TestIdentifiedQuarantineRecoversFromInterruptedRename(t *testing.T) {
+	for _, afterRename := range []bool{false, true} {
+		name := "before rename"
+		if afterRename {
+			name = "after rename"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := newOrphanFixture(t)
+			source := f.file("released/video.mkv", "payload", old)
+			f.o.Identify = func(context.Context, string) (Candidate, error) {
+				return Candidate{Identified: true, Check: func(context.Context) (bool, error) { return true, nil }}, nil
+			}
+			crash := errors.New("simulated process stop")
+			renameIdentified = func(root *os.Root, from, to string) error {
+				if afterRename {
+					if err := root.Rename(from, to); err != nil {
+						return err
+					}
+				}
+				panic(crash)
+			}
+			func() {
+				defer func() {
+					renameIdentified = (*os.Root).Rename
+					if got := recover(); got != crash {
+						t.Fatalf("expected interrupted rename, got %v", got)
+					}
+				}()
+				f.run()
+			}()
+			initial := f.quarantined("released/video.mkv")
+			if exists(source) == afterRename || (len(initial) == 1) != afterRename {
+				t.Fatal("interruption lost or duplicated the source")
+			}
+			f.run()
+			if exists(source) || len(f.quarantined("released/video.mkv")) != 1 {
+				t.Fatal("cleanup did not recover from interrupted quarantine")
+			}
+		})
+	}
+}

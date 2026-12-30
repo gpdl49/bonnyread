@@ -37,6 +37,12 @@ func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Downl
 // releaseImportedSource runs the IMP-044 Clean step for an imported Usenet
 // Download. It is idempotent with the release_source job.
 func (work attempt) releaseImportedSource(ctx context.Context, row *ent.Download) error {
+	return work.checkImportedSource(ctx, row, true)
+}
+
+// checkImportedSource shares the import journal checks with orphan cleanup,
+// which verifies the destination without unlinking anything.
+func (work attempt) checkImportedSource(ctx context.Context, row *ent.Download, release bool) error {
 	catalog := work.app.store.Catalog
 	if row.SourcePath == "" || row.LibraryPath == "" {
 		return work.verifyImportedPack(ctx, row)
@@ -76,6 +82,9 @@ func (work attempt) releaseImportedSource(ctx context.Context, row *ent.Download
 	}
 	if err != nil {
 		return err
+	}
+	if !release {
+		return verifyCleanupPlacement(root, row.LibraryPath, row.SizeBytes)
 	}
 	return work.app.files.ReleaseSource(placement.Effect{ID: row.ID, Source: filepath.FromSlash(row.SourcePath),
 		Destination: filepath.FromSlash(row.LibraryPath), RootPath: root.Path, RootMarker: root.Marker,

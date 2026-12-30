@@ -77,6 +77,18 @@ var (
 	downloadOrphanBytes = prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "bonnyread_download_orphan_bytes_quarantined_total", Help: "Bytes of orphaned download data moved to quarantine (DLD-123).",
 	})
+	downloadOrphanSkips = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "bonnyread_download_orphan_skips_total",
+		Help: "Skipped orphan cleanup runs by reason.",
+	}, []string{"reason"})
+	downloadOrphanUnidentifiedEntries = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "bonnyread_download_orphan_unidentified_entries",
+		Help: "Unidentified data entries that Bonnyread will not touch in each download category root.",
+	}, []string{"root"})
+	downloadOrphanUnidentifiedBytes = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "bonnyread_download_orphan_unidentified_bytes",
+		Help: "Bytes of unidentified data that Bonnyread will not touch in each download category root.",
+	}, []string{"root"})
 	backlogSearches = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "bonnyread_backlog_searches_total", Help: "Searches the backlog scheduler started, by lane (DLD-123).",
 	}, []string{"lane"})
@@ -112,6 +124,7 @@ func areaCollectors() []prometheus.Collector {
 		evaluationParse, evaluationMatch, evaluationCF, evaluationTotal, evaluationEnrich, evaluationDeadline, evaluationGrabConflicts,
 		downloadPolicyFirings, downloadPhaseSeconds, downloadExtractionBytes, downloadExtractionSeconds, downloadHoldSeconds,
 		downloadPollSeconds, downloadPollErrors, downloadSeedRatio, downloadOrphanBytes,
+		downloadOrphanSkips, downloadOrphanUnidentifiedEntries, downloadOrphanUnidentifiedBytes,
 		backlogSearches, backlogGrabsPerSearch, backlogUpgradesPerCycle,
 		importTransfers, importCopyFallbacks, importOutcomes, importRejections, importRetired,
 	}
@@ -207,6 +220,19 @@ func DownloadOrphanQuarantined(bytes int64) {
 	if bytes > 0 {
 		downloadOrphanBytes.Add(float64(bytes))
 	}
+}
+
+// DownloadOrphanSkip counts skips using fixed reason labels.
+func DownloadOrphanSkip(reason string) {
+	if reason != "" {
+		downloadOrphanSkips.WithLabelValues(reason).Inc()
+	}
+}
+
+// DownloadOrphanUnidentified reports informational sizes and counts per root.
+func DownloadOrphanUnidentified(root string, entries int, bytes int64) {
+	downloadOrphanUnidentifiedEntries.WithLabelValues(root).Set(float64(entries))
+	downloadOrphanUnidentifiedBytes.WithLabelValues(root).Set(float64(bytes))
 }
 
 // BacklogSearch counts one search the scheduler started in lane.

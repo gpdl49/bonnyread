@@ -3,6 +3,7 @@ package downloads
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -15,6 +16,9 @@ import (
 )
 
 type Jobs struct {
+	orphanQueueMu   sync.Mutex
+	orphanQueue     orphanQueueSample
+	orphanClients   OrphanClients
 	store           *store.Store
 	downloadDir     string
 	snapshots       *ClientSnapshots

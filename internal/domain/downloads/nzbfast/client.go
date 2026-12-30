@@ -37,13 +37,15 @@ var (
 type ProxyResolver func(context.Context) (*httpx.Proxy, string, error)
 
 type Client struct {
-	endpoint *url.URL
-	key      string
-	resolve  ProxyResolver
+	endpoint    *url.URL
+	rpcEndpoint *url.URL
+	key         string
+	resolve     ProxyResolver
 
-	mu       sync.Mutex
-	http     *httpx.Client
-	revision string
+	mu             sync.Mutex
+	http           *httpx.Client
+	revision       string
+	orphanReceipts string
 }
 
 func New(origin, key string) (*Client, error) {
@@ -58,7 +60,7 @@ func NewWithEgress(origin, key string, resolve ProxyResolver) (*Client, error) {
 		base.User != nil || base.RawQuery != "" || base.Fragment != "" || key == "" {
 		return nil, errors.New("invalid NZBFast origin or credential")
 	}
-	return &Client{endpoint: base.JoinPath("api"), key: key, resolve: resolve}, nil
+	return &Client{endpoint: base.JoinPath("api"), rpcEndpoint: base.JoinPath("jsonrpc"), key: key, resolve: resolve}, nil
 }
 
 func (client *Client) transport(ctx context.Context) (*httpx.Client, error) {
@@ -151,6 +153,7 @@ func (client *Client) AddForCategory(ctx context.Context, category, marker strin
 	case len(*result.Held) == 1 && (*result.Held)[0] == result.IDs[0]:
 		return AddReceipt{ClientID: result.IDs[0], Held: true}, nil
 	case len(*result.Held) == 0:
+		client.recordOrphanReceipt(category, marker, result.IDs[0])
 		return AddReceipt{ClientID: result.IDs[0]}, nil
 	default:
 		return AddReceipt{}, ErrUncertain
@@ -161,14 +164,22 @@ func (client *Client) request(ctx context.Context, method string, query url.Valu
 	endpoint := *client.endpoint
 	query.Set("output", "json")
 	endpoint.RawQuery = query.Encode()
+	return client.requestEndpoint(ctx, method, endpoint, contentType, body, dst, query.Get("mode") == "addfile", false)
+}
+
+func (client *Client) requestEndpoint(ctx context.Context, method string, endpoint url.URL, contentType string, body io.Reader, dst any, add, rpc bool) error {
 	req, err := http.NewRequestWithContext(ctx, method, endpoint.String(), body)
 	if err != nil {
 		return errors.New("could not build NZBFast request")
 	}
-	req.Header.Set("X-Api-Key", client.key)
+	if rpc {
+		req.SetBasicAuth("bonnyread", client.key)
+	} else {
+		req.Header.Set("X-Api-Key", client.key)
+	}
 	req.Header.Set("User-Agent", "bonnyread/0.1.0")
 	req.Header.Set("Accept", "application/json")
-	if query.Get("mode") == "addfile" {
+	if add {
 		req.GetBody = nil
 	}
 	if contentType != "" {

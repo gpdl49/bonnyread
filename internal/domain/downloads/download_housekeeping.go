@@ -21,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 )
 
@@ -68,29 +69,69 @@ func (w *downloadOrphanWorker) Work(ctx context.Context, _ *river.Job[OrphanArgs
 // ErrIncomplete, having changed nothing, unless every client listed all of
 // its items (DLD-107).
 func (jobs *Jobs) CleanOrphans(ctx context.Context, now time.Time) (dlhousekeeping.Report, error) {
-	// The listings come first: anything added after them is too new to move,
-	// and the Download rows read below already know about it.
-	listed, err := jobs.listDownloadClients(ctx)
+	var reason string
+	defer func() { series.DownloadOrphanSkip(reason) }()
+	native := jobs.hasNZBFast()
+	connection, err := jobs.connection(ctx)
 	if err != nil {
+		reason = "torrent_unavailable"
+		return dlhousekeeping.Report{}, err
+	}
+	if connection != nil && connection.Blackhole != nil {
+		reason = "blackhole"
+		return dlhousekeeping.Report{}, incomplete("a torrent blackhole cannot be listed", nil)
+	}
+	if connection == nil && !native {
+		reason = "no_client"
+		return dlhousekeeping.Report{}, incomplete("no download client is configured", nil)
+	}
+	torrents, err := jobs.orphanTorrents(ctx, connection)
+	if err != nil {
+		reason = "torrent_listing"
 		return dlhousekeeping.Report{}, err
 	}
 	options := dlhousekeeping.OrphanOptions{
 		Excludes: dlhousekeeping.DefaultExcludes(), QuarantineDir: filepath.Join(jobs.downloadDir, quarantineName), Now: now,
 	}
+	if native {
+		if jobs.orphanClients.NZBFast == nil {
+			reason = "nzbfast_unavailable"
+			return dlhousekeeping.Report{}, incomplete("NZBFast orphan checks are unavailable", nil)
+		}
+		checks := orphanChecks{jobs: jobs, torrent: connection}
+		if err := checks.observeNZBFast(ctx); err != nil {
+			reason = "nzbfast_listing"
+			return dlhousekeeping.Report{}, err
+		}
+		options.QuarantineDir = filepath.Join(options.QuarantineDir, "identified")
+		options.Identify = checks.identify
+		options.PurgeClaims = checks.purgeClaims
+	}
 	for _, category := range downloadCategories {
 		options.Roots = append(options.Roots, filepath.Join(jobs.downloadDir, category))
 	}
-	if options.Claimed, err = jobs.claimedDownloadPaths(ctx, listed); err != nil {
+	if options.Claimed, err = jobs.claimedDownloadPaths(ctx, torrents.paths); err != nil {
+		reason = "claims_unavailable"
 		return dlhousekeeping.Report{}, err
 	}
 	roots, err := jobs.store.Catalog.RootFolder.Query().All(ctx)
 	if err != nil {
+		reason = "library_roots_unavailable"
 		return dlhousekeeping.Report{}, err
 	}
 	for _, root := range roots {
 		options.Libraries = append(options.Libraries, root.Path)
 	}
 	report, err := dlhousekeeping.CleanOrphans(ctx, options)
+	for root, count := range report.Unidentified {
+		series.DownloadOrphanUnidentified(root, count.Entries, count.Bytes)
+	}
+	if err != nil {
+		reason = "filesystem_or_claims"
+		if errors.Is(err, dlhousekeeping.ErrIncomplete) {
+			reason = "client_listing_changed"
+		}
+	}
 	series.DownloadOrphanQuarantined(report.QuarantinedBytes)
 	if report.Quarantined > 0 || report.Purged > 0 {
 		slog.Info("Cleaned orphaned download data", "quarantined", report.Quarantined, "quarantined_bytes", report.QuarantinedBytes,
@@ -99,64 +140,55 @@ func (jobs *Jobs) CleanOrphans(ctx context.Context, now time.Time) (dlhousekeepi
 	return report, err
 }
 
-// listDownloadClients lists every item of every configured client
-// (ListScope=All) and returns their content and save paths. NZBFast and the
-// blackhole cannot enumerate their items, so either one skips the run, as
-// does having no client at all: nothing then says what is still in use.
-func (jobs *Jobs) listDownloadClients(ctx context.Context) ([]string, error) {
-	connection, err := jobs.connection(ctx)
+type orphanTorrents struct {
+	paths []string
+	items []dlclient.Observation
+}
+
+func incomplete(reason string, err error) error {
+	return errors.Join(dlhousekeeping.ErrIncomplete, errors.New(reason), err)
+}
+
+func (jobs *Jobs) orphanTorrents(ctx context.Context, connection *torrenttransport.Connection) (orphanTorrents, error) {
+	if connection == nil {
+		return orphanTorrents{}, nil
+	}
+	snapshot, err := connection.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeAll})
 	if err != nil {
-		return nil, err
+		return orphanTorrents{}, incomplete("could not list torrents", err)
 	}
-	var snapshots []dlclient.Snapshot
-	var savePaths []string
-	if jobs.hasNZBFast() {
-		snapshot, err := dlclient.NZBFastAdapter{}.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeAll})
-		if err != nil || !snapshot.Complete {
-			return nil, errors.Join(dlhousekeeping.ErrIncomplete, errors.New("NZBFast cannot list all of its items"), err)
-		}
-		snapshots = append(snapshots, snapshot)
+	// Compare only snapshots from the same captured target.
+	key := torrenttransport.MovieClientID + ":all:" + connection.Target
+	if !jobs.snapshots.observe(key, snapshot) {
+		return orphanTorrents{}, incomplete("the torrent listing has no complete comparable predecessor", nil)
 	}
-	if connection != nil {
-		if connection.Blackhole != nil {
-			return nil, errors.Join(dlhousekeeping.ErrIncomplete, errors.New("a torrent blackhole cannot be listed"))
-		}
-		snapshot, err := connection.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeAll})
-		if err != nil {
-			return nil, errors.Join(dlhousekeeping.ErrIncomplete, err)
-		}
-		// A listing that collapsed, or the first after a restart, proves no
-		// absence (DLD-020).
-		if !jobs.snapshots.observe(torrenttransport.MovieClientID+":all", snapshot) {
-			return nil, errors.Join(dlhousekeeping.ErrIncomplete, errors.New("the torrent listing has no comparable predecessor"))
-		}
-		snapshots = append(snapshots, snapshot)
-		for _, item := range snapshot.Items {
-			savePaths = append(savePaths, item.SavePath)
-		}
-	}
-	if len(snapshots) == 0 {
-		return nil, errors.Join(dlhousekeeping.ErrIncomplete, errors.New("no download client is configured"))
-	}
-	paths, err := dlhousekeeping.ClientPaths(snapshots...)
+	paths, err := dlhousekeeping.ClientPaths(snapshot)
 	if err != nil {
-		return nil, err
+		return orphanTorrents{}, err
 	}
-	// A save path claims only the directory it names, never a whole scan
-	// root: a torrent saved straight into the category directory must not
-	// keep every orphan there.
-	for _, save := range savePaths {
-		if parent := filepath.Dir(filepath.Clean(save)); slices.Contains(downloadCategories, filepath.Base(parent)) {
-			paths = append(paths, save)
+	for _, item := range snapshot.Items {
+		if parent := filepath.Dir(filepath.Clean(item.SavePath)); slices.Contains(downloadCategories, filepath.Base(parent)) {
+			paths = append(paths, item.SavePath)
 		}
 	}
-	return paths, nil
+	return orphanTorrents{paths: paths, items: snapshot.Items}, nil
 }
 
 // claimedDownloadPaths adds to the listed paths what Bonnyread's own records
 // hold: the directories of Downloads that are not terminal, or whose payload
 // a client still holds, and their source paths (DLD-106).
 func (jobs *Jobs) claimedDownloadPaths(ctx context.Context, listed []string) ([]string, error) {
+	return jobs.orphanClaims(ctx, listed, jobs.store.Catalog.Download.Query().Where(download.Or(
+		download.PhaseNotIn(downloadrow.DownloadTerminalPhases...),
+		download.RetentionIn(download.RetentionActive, download.RetentionSeeding, download.RetentionStopped),
+	)), true)
+}
+
+func (jobs *Jobs) otherOrphanClaims(ctx context.Context, own string, listed []string) ([]string, error) {
+	return jobs.orphanClaims(ctx, listed, jobs.store.Catalog.Download.Query().Where(download.IDNEQ(own)), false)
+}
+
+func (jobs *Jobs) orphanClaims(ctx context.Context, listed []string, query *ent.DownloadQuery, claimMarkers bool) ([]string, error) {
 	claimed := slices.Clone(listed)
 	// A listed path also claims the entry of the same name here, in case a
 	// remote path mapping is missing.
@@ -168,19 +200,22 @@ func (jobs *Jobs) claimedDownloadPaths(ctx context.Context, listed []string) ([]
 			}
 		}
 	}
-	rows, err := jobs.store.Catalog.Download.Query().Where(download.Or(
-		download.PhaseNotIn(downloadrow.DownloadTerminalPhases...),
-		download.RetentionIn(download.RetentionActive, download.RetentionSeeding, download.RetentionStopped),
-	)).Select(download.FieldID, download.FieldSourcePath).All(ctx)
+	rows, err := query.Select(download.FieldID, download.FieldSourcePath, download.FieldOutputPath, download.FieldStagingPath).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
-		for _, category := range downloadCategories {
-			claimed = append(claimed, filepath.Join(jobs.downloadDir, category, row.ID))
+		if claimMarkers {
+			for _, category := range downloadCategories {
+				claimed = append(claimed, filepath.Join(jobs.downloadDir, category, row.ID))
+			}
 		}
-		if filepath.IsLocal(row.SourcePath) {
-			claimed = append(claimed, filepath.Join(jobs.downloadDir, row.SourcePath))
+		for _, path := range []string{row.SourcePath, row.OutputPath, row.StagingPath} {
+			if filepath.IsAbs(path) {
+				claimed = append(claimed, path)
+			} else if filepath.IsLocal(path) {
+				claimed = append(claimed, filepath.Join(jobs.downloadDir, path))
+			}
 		}
 	}
 	return claimed, nil
