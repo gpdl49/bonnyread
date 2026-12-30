@@ -263,7 +263,7 @@ func TestBlackholeBackupRoundTrip(t *testing.T) {
 			versions, err := store.SchemaVersions()
 			bhCheck(t, err)
 			stateDir := t.TempDir()
-			_, err = backup.StageRestore(ctx, backup.StageOptions{StateDir: stateDir, Archive: archive, store.SchemaVersions: versions})
+			_, err = backup.StageRestore(ctx, backup.StageOptions{StateDir: stateDir, Archive: archive, SchemaVersions: versions})
 			bhCheck(t, err)
 			_, err = backup.ApplyPendingRestore(ctx, stateDir, now)
 			bhCheck(t, err)
