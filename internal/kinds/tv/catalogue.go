@@ -34,10 +34,11 @@ type Catalogue struct {
 	tvdb      *tvdb.Client
 	assembler *tvassemble.Assembler
 	now       func() time.Time
+	wake      func(context.Context, *store.Tx, int64) error
 }
 
-func NewCatalogue(db *store.Store, tmdb *tmdb.Client, tvdb *tvdb.Client, assembler *tvassemble.Assembler, now func() time.Time) *Catalogue {
-	return &Catalogue{db: db, tmdb: tmdb, tvdb: tvdb, assembler: assembler, now: now}
+func NewCatalogue(db *store.Store, tmdb *tmdb.Client, tvdb *tvdb.Client, assembler *tvassemble.Assembler, now func() time.Time, wake func(context.Context, *store.Tx, int64) error) *Catalogue {
+	return &Catalogue{db: db, tmdb: tmdb, tvdb: tvdb, assembler: assembler, now: now, wake: wake}
 }
 
 type Problem struct {
@@ -210,6 +211,7 @@ func (s *Catalogue) ApplyMetadataRoot(ctx context.Context, root *ent.MetadataRef
 			if err != nil {
 				return nil, err
 			}
+			verdicts.Wake = s.wake
 			return catalog.RefreshTVSeriesWithVerdicts(ctx, s.db, input, verdicts)
 		})
 	})

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
@@ -20,6 +23,7 @@ import (
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/fixture"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -40,18 +44,35 @@ func TestCatalogueFoldQueuedMovieJobs(t *testing.T) {
 			fmt.Fprint(w, "<rss><channel></channel></rss>")
 		}))
 		t.Cleanup(indexer.Close)
-		app := openIdentityApp(t, func(c *Config) {
+		h := openIdentityApp(t, func(c *Config) {
 			c.Database = database
 			c.IndexerOrigin = indexer.URL
-		}).core
+		})
+		app := h.core
 		db := app.store
 		var from, to *catalogrow.Movie
 		var err error
 		searchID := uuid.NewString()
 		downloadID := uuid.NewString()
+		storage := filepath.Join(app.downloadDir, nzbfast.Category, downloadID)
+		if err := os.MkdirAll(storage, 0700); err != nil {
+			t.Fatal(err)
+		}
+		payload, err := os.ReadFile("../platform/fixture/lantern-harbor.mp4")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(storage, fixture.MediaName), payload, 0600); err != nil {
+			t.Fatal(err)
+		}
+		work := attempt{app: app}
+		effect, err := work.inspectImportPayload(ctx, downloadID, storage)
+		if err != nil {
+			t.Fatal(err)
+		}
 		jobs := map[int64]rivertype.JobState{}
 		if err := db.Transact(ctx, func(tx *store.Tx) error {
-			from, err = moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: "Former Movie", Year: 2020, Slot: Slot, ExternalIDs: []string{"tmdb:991"}})
+			from, err = moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: fixture.MovieTitle, Year: fixture.MovieYear, Slot: Slot, ExternalIDs: []string{"tmdb:991"}})
 			if err != nil {
 				return err
 			}
@@ -62,8 +83,14 @@ func TestCatalogueFoldQueuedMovieJobs(t *testing.T) {
 			if err := tx.Catalog.Search.Create().SetID(searchID).SetItemID(from.ID).Exec(ctx); err != nil {
 				return err
 			}
-			if err := tx.Catalog.Download.Create().SetID(downloadID).SetReleaseID("fixture").
-				SetReleaseTitle("Former Movie").SetNzbURL("http://127.0.0.1:1/fixture").SetPhase(download.PhaseImported).Exec(ctx); err != nil {
+			effect, err = work.movieAttempt().PlanImport(ctx, tx, from, fixture.AcceptedTitle, effect)
+			if err != nil {
+				return err
+			}
+			if err := tx.Catalog.Download.Create().SetID(downloadID).SetReleaseID(fixture.AcceptedGUID).
+				SetReleaseTitle(fixture.AcceptedTitle).SetNzbURL("http://127.0.0.1:1/fixture").SetPhase(download.PhaseImporting).
+				SetClientID("fixture-client").SetAddIntent(true).SetLibraryPath(effect.Destination).SetSourcePath(effect.Source).
+				SetSha256(effect.Fingerprint.SHA256).SetSizeBytes(effect.Fingerprint.Size).Exec(ctx); err != nil {
 				return err
 			}
 			if _, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, downloadID, from.ItemSlotID); err != nil {
@@ -100,6 +127,12 @@ func TestCatalogueFoldQueuedMovieJobs(t *testing.T) {
 		}
 		if id, err := downloadrow.DownloadItemID(ctx, db.Catalog, downloadID); err != nil || id != to.ID {
 			t.Fatalf("queued submit and import target: %d, %v", id, err)
+		}
+		if row := db.Catalog.Download.GetX(ctx, downloadID); row.Phase != download.PhaseImported {
+			t.Fatalf("queued import did not finish: %+v", row)
+		}
+		if data, err := os.ReadFile(filepath.Join(h.config.LibraryDir, effect.Destination)); err != nil || string(data) != string(payload) {
+			t.Fatalf("imported bytes did not reach their original destination: %v", err)
 		}
 	})
 }

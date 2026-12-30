@@ -28,6 +28,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
@@ -117,8 +118,9 @@ func TestMovieIdentityFoldAndRelink(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		mutation := importing.ImportOpPlan{RootID: "fold-root", RootPath: root, RootMarker: marker, EffectID: "undo-before-fold", MovieID: from,
-			Moves: []importing.LibraryMove{{From: originalName, To: "renamed-before-fold.mkv", Witness: witness,
+		mutatedFile := db.Catalog.CatalogFile.Query().Where(catalogfile.PathEQ(originalName)).OnlyIDX(ctx)
+		mutation := importing.ImportOpPlan{RootID: "fold-root", RootPath: root, RootMarker: marker, EffectID: "undo-before-fold",
+			Moves: []importing.LibraryMove{{FileID: mutatedFile, From: originalName, To: "renamed-before-fold.mkv", Witness: witness,
 				Fingerprint: placement.Fingerprint{Size: witness.Size}}}, KeepDir: "."}
 		suppress := func(string, string) {}
 		if err := importing.ExecuteLibraryMutation(ctx, db, "fixture-rename", mutation, suppress, func(*store.Tx) error { return abort }); !errors.Is(err, abort) {

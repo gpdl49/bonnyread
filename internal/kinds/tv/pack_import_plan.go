@@ -380,3 +380,9 @@ func listPackPayload(ctx context.Context, roots PackFiles, directory string) ([]
 	})
 	return entries, err
 }
+
+// foldedPackPlacement lets an existing reservation finish at its pinned root
+// and path when a provider fold changes its slot's current placement.
+func foldedPackPlacement(pack *ent.TVPackDownload) bool {
+	return pack.OfferSnapshot != nil && pack.OfferSnapshot.IdentityFolded
+}

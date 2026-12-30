@@ -68,7 +68,7 @@ func (s *Search) AuthorizePackRetry(ctx context.Context, tx *store.Tx, id string
 			return nil, err
 		}
 	}
-	if slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath {
+	if !foldedPackPlacement(pack) && (slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath) {
 		return nil, packPlacementChanged()
 	}
 	if _, err := s.PackAuthority(ctx, tx.Catalog, pack, target); err != nil {

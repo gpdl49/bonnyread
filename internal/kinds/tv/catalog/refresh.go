@@ -141,6 +141,11 @@ func RefreshTVSeriesWithVerdicts(ctx context.Context, db *store.Store, input mod
 			if err := metadatarepo.ReanchorTVHolds(ctx, tx, series.ID); err != nil {
 				return err
 			}
+			if verdicts.Wake != nil {
+				if err := verdicts.Wake(ctx, tx, series.ID); err != nil {
+					return err
+				}
+			}
 			if err := metadatarepo.PublishRekey(ctx, tx, "tv", series.ID); err != nil {
 				return err
 			}

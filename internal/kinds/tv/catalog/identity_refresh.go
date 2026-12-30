@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"slices"
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -26,6 +26,8 @@ type childVerdict struct {
 type TVChildVerdicts struct {
 	prior   *localSeries
 	changes []childVerdict
+	// Wake redirects scheduling to the kept season and slot within the refresh.
+	Wake func(context.Context, *store.Tx, int64) error
 }
 
 // PrepareTVChildVerdicts does all direct provider lookups on the read side.

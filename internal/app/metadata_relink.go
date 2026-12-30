@@ -30,7 +30,7 @@ func (app *App) wakeIdentityWork(ctx context.Context, tx *store.Tx, row *ent.Eve
 			return err
 		}
 		return app.movieSearch().WakeFold(ctx, tx, id)
-	case row.Topic == "tv" && (row.Type == metadatarepo.EntityMerged || row.Type == metadatarepo.IdentityRekeyed):
+	case row.Topic == "tv" && row.Type == metadatarepo.EntityMerged:
 		id, err := metadatarepo.IdentityEventTarget(row)
 		if err != nil {
 			return err
