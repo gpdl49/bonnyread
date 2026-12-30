@@ -73,10 +73,16 @@ func (NotificationAudience) CanReceive(ctx context.Context, catalog *ent.Client,
 	return access.Authorize(principal, kind.Permission, &target) == nil, nil
 }
 
-// NotifyObservation reports a phase that needs attention. The caller must
-// have just moved the row to it in tx, or the notification would repeat.
+// NotifyObservation reports a phase that needs attention or leaves recorded
+// pack files behind. The caller must have just changed the row in tx.
 func NotifyObservation(ctx context.Context, tx *store.Tx, row *ent.Download, owner string) error {
-	if row.Phase != download.PhaseFailed && row.Phase != download.PhaseImportBlocked {
+	switch row.Phase {
+	case download.PhaseFailed, download.PhaseImportBlocked:
+	case download.PhaseAbandoned:
+		if row.Detail != downloads.DetailUserIgnored {
+			return nil
+		}
+	default:
 		return nil
 	}
 	isPack, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.DownloadIDEQ(row.ID)).Exist(ctx)
@@ -89,6 +95,8 @@ func NotifyObservation(ctx context.Context, tx *store.Tx, row *ent.Download, own
 			return notifyPack(ctx, tx, row.ID, contract.DownloadFailed, owner)
 		case download.PhaseImportBlocked:
 			return notifyPack(ctx, tx, row.ID, contract.ManualInteraction, owner)
+		case download.PhaseAbandoned:
+			return notifyPack(ctx, tx, row.ID, "", owner)
 		}
 		return nil
 	}

@@ -192,6 +192,8 @@ func TestRefreshBatchedThroughRoute(t *testing.T) {
 	publish(contract.FileImported, `{"file":{"id":"2","rootId":"movies","path":"B (2024)/B.mkv"},"source":"download","transferMethod":"move"}`)
 	publish(contract.FileUpgraded, `{"file":{"id":"1","rootId":"movies","path":"A (2024)/A.mkv"},"retired":[{"id":"0","rootId":"movies","path":"A (2024)/A.old.mkv"}]}`)
 	publish(contract.FileImported, `{"file":{"id":"3","rootId":"movies","path":"C (2024)/C.mkv"},"source":"rescan","transferMethod":"in_place","fromScan":true}`)
+	// This pack completed after an earlier refresh claimed all its files.
+	publish(contract.FileImported, `{"file":{"id":"4","rootId":"movies","path":"Earlier/Season 01/E01.mkv"},"pack":{"series":"Earlier"},"source":"download","transferMethod":"hardlink"}`)
 	await(t, func() bool {
 		rows, err := db.Catalog.NotificationDelivery.Query().All(ctx)
 		if err != nil || len(rows) != 3 {

@@ -82,11 +82,12 @@ func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envel
 		Path   string `json:"path"`
 	}
 	var data struct {
-		File           file   `json:"file"`
-		SeriesFolder   file   `json:"seriesFolder"`
-		Retired        []file `json:"retired"`
-		TransferMethod string `json:"transferMethod"`
-		FromScan       bool   `json:"fromScan"`
+		File           file            `json:"file"`
+		SeriesFolder   file            `json:"seriesFolder"`
+		Pack           json.RawMessage `json:"pack"`
+		Retired        []file          `json:"retired"`
+		TransferMethod string          `json:"transferMethod"`
+		FromScan       bool            `json:"fromScan"`
 	}
 	if err := json.Unmarshal(event.Data, &data); err != nil {
 		return nil, nil
@@ -114,6 +115,9 @@ func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envel
 		if data.SeriesFolder.RootID != "" {
 			err := add(data.SeriesFolder, false, true)
 			return changed, err
+		}
+		if len(data.Pack) > 0 {
+			return nil, nil // the pack's recorded files were already queued for refresh
 		}
 		err := add(data.File, false, false)
 		return changed, err

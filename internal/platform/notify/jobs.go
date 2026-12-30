@@ -82,6 +82,9 @@ func (s *Service) matches(ctx context.Context, catalog *ent.Client, target *ent.
 	if !target.Enabled || target.ID == args.Source.SuppressTarget {
 		return false, nil
 	}
+	if args.Source.RefreshOnly && !IsRefreshDriver(target.Impl) {
+		return false, nil
+	}
 	if args.Event.Type == contract.RequestAvailable && (target.OwnerUserID == "" || target.OwnerUserID != args.Source.OwnerID) {
 		return false, nil
 	}

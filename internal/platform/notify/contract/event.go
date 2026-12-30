@@ -176,6 +176,7 @@ type Source struct {
 	Tags           []string        `json:"tags,omitempty"`
 	Severity       string          `json:"severity,omitempty"`
 	SuppressTarget string          `json:"suppressTarget,omitempty"`
+	RefreshOnly    bool            `json:"refreshOnly,omitempty"`
 }
 
 var crockford = base32.NewEncoding("0123456789ABCDEFGHJKMNPQRSTVWXYZ").WithPadding(base32.NoPadding)
