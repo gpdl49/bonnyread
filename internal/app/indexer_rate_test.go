@@ -236,3 +236,40 @@ func TestIndexerRequestMetric(t *testing.T) {
 		t.Errorf("request seconds samples = %v", got)
 	}
 }
+
+func TestIndexerBackgroundLeavesInteractiveReserve(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		ctx := t.Context()
+		db := openPlatformStore(t, ctx, t.TempDir(), database)
+		app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, httpapi.AuditMetadata)}
+		app.setupManagedIndexers()
+		enabled, interval := true, 60
+		config, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "Background reserve fixture", Driver: "newznab",
+			BaseUrl: "http://127.0.0.1:1", EnableRss: &enabled, RssIntervalMinutes: &interval,
+			Limits: &gen.IndexerLimits{QueryLimit: 20, QueryWindow: "hour", GrabLimit: 2, GrabWindow: "hour"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		row := app.store.Catalog.Indexer.GetX(ctx, config.Id.String())
+		reserve := (20*acquisition.DefaultInteractiveReservePercent + 99) / 100
+		take := func(class string, n int) {
+			t.Helper()
+			for range n {
+				if _, err := app.managed.ReserveIndexerRequest(ctx, row, class); err != nil {
+					t.Fatalf("reserve %s: %v", class, err)
+				}
+			}
+		}
+		take("automatic", 20-reserve-1)
+		take("rss", 1)
+		take("grab", 2)
+		for _, class := range []string{"automatic", "rss", "backlog", "grab"} {
+			_, err := app.managed.ReserveIndexerRequest(ctx, row, class)
+			var denied *acquisition.RequestError
+			if !errors.As(err, &denied) || denied.Class != "budget_denied" {
+				t.Fatalf("%s reservation = %v", class, err)
+			}
+		}
+		take("interactive", reserve)
+	})
+}

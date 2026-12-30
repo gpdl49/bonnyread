@@ -2,6 +2,7 @@ package tv
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
@@ -28,6 +29,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
@@ -209,7 +211,7 @@ func (work searchAttempt) episode(ctx context.Context) error {
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
 		var grabbed []string
-		if work.Job.Args.Automatic {
+		if work.Job.Args.Automatic || work.Job.Args.TVRequestScope != nil {
 			// A queue-dispatched search grabs through the TV grab transaction
 			// (EVL-093): the season's holds and these releases are evaluated
 			// and selected together. A user's search leaves the choice to them.
@@ -314,6 +316,7 @@ func (s *Search) searchIndexer(ctx context.Context, row *ent.Indexer, episode ac
 		releases, _, err := s.managed.IndexerPages(ctx, row, client, purpose, caps, query, categories, nil)
 		matched := false
 		for _, release := range releases {
+			release.Key = managed.RSSReleaseKey(row, release)
 			if len(result.releases) == managed.MaxIndexerResults {
 				break
 			}
@@ -376,7 +379,12 @@ func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, cat
 	if err != nil {
 		return nil, err
 	}
-	return &episodeEvaluation{engine: engine, compiled: compiled, profile: profile, target: target, profileGen: profile.Version, options: options}, nil
+	settings, err := torrenttransport.ReadSettings(ctx, catalog)
+	if err != nil {
+		return nil, err
+	}
+	torrentConfigured := torrenttransport.HasCredentials(settings) && settings.Mode != torrentclient.Mode(torrenttransport.BlackholeMode)
+	return &episodeEvaluation{engine: engine, torrentConfigured: torrentConfigured, compiled: compiled, profile: profile, target: target, profileGen: profile.Version, options: options}, nil
 }
 
 // EpisodeEvaluationOptions resolves the per-placement evaluation options of a
