@@ -63,7 +63,7 @@ func (s *Search) FulfilRequestedMovie(ctx context.Context, tx *store.Tx, row *en
 	if issue, _ := libraryroots.InspectRoot(folder, s.availableBytes); issue != "" {
 		return requestmodel.DeferFulfilment(requestmodel.RequestFulfilmentReasonStorageUnavailable, "The movie root is unavailable.")
 	}
-	slot, changed, err := moviecatalog.EnsureRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID, plan)
+	slot, changed, err := moviecatalog.EnsureRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID, plan, s.clock())
 	if err != nil {
 		return err
 	}

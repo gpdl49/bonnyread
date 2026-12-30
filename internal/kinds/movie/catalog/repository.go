@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
@@ -40,6 +42,7 @@ type MovieProjection struct {
 
 // MovieInput describes a movie to create in the catalog (RDM-005).
 type MovieInput struct {
+	Now                 time.Time
 	Title               string
 	Year                int
 	RuntimeMinutes      *int
@@ -142,6 +145,13 @@ func CreateMovie(ctx context.Context, tx *store.Tx, in MovieInput) (*catalogrow.
 	}
 	if err := tx.Catalog.ItemSlot.Create().SetItemID(row.ID).SetTitleSlotID(ts.ID).SetSlotDefinitionID(slotID).
 		SetMonitored(monitored).Exec(ctx); err != nil {
+		return nil, err
+	}
+	now := in.Now
+	if now.IsZero() {
+		now = time.Now()
+	}
+	if err := metadatarepo.TrackMovieRefresh(ctx, tx, row.ID, now); err != nil {
 		return nil, err
 	}
 	if !in.IntentRecorded {

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
@@ -123,7 +125,7 @@ func PlanRequestedMovie(ctx context.Context, tx *store.Tx, itemID int64, slotDef
 // Title, the TitleSlot and a monitored ItemSlot (DOM-068). The request is the
 // Title's Intent, so none is written here. It returns the ItemSlot and whether
 // its monitored flag changed.
-func EnsureRequestedMovie(ctx context.Context, tx *store.Tx, itemID int64, slotDefinitionID string, plan RequestedMoviePlacement) (*ent.ItemSlot, bool, error) {
+func EnsureRequestedMovie(ctx context.Context, tx *store.Tx, itemID int64, slotDefinitionID string, plan RequestedMoviePlacement, now time.Time) (*ent.ItemSlot, bool, error) {
 	titleID := plan.TitleID
 	if titleID == 0 {
 		owner, err := tx.Catalog.Title.Create().SetKind(title.KindMovie).SetMediaKind(title.MediaKindMovie).SetItemID(itemID).Save(ctx)
@@ -149,6 +151,9 @@ func EnsureRequestedMovie(ctx context.Context, tx *store.Tx, itemID int64, slotD
 			return nil, false, err
 		}
 		titleSlotID = ts.ID
+	}
+	if err := metadatarepo.TrackMovieRefresh(ctx, tx, itemID, now); err != nil {
+		return nil, false, err
 	}
 	slot, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(itemID), itemslot.TitleSlotIDEQ(titleSlotID)).Only(ctx)
 	if ent.IsNotFound(err) {

@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/metadatadoc"
@@ -25,6 +27,19 @@ func LibraryMovieIDs() predicate.ExternalID {
 		})
 }
 
+// TrackMovieRefresh records the first refresh with the library placement.
+// It preserves any existing root and does nothing for a movie without a TMDb ID.
+func TrackMovieRefresh(ctx context.Context, tx *store.Tx, itemID int64, now time.Time) error {
+	now = now.UTC()
+	_, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), `
+		INSERT INTO metadata_refreshes (created_at, updated_at, root_source, root_kind, root_id, item_id, policy, priority, next_due_at)
+		SELECT ?, ?, 'tmdb', 'movie', value, item_id, 'movie', 'change', ?
+		FROM external_ids
+		WHERE item_id = ? AND provider = 'tmdb' AND namespace = 'movie' AND state = 'active'
+		ON CONFLICT (root_source, root_kind, root_id) DO NOTHING`), now, now, now, itemID)
+	return err
+}
+
 // EnsureMovieRefreshRoots backfills movies whose IDs have never been scheduled.
 func (repo *Repository) EnsureMovieRefreshRoots(ctx context.Context, now time.Time, spread time.Duration) (int, error) {
 	ids, err := repo.db.Catalog.ExternalID.Query().Where(LibraryMovieIDs(), func(s *sql.Selector) {
@@ -40,7 +55,7 @@ func (repo *Repository) EnsureMovieRefreshRoots(ctx context.Context, now time.Ti
 	created := 0
 	for i, id := range ids {
 		ok, err := repo.EnsureRefreshRoot(ctx, RefreshRootInput{Source: "tmdb", Kind: "movie", ID: id.Value,
-			ItemID: *id.ItemID, Policy: "movie", NextDueAt: now.Add(spread * time.Duration(i) / time.Duration(len(ids)))})
+			ItemID: *id.ItemID, Policy: "movie", Priority: string(metadatarefresh.PriorityBackground), NextDueAt: now.Add(spread * time.Duration(i) / time.Duration(len(ids)))})
 		if err != nil {
 			return created, err
 		}
