@@ -22,6 +22,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
@@ -36,6 +37,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/domain/settingspreview"
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
@@ -174,6 +176,8 @@ type App struct {
 	setupURLs          setupState // auth_bootstrap.go
 	auditRetentionDays int
 	auditTransact      identity.AuditTransaction
+	requests           *requestpolicy.Service
+	requestBackend     *requestapi.ServiceBackend
 
 	credentials *identity.Service
 	federation  *identity.Federation
@@ -326,6 +330,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupIdentity(config); err != nil {
 		return err
 	}
+	app.setupRequests()
 	if err := app.credentials.RecoverSanitisedOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}

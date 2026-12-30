@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 )
 
 const discoverRead = "discover:read"
@@ -27,13 +28,7 @@ func AuthorizeDiscover(p access.Principal, kind string) error {
 // AuthorizeRequestHandoff checks, before any catalog lookup, that some
 // assignment grants request:create for the kind.
 func AuthorizeRequestHandoff(p access.Principal, kind string) error {
-	if err := checkRequestGrant(p, requestCreate); err != nil {
-		return err
-	}
-	if len(RequestCreateRoles(p, kind)) == 0 {
-		return &PermissionDenied{Problem: &Problem{Status: 403, Code: "forbidden", Detail: "This credential cannot request this media kind."}, Permission: requestCreate}
-	}
-	return nil
+	return requestAccessProblem(requestpolicy.AuthorizeRequestHandoff(p, kind))
 }
 
 // RequestProbe is what creating a request for a target would do.

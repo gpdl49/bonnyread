@@ -4,12 +4,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -51,8 +49,11 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 			t.Helper()
 			before := c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).CountX(ctx)
 			_, err := h.create(p, target)
-			var refused *requestProblem
-			if !errors.As(err, &refused) || refused.Code != "quota_exceeded" || *refused.quota.Usage.Limit != limit || refused.quota.Usage.Used != used {
+			var refused httpapi.ExtendedProblem
+			if !errors.As(err, &refused) {
+				t.Fatalf("expected quota problem: %v", err)
+			}
+			if quota, ok := refused.ProblemBody("req").(gen.QuotaExceededProblem); !ok || quota.Code != "quota_exceeded" || int64(quota.Limit) != limit || int64(quota.Used) != used {
 				t.Fatalf("creation over a quota of %d with %d used: %v", limit, used, err)
 			}
 			if c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).CountX(ctx) != before {

@@ -11,49 +11,17 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 )
 
-// requestView is a request with the progress of its fulfilment, which is nil
-// unless the request is approved.
-type requestView struct {
-	row        *ent.Intent
-	fulfilment *gen.RequestFulfilment
-}
-
-func (v requestView) resource() (gen.UserRequest, error) {
-	out, err := requestResource(v.row)
-	out.Fulfilment = v.fulfilment
-	return out, err
-}
-
-// tag is the version of the whole representation. The progress is read from
-// the job, so a change of reason does not touch the row's own version.
-func (v requestView) tag() string {
-	tag := requestTag(v.row)
-	if v.fulfilment == nil || v.fulfilment.Reason == nil {
-		return tag
-	}
-	return strings.TrimSuffix(tag, `"`) + "-" + string(*v.fulfilment.Reason) + `"`
-}
-
-func (app *App) requestView(ctx context.Context, tx *store.Tx, row *ent.Intent) (requestView, error) {
-	views, err := app.requestViews(ctx, tx, []*ent.Intent{row})
-	if err != nil {
-		return requestView{}, err
-	}
-	return views[0], nil
-}
-
 // requestViews adds the progress of requests that the caller may already read.
-func (app *App) requestViews(ctx context.Context, tx *store.Tx, rows []*ent.Intent) ([]requestView, error) {
-	views := make([]requestView, len(rows))
+func (app *App) requestProgressRows(ctx context.Context, tx *store.Tx, rows []*ent.Intent) ([]*requestpolicy.RequestFulfilment, error) {
+	views := make([]*requestpolicy.RequestFulfilment, len(rows))
 	var deferred []string
-	for i, row := range rows {
-		views[i].row = row
+	for _, row := range rows {
 		if row.Status == intent.StatusApproved && row.FulfilledAt == nil && row.FulfilmentRootID != nil {
 			deferred = append(deferred, "'"+strconv.FormatInt(row.ID, 10)+"'")
 		}
@@ -84,9 +52,9 @@ func (app *App) requestViews(ctx context.Context, tx *store.Tx, rows []*ent.Inte
 			params = params.After(page.LastCursor)
 		}
 	}
-	for i := range views {
-		if row := views[i].row; row.Status == intent.StatusApproved {
-			views[i].fulfilment = requestProgress(row, jobs[row.ID])
+	for i, row := range rows {
+		if row.Status == intent.StatusApproved {
+			views[i] = requestProgress(row, jobs[row.ID])
 		}
 	}
 	return views, nil
@@ -94,12 +62,12 @@ func (app *App) requestViews(ctx context.Context, tx *store.Tx, rows []*ent.Inte
 
 // requestProgress reports an approved request. Its job's state decides whether
 // anything will still happen, and the job's output says why it has not yet.
-func requestProgress(row *ent.Intent, job *rivertype.JobRow) *gen.RequestFulfilment {
+func requestProgress(row *ent.Intent, job *rivertype.JobRow) *requestpolicy.RequestFulfilment {
 	if row.FulfilledAt != nil {
-		return &gen.RequestFulfilment{State: gen.RequestFulfilmentFulfilled}
+		return &requestpolicy.RequestFulfilment{State: requestpolicy.RequestFulfilmentFulfilled}
 	}
-	report := func(reason gen.RequestFulfilmentReason) *gen.RequestFulfilment {
-		out := &gen.RequestFulfilment{State: reasonState(reason), Reason: &reason}
+	report := func(reason requestpolicy.RequestFulfilmentReason) *requestpolicy.RequestFulfilment {
+		out := &requestpolicy.RequestFulfilment{State: reasonState(reason), Reason: &reason}
 		if job != nil {
 			id := strconv.FormatInt(job.ID, 10)
 			out.JobId = &id
@@ -107,30 +75,30 @@ func requestProgress(row *ent.Intent, job *rivertype.JobRow) *gen.RequestFulfilm
 		return out
 	}
 	if job == nil {
-		return report(gen.RequestFulfilmentReasonJobMissing)
+		return report(requestpolicy.RequestFulfilmentReasonJobMissing)
 	}
 	switch job.State {
 	case rivertype.JobStateDiscarded:
-		return report(gen.RequestFulfilmentReasonJobDiscarded)
+		return report(requestpolicy.RequestFulfilmentReasonJobDiscarded)
 	case rivertype.JobStateCancelled, rivertype.JobStateCompleted:
-		return report(gen.RequestFulfilmentReasonJobMissing)
+		return report(requestpolicy.RequestFulfilmentReasonJobMissing)
 	}
 	// Jobs queued before reasons were recorded have no output until they run.
 	var output requestFulfilOutput
 	if json.Unmarshal(job.Output(), &output) != nil || !output.Reason.Valid() {
-		return report(gen.RequestFulfilmentReasonQueued)
+		return report(requestpolicy.RequestFulfilmentReasonQueued)
 	}
 	return report(output.Reason)
 }
 
-func reasonState(reason gen.RequestFulfilmentReason) gen.RequestFulfilmentState {
+func reasonState(reason requestpolicy.RequestFulfilmentReason) requestpolicy.RequestFulfilmentState {
 	switch reason {
-	case gen.RequestFulfilmentReasonQueued, gen.RequestFulfilmentReasonMetadataIncomplete, gen.RequestFulfilmentReasonStorageUnavailable, gen.RequestFulfilmentReasonTemporaryError:
-		return gen.RequestFulfilmentWaiting
-	case gen.RequestFulfilmentReasonJobDiscarded, gen.RequestFulfilmentReasonJobMissing:
-		return gen.RequestFulfilmentStopped
+	case requestpolicy.RequestFulfilmentReasonQueued, requestpolicy.RequestFulfilmentReasonMetadataIncomplete, requestpolicy.RequestFulfilmentReasonStorageUnavailable, requestpolicy.RequestFulfilmentReasonTemporaryError:
+		return requestpolicy.RequestFulfilmentWaiting
+	case requestpolicy.RequestFulfilmentReasonJobDiscarded, requestpolicy.RequestFulfilmentReasonJobMissing:
+		return requestpolicy.RequestFulfilmentStopped
 	default:
-		return gen.RequestFulfilmentBlocked
+		return requestpolicy.RequestFulfilmentBlocked
 	}
 }
 
@@ -145,7 +113,7 @@ func (app *App) getRequestJob(ctx context.Context, job *rivertype.JobRow) (httpa
 	id := strconv.FormatInt(args.RequestID, 10)
 	var decider string
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		row, target, err := requestRow(ctx, tx, id)
+		row, target, err := requestpolicy.RequestRow(ctx, tx, id)
 		if err != nil {
 			return err
 		}

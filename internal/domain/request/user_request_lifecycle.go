@@ -1,22 +1,18 @@
-package app
+package request
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
-
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -24,27 +20,27 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 )
 
-func (app *App) DeclineUserRequest(ctx context.Context, id string, params gen.DeclineUserRequestParams, body *gen.DeclineRequest) (RequestResult, error) {
-	return app.finishUserRequest(ctx, id, params.IdempotencyKey, params.IfMatch, "declineUserRequest", request.Declined, body)
+func (app *Service) DeclineUserRequest(ctx context.Context, p access.Principal, id string, params WriteConditions, body *DeclineRequest) (RequestResult, error) {
+	return app.finishUserRequest(ctx, p, id, params.IdempotencyKey, params.IfMatch, "declineUserRequest", request.Declined, body)
 }
 
-func (app *App) WithdrawUserRequest(ctx context.Context, id string, params gen.WithdrawUserRequestParams) (RequestResult, error) {
-	return app.finishUserRequest(ctx, id, params.IdempotencyKey, params.IfMatch, "withdrawUserRequest", request.Withdrawn, nil)
+func (app *Service) WithdrawUserRequest(ctx context.Context, p access.Principal, id string, params WriteConditions) (RequestResult, error) {
+	return app.finishUserRequest(ctx, p, id, params.IdempotencyKey, params.IfMatch, "withdrawUserRequest", request.Withdrawn, nil)
 }
 
 // Both actions end in immutable terminal states. Store only a receipt; after
 // re-authorizing a replay, reconstruct its representation from the request.
 // This keeps private decline text out of audit and idempotency records.
-func (app *App) finishUserRequest(ctx context.Context, id, key, ifMatch, operation string, next request.Status, body *gen.DeclineRequest) (RequestResult, error) {
+func (app *Service) finishUserRequest(ctx context.Context, p access.Principal, id, key, ifMatch, operation string, next request.Status, body *DeclineRequest) (RequestResult, error) {
 	var out RequestResult
 	var staleTag string
-	p := requestPrincipal(ctx)
+
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		row, target, err := requestRow(ctx, tx, id)
+		row, target, err := RequestRow(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		return httpapi.WithAuthorizedRequestWrite(p, httpapi.RequestWrite{Operation: operation, Target: target}, func(bool) error {
+		return withAuthorizedRequestWrite(p, RequestWrite{Operation: operation, Target: target}, func(bool) error {
 			if err := requestWriteHeaders(key, ifMatch); err != nil {
 				return err
 			}
@@ -97,7 +93,7 @@ func (app *App) finishUserRequest(ctx context.Context, id, key, ifMatch, operati
 				}
 				return err
 			}
-			current, err := requestRecordQuery(tx.Catalog).Where(intent.IDEQ(row.ID)).Only(ctx)
+			current, err := RecordQuery(tx.Catalog).Where(intent.IDEQ(row.ID)).Only(ctx)
 			if err != nil {
 				return err
 			}
@@ -128,7 +124,7 @@ func (app *App) finishUserRequest(ctx context.Context, id, key, ifMatch, operati
 		})
 	})
 	if err != nil {
-		return RequestResult{ETag: staleTag}, requestapi.RecordDenied(ctx, app.AuditDenied, operation, err)
+		return RequestResult{ETag: staleTag}, err
 	}
 	return out, nil
 }

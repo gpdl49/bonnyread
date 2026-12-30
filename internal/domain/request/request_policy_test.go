@@ -1,12 +1,11 @@
 package request
 
 import (
-	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 )
 

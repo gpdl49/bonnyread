@@ -1,43 +1,33 @@
-package app
+package request
 
 import (
 	"context"
-	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
-
-	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
-
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/oapi-codegen/nullable"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 )
 
-func (app *App) GetMyRequestQuota(ctx context.Context) (gen.RequestQuotas, error) {
-	p := httpapi.RequestMetaFrom(ctx).Principal
+func (app *Service) GetMyRequestQuota(ctx context.Context, p access.Principal) (RequestQuotas, error) {
+
 	return app.readRequestQuota(ctx, p, p.UserID, false)
 }
 
-func (app *App) GetUserRequestQuota(ctx context.Context, subjectID string) (gen.RequestQuotas, error) {
-	return app.readRequestQuota(ctx, httpapi.RequestMetaFrom(ctx).Principal, subjectID, true)
+func (app *Service) GetUserRequestQuota(ctx context.Context, p access.Principal, subjectID string) (RequestQuotas, error) {
+	return app.readRequestQuota(ctx, p, subjectID, true)
 }
 
-func (app *App) readRequestQuota(ctx context.Context, actor access.Principal, subjectID string, named bool) (gen.RequestQuotas, error) {
-	kinds, err := httpapi.RequestQuotaReadKinds(actor, subjectID, named)
+func (app *Service) readRequestQuota(ctx context.Context, actor access.Principal, subjectID string, named bool) (RequestQuotas, error) {
+	kinds, err := RequestQuotaReadKinds(actor, subjectID, named)
 	if err != nil {
-		op := "getMyRequestQuota"
-		if named {
-			op = "getUserRequestQuota"
-		}
-		return nil, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
+		return nil, err
 	}
-	out := gen.RequestQuotas{}
+	out := RequestQuotas{}
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
 		u, err := tx.Catalog.User.Get(ctx, subjectID)
 		if ent.IsNotFound(err) {
@@ -56,7 +46,7 @@ func (app *App) readRequestQuota(ctx context.Context, actor access.Principal, su
 		subject := access.Principal{UserID: u.ID, Assignments: assignments, Grants: grants}
 		now := app.clock().UTC()
 		for _, k := range kinds {
-			if len(httpapi.RequestCreateRoles(subject, k)) == 0 {
+			if len(RequestCreateRoles(subject, k)) == 0 {
 				continue
 			}
 			kind := slotdefinition.MediaKind(k)
@@ -68,7 +58,7 @@ func (app *App) readRequestQuota(ctx context.Context, actor access.Principal, su
 			if err != nil {
 				return err
 			}
-			out[k] = gen.KindQuota{Days: usage.Days, Used: usage.Used, Limit: quotaNullable(usage.Limit), Remaining: quotaNullable(usage.Remaining), ResetsAt: quotaNullable(usage.ResetsAt)}
+			out[k] = KindQuota{Days: usage.Days, Used: usage.Used, Limit: quotaNullable(usage.Limit), Remaining: quotaNullable(usage.Remaining), ResetsAt: quotaNullable(usage.ResetsAt)}
 		}
 		return nil
 	})

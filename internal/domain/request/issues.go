@@ -1,4 +1,4 @@
-package app
+package request
 
 import (
 	"context"
@@ -9,13 +9,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	"github.com/oapi-codegen/nullable"
 
-	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -77,7 +74,7 @@ func issueReceipt(ctx context.Context, tx *store.Tx, user string, key *string, o
 
 // loadIssue reads an issue the principal holds perm on. Out of scope is 404;
 // readable without perm is 403.
-func loadIssue(ctx context.Context, client *ent.Client, id int64, perm string) (*ent.Issue, error) {
+func loadIssue(ctx context.Context, p access.Principal, client *ent.Client, id int64, perm string) (*ent.Issue, error) {
 	row, err := client.Issue.Query().Where(issue.IDEQ(id)).WithTitle().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, problem(404, "not_found", "Not found.")
@@ -85,8 +82,8 @@ func loadIssue(ctx context.Context, client *ent.Client, id int64, perm string) (
 	if err != nil {
 		return nil, err
 	}
-	if err := access.Authorize(requestPrincipal(ctx), perm, new(issueTarget(row.Edges.Title.MediaKind, row.ReportedBy))); err != nil {
-		return nil, httpapi.AccessProblem(err)
+	if err := access.Authorize(p, perm, new(issueTarget(row.Edges.Title.MediaKind, row.ReportedBy))); err != nil {
+		return nil, err
 	}
 	return row, nil
 }
@@ -114,16 +111,16 @@ func issueScope(p access.Principal) predicate.Issue {
 	return issue.Or(ors...)
 }
 
-func (app *App) CreateIssue(ctx context.Context, params gen.CreateIssueParams, body gen.CreateIssue) (gen.Issue, error) {
+func (app *Service) CreateIssue(ctx context.Context, p access.Principal, key *string, body CreateIssue) (Issue, error) {
 	const op = "createIssue"
-	p := requestPrincipal(ctx)
+
 	if err := issueMessage(body.Message); err != nil {
-		return gen.Issue{}, err
+		return Issue{}, err
 	}
 	if !body.Kind.Valid() {
-		return gen.Issue{}, problem(422, "validation_failed", "Choose video, audio, subtitles or other.")
+		return Issue{}, problem(422, "validation_failed", "Choose video, audio, subtitles or other.")
 	}
-	var result gen.Issue
+	var result Issue
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		titleID, err := parseIssueID(body.TitleId)
 		if err != nil {
@@ -137,9 +134,9 @@ func (app *App) CreateIssue(ctx context.Context, params gen.CreateIssueParams, b
 			return err
 		}
 		if err := access.Authorize(p, "issue:create", new(issueTarget(owner.MediaKind, &p.UserID))); err != nil {
-			return httpapi.AccessProblem(err)
+			return err
 		}
-		receipt, prior, err := issueReceipt(ctx, tx, p.UserID, params.IdempotencyKey, op, "", body)
+		receipt, prior, err := issueReceipt(ctx, tx, p.UserID, key, op, "", body)
 		if err != nil {
 			return err
 		}
@@ -240,13 +237,13 @@ func issueItemOf(ctx context.Context, client *ent.Client, owner *ent.Title, raw 
 	return id, nil
 }
 
-func (app *App) ListIssues(ctx context.Context, params gen.ListIssuesParams) (gen.IssuePage, error) {
-	page := gen.IssuePage{Items: []gen.Issue{}, NextCursor: nullable.NewNullNullable[string]()}
+func (app *Service) ListIssues(ctx context.Context, p access.Principal, params ListIssuesParams) (IssuePage, error) {
+	page := IssuePage{Items: []Issue{}, NextCursor: nullable.NewNullNullable[string]()}
 	limit := 50
 	if params.Limit != nil && *params.Limit >= 1 && *params.Limit <= 500 {
 		limit = int(*params.Limit)
 	}
-	query := app.store.Catalog.Issue.Query().Where(issueScope(requestPrincipal(ctx))).Order(ent.Desc(issue.FieldID)).Limit(limit + 1)
+	query := app.store.Catalog.Issue.Query().Where(issueScope(p)).Order(ent.Desc(issue.FieldID)).Limit(limit + 1)
 	// The cursor names the filter it was issued for (API-024–027).
 	filter := "issues\x00"
 	if params.Status != nil {
@@ -290,24 +287,24 @@ func (app *App) ListIssues(ctx context.Context, params gen.ListIssuesParams) (ge
 	return page, nil
 }
 
-func (app *App) GetIssue(ctx context.Context, raw string) (gen.Issue, error) {
+func (app *Service) GetIssue(ctx context.Context, p access.Principal, raw string) (Issue, error) {
 	id, err := parseIssueID(raw)
 	if err != nil {
-		return gen.Issue{}, err
+		return Issue{}, err
 	}
-	if _, err := loadIssue(ctx, app.store.Catalog, id, "issue:read"); err != nil {
-		return gen.Issue{}, err
+	if _, err := loadIssue(ctx, p, app.store.Catalog, id, "issue:read"); err != nil {
+		return Issue{}, err
 	}
 	return app.issueView(ctx, app.store.Catalog, id)
 }
 
-func (app *App) ListIssueComments(ctx context.Context, raw string) (gen.IssueCommentList, error) {
-	list := gen.IssueCommentList{Items: []gen.IssueComment{}}
+func (app *Service) ListIssueComments(ctx context.Context, p access.Principal, raw string) (IssueCommentList, error) {
+	list := IssueCommentList{Items: []IssueComment{}}
 	id, err := parseIssueID(raw)
 	if err != nil {
 		return list, err
 	}
-	if _, err := loadIssue(ctx, app.store.Catalog, id, "issue:read"); err != nil {
+	if _, err := loadIssue(ctx, p, app.store.Catalog, id, "issue:read"); err != nil {
 		return list, err
 	}
 	rows, err := app.store.Catalog.IssueComment.Query().Where(issuecomment.IssueIDEQ(id)).WithAuthor().
@@ -321,8 +318,8 @@ func (app *App) ListIssueComments(ctx context.Context, raw string) (gen.IssueCom
 	return list, nil
 }
 
-func commentView(row *ent.IssueComment) gen.IssueComment {
-	view := gen.IssueComment{Id: strconv.FormatInt(row.ID, 10), IssueId: strconv.FormatInt(row.IssueID, 10),
+func commentView(row *ent.IssueComment) IssueComment {
+	view := IssueComment{Id: strconv.FormatInt(row.ID, 10), IssueId: strconv.FormatInt(row.IssueID, 10),
 		Message: row.Message, CreatedAt: row.CreatedAt}
 	if row.AuthorID != nil {
 		view.AuthorId = *row.AuthorID
@@ -333,10 +330,10 @@ func commentView(row *ent.IssueComment) gen.IssueComment {
 	return view
 }
 
-func (app *App) CreateIssueComment(ctx context.Context, raw string, params gen.CreateIssueCommentParams, body gen.CreateIssueComment) (gen.IssueComment, error) {
+func (app *Service) CreateIssueComment(ctx context.Context, p access.Principal, raw string, key *string, body CreateIssueComment) (IssueComment, error) {
 	const op = "createIssueComment"
-	p := requestPrincipal(ctx)
-	var result gen.IssueComment
+
+	var result IssueComment
 	id, err := parseIssueID(raw)
 	if err != nil {
 		return result, err
@@ -345,11 +342,11 @@ func (app *App) CreateIssueComment(ctx context.Context, raw string, params gen.C
 		return result, err
 	}
 	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		row, err := loadIssue(ctx, tx.Catalog, id, "issue:read")
+		row, err := loadIssue(ctx, p, tx.Catalog, id, "issue:read")
 		if err != nil {
 			return err
 		}
-		receipt, prior, err := issueReceipt(ctx, tx, p.UserID, params.IdempotencyKey, op, raw, body)
+		receipt, prior, err := issueReceipt(ctx, tx, p.UserID, key, op, raw, body)
 		if err != nil {
 			return err
 		}
@@ -382,19 +379,19 @@ func (app *App) CreateIssueComment(ctx context.Context, raw string, params gen.C
 }
 
 // SetIssueStatus resolves or reopens an issue (DOM-113).
-func (app *App) SetIssueStatus(ctx context.Context, raw string, key *string, resolve bool) (gen.Issue, error) {
+func (app *Service) SetIssueStatus(ctx context.Context, p access.Principal, raw string, key *string, resolve bool) (Issue, error) {
 	op, to, event := "reopenIssue", issue.StatusOpen, contract.IssueReopened
 	if resolve {
 		op, to, event = "resolveIssue", issue.StatusResolved, contract.IssueResolved
 	}
-	p := requestPrincipal(ctx)
-	var result gen.Issue
+
+	var result Issue
 	id, err := parseIssueID(raw)
 	if err != nil {
 		return result, err
 	}
 	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		row, err := loadIssue(ctx, tx.Catalog, id, "issue:update")
+		row, err := loadIssue(ctx, p, tx.Catalog, id, "issue:update")
 		if err != nil {
 			return err
 		}
@@ -433,15 +430,15 @@ func (app *App) SetIssueStatus(ctx context.Context, raw string, key *string, res
 	return result, err
 }
 
-func (app *App) issueView(ctx context.Context, client *ent.Client, id int64) (gen.Issue, error) {
+func (app *Service) issueView(ctx context.Context, client *ent.Client, id int64) (Issue, error) {
 	row, err := client.Issue.Query().Where(issue.IDEQ(id)).WithTitle(func(q *ent.TitleQuery) { q.WithEntity().WithItem() }).
 		WithReporter().WithEntity().Only(ctx)
 	if err != nil {
-		return gen.Issue{}, err
+		return Issue{}, err
 	}
 	owner := row.Edges.Title
-	view := gen.Issue{Id: strconv.FormatInt(row.ID, 10), TitleId: strconv.FormatInt(owner.ID, 10), MediaKind: gen.IssueMediaKind(owner.MediaKind),
-		Kind: gen.IssueKind(row.Kind), Message: row.Message, Status: gen.IssueStatus(row.Status), SlotId: row.SlotDefinitionID,
+	view := Issue{Id: strconv.FormatInt(row.ID, 10), TitleId: strconv.FormatInt(owner.ID, 10), MediaKind: IssueMediaKind(owner.MediaKind),
+		Kind: IssueKind(row.Kind), Message: row.Message, Status: IssueStatus(row.Status), SlotId: row.SlotDefinitionID,
 		ResolvedBy: row.ResolvedBy, ResolvedAt: row.ResolvedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 	switch {
 	case owner.Edges.Entity != nil:
@@ -466,7 +463,7 @@ func (app *App) issueView(ctx context.Context, client *ent.Client, id int64) (ge
 		if info, err := client.EpisodeInfo.Get(ctx, *row.ItemID); err == nil {
 			view.SeasonNumber, view.EpisodeNumber = &info.SeasonNumber, &info.EpisodeNumber
 		} else if !ent.IsNotFound(err) {
-			return gen.Issue{}, err
+			return Issue{}, err
 		}
 	}
 	n, err := client.IssueComment.Query().Where(issuecomment.IssueIDEQ(row.ID)).Count(ctx)
@@ -478,8 +475,8 @@ func (app *App) issueView(ctx context.Context, client *ent.Client, id int64) (ge
 // ids, kind and status, never message text.
 func publishIssue(ctx context.Context, tx *store.Tx, kind string, row *ent.Issue, owner *ent.Title, actor string, commentID *string) error {
 	id := strconv.FormatInt(row.ID, 10)
-	data, err := json.Marshal(gen.NotificationIssueData{IssueId: id, TitleId: strconv.FormatInt(owner.ID, 10),
-		Kind: gen.IssueKind(row.Kind), Status: gen.IssueStatus(row.Status), CommentId: commentID})
+	data, err := json.Marshal(NotificationIssueData{IssueId: id, TitleId: strconv.FormatInt(owner.ID, 10),
+		Kind: IssueKind(row.Kind), Status: IssueStatus(row.Status), CommentId: commentID})
 	if err != nil {
 		return err
 	}
@@ -496,7 +493,7 @@ func publishIssue(ctx context.Context, tx *store.Tx, kind string, row *ent.Issue
 
 // issueAudience lets a connection's owner receive an issue event while they
 // may read the issue. It is checked again at delivery.
-func issueAudience(ctx context.Context, catalog *ent.Client, principal access.Principal, subject string) (bool, error) {
+func IssueAudience(ctx context.Context, catalog *ent.Client, principal access.Principal, subject string) (bool, error) {
 	id, err := strconv.ParseInt(subject, 10, 64)
 	if err != nil {
 		return false, err

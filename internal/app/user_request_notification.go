@@ -6,18 +6,16 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 )
 
 func fulfilmentNotified(job *rivertype.JobRow) bool {
@@ -28,7 +26,7 @@ func fulfilmentNotified(job *rivertype.JobRow) bool {
 // notifyBlockedFulfilment publishes that the running job found its request
 // blocked. The event and the job's record of it commit together, so a crash
 // before River stores the outcome of the run does not repeat the event.
-func (app *App) notifyBlockedFulfilment(ctx context.Context, job *rivertype.JobRow, id int64, reason gen.RequestFulfilmentReason) error {
+func (app *App) notifyBlockedFulfilment(ctx context.Context, job *rivertype.JobRow, id int64, reason requestpolicy.RequestFulfilmentReason) error {
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := app.store.CheckAttempt(ctx, tx, job); err != nil {
 			return err
@@ -61,31 +59,31 @@ func (app *App) notifyDiscardedFulfilment(ctx context.Context, tx *store.Tx, job
 	if err != nil {
 		return err
 	}
-	view, err := app.requestView(ctx, tx, row)
+	views, err := app.requestProgressRows(ctx, tx, []*ent.Intent{row})
 	if err != nil {
 		return err
 	}
-	if f := view.fulfilment; *f.Reason != gen.RequestFulfilmentReasonJobDiscarded || *f.JobId != strconv.FormatInt(job.ID, 10) {
+	if f := views[0]; *f.Reason != requestpolicy.RequestFulfilmentReasonJobDiscarded || *f.JobId != strconv.FormatInt(job.ID, 10) {
 		return nil
 	}
-	return publishFulfilmentFailure(ctx, tx, row, gen.RequestFulfilmentReasonJobDiscarded)
+	return publishFulfilmentFailure(ctx, tx, row, requestpolicy.RequestFulfilmentReasonJobDiscarded)
 }
 
 // publishFulfilmentFailure names the request and the reason code that its
 // readers can see. It holds no title, root, path or error text.
-func publishFulfilmentFailure(ctx context.Context, tx *store.Tx, row *ent.Intent, reason gen.RequestFulfilmentReason) error {
+func publishFulfilmentFailure(ctx context.Context, tx *store.Tx, row *ent.Intent, reason requestpolicy.RequestFulfilmentReason) error {
 	id, state, severity := strconv.FormatInt(row.ID, 10), reasonState(reason), "warning"
-	if state == gen.RequestFulfilmentStopped {
+	if state == requestpolicy.RequestFulfilmentStopped {
 		severity = "error"
 	}
-	data, err := json.Marshal(gen.NotificationRequestFulfilmentData{RequestId: id, State: state, Reason: reason})
+	data, err := json.Marshal(requestpolicy.NotificationRequestFulfilmentData{RequestId: id, State: state, Reason: reason})
 	if err != nil {
 		return err
 	}
 	return tx.Publish(ctx, "notifications", contract.RequestFulfilmentFailed, contract.Source{
 		Actor:   contract.Actor{Type: "system", ID: requestFulfilArgs{}.Kind()},
 		Subject: contract.Subject{Kind: "request", ID: id, Slot: row.SlotDefinitionID},
-		OwnerID: requesterOf(row), Severity: severity, Data: data,
+		OwnerID: requestpolicy.RequesterOf(row), Severity: severity, Data: data,
 	})
 }
 
@@ -97,7 +95,7 @@ func (app *App) requestAudience(ctx context.Context, catalog *ent.Client, princi
 	if err != nil {
 		return false, err
 	}
-	query := requestRecordQuery(catalog).Where(intent.IDEQ(id))
+	query := requestpolicy.RecordQuery(catalog).Where(intent.IDEQ(id))
 	if kind == contract.RequestFulfilmentFailed {
 		query.Where(intent.StatusEQ(intent.StatusApproved), intent.FulfilledAtIsNil())
 	}
@@ -108,7 +106,7 @@ func (app *App) requestAudience(ctx context.Context, catalog *ent.Client, princi
 	if err != nil {
 		return false, err
 	}
-	target, err := requestTarget(ctx, catalog, app.store.IsPostgres(), row)
+	target, err := requestpolicy.TargetForRow(ctx, catalog, app.store.IsPostgres(), row)
 	if err != nil {
 		return false, err
 	}
@@ -121,26 +119,3 @@ func (app *App) requestAudience(ctx context.Context, catalog *ent.Client, princi
 
 // publishRequestEvent publishes a request lifecycle event in tx (DOM-117). The
 // payload names the request, its status, media kind and slot.
-func publishRequestEvent(ctx context.Context, tx *store.Tx, kind string, row *ent.Intent, actor string, auto bool) error {
-	id := strconv.FormatInt(row.ID, 10)
-	mediaKind := gen.RequestEventTV
-	if row.ItemID != nil {
-		movie, err := tx.Catalog.Item.Query().Where(item.IDEQ(*row.ItemID), item.KindEQ(item.KindMovie)).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if movie {
-			mediaKind = gen.RequestEventMovie
-		}
-	}
-	data, err := json.Marshal(gen.NotificationRequestData{RequestId: id, Status: gen.NotificationRequestDataStatus(row.Status),
-		MediaKind: mediaKind, SlotId: row.SlotDefinitionID, AutoApproved: &auto})
-	if err != nil {
-		return err
-	}
-	return tx.Publish(ctx, "notifications", kind, contract.Source{
-		Actor:   contract.Actor{Type: "user", ID: actor},
-		Subject: contract.Subject{Kind: "request", ID: id, Slot: row.SlotDefinitionID},
-		OwnerID: requesterOf(row), Data: data,
-	})
-}

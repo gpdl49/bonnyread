@@ -3,40 +3,30 @@ package app
 import (
 	"context"
 	"errors"
-	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"net/http"
 	"strconv"
 	"strings"
-
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvresolve"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 )
 
 // externalRequestTarget is a discovery result named by provider id
 // (RequestExternalTarget). Creation turns it into a catalog target first.
-type externalRequestTarget struct {
-	Provider      string
-	ID            string
-	MediaKind     string
-	SeasonNumbers []int
-}
-
-// resolvedExternalTarget is a provider target after its provider lookups:
-// a movie to put in the catalog, or an ingested TVDB series.
 type resolvedExternalTarget struct {
 	movie    *store.MovieInput
 	seriesID int64
@@ -51,7 +41,7 @@ type resolvedExternalTarget struct {
 // series nothing is stored, and 409 metadata_selection_required lists them so
 // that the requester can send the chosen tvdb id (DOM-072: an unresolved
 // mapping never reaches approval).
-func (app *App) resolveExternalRequest(ctx context.Context, p access.Principal, target externalRequestTarget) (*resolvedExternalTarget, error) {
+func (app *App) lookupRequestTarget(ctx context.Context, p access.Principal, target requestpolicy.ExternalTarget) (*resolvedExternalTarget, error) {
 	if err := httpapi.AuthorizeRequestHandoff(p, target.MediaKind); err != nil {
 		return nil, err
 	}
@@ -157,11 +147,6 @@ func (r *resolvedExternalTarget) apply(ctx context.Context, tx *store.Tx, scope 
 	return nil
 }
 
-// isMovieRequest reports a request for a movie item.
-func isMovieRequest(row *ent.Intent) bool {
-	return row.ItemID != nil && row.Edges.SlotDefinition != nil && row.Edges.SlotDefinition.MediaKind == slotdefinition.MediaKindMovie
-}
-
 // approvedMovieRoot is the root that fulfilment of a movie request may use:
 // the movie's TitleSlot root in the slot, else the default movie root.
 func approvedMovieRoot(ctx context.Context, tx *store.Tx, row *ent.Intent) (string, error) {
@@ -175,9 +160,9 @@ func approvedMovieRoot(ctx context.Context, tx *store.Tx, row *ent.Intent) (stri
 func movieFulfilmentProblem(err error) error {
 	switch {
 	case errors.Is(err, store.ErrRequestedMovieNotComplete):
-		return problem(409, "conflict", "The movie is not complete in the catalog.")
+		return requestpolicy.NewProblem(409, "conflict", "The movie is not complete in the catalog.")
 	case errors.Is(err, store.ErrMovieHasNoSlot):
-		return blockFulfilment(gen.RequestFulfilmentReasonPlacementInvalid, "The movie placement needs a default movie root folder and a movie quality profile.")
+		return requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonPlacementInvalid, "The movie placement needs a default movie root folder and a movie quality profile.")
 	}
 	return err
 }
@@ -191,17 +176,17 @@ func (app *App) fulfilRequestedMovie(ctx context.Context, tx *store.Tx, row *ent
 		return movieFulfilmentProblem(err)
 	}
 	if plan.RootFolderID != root {
-		return &blockedFulfilment{&httpapi.Problem{Status: 404, Code: "not_found", Detail: "Not found."}, gen.RequestFulfilmentReasonPlacementChanged}
+		return &requestpolicy.BlockedFulfilment{Denial: requestpolicy.NewProblem(404, "not_found", "Not found."), Reason: requestpolicy.RequestFulfilmentReasonPlacementChanged}
 	}
 	if plan.Paused {
-		return blockFulfilment(gen.RequestFulfilmentReasonPlacementPaused, "The movie placement is paused.")
+		return requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonPlacementPaused, "The movie placement is paused.")
 	}
 	folder, err := tx.Catalog.RootFolder.Get(ctx, root)
 	if err != nil {
 		return err
 	}
 	if issue, _ := inspectRoot(folder); issue != "" {
-		return deferFulfilment(gen.RequestFulfilmentReasonStorageUnavailable, "The movie root is unavailable.")
+		return requestpolicy.DeferFulfilment(requestpolicy.RequestFulfilmentReasonStorageUnavailable, "The movie root is unavailable.")
 	}
 	slot, changed, err := store.EnsureRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID, plan)
 	if err != nil {
@@ -225,15 +210,23 @@ func (app *App) fulfilRequestedMovie(ctx context.Context, tx *store.Tx, row *ent
 	if err := tx.Catalog.Search.Create().SetID(searchID.String()).SetItemID(slot.ItemID).Exec(ctx); err != nil {
 		return err
 	}
-	_, err = app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: slot.ItemID, Target: searchID.String(), Owner: app.server.OwnerName, Requester: requesterOf(row)}, 0)
+	_, err = app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: slot.ItemID, Target: searchID.String(), Owner: app.server.OwnerName, Requester: requestpolicy.RequesterOf(row)}, 0)
 	return err
 }
 
 // fulfilApprovedRequest fulfils an approved movie, series or season request
 // in the root its approver was authorized for.
 func (app *App) fulfilApprovedRequest(ctx context.Context, tx *store.Tx, row *ent.Intent, root string) error {
-	if isMovieRequest(row) {
+	if requestpolicy.IsMovie(row) {
 		return app.fulfilRequestedMovie(ctx, tx, row, root)
 	}
 	return app.fulfilRequestedTVScope(ctx, tx, row, root)
+}
+
+func (app *App) resolveRequestTarget(ctx context.Context, principal access.Principal, target requestpolicy.ExternalTarget) (requestpolicy.ConfirmTarget, error) {
+	resolved, err := app.lookupRequestTarget(ctx, principal, target)
+	if err != nil {
+		return nil, err
+	}
+	return resolved.apply, nil
 }
