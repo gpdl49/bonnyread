@@ -223,6 +223,7 @@ func (snapshot *SeasonEvaluation) releaseTarget(releaseTitle string) evaluate.Ta
 		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode}
 		target.RuntimeMinutes = snapshot.runtime[episode.Episode]
 		target.Incumbents = episode.Incumbents
+		target.PartialFileCoverage = snapshot.sharedFiles[snapshot.SlotByNumber[episode.Episode]]
 		// The NotMonitored gate (EVL-057) applies to automatic runs.
 		target.Monitored = episode.Monitored
 		break

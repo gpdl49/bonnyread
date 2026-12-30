@@ -27,8 +27,13 @@ func probeFacts(info libraryscan.MediaInfo) facts.Probe {
 // Evaluation never probes: a file not probed yet keeps its name facts.
 func WithProbe(ctx context.Context, client *ent.Client, file *ent.CatalogFile, incumbent *evaluate.Incumbent) *libraryscan.MediaInfo {
 	info := probe.Cached(ctx, client, file)
+	ApplyFileProbe(incumbent, info)
+	return info
+}
+
+// ApplyFileProbe adds cached media facts to a file holder.
+func ApplyFileProbe(incumbent *evaluate.Incumbent, info *libraryscan.MediaInfo) {
 	if info != nil {
 		incumbent.Facts = facts.ApplyProbe(incumbent.Facts, probeFacts(*info))
 	}
-	return info
 }

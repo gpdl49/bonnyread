@@ -49,6 +49,7 @@ type SeasonEvaluation struct {
 	SlotByNumber map[int]int64
 	itemByNumber map[int]int64 // Episode number to Item ID.
 	placement    *ent.TitleSlot
+	sharedFiles  map[int64]bool
 }
 
 func (s *Search) loadSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotID, seasonID int64, now time.Time) (*SeasonEvaluation, error) {
@@ -245,53 +246,71 @@ func (snapshot *SeasonEvaluation) loadIncumbents(ctx context.Context, catalog *e
 	for id := range slotEpisodes {
 		slotIDs = append(slotIDs, id)
 	}
-	query := catalog.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDIn(slotIDs...))
-	if ownGrabID != "" {
-		// A pack revalidating itself is not its own InFlight incumbent (D30).
-		query.Where(downloadtarget.DownloadIDNEQ(ownGrabID))
-	}
-	targets, err := query.WithDownload().Order(downloadtarget.ByDownloadID(), downloadtarget.ByItemSlotID()).All(ctx)
+	incumbents, err := loadTVIncumbents(ctx, snapshot.engine, catalog, placement, slotIDs, ownGrabID)
 	if err != nil {
 		return err
 	}
-	episodes := snapshot.Target.Season.Episodes
-	imported := map[string]bool{}
+	for id, index := range slotEpisodes {
+		snapshot.Target.Season.Episodes[index].Incumbents = incumbents.bySlot[id]
+	}
+	snapshot.sharedFiles = incumbents.shared
+	snapshot.Target.Imported = incumbents.wasImported
+	return nil
+}
+
+type tvIncumbents struct {
+	bySlot   map[int64][]evaluate.Incumbent
+	shared   map[int64]bool
+	imported map[string]bool
+}
+
+func (inc tvIncumbents) wasImported(release evaluate.Release) bool { return inc.imported[release.ID] }
+
+// loadTVIncumbents takes the same snapshot for an individual episode and
+// season-based selection. Ignore a pack revalidating itself, or a manual
+// replay of the same in-flight release. Imported releases still deduplicate.
+func loadTVIncumbents(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, placement *ent.TitleSlot, slotIDs []int64, own string) (tvIncumbents, error) {
+	out := tvIncumbents{bySlot: make(map[int64][]evaluate.Incumbent), shared: make(map[int64]bool), imported: make(map[string]bool)}
+	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDIn(slotIDs...),
+		downloadtarget.HasDownloadWith(download.PhaseNotIn(download.PhaseFailed, download.PhaseAbandoned))).
+		WithDownload().Order(downloadtarget.ByDownloadID(), downloadtarget.ByItemSlotID()).All(ctx)
+	if err != nil {
+		return out, err
+	}
 	for _, target := range targets {
-		episode, row := &episodes[slotEpisodes[target.ItemSlotID]], target.Edges.Download
-		switch {
-		case row.Phase == download.PhaseImported:
-			imported[row.ReleaseID] = true
-		case row.Phase == download.PhaseFailed, row.Phase == download.PhaseAbandoned, target.Outcome != downloadtarget.OutcomePending:
-			// Failed and abandoned attempts (a vanished torrent, an
-			// unavailable client) and resolved targets neither occupy the
-			// slot nor represent a file (EVL-061).
-		default:
-			// A pending target of a non-terminal Download (EVL-061).
-			episode.Incumbents = append(episode.Incumbents, evaluate.NewIncumbent(snapshot.engine, "tv", evaluate.InFlight, row.ID,
+		row := target.Edges.Download
+		if row.Phase == download.PhaseImported {
+			out.imported[row.ReleaseID] = true
+		} else if target.Outcome == downloadtarget.OutcomePending && row.ID != own && row.ReleaseID != own {
+			out.bySlot[target.ItemSlotID] = append(out.bySlot[target.ItemSlotID], evaluate.NewIncumbent(engine, "tv", evaluate.InFlight, row.ID,
 				row.ReleaseTitle, valueOf(row.CreatedAt), facts.Item{}))
 		}
 	}
-	snapshot.Target.Imported = func(release evaluate.Release) bool { return imported[release.ID] }
 
 	links, err := catalog.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(slotIDs...),
 		catalogfilelink.HasFileWith(catalogfile.TitleSlotIDEQ(placement.ID), catalogfile.RootFolderIDEQ(placement.RootFolderID),
-			catalogfile.StateEQ(catalogfile.StatePresent))).WithFile().Order(catalogfilelink.ByID()).All(ctx)
+			catalogfile.StateEQ(catalogfile.StatePresent))).
+		WithFile(func(q *ent.CatalogFileQuery) {
+			q.WithLinks(func(q *ent.CatalogFileLinkQuery) { q.Select(catalogfilelink.FieldItemSlotID) })
+		}).Order(catalogfilelink.ByID()).All(ctx)
 	if err != nil {
-		return err
+		return out, err
 	}
-	files := make(map[int64]evaluate.Incumbent)
+	files := make(map[int64]*ent.CatalogFile)
 	for _, link := range links {
-		file := link.Edges.File
-		incumbent, ok := files[file.ID]
-		if !ok {
-			incumbent, err = importing.FileHolder(ctx, snapshot.engine, catalog, file, "tv")
-			if err != nil {
-				return err
-			}
-			files[file.ID] = incumbent
-		}
-		episode := &episodes[slotEpisodes[link.ItemSlotID]]
-		episode.Incumbents = append(episode.Incumbents, incumbent)
+		files[link.FileID] = link.Edges.File
 	}
-	return nil
+	batch := make([]*ent.CatalogFile, 0, len(files))
+	for _, file := range files {
+		batch = append(batch, file)
+	}
+	holders, err := importing.FileHolders(ctx, engine, catalog, batch, "tv")
+	if err != nil {
+		return out, err
+	}
+	for _, link := range links {
+		out.bySlot[link.ItemSlotID] = append(out.bySlot[link.ItemSlotID], holders[link.FileID])
+		out.shared[link.ItemSlotID] = out.shared[link.ItemSlotID] || len(link.Edges.File.Edges.Links) > 1
+	}
+	return out, nil
 }

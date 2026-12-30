@@ -15,56 +15,96 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
-// NewCutoffFunc evaluates a covered (item, slot) pair's present files
-// against its title slot's quality profile (EVL-065), compiling each profile
-// once per list. A pair whose profile is missing has no cutoff.
-func NewCutoffFunc(client *ent.Client,
+// NewCutoffBatch evaluates each pair's present files against its slot's
+// profile (EVL-065), compiling each profile once per list.
+func NewCutoffBatch(client *ent.Client,
 	compile func(context.Context, *ent.QualityProfile, string) (*evaluate.Compiled, error),
-	fileHolder func(context.Context, *ent.CatalogFile, string) (evaluate.Incumbent, error),
-) CutoffFunc {
+	fileHolders func(context.Context, []*ent.CatalogFile, string) (map[int64]evaluate.Incumbent, error),
+) CutoffBatch {
 	type key struct {
 		profile int64
 		domain  string
 	}
 	compiled := map[key]*evaluate.Compiled{}
-	return func(ctx context.Context, row Row) (Cutoff, error) {
-		k := key{row.QualityProfileID, row.MediaKind}
-		c, ok := compiled[k]
-		if !ok {
-			profile, err := client.QualityProfile.Get(ctx, row.QualityProfileID)
-			if err != nil && !ent.IsNotFound(err) {
-				return Cutoff{}, err
-			}
-			if profile != nil {
-				if c, err = compile(ctx, profile, row.MediaKind); err != nil {
-					return Cutoff{}, err
-				}
-			}
+	compileFor := func(ctx context.Context, k key) (*evaluate.Compiled, error) {
+		if c, ok := compiled[k]; ok {
+			return c, nil
+		}
+		profile, err := client.QualityProfile.Get(ctx, k.profile)
+		if ent.IsNotFound(err) {
+			compiled[k] = nil
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		c, err := compile(ctx, profile, k.domain)
+		if err == nil {
 			compiled[k] = c
 		}
-		if c == nil {
-			return Cutoff{}, nil
+		return c, err
+	}
+	return func(ctx context.Context, rows []Row) (map[int64]Cutoff, error) {
+		out := make(map[int64]Cutoff)
+		if len(rows) == 0 {
+			return out, nil
 		}
-		files, err := client.CatalogFile.Query().Where(catalogfile.StateEQ(catalogfile.StatePresent),
-			catalogfile.HasLinksWith(catalogfilelink.ItemSlotIDEQ(row.ItemSlotID))).Order(ent.Asc(catalogfile.FieldID)).All(ctx)
+		ids := make([]int64, 0, len(rows))
+		bySlot := make(map[int64]Row, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.ItemSlotID)
+			bySlot[row.ItemSlotID] = row
+		}
+		links, err := client.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(ids...),
+			catalogfilelink.HasFileWith(catalogfile.StateEQ(catalogfile.StatePresent))).WithFile().All(ctx)
 		if err != nil {
-			return Cutoff{}, err
+			return nil, err
 		}
-		var out Cutoff
-		for _, f := range files {
-			holder, err := fileHolder(ctx, f, row.MediaKind)
+		fileKinds := make(map[string]map[int64]*ent.CatalogFile)
+		for _, link := range links {
+			kind := bySlot[link.ItemSlotID].MediaKind
+			if fileKinds[kind] == nil {
+				fileKinds[kind] = make(map[int64]*ent.CatalogFile)
+			}
+			fileKinds[kind][link.FileID] = link.Edges.File
+		}
+		holders := make(map[string]map[int64]evaluate.Incumbent)
+		for kind, files := range fileKinds {
+			batch := make([]*ent.CatalogFile, 0, len(files))
+			for _, f := range files {
+				batch = append(batch, f)
+			}
+			holders[kind], err = fileHolders(ctx, batch, kind)
 			if err != nil {
-				return Cutoff{}, err
+				return nil, err
 			}
-			quality, format, score := c.HolderCutoff(ctx, holder)
-			out.Quality = out.Quality || quality
-			out.Format = out.Format || format
-			if out.Score == nil || score < *out.Score {
-				out.Score = &score
+		}
+		for _, link := range links {
+			row := bySlot[link.ItemSlotID]
+			c, err := compileFor(ctx, key{row.QualityProfileID, row.MediaKind})
+			if err != nil {
+				return nil, err
 			}
+			if c == nil {
+				continue
+			}
+			quality, format, score := c.HolderCutoff(ctx, holders[row.MediaKind][link.FileID])
+			state := out[row.ItemSlotID]
+			state.Quality = state.Quality || quality
+			state.Format = state.Format || format
+			if state.Score == nil || score < *state.Score {
+				state.Score = &score
+			}
+			out[row.ItemSlotID] = state
 		}
 		return out, nil
 	}
+}
+
+// One adapts a cutoff batch for callers evaluating one slot at a time.
+func (batch CutoffBatch) One(ctx context.Context, row Row) (Cutoff, error) {
+	states, err := batch(ctx, []Row{row})
+	return states[row.ItemSlotID], err
 }
 
 func ScopedFilter(ctx context.Context, catalog func() *ent.Client, kind, slot string, titleID *string, limit *int, cursor *string, scope ScopeHooks) (Filter, error) {

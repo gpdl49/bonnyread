@@ -22,13 +22,16 @@ type episodeEvaluation struct {
 	profile           *ent.QualityProfile
 	compiled          *evaluate.Compiled
 	target            evaluate.Target
+	sharedFile        bool
 	options           evaluate.Options
 	libraryGen        int64
 	profileGen        int64
 }
 
 func (e *episodeEvaluation) verdict(ctx context.Context, id, indexerID string, release acquisition.Release) model.Release {
-	return evaluation.ReleaseVerdict(ctx, id, indexerID, release, e.engine, e.profile, e.compiled, e.target, e.options, e.libraryGen, e.profileGen, e.torrentConfigured, downloads.TorrentEvaluationTarget)
+	target := e.target
+	target.PartialFileCoverage = e.sharedFile
+	return evaluation.ReleaseVerdict(ctx, id, indexerID, release, e.engine, e.profile, e.compiled, target, e.options, e.libraryGen, e.profileGen, e.torrentConfigured, downloads.TorrentEvaluationTarget)
 }
 
 func (e *episodeEvaluation) searchVerdict(ctx context.Context, id, indexerID string, release acquisition.Release) model.Release {

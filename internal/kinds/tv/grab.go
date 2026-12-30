@@ -31,6 +31,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
@@ -45,11 +46,17 @@ func (s *Search) GrabRelease(ctx context.Context, tx *store.Tx, search *ent.TVSe
 		return nil, err
 	}
 	slot := search.Edges.ItemSlot
-	if !EligibleSearch(slot, s.clock()) {
-		return nil, problem(http.StatusConflict, "conflict", "This TV episode has no eligible acquisition slot.")
-	}
 	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, slot.ID); err != nil {
 		return nil, err
+	}
+	query := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(slot.ID))
+	WithSearchSlot(query)
+	slot, err = query.Only(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !EligibleSearch(slot, s.clock()) {
+		return nil, problem(http.StatusConflict, "conflict", "This TV episode has no eligible acquisition slot.")
 	}
 	if err := s.revalidateTVGrab(ctx, tx.Catalog, slot, candidate, indexerID); err != nil {
 		return nil, err
@@ -282,7 +289,7 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 	} else if err != nil {
 		return err
 	}
-	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0))
+	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0), candidate.ID, s.clock())
 	if err != nil {
 		return err
 	}

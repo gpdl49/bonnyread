@@ -203,11 +203,15 @@ func TestCutoffUnmetAndWanted(t *testing.T) {
 		if page, err := q.CutoffUnmet(ctx, wanted.Filter{}); err != nil || len(page.Items) != 0 {
 			t.Fatalf("without evaluator = %v, %v", ids(page), err)
 		}
-		q.Cutoff = func(_ context.Context, row wanted.Row) (wanted.Cutoff, error) {
-			if row.QualityProfileID != 1 {
-				t.Errorf("profile = %d", row.QualityProfileID)
+		q.Cutoff = func(_ context.Context, rows []wanted.Row) (map[int64]wanted.Cutoff, error) {
+			result := make(map[int64]wanted.Cutoff)
+			for _, row := range rows {
+				if row.QualityProfileID != 1 {
+					t.Errorf("profile = %d", row.QualityProfileID)
+				}
+				result[row.ItemSlotID] = wanted.Cutoff{Quality: row.ItemSlotID == low.ID, Format: row.ItemSlotID == cf.ID}
 			}
-			return wanted.Cutoff{Quality: row.ItemSlotID == low.ID, Format: row.ItemSlotID == cf.ID}, nil
+			return result, nil
 		}
 		page, err := q.CutoffUnmet(ctx, wanted.Filter{})
 		if err != nil || !slices.Equal(ids(page), []int64{low.ID, cf.ID}) {

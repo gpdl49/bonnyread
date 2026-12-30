@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -165,6 +166,17 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 		for _, f := range files {
 			set = append(set, model.RetiredFile{FileID: f.ID, RootID: f.RootFolderID, RelPath: filepath.ToSlash(f.Path), SizeBytes: f.SizeBytes})
 		}
+		shared, err := hasOtherFileLinks(ctx, catalog, itemSlotID, set)
+		if err != nil {
+			return nil, "", err
+		}
+		if shared {
+			return nil, importpipeline.AlreadyImported, nil
+		}
+		set, err = retirementExtras(ctx, catalog, set)
+		if err != nil {
+			return nil, "", err
+		}
 		err = db.Transact(ctx, func(tx *store.Tx) error {
 			if err := checkFence(ctx, tx); err != nil {
 				return err
@@ -190,6 +202,16 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 			return nil, "", err
 		}
 		plan.roots[f.RootID] = root
+	}
+	shared, err := hasOtherFileLinks(ctx, catalog, itemSlotID, plan.files)
+	if err != nil {
+		return nil, "", err
+	}
+	if shared {
+		if err := RestoreUpgrade(plan); err != nil {
+			return nil, "", err
+		}
+		return nil, importpipeline.AlreadyImported, nil
 	}
 	return plan, "", nil
 }
@@ -218,26 +240,15 @@ func TVFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, f
 
 // FileHolder uses the same release-name and probe evidence as a TV rescan.
 func FileHolder(ctx context.Context, engine releaseparser.Engine, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
-	id := strconv.FormatInt(f.ID, 10)
+	var name string
 	if mediaKind == "tv" {
-		name, err := TVFileEvidenceName(ctx, client, f.ID, f.Path)
+		var err error
+		name, err = TVFileEvidenceName(ctx, client, f.ID, f.Path)
 		if err != nil {
 			return evaluate.Incumbent{}, err
 		}
-		holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, f.CreatedAt, facts.Item{})
-		info := evaluation.WithProbe(ctx, client, f, &holder)
-		ApplyTVFileQuality(&holder, f.Quality, info)
-		return holder, nil
 	}
-
-	name := strings.TrimSuffix(path.Base(filepath.ToSlash(f.Path)), path.Ext(f.Path))
-	holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, time.Time{}, facts.Item{})
-	if f.Quality != "" {
-		holder.Quality.Quality = f.Quality
-		holder.Facts.Quality = cond.Is(f.Quality)
-	}
-	evaluation.WithProbe(ctx, client, f, &holder)
-	return holder, nil
+	return makeFileHolder(engine, f, mediaKind, name, probe.Cached(ctx, client, f)), nil
 }
 
 // ApplyTVFileQuality uses the named release's source and modifier when
@@ -342,32 +353,35 @@ func RecordRetired(ctx context.Context, tx *store.Tx, plan *UpgradePlan, now tim
 	var slots []int64
 	journal := make([]model.RetiredFile, len(plan.files))
 	copy(journal, plan.files)
+	shared, err := hasOtherFileLinks(ctx, tx.Catalog, plan.target.ItemSlotID, journal)
+	if err != nil {
+		return nil, nil, err
+	}
+	if shared {
+		return nil, nil, ErrSharedRetirement
+	}
 	for i, f := range journal {
-		row, err := tx.Catalog.CatalogFile.Get(ctx, f.FileID)
-		if ent.IsNotFound(err) {
-			continue
+		var row *ent.CatalogFile
+		if f.FileID != 0 {
+			row, err = tx.Catalog.CatalogFile.Get(ctx, f.FileID)
+			if ent.IsNotFound(err) {
+				continue
+			}
+			if err != nil {
+				return nil, nil, err
+			}
+			notice, err := fileDeletedNotice(ctx, tx, row)
+			if err != nil {
+				return nil, nil, err
+			}
+			if err := tx.Catalog.CatalogFile.DeleteOne(row).Exec(ctx); err != nil {
+				return nil, nil, err
+			}
+			if err := notice(); err != nil {
+				return nil, nil, err
+			}
+			slots = append(slots, plan.target.ItemSlotID)
 		}
-		if err != nil {
-			return nil, nil, err
-		}
-		links, err := tx.Catalog.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(row.ID)).All(ctx)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, link := range links {
-			slots = append(slots, link.ItemSlotID)
-		}
-		notice, err := fileDeletedNotice(ctx, tx, row)
-		if err != nil {
-			return nil, nil, err
-		}
-		if err := tx.Catalog.CatalogFile.DeleteOne(row).Exec(ctx); err != nil {
-			return nil, nil, err
-		}
-		if err := notice(); err != nil {
-			return nil, nil, err
-		}
-		record := RetiredRecord{file: row}
 		root := plan.roots[f.RootID]
 		bin := binFor(roots, global, f.RootID)
 		if root != nil && bin.path != "" && f.BinPath == "" {
@@ -385,8 +399,9 @@ func RecordRetired(ctx context.Context, tx *store.Tx, plan *UpgradePlan, now tim
 				journal[i].Bin, journal[i].BinPath = bin.path, target
 			}
 		}
-		record.binPath = journal[i].BinPath
-		out = append(out, record)
+		if row != nil {
+			out = append(out, RetiredRecord{file: row, binPath: journal[i].BinPath})
+		}
 	}
 	if err := tx.Catalog.DownloadTarget.UpdateOneID(plan.target.ID).SetRetire(journal).Exec(ctx); err != nil {
 		return nil, nil, err

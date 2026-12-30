@@ -29,14 +29,18 @@ import (
 // wantedQueries returns the derived library queries over the catalog, with
 // per-file cutoff evaluation against each title slot's profile (DOM-088).
 func (app *App) wantedQueries(client *ent.Client) *wanted.Queries {
-	return &wanted.Queries{Client: client, Now: app.clock, Cutoff: app.newCutoffFunc(client)}
+	return &wanted.Queries{Client: client, Now: app.clock, Cutoff: app.newCutoffBatch(client)}
 }
 
 func (app *App) newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
-	return wanted.NewCutoffFunc(client, func(ctx context.Context, profile *ent.QualityProfile, kind string) (*evaluate.Compiled, error) {
+	return app.newCutoffBatch(client).One
+}
+
+func (app *App) newCutoffBatch(client *ent.Client) wanted.CutoffBatch {
+	return wanted.NewCutoffBatch(client, func(ctx context.Context, profile *ent.QualityProfile, kind string) (*evaluate.Compiled, error) {
 		return evaluation.CompileProfileForDomain(ctx, app.releaseParser, client, profile, kind)
-	}, func(ctx context.Context, file *ent.CatalogFile, kind string) (evaluate.Incumbent, error) {
-		return importing.FileHolder(ctx, app.releaseParser, client, file, kind)
+	}, func(ctx context.Context, files []*ent.CatalogFile, kind string) (map[int64]evaluate.Incumbent, error) {
+		return importing.FileHolders(ctx, app.releaseParser, client, files, kind)
 	})
 }
 

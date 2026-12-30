@@ -159,6 +159,10 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 	var refused string
 	err = work.complete(ctx, func(tx *store.Tx) error {
 		retired, retiredSlots, err := importing.RecordRetired(ctx, tx, upgrade, work.search.clock(), work.ports.FileDeletedNotice)
+		if errors.Is(err, importing.ErrSharedRetirement) {
+			refused = string(importpipeline.AlreadyImported)
+			return errTVUpgradeRefused
+		}
 		if err != nil {
 			return err
 		}
@@ -209,8 +213,10 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 			return err
 		}
 		owner := work.Job.Args.Requester
-		if err := NotifyDownload(ctx, tx, contract.FileImported, updated, slot, owner, file); err != nil {
-			return err
+		if len(retired) == 0 {
+			if err := NotifyDownload(ctx, tx, contract.FileImported, updated, slot, owner, file); err != nil {
+				return err
+			}
 		}
 		if updated.TorrentTarget != "" {
 			// An imported TV torrent goes to the seeding manager (DLD-095).

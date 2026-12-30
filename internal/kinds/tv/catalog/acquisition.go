@@ -12,6 +12,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
@@ -188,7 +190,7 @@ func tvTorrentReleaseIndexer(release model.Release) (string, bool) {
 
 // checkTVSlotAcquirable applies the wanted-episode rules except the air time,
 // which the caller checks against its own clock, and requires a usable
-// destination.
+// destination. The caller evaluates coverage and the current profile.
 func checkTVSlotAcquirable(ctx context.Context, tx *store.Tx, id int64) error {
 	slot, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(id)).
 		WithItem(func(query *ent.ItemQuery) { query.WithEpisodeInfo() }).
@@ -200,8 +202,18 @@ func checkTVSlotAcquirable(ctx context.Context, tx *store.Tx, id int64) error {
 	info, series := episode.Edges.EpisodeInfo, placement.Edges.Title
 	if episode.Kind != item.KindEpisode || info == nil || episode.CatalogState != item.CatalogStateComplete ||
 		series.MediaKind != title.MediaKindTv || !slot.Monitored || !placement.Monitored ||
-		slot.Coverage == itemslot.CoverageComplete || (info.SeasonNumber == 0 && !series.IncludeSpecials) {
+		(info.SeasonNumber == 0 && !series.IncludeSpecials) {
 		return store.ErrTVSlotNotEligible
+	}
+	if slot.Coverage == itemslot.CoverageComplete {
+		present, err := tx.Catalog.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDEQ(id),
+			catalogfilelink.HasFileWith(catalogfile.StateEQ(catalogfile.StatePresent))).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !present {
+			return store.ErrTVSlotNotEligible
+		}
 	}
 	return ValidateTVMonitoringBindings(ctx, tx, model.TVMonitoringInput{RootFolderID: placement.RootFolderID,
 		SlotDefinitionID: slot.SlotDefinitionID, QualityProfileID: placement.QualityProfileID, Path: placement.Path})
