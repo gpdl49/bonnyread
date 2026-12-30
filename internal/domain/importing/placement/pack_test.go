@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -64,6 +65,12 @@ func TestPackPublishRechecksPreparedPlacement(t *testing.T) {
 				}
 			case "changed replay stage":
 				if err := target.WriteFile(stage, []byte("changed episode!!"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				// The new content has the same size, and a coarse filesystem clock
+				// can give it the same times as the first write.
+				later := time.Now().Add(time.Minute)
+				if err := target.Chtimes(stage, later, later); err != nil {
 					t.Fatal(err)
 				}
 			}
