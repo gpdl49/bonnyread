@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/riverqueue/river"
@@ -139,12 +141,12 @@ func (work attempt) settleCompletion(ctx context.Context, row *ent.Download, sto
 	kind := jobKind(work.job.Args)
 	// NZBFast repairs and unpacks itself; torrent clients do not (DLD-068).
 	unpacks := work.job.Args.TorrentTarget == "" && row.TorrentTarget == ""
-	if extract.Needed(extract.ModeAuto, unpacks, extract.Find(payload, kind)) && store.DownloadPhaseAllowed(row.Phase, download.PhaseExtracting) {
+	if extract.Needed(extract.ModeAuto, unpacks, extract.Find(payload, kind)) && downloadrow.DownloadPhaseAllowed(row.Phase, download.PhaseExtracting) {
 		return true, work.queueExtract(ctx, row, payload, download.PhaseExtracting, detailExtracting)
 	}
 	if _, ok, err := work.app.matchProcessingRule(ctx, row, kind); err != nil {
 		return true, err
-	} else if ok && store.DownloadPhaseAllowed(row.Phase, download.PhaseProcessing) && len(holdSources(payload, kind)) > 0 {
+	} else if ok && downloadrow.DownloadPhaseAllowed(row.Phase, download.PhaseProcessing) && len(holdSources(payload, kind)) > 0 {
 		// The copy into the working directory runs on the io queue; the
 		// download keeps its phase until the hold starts.
 		return true, work.queueExtract(ctx, row, payload, row.Phase, detailProcessingStage)
@@ -162,7 +164,7 @@ func (work attempt) queueExtract(ctx context.Context, row *ent.Download, payload
 			return err
 		}
 		if n == 0 {
-			return store.ErrDownloadMoved
+			return downloadrow.ErrDownloadMoved
 		}
 		if err := publishDownloadRow(ctx, tx, row, row.Version+1); err != nil {
 			return err
@@ -215,7 +217,7 @@ func (work attempt) extractPayload(ctx context.Context) error {
 	switch {
 	case row.Phase == download.PhaseExtracting,
 		row.Phase == download.PhaseImportBlocked && row.Detail == string(extract.ReasonDiskFull) && row.OutputPath != "":
-	case row.Detail == detailProcessingStage && store.DownloadPhaseAllowed(row.Phase, download.PhaseProcessing):
+	case row.Detail == detailProcessingStage && downloadrow.DownloadPhaseAllowed(row.Phase, download.PhaseProcessing):
 		rule, ok, err := work.app.matchProcessingRule(ctx, row, kind)
 		if err != nil {
 			return err
@@ -294,7 +296,7 @@ func (work attempt) extractFailed(ctx context.Context, row *ent.Download, failur
 				return err
 			}
 			if n == 0 {
-				return store.ErrDownloadMoved
+				return downloadrow.ErrDownloadMoved
 			}
 			args := work.job.Args
 			args.Action = extractAction
@@ -632,7 +634,7 @@ func (app *App) sweepStaging(ctx context.Context) error {
 		case ent.IsNotFound(err):
 		case err != nil:
 			return err
-		case !store.DownloadTerminal(row.Phase):
+		case !downloadrow.DownloadTerminal(row.Phase):
 			continue
 		}
 		if err := staging.Remove(id); err != nil {

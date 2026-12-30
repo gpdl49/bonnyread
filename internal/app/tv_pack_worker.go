@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"errors"
@@ -283,7 +284,7 @@ func (work tvPackAttempt) retrySubmit(ctx context.Context, row *ent.Download, de
 // packSubmissionDone reports whether the submission worker has nothing
 // left to do: the payload is settled for import, or the Download ended.
 func packSubmissionDone(phase download.Phase) bool {
-	return phase == download.PhaseImporting || store.DownloadTerminal(phase)
+	return phase == download.PhaseImporting || downloadrow.DownloadTerminal(phase)
 }
 
 func (work tvPackAttempt) recordClient(ctx context.Context, row *ent.Download, found nzbfast.Observation) error {
@@ -305,7 +306,7 @@ func (work tvPackAttempt) recordClient(ctx context.Context, row *ent.Download, f
 // phase, such as a duplicate hold reported while the submission is still
 // unconfirmed, keeps the phase and records only the detail and identity.
 func (work tvPackAttempt) record(ctx context.Context, row *ent.Download, phase download.Phase, found nzbfast.Observation, consumeIntent bool, delay time.Duration) error {
-	if phase != row.Phase && !store.DownloadPhaseAllowed(row.Phase, phase) {
+	if phase != row.Phase && !downloadrow.DownloadPhaseAllowed(row.Phase, phase) {
 		phase = row.Phase
 	}
 	update := func(tx *store.Tx) error {
@@ -321,7 +322,7 @@ func (work tvPackAttempt) record(ctx context.Context, row *ent.Download, phase d
 			clientID == row.ClientID && heldID == row.HeldClientID {
 			return nil
 		}
-		updated, err := tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, phase, func(update *ent.DownloadUpdateOne) {
+		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, phase, func(update *ent.DownloadUpdateOne) {
 			update.SetDetail(found.Detail).SetAddIntent(intent).SetClientID(clientID).SetHeldClientID(heldID)
 		})
 		if err != nil {
@@ -373,7 +374,7 @@ func handOffTVPackImport(ctx context.Context, tx *store.Tx, s *store.Store, befo
 // re-evaluated (EVL-079). A refused revalidation means the offer changed,
 // not that the release is bad.
 func (work tvPackAttempt) packEnded(ctx context.Context, tx *store.Tx, before, after *ent.Download) error {
-	if before.Phase == after.Phase || !store.DownloadTerminal(after.Phase) {
+	if before.Phase == after.Phase || !downloadrow.DownloadTerminal(after.Phase) {
 		return nil
 	}
 	app := work.app

@@ -53,7 +53,7 @@ func newStagingHarness(t *testing.T, db store.DatabaseConfig, before func(*App))
 	t.Cleanup(provider.Close)
 	config := indexerTestConfig(t)
 	config.Database = db
-	config.BlackholeOwner = store.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}
+	config.BlackholeOwner = model.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}
 	h := newAutograbHarnessFor(t, openTestApp(t, config))
 	watch := canonicalDir(t, filepath.Join(t.TempDir(), "watch"))
 	completed := canonicalDir(t, filepath.Join(h.app.downloadDir, "completed"))

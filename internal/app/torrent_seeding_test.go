@@ -9,6 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/repo"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -49,7 +55,7 @@ func newSeedingHarness(t *testing.T, attributes map[string]string, private *bool
 	t.Cleanup(fake.Close)
 	fake.SetPrivate(private)
 	configureFakeTorrent(t, h.app, fake)
-	update := h.app.store.Catalog.TorrentClient.UpdateOneID(movieTorrentClientID).SetSeedPollSeconds(1)
+	update := h.app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetSeedPollSeconds(1)
 	if configure != nil {
 		configure(update)
 	}
@@ -144,7 +150,7 @@ func TestTorrentSeedObligationCapturedAtGrab(t *testing.T) {
 	fake := qbtest.New(h.app.downloadDir, qbittorrent.Cookie)
 	defer fake.Close()
 	configureFakeTorrent(t, h.app, fake)
-	if err := h.app.store.Catalog.TorrentClient.UpdateOneID(movieTorrentClientID).SetSeedMode(torrentclient.SeedModeRatioAndTime).
+	if err := h.app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetSeedMode(torrentclient.SeedModeRatioAndTime).
 		SetSeedRatio(1.5).SetSeedSeconds(7200).Exec(h.ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +175,7 @@ func TestTorrentSeedObligationCapturedAtGrab(t *testing.T) {
 		t.Fatal("torrent target was not recorded")
 	}
 	// Changing the client defaults later must not change the captured value.
-	if err := h.app.store.Catalog.TorrentClient.UpdateOneID(movieTorrentClientID).SetSeedRatio(9).SetSeedMode(torrentclient.SeedModeTimeOnly).Exec(h.ctx); err != nil {
+	if err := h.app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetSeedRatio(9).SetSeedMode(torrentclient.SeedModeTimeOnly).Exec(h.ctx); err != nil {
 		t.Fatal(err)
 	}
 	stored, err := h.app.store.Catalog.Download.Get(h.ctx, indexer.ID)
@@ -342,14 +348,14 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 		// Backdate the run so the next checks complete the three polls
 		// spanning three minutes. A check may rewrite absent_since from a read
 		// taken before the backdate, so it is applied until the row vanishes.
-		backdated := time.Now().Add(-store.VanishSpan - time.Minute)
+		backdated := time.Now().Add(-repo.VanishSpan - time.Minute)
 		row = s.waitFor(func(row *ent.Download) bool {
 			if row.Retention != download.RetentionVanished && row.AbsentSince != nil && row.AbsentSince.After(backdated) {
 				_ = s.app.store.Catalog.Download.UpdateOneID(s.id).Where(download.AbsentPollsGT(0)).SetAbsentSince(backdated).Exec(s.ctx)
 			}
 			return row.Retention == download.RetentionVanished
 		})
-		if row.RetentionDetail != store.DetailVanished || row.Phase != download.PhaseImported || row.AbsentPolls != 0 {
+		if row.RetentionDetail != repo.DetailVanished || row.Phase != download.PhaseImported || row.AbsentPolls != 0 {
 			t.Fatalf("vanished = %+v", row)
 		}
 	})
@@ -456,7 +462,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-			_, err := tx.AddDownloadTargets(h.ctx, id, slot.ID)
+			_, err := downloadrow.AddDownloadTargets(h.ctx, tx.Catalog, id, slot.ID)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -607,7 +613,7 @@ func TestTorrentPollAbsenceAbandonsDownload(t *testing.T) {
 		t.Fatalf("vanished early: %+v", got)
 	}
 	got := absences(empty, base.Add(5*time.Minute+time.Second), func(row *ent.Download) bool { return row.Phase == download.PhaseAbandoned })
-	if got.Retention != download.RetentionVanished || got.Detail != store.DetailVanished {
+	if got.Retention != download.RetentionVanished || got.Detail != repo.DetailVanished {
 		t.Fatalf("abandoned = %+v", got)
 	}
 }

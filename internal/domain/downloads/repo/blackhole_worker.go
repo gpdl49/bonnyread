@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package store
+package repo
 
 import (
 	"context"
@@ -10,6 +10,9 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
@@ -86,7 +89,7 @@ func newBlackholeWorker(ctx context.Context, b localBlackholeStore, local blackh
 		return nil, errors.New("unverified blackhole owner")
 	}
 	b.namespace = uuid.NewSHA1(local.node, local.namespace[:])
-	if err := b.db.Transact(ctx, func(tx *Tx) error { return b.check(ctx, tx) }); err != nil {
+	if err := b.db.Transact(ctx, func(tx *store.Tx) error { return b.check(ctx, tx) }); err != nil {
 		return nil, err
 	}
 	w := &blackholeWorker{store: b, config: c, now: time.Now}
@@ -160,7 +163,7 @@ type blackholeHandoff struct {
 // The sink writes an idempotent import request keyed by Download in tx. A
 // handoff is a request to revalidate before import, never permission to move
 // or remove the payload. No import queue or consumer is registered here.
-type blackholeHandoffSink func(context.Context, *Tx, blackholeHandoff) error
+type blackholeHandoffSink func(context.Context, *store.Tx, blackholeHandoff) error
 
 func (w *blackholeWorker) poll(ctx context.Context, sink blackholeHandoffSink) error {
 	now := w.now().UTC()
@@ -182,7 +185,7 @@ func (w *blackholeWorker) handoff(ctx context.Context, entry string, revision in
 	}
 	h := blackholeHandoff{Download: w.store.id, Namespace: w.store.namespace, Completed: w.config.completed.pin, Entry: entry, Revision: revision}
 	var rejected error
-	err := w.store.db.Transact(ctx, func(tx *Tx) error {
+	err := w.store.db.Transact(ctx, func(tx *store.Tx) error {
 		if err := w.store.check(ctx, tx); err != nil {
 			return err
 		}
@@ -191,7 +194,7 @@ func (w *blackholeWorker) handoff(ctx context.Context, entry string, revision in
 			blackholestate.Revision(h.Revision), blackholestate.PhaseEQ(blackholestate.PhasePublished),
 		).Only(ctx)
 		if ent.IsNotFound(err) {
-			return ErrStaleClaim
+			return store.ErrStaleClaim
 		}
 		if err != nil {
 			return err
@@ -267,8 +270,8 @@ type BlackholeWorker struct{ w *blackholeWorker }
 
 // OpenBlackholeWorker binds one Download to the configured blackhole. local
 // is this node's provisioned owner identity; it must equal the binding's.
-func (store *Store) OpenBlackholeWorker(ctx context.Context, binding BlackholeBinding, local BlackholeOwner, downloadID uuid.UUID, fence Fence, attempt *rivertype.JobRow) (*BlackholeWorker, error) {
-	b := localBlackholeStore{db: store, id: downloadID, fence: fence, attempt: attempt}
+func OpenBlackholeWorker(db *store.Store, ctx context.Context, binding BlackholeBinding, local model.BlackholeOwner, downloadID uuid.UUID, fence store.Fence, attempt *rivertype.JobRow) (*BlackholeWorker, error) {
+	b := localBlackholeStore{db: db, id: downloadID, fence: fence, attempt: attempt}
 	config := blackholeConfig{
 		owner:     blackholeOwner{binding.Node, binding.Namespace},
 		watch:     blackholeRoot{binding.Watch, binding.WatchPin},
@@ -307,7 +310,7 @@ func (w *BlackholeWorker) SubmitMagnet(ctx context.Context, uri string, settle t
 // revalidated and that handoff committed under the fence.
 func (w *BlackholeWorker) Poll(ctx context.Context) (string, error) {
 	var handed string
-	err := w.w.poll(ctx, func(_ context.Context, _ *Tx, h blackholeHandoff) error {
+	err := w.w.poll(ctx, func(_ context.Context, _ *store.Tx, h blackholeHandoff) error {
 		handed = h.Entry
 		return nil
 	})

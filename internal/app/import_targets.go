@@ -7,9 +7,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -254,7 +256,7 @@ func (work attempt) placeMovieTargets(ctx context.Context, row *ent.Download, mo
 	claims.take(rootID, filepath.ToSlash(row.LibraryPath))
 	catalog := work.app.store.Catalog
 	targets, err := store.ExtraImportTargets(ctx, catalog, row.ID)
-	if errors.Is(err, store.ErrDownloadTargetsMissing) {
+	if errors.Is(err, downloadrow.ErrDownloadTargetsMissing) {
 		return nil, nil
 	}
 	if err != nil {
@@ -303,7 +305,7 @@ func recordMovieTargets(ctx context.Context, tx *store.Tx, row *ent.Download, mo
 		if err != nil {
 			return err
 		}
-		if err := tx.ImportDownloadTarget(ctx, row.ID, p.target.ItemSlotID, fileID); err != nil {
+		if err := downloadrow.ImportDownloadTarget(ctx, tx.Catalog, row.ID, p.target.ItemSlotID, fileID); err != nil {
 			return err
 		}
 	}

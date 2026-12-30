@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
@@ -172,12 +174,12 @@ func TestTorrentClientSettingsAreWriteOnly(t *testing.T) {
 		t.Fatalf("second instance did not pick up the replacement: %v", err)
 	}
 	current, err := replica.torrentClient(t.Context())
-	if err != nil || current == nil || current.target == cached.target || current.config.URL != replacement.URL {
+	if err != nil || current == nil || current.Target == cached.Target || current.URL() != replacement.URL {
 		t.Fatalf("second instance reused an outdated transport: %v", err)
 	}
 
 	// A sanitised restore preserves the URL and mode and blanks credentials.
-	if err := app.store.Catalog.TorrentClient.UpdateOneID(movieTorrentClientID).SetSecret("").SetUsername("").Exec(t.Context()); err != nil {
+	if err := app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetSecret("").SetUsername("").Exec(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	settings, err := replica.GetTorrentClient(t.Context())

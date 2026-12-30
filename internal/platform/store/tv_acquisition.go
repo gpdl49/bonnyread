@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -117,13 +119,13 @@ func (tx *Tx) claimTVGrab(ctx context.Context, itemSlotID int64, release model.R
 		return nil, false, ErrTVReleaseInvalid
 	}
 	// A season pack of the same release is not this grab's Download (D30).
-	prior, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(release.ID), NotTVPack(),
+	prior, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(release.ID), downloadrow.NotTVPack(),
 		download.HasTargetsWith(downloadtarget.ItemSlotIDEQ(itemSlotID))).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, false, err
 	}
 	if prior != nil {
-		if DownloadTerminal(prior.Phase) {
+		if downloadrow.DownloadTerminal(prior.Phase) {
 			return nil, false, ErrTVReleaseUsed
 		}
 		if err := CheckTVDownloadResumable(prior); err != nil {
@@ -151,7 +153,7 @@ func (tx *Tx) claimTVGrab(ctx context.Context, itemSlotID int64, release model.R
 	if err != nil {
 		return nil, false, err
 	}
-	if _, err := tx.AddDownloadTargets(ctx, row.ID, itemSlotID); err != nil {
+	if _, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, row.ID, itemSlotID); err != nil {
 		return nil, false, err
 	}
 	return row, true, nil
@@ -163,10 +165,10 @@ func (tx *Tx) reserveTVSlot(ctx context.Context, itemSlotID int64) error {
 	if err := tx.checkTVSlotAcquirable(ctx, itemSlotID); err != nil {
 		return err
 	}
-	if err := tx.LockItemSlots(ctx, itemSlotID); err != nil {
+	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, itemSlotID); err != nil {
 		return err
 	}
-	busy, err := tx.Catalog.DownloadTarget.Query().Where(InFlightTargets(itemSlotID)).Exist(ctx)
+	busy, err := tx.Catalog.DownloadTarget.Query().Where(downloadrow.InFlightTargets(itemSlotID)).Exist(ctx)
 	if err != nil {
 		return err
 	}
@@ -191,14 +193,14 @@ func (tx *Tx) AttachTVGrab(ctx context.Context, itemSlotID int64, releaseID stri
 	}
 	// An episode grab never joins a season pack, whose targets are fixed
 	// by its offer (D30).
-	open, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID), NotTVPack(), download.PhaseIn(DownloadAttachPhases...)).Exist(ctx)
+	open, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID), downloadrow.NotTVPack(), download.PhaseIn(downloadrow.DownloadAttachPhases...)).Exist(ctx)
 	if err != nil || !open {
 		return nil, err
 	}
 	if err := tx.reserveTVSlot(ctx, itemSlotID); err != nil {
 		return nil, err
 	}
-	row, added, err := tx.AttachDownloadTargets(ctx, releaseID, itemSlotID)
+	row, added, err := downloadrow.AttachDownloadTargets(ctx, tx.Catalog, releaseID, itemSlotID)
 	if err != nil || len(added) == 0 {
 		return nil, err
 	}
@@ -246,10 +248,10 @@ func (tx *Tx) checkTVSlotAcquirable(ctx context.Context, id int64) error {
 // calling the client: after that commit no attempt can claim another one, and
 // an unknown outcome can only be resolved by observation.
 func (tx *Tx) ClaimTVAddIntent(ctx context.Context, id string, version int64) (*ent.Download, error) {
-	updated, err := tx.ChangeDownload(ctx, id, version, download.PhaseSubmitting, download.PhaseSubmitting, func(update *ent.DownloadUpdateOne) {
+	updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, id, version, download.PhaseSubmitting, download.PhaseSubmitting, func(update *ent.DownloadUpdateOne) {
 		update.Where(download.AddIntentEQ(false), download.NzbURLNEQ("")).SetAddIntent(true).SetDetail("add_intent_persisted")
 	})
-	if !errors.Is(err, ErrDownloadMoved) {
+	if !errors.Is(err, downloadrow.ErrDownloadMoved) {
 		return updated, err
 	}
 	row, err := tx.Catalog.Download.Get(ctx, id)
@@ -331,14 +333,14 @@ func (tx *Tx) RecordTVObservation(ctx context.Context, id string, version int64,
 	if row.Phase == next.Phase && row.Detail == next.Detail && row.ClientID == clientID && row.HeldClientID == heldID && !writeJournal {
 		return row, false, nil
 	}
-	updated, err := tx.ChangeDownload(ctx, id, version, row.Phase, next.Phase, func(update *ent.DownloadUpdateOne) {
+	updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, id, version, row.Phase, next.Phase, func(update *ent.DownloadUpdateOne) {
 		update.SetDetail(next.Detail).SetClientID(clientID).SetHeldClientID(heldID)
 		if writeJournal {
 			update.SetRootFolderID(next.Journal.RootFolderID).SetSourcePath(next.Journal.SourcePath).
 				SetLibraryPath(next.Journal.LibraryPath).SetSha256(next.Journal.SHA256).SetSizeBytes(next.Journal.SizeBytes)
 		}
 	})
-	if errors.Is(err, ErrDownloadMoved) {
+	if errors.Is(err, downloadrow.ErrDownloadMoved) {
 		return nil, false, ErrTVDownloadStale
 	}
 	if err != nil {
@@ -347,7 +349,7 @@ func (tx *Tx) RecordTVObservation(ctx context.Context, id string, version int64,
 	return updated, true, nil
 }
 
-func tvPhaseTerminal(phase download.Phase) bool { return DownloadTerminal(phase) }
+func tvPhaseTerminal(phase download.Phase) bool { return downloadrow.DownloadTerminal(phase) }
 
 // tvTransitionAllowed implements the DLD-042 transitions for the phases that
 // TV downloads use. A journaled import in progress ignores the client. No
@@ -386,7 +388,7 @@ func (tx *Tx) checkTVJournal(ctx context.Context, row *ent.Download, next TVObse
 		return false, ErrTVJournalInvalid
 	}
 	// The plan must use the slot's current root, not one read earlier.
-	slotID, err := DownloadItemSlot(ctx, tx.Catalog, row.ID)
+	slotID, err := downloadrow.DownloadItemSlot(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return false, err
 	}

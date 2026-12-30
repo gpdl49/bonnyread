@@ -1,4 +1,4 @@
-package app
+package torrent
 
 import (
 	"bytes"
@@ -19,14 +19,14 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/tracker"
 )
 
-// rtorrentMode selects an rTorrent 0.9.8 HTTP XML-RPC gateway. The URL is the
+// RTorrentMode selects an rTorrent 0.9.8 HTTP XML-RPC gateway. The URL is the
 // full endpoint (for example https://host/RPC2). Basic credentials are
 // optional and need HTTPS or a loopback endpoint.
-const rtorrentMode qbittorrent.AuthMode = "rtorrent"
+const RTorrentMode qbittorrent.AuthMode = "rtorrent"
 
-var errRTorrentFreeSpace = errors.New("rTorrent has no managed torrent to report free space for")
+var ErrRTorrentFreeSpace = errors.New("rTorrent has no managed torrent to report free space for")
 
-func newRTorrentDownloader(config qbittorrent.Config, root string) (torrentDownloader, error) {
+func NewRTorrentDownloader(config qbittorrent.Config, root string) (Downloader, error) {
 	client, err := rtorrent.New(config.URL, config.User, config.Secret)
 	if err != nil {
 		return nil, err
@@ -114,7 +114,7 @@ func (c rtorrentDownloader) List(ctx context.Context, category, hash string) ([]
 		if err != nil {
 			return nil, err
 		}
-		torrents = append(torrents, rtorrentTorrent(status, category, now))
+		torrents = append(torrents, RTorrentSnapshot(status, category, now))
 	}
 	return torrents, nil
 }
@@ -125,7 +125,7 @@ func (c rtorrentDownloader) List(ctx context.Context, category, hash string) ([]
 func (c rtorrentDownloader) FreeSpace(ctx context.Context) (qbittorrent.Space, error) {
 	dir, free, err := c.rpc.FreeSpace(ctx, c.paths.ToRemote(filepath.Join(c.root, "bonnyread")))
 	if errors.Is(err, rtorrent.ErrNotFound) {
-		return qbittorrent.Space{}, errRTorrentFreeSpace
+		return qbittorrent.Space{}, ErrRTorrentFreeSpace
 	}
 	if err != nil {
 		return qbittorrent.Space{}, err
@@ -149,16 +149,16 @@ func (c rtorrentDownloader) Remove(ctx context.Context, hash string, deleteData 
 	if !deleteData {
 		return nil
 	}
-	content := filepath.Clean(filepath.FromSlash(c.paths.ToLocal(rtorrentTorrent(status, qbittorrent.Category, time.Now()).ContentPath)))
+	content := filepath.Clean(filepath.FromSlash(c.paths.ToLocal(RTorrentSnapshot(status, qbittorrent.Category, time.Now()).ContentPath)))
 	managed := filepath.Join(c.root, qbittorrent.Category)
-	if c.root == "" || !filepath.IsAbs(content) || !pathWithin(managed, content) || content == managed {
+	if c.root == "" || !filepath.IsAbs(content) || !pathmap.Within(managed, content) || content == managed {
 		return nil
 	}
 	if err := os.RemoveAll(content); err != nil {
 		return err
 	}
 	// Remove the Download's directory too once it is empty.
-	if parent := filepath.Dir(content); parent != managed && pathWithin(managed, parent) {
+	if parent := filepath.Dir(content); parent != managed && pathmap.Within(managed, parent) {
 		_ = os.Remove(parent)
 	}
 	return nil
@@ -197,11 +197,11 @@ func (c rtorrentDownloader) SkipFiles(ctx context.Context, hash string, indexes 
 	return c.rpc.SkipFiles(ctx, hash, indexes)
 }
 
-func rtorrentTorrent(item rtorrent.Status, category string, now time.Time) qbittorrent.Torrent {
+func RTorrentSnapshot(item rtorrent.Status, category string, now time.Time) qbittorrent.Torrent {
 	torrent := qbittorrent.Torrent{
 		Hash: item.Hash, Category: category, SavePath: item.SavePath, State: rtorrentState(item),
 		Ratio: item.Ratio, Downloaded: item.CompletedBytes, Size: item.SizeBytes, Seeds: item.Seeds, Leechers: item.Peers,
-		DownRate: item.DownRate, UpRate: item.UpRate, Tracker: rtorrentTracker(item.Message),
+		DownRate: item.DownRate, UpRate: item.UpRate, Tracker: RTorrentTracker(item.Message),
 	}
 	if !item.Meta && !item.Complete && item.LeftBytes > 0 {
 		torrent.ETA = rtorrentETA(item.LeftBytes, item.DownRate, torrent.State)
@@ -238,10 +238,10 @@ func rtorrentETA(left, rate int64, state string) int64 {
 	return 0
 }
 
-// rtorrentTracker classifies the tracker form of d.message (DLD-005). Other
+// RTorrentTracker classifies the tracker form of d.message (DLD-005). Other
 // messages are about storage or hashing, and an empty one is no proof that an
 // announce succeeded, so both leave the status unknown.
-func rtorrentTracker(message string) string {
+func RTorrentTracker(message string) string {
 	failure, ok := strings.CutPrefix(message, "Tracker: [")
 	if !ok {
 		return ""

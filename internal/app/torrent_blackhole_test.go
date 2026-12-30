@@ -6,14 +6,17 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpolicy"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpolicy"
 
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
@@ -44,7 +47,7 @@ func canonicalDir(t *testing.T, path string) string {
 }
 
 func blackholeInput(watch, completed string, settle int64) gen.TorrentClientInput {
-	return gen.TorrentClientInput{Mode: gen.TorrentClientMode(blackholeMode),
+	return gen.TorrentClientInput{Mode: gen.TorrentClientMode(torrenttransport.BlackholeMode),
 		Blackhole: &gen.TorrentBlackholeSettings{WatchDir: watch, CompletedDir: completed, SettleSeconds: &settle}}
 }
 
@@ -65,7 +68,7 @@ func TestBlackholeLifecycle(t *testing.T) {
 
 		config := indexerTestConfig(t)
 		config.Database = db
-		config.BlackholeOwner = store.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}
+		config.BlackholeOwner = model.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}
 		h := newAutograbHarnessFor(t, openTestApp(t, config))
 		watch := canonicalDir(t, filepath.Join(t.TempDir(), "watch"))
 		completed := canonicalDir(t, filepath.Join(h.app.downloadDir, "completed"))
@@ -177,7 +180,7 @@ func TestBlackholeSettings(t *testing.T) {
 				i.Url = ptr("http://x.invalid")
 				return i
 			}(),
-			"without folders": {Mode: gen.TorrentClientMode(blackholeMode)},
+			"without folders": {Mode: gen.TorrentClientMode(torrenttransport.BlackholeMode)},
 		} {
 			if _, err := app.ReplaceTorrentClient(t.Context(), input); err == nil {
 				t.Errorf("%s: saved", name)
@@ -222,7 +225,7 @@ func TestBlackholeSettings(t *testing.T) {
 		if result, err := app.TestTorrentClient(t.Context()); err != nil || result.WebApiVersion != "blackhole" {
 			t.Fatalf("connection test = %+v, %v", result, err)
 		}
-		row, err := app.store.Catalog.TorrentClient.Get(t.Context(), movieTorrentClientID)
+		row, err := app.store.Catalog.TorrentClient.Get(t.Context(), torrenttransport.MovieClientID)
 		if err != nil || row.Secret != "" || row.Username != "" {
 			t.Fatalf("blackhole stored credentials: %v", err)
 		}
@@ -243,7 +246,7 @@ func TestBlackholeSettings(t *testing.T) {
 			t.Fatal("replaced watch folder passed the connection test")
 		}
 		// Another node cannot use it.
-		app.blackholeOwner = store.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}
+		app.blackholeOwner = model.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}
 		if _, err := app.TestTorrentClient(t.Context()); err == nil {
 			t.Fatal("foreign node passed the connection test")
 		}
@@ -253,7 +256,7 @@ func TestBlackholeSettings(t *testing.T) {
 func TestRegistryBlackholeOwnerOverride(t *testing.T) {
 	// The variables still override the registry.
 	config := indexerTestConfig(t)
-	override := store.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}
+	override := model.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}
 	config.BlackholeOwner = override
 	if app := openTestApp(t, config); app.blackholeOwner != override {
 		t.Fatalf("override ignored: %+v", app.blackholeOwner)

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
@@ -170,7 +172,7 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 						SetRootFolderID(uhdRoot).SetPath(placed.Path).SetQualityProfileID(placed.QualityProfileID).SaveX(ctx)
 					extra := tx.Catalog.ItemSlot.Create().SetItemID(movie.ID).SetTitleSlotID(uhd.ID).SetSlotDefinitionID("movie-uhd").
 						SetMonitored(true).SaveX(ctx)
-					if _, err := tx.AddDownloadTargets(ctx, marker, extra.ID); err != nil {
+					if _, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, marker, extra.ID); err != nil {
 						return err
 					}
 				}

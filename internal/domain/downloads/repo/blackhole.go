@@ -1,10 +1,14 @@
-package store
+package repo
 
 import (
 	"context"
 	"errors"
 	"strconv"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
@@ -20,25 +24,25 @@ import (
 // constructing this binding. A shared database, NFS path, or matching inode
 // on a different worker is insufficient. There is no takeover operation.
 type localBlackholeStore struct {
-	db        *Store
+	db        *store.Store
 	namespace uuid.UUID
 	id        uuid.UUID
-	fence     Fence
+	fence     store.Fence
 	attempt   *rivertype.JobRow
 }
 
 // check requires the caller's fence on this Download, or on the movie that
 // owns it: the movie workflow serializes every job about a movie, so its
 // fence covers the Download too.
-func (b localBlackholeStore) check(ctx context.Context, tx *Tx) error {
+func (b localBlackholeStore) check(ctx context.Context, tx *store.Tx) error {
 	if b.db == nil || b.namespace == uuid.Nil || b.id == uuid.Nil || b.attempt == nil || b.db.Queue == nil {
-		return ErrStaleClaim
+		return store.ErrStaleClaim
 	}
 	if b.fence.Subject != "download:"+b.id.String() {
-		itemID, err := DownloadItemID(ctx, tx.Catalog, b.id.String())
-		if errors.Is(err, ErrDownloadTargetsMissing) || errors.Is(err, ErrDownloadItemsDiffer) ||
+		itemID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, b.id.String())
+		if errors.Is(err, downloadrow.ErrDownloadTargetsMissing) || errors.Is(err, downloadrow.ErrDownloadItemsDiffer) ||
 			(err == nil && b.fence.Subject != "movie:"+strconv.FormatInt(itemID, 10)) {
-			return ErrStaleClaim
+			return store.ErrStaleClaim
 		}
 		if err != nil {
 			return err
@@ -53,7 +57,7 @@ func (b localBlackholeStore) InsertIntent(ctx context.Context, r blackhole.Recor
 	if r.ID != b.id || r.Phase != blackhole.Intent || r.Settle <= 0 || r.Roots.Watch.Inode == 0 || r.Roots.Completed.Inode == 0 || r.Roots.Watch == r.Roots.Completed || r.Baseline != (blackhole.Baseline{}) {
 		return errors.New("invalid initial blackhole intent")
 	}
-	return b.db.Transact(ctx, func(tx *Tx) error {
+	return b.db.Transact(ctx, func(tx *store.Tx) error {
 		if err := b.check(ctx, tx); err != nil {
 			return err
 		}
@@ -67,7 +71,7 @@ func (b localBlackholeStore) InsertIntent(ctx context.Context, r blackhole.Recor
 	})
 }
 
-func (b localBlackholeStore) checkEligibleDownload(ctx context.Context, tx *Tx) error {
+func (b localBlackholeStore) checkEligibleDownload(ctx context.Context, tx *store.Tx) error {
 	eligible, err := tx.Catalog.Download.Query().Where(
 		download.ID(b.id.String()), download.PhaseEQ(download.PhaseSubmitting),
 		download.RetentionEQ(download.RetentionNone), download.AddIntent(false), download.DataDeleted(false),
@@ -85,9 +89,9 @@ func (b localBlackholeStore) checkEligibleDownload(ctx context.Context, tx *Tx) 
 }
 
 // WithPublication closes the gap between committing the intent and publishing
-// the file. Store.Transact holds the subject and attempt stable for the callback.
+// the file. store.Store.Transact holds the subject and attempt stable for the callback.
 func (b localBlackholeStore) WithPublication(ctx context.Context, publish func() error) error {
-	return b.db.Transact(ctx, func(tx *Tx) error {
+	return b.db.Transact(ctx, func(tx *store.Tx) error {
 		if err := b.check(ctx, tx); err != nil {
 			return err
 		}
@@ -99,7 +103,7 @@ func (b localBlackholeStore) WithPublication(ctx context.Context, publish func()
 			return err
 		}
 		if !current {
-			return ErrStaleClaim
+			return store.ErrStaleClaim
 		}
 		if err := b.checkEligibleDownload(ctx, tx); err != nil {
 			return err
@@ -146,7 +150,7 @@ func (b localBlackholeStore) observeAt(ctx context.Context, roots blackhole.Root
 }
 
 func (b localBlackholeStore) save(ctx context.Context, r blackhole.Record, rev int64) error {
-	return b.db.Transact(ctx, func(tx *Tx) error {
+	return b.db.Transact(ctx, func(tx *store.Tx) error {
 		if err := b.check(ctx, tx); err != nil {
 			return err
 		}
@@ -155,7 +159,7 @@ func (b localBlackholeStore) save(ctx context.Context, r blackhole.Record, rev i
 }
 
 // The caller must already hold the subject and attempt fence in tx.
-func (b localBlackholeStore) saveAtRevision(ctx context.Context, tx *Tx, r blackhole.Record, rev int64) error {
+func (b localBlackholeStore) saveAtRevision(ctx context.Context, tx *store.Tx, r blackhole.Record, rev int64) error {
 	n, err := tx.Catalog.BlackholeState.Update().Where(
 		blackholestate.DownloadIDEQ(b.id.String()), blackholestate.NamespaceIDEQ(b.namespace),
 		blackholestate.RevisionEQ(rev),
@@ -164,7 +168,7 @@ func (b localBlackholeStore) saveAtRevision(ctx context.Context, tx *Tx, r black
 		return err
 	}
 	if n != 1 {
-		return ErrStaleClaim
+		return store.ErrStaleClaim
 	}
 	return nil
 }

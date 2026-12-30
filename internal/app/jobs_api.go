@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -379,7 +381,7 @@ func (app *App) cancelJobGrab(ctx context.Context, tx *store.Tx, job jobs.Row) e
 	if row.AddIntent {
 		phase, detail = download.PhaseSubmissionUnknown, "add_response_unknown"
 	}
-	row, err = tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, phase, func(update *ent.DownloadUpdateOne) {
+	row, err = downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, phase, func(update *ent.DownloadUpdateOne) {
 		update.SetDetail(detail)
 	})
 	if err != nil {

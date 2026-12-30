@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"path/filepath"
@@ -40,7 +41,7 @@ type movieEvaluation struct {
 }
 
 // terminal download phases (EVL-061); every other phase is InFlight.
-var terminalPhases = store.DownloadTerminalPhases
+var terminalPhases = downloadrow.DownloadTerminalPhases
 
 // loadMovieEvaluation reads the movie's slot profile, its formats, holders
 // and the blocklist.
@@ -124,7 +125,7 @@ func movieEvalTarget(ctx context.Context, engine releaseparser.Engine, client *e
 			if t.MediaFileID != nil {
 				importedTitles[*t.MediaFileID] = d.ReleaseTitle
 			}
-		case t.Outcome == downloadtarget.OutcomePending && !store.DownloadTerminal(d.Phase):
+		case t.Outcome == downloadtarget.OutcomePending && !downloadrow.DownloadTerminal(d.Phase):
 			// InFlight: a pending target of a non-terminal Download;
 			// import_blocked counts (EVL-061).
 			target.Incumbents = append(target.Incumbents,

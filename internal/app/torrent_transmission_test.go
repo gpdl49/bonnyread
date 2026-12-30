@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
@@ -239,7 +241,7 @@ func TestTransmissionObservation(t *testing.T) {
 			torrent.Error = transmission.TrackerError
 		}), qbittorrent.Pending, true},
 	} {
-		got := transmissionTorrent(tc.torrent, qbittorrent.Category)
+		got := torrenttransport.TransmissionSnapshot(tc.torrent, qbittorrent.Category)
 		if got.Status() != tc.status || got.Active() != tc.active {
 			t.Errorf("%s: state %q = %s, active %t", name, got.State, got.Status(), got.Active())
 		}
@@ -248,14 +250,14 @@ func TestTransmissionObservation(t *testing.T) {
 		}
 	}
 	infinite := with(item(transmission.Seeding, 1, 1, 0), func(torrent *transmission.Torrent) { torrent.Ratio = -2 })
-	if got := transmissionTorrent(infinite, qbittorrent.Category); got.Ratio != 0 {
+	if got := torrenttransport.TransmissionSnapshot(infinite, qbittorrent.Category); got.Ratio != 0 {
 		t.Errorf("infinite ratio = %v", got.Ratio)
 	}
 }
 
 func transmissionInput(fake *trtest.Server, seeding *gen.TorrentSeedingSettings) gen.TorrentClientInput {
 	user, secret := trtest.Username, trtest.Secret
-	return gen.TorrentClientInput{Url: ptr(fake.URL), Mode: gen.TorrentClientMode(transmissionMode), Username: &user, Secret: &secret, Seeding: seeding}
+	return gen.TorrentClientInput{Url: ptr(fake.URL), Mode: gen.TorrentClientMode(torrenttransport.TransmissionMode), Username: &user, Secret: &secret, Seeding: seeding}
 }
 
 func TestTransmissionSettingsRoundTrip(t *testing.T) {
@@ -311,7 +313,7 @@ func TestTransmissionSettingsRoundTrip(t *testing.T) {
 			got.Seeding == nil || *got.Seeding != defaultSeedingSettings() {
 			t.Fatalf("saved settings = %+v", got)
 		}
-		row, err := app.store.Catalog.TorrentClient.Get(t.Context(), movieTorrentClientID)
+		row, err := app.store.Catalog.TorrentClient.Get(t.Context(), torrenttransport.MovieClientID)
 		if err != nil || row.Mode != torrentclient.ModeTransmission || row.Username != trtest.Username || row.Secret != trtest.Secret {
 			t.Fatalf("stored settings do not match the input: %v", err)
 		}
@@ -338,10 +340,10 @@ func TestTransmissionSettingsRoundTrip(t *testing.T) {
 }
 
 func TestTorrentTargetKeepsClientsApart(t *testing.T) {
-	config := qbittorrent.Config{URL: "http://client.invalid", Mode: transmissionMode}
+	config := qbittorrent.Config{URL: "http://client.invalid", Mode: torrenttransport.TransmissionMode}
 	webAPI := config
 	webAPI.Mode = qbittorrent.Cookie
-	if torrentTarget(config) == torrentTarget(webAPI) {
+	if torrenttransport.Target(config) == torrenttransport.Target(webAPI) {
 		t.Fatal("different clients share a target")
 	}
 }

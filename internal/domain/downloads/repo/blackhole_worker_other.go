@@ -1,10 +1,13 @@
 //go:build !darwin && !linux
 
-package store
+package repo
 
 import (
 	"context"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
@@ -18,7 +21,7 @@ func PinBlackholeRoot(string) (blackhole.FileID, error) {
 
 type BlackholeWorker struct{}
 
-func (store *Store) OpenBlackholeWorker(context.Context, BlackholeBinding, BlackholeOwner, uuid.UUID, Fence, *rivertype.JobRow) (*BlackholeWorker, error) {
+func OpenBlackholeWorker(*store.Store, context.Context, BlackholeBinding, model.BlackholeOwner, uuid.UUID, store.Fence, *rivertype.JobRow) (*BlackholeWorker, error) {
 	return nil, blackhole.ErrUnsupportedPlatform
 }
 

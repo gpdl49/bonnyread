@@ -9,12 +9,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -129,7 +131,7 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 
 		f.must(f.work(work))
 		imported := f.want(download.PhaseImported, "library_file_recorded")
-		if !store.DownloadTerminal(imported.Phase) {
+		if !downloadrow.DownloadTerminal(imported.Phase) {
 			t.Error("the import kept the slot busy")
 		}
 		replayed, err := os.Stat(f.destination(row))
@@ -213,7 +215,7 @@ func TestTVImportConflictKeepsExistingFile(t *testing.T) {
 			f, _, row := journaledTVFixture(t, store.DatabaseConfig{})
 			prepare(f, row)
 			f.run(tvImportAction)
-			if blocked := f.want(download.PhaseImportBlocked, "library_path_conflict"); store.DownloadTerminal(blocked.Phase) {
+			if blocked := f.want(download.PhaseImportBlocked, "library_path_conflict"); downloadrow.DownloadTerminal(blocked.Phase) {
 				t.Error("a blocked import released its slot")
 			}
 			content, err := os.ReadFile(f.destination(row))

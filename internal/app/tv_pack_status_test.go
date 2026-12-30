@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -211,7 +213,7 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 
 		var jobs int
 		f.must(s.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM river_job WHERE kind IN ('tv_pack_submission', 'tv_pack_import')").Scan(&jobs))
-		if jobs != 0 || db.Download.Query().Where(store.NotTVPack()).ExistX(ctx) || pendingPackClaims(ctx, db) != 1 ||
+		if jobs != 0 || db.Download.Query().Where(downloadrow.NotTVPack()).ExistX(ctx) || pendingPackClaims(ctx, db) != 1 ||
 			db.Download.GetX(ctx, f.pack.ID).Version != f.pack.Version {
 			t.Fatal("status changed pack state or scheduled pack work")
 		}

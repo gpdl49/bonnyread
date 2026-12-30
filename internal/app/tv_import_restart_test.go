@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
@@ -531,7 +533,7 @@ func (h *tvRestart) checkImported(journaled *string) {
 	h.Helper()
 	h.inspect(func(catalog *ent.Client) {
 		row := catalog.Download.Query().OnlyX(h.ctx)
-		if row.ID != h.id || row.Phase != download.PhaseImported || !store.DownloadTerminal(row.Phase) || row.LibraryPath == "" ||
+		if row.ID != h.id || row.Phase != download.PhaseImported || !downloadrow.DownloadTerminal(row.Phase) || row.LibraryPath == "" ||
 			journaled != nil && row.LibraryPath != *journaled {
 			h.Fatalf("unexpected recovered download %+v", row)
 		}

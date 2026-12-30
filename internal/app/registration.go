@@ -64,6 +64,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 			)
 		}},
 		appModule{"downloads", func(r *registry.Registrar) error {
+			app.torrent.Register()
 			return errors.Join(
 				registry.Job(r, &downloadClientPollWorker{app: app}, scheduledJob(downloadClientPollArgs{})),
 				registry.Job(r, &clientActionWorker{app: app}, unscheduled),

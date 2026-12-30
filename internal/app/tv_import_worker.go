@@ -6,9 +6,11 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/riverqueue/river"
 
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -46,7 +48,7 @@ func (work attempt) importTV(ctx context.Context) error {
 	}
 	// CompleteTVImport repeats these checks in its Tx. Checking first avoids
 	// placing a file that the catalog would then refuse.
-	slotID, err := store.DownloadItemSlot(ctx, catalog, row.ID)
+	slotID, err := downloadrow.DownloadItemSlot(ctx, catalog, row.ID)
 	if err != nil {
 		return err
 	}

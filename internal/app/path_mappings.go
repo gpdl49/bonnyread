@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"net/http"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/pathmap"
-	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpathmapping"
@@ -22,26 +22,6 @@ import (
 // to local paths once, when an observation is read from the client, and a
 // save path or download root is mapped inversely when it is sent. Import and
 // every other consumer only see local paths.
-
-const (
-	pathClientTorrent = downloadpathmapping.ClientTorrent
-	pathClientNZBFast = downloadpathmapping.ClientNzbfast
-)
-
-func loadPathMap(ctx context.Context, catalog *ent.Client, client downloadpathmapping.Client) (pathmap.Map, error) {
-	rows, err := catalog.DownloadPathMapping.Query().
-		Where(downloadpathmapping.ClientEQ(client)).
-		Order(ent.Asc(downloadpathmapping.FieldPosition)).All(ctx)
-	if err != nil {
-		return pathmap.Map{}, err
-	}
-	mappings := make([]pathmap.Mapping, 0, len(rows))
-	for _, row := range rows {
-		mappings = append(mappings, pathmap.Mapping{Remote: row.RemotePrefix, Local: row.LocalPrefix})
-	}
-	// Saved rows were validated; an invalid row fails closed.
-	return pathmap.New(mappings)
-}
 
 func (app *App) GetDownloadPathMappings(ctx context.Context) (gen.DownloadPathMappings, error) {
 	rows, err := app.store.Catalog.DownloadPathMapping.Query().
@@ -68,7 +48,7 @@ func (app *App) ReplaceDownloadPathMappings(ctx context.Context, input gen.Downl
 		byClient[client] = append(byClient[client], pathmap.Mapping{Remote: item.RemotePrefix, Local: item.LocalPrefix})
 	}
 	clean := map[downloadpathmapping.Client]pathmap.Map{}
-	for _, client := range []downloadpathmapping.Client{pathClientTorrent, pathClientNZBFast} {
+	for _, client := range []downloadpathmapping.Client{torrenttransport.PathClientTorrent, torrenttransport.PathClientNZBFast} {
 		mapped, err := pathmap.New(byClient[client])
 		switch {
 		case errors.Is(err, pathmap.ErrTooMany):
@@ -84,7 +64,7 @@ func (app *App) ReplaceDownloadPathMappings(ctx context.Context, input gen.Downl
 		if _, err := tx.Catalog.DownloadPathMapping.Delete().Exec(ctx); err != nil {
 			return err
 		}
-		for _, client := range []downloadpathmapping.Client{pathClientTorrent, pathClientNZBFast} {
+		for _, client := range []downloadpathmapping.Client{torrenttransport.PathClientTorrent, torrenttransport.PathClientNZBFast} {
 			for position, item := range clean[client].Mappings() {
 				if err := tx.Catalog.DownloadPathMapping.Create().
 					SetID(fmt.Sprintf("%s/%d", client, position)).SetClient(client).SetPosition(position).
@@ -100,78 +80,4 @@ func (app *App) ReplaceDownloadPathMappings(ctx context.Context, input gen.Downl
 	}
 	app.closeTorrentClient()
 	return app.GetDownloadPathMappings(ctx)
-}
-
-// mappedTorrent applies a client's mappings to the torrent client contract:
-// save paths are sent as remote paths, and listed and free-space paths are
-// read back as local paths.
-type mappedTorrent struct {
-	torrentDownloader
-	paths pathmap.Map
-}
-
-func withPathMap(client torrentDownloader, paths pathmap.Map) torrentDownloader {
-	if paths.Empty() {
-		return client
-	}
-	if r, ok := client.(rtorrentDownloader); ok {
-		// rTorrent queries and deletes payload by path itself.
-		r.paths = paths
-		client = r
-	}
-	return mappedTorrent{torrentDownloader: client, paths: paths}
-}
-
-func (c mappedTorrent) Add(ctx context.Context, input qbittorrent.AddRequest) (string, error) {
-	input.SavePath = c.paths.ToRemote(input.SavePath)
-	return c.torrentDownloader.Add(ctx, input)
-}
-
-func (c mappedTorrent) List(ctx context.Context, category, hash string) ([]qbittorrent.Torrent, error) {
-	torrents, err := c.torrentDownloader.List(ctx, category, hash)
-	for i := range torrents {
-		torrents[i].SavePath = c.paths.ToLocal(torrents[i].SavePath)
-		torrents[i].ContentPath = c.paths.ToLocal(torrents[i].ContentPath)
-	}
-	return torrents, err
-}
-
-func (c mappedTorrent) FreeSpace(ctx context.Context) (qbittorrent.Space, error) {
-	space, err := c.torrentDownloader.FreeSpace(ctx)
-	space.DefaultSavePath = c.paths.ToLocal(space.DefaultSavePath)
-	return space, err
-}
-
-// mappedNZBFast applies the NZBFast mappings, read from the catalog on each
-// use so that a change on another node takes effect at once: the expected
-// output directory is the remote form of the download root, and an
-// observation's storage path is mapped to the local path.
-type mappedNZBFast struct {
-	*nzbfast.Client
-	catalog *ent.Client
-}
-
-func (c mappedNZBFast) Verify(ctx context.Context, downloadRoot string) error {
-	return c.VerifyForCategory(ctx, nzbfast.Category, downloadRoot)
-}
-
-func (c mappedNZBFast) VerifyForCategory(ctx context.Context, category, downloadRoot string) error {
-	paths, err := loadPathMap(ctx, c.catalog, pathClientNZBFast)
-	if err != nil {
-		return err
-	}
-	return c.Client.VerifyForCategory(ctx, category, paths.ToRemote(downloadRoot))
-}
-
-func (c mappedNZBFast) Observe(ctx context.Context, marker, knownID string) (nzbfast.Observation, error) {
-	observation, err := c.Client.Observe(ctx, marker, knownID)
-	if err != nil || observation.Storage == "" {
-		return observation, err
-	}
-	paths, err := loadPathMap(ctx, c.catalog, pathClientNZBFast)
-	if err != nil {
-		return nzbfast.Observation{}, err
-	}
-	observation.Storage = paths.ToLocal(observation.Storage)
-	return observation, nil
 }

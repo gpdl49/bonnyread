@@ -4,16 +4,20 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/pathmap"
+
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/repo"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/downloads/blackhole"
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/metainfo"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
@@ -25,41 +29,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-// blackholeMode selects the torrent blackhole (DLD-030): Bonnyread writes
-// <Download UUID>.torrent into a watch folder, and an external client puts
-// the finished payload into a completed folder as <Download UUID> or
-// <Download UUID>.<extension>. Only import policies apply; the retention axis
-// stays none, and nothing is ever removed from either folder.
-const blackholeMode qbittorrent.AuthMode = "blackhole"
-
 const (
 	defaultBlackholeSettle = 60
 	// defaultBlackholeMaxAge is the seeded max_age threshold (DLD-059).
 	defaultBlackholeMaxAge = 7 * 24 * 60 * 60
 	maxBlackholeMaxAge     = 365 * 24 * 60 * 60
 )
-
-var (
-	errBlackholeClient = errors.New("a torrent blackhole has no client API")
-	errBlackholeOwner  = errors.New("this node does not own the torrent blackhole")
-)
-
-// blackholeConfig is the comparable connection key and target identity of a
-// saved blackhole. The settle time is excluded, so editing it does not
-// orphan downloads in flight.
-func blackholeConfig(hole *model.BlackholeClient) qbittorrent.Config {
-	return qbittorrent.Config{URL: hole.WatchDir, Mode: blackholeMode, User: hole.CompletedDir,
-		Secret: fmt.Sprintf("%s/%s/%d:%d/%d:%d", hole.Node, hole.Namespace,
-			hole.WatchPin.Device, hole.WatchPin.Inode, hole.CompletedPin.Device, hole.CompletedPin.Inode)}
-}
-
-func blackholeBinding(hole *model.BlackholeClient) store.BlackholeBinding {
-	return store.BlackholeBinding{
-		Node: hole.Node, Namespace: hole.Namespace, Watch: hole.WatchDir, Completed: hole.CompletedDir,
-		WatchPin:     blackhole.FileID{Device: hole.WatchPin.Device, Inode: hole.WatchPin.Inode},
-		CompletedPin: blackhole.FileID{Device: hole.CompletedPin.Device, Inode: hole.CompletedPin.Inode},
-	}
-}
 
 func blackholeResponse(hole *model.BlackholeClient) *gen.TorrentBlackholeSettings {
 	if hole == nil {
@@ -115,18 +90,18 @@ func (app *App) validateBlackhole(input gen.TorrentBlackholeSettings) (*model.Bl
 		return nil, invalid("Enter a settle time from 1 to 86400 seconds.")
 	}
 	watch, completed := strings.TrimSpace(input.WatchDir), strings.TrimSpace(input.CompletedDir)
-	watchPin, err := store.PinBlackholeRoot(watch)
+	watchPin, err := repo.PinBlackholeRoot(watch)
 	if err != nil {
 		return nil, invalid("The watch folder must be an existing directory, given as an absolute path without symlinks.")
 	}
-	completedPin, err := store.PinBlackholeRoot(completed)
+	completedPin, err := repo.PinBlackholeRoot(completed)
 	if err != nil {
 		return nil, invalid("The completed folder must be an existing directory, given as an absolute path without symlinks.")
 	}
-	if completed == app.downloadDir || !pathWithin(app.downloadDir, completed) {
+	if completed == app.downloadDir || !pathmap.Within(app.downloadDir, completed) {
 		return nil, invalid("The completed folder must be inside the download folder.")
 	}
-	if watchPin == completedPin || pathWithin(watch, completed) || pathWithin(completed, watch) {
+	if watchPin == completedPin || pathmap.Within(watch, completed) || pathmap.Within(completed, watch) {
 		return nil, invalid("The watch and completed folders must not overlap.")
 	}
 	return &model.BlackholeClient{
@@ -138,55 +113,12 @@ func (app *App) validateBlackhole(input gen.TorrentBlackholeSettings) (*model.Bl
 	}, nil
 }
 
-// blackholeDownloader answers the connection test and the free-space probe.
-// The lifecycle never sends it client operations.
-type blackholeDownloader struct {
-	binding store.BlackholeBinding
-	owner   store.BlackholeOwner
-}
-
-func (c blackholeDownloader) CloseIdleConnections() {}
-
-func (c blackholeDownloader) Version(context.Context) (string, error) {
-	if c.owner != (store.BlackholeOwner{Node: c.binding.Node, Namespace: c.binding.Namespace}) {
-		return "", errBlackholeOwner
-	}
-	for _, root := range []struct {
-		path string
-		pin  blackhole.FileID
-	}{{c.binding.Watch, c.binding.WatchPin}, {c.binding.Completed, c.binding.CompletedPin}} {
-		if pin, err := store.PinBlackholeRoot(root.path); err != nil || pin != root.pin {
-			return "", errors.New("blackhole folder missing or replaced")
-		}
-	}
-	return "blackhole", nil
-}
-
-func (c blackholeDownloader) EnsureCategory(ctx context.Context, _ string) error {
-	_, err := c.Version(ctx)
-	return err
-}
-
-func (blackholeDownloader) Add(context.Context, qbittorrent.AddRequest) (string, error) {
-	return "", errBlackholeClient
-}
-
-func (blackholeDownloader) List(context.Context, string, string) ([]qbittorrent.Torrent, error) {
-	return nil, errBlackholeClient
-}
-
-func (blackholeDownloader) FreeSpace(context.Context) (qbittorrent.Space, error) {
-	return qbittorrent.Space{}, errBlackholeClient
-}
-
-func (blackholeDownloader) Remove(context.Context, string, bool) error { return errBlackholeClient }
-
 // blackholeDownload submits or observes one Download through the blackhole.
 // Its own committed intent replaces the add intent: once it exists, the
 // torrent is never written again, only reconciled and observed.
-func (work attempt) blackholeDownload(ctx context.Context, row *ent.Download, connection *torrentConnection) error {
-	binding := *connection.blackhole
-	if work.app.blackholeOwner != (store.BlackholeOwner{Node: binding.Node, Namespace: binding.Namespace}) {
+func (work attempt) blackholeDownload(ctx context.Context, row *ent.Download, connection *torrenttransport.Connection) error {
+	binding := *connection.Blackhole
+	if work.app.blackholeOwner != (model.BlackholeOwner{Node: binding.Node, Namespace: binding.Namespace}) {
 		// Another node owns the folders. Its own attempt runs the work.
 		return work.torrentRetry(ctx, row, "blackhole_owner_elsewhere", observationDelay)
 	}
@@ -194,7 +126,7 @@ func (work attempt) blackholeDownload(ctx context.Context, row *ent.Download, co
 	if err != nil {
 		return err
 	}
-	worker, err := work.app.store.OpenBlackholeWorker(ctx, binding, work.app.blackholeOwner, id, work.fence, work.job.JobRow)
+	worker, err := repo.OpenBlackholeWorker(work.app.store, ctx, binding, work.app.blackholeOwner, id, work.fence, work.job.JobRow)
 	if errors.Is(err, store.ErrStaleClaim) {
 		return err
 	}
@@ -289,8 +221,8 @@ func syncBlackholeAgePolicy(ctx context.Context, tx *store.Tx, hole *model.Black
 	return err
 }
 
-func (work attempt) blackholeSubmit(ctx context.Context, row *ent.Download, worker *store.BlackholeWorker) error {
-	settings, err := readTorrentSettings(ctx, work.app.store.Catalog)
+func (work attempt) blackholeSubmit(ctx context.Context, row *ent.Download, worker *repo.BlackholeWorker) error {
+	settings, err := torrenttransport.ReadSettings(ctx, work.app.store.Catalog)
 	if err != nil {
 		return err
 	}
@@ -318,7 +250,7 @@ func (work attempt) blackholeSubmit(ctx context.Context, row *ent.Download, work
 }
 
 // blackholePublished records the outcome of one submission.
-func (work attempt) blackholePublished(ctx context.Context, row *ent.Download, worker *store.BlackholeWorker, err error) error {
+func (work attempt) blackholePublished(ctx context.Context, row *ent.Download, worker *repo.BlackholeWorker, err error) error {
 	if errors.Is(err, store.ErrStaleClaim) {
 		return err
 	}

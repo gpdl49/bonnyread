@@ -3,6 +3,8 @@ package app
 import (
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -12,7 +14,7 @@ import (
 // tvDownloadSlotID returns the one ItemSlot a TV download targets.
 func tvDownloadSlotID(t testing.TB, catalog *ent.Client, id string) int64 {
 	t.Helper()
-	slot, err := store.DownloadItemSlot(t.Context(), catalog, id)
+	slot, err := downloadrow.DownloadItemSlot(t.Context(), catalog, id)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,9 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
@@ -184,7 +185,7 @@ func (b busySet) has(row wanted.Row) bool {
 	return b.slots[row.ItemSlotID] || (row.ItemKind == "movie" && b.items[row.ItemID])
 }
 
-var terminalDownload = store.DownloadTerminalPhases
+var terminalDownload = downloadrow.DownloadTerminalPhases
 
 // inFlight collects the item slots a non-terminal download targets:
 // the pending DownloadTargets of Downloads (D20; every Download has

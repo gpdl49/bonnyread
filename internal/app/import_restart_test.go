@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -137,7 +139,7 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 		if err != nil {
 			return err
 		}
-		if _, err = tx.AddDownloadTargets(ctx, marker, movie.ItemSlotID); err != nil {
+		if _, err = downloadrow.AddDownloadTargets(ctx, tx.Catalog, marker, movie.ItemSlotID); err != nil {
 			return err
 		}
 		_, err = app.enqueue(ctx, tx, workArgs{Action: "import", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)

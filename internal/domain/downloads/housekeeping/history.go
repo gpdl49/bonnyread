@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blackholestate"
@@ -21,7 +23,7 @@ const DefaultHistoryRetention = 365 * 24 * time.Hour
 // timestamp columns have neither and are kept.
 func expired(before time.Time) predicate.Download {
 	return download.And(
-		download.PhaseIn(store.DownloadTerminalPhases...),
+		download.PhaseIn(downloadrow.DownloadTerminalPhases...),
 		download.RetentionIn(download.RetentionRemoved, download.RetentionNone, download.RetentionVanished),
 		download.Or(download.UpdatedAtLT(before), download.And(download.UpdatedAtIsNil(), download.CreatedAtLT(before))),
 	)

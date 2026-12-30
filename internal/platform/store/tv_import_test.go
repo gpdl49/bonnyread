@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -71,7 +73,7 @@ func TestCompleteTVImport(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if done.Phase != download.PhaseImported || !DownloadTerminal(done.Phase) || done.Version != row.Version+1 || done.LibraryPath != tvTestJournal.LibraryPath {
+		if done.Phase != download.PhaseImported || !downloadrow.DownloadTerminal(done.Phase) || done.Version != row.Version+1 || done.LibraryPath != tvTestJournal.LibraryPath {
 			t.Errorf("completed download: %+v", done)
 		}
 		file = db.Catalog.CatalogFile.GetX(ctx, file.ID)

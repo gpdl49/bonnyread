@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
 
@@ -234,7 +236,7 @@ func TestLegacyMovieDropProjectsEveryMovie(t *testing.T) {
 			extras[0].Language != "en" || !extras[0].Forced || !extras[0].Managed {
 			t.Errorf("subtitle extras = %+v", extras)
 		}
-		if slots, err := DownloadItemSlotIDs(ctx, c, "d1"); err != nil || len(slots) != 1 || slots[0] != monitored.ItemSlotID {
+		if slots, err := downloadrow.DownloadItemSlotIDs(ctx, c, "d1"); err != nil || len(slots) != 1 || slots[0] != monitored.ItemSlotID {
 			t.Errorf("download item slots = %v, %v", slots, err)
 		}
 

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -88,14 +90,14 @@ func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *identit
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Download not found.")
 	}
-	if store.DownloadTerminal(row.Phase) {
+	if downloadrow.DownloadTerminal(row.Phase) {
 		return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "This download has already finished.")
 	}
 	stale := problem(http.StatusPreconditionFailed, "precondition_failed", "The download changed since this version.")
 	if row.Version != call.Version {
 		return httpapi.Reply{}, stale
 	}
-	tv, err := tx.Catalog.Download.Query().Where(download.IDEQ(row.ID), store.TargetsItemKind(item.KindEpisode)).Exist(ctx)
+	tv, err := tx.Catalog.Download.Query().Where(download.IDEQ(row.ID), downloadrow.TargetsItemKind(item.KindEpisode)).Exist(ctx)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -119,8 +121,8 @@ func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *identit
 		detail, event = detailUserRemoved, "user_remove"
 		data = map[string]any{"deleteData": call.DeleteData}
 	}
-	err = tx.TransitionDownload(ctx, row.ID, row.Version, row.Phase, phase, detail)
-	if errors.Is(err, store.ErrDownloadMoved) {
+	err = downloadrow.TransitionDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, phase, detail)
+	if errors.Is(err, downloadrow.ErrDownloadMoved) {
 		return httpapi.Reply{}, stale
 	}
 	if err != nil {
@@ -167,7 +169,7 @@ func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *identit
 			}
 		}
 		var movieID int64
-		if movieID, err = store.DownloadItemID(ctx, tx.Catalog, row.ID); err == nil {
+		if movieID, err = downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID); err == nil {
 			err = app.promoteFallback(ctx, tx, movieID, app.clock())
 		}
 	}

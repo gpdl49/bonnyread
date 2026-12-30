@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -35,26 +37,26 @@ func TestNZBFastPollSchedule(t *testing.T) {
 	config.NZBFastOrigin = server.URL
 	app := openTestApp(t, config)
 	ctx := t.Context()
-	if _, err := app.store.Catalog.Schedule.Get(ctx, downloadClientPollKey(nzbfastClientID)); err != nil {
+	if _, err := app.store.Catalog.Schedule.Get(ctx, downloadClientPollKey(torrenttransport.NZBFastClientID)); err != nil {
 		t.Fatalf("NZBFast poll schedule: %v", err)
 	}
-	if got := app.pollDownloadClient(ctx, nzbfastClientID); got != dlclient.DefaultPollBands.Slow {
+	if got := app.pollDownloadClient(ctx, torrenttransport.NZBFastClientID); got != dlclient.DefaultPollBands.Slow {
 		t.Fatalf("idle poll interval = %v", got)
 	}
-	if app.clientSnapshots.degraded(nzbfastClientID) {
+	if app.clientSnapshots.degraded(torrenttransport.NZBFastClientID) {
 		t.Fatal("reachable NZBFast marked degraded")
 	}
-	if subject := nzbfastPolicySubject("movie"); subject.pollID != nzbfastClientID {
+	if subject := nzbfastPolicySubject("movie"); subject.pollID != torrenttransport.NZBFastClientID {
 		t.Fatalf("NZBFast policy subject reads degradation from %q", subject.pollID)
 	}
 	down.Store(true)
-	app.pollDownloadClient(ctx, nzbfastClientID)
-	if !app.clientSnapshots.degraded(nzbfastClientID) {
+	app.pollDownloadClient(ctx, torrenttransport.NZBFastClientID)
+	if !app.clientSnapshots.degraded(torrenttransport.NZBFastClientID) {
 		t.Fatal("unreachable NZBFast not marked degraded")
 	}
 	down.Store(false)
-	app.pollDownloadClient(ctx, nzbfastClientID)
-	if app.clientSnapshots.degraded(nzbfastClientID) {
+	app.pollDownloadClient(ctx, torrenttransport.NZBFastClientID)
+	if app.clientSnapshots.degraded(torrenttransport.NZBFastClientID) {
 		t.Fatal("NZBFast stayed degraded after it answered again")
 	}
 }
@@ -66,7 +68,7 @@ func TestClientActionFinalFailure(t *testing.T) {
 	ctx := t.Context()
 	app := openTestApp(t, rootFolderTestConfig(t, false))
 	id := newStoppedDownload(t, app).ID
-	args := clientActionArgs{Client: movieTorrentClientID, Download: id, Action: clientStop, Ref: "ref",
+	args := clientActionArgs{Client: torrenttransport.MovieClientID, Download: id, Action: clientStop, Ref: "ref",
 		Condition: "no_seeders", PolicyID: "seedless", Policy: "No seeders"}
 	if err := app.recordClientActionFailed(ctx, args, errors.New("synthetic rejection")); err != nil {
 		t.Fatal(err)
@@ -106,8 +108,8 @@ func TestClientActionFinalFailureDuringObservation(t *testing.T) {
 		row := newStoppedDownload(t, app)
 
 		f := &tvWorkerFixture{tvImportFixture: tvImportFixture{T: t, app: app}, row: row}
-		work := f.startTorrent(tvObserveAction, movieTorrentClientID)
-		args := clientActionArgs{Client: movieTorrentClientID, Download: row.ID, Action: clientStop, Condition: "no_seeders"}
+		work := f.startTorrent(tvObserveAction, torrenttransport.MovieClientID)
+		args := clientActionArgs{Client: torrenttransport.MovieClientID, Download: row.ID, Action: clientStop, Condition: "no_seeders"}
 		f.must(app.recordClientActionFailed(ctx, args, errors.New("synthetic rejection")))
 
 		// A paused observation freezes the clocks, so neither episode ends

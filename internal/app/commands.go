@@ -2,7 +2,9 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"encoding/base64"
@@ -393,7 +395,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if time.Since(search.CreatedAt) > time.Hour {
 		return httpapi.Reply{}, problem(422, "search_expired", "Start a new search before grabbing a release")
 	}
-	torrentEnabled, err := torrentConfigured(ctx, tx.Catalog)
+	torrentEnabled, err := torrenttransport.Configured(ctx, tx.Catalog)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -459,15 +461,15 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	var obligation *model.SeedObligation
 	if candidate.Protocol == model.ProtocolTorrent {
 		// Client selection (DLD-023) orders the torrent clients.
-		clients, err := selectDownloadClients(ctx, tx.Catalog, candidate.Protocol, dlclient.Routing{})
+		clients, err := torrenttransport.SelectClients(ctx, tx.Catalog, candidate.Protocol, dlclient.Routing{})
 		if err != nil {
 			return nil, nil, err
 		}
 		if len(clients) == 0 {
 			return nil, nil, errTorrentNotConfigured
 		}
-		clientTarget = clients[0].target
-		captured := captureSeedObligation(candidate.Seed, clients[0].settings)
+		clientTarget = clients[0].Target
+		captured := captureSeedObligation(candidate.Seed, clients[0].Settings)
 		obligation = &captured
 	}
 	// The blocklist may have grown since the search was evaluated (EVL-058).
@@ -487,7 +489,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	}
 	// A Download of the same release for this movie that is still fetching
 	// takes the slot as a new target instead of a second grab (EVL-091).
-	attached, added, err := tx.AttachDownloadTargets(ctx, candidate.ID, projection.ItemSlotID)
+	attached, added, err := downloadrow.AttachDownloadTargets(ctx, tx.Catalog, candidate.ID, projection.ItemSlotID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -516,10 +518,10 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	}
 	// The grab's one target is the movie in its slot (D20, DLD-008),
 	// committed with the ItemSlot's version bump (EVL-093).
-	if err := tx.LockItemSlots(ctx, projection.ItemSlotID); err != nil {
+	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, projection.ItemSlotID); err != nil {
 		return nil, nil, err
 	}
-	if _, err := tx.AddDownloadTargets(ctx, row.ID, projection.ItemSlotID); err != nil {
+	if _, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, row.ID, projection.ItemSlotID); err != nil {
 		return nil, nil, err
 	}
 	if err := publishChange(ctx, tx, "activity", "download", row.ID, "created", row.Version); err != nil {
@@ -820,7 +822,7 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 	var err error
 	if all, _ := access.ScopeFilter(requestPrincipal(ctx), "activity:read").LibraryGroups(access.KindMovie); all {
 		// TV episode downloads are listed by listTVDownloads.
-		rows, err = app.store.Catalog.Download.Query().Where(store.NotTVDownload()).WithTargets().Order(ent.Asc("id")).All(ctx)
+		rows, err = app.store.Catalog.Download.Query().Where(downloadrow.NotTVDownload()).WithTargets().Order(ent.Asc("id")).All(ctx)
 	}
 	if err != nil {
 		return httpapi.Reply{}, err
@@ -889,7 +891,7 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	}
 	var releases []model.Release
 	if call.IndexerID != IndexerID {
-		enabled, err := torrentConfigured(ctx, app.store.Catalog)
+		enabled, err := torrenttransport.Configured(ctx, app.store.Catalog)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}

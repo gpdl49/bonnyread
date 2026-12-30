@@ -3,6 +3,8 @@ package app
 import (
 	"net/url"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 
 	"context"
@@ -41,7 +43,7 @@ func (work attempt) searchManaged(ctx context.Context, movie *store.Movie, rows 
 	}
 	clientSpace := work.app.downloadSpace(ctx)
 	ctx = work.app.withTorrentSpace(ctx)
-	eval.torrentConfigured, err = torrentConfigured(ctx, work.app.store.Catalog)
+	eval.torrentConfigured, err = torrenttransport.Configured(ctx, work.app.store.Catalog)
 	if err != nil {
 		return err
 	}

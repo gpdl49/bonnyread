@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
@@ -62,7 +64,7 @@ func notifyTVObservation(ctx context.Context, tx *store.Tx, row *ent.Download, o
 	default:
 		return nil
 	}
-	slotID, err := store.DownloadItemSlot(ctx, tx.Catalog, row.ID)
+	slotID, err := downloadrow.DownloadItemSlot(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return err
 	}

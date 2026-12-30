@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/riverqueue/river"
@@ -146,7 +148,7 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	}
 	f.expect(f.call("DELETE", "/api/v1/users/"+memberID+"/role-assignments/"+manager.ID, "", f.owner), http.StatusNoContent, "")
 	refuse(managerCtx, ref, nil) // A stale caller principal cannot override revocation.
-	if db.Download.Query().Where(store.NotTVPack()).ExistX(ctx) || db.CatalogFile.Query().ExistX(ctx) {
+	if db.Download.Query().Where(downloadrow.NotTVPack()).ExistX(ctx) || db.CatalogFile.Query().ExistX(ctx) {
 		t.Fatal("reservation created an episode download or file")
 	}
 	var submits int

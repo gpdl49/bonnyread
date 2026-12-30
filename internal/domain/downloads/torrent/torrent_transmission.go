@@ -1,4 +1,4 @@
-package app
+package torrent
 
 import (
 	"context"
@@ -11,70 +11,35 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/tracker"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/transmission"
-	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 )
 
-// transmissionMode is the stored torrent client mode that selects the
+// TransmissionMode is the stored torrent client mode that selects the
 // Transmission RPC transport. The cookie, bearer and qui modes are
 // qBittorrent WebAPI modes.
-const transmissionMode qbittorrent.AuthMode = "transmission"
+const TransmissionMode qbittorrent.AuthMode = "transmission"
 
-// newTorrentDownloader opens the transport that the stored mode selects.
-// root is the local download root.
-func newTorrentDownloader(config qbittorrent.Config, root string) (torrentDownloader, error) {
-	if config.Mode != blackholeMode {
-		metrics.Secrets.Add(config.Secret)
-	}
-	switch config.Mode {
-	case delugeMode:
-		return newDelugeDownloader(config)
-	case rtorrentMode:
-		return newRTorrentDownloader(config, root)
-	case blackholeMode:
-		// A blackhole is opened from its saved binding (torrentClient).
-		return nil, errBlackholeClient
-	}
-	if config.Mode != transmissionMode {
-		client, err := qbittorrent.New(config)
-		if err != nil {
-			return nil, err
-		}
-		return webAPIDownloader{client}, nil
-	}
-	// An empty secret means "not configured" to the settings store, so the
-	// managed client requires RPC authentication.
-	if config.User == "" || config.Secret == "" {
-		return nil, transmission.ErrConfig
-	}
-	client, err := transmission.New(transmission.Config{URL: config.URL, User: config.User, Secret: config.Secret})
-	if err != nil {
-		return nil, err
-	}
-	return transmissionDownloader{client}, nil
-}
+// WebAPIDownloader is the qBittorrent client. Its add response carries no hash.
+type WebAPIDownloader struct{ *qbittorrent.Client }
 
-// webAPIDownloader is the qBittorrent client. Its add response carries no hash.
-type webAPIDownloader struct{ *qbittorrent.Client }
-
-func (c webAPIDownloader) Add(ctx context.Context, input qbittorrent.AddRequest) (string, error) {
+func (c WebAPIDownloader) Add(ctx context.Context, input qbittorrent.AddRequest) (string, error) {
 	return "", c.Client.Add(ctx, input)
 }
 
 // Stop, Start, Reannounce, AddTags, RemoveTags and SkipFiles are the embedded client's.
 var (
-	_ dlclient.TorrentStopper      = webAPIDownloader{}
-	_ dlclient.TorrentTagger       = webAPIDownloader{}
-	_ dlclient.TorrentFileSelector = webAPIDownloader{}
+	_ dlclient.TorrentStopper      = WebAPIDownloader{}
+	_ dlclient.TorrentTagger       = WebAPIDownloader{}
+	_ dlclient.TorrentFileSelector = WebAPIDownloader{}
 	_ dlclient.TorrentStopper      = transmissionDownloader{}
 	_ dlclient.TorrentTagger       = transmissionDownloader{}
 	_ dlclient.TorrentFileSelector = transmissionDownloader{}
-	_ dlclient.TorrentReannouncer  = webAPIDownloader{}
+	_ dlclient.TorrentReannouncer  = WebAPIDownloader{}
 	_ dlclient.TorrentReannouncer  = transmissionDownloader{}
 	_ dlclient.TorrentReannouncer  = (*delugeDownloader)(nil)
 	_ dlclient.TorrentReannouncer  = rtorrentDownloader{}
 )
 
-func (c webAPIDownloader) Files(ctx context.Context, hash string) ([]dlclient.File, error) {
+func (c WebAPIDownloader) Files(ctx context.Context, hash string) ([]dlclient.File, error) {
 	files, err := c.Client.Files(ctx, hash)
 	if err != nil {
 		return nil, err
@@ -126,7 +91,7 @@ func (c transmissionDownloader) List(ctx context.Context, category, hash string)
 	}
 	torrents := make([]qbittorrent.Torrent, 0, len(found))
 	for _, item := range found {
-		torrents = append(torrents, transmissionTorrent(item, category))
+		torrents = append(torrents, TransmissionSnapshot(item, category))
 	}
 	return torrents, nil
 }
@@ -209,7 +174,7 @@ const (
 	transmissionETAUnknown      = -2
 )
 
-func transmissionTorrent(item transmission.Torrent, category string) qbittorrent.Torrent {
+func TransmissionSnapshot(item transmission.Torrent, category string) qbittorrent.Torrent {
 	metadata := item.MetadataProgress != nil && *item.MetadataProgress == 1
 	torrent := qbittorrent.Torrent{
 		Hash: item.Hash, Category: category, SavePath: item.SavePath,

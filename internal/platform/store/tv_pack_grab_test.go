@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
@@ -167,7 +169,7 @@ func TestTVPackGrabExclusionAndRollback(t *testing.T) {
 		// A failed pack no longer holds its claims (EVL-061).
 		row := db.Catalog.Download.GetX(ctx, won.DownloadID)
 		if err := db.Transact(ctx, func(tx *Tx) error {
-			return tx.TransitionDownload(ctx, row.ID, row.Version, row.Phase, download.PhaseFailed, "user_failed")
+			return downloadrow.TransitionDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, download.PhaseFailed, "user_failed")
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -318,7 +320,7 @@ func TestTVPackGrabLogicalBackup(t *testing.T) {
 			t.Fatal(err)
 		}
 		err = db.Transact(ctx, func(tx *Tx) error {
-			row, err = tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, download.PhaseDuplicateHeld, func(update *ent.DownloadUpdateOne) {
+			row, err = downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, download.PhaseDuplicateHeld, func(update *ent.DownloadUpdateOne) {
 				update.SetAddIntent(true).SetDetail("synthetic-private-detail").
 					SetClientID("synthetic-client-id").SetHeldClientID("synthetic-held-id")
 			})

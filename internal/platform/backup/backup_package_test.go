@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/google/uuid"
 	"github.com/klauspost/compress/zstd"
 
@@ -205,7 +207,7 @@ func seedTVDownloads(t *testing.T, catalog *store.Store) []*ent.Download {
 		SetSha256("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").SetSizeBytes(42).ExecX(ctx)
 	target("tv-submitting")
 	target("tv-imported")
-	return catalog.Catalog.Download.Query().Where(store.TargetsItemKind(item.KindEpisode)).Order(ent.Asc(download.FieldID)).AllX(ctx)
+	return catalog.Catalog.Download.Query().Where(downloadrow.TargetsItemKind(item.KindEpisode)).Order(ent.Asc(download.FieldID)).AllX(ctx)
 }
 
 func TestLogicalExportImportRoundTrip(t *testing.T) {

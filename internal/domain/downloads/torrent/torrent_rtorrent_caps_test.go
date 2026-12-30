@@ -1,4 +1,4 @@
-package app
+package torrent
 
 import (
 	"slices"
@@ -25,7 +25,7 @@ func TestRTorrentTrackerMessages(t *testing.T) {
 		"Low diskspace.":                                                               "",
 		"Download registered as completed, but hash check returned unfinished chunks.": "",
 	} {
-		if got := rtorrentTracker(message); got != string(want) {
+		if got := RTorrentTracker(message); got != string(want) {
 			t.Errorf("%q = %q, want %q", message, got, want)
 		}
 	}
@@ -46,7 +46,7 @@ func TestRTorrentRatesAndETA(t *testing.T) {
 	} {
 		status := base
 		tc.change(&status)
-		got := rtorrentTorrent(status, qbittorrent.Category, time.Now())
+		got := RTorrentSnapshot(status, qbittorrent.Category, time.Now())
 		if got.ETA != tc.eta || got.DownRate != status.DownRate || got.LastActivity != 0 {
 			t.Errorf("%s: ETA %d, rate %d", name, got.ETA, got.DownRate)
 		}
@@ -59,7 +59,7 @@ func TestRTorrentStopAndFileSelection(t *testing.T) {
 	t.Cleanup(fake.Close)
 	fake.Set(managedHash, rtorrenttest.Torrent{"d.is_multi_file": true, "d.name": "Release"})
 	fake.SetFiles(managedHash, rtorrenttest.File{Path: "movie.mkv", Size: 9, Priority: 1})
-	downloader, err := newRTorrentDownloader(qbittorrent.Config{URL: fake.Endpoint(), Mode: rtorrentMode, User: rtorrenttest.Username, Secret: rtorrenttest.Secret}, root)
+	downloader, err := NewRTorrentDownloader(qbittorrent.Config{URL: fake.Endpoint(), Mode: RTorrentMode, User: rtorrenttest.Username, Secret: rtorrenttest.Secret}, root)
 	if err != nil {
 		t.Fatal(err)
 	}

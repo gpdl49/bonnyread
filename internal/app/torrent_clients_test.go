@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
@@ -51,7 +53,7 @@ type delugeFake struct{ *delugetest.Server }
 
 func (f delugeFake) input(seeding *gen.TorrentSeedingSettings) gen.TorrentClientInput {
 	secret := delugetest.Secret
-	return gen.TorrentClientInput{Url: ptr(f.URL), Mode: gen.TorrentClientMode(delugeMode), Secret: &secret, Seeding: seeding}
+	return gen.TorrentClientInput{Url: ptr(f.URL), Mode: gen.TorrentClientMode(torrenttransport.DelugeMode), Secret: &secret, Seeding: seeding}
 }
 func (f delugeFake) own(hash, dir string) {
 	f.Set(hash, delugetest.Torrent{"name": "theirs.mp4", "state": "Seeding", "download_location": dir, "progress": 100.0,
@@ -79,7 +81,7 @@ type rtorrentFake struct{ *rtorrenttest.Server }
 
 func (f rtorrentFake) input(seeding *gen.TorrentSeedingSettings) gen.TorrentClientInput {
 	user, secret := rtorrenttest.Username, rtorrenttest.Secret
-	return gen.TorrentClientInput{Url: ptr(f.Endpoint()), Mode: gen.TorrentClientMode(rtorrentMode), Username: &user, Secret: &secret, Seeding: seeding}
+	return gen.TorrentClientInput{Url: ptr(f.Endpoint()), Mode: gen.TorrentClientMode(torrenttransport.RTorrentMode), Username: &user, Secret: &secret, Seeding: seeding}
 }
 func (f rtorrentFake) own(hash, dir string) {
 	f.Set(hash, rtorrenttest.Torrent{"d.directory_base": dir, "d.name": "theirs.mp4", "d.complete": true,
@@ -301,7 +303,7 @@ func TestTorrentClientFileAdd(t *testing.T) {
 			if input.Username != nil {
 				config.User = *input.Username
 			}
-			client, err := newTorrentDownloader(config, root)
+			client, err := torrenttransport.NewTransports().Open(config, root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -353,7 +355,7 @@ func TestRTorrentRemoveDeletesOnlyManagedData(t *testing.T) {
 	}
 	fake.Set(managedHash, rtorrenttest.Torrent{"d.directory_base": managed})
 	fake.Set(otherHash, rtorrenttest.Torrent{"d.directory_base": outside})
-	client, err := newTorrentDownloader(qbittorrent.Config{URL: fake.Endpoint(), Mode: rtorrentMode, User: rtorrenttest.Username, Secret: rtorrenttest.Secret}, root)
+	client, err := torrenttransport.NewTransports().Open(qbittorrent.Config{URL: fake.Endpoint(), Mode: torrenttransport.RTorrentMode, User: rtorrenttest.Username, Secret: rtorrenttest.Secret}, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +392,7 @@ func TestDelugeObservation(t *testing.T) {
 			tc.status.Name = "movie.mkv"
 		}
 		tc.status.SavePath = "/save"
-		got := delugeTorrent(tc.status, qbittorrent.Category)
+		got := torrenttransport.DelugeSnapshot(tc.status, qbittorrent.Category)
 		if got.Status() != tc.want || got.Active() != tc.active || (got.Private != nil) != (tc.status.Private != nil) {
 			t.Errorf("%s: state %q = %s, active %t, private %v", name, got.State, got.Status(), got.Active(), got.Private)
 		}
@@ -420,13 +422,13 @@ func TestRTorrentObservation(t *testing.T) {
 		"hash failed": {with(func(s *rtorrent.Status) { s.HashFailed = true }), qbittorrent.Failed, false},
 		"tracker msg": {with(func(s *rtorrent.Status) { s.Message = "Tracker: timeout" }), qbittorrent.Pending, true},
 	} {
-		got := rtorrentTorrent(tc.status, qbittorrent.Category, now)
+		got := torrenttransport.RTorrentSnapshot(tc.status, qbittorrent.Category, now)
 		if got.Status() != tc.want || got.Active() != tc.active || (got.Private == nil) != tc.status.Meta {
 			t.Errorf("%s: state %q = %s, active %t", name, got.State, got.Status(), got.Active())
 		}
 	}
 	seeding := with(func(s *rtorrent.Status) { complete(s); s.Ratio, s.FinishedAt = 1.25, now.Add(-time.Hour) })
-	if got := rtorrentTorrent(seeding, qbittorrent.Category, now); got.Ratio != 1.25 || got.SeedingTime != 3600 {
+	if got := torrenttransport.RTorrentSnapshot(seeding, qbittorrent.Category, now); got.Ratio != 1.25 || got.SeedingTime != 3600 {
 		t.Errorf("seeding = %+v", got)
 	}
 }
@@ -523,8 +525,8 @@ func TestTorrentClientSettingsRoundTrip(t *testing.T) {
 
 func TestTorrentTargetsSeparateNewModes(t *testing.T) {
 	seen := map[string]qbittorrent.AuthMode{}
-	for _, mode := range []qbittorrent.AuthMode{qbittorrent.Cookie, transmissionMode, delugeMode, rtorrentMode} {
-		target := torrentTarget(qbittorrent.Config{URL: "http://client.invalid", Mode: mode})
+	for _, mode := range []qbittorrent.AuthMode{qbittorrent.Cookie, torrenttransport.TransmissionMode, torrenttransport.DelugeMode, torrenttransport.RTorrentMode} {
+		target := torrenttransport.Target(qbittorrent.Config{URL: "http://client.invalid", Mode: mode})
 		if other, ok := seen[target]; ok {
 			t.Fatalf("%s and %s share a target", mode, other)
 		}
@@ -536,11 +538,11 @@ func TestRTorrentFreeSpace(t *testing.T) {
 	fake := rtorrenttest.New(t.TempDir())
 	defer fake.Close()
 	root := t.TempDir()
-	client, err := newRTorrentDownloader(qbittorrent.Config{URL: fake.Endpoint(), User: rtorrenttest.Username, Secret: rtorrenttest.Secret}, root)
+	client, err := torrenttransport.NewRTorrentDownloader(qbittorrent.Config{URL: fake.Endpoint(), User: rtorrenttest.Username, Secret: rtorrenttest.Secret}, root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.FreeSpace(t.Context()); !errors.Is(err, errRTorrentFreeSpace) {
+	if _, err := client.FreeSpace(t.Context()); !errors.Is(err, torrenttransport.ErrRTorrentFreeSpace) {
 		t.Fatalf("no managed torrent: %v", err)
 	}
 	dir := filepath.Join(root, "bonnyread", "attempt")
@@ -556,25 +558,29 @@ func TestRTorrentFreeSpace(t *testing.T) {
 func TestTorrentClientPollAndUnmanaged(t *testing.T) {
 	forEachClient(t, func(t *testing.T, db store.DatabaseConfig, open func(string) clientFake) {
 		h := newClientHarness(t, db, open, nil)
-		if _, err := h.app.store.Catalog.Schedule.Get(h.ctx, downloadClientPollKey(movieTorrentClientID)); err != nil {
+		if _, err := h.app.store.Catalog.Schedule.Get(h.ctx, downloadClientPollKey(torrenttransport.MovieClientID)); err != nil {
 			t.Fatalf("poll schedule: %v", err)
 		}
 		// A submitting Download keeps the client on the fast band.
-		if got := h.app.pollDownloadClient(h.ctx, movieTorrentClientID); got != dlclient.DefaultPollBands.Fast {
+		if got := h.app.pollDownloadClient(h.ctx, torrenttransport.MovieClientID); got != dlclient.DefaultPollBands.Fast {
 			t.Fatalf("poll interval = %v", got)
 		}
 		items, err := h.app.ListUnmanagedDownloadItems(h.ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(items.Items) != 1 || items.Items[0].Ref != otherHash || items.Items[0].ClientId != movieTorrentClientID {
+		if len(items.Items) != 1 || items.Items[0].Ref != otherHash || items.Items[0].ClientId != torrenttransport.MovieClientID {
 			t.Fatalf("unmanaged = %+v", items.Items)
 		}
 		if err := h.app.DeleteTorrentClient(h.ctx); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.app.store.Catalog.Schedule.Get(h.ctx, downloadClientPollKey(movieTorrentClientID)); !ent.IsNotFound(err) {
+		if _, err := h.app.store.Catalog.Schedule.Get(h.ctx, downloadClientPollKey(torrenttransport.MovieClientID)); !ent.IsNotFound(err) {
 			t.Fatalf("poll schedule after delete: %v", err)
 		}
 	})
+}
+
+func defaultSeedingSettings() gen.TorrentSeedingSettings {
+	return seedSettingsResponse(torrenttransport.DefaultSeedSettings())
 }

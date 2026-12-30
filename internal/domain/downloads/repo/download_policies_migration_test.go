@@ -1,9 +1,11 @@
-package store
+package repo
 
 import (
 	"encoding/json"
 	"reflect"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpolicy"
@@ -13,9 +15,9 @@ import (
 // internal/domain/downloads/policy declares, and one denylist file-content policy
 // per kind, on both dialects.
 func TestDownloadPolicyMigrationSeedsDefaults(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, cfg DatabaseConfig) {
+	eachDatabase(t, func(t *testing.T, cfg store.DatabaseConfig) {
 		ctx := t.Context()
-		s, err := OpenConfigured(ctx, t.TempDir(), cfg, BackupOptions{})
+		s, err := store.OpenConfigured(ctx, t.TempDir(), cfg, store.BackupOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}

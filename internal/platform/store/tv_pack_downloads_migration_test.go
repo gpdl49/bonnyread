@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
@@ -174,7 +176,7 @@ func TestTVPackDownloadsMigration(t *testing.T) {
 
 		// Only a live pack's gain targets are InFlight (EVL-061, D30).
 		for slot, want := range map[int64]bool{420: true, 421: false, 422: true, 423: true, 424: false, 426: true, 427: false} {
-			if got := c.DownloadTarget.Query().Where(InFlightTargets(slot)).ExistX(ctx); got != want {
+			if got := c.DownloadTarget.Query().Where(downloadrow.InFlightTargets(slot)).ExistX(ctx); got != want {
 				t.Errorf("slot %d in flight = %v, want %v", slot, got, want)
 			}
 		}
@@ -184,10 +186,10 @@ func TestTVPackDownloadsMigration(t *testing.T) {
 			t.Fatal(err)
 		}
 		err = upgraded.Transact(ctx, func(tx *Tx) error {
-			if _, err := tx.ChangeDownload(ctx, blocked.ID, blocked.Version-1, blocked.Phase, download.PhaseFailed, nil); err != ErrDownloadMoved {
+			if _, err := downloadrow.ChangeDownload(ctx, tx.Catalog, blocked.ID, blocked.Version-1, blocked.Phase, download.PhaseFailed, nil); err != downloadrow.ErrDownloadMoved {
 				return fmt.Errorf("stale CAS = %v", err)
 			}
-			return tx.TransitionDownload(ctx, blocked.ID, blocked.Version, blocked.Phase, download.PhaseFailed, "user_failed")
+			return downloadrow.TransitionDownload(ctx, tx.Catalog, blocked.ID, blocked.Version, blocked.Phase, download.PhaseFailed, "user_failed")
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -195,7 +197,7 @@ func TestTVPackDownloadsMigration(t *testing.T) {
 		if got := c.Download.GetX(ctx, blocked.ID); got.Phase != download.PhaseFailed || got.Version != blocked.Version+1 {
 			t.Errorf("failed pack = %+v", got)
 		}
-		if c.DownloadTarget.Query().Where(InFlightTargets(426)).ExistX(ctx) {
+		if c.DownloadTarget.Query().Where(downloadrow.InFlightTargets(426)).ExistX(ctx) {
 			t.Error("failed pack still in flight")
 		}
 		if _, err := ReadTVPack(ctx, c, "missing"); !ent.IsNotFound(err) {

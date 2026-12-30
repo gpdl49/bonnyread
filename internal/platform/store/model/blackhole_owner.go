@@ -1,10 +1,6 @@
-package store
+package model
 
-import (
-	"github.com/google/uuid"
-
-	"github.com/gpdl49/bonnyread/internal/domain/downloads/blackhole"
-)
+import "github.com/google/uuid"
 
 // BlackholeOwner is a node's locally provisioned blackhole identity. Both
 // UUIDs come from that node's own configuration, never from the shared
@@ -14,11 +10,3 @@ type BlackholeOwner struct{ Node, Namespace uuid.UUID }
 
 // Valid reports whether both identities are set.
 func (o BlackholeOwner) Valid() bool { return o.Node != uuid.Nil && o.Namespace != uuid.Nil }
-
-// BlackholeBinding is a saved torrent blackhole: the owner that saved it, its
-// canonical watch and completed folders and their pinned identities.
-type BlackholeBinding struct {
-	Node, Namespace        uuid.UUID
-	Watch, Completed       string
-	WatchPin, CompletedPin blackhole.FileID
-}

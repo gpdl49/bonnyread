@@ -402,8 +402,6 @@
   TestDefinitionFollowSchedule
   TestDefinitionPinNoticesAndHealth
   TestDelayProfileCRUDOverHTTP
-  TestDelugeCapabilities
-  TestDelugeETA
   TestDelugeObservation
   TestDependencyGraph
   TestDependencyGraphDirections
@@ -590,10 +588,7 @@
   TestRSSReleaseKeyUsesTrackerTorrentID
   TestRTorrentFreeSpace
   TestRTorrentObservation
-  TestRTorrentRatesAndETA
   TestRTorrentRemoveDeletesOnlyManagedData
-  TestRTorrentStopAndFileSelection
-  TestRTorrentTrackerMessages
   TestRecycleBinRetireAndPurge
   TestRegistryBlackholeOwner
   TestRemotePairing
@@ -947,6 +942,15 @@
   TestObservations
   TestPausedLoad
   TestStopStartAndRates
+[internal/domain/downloads/repo]
+  TestBlackholeAcceptsOwningMovieFence
+  TestBlackholeBackupRoundTrip
+  TestBlackholeStoreRestartAndFences
+  TestBlackholeWorkerProtocol
+  TestDownloadPhaseTable
+  TestDownloadPhaseWritesFollowTheTable
+  TestDownloadPolicyMigrationSeedsDefaults
+  TestDownloadVanishRule
 [internal/domain/downloads/seeding]
   TestAdvanceClock
   TestCaptureUsesIndexerValuesThenDefaults
@@ -954,6 +958,12 @@
   TestMetPerMode
   TestRemain
   TestSelectFirstMatchingRuleByPriority
+[internal/domain/downloads/torrent]
+  TestDelugeCapabilities
+  TestDelugeETA
+  TestRTorrentRatesAndETA
+  TestRTorrentStopAndFileSelection
+  TestRTorrentTrackerMessages
 [internal/domain/downloads/tracker]
   TestClassifyRecordedMessages
   TestSummarise
@@ -1306,6 +1316,7 @@
   TestWrappers
 [internal/domain/downloads/nzbfast]
   TestAddLostReplyThenObserve
+  TestDownloadClientCheck
   TestIncompleteQueueDoesNotAuthorizeObservation
   TestNZBFastReportedSpace
   TestQualifiedReleaseRange
@@ -1432,7 +1443,6 @@
   TestClockSkewCheck
   TestColocationCheck
   TestCredentialExpiryCheck
-  TestDownloadClientCheck
   TestExternalBackupAndIntegrityChecks
   TestIssueTransitions
   TestIssuesAreScopedByCheckAndNode
@@ -2018,11 +2028,7 @@
   TestAttachTVGrab
   TestAutograbMigrationFromQualityProfiles
   TestBackupSettingsMigrationFromPreviousSchema
-  TestBlackholeAcceptsOwningMovieFence
-  TestBlackholeBackupRoundTrip
-  TestBlackholeStoreRestartAndFences
   TestBlackholeUpgradeOldDownload
-  TestBlackholeWorkerProtocol
   TestCatalogFileConstraints
   TestCatalogFilesMigrationIsExpandOnly
   TestCatalogFilesUpgradeKeepsRowsAndPendingImport
@@ -2038,11 +2044,7 @@
   TestCreateMovieWithoutRoot
   TestCredentialUpgradeFromPreviousSchema
   TestDatabaseConfigHidesCredentials
-  TestDownloadPhaseTable
-  TestDownloadPhaseWritesFollowTheTable
-  TestDownloadPolicyMigrationSeedsDefaults
   TestDownloadTargetsMigrationBackfillsMovieDownloads
-  TestDownloadVanishRule
   TestDropDownloadItemMigrationKeepsEveryItem
   TestDropLegacyMoviesIsPrereleaseException
   TestDropNamingAssignmentsMigrationFromPreviousSchema

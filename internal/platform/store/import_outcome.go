@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
@@ -44,7 +46,7 @@ func (tx *Tx) SettleDownloadTargets(ctx context.Context, downloadID string, sett
 // not_an_upgrade, as a compare-and-swap on version (DLD-043, DLD-086 step 4).
 // The caller settles the targets in the same Tx.
 func (tx *Tx) FinishImportNotWanted(ctx context.Context, id string, version int64) (*ent.Download, error) {
-	return tx.ChangeDownload(ctx, id, version, download.PhaseImporting, download.PhaseImported, func(update *ent.DownloadUpdateOne) {
+	return downloadrow.ChangeDownload(ctx, tx.Catalog, id, version, download.PhaseImporting, download.PhaseImported, func(update *ent.DownloadUpdateOne) {
 		update.SetDetail(ImportNotAnUpgrade)
 	})
 }
@@ -53,7 +55,7 @@ func (tx *Tx) FinishImportNotWanted(ctx context.Context, id string, version int6
 // first, in id order (EVL-090). The first target's journal is the
 // Download's own; each other target gets its own library file.
 func ExtraImportTargets(ctx context.Context, client *ent.Client, downloadID string) ([]*ent.DownloadTarget, error) {
-	first, err := DownloadItemSlot(ctx, client, downloadID)
+	first, err := downloadrow.DownloadItemSlot(ctx, client, downloadID)
 	if err != nil {
 		return nil, err
 	}
@@ -91,5 +93,5 @@ func (tx *Tx) RecordTVTargetImport(ctx context.Context, row *ent.Download, targe
 	if err != nil {
 		return nil, err
 	}
-	return file, tx.ImportDownloadTarget(ctx, row.ID, target.ItemSlotID, file.ID)
+	return file, downloadrow.ImportDownloadTarget(ctx, tx.Catalog, row.ID, target.ItemSlotID, file.ID)
 }

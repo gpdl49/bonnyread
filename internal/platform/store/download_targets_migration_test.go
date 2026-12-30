@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
 
@@ -194,7 +196,7 @@ func TestDropDownloadItemMigrationKeepsEveryItem(t *testing.T) {
 			targets[1].DownloadID != "untargeted" || targets[1].ItemSlotID != 420 || targets[1].Outcome != downloadtarget.OutcomePending {
 			t.Fatalf("targets = %+v", targets)
 		}
-		if item, err := DownloadItemID(ctx, c, "untargeted"); err != nil || item != 500 {
+		if item, err := downloadrow.DownloadItemID(ctx, c, "untargeted"); err != nil || item != 500 {
 			t.Errorf("untargeted item = %d, %v", item, err)
 		}
 	})

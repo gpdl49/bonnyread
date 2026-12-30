@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/riverqueue/river"
@@ -135,7 +137,7 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int64, sourc
 		return result, err
 	}
 
-	torrentEnabled, err := torrentConfigured(ctx, tx.Catalog)
+	torrentEnabled, err := torrenttransport.Configured(ctx, tx.Catalog)
 	if err != nil {
 		return result, err
 	}

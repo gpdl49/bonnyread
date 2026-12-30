@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
@@ -22,7 +24,7 @@ func TestAttachDownloadTargets(t *testing.T) {
 		}
 		attach := func(slots ...int64) (got *ent.Download, added []*ent.DownloadTarget, err error) {
 			err = db.Transact(ctx, func(tx *Tx) error {
-				got, added, err = tx.AttachDownloadTargets(ctx, release.ID, slots...)
+				got, added, err = downloadrow.AttachDownloadTargets(ctx, tx.Catalog, release.ID, slots...)
 				return err
 			})
 			return got, added, err
@@ -36,11 +38,11 @@ func TestAttachDownloadTargets(t *testing.T) {
 		if after := db.Catalog.ItemSlot.GetX(ctx, db.second.ID).Version; after != before+1 {
 			t.Errorf("attached slot version = %d, want %d", after, before+1)
 		}
-		if slots, err := DownloadItemSlotIDs(ctx, db.Catalog, row.ID); err != nil || len(slots) != 2 {
+		if slots, err := downloadrow.DownloadItemSlotIDs(ctx, db.Catalog, row.ID); err != nil || len(slots) != 2 {
 			t.Fatalf("download slots = %v, %v", slots, err)
 		}
 		// Both slots now have the same InFlight incumbent (EVL-061).
-		if n := db.Catalog.DownloadTarget.Query().Where(InFlightTargets(db.first.ID, db.second.ID)).CountX(ctx); n != 2 {
+		if n := db.Catalog.DownloadTarget.Query().Where(downloadrow.InFlightTargets(db.first.ID, db.second.ID)).CountX(ctx); n != 2 {
 			t.Errorf("in-flight targets = %d, want 2", n)
 		}
 		// Attaching again adds nothing.
@@ -57,14 +59,14 @@ func TestAttachDownloadTargets(t *testing.T) {
 		if got, _, err := attach(db.second.ID); err != nil || got != nil {
 			t.Errorf("attach while import_blocked = %+v, %v", got, err)
 		}
-		if n := db.Catalog.DownloadTarget.Query().Where(InFlightTargets(db.first.ID)).CountX(ctx); n != 1 {
+		if n := db.Catalog.DownloadTarget.Query().Where(downloadrow.InFlightTargets(db.first.ID)).CountX(ctx); n != 1 {
 			t.Errorf("import_blocked in-flight targets = %d, want 1", n)
 		}
 		db.Catalog.Download.UpdateOneID(row.ID).SetPhase(download.PhaseFailed).ExecX(ctx)
-		if n := db.Catalog.DownloadTarget.Query().Where(InFlightTargets(db.first.ID, db.second.ID)).CountX(ctx); n != 0 {
+		if n := db.Catalog.DownloadTarget.Query().Where(downloadrow.InFlightTargets(db.first.ID, db.second.ID)).CountX(ctx); n != 0 {
 			t.Errorf("failed download still in flight: %d", n)
 		}
-		if _, _, err := attach(); !errors.Is(err, ErrDownloadTargetsMissing) {
+		if _, _, err := attach(); !errors.Is(err, downloadrow.ErrDownloadTargetsMissing) {
 			t.Errorf("attach without slots: %v", err)
 		}
 	})
@@ -103,7 +105,7 @@ func TestAttachTVGrab(t *testing.T) {
 		if err != nil || got == nil || got.ID != row.ID {
 			t.Fatalf("attach = %+v, %v", got, err)
 		}
-		if slot, err := DownloadItemSlot(ctx, db.Catalog, row.ID); err != nil || slot != db.first.ID {
+		if slot, err := downloadrow.DownloadItemSlot(ctx, db.Catalog, row.ID); err != nil || slot != db.first.ID {
 			t.Errorf("grabbed slot = %d, %v; want %d", slot, err, db.first.ID)
 		}
 		if got, err := attach(db.second.ID, shared.ID); err != nil || got != nil {

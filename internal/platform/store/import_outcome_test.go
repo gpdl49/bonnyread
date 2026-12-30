@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 )
@@ -21,7 +23,7 @@ func TestSettleDownloadTargetsAndFinishNotWanted(t *testing.T) {
 		}
 		var targets []int64
 		if err := db.Transact(ctx, func(tx *Tx) error {
-			if _, _, err := tx.AttachDownloadTargets(ctx, release.ID, db.second.ID); err != nil {
+			if _, _, err := downloadrow.AttachDownloadTargets(ctx, tx.Catalog, release.ID, db.second.ID); err != nil {
 				return err
 			}
 			targets, err = tx.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID)).
@@ -54,7 +56,7 @@ func TestSettleDownloadTargetsAndFinishNotWanted(t *testing.T) {
 		if err := db.Transact(ctx, func(tx *Tx) error {
 			_, finished = tx.FinishImportNotWanted(ctx, row.ID, row.Version-1)
 			return nil
-		}); err != nil || !errors.Is(finished, ErrDownloadMoved) {
+		}); err != nil || !errors.Is(finished, downloadrow.ErrDownloadMoved) {
 			t.Fatalf("stale finish = %v, %v", err, finished)
 		}
 		if err := db.Transact(ctx, func(tx *Tx) error {

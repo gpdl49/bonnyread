@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -13,7 +15,7 @@ import (
 )
 
 func PublishDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, owner, reason, slot string, file *ent.CatalogFile, transfer string) error {
-	movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
+	movieID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return err
 	}

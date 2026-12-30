@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"context"
 	"encoding/hex"
@@ -209,17 +210,17 @@ func safeTVTorrentURL(row *ent.Indexer, raw string) (string, error) {
 // tvTorrentClaim selects the torrent client for a TV grab and captures the
 // seed obligation (DLD-011, DLD-023). The blackhole serves movies only.
 func tvTorrentClaim(ctx context.Context, catalog *ent.Client, candidate model.Release) (store.TVTorrentClaim, error) {
-	clients, err := selectDownloadClients(ctx, catalog, model.ProtocolTorrent, dlclient.Routing{})
+	clients, err := torrenttransport.SelectClients(ctx, catalog, model.ProtocolTorrent, dlclient.Routing{})
 	if err != nil {
 		return store.TVTorrentClaim{}, err
 	}
 	if len(clients) == 0 {
 		return store.TVTorrentClaim{}, errTorrentNotConfigured
 	}
-	if clients[0].settings.Mode == torrentclient.Mode(blackholeMode) {
+	if clients[0].Settings.Mode == torrentclient.Mode(torrenttransport.BlackholeMode) {
 		return store.TVTorrentClaim{}, problem(http.StatusConflict, "protocol_unsupported", "The torrent blackhole accepts movie grabs only.")
 	}
-	return store.TVTorrentClaim{Target: clients[0].target, Obligation: captureSeedObligation(candidate.Seed, clients[0].settings)}, nil
+	return store.TVTorrentClaim{Target: clients[0].Target, Obligation: captureSeedObligation(candidate.Seed, clients[0].Settings)}, nil
 }
 
 func (app *App) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot, candidate model.Release, indexerID string) error {
