@@ -86,6 +86,7 @@ func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envel
 		Retired        []file `json:"retired"`
 		TransferMethod string `json:"transferMethod"`
 		FromScan       bool   `json:"fromScan"`
+		From           string `json:"from"`
 	}
 	if err := json.Unmarshal(event.Data, &data); err != nil {
 		return nil, nil
@@ -122,6 +123,12 @@ func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envel
 			}
 		}
 		return changed, nil
+	case contract.FileRenamed:
+		if err := add(file{RootID: data.File.RootID, Path: data.From}, true); err != nil {
+			return nil, err
+		}
+		err := add(data.File, false)
+		return changed, err
 	case contract.FileDeleted:
 		err := add(data.File, true)
 		return changed, err

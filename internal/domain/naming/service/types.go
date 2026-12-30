@@ -148,7 +148,13 @@ type RenamePlanApplyResult struct {
 	Skipped []RenameSkip
 }
 
+type RenameFolder struct {
+	SlotID   int64
+	From, To string
+}
+
 type RenamePlanEntry struct {
+	Folder       *RenameFolder
 	CurrentPath  string
 	EpisodeIds   *[]int
 	Kind         RenamePlanEntryKind

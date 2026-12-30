@@ -341,22 +341,36 @@ func (repo *Repository) LinkExternalID(ctx context.Context, entityID int64, prov
 	var linked bool
 	err := repo.db.Transact(ctx, func(tx *store.Tx) error {
 		var err error
-		linked, err = linkExternalID(ctx, tx, entityID, provider, namespace, value)
+		var added bool
+		linked, added, err = linkExternalID(ctx, tx, entityID, provider, namespace, value)
+		if err == nil && added && (provider == "tmdb" || provider == "imdb" || provider == "tvmaze") {
+			return tx.Publish(ctx, "tv", "catalog.series_identity_linked", struct {
+				SeriesID int64 `json:"seriesId,string"`
+			}{entityID})
+		}
 		return err
 	})
 	return linked, err
 }
 
-func linkExternalID(ctx context.Context, tx *store.Tx, entityID int64, provider, namespace, value string) (bool, error) {
+func linkExternalID(ctx context.Context, tx *store.Tx, entityID int64, provider, namespace, value string) (linked, added bool, err error) {
 	now := time.Now().UTC()
-	_, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), `INSERT INTO external_ids
+	result, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), `INSERT INTO external_ids
         (provider, namespace, value, entity_id, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`), provider, namespace, value, entityID, now, now)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
-	return tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(provider), externalid.NamespaceEQ(namespace),
+	n, err := result.RowsAffected()
+	if err != nil {
+		return false, false, err
+	}
+	if n == 1 {
+		return true, true, nil
+	}
+	linked, err = tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(provider), externalid.NamespaceEQ(namespace),
 		externalid.ValueEQ(value), externalid.EntityIDEQ(entityID), externalid.StateEQ(externalid.StateActive)).Exist(ctx)
+	return linked, false, err
 }
 
 // AnimeExternalID is one anime id to hold on a series or one of its seasons.
@@ -412,7 +426,7 @@ func (repo *Repository) ReplaceAnimeIDs(ctx context.Context, seriesID int64, ids
 			if held {
 				continue
 			}
-			ok, err := linkExternalID(ctx, tx, id.EntityID, id.Provider, id.Namespace, id.Value)
+			ok, _, err := linkExternalID(ctx, tx, id.EntityID, id.Provider, id.Namespace, id.Value)
 			if err != nil {
 				return err
 			}

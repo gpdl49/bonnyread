@@ -412,7 +412,11 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		return err
 	}
 	// Keep routing and the River insert inside the publisher's transaction.
+	naming := app.namingService()
 	app.store.OnPublish = func(ctx context.Context, tx *store.Tx, row *ent.Event) error {
+		if err := naming.OnPublish(ctx, tx, row); err != nil {
+			return err
+		}
 		if _, ok := reg.LookupEvent(row.Type); !ok {
 			return nil
 		}

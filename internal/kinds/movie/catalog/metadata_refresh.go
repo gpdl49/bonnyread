@@ -26,10 +26,11 @@ var ErrMovieRevalidationStale = errors.New("movie metadata changed during revali
 const MovieRefreshedEvent = "catalog.movie_refreshed"
 
 type MovieRefreshDelta struct {
-	Type         string `json:"type"`
-	ItemID       int64  `json:"itemId,string"`
-	TitleID      int64  `json:"titleId,string"`
-	MovieUpdated bool   `json:"movieUpdated"`
+	Type          string `json:"type"`
+	ItemID        int64  `json:"itemId,string"`
+	TitleID       int64  `json:"titleId,string"`
+	MovieUpdated  bool   `json:"movieUpdated"`
+	NamingChanged bool   `json:"namingChanged,omitempty"`
 }
 
 // MovieMetadataID returns the active provider identity of a library movie.
@@ -153,6 +154,7 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 	if previous.Title == "" {
 		titleMatches = !adopted || row.CleanTitle == cleanName
 	}
+	namingChanged := titleMatches && name != row.Title
 	if titleMatches {
 		update.SetTitle(name).SetCleanTitle(cleanName)
 	}
@@ -166,6 +168,7 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 			}
 		}
 		if releaseMatches {
+			namingChanged = namingChanged || row.ReleaseAt == nil || row.ReleaseAt.Year() != release.Year()
 			update.SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionDay)
 		}
 	}
@@ -178,15 +181,28 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 		return err
 	}
 	if imdb := movieIMDbID(*movie); imdb != "" {
+		id := tx.Catalog.ExternalID.Query().Where(externalid.ItemIDEQ(itemID), externalid.ProviderEQ("imdb"),
+			externalid.NamespaceEQ("title"), externalid.ValueEQ(imdb), externalid.StateEQ(externalid.StateActive))
+		had, err := id.Exist(ctx)
+		if err != nil {
+			return err
+		}
 		if err := refreshIMDbID(ctx, tx, itemID, imdb, previous); err != nil {
 			return err
 		}
 		if err := addMovieExternalIDs(ctx, tx, itemID, movieExternalIDs([]string{"imdb:" + imdb})); err != nil {
 			return err
 		}
+		if !had {
+			added, err := id.Exist(ctx)
+			if err != nil {
+				return err
+			}
+			namingChanged = namingChanged || added
+		}
 	}
 	return tx.Publish(ctx, "movie", MovieRefreshedEvent, MovieRefreshDelta{
-		Type: MovieRefreshedEvent, TitleID: owner.ID, ItemID: itemID, MovieUpdated: true,
+		Type: MovieRefreshedEvent, TitleID: owner.ID, ItemID: itemID, MovieUpdated: true, NamingChanged: namingChanged,
 	})
 }
 

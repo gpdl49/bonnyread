@@ -125,7 +125,10 @@ func RefreshTVSeries(ctx context.Context, db *store.Store, input model.TVCatalog
 			return err
 		}
 		if delta := refresh.delta; delta.SeriesUpdated || !delta.Seasons.empty() || !delta.Episodes.empty() {
-			return tx.Publish(ctx, "tv", TVRefreshedEvent, delta)
+			return tx.Publish(ctx, "tv", TVRefreshedEvent, struct {
+				TVRefreshDelta
+				NamingChanged bool `json:"namingChanged,omitempty"`
+			}{delta, refresh.namingChanged || len(delta.Episodes.Renumbered) > 0})
 		}
 		return nil
 	})
@@ -187,16 +190,17 @@ func negative(value *int) bool { return value != nil && *value < 0 }
 // tvRefresh holds the stored rows of one series. Rows without an active TVDB ID
 // are only in the slices.
 type tvRefresh struct {
-	tx           *store.Tx
-	series       *ent.Entity
-	seasons      []*ent.Entity
-	episodes     []*ent.Item
-	seasonByID   map[int64]*ent.Entity
-	episodeByID  map[int64]*ent.Item
-	seasonByRow  map[int64]*ent.Entity
-	listedRow    map[int64]bool // Season rows that the snapshot lists.
-	listedNodeID map[int64]bool // Item rows that the snapshot lists.
-	delta        TVRefreshDelta
+	tx            *store.Tx
+	series        *ent.Entity
+	seasons       []*ent.Entity
+	episodes      []*ent.Item
+	seasonByID    map[int64]*ent.Entity
+	episodeByID   map[int64]*ent.Item
+	seasonByRow   map[int64]*ent.Entity
+	listedRow     map[int64]bool // Season rows that the snapshot lists.
+	listedNodeID  map[int64]bool // Item rows that the snapshot lists.
+	delta         TVRefreshDelta
+	namingChanged bool
 }
 
 func loadTVRefresh(ctx context.Context, tx *store.Tx, series *ent.Entity) (*tvRefresh, error) {
@@ -461,6 +465,8 @@ func (refresh *tvRefresh) applyEpisode(ctx context.Context, node *ent.Item, seas
 		precision = item.ReleasePrecisionInstant
 	}
 	info := node.Edges.EpisodeInfo
+	refresh.namingChanged = refresh.namingChanged || node.Title != input.Title ||
+		!equalPtr(info.AbsoluteNumber, input.AbsoluteNumber) || !equalPtr(info.AirDate, input.AirDate)
 	renumbered := info.SeasonID != season.ID || info.SeasonNumber != *season.Number || info.EpisodeNumber != input.EpisodeNumber
 	// Compare the metadata at the stored position, so a move alone is no update.
 	inPlace := input
@@ -526,6 +532,7 @@ func (refresh *tvRefresh) applySeries(ctx context.Context, input model.TVCatalog
 		}
 	}
 	series := refresh.series
+	refresh.namingChanged = refresh.namingChanged || series.Title != input.Title || !equalPtr(series.Year, input.Year)
 	row := series.Update().SetRefreshedAt(fetchedAt)
 	if series.Title == input.Title && equalPtr(series.Year, input.Year) && series.CatalogState == entity.CatalogStateComplete {
 		return row.SetUpdatedAt(series.UpdatedAt).Save(ctx)

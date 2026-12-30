@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -47,6 +50,19 @@ func LibraryMutationOwners(ctx context.Context, catalog *ent.Client, prefix stri
 		importop.StateNotIn(importop.StateDone, importop.StateFailed)).Select(importop.FieldOwner).Strings(ctx)
 }
 
+const AutomaticRenameOwner = "rename:auto:"
+
+func AutomaticRenameTitle(titleID int64) string {
+	return AutomaticRenameOwner + strconv.FormatInt(titleID, 10) + ":"
+}
+
+// HasPendingAutomaticRename lets imports wait for a crashed rename even
+// after the crashed worker's title key expires.
+func HasPendingAutomaticRename(ctx context.Context, catalog *ent.Client, titleID int64) (bool, error) {
+	return catalog.ImportOp.Query().Where(importop.OwnerHasPrefix(AutomaticRenameTitle(titleID)),
+		importop.StateNotIn(importop.StateDone, importop.StateFailed)).Exist(ctx)
+}
+
 // PendingRenamePaths excludes both names of unfinished renames from scan
 // reconciliation, including an original temporarily held under a hidden name.
 func PendingRenamePaths(ctx context.Context, catalog *ent.Client, rootID string) (map[string]bool, error) {
@@ -65,6 +81,11 @@ func PendingRenamePaths(ctx context.Context, catalog *ent.Client, rootID string)
 			for _, move := range plan.Moves {
 				paths[placement.LibraryPathKey(move.From)] = true
 				paths[placement.LibraryPathKey(move.To)] = true
+				if plan.RenameFolderKey != "" {
+					if relative, ok := strings.CutPrefix(move.From, plan.RenameFolderFrom+"/"); ok {
+						paths[placement.LibraryPathKey(plan.RenameFolderTo+"/"+relative)] = true
+					}
+				}
 			}
 		}
 	}
@@ -78,6 +99,12 @@ var ErrMutationRejected = errors.New("the catalogue no longer allows this operat
 
 func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, plan ImportOpPlan,
 	suppress func(string, string), record func(*store.Tx) error) (result error) {
+	return ExecuteLibraryMutationFenced(ctx, db, owner, plan, suppress, nil, record)
+}
+
+// ExecuteLibraryMutationFenced checks the caller's claim at every journal write.
+func ExecuteLibraryMutationFenced(ctx context.Context, db *store.Store, owner string, plan ImportOpPlan,
+	suppress func(string, string), check ImportFence, record func(*store.Tx) error) (result error) {
 	registered, err := db.Catalog.RootFolder.Get(ctx, plan.RootID)
 	if err != nil {
 		return err
@@ -107,7 +134,30 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 		if row.Path != plan.RootPath || row.Marker != plan.RootMarker || row.ReadOnly {
 			return placement.ErrConflict
 		}
+		if check != nil {
+			return check(ctx, tx)
+		}
 		return nil
+	}
+	if plan.RenameFolderFrom != "" && plan.RenameFolderKey == "" {
+		started, err := db.Catalog.ImportOp.Query().Where(importop.IDEQ(importOperationID(owner, plan.EffectID))).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !started {
+			// Check again under the filesystem lock. Another title may have
+			// taken the folder between planning and the first journal write.
+			if _, err := root.Lstat(filepath.FromSlash(plan.RenameFolderTo)); !errors.Is(err, fs.ErrNotExist) {
+				return errors.Join(placement.ErrConflict, err)
+			}
+			paths := make([]string, 0, len(plan.Moves))
+			for _, move := range plan.Moves {
+				paths = append(paths, move.From)
+			}
+			if err := placement.VerifyFolderContents(root, plan.RenameFolderFrom, paths); err != nil {
+				return err
+			}
+		}
 	}
 	op, err := openImportOperation(ctx, db, fence, owner, plan)
 	if err != nil {
@@ -121,10 +171,85 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 		op.checkpoint = observe
 		observe(op.row.State)
 	}
+	moves := plan.Moves
+	caseFolder := plan.RenameFolderKey != ""
+	if caseFolder {
+		moves = make([]LibraryMove, 0, len(plan.Moves))
+		for _, move := range plan.Moves {
+			suppress(plan.RootID, move.From)
+			suppress(plan.RootID, move.To)
+			relative, ok := strings.CutPrefix(move.From, plan.RenameFolderFrom+"/")
+			if !ok {
+				return ErrMutationRejected
+			}
+			move.From = plan.RenameFolderTo + "/" + relative
+			if move.From != move.To {
+				moves = append(moves, move)
+			}
+		}
+		// Resume a directory move that stopped at its temporary name
+		// before either staging or compensating the individual files.
+		if op.row.State == importop.StatePlanned && !op.evidence.Compensating {
+			if _, err := root.Lstat(filepath.FromSlash(plan.RenameFolderFrom)); err == nil {
+				exact, err := placement.ExactLibraryEntry(root, plan.RenameFolderFrom)
+				if err != nil {
+					return err
+				}
+				if exact {
+					paths := make([]string, 0, len(plan.Moves))
+					for _, move := range plan.Moves {
+						paths = append(paths, move.From)
+					}
+					if err := placement.VerifyFolderContents(root, plan.RenameFolderFrom, paths); err != nil {
+						if errors.Is(err, placement.ErrConflict) {
+							return errors.Join(err, op.advance(ctx, op.row.State, importop.StateFailed))
+						}
+						return err
+					}
+				}
+			}
+			if err := placement.RestyleFolder(root, plan.RenameFolderFrom, plan.RenameFolderTo, op.row.ID, plan.RenameFolderKey); err != nil {
+				exact, checkErr := placement.ExactLibraryEntry(root, plan.RenameFolderFrom)
+				if (errors.Is(err, placement.ErrConflict) || errors.Is(err, fs.ErrExist)) && checkErr == nil && exact {
+					return errors.Join(err, op.advance(ctx, op.row.State, importop.StateFailed))
+				}
+				// A directory at the temporary name still needs replay.
+				return fmt.Errorf("case-only folder rename remains pending: %v", errors.Join(err, checkErr))
+			}
+		}
+	}
 	undo := func() error {
-		for i := len(plan.Moves) - 1; i >= 0; i-- {
-			move := plan.Moves[i]
+		if caseFolder {
+			exact, err := placement.ExactLibraryEntry(root, plan.RenameFolderFrom)
+			if err != nil {
+				return err
+			}
+			if exact {
+				key, err := placement.RenameFolderKey(root, plan.RenameFolderFrom)
+				if err != nil || key != plan.RenameFolderKey {
+					return errors.Join(placement.ErrConflict, err)
+				}
+				return op.advance(ctx, op.row.State, importop.StateFailed)
+			}
+			staged, err := placement.FolderRenameAtStage(root, plan.RenameFolderFrom, op.row.ID)
+			if err != nil {
+				return err
+			}
+			if staged {
+				if err := placement.RestyleFolder(root, plan.RenameFolderTo, plan.RenameFolderFrom, op.row.ID, plan.RenameFolderKey); err != nil {
+					return err
+				}
+				return op.advance(ctx, op.row.State, importop.StateFailed)
+			}
+		}
+		for i := len(moves) - 1; i >= 0; i-- {
+			move := moves[i]
 			if err := placement.UndoLibraryMove(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint, move.Witness); err != nil {
+				return err
+			}
+		}
+		if caseFolder {
+			if err := placement.RestyleFolder(root, plan.RenameFolderTo, plan.RenameFolderFrom, op.row.ID, plan.RenameFolderKey); err != nil {
 				return err
 			}
 		}
@@ -151,7 +276,7 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 		}
 	}()
 	if op.row.State == importop.StatePlanned {
-		for _, move := range plan.Moves {
+		for _, move := range moves {
 			if err := placement.StageLibraryMove(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint, move.Witness); err != nil {
 				return err
 			}
@@ -164,7 +289,7 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 		return err
 	}
 	if op.row.State == importop.StateTransformed {
-		for _, move := range plan.Moves {
+		for _, move := range moves {
 			old := filepath.FromSlash(move.From)
 			if err := placement.VerifyLibraryMoveSource(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint, move.Witness); err != nil {
 				return err
@@ -179,7 +304,7 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 		}
 	}
 	if op.row.State == importop.StateRetired {
-		for _, move := range plan.Moves {
+		for _, move := range moves {
 			if move.To != "" {
 				suppress(plan.RootID, move.To)
 				if err := placement.PublishLibraryMove(ctx, root, op.row.ID, move.To, move.Fingerprint, move.Witness); err != nil {
@@ -215,7 +340,7 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 		if err := verifyLibraryMoveTargets(ctx, root, plan.Moves); err != nil {
 			return err
 		}
-		for _, move := range plan.Moves {
+		for _, move := range moves {
 			if err := placement.CleanLibraryMove(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint, move.Witness); err != nil {
 				return err
 			}

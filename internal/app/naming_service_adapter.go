@@ -19,7 +19,7 @@ var _ httpapi.NamingBackend = (*App)(nil)
 func (app *App) namingService() *namingsvc.Service {
 	movies := movie.NewNaming(func() releaseparser.Engine { return app.releaseParser })
 	return namingsvc.New(app.store, app.rootMu.RLocker(), &app.rootMu, namingsvc.Hooks{
-		RenameScope: renameScope, SuppressWatch: app.SuppressWatch,
+		RenameScope: renameScope, SuppressWatch: app.SuppressWatch, DownloadDir: app.downloadDir,
 	}, movies, tv.Naming{})
 }
 

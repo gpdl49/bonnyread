@@ -19,17 +19,18 @@ type Service struct {
 	tv            TVKind
 	renameScope   func(context.Context, *ent.Client) (func(RenamePlanEntry) bool, error)
 	suppressWatch func(string, string)
+	downloadDir   string
 }
 
 type MovieKind interface {
-	RenameEntries(context.Context, *store.Tx, *RenamePlan) (string, error)
+	RenameEntries(context.Context, *store.Tx, *RenamePlan, *ent.Title) (string, error)
 	PublishFiles(context.Context, *store.Tx, int64) error
 	Movies(context.Context, *ent.Client) ([]*catalogrow.Movie, error)
 	MoviePreviewInputs(context.Context, *ent.Client, []*catalogrow.Movie) ([]MoviePreviewInput, error)
 }
 
 type TVKind interface {
-	RenameEntries(context.Context, *store.Tx, *RenamePlan) error
+	RenameEntries(context.Context, *store.Tx, *RenamePlan, *ent.Title) error
 }
 
 type MoviePreviewInput struct {
@@ -40,13 +41,14 @@ type MoviePreviewInput struct {
 type Hooks struct {
 	RenameScope   func(context.Context, *ent.Client) (func(RenamePlanEntry) bool, error)
 	SuppressWatch func(string, string)
+	DownloadDir   string
 }
 
 func New(db *store.Store, rootReadLock, rootWriteLock sync.Locker, hooks Hooks, movie MovieKind, tv TVKind) *Service {
 	return &Service{
 		store: db, rootReadLock: rootReadLock, rootWriteLock: rootWriteLock,
 		movie: movie, tv: tv, renameScope: hooks.RenameScope,
-		suppressWatch: hooks.SuppressWatch,
+		suppressWatch: hooks.SuppressWatch, downloadDir: hooks.DownloadDir,
 	}
 }
 
