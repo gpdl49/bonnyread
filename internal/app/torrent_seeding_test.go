@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent/qbtest"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -462,7 +463,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-			_, err := tx.AddDownloadTargets(h.ctx, id, slot.ID)
+			_, err := downloadrow.AddDownloadTargets(h.ctx, tx.Catalog, id, slot.ID)
 			return err
 		}); err != nil {
 			t.Fatal(err)
