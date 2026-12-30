@@ -37,7 +37,7 @@ func rootBootstrapConfig(config Config) libraryroots.BootstrapConfig {
 	}
 }
 
-// R8d composes the root hooks. R8c owns the remaining TV implementation.
+// R8d composes the root bootstrap hooks.
 func (app *App) setupRootFolders(ctx context.Context, config Config) error {
 	err := app.rootService().Setup(ctx, rootBootstrapConfig(config), libraryroots.BootstrapHooks{
 		SetupTVRoot: app.setupTVMonitoringRoot,

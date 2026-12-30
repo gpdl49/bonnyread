@@ -532,9 +532,9 @@ func ClaimRefusal(err error, created bool) (string, error) {
 		return evaluation.DownloadExists, nil
 	case errors.Is(err, store.ErrTVReleaseInvalid):
 		return evaluation.UntrustedNZBOrigin, nil
-	case errors.Is(err, store.ErrTVSlotNotEligible), errors.Is(err, store.ErrTVMonitoringRootUnavailable),
-		errors.Is(err, store.ErrTVMonitoringSlotUnavailable), errors.Is(err, store.ErrTVMonitoringProfileUnavailable),
-		errors.Is(err, store.ErrTVMonitoringPathInvalid), errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch):
+	case errors.Is(err, store.ErrTVSlotNotEligible), errors.Is(err, model.ErrTVMonitoringRootUnavailable),
+		errors.Is(err, model.ErrTVMonitoringSlotUnavailable), errors.Is(err, model.ErrTVMonitoringProfileUnavailable),
+		errors.Is(err, model.ErrTVMonitoringPathInvalid), errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch):
 		return TVSlotNotAcquirable, nil
 	case err != nil:
 		return "", err

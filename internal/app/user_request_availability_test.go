@@ -292,12 +292,12 @@ func TestRequestedAvailabilityPackImport(t *testing.T) {
 		if len(journal) != 2 {
 			t.Fatalf("expected two placements, got %d", len(journal))
 		}
-		f.must(work.apply(f.workCtx, journal[0].ID, false))
-		f.must(work.apply(f.workCtx, journal[0].ID, true))
+		f.must(work.Apply(f.workCtx, journal[0].ID, false))
+		f.must(work.Apply(f.workCtx, journal[0].ID, true))
 		wantAvailabilityNotices(t, catalog, request, "requester", 0)
-		f.must(work.apply(f.workCtx, journal[1].ID, false))
-		f.must(work.apply(f.workCtx, journal[1].ID, true))
-		f.must(work.complete(f.workCtx))
+		f.must(work.Apply(f.workCtx, journal[1].ID, false))
+		f.must(work.Apply(f.workCtx, journal[1].ID, true))
+		f.must(work.Complete(f.workCtx))
 		wantAvailabilityNotices(t, catalog, request, "requester", 1)
 		wantAvailabilityTransitions(t, catalog, request, wanted.StatusComplete)
 	})

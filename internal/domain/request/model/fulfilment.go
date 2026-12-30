@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 
+	storemodel "github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -97,8 +99,8 @@ func FulfilmentProblem(err error) error {
 		return Problem(409, "conflict", p.Detail)
 	case errors.Is(err, catalogrow.ErrTVFollowConflict):
 		return BlockFulfilment(RequestFulfilmentReasonMonitoringConflict, "An existing follow of this series or season has a different policy.")
-	case errors.Is(err, store.ErrTVMonitoringRootUnavailable), errors.Is(err, store.ErrTVMonitoringSlotUnavailable),
-		errors.Is(err, store.ErrTVMonitoringProfileUnavailable), errors.Is(err, store.ErrTVMonitoringPathInvalid),
+	case errors.Is(err, storemodel.ErrTVMonitoringRootUnavailable), errors.Is(err, storemodel.ErrTVMonitoringSlotUnavailable),
+		errors.Is(err, storemodel.ErrTVMonitoringProfileUnavailable), errors.Is(err, storemodel.ErrTVMonitoringPathInvalid),
 		errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch):
 		return BlockFulfilment(RequestFulfilmentReasonPlacementInvalid, "The series placement needs a valid root, slot, quality profile and path.")
 	default:

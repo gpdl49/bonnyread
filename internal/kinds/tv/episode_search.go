@@ -72,9 +72,9 @@ func (s *Search) CreateEpisodeSearch(ctx context.Context, tx *store.Tx, slot *en
 	}
 	search, err := tvcatalog.QueueTVSearch(ctx, tx, slot.ID)
 	if err != nil {
-		if errors.Is(err, store.ErrTVSlotNotEligible) || errors.Is(err, store.ErrTVMonitoringRootUnavailable) ||
-			errors.Is(err, store.ErrTVMonitoringSlotUnavailable) || errors.Is(err, store.ErrTVMonitoringProfileUnavailable) ||
-			errors.Is(err, store.ErrTVMonitoringPathInvalid) || errors.Is(err, store.ErrTVRootKindMismatch) ||
+		if errors.Is(err, store.ErrTVSlotNotEligible) || errors.Is(err, model.ErrTVMonitoringRootUnavailable) ||
+			errors.Is(err, model.ErrTVMonitoringSlotUnavailable) || errors.Is(err, model.ErrTVMonitoringProfileUnavailable) ||
+			errors.Is(err, model.ErrTVMonitoringPathInvalid) || errors.Is(err, store.ErrTVRootKindMismatch) ||
 			errors.Is(err, store.ErrTVRootSlotMismatch) {
 			return "", problem(http.StatusConflict, "conflict", "This TV episode has no eligible acquisition slot.")
 		}

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
@@ -73,7 +75,7 @@ func TestTVPackImportLeavesCatalogWritable(t *testing.T) {
 				roots := &pausedPackIO{mediaRoots: f.app.files, phase: test.phase, paused: make(chan struct{}), release: make(chan struct{})}
 				f.app.files = roots
 				imported := make(chan error, 1)
-				go func() { imported <- (&tvPackImportWorker{app: f.app}).Work(f.workCtx, job) }()
+				go func() { imported <- (tv.NewPackImportWorker(f.app.tvPacks)).Work(f.workCtx, job) }()
 				resume := sync.OnceFunc(func() { close(roots.release) })
 				t.Cleanup(func() {
 					resume()

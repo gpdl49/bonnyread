@@ -4,6 +4,8 @@ import (
 	"context"
 	"path/filepath"
 
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -66,7 +68,7 @@ func (work *DownloadAttempt) recordTVTargets(ctx context.Context, tx *store.Tx, 
 			refused[p.Target.ID] = p.Code
 			continue
 		}
-		file, err := tx.RecordTVTargetImport(ctx, row, p.Target, importing.FileTransfer(p.Transfer))
+		file, err := tvcatalog.RecordTVTargetImport(ctx, tx, row, p.Target, importing.FileTransfer(p.Transfer))
 		if detail := tvImportRefusal(err); detail != "" {
 			code, _ := importpipeline.DetailCode(detail)
 			refused[p.Target.ID] = code
@@ -89,7 +91,6 @@ func (work *DownloadAttempt) recordTVTargets(ctx context.Context, tx *store.Tx, 
 // importing.SettleRefusedTargets records each refused extra target as not_wanted or
 // rejected(code), per the reason policy's action for its code (DLD-086
 // step 3). Settling frees the slot, so a later grab can fill it.
-// R8c moves the remaining TV destination plan binding.
 func (work *DownloadAttempt) planExtraTarget(ctx context.Context, target *ent.DownloadTarget, plan func() (string, string, error)) (*ent.DownloadTarget, error) {
 	return importing.PlanExtraTarget(ctx, work.search.db, func(ctx context.Context, tx *store.Tx) error {
 		return work.search.db.CheckFence(ctx, tx, work.Fence, work.Job.JobRow)

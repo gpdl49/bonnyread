@@ -29,18 +29,9 @@ func (m appModule) Name() string                         { return m.name }
 func (m appModule) Register(r *registry.Registrar) error { return m.register(r) }
 
 func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Module {
-	unscheduled := registry.JobOptions{}
 	return []registry.Module{
 		app.workflowWorker(),
-		appModule{"tv", func(r *registry.Registrar) error {
-			return errors.Join(
-				tv.RegisterImportRecovery(r, app.store),
-				registry.Job(r, &tvPackWorker{app: app}, unscheduled),
-				registry.Job(r, &tvPackImportWorker{app: app}, registry.JobOptions{
-					Timeout: func([]byte) time.Duration { return tvFileTimeout },
-				}),
-			)
-		}},
+		tv.NewModule(app.store, app.tvPacks),
 		app.notifications,
 		healthregistration.New(
 			func(timeout func(string, []byte) time.Duration) []health.Check {

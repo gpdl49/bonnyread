@@ -41,7 +41,7 @@ func LinkScannedFile(ctx context.Context, tx *store.Tx, rootID string, link libr
 		MtimeNs: link.MtimeNs, FileKey: key, Source: catalogfile.SourceRescan, Transfer: catalogfile.TransferInPlace,
 		TitleSlotID: link.ItemID, EpisodeIDs: episodes})
 	switch {
-	case errors.Is(err, store.ErrTVImportSlotCovered), errors.Is(err, store.ErrTVImportTargetInvalid), errors.Is(err, store.ErrTVImportPathTaken):
+	case errors.Is(err, tvcatalog.ErrTVImportSlotCovered), errors.Is(err, tvcatalog.ErrTVImportTargetInvalid), errors.Is(err, tvcatalog.ErrTVImportPathTaken):
 		return false, nil
 	case err != nil:
 		return false, err

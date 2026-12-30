@@ -130,7 +130,7 @@ func testExecuteTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 	initial := c.ItemSlot.GetX(ctx, targets[1].ItemSlotID)
 	placement := c.TitleSlot.GetX(ctx, initial.TitleSlotID)
 	c.TitleSlot.UpdateOneID(placement.ID).SetQualityProfileID(9223372036854775807).SaveX(ctx)
-	if _, err := execute(intent, plan, opts); !errors.Is(err, store.ErrTVMonitoringProfileUnavailable) {
+	if _, err := execute(intent, plan, opts); !errors.Is(err, model.ErrTVMonitoringProfileUnavailable) {
 		t.Fatalf("invalid persisted profile: %v", err)
 	}
 	c.TitleSlot.UpdateOneID(placement.ID).SetQualityProfileID(placement.QualityProfileID).SaveX(ctx)

@@ -26,12 +26,12 @@ func TestRefreshTVSeriesPreservesItemSlots(t *testing.T) {
 			}
 		}
 		series := mustIngest(t, db, ingestFixture(), true)
-		show, err := db.CreateTVTitle(ctx, store.TVTitleInput{SeriesID: series.ID})
+		show, err := CreateTVTitle(ctx, db, TVTitleInput{SeriesID: series.ID})
 		must(err)
 		must(db.Catalog.RootFolder.Create().SetID("tv").SetPath("/fixtures/tv").SetMarker(uuid.New()).SetMediaKind(rootfolder.MediaKindTv).Exec(ctx))
 		must(db.Catalog.SlotDefinition.Create().SetID("tv-hd").SetName("HD").SetMediaKind(slotdefinition.MediaKindTv).
 			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("HD").Exec(ctx))
-		placement, err := db.CreateTVTitleSlot(ctx, store.TVTitleSlotInput{TitleID: show.ID, SlotDefinitionID: "tv-hd", RootFolderID: "tv",
+		placement, err := CreateTVTitleSlot(ctx, db, TVTitleSlotInput{TitleID: show.ID, SlotDefinitionID: "tv-hd", RootFolderID: "tv",
 			Path: "Paper Lighthouse", QualityProfileID: 1})
 		must(err)
 		for id, monitored := range map[int64]bool{930: true, 931: false, 940: true, 921: true} {

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvkind "github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
@@ -365,7 +366,7 @@ func TestLockedNZBFastPack(t *testing.T) {
 			checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
 				f, ctx := newTVPackWorkerFixture(t, db)
 				id := f.queuePack(ctx)
-				worker := &tvPackWorker{app: f.app}
+				worker := tv.NewPackWorker(f.app.tvPacks)
 				requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(id)))
 				f.finish("")
 				if atImport {
@@ -377,7 +378,7 @@ func TestLockedNZBFastPack(t *testing.T) {
 				f.mu.Unlock()
 				if atImport {
 					importID := queueImportPack(t, f.app, ctx, f.pack.ID)
-					importer := &tvPackImportWorker{app: f.app}
+					importer := tv.NewPackImportWorker(f.app.tvPacks)
 					f.must(importer.Work(f.workCtx, startPackImport(t, f.app.store, importID, f.pack.ID)))
 				} else {
 					f.must(worker.Work(f.workCtx, f.startPack(id)))

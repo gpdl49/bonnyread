@@ -8,6 +8,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
 	"context"
@@ -131,4 +133,18 @@ func createTVExternalID(ctx context.Context, builder *ent.ExternalIDCreate, name
 
 func TVDBIdentity(namespace string, tvdbID int64) predicate.ExternalID {
 	return externalid.And(externalid.ProviderEQ("tvdb"), externalid.NamespaceEQ(namespace), externalid.ValueEQ(strconv.FormatInt(tvdbID, 10)))
+}
+
+// TVSeasonFolders returns the effective season folder setting for a TV TitleSlot.
+func TVSeasonFolders(ctx context.Context, catalog *ent.Client, titleSlotID int64) (bool, error) {
+	row, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(titleSlotID),
+		titleslot.HasTitleWith(title.MediaKindEQ(title.MediaKindTv))).WithSlotDefinition().Only(ctx)
+	if err != nil {
+		return false, err
+	}
+	if row.SeasonFolder != nil {
+		return *row.SeasonFolder, nil
+	}
+	fallback := row.Edges.SlotDefinition.SeasonFolder
+	return fallback == nil || *fallback, nil
 }

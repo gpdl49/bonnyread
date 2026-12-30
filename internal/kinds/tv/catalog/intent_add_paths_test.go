@@ -61,7 +61,7 @@ func TestTVAddPathsRecordIntents(t *testing.T) {
 			t.Helper()
 			var ts *ent.TitleSlot
 			if err := db.Transact(ctx, func(tx *store.Tx) (err error) {
-				ts, err = EnsureTVMonitoringTitleSlot(ctx, tx, store.TVMonitoringInput{SeriesID: seriesID, SlotDefinitionID: slotID,
+				ts, err = EnsureTVMonitoringTitleSlot(ctx, tx, model.TVMonitoringInput{SeriesID: seriesID, SlotDefinitionID: slotID,
 					RootFolderID: rootID, QualityProfileID: profile.ID, Path: "Show", IntentRecorded: recorded, RequestedBy: ""})
 				return err
 			}); err != nil {
@@ -88,7 +88,7 @@ func TestTVAddPathsRecordIntents(t *testing.T) {
 		if rows := titleIntents(t, db, typedTitle); len(rows) != 1 || rows[0].Origin != intent.OriginManual || rows[0].SlotDefinitionID != slotID {
 			t.Errorf("series type intents = %+v", rows)
 		}
-		bare, err := db.CreateTVTitle(ctx, store.TVTitleInput{SeriesID: createTVTestSeries(t, db, 864).ID})
+		bare, err := CreateTVTitle(ctx, db, TVTitleInput{SeriesID: createTVTestSeries(t, db, 864).ID})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -388,7 +388,7 @@ func (s *Adoption) placeAdoptedTVSeries(ctx context.Context, tx *store.Tx, root 
 	if err != nil {
 		return nil, err
 	}
-	placement, err := tvcatalog.EnsureTVMonitoringTitleSlot(ctx, tx, store.TVMonitoringInput{SeriesID: series.ID, QualityProfileID: profile.ID,
+	placement, err := tvcatalog.EnsureTVMonitoringTitleSlot(ctx, tx, model.TVMonitoringInput{SeriesID: series.ID, QualityProfileID: profile.ID,
 		RootFolderID: root.ID, SlotDefinitionID: MonitoringSlotID, Path: folder, IntentRecorded: true})
 	if err != nil {
 		return nil, tvAdoptionProblem(err)
@@ -405,8 +405,8 @@ func (s *Adoption) placeAdoptedTVSeries(ctx context.Context, tx *store.Tx, root 
 
 func tvAdoptionProblem(err error) error {
 	switch {
-	case errors.Is(err, store.ErrTVMonitoringRootUnavailable), errors.Is(err, store.ErrTVMonitoringSlotUnavailable),
-		errors.Is(err, store.ErrTVMonitoringProfileUnavailable), errors.Is(err, store.ErrTVMonitoringPathInvalid):
+	case errors.Is(err, model.ErrTVMonitoringRootUnavailable), errors.Is(err, model.ErrTVMonitoringSlotUnavailable),
+		errors.Is(err, model.ErrTVMonitoringProfileUnavailable), errors.Is(err, model.ErrTVMonitoringPathInvalid):
 		return problem(http.StatusConflict, "conflict", "The TV root, slot or profile cannot receive this series: "+err.Error()+".")
 	default:
 		return err
@@ -491,7 +491,7 @@ func adoptTVFolder(ctx context.Context, engine releaseparser.Engine, tx *store.T
 			MtimeNs: entry.MtimeNs, FileKey: freeFileKey(ctx, tx.Catalog, entry.Key), Source: catalogfile.SourceLibraryImport,
 			Transfer: catalogfile.TransferInPlace, TitleSlotID: placement.ID, EpisodeIDs: ids})
 		switch {
-		case errors.Is(err, store.ErrTVImportSlotCovered), errors.Is(err, store.ErrTVImportPathTaken):
+		case errors.Is(err, tvcatalog.ErrTVImportSlotCovered), errors.Is(err, tvcatalog.ErrTVImportPathTaken):
 			reason := "covered"
 			row.Reason = &reason
 			result.Unmatched = append(result.Unmatched, row)

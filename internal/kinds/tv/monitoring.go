@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
@@ -211,8 +213,8 @@ func (s *Catalogue) SetSeriesType(ctx context.Context, seriesID int64, choice st
 
 // ConfiguredPlacement supplies the P1 slot, root and series path used
 // when the series has no existing placement.
-func ConfiguredPlacement(seriesID int64, tvdbID string) store.TVMonitoringInput {
-	return store.TVMonitoringInput{SeriesID: seriesID, SlotDefinitionID: MonitoringSlotID,
+func ConfiguredPlacement(seriesID int64, tvdbID string) model.TVMonitoringInput {
+	return model.TVMonitoringInput{SeriesID: seriesID, SlotDefinitionID: MonitoringSlotID,
 		RootFolderID: MonitoringRootID, Path: "tvdb-" + tvdbID}
 }
 
@@ -259,7 +261,7 @@ func (s *Catalogue) SetEpisodeMonitoring(ctx context.Context, seriesID, episodeI
 			input.QualityProfileID = profile.ID
 		}
 		slot, changed, err := tvcatalog.SetTVEpisodeMonitoring(ctx, tx, input)
-		if errors.Is(err, store.ErrTVEpisodeNotInSeries) {
+		if errors.Is(err, model.ErrTVEpisodeNotInSeries) {
 			return problem(http.StatusNotFound, "not_found", "Episode not found in this TV series.")
 		}
 		if err != nil {

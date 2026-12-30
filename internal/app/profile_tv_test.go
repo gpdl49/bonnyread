@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"testing"
 
+	tvkind "github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/pcdtest"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
@@ -65,7 +67,7 @@ func TestMaterialisedProfileBindsTVSlot(t *testing.T) {
 	if len(list.Items) != 1 || list.Items[0].ProfileName.MustGet() != "syn/1080p" {
 		t.Fatalf("tv slot links = %+v", list.Items)
 	}
-	if profile, err := configuredTVProfile(ctx, h.core.store.Catalog); err != nil || profile.ID != tv.Id {
+	if profile, err := tvkind.ConfiguredProfile(ctx, h.core.store.Catalog); err != nil || profile.ID != tv.Id {
 		t.Fatalf("configured TV profile = %+v %v", profile, err)
 	}
 }

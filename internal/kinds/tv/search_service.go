@@ -25,7 +25,6 @@ type SearchRuntime struct {
 	InspectRoot          func(*ent.RootFolder) (string, *int64)
 	JobMetadata          func(context.Context, workflow.Args) []byte
 	CaptureNZBFastTarget func(context.Context, *store.Tx, *ent.Download) error
-	EnqueuePack          func(context.Context, *store.Tx, string) error
 }
 
 type SearchRefusals struct {
@@ -46,7 +45,6 @@ type Search struct {
 	inspectRoot          func(*ent.RootFolder) (string, *int64)
 	jobMetadata          func(context.Context, workflow.Args) []byte
 	captureNZBFastTarget func(context.Context, *store.Tx, *ent.Download) error
-	enqueuePack          func(context.Context, *store.Tx, string) error
 	refusals             SearchRefusals
 }
 
@@ -55,7 +53,7 @@ func NewSearch(db *store.Store, engine releaseparser.Engine, indexers *managed.S
 		withPrincipal: runtime.WithPrincipal, db: db, engine: engine, managed: indexers, owner: runtime.Owner, clock: runtime.Clock,
 		authorize: runtime.Authorize, bindRequester: runtime.BindRequester, recordSeasonOutput: runtime.RecordSeasonOutput,
 		inspectRoot: runtime.InspectRoot, jobMetadata: runtime.JobMetadata, captureNZBFastTarget: runtime.CaptureNZBFastTarget,
-		enqueuePack: runtime.EnqueuePack, refusals: refusals,
+		refusals: refusals,
 	}
 }
 

@@ -44,7 +44,7 @@ func RecordTVFileInPlace(ctx context.Context, tx *store.Tx, input TVFileInput) (
 	placement, err := tx.Catalog.TitleSlot.Query().Where(titleslot.IDEQ(input.TitleSlotID), titleslot.RootFolderIDEQ(input.RootID)).
 		WithTitle().Only(ctx)
 	if ent.IsNotFound(err) {
-		return nil, store.ErrTVImportTargetInvalid
+		return nil, ErrTVImportTargetInvalid
 	}
 	if err != nil {
 		return nil, err
@@ -52,7 +52,7 @@ func RecordTVFileInPlace(ctx context.Context, tx *store.Tx, input TVFileInput) (
 	owner := placement.Edges.Title
 	ids := slices.Compact(slices.Sorted(slices.Values(input.EpisodeIDs)))
 	if owner.MediaKind != title.MediaKindTv || owner.EntityID == nil || len(ids) == 0 {
-		return nil, store.ErrTVImportTargetInvalid
+		return nil, ErrTVImportTargetInvalid
 	}
 	found, err := tx.Catalog.Item.Query().Where(item.IDIn(ids...), item.KindEQ(item.KindEpisode),
 		item.CatalogStateNEQ(item.CatalogStateTombstoned),
@@ -61,14 +61,14 @@ func RecordTVFileInPlace(ctx context.Context, tx *store.Tx, input TVFileInput) (
 		return nil, err
 	}
 	if found != len(ids) {
-		return nil, store.ErrTVImportTargetInvalid
+		return nil, ErrTVImportTargetInvalid
 	}
 	taken, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(input.RootID), catalogfile.PathEQ(input.Path)).Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if taken {
-		return nil, store.ErrTVImportPathTaken
+		return nil, ErrTVImportPathTaken
 	}
 	existing, err := tx.Catalog.ItemSlot.Query().Where(itemslot.TitleSlotIDEQ(placement.ID), itemslot.ItemIDIn(ids...)).All(ctx)
 	if err != nil {
@@ -87,7 +87,7 @@ func RecordTVFileInPlace(ctx context.Context, tx *store.Tx, input TVFileInput) (
 			return nil, err
 		}
 		if covered {
-			return nil, store.ErrTVImportSlotCovered
+			return nil, ErrTVImportSlotCovered
 		}
 	}
 	if err := tx.BeforeAvailabilityChange(ctx, store.AvailabilityImpact{Slot: placement.SlotDefinitionID, ItemIDs: ids}); err != nil {

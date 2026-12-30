@@ -68,7 +68,7 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 		return err
 	}
 	if slot.Edges.Item.CatalogState == item.CatalogStateTombstoned {
-		return work.BlockImport(ctx, row, tvImportRefusal(store.ErrTVImportTargetInvalid))
+		return work.BlockImport(ctx, row, tvImportRefusal(tvcatalog.ErrTVImportTargetInvalid))
 	}
 	// A sample is excluded before the upgrade and duplicate checks (IMP-031).
 	sample, err := work.tvSampleCheck(ctx, row, slot.Edges.Item)
@@ -92,7 +92,7 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 		case code != "":
 			return work.BlockImport(ctx, row, string(code))
 		case upgrade == nil:
-			return work.BlockImport(ctx, row, tvImportRefusal(store.ErrTVImportSlotCovered))
+			return work.BlockImport(ctx, row, tvImportRefusal(tvcatalog.ErrTVImportSlotCovered))
 		}
 	}
 
@@ -135,7 +135,7 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 	case errors.Is(err, placement.ErrRootMarkerMissing), errors.Is(err, placement.ErrRootMarkerMismatch):
 		return work.retryTVImport(ctx, row, PlanRefusal(ErrImportRoot))
 	case errors.Is(err, placement.ErrConflict):
-		return work.BlockImport(ctx, row, tvImportRefusal(store.ErrTVImportPathTaken))
+		return work.BlockImport(ctx, row, tvImportRefusal(tvcatalog.ErrTVImportPathTaken))
 	case err != nil:
 		if detail := work.tvPayloadRefusal(ctx, row, root, err); detail != "" {
 			return work.BlockImport(ctx, row, detail)
@@ -167,7 +167,7 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 				return err
 			}
 		}
-		updated, file, err := tx.CompleteTVImport(ctx, row.ID, row.Version, importing.FileTransfer(transfer))
+		updated, file, err := tvcatalog.CompleteTVImport(ctx, tx, row.ID, row.Version, importing.FileTransfer(transfer))
 		if detail := tvImportRefusal(err); detail != "" && upgrade != nil {
 			// Roll back the retire set's Record and restore its files first.
 			refused = detail
@@ -243,11 +243,11 @@ var errTVUpgradeRefused = errors.New("the upgrade's new file was refused")
 // the same journal cannot clear, or "" for any other result.
 func tvImportRefusal(err error) string {
 	switch {
-	case errors.Is(err, store.ErrTVImportTargetInvalid):
+	case errors.Is(err, tvcatalog.ErrTVImportTargetInvalid):
 		return "episode_unavailable"
-	case errors.Is(err, store.ErrTVImportSlotCovered):
+	case errors.Is(err, tvcatalog.ErrTVImportSlotCovered):
 		return "episode_already_imported"
-	case errors.Is(err, store.ErrTVImportPathTaken):
+	case errors.Is(err, tvcatalog.ErrTVImportPathTaken):
 		return "library_path_conflict"
 	default:
 		return ""

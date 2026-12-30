@@ -1,9 +1,11 @@
-package store
+package catalog
 
 import (
 	"context"
 	"errors"
 	"slices"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -33,33 +35,33 @@ var (
 //
 // Refusals happen before any write, so the caller can record a blocked import
 // in the same Tx. Roll back on any other error.
-func (tx *Tx) CompleteTVImport(ctx context.Context, id string, version int64, transfer FileTransfer) (*ent.Download, *ent.CatalogFile, error) {
+func CompleteTVImport(ctx context.Context, tx *store.Tx, id string, version int64, transfer store.FileTransfer) (*ent.Download, *ent.CatalogFile, error) {
 	row, err := tx.Catalog.Download.Get(ctx, id)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := CheckTVDownloadResumable(row); err != nil {
+	if err := store.CheckTVDownloadResumable(row); err != nil {
 		return nil, nil, err
 	}
 	if row.Version != version {
-		return nil, nil, ErrTVDownloadStale
+		return nil, nil, store.ErrTVDownloadStale
 	}
 	if row.Phase != download.PhaseImporting {
-		return nil, nil, ErrTVTransitionForbidden
+		return nil, nil, store.ErrTVTransitionForbidden
 	}
 	slotID, err := downloadrow.DownloadItemSlot(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return nil, nil, err
 	}
 	// The importing phase guarantees a complete journal.
-	file, err := tx.recordTVFile(ctx, TVDownloadJournal(row), transfer, slotID)
+	file, err := recordTVFile(ctx, tx, store.TVDownloadJournal(row), transfer, slotID)
 	if err != nil {
 		return nil, nil, err
 	}
 	if err := downloadrow.ImportDownloadTarget(ctx, tx.Catalog, row.ID, slotID, file.ID); err != nil {
 		return nil, nil, err
 	}
-	updated, err := tx.finishTVImport(ctx, id, version)
+	updated, err := finishTVImport(ctx, tx, id, version)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -68,19 +70,19 @@ func (tx *Tx) CompleteTVImport(ctx context.Context, id string, version int64, tr
 
 // finishTVImport is the only transition to imported. Call it only from
 // CompleteTVImport, in the Tx that records the library file.
-func (tx *Tx) finishTVImport(ctx context.Context, id string, version int64) (*ent.Download, error) {
+func finishTVImport(ctx context.Context, tx *store.Tx, id string, version int64) (*ent.Download, error) {
 	updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, id, version, download.PhaseImporting, download.PhaseImported, func(update *ent.DownloadUpdateOne) {
 		update.Where(download.NzbURLNEQ("")).SetDetail("library_file_recorded")
 	})
 	if errors.Is(err, downloadrow.ErrDownloadMoved) {
-		return nil, ErrTVDownloadStale
+		return nil, store.ErrTVDownloadStale
 	}
 	return updated, err
 }
 
 // recordTVFile records one present file and links it to each episode slot that
 // it contains. A TV slot has at most one present file, which covers it fully.
-func (tx *Tx) recordTVFile(ctx context.Context, journal TVImportJournal, transfer FileTransfer, itemSlotIDs ...int64) (*ent.CatalogFile, error) {
+func recordTVFile(ctx context.Context, tx *store.Tx, journal store.TVImportJournal, transfer store.FileTransfer, itemSlotIDs ...int64) (*ent.CatalogFile, error) {
 	ids := slices.Compact(slices.Sorted(slices.Values(itemSlotIDs)))
 	slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDIn(ids...)).WithItem().
 		WithTitleSlot(func(query *ent.TitleSlotQuery) { query.WithTitle() }).All(ctx)
@@ -116,7 +118,7 @@ func (tx *Tx) recordTVFile(ctx context.Context, journal TVImportJournal, transfe
 	for _, slot := range slots {
 		episodes = append(episodes, slot.ItemID)
 	}
-	if err := tx.BeforeAvailabilityChange(ctx, AvailabilityImpact{Slot: placement.SlotDefinitionID, ItemIDs: episodes}); err != nil {
+	if err := tx.BeforeAvailabilityChange(ctx, store.AvailabilityImpact{Slot: placement.SlotDefinitionID, ItemIDs: episodes}); err != nil {
 		return nil, err
 	}
 
@@ -131,7 +133,7 @@ func (tx *Tx) recordTVFile(ctx context.Context, journal TVImportJournal, transfe
 	}
 	create := tx.Catalog.CatalogFile.Create().SetRootFolderID(journal.RootFolderID).SetPath(journal.LibraryPath).
 		SetTitleSlotID(placement.ID).SetSizeBytes(journal.SizeBytes).SetSha256(journal.SHA256)
-	file, err := transfer.apply(create).Save(ctx)
+	file, err := transfer.Apply(create).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -145,8 +147,8 @@ func (tx *Tx) recordTVFile(ctx context.Context, journal TVImportJournal, transfe
 // RecordTVPackPlacement commits the file and all its episode links with the
 // placement progress. The caller holds the pack fence and has verified the
 // placement, its current authority and its filesystem postconditions.
-func (tx *Tx) RecordTVPackPlacement(ctx context.Context, rootID string, op *ent.TVPackPlacement, transfer FileTransfer) error {
-	file, err := tx.recordTVFile(ctx, TVImportJournal{
+func RecordTVPackPlacement(ctx context.Context, tx *store.Tx, rootID string, op *ent.TVPackPlacement, transfer store.FileTransfer) error {
+	file, err := recordTVFile(ctx, tx, store.TVImportJournal{
 		RootFolderID: rootID, SourcePath: op.SourcePath, LibraryPath: op.LibraryPath,
 		SHA256: op.Sha256, SizeBytes: op.SizeBytes,
 	}, transfer, op.ItemSlotIds...)
@@ -161,13 +163,13 @@ func (tx *Tx) RecordTVPackPlacement(ctx context.Context, rootID string, op *ent.
 // The file shares the Download's source and content. Refusals
 // (ErrTVImportTargetInvalid, ErrTVImportSlotCovered, ErrTVImportPathTaken)
 // happen before any write.
-func (tx *Tx) RecordTVTargetImport(ctx context.Context, row *ent.Download, target *ent.DownloadTarget, transfer FileTransfer) (*ent.CatalogFile, error) {
+func RecordTVTargetImport(ctx context.Context, tx *store.Tx, row *ent.Download, target *ent.DownloadTarget, transfer store.FileTransfer) (*ent.CatalogFile, error) {
 	if target.RootFolderID == nil || target.LibraryPath == nil {
-		return nil, ErrTVJournalRequired
+		return nil, store.ErrTVJournalRequired
 	}
-	journal := TVImportJournal{RootFolderID: *target.RootFolderID, SourcePath: row.SourcePath, LibraryPath: *target.LibraryPath,
+	journal := store.TVImportJournal{RootFolderID: *target.RootFolderID, SourcePath: row.SourcePath, LibraryPath: *target.LibraryPath,
 		SHA256: row.Sha256, SizeBytes: row.SizeBytes}
-	file, err := tx.recordTVFile(ctx, journal, transfer, target.ItemSlotID)
+	file, err := recordTVFile(ctx, tx, journal, transfer, target.ItemSlotID)
 	if err != nil {
 		return nil, err
 	}

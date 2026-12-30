@@ -1,7 +1,11 @@
-package app
+package tv
 
 import (
-	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"errors"
@@ -30,93 +34,94 @@ import (
 )
 
 var (
-	errTVPackPayload   = errors.New("TV pack requires the exact settled NZBFast payload")
+	ErrPackPayload     = errors.New("TV pack requires the exact settled NZBFast payload")
 	errTVPackEncrypted = errors.New("TV pack payload is encrypted")
 )
 
-type tvPackImportArgs struct {
+type PackImportArgs struct {
 	GrabID string `json:"grabId" river:"unique"`
 }
 
-func (tvPackImportArgs) Kind() string { return "tv_pack_import" }
+func (PackImportArgs) Kind() string { return "tv_pack_import" }
 
 // InsertOpts puts pack imports in the io queue (IMP-093), unique like
 // submissions.
-func (tvPackImportArgs) InsertOpts() river.InsertOpts {
-	opts := tvPackArgs{}.InsertOpts()
-	opts.Queue = ioQueue
+func (PackImportArgs) InsertOpts() river.InsertOpts {
+	opts := PackArgs{}.InsertOpts()
+	opts.Queue = workflow.IOQueue
 	return opts
 }
 
-// enqueueTVPackImport is the private handoff for a settled reservation. It can
+// EnqueueImport is the private handoff for a settled reservation. It can
 // also recreate a job after a full logical restore. Submission queues the
 // same job itself when it records the settled payload (handOffTVPackImport).
-func (app *App) enqueueTVPackImport(ctx context.Context, id string) error {
+func (app *Packs) EnqueueImport(ctx context.Context, id string, principal access.Principal) error {
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
-		row, err := store.ReadTVPack(ctx, tx.Catalog, id)
+		row, err := downloadrow.ReadTVPack(ctx, tx.Catalog, id)
 		if ent.IsNotFound(err) {
-			return tv.ErrPackUnavailable
+			return ErrPackUnavailable
 		}
 		if err != nil {
 			return err
 		}
 		pack := row.Edges.TvPack
-		principal := requestPrincipal(ctx)
 		// An automatic pack has no requester; grab authority alone suffices.
 		if pack.RequesterID != nil && *pack.RequesterID != principal.UserID || principal.TOTPEnrolmentRequired {
-			return tv.ErrPackUnavailable
+			return ErrPackUnavailable
 		}
-		if _, err := app.tvSearch().AuthorizePackGrab(ctx, tx.Catalog, pack.TitleSlotID, pack.RootFolderID, requestPrincipal(ctx).UserID); err != nil {
+		if _, err := app.search.AuthorizePackGrab(ctx, tx.Catalog, pack.TitleSlotID, pack.RootFolderID, principal.UserID); err != nil {
 			return err
 		}
 		if row.Phase == download.PhaseImported {
 			return nil
 		}
-		if err := checkTVPackPayload(row); err != nil {
+		if err := CheckPackPayload(row); err != nil {
 			return err
 		}
-		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, tvPackImportArgs{GrabID: id}, nil)
+		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, PackImportArgs{GrabID: id}, nil)
 		return err
 	})
 }
 
-// checkTVPackPayload requires a pack Download (read with store.ReadTVPack)
+// CheckPackPayload requires a pack Download (read with downloadrow.ReadTVPack)
 // whose payload is settled for import under its own client identity.
-func checkTVPackPayload(row *ent.Download) error {
+func CheckPackPayload(row *ent.Download) error {
 	if row.NzbURL == "" {
-		return tv.ErrPackRestored
+		return ErrPackRestored
 	}
 	marker, err := uuid.Parse(row.ID)
 	if err != nil || marker == uuid.Nil || marker.String() != row.ID || row.Phase != download.PhaseImporting ||
 		row.Edges.TvPack == nil || !row.AddIntent || row.Edges.TvPack.OfferSnapshot == nil || row.ClientID == "" || row.ClientID == row.HeldClientID {
-		return errTVPackPayload
+		return ErrPackPayload
 	}
 	return nil
 }
 
-type tvPackImportWorker struct {
-	river.WorkerDefaults[tvPackImportArgs]
-	app *App
+type PackImportWorker struct {
+	river.WorkerDefaults[PackImportArgs]
+	service func() *Packs
 }
 
-func (*tvPackImportWorker) Timeout(*river.Job[tvPackImportArgs]) time.Duration { return tvFileTimeout }
+func (*PackImportWorker) Timeout(*river.Job[PackImportArgs]) time.Duration {
+	return workflow.TVFileTimeout
+}
 
-type tvPackImportAttempt struct {
-	app     *App
-	job     *river.Job[tvPackImportArgs]
-	fence   store.Fence
-	version int64
+type PackImportAttempt struct {
+	app     *Packs
+	Job     *river.Job[PackImportArgs]
+	Fence   store.Fence
+	Version int64
 	// keys holds the series' title key and, while copying, a root I/O slot
 	// (IMP-093, IMP-094).
 	keys   *jobkey.Ring
 	rootID string
 }
 
-func (worker *tvPackImportWorker) Work(ctx context.Context, job *river.Job[tvPackImportArgs]) error {
-	app := worker.app
-	row, err := store.ReadTVPack(ctx, app.store.Catalog, job.Args.GrabID)
+func (worker *PackImportWorker) Work(ctx context.Context, job *river.Job[PackImportArgs]) error {
+	app := worker.service()
+	row, err := downloadrow.ReadTVPack(ctx, app.store.Catalog, job.Args.GrabID)
 	if ent.IsNotFound(err) {
-		return river.JobCancel(tv.ErrPackUnavailable)
+		return river.JobCancel(ErrPackUnavailable)
 	}
 	if err != nil {
 		return err
@@ -132,30 +137,30 @@ func (worker *tvPackImportWorker) Work(ctx context.Context, job *river.Job[tvPac
 		return err
 	}
 	// The claim ended any earlier attempt; read the version it left.
-	if row, err = store.ReadTVPack(ctx, app.store.Catalog, job.Args.GrabID); err != nil {
+	if row, err = downloadrow.ReadTVPack(ctx, app.store.Catalog, job.Args.GrabID); err != nil {
 		return err
 	}
-	work := tvPackImportAttempt{app: app, job: job, fence: fence, version: row.Version, keys: keys, rootID: pack.RootFolderID}
+	work := PackImportAttempt{app: app, Job: job, Fence: fence, Version: row.Version, keys: keys, rootID: pack.RootFolderID}
 	if row.Phase == download.PhaseImported {
-		return work.complete(ctx)
+		return work.Complete(ctx)
 	}
-	if err := checkTVPackPayload(row); err != nil {
+	if err := CheckPackPayload(row); err != nil {
 		return river.JobCancel(err)
 	}
-	journal, err := readPackJournal(ctx, app.store.Catalog, row.ID)
+	journal, err := ReadPackJournal(ctx, app.store.Catalog, row.ID)
 	if err != nil {
 		return err
 	}
 	if len(journal) == 0 {
-		if row.UsenetTarget != "" && row.UsenetTarget != app.nzbfastTarget {
-			return waitForClientTarget(ctx, app.store, fence, job, func(tx *store.Tx) error {
+		if row.UsenetTarget != "" && row.UsenetTarget != app.runtime.UsenetTarget {
+			return workflow.WaitForClientTarget(ctx, app.store, fence, job, func(tx *store.Tx) error {
 				if err := work.keys.Check(ctx, tx.SQL); err != nil {
 					return err
 				}
-				return recordBlockedSubmission(ctx, tx, row)
+				return app.ports.RecordBlockedSubmission(ctx, tx, row)
 			})
 		}
-		journal, err = work.plan(ctx, row)
+		journal, err = work.Plan(ctx, row)
 		if errors.Is(err, errTVPackEncrypted) {
 			return store.Complete(ctx, app.store, fence, job, func(tx *store.Tx) error {
 				return work.changePack(ctx, tx, download.PhaseFailed, nzbfast.DetailEncrypted, func(tx *store.Tx, updated *ent.Download) error {
@@ -169,41 +174,41 @@ func (worker *tvPackImportWorker) Work(ctx context.Context, job *river.Job[tvPac
 	}
 	for _, op := range journal {
 		if op.FileID == nil {
-			if err := work.apply(ctx, op.ID, false); err != nil {
+			if err := work.Apply(ctx, op.ID, false); err != nil {
 				return work.refuseOr(ctx, err)
 			}
 		}
 		if !op.Cleaned {
-			if err := work.apply(ctx, op.ID, true); err != nil {
+			if err := work.Apply(ctx, op.ID, true); err != nil {
 				return err
 			}
 		}
 	}
-	return work.complete(ctx)
+	return work.Complete(ctx)
 }
 
-func readPackJournal(ctx context.Context, catalog *ent.Client, id string) ([]*ent.TVPackPlacement, error) {
+func ReadPackJournal(ctx context.Context, catalog *ent.Client, id string) ([]*ent.TVPackPlacement, error) {
 	return catalog.TVPackPlacement.Query().Where(tvpackplacement.DownloadIDEQ(id)).Order(tvpackplacement.ByOrdinal()).All(ctx)
 }
 
-func (work tvPackImportAttempt) reservation(ctx context.Context, tx *store.Tx) (*ent.Download, error) {
-	row, err := store.ReadTVPack(ctx, tx.Catalog, work.job.Args.GrabID)
+func (work PackImportAttempt) reservation(ctx context.Context, tx *store.Tx) (*ent.Download, error) {
+	row, err := downloadrow.ReadTVPack(ctx, tx.Catalog, work.Job.Args.GrabID)
 	if err != nil {
 		return nil, err
 	}
-	if row.Version != work.version {
+	if row.Version != work.Version {
 		return nil, store.ErrStaleClaim
 	}
-	return row, checkTVPackPayload(row)
+	return row, CheckPackPayload(row)
 }
 
-func (work tvPackImportAttempt) transaction(ctx context.Context, callback func(*store.Tx, *ent.Download, *tvPackImportSnapshot) error) error {
+func (work PackImportAttempt) Transact(ctx context.Context, callback func(*store.Tx, *ent.Download, *PackImportSnapshot) error) error {
 	// Follow the root configuration writer's lock order. The catalog and
 	// River locks also cover publication, so a superseded attempt cannot write.
-	work.app.rootMu.RLock()
-	defer work.app.rootMu.RUnlock()
+	work.app.runtime.Roots.RLock()
+	defer work.app.runtime.Roots.RUnlock()
 	return work.app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
+		if err := work.app.store.CheckFence(ctx, tx, work.Fence, work.Job.JobRow); err != nil {
 			return err
 		}
 		if err := work.keys.Check(ctx, tx.SQL); err != nil {
@@ -221,10 +226,10 @@ func (work tvPackImportAttempt) transaction(ctx context.Context, callback func(*
 	})
 }
 
-func (work tvPackImportAttempt) plan(ctx context.Context, row *ent.Download) ([]*ent.TVPackPlacement, error) {
-	client, ok := work.app.downloader.(tvDownloader)
+func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*ent.TVPackPlacement, error) {
+	client, ok := work.app.runtime.Downloader.(UsenetClient)
 	if !ok {
-		return nil, errTVPackPayload
+		return nil, ErrPackPayload
 	}
 	found, err := client.Observe(ctx, row.ID, row.ClientID)
 	if err != nil {
@@ -234,24 +239,24 @@ func (work tvPackImportAttempt) plan(ctx context.Context, row *ent.Download) ([]
 		return nil, errTVPackEncrypted
 	}
 	if found.Phase != "importing" || found.Detail != "history_settled" || found.ClientID != row.ClientID {
-		return nil, errTVPackPayload
+		return nil, ErrPackPayload
 	}
-	directory, err := work.app.files.DownloadDir(found.Storage, nzbfast.TVCategory, row.ID)
+	directory, err := work.app.runtime.Files.DownloadDir(found.Storage, nzbfast.TVCategory, row.ID)
 	if err != nil {
 		return nil, err
 	}
-	payload, err := listPackPayload(ctx, work.app.files, directory)
+	payload, err := listPackPayload(ctx, work.app.runtime.Files, directory)
 	if err != nil {
 		return nil, err
 	}
 	var journal []*ent.TVPackPlacement
 	var plan tvimportplan.Plan
-	err = work.transaction(ctx, func(tx *store.Tx, row *ent.Download, snapshot *tvPackImportSnapshot) error {
-		journal, err = readPackJournal(ctx, tx.Catalog, row.ID)
+	err = work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
+		journal, err = ReadPackJournal(ctx, tx.Catalog, row.ID)
 		if err != nil || len(journal) != 0 {
 			return err
 		}
-		plan, err = tvimportplan.Build(work.app.releaseParser, snapshot.auth, snapshot.current, payload)
+		plan, err = tvimportplan.Build(work.app.runtime.Parser, snapshot.auth, snapshot.current, payload)
 		return err
 	})
 	if err != nil || len(journal) != 0 {
@@ -261,24 +266,24 @@ func (work tvPackImportAttempt) plan(ctx context.Context, row *ent.Download) ([]
 	fingerprints := make(map[string]placement.Fingerprint, len(plan.Placements))
 	for _, op := range plan.Placements {
 		source := filepath.Join(directory, filepath.FromSlash(op.Source))
-		fingerprint, err := work.app.files.Inspect(ctx, source)
+		fingerprint, err := work.app.runtime.Files.Inspect(ctx, source)
 		if err != nil {
 			return nil, err
 		}
 		fingerprints[op.Source] = fingerprint
 	}
 
-	err = work.transaction(ctx, func(tx *store.Tx, row *ent.Download, snapshot *tvPackImportSnapshot) error {
-		journal, err = readPackJournal(ctx, tx.Catalog, row.ID)
+	err = work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
+		journal, err = ReadPackJournal(ctx, tx.Catalog, row.ID)
 		if err != nil || len(journal) != 0 {
 			return err
 		}
-		root, err := work.app.files.OpenPackLibrary(snapshot.root.Path, snapshot.root.Marker)
+		root, err := work.app.runtime.Files.OpenPackLibrary(snapshot.root.Path, snapshot.root.Marker)
 		if err != nil {
 			return err
 		}
 		defer root.Close()
-		plan, err := tvimportplan.Build(work.app.releaseParser, snapshot.auth, snapshot.current, payload)
+		plan, err := tvimportplan.Build(work.app.runtime.Parser, snapshot.auth, snapshot.current, payload)
 		if err != nil {
 			return err
 		}
@@ -304,7 +309,7 @@ func (work tvPackImportAttempt) plan(ctx context.Context, row *ent.Download) ([]
 			source := filepath.Join(directory, filepath.FromSlash(op.Source))
 			fingerprint, inspected := fingerprints[op.Source]
 			if !inspected {
-				return tv.ErrPackStale
+				return ErrPackStale
 			}
 			creates = append(creates, tx.Catalog.TVPackPlacement.Create().SetID(uuid.New()).SetDownloadID(row.ID).SetOrdinal(i).
 				SetRootMarker(snapshot.root.Marker).SetSourcePath(filepath.ToSlash(source)).SetLibraryPath(op.Destination).
@@ -316,34 +321,34 @@ func (work tvPackImportAttempt) plan(ctx context.Context, row *ent.Download) ([]
 	return journal, err
 }
 
-func (work tvPackImportAttempt) apply(ctx context.Context, id uuid.UUID, clean bool) (result error) {
+func (work PackImportAttempt) Apply(ctx context.Context, id uuid.UUID, clean bool) (result error) {
 	if !clean {
-		release, err := holdRootSlot(ctx, work.keys, work.rootID)
+		release, err := libraryroots.HoldRootSlot(ctx, work.keys, work.rootID, work.app.runtime.RootWait)
 		if err != nil {
 			return err
 		}
 		defer release()
-		attempt, err := work.preparePlacement(ctx, id)
+		attempt, err := work.PreparePlacement(ctx, id)
 		if err != nil || attempt == nil {
 			return err
 		}
-		defer func() { result = errors.Join(result, attempt.close()) }()
-		return work.transaction(ctx, func(tx *store.Tx, row *ent.Download, snapshot *tvPackImportSnapshot) error {
-			return work.record(ctx, tx, row, snapshot, attempt)
+		defer func() { result = errors.Join(result, attempt.Close()) }()
+		return work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
+			return work.Record(ctx, tx, row, snapshot, attempt)
 		})
 	}
-	return work.transaction(ctx, func(tx *store.Tx, row *ent.Download, snapshot *tvPackImportSnapshot) error {
+	return work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
 		op, err := packOperation(ctx, tx, row, snapshot, id)
 		if err != nil {
 			return err
 		}
 		if op.FileID == nil {
-			return tv.ErrPackStale
+			return ErrPackStale
 		}
 		if op.Cleaned {
 			return nil
 		}
-		root, err := work.app.files.OpenPackLibrary(snapshot.root.Path, op.RootMarker)
+		root, err := work.app.runtime.Files.OpenPackLibrary(snapshot.root.Path, op.RootMarker)
 		if err != nil {
 			return err
 		}
@@ -358,7 +363,7 @@ func (work tvPackImportAttempt) apply(ctx context.Context, id uuid.UUID, clean b
 	})
 }
 
-func packOperation(ctx context.Context, tx *store.Tx, row *ent.Download, snapshot *tvPackImportSnapshot, id uuid.UUID) (*ent.TVPackPlacement, error) {
+func packOperation(ctx context.Context, tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot, id uuid.UUID) (*ent.TVPackPlacement, error) {
 	op, err := tx.Catalog.TVPackPlacement.Get(ctx, id)
 	if err != nil {
 		return nil, err
@@ -366,7 +371,7 @@ func packOperation(ctx context.Context, tx *store.Tx, row *ent.Download, snapsho
 	sourcePrefix := nzbfast.TVCategory + "/" + row.ID + "/"
 	if op.DownloadID != row.ID || op.RootMarker != snapshot.root.Marker ||
 		!strings.HasPrefix(op.SourcePath, sourcePrefix) || !strings.HasPrefix(op.LibraryPath, row.Edges.TvPack.PlacementPath+"/") {
-		return nil, tv.ErrPackStale
+		return nil, ErrPackStale
 	}
 	return op, nil
 }
@@ -378,14 +383,14 @@ type tvPackPlacementAttempt struct {
 	prepared *placement.PreparedPack
 }
 
-func (attempt *tvPackPlacementAttempt) close() error {
+func (attempt *tvPackPlacementAttempt) Close() error {
 	return errors.Join(attempt.prepared.Close(), attempt.target.Close())
 }
 
-func (work tvPackImportAttempt) preparePlacement(ctx context.Context, id uuid.UUID) (*tvPackPlacementAttempt, error) {
+func (work PackImportAttempt) PreparePlacement(ctx context.Context, id uuid.UUID) (*tvPackPlacementAttempt, error) {
 	attempt := &tvPackPlacementAttempt{}
 	var reserve int64
-	err := work.transaction(ctx, func(tx *store.Tx, row *ent.Download, snapshot *tvPackImportSnapshot) error {
+	err := work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
 		op, err := packOperation(ctx, tx, row, snapshot, id)
 		if err != nil || op.FileID != nil {
 			return err
@@ -397,7 +402,7 @@ func (work tvPackImportAttempt) preparePlacement(ctx context.Context, id uuid.UU
 		if err != nil {
 			return err
 		}
-		root, err := work.app.files.OpenPackLibrary(snapshot.root.Path, op.RootMarker)
+		root, err := work.app.runtime.Files.OpenPackLibrary(snapshot.root.Path, op.RootMarker)
 		if err != nil {
 			return err
 		}
@@ -419,10 +424,10 @@ func (work tvPackImportAttempt) preparePlacement(ctx context.Context, id uuid.UU
 	// Only an attempt-private temporary file can be written here. Recheck all
 	// publication conditions after the long copy or replay verification.
 	op := attempt.op
-	attempt.prepared, err = work.app.files.PreparePack(ctx, attempt.target, op.ID, placement.Effect{
+	attempt.prepared, err = work.app.runtime.Files.PreparePack(ctx, attempt.target, op.ID, placement.Effect{
 		Source: filepath.FromSlash(op.SourcePath), Destination: filepath.FromSlash(op.LibraryPath),
 		Fingerprint: placement.Fingerprint{Size: op.SizeBytes, SHA256: op.Sha256},
-		BeforeCopy:  downloads.ImportSpaceCheck(availableDirectoryBytes, op.SizeBytes, reserve),
+		BeforeCopy:  downloads.ImportSpaceCheck(work.app.ports.AvailableBytes, op.SizeBytes, reserve),
 	})
 	if err != nil {
 		return nil, errors.Join(err, attempt.target.Close())
@@ -435,8 +440,8 @@ func packCatalogPaths(ctx context.Context, catalog *ent.Client, rootID string) (
 	return catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID)).Select(catalogfile.FieldPath).Strings(ctx)
 }
 
-func (work tvPackImportAttempt) checkDestination(ctx context.Context, snapshot *tvPackImportSnapshot, destination string, paths []string) error {
-	if err := work.app.rootMu.Adoption().CheckWrite(ctx, filepath.Join(snapshot.root.Path, filepath.FromSlash(destination))); err != nil {
+func (work PackImportAttempt) checkDestination(ctx context.Context, snapshot *PackImportSnapshot, destination string, paths []string) error {
+	if err := work.app.runtime.Roots.Adoption().CheckWrite(ctx, filepath.Join(snapshot.root.Path, filepath.FromSlash(destination))); err != nil {
 		return placement.ErrConflict
 	}
 	for _, other := range paths {
@@ -446,20 +451,20 @@ func (work tvPackImportAttempt) checkDestination(ctx context.Context, snapshot *
 				break
 			}
 			if a[i] != b[i] || i == len(a)-1 || i == len(b)-1 {
-				return store.ErrTVImportPathTaken
+				return tvcatalog.ErrTVImportPathTaken
 			}
 		}
 	}
 	return nil
 }
 
-func (work tvPackImportAttempt) checkPackRecord(ctx context.Context, tx *store.Tx, snapshot *tvPackImportSnapshot, op *ent.TVPackPlacement) error {
+func (work PackImportAttempt) checkPackRecord(ctx context.Context, tx *store.Tx, snapshot *PackImportSnapshot, op *ent.TVPackPlacement) error {
 	if len(op.ItemSlotIds) == 0 {
-		return tv.ErrPackStale
+		return ErrPackStale
 	}
 	for _, id := range op.ItemSlotIds {
 		if !slices.ContainsFunc(snapshot.auth.Gain, func(itemID int64) bool { return snapshot.gains[itemID].ID == id }) {
-			return tv.ErrPackStale
+			return ErrPackStale
 		}
 	}
 	if err := snapshot.missing(ctx, tx.Catalog, op.ItemSlotIds); err != nil {
@@ -472,7 +477,7 @@ func (work tvPackImportAttempt) checkPackRecord(ctx context.Context, tx *store.T
 	return work.checkDestination(ctx, snapshot, op.LibraryPath, paths)
 }
 
-func (work tvPackImportAttempt) record(ctx context.Context, tx *store.Tx, row *ent.Download, snapshot *tvPackImportSnapshot, attempt *tvPackPlacementAttempt) error {
+func (work PackImportAttempt) Record(ctx context.Context, tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot, attempt *tvPackPlacementAttempt) error {
 	planned := attempt.op
 	op, err := packOperation(ctx, tx, row, snapshot, planned.ID)
 	if err != nil || op.FileID != nil {
@@ -481,23 +486,23 @@ func (work tvPackImportAttempt) record(ctx context.Context, tx *store.Tx, row *e
 	if snapshot.root.Path != attempt.rootPath || op.RootMarker != planned.RootMarker ||
 		op.SourcePath != planned.SourcePath || op.LibraryPath != planned.LibraryPath ||
 		op.SizeBytes != planned.SizeBytes || op.Sha256 != planned.Sha256 || !slices.Equal(op.ItemSlotIds, planned.ItemSlotIds) {
-		return tv.ErrPackStale
+		return ErrPackStale
 	}
 	if err := work.checkPackRecord(ctx, tx, snapshot, op); err != nil {
 		return err
 	}
-	root, err := work.app.files.OpenPackLibrary(snapshot.root.Path, op.RootMarker)
+	root, err := work.app.runtime.Files.OpenPackLibrary(snapshot.root.Path, op.RootMarker)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	work.app.SuppressWatch(snapshot.root.ID, op.LibraryPath)
+	work.app.ports.SuppressWatch(snapshot.root.ID, op.LibraryPath)
 	if err := attempt.prepared.Publish(ctx, root); err != nil {
 		return err
 	}
 	// Pack sources are kept: a pack file is always a private reflink or copy.
-	if err := tx.RecordTVPackPlacement(ctx, snapshot.root.ID, op, store.FileTransfer{Method: catalogfile.Transfer(attempt.prepared.Method())}); err != nil {
+	if err := tvcatalog.RecordTVPackPlacement(ctx, tx, snapshot.root.ID, op, store.FileTransfer{Method: catalogfile.Transfer(attempt.prepared.Method())}); err != nil {
 		return err
 	}
-	return work.app.enqueueMetadata(ctx, tx, importing.TVWriteMetadataAction, 0, row.ID, valueOf(row.Edges.TvPack.RequesterID), snapshot.root.ID)
+	return work.app.ports.EnqueueMetadata(ctx, tx, importing.TVWriteMetadataAction, 0, row.ID, valueOf(row.Edges.TvPack.RequesterID), snapshot.root.ID)
 }

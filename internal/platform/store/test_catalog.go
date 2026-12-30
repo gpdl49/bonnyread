@@ -6,12 +6,20 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	entsql "entgo.io/ent/dialect/sql"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+
+	"ariga.io/atlas/sql/migrate"
+	"entgo.io/ent/dialect"
 
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
@@ -143,4 +151,45 @@ func buildTestCatalog(ctx context.Context) []byte {
 		return nil
 	}
 	return data
+}
+
+// OpenTestCatalogBefore opens a historical fixture database and applies the
+// embedded migrations up to the predecessor of the named migration.
+func OpenTestCatalogBefore(ctx context.Context, state string, config DatabaseConfig, suffix string) (*Store, error) {
+	engine := dialect.SQLite
+	if config.IsPostgres() {
+		engine = dialect.Postgres
+	}
+	dir, err := catalogMigrationDir(engine)
+	if err != nil {
+		return nil, err
+	}
+	files, err := dir.Files()
+	if err != nil {
+		return nil, err
+	}
+	at := slices.IndexFunc(files, func(file migrate.File) bool { return strings.HasSuffix(file.Name(), suffix) })
+	if at < 1 {
+		return nil, fmt.Errorf("missing %s or its predecessors", suffix)
+	}
+	old := &Store{}
+	if config.IsPostgres() {
+		pool, db, err := config.openPostgres(ctx)
+		if err != nil {
+			return nil, err
+		}
+		old.postgres = pool
+		old.State = &State{DB: db, close: func() error { err := db.Close(); pool.Close(); return err }}
+	} else {
+		db, err := storage.Open(ctx, state)
+		if err != nil {
+			return nil, err
+		}
+		old.State = &State{DB: db.DB, close: db.Close}
+	}
+	old.Catalog = ent.NewClient(ent.Driver(entsql.OpenDB(engine, old.State.DB)))
+	if err := migrateCatalogDialect(ctx, old.State.DB, engine, files[at-1].Version()); err != nil {
+		return nil, errors.Join(err, old.Close())
+	}
+	return old, nil
 }

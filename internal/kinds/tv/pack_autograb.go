@@ -2,6 +2,7 @@ package tv
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 
@@ -34,7 +35,7 @@ func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *S
 	offer.PublishedAt = j.Release.PublishedAt
 	offer.Seeders = j.Release.Attributes["seeders"]
 	offer.Peers = j.Release.Attributes["peers"]
-	pack, err := tx.ClaimTVPackGrab(ctx, 0, time.Time{}, "", model.Release{
+	pack, err := tvcatalog.ClaimTVPackGrab(ctx, tx, 0, time.Time{}, "", model.Release{
 		ID: j.Key, Title: j.Release.Title, SizeBytes: j.Release.Size, Protocol: model.ProtocolUsenet,
 		NZBURL: link, Matched: true, Accepted: true, Reasons: j.decision.Reasons(), TVPack: offer,
 	})
@@ -47,7 +48,7 @@ func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *S
 	if err := PublishDownload(ctx, tx, pack, "created"); err != nil {
 		return nil, "", err
 	}
-	if err := s.enqueuePack(ctx, tx, pack.ID); err != nil {
+	if _, err := s.db.Queue.InsertTx(ctx, tx.SQL, PackArgs{GrabID: pack.ID}, nil); err != nil {
 		return nil, "", err
 	}
 	return pack, "", nil

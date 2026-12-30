@@ -258,15 +258,15 @@ func TestRefreshTVSeriesPreservesOtherData(t *testing.T) {
 			}
 		}
 		series := mustIngest(t, db, ingestFixture(), true)
-		show, err := db.CreateTVTitle(ctx, store.TVTitleInput{SeriesID: series.ID, UseSceneNumbering: new(true), IncludeSpecials: true})
+		show, err := CreateTVTitle(ctx, db, TVTitleInput{SeriesID: series.ID, UseSceneNumbering: new(true), IncludeSpecials: true})
 		must(err)
 		must(db.Catalog.RootFolder.Create().SetID("tv").SetPath("/fixtures/tv").SetMarker(uuid.New()).SetMediaKind(rootfolder.MediaKindTv).Exec(ctx))
 		must(db.Catalog.SlotDefinition.Create().SetID("tv-hd").SetName("HD").SetMediaKind(slotdefinition.MediaKindTv).
 			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("HD").Exec(ctx))
-		slot, err := db.CreateTVTitleSlot(ctx, store.TVTitleSlotInput{TitleID: show.ID, SlotDefinitionID: "tv-hd", RootFolderID: "tv",
+		slot, err := CreateTVTitleSlot(ctx, db, TVTitleSlotInput{TitleID: show.ID, SlotDefinitionID: "tv-hd", RootFolderID: "tv",
 			Path: "Paper Lighthouse", QualityProfileID: 1, Monitored: new(false), SeasonFolder: new(false)})
 		must(err)
-		alias, err := db.CreateTVSceneTitle(ctx, store.TVSceneTitleInput{SeriesID: series.ID, Title: "Lighthouse S2",
+		alias, err := CreateTVSceneTitle(ctx, db, TVSceneTitleInput{SeriesID: series.ID, Title: "Lighthouse S2",
 			Source: alttitle.SourceXem, Usage: alttitle.UsageParse, SeasonScope: 2})
 		must(err)
 		userAlias, err := db.Catalog.AltTitle.Create().SetEntityID(series.ID).SetTitle("Lamp Show").SetCleanTitle("lamp show").

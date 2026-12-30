@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -264,12 +266,12 @@ func TestNZBFastPackCleanupVerifiesPlacements(t *testing.T) {
 			f.finish("Harbor.Signal.S01E02.mkv")
 			s := f.app.store
 			jobID := queueImportPack(t, f.app, ctx, f.pack.ID)
-			f.must((&tvPackImportWorker{app: f.app}).Work(f.workCtx, startPackImport(t, s, jobID, f.pack.ID)))
+			f.must((tv.NewPackImportWorker(f.app.tvPacks)).Work(f.workCtx, startPackImport(t, s, jobID, f.pack.ID)))
 			f.row = s.Catalog.Download.GetX(ctx, f.pack.ID)
 			f.want(download.PhaseImported, "library_files_recorded")
 			deleteData := 1
 			if missing {
-				journal, err := readPackJournal(ctx, s.Catalog, f.pack.ID)
+				journal, err := tv.ReadPackJournal(ctx, s.Catalog, f.pack.ID)
 				f.must(err)
 				if len(journal) != 1 {
 					t.Fatalf("import recorded %d placements, want one", len(journal))

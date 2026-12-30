@@ -315,7 +315,7 @@ func TestMetadataWriterTVPackImport(t *testing.T) {
 		work, journal := f.planPackImport(queueImportPack(t, f.app, ctx, f.pack.ID))
 		// The second placement holds two episodes in one file.
 		shared := journal[0]
-		f.must(work.apply(f.workCtx, shared.ID, false))
+		f.must(work.Apply(f.workCtx, shared.ID, false))
 		jobs := metadataJobs(t, f.app)
 		if len(jobs) != 1 || jobs[0].Action != importing.TVWriteMetadataAction || jobs[0].Target != f.pack.ID {
 			t.Fatalf("metadata jobs = %+v", jobs)

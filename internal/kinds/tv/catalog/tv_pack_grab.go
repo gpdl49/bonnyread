@@ -1,9 +1,11 @@
-package store
+package catalog
 
 import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -12,8 +14,6 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
@@ -30,14 +30,14 @@ import (
 // job, that job's creation time and the requester; an automatic grab
 // (EVL-093) passes none of them. The returned Download has its TVPack and
 // targets loaded.
-func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCreatedAt time.Time, requester string, release model.Release) (*ent.Download, error) {
+func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searchCreatedAt time.Time, requester string, release model.Release) (*ent.Download, error) {
 	indexerID, ok := downloadrow.TVReleaseIndexer(release)
 	offer := release.TVPack
 	automatic := searchJobID == 0 && searchCreatedAt.IsZero() && requester == ""
 	interactive := searchJobID > 0 && !searchCreatedAt.IsZero() && requester != ""
 	if !ok || release.Protocol != model.ProtocolUsenet || offer == nil || len(offer.Targets) == 0 ||
 		(!offer.FullSeason && len(offer.Targets) < 2) || automatic == interactive {
-		return nil, ErrTVReleaseInvalid
+		return nil, store.ErrTVReleaseInvalid
 	}
 	prior, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.TitleSlotIDEQ(offer.TitleSlotID),
 		tvpackdownload.ReleaseIDEQ(release.ID)).Exist(ctx)
@@ -45,10 +45,10 @@ func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCrea
 		return nil, err
 	}
 	if prior {
-		return nil, ErrTVReleaseUsed
+		return nil, store.ErrTVReleaseUsed
 	}
 
-	slotIDs, err := tx.tvPackTargetIDs(ctx, offer)
+	slotIDs, err := tvPackTargetIDs(ctx, tx, offer)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCrea
 		return nil, err
 	}
 	if busy {
-		return nil, ErrTVSlotBusy
+		return nil, store.ErrTVSlotBusy
 	}
 
 	id, err := uuid.NewV7()
@@ -90,7 +90,7 @@ func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCrea
 	if _, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, row.ID, gains...); err != nil {
 		return nil, err
 	}
-	return ReadTVPack(ctx, tx.Catalog, row.ID)
+	return downloadrow.ReadTVPack(ctx, tx.Catalog, row.ID)
 }
 
 // TVPackGainSlots returns the ItemSlots of an offer's gain episodes in
@@ -105,16 +105,9 @@ func TVPackGainSlots(offer *model.TVPackOffer) []int64 {
 	return ids
 }
 
-// ReadTVPack reads a season pack Download with its provenance and its
-// targets in ItemSlot order. A Download that is not a pack is not found.
-func ReadTVPack(ctx context.Context, client *ent.Client, id string) (*ent.Download, error) {
-	return client.Download.Query().Where(download.IDEQ(id), download.HasTvPack()).WithTvPack().
-		WithTargets(func(q *ent.DownloadTargetQuery) { q.Order(downloadtarget.ByItemSlotID()) }).Only(ctx)
-}
-
 // The store also guards the shape of the footprint supplied by the evaluator.
 // A malformed target cannot reserve a slot in another placement or season.
-func (tx *Tx) tvPackTargetIDs(ctx context.Context, offer *model.TVPackOffer) ([]int64, error) {
+func tvPackTargetIDs(ctx context.Context, tx *store.Tx, offer *model.TVPackOffer) ([]int64, error) {
 	bySlot := make(map[int64]int, len(offer.Targets))
 	episodeSeen := make(map[int]bool, len(offer.Targets))
 	slotIDs := make([]int64, 0, len(offer.Targets))
@@ -122,7 +115,7 @@ func (tx *Tx) tvPackTargetIDs(ctx context.Context, offer *model.TVPackOffer) ([]
 	for _, target := range offer.Targets {
 		if target.ItemSlotID <= 0 || target.Episode <= 0 || bySlot[target.ItemSlotID] > 0 ||
 			episodeSeen[target.Episode] || !offer.FullSeason && !target.Gain {
-			return nil, ErrTVReleaseInvalid
+			return nil, store.ErrTVReleaseInvalid
 		}
 		bySlot[target.ItemSlotID] = target.Episode
 		episodeSeen[target.Episode] = true
@@ -130,7 +123,7 @@ func (tx *Tx) tvPackTargetIDs(ctx context.Context, offer *model.TVPackOffer) ([]
 		hasGain = hasGain || target.Gain
 	}
 	if !hasGain {
-		return nil, ErrTVReleaseInvalid
+		return nil, store.ErrTVReleaseInvalid
 	}
 	slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDIn(slotIDs...), itemslot.MonitoredEQ(true),
 		itemslot.HasTitleSlotWith(titleslot.IDEQ(offer.TitleSlotID), titleslot.MonitoredEQ(true),
@@ -140,12 +133,12 @@ func (tx *Tx) tvPackTargetIDs(ctx context.Context, offer *model.TVPackOffer) ([]
 		return nil, err
 	}
 	if len(slots) != len(slotIDs) {
-		return nil, ErrTVSlotNotEligible
+		return nil, store.ErrTVSlotNotEligible
 	}
 	for _, slot := range slots {
 		info := slot.Edges.Item.Edges.EpisodeInfo
 		if info == nil || info.SeasonID != offer.SeasonID || info.EpisodeNumber != bySlot[slot.ID] {
-			return nil, ErrTVSlotNotEligible
+			return nil, store.ErrTVSlotNotEligible
 		}
 	}
 	return slotIDs, nil
@@ -160,8 +153,8 @@ var (
 // Bumping the Download's version through the compare-and-swap write also
 // fences a superseded worker without changing its phase, intent, client
 // identity, targets or placement journal (DLD-043).
-func (store *Store) RetryTVPackJob(ctx context.Context, tx *Tx, row *ent.Download, args river.JobArgs, kinds ...string) (*rivertype.JobRow, error) {
-	jobs, err := store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(kinds...).First(1).
+func RetryTVPackJob(ctx context.Context, db *store.Store, tx *store.Tx, row *ent.Download, args river.JobArgs, kinds ...string) (*rivertype.JobRow, error) {
+	jobs, err := db.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(kinds...).First(1).
 		Where(`args ->> 'grabId' = @id AND finalized_at IS NULL`, river.NamedArgs{"id": row.ID}))
 	if err != nil {
 		return nil, err
@@ -176,7 +169,7 @@ func (store *Store) RetryTVPackJob(ctx context.Context, tx *Tx, row *ent.Downloa
 	if err != nil {
 		return nil, err
 	}
-	inserted, err := store.Queue.InsertTx(ctx, tx.SQL, args, nil)
+	inserted, err := db.Queue.InsertTx(ctx, tx.SQL, args, nil)
 	if err != nil {
 		return nil, err
 	}

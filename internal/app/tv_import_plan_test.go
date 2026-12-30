@@ -95,7 +95,7 @@ func newTVImportFixture(t *testing.T, database store.DatabaseConfig, extraEpisod
 			continue
 		}
 		err = app.store.Transact(ctx, func(tx *store.Tx) error {
-			f.slot, _, err = tvcatalog.SetTVEpisodeMonitoring(ctx, tx, store.TVMonitoringInput{SeriesID: series.ID, EpisodeID: episode.ID,
+			f.slot, _, err = tvcatalog.SetTVEpisodeMonitoring(ctx, tx, model.TVMonitoringInput{SeriesID: series.ID, EpisodeID: episode.ID,
 				QualityProfileID: row.ID, RootFolderID: tvMonitoringRootID, SlotDefinitionID: tvMonitoringSlotID, Path: "shows/tvdb-101", Monitored: true})
 			return err
 		})

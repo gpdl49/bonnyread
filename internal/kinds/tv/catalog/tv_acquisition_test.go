@@ -195,7 +195,7 @@ func TestTVAcquisitionEligibility(t *testing.T) {
 				func() error {
 					return placement.Update().SetQualityProfileID(placement.QualityProfileID + 100).Exec(ctx)
 				},
-				func() error { return placement.Update().SetQualityProfileID(placement.QualityProfileID).Exec(ctx) }, store.ErrTVMonitoringProfileUnavailable},
+				func() error { return placement.Update().SetQualityProfileID(placement.QualityProfileID).Exec(ctx) }, model.ErrTVMonitoringProfileUnavailable},
 		} {
 			if err := tc.set(); err != nil {
 				t.Fatal(err)

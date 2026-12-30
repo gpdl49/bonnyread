@@ -1,0 +1,95 @@
+package tv
+
+import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+)
+
+// authorizeTVPackGrabJob reads the season recommendation job behind a pack
+// grab and checks, before any idempotency replay, that the caller requested
+// it and can still search its placement. prepareTVPackGrabTx then checks the
+// grab permission and evaluates the offer again.
+func (s *Search) AuthorizePackGrabJob(ctx context.Context, tx *store.Tx, jobID, requester string) (*rivertype.JobRow, error) {
+	id, err := ParseCatalogID(jobID)
+	if err != nil {
+		return nil, err
+	}
+	job, err := s.db.Queue.JobGetTx(ctx, tx.SQL, id)
+	if errors.Is(err, rivertype.ErrNotFound) {
+		return nil, SeasonSearchNotFound()
+	}
+	if err != nil {
+		return nil, err
+	}
+	var args workflow.Args
+	if job.Kind != args.Kind() || json.Unmarshal(job.EncodedArgs, &args) != nil || args.Action != workflow.TVSeasonSearchAction {
+		return nil, SeasonSearchNotFound()
+	}
+	if err := s.AuthorizeSeasonSearchJob(ctx, tx.Catalog, args, requester); err != nil {
+		return nil, err
+	}
+	return job, nil
+}
+
+// grabTVSeasonPack grabs a candidate of a season recommendation job: the
+// pack becomes one Download whose targets are its gain episodes (D30,
+// EVL-090), and its submission is queued in the same transaction. Grabbing
+// the same candidate again replies with the same reservation.
+func (s *Search) GrabSeasonPack(ctx context.Context, tx *store.Tx, job *rivertype.JobRow, candidateID string, principal access.Principal, origin func(context.Context, string, string) []byte) (PackReservation, error) {
+	if time.Since(job.CreatedAt) > managed.IndexerSearchTTL {
+		return PackReservation{}, problem(http.StatusUnprocessableEntity, "search_expired", "Season search results have expired.")
+	}
+	if job.State != rivertype.JobStateCompleted {
+		return PackReservation{}, problem(http.StatusConflict, "conflict", "Season search results are unavailable.")
+	}
+	row, created, err := s.PreparePackGrabTx(ctx, tx, PackRecommendationRef{
+		JobID: job.ID, SearchCreatedAt: job.CreatedAt, ReleaseID: candidateID,
+	}, principal)
+	if err != nil {
+		return PackReservation{}, packGrabProblem(err)
+	}
+	if created {
+		if err := PublishDownload(ctx, tx, row, "created"); err != nil {
+			return PackReservation{}, err
+		}
+	}
+	// A new pack, or one whose add was never committed, needs its submission
+	// job. The job is unique by Download while it is active.
+	if !row.AddIntent && !PackSubmissionDone(row.Phase) {
+		if _, err := s.db.Queue.InsertTx(ctx, tx.SQL, PackArgs{GrabID: row.ID}, &river.InsertOpts{Metadata: origin(ctx, GrabPermission, row.ID)}); err != nil {
+			return PackReservation{}, err
+		}
+	}
+	body, err := PackReservationView(ctx, tx.Catalog, row)
+	if err != nil {
+		return PackReservation{}, err
+	}
+	return body, nil
+}
+
+func packGrabProblem(err error) error {
+	switch {
+	case errors.Is(err, ErrPackUnavailable):
+		return problem(http.StatusNotFound, "not_found", "Season pack candidate not found.")
+	case errors.Is(err, ErrPackStale):
+		return problem(http.StatusConflict, "conflict", "The season pack offer changed. Search the season again.")
+	case errors.Is(err, ErrPackRestored):
+		return problem(http.StatusConflict, "conflict", "This season pack was restored without its release link.")
+	case errors.Is(err, store.ErrTVSlotBusy):
+		return problem(http.StatusConflict, "conflict", "Another download is active for an episode this pack would gain.")
+	default:
+		return GrabClaimProblem(err)
+	}
+}

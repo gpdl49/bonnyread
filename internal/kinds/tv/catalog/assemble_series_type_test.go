@@ -97,7 +97,7 @@ func TestDailySeriesTypeSuggestion(t *testing.T) {
 	}
 
 	// Creating a Title without a choice keeps the standard fallback.
-	implicit, err := db.CreateTVTitle(ctx, store.TVTitleInput{SeriesID: series.ID})
+	implicit, err := CreateTVTitle(ctx, db, TVTitleInput{SeriesID: series.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

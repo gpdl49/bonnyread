@@ -38,7 +38,6 @@ type DownloadRuntime struct {
 type DownloadPorts struct {
 	PublishDownload              func(context.Context, *store.Tx, *ent.Download, int64) error
 	StagingSubject               func(context.Context, *store.Tx, *ent.Download) (contract.Subject, error)
-	VerifyPack                   func(context.Context, *ent.Download) error
 	WriteFileMetadata            func(context.Context, int64, []metadatawriter.MetadataWriter) error
 	DownloadNetwork              downloads.NetworkHealth
 	TorrentClient                func(context.Context) (*torrenttransport.Connection, error)

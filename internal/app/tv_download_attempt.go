@@ -20,7 +20,6 @@ func (work attempt) tvAttempt() *tv.DownloadAttempt {
 	}, tv.DownloadPorts{
 		PublishDownload:              publishDownloadRow,
 		StagingSubject:               stagingSubject,
-		VerifyPack:                   work.verifyImportedPack,
 		WriteFileMetadata:            app.writeFileMetadata,
 		DownloadNetwork:              app.downloadNetwork,
 		TorrentClient:                app.torrentClient,
