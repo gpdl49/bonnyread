@@ -92,10 +92,10 @@ func (app *App) systemSchedules() []schedule.Def {
 	if app.registrar != nil {
 		return app.registrar.Schedules()
 	}
-	return app.systemScheduleDefaults(app.profileService().SeedDefaultsEnabled())
+	return app.systemScheduleDefaults(app.profileService().SeedDefaultsEnabled(), app.tvModule().RecoverySchedule())
 }
 
-func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
+func (app *App) systemScheduleDefaults(profileDefaults bool, tvRecovery schedule.Def) []schedule.Def {
 	interval := func(key, kind string, args any, every time.Duration, onStart bool) schedule.Def {
 		return schedule.Def{Key: key, Kind: kind, Args: args, SpecKind: schedule.Interval,
 			Spec: every.String(), Overlap: schedule.Skip, RunOnStart: onStart}
@@ -105,7 +105,7 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 			SpecKind: schedule.Cron, Spec: "15 4 * * *", TZ: "UTC", Overlap: schedule.Skip},
 		interval("system:notify.alerts", notify.AlertsKind, nil, time.Minute, true),
 		managed.DispatchSchedule(),
-		tv.ImportRecoverySchedule(),
+		tvRecovery,
 		scanning.Schedule(),
 		identity.AuditSchedule(),
 		identity.LoginThrottleSchedule(),

@@ -91,14 +91,6 @@ func externalIDs(ctx context.Context, catalog *ent.Client, owner predicate.Exter
 	return ids, err
 }
 
-// R8d composes the shared action and both metadata implementations.
-func (work attempt) writeMetadata(ctx context.Context) error {
-	if work.job.Args.Action != importing.TVWriteMetadataAction {
-		return work.movieAttempt().WriteMetadata(ctx, work.app.writeFileMetadata)
-	}
-	return work.tvAttempt().WriteMetadata(ctx)
-}
-
 func (app *App) writeFileMetadata(ctx context.Context, fileID int64, writers []metadatawriter.MetadataWriter) error {
 	return importing.WriteFileMetadata(ctx, app.store, app.stateDir, fileID, writers, loadSidecarSubject,
 		func(ctx context.Context, path string) error {
