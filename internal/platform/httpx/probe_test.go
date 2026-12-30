@@ -3,16 +3,20 @@ package httpx
 import (
 	"bufio"
 	"context"
+	"crypto/x509"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"testing"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/testproxy"
 )
 
-func TestProbeRemoteDNSAndProxyAuthentication(t *testing.T) {
+func TestProbeConnectProxyAuthenticationAndNoTargetData(t *testing.T) {
 	ctx := t.Context()
 	noLookup := func(_ context.Context, _, host string) ([]netip.Addr, error) {
 		t.Errorf("unexpected local lookup of %q", host)
@@ -197,4 +201,32 @@ func socksProbeFixture(conn net.Conn, reject bool) error {
 		return fmt.Errorf("received data in the SOCKS tunnel: %v", err)
 	}
 	return nil
+}
+
+func TestProbeWithPublicPolicyValidatesLocallyAndTunnelsTLS(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("the probe sent an HTTP request to the target")
+	}))
+	defer server.Close()
+	roots := x509.NewCertPool()
+	roots.AddCert(server.Certificate())
+	const ip = "192.0.2.42"
+	proxyURL := testproxy.New(t, "http", ip+":443", server.Listener.Addr().String())
+	// The httptest certificate is issued to example.com. The CONNECT
+	// destination must still be the separately validated public address.
+	target, ok := NewProbeTarget("https://example.com/private?token=ignored", Policy{
+		Class: Untrusted, RootCAs: roots, Proxy: &Proxy{Kind: "http", URL: proxyURL},
+	}, "fixture")
+	if !ok {
+		t.Fatal("configured target excluded")
+	}
+	got := target.probe(t.Context(), func(_ context.Context, _, host string) ([]netip.Addr, error) {
+		if host != "example.com" {
+			t.Errorf("resolved %q, want example.com", host)
+		}
+		return []netip.Addr{netip.MustParseAddr(ip)}, nil
+	})
+	if got.Reason != ProbeOK {
+		t.Fatalf("TLS handshake through checked tunnel = %+v", got)
+	}
 }

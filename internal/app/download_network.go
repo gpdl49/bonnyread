@@ -145,7 +145,7 @@ func (app *App) usenetOutage(ctx context.Context, row *ent.Download, detail stri
 	if row.TorrentTarget != "" {
 		return health.NetworkStatus{}
 	}
-	return app.downloadNetwork(ctx, row, detail == "native_failed")
+	return app.downloadNetwork(ctx, row, detail == "native_retry_pending" || detail == "native_failed")
 }
 
 func rememberUsenetOutage(ctx context.Context, tx *store.Tx, row *ent.Download, status health.NetworkStatus) error {

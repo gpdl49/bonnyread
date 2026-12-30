@@ -99,3 +99,18 @@ func RememberNetworkOutage(ctx context.Context, tx *store.Tx, id, reason string)
 func HadNetworkOutage(ctx context.Context, db *ent.Client, id string) (bool, error) {
 	return db.DownloadEvent.Query().Where(downloadevent.DownloadIDEQ(id), downloadevent.TypeEQ(NetworkDegradedEvent)).Exist(ctx)
 }
+
+// seedingUnregisteredTime returns the stored clock and the elapsed time the
+// rule may act on. An outage preserves the episode and makes it ineligible.
+func seedingUnregisteredTime(row *ent.Download, observed dlclient.Observation, caps dlclient.Caps,
+	now time.Time, poll time.Duration, healthState policy.Health) (stored, eligible int64) {
+	if healthState.Degraded() {
+		return row.UnregisteredSeconds, -1
+	}
+	if !caps.TrackerStatus || observed.Tracker != dlclient.TrackerUnregistered {
+		return 0, 0
+	}
+	elapsed := healthState.ObservationElapsed(now, row.ObservedAt, poll)
+	seconds := row.UnregisteredSeconds + int64(elapsed/time.Second)
+	return seconds, seconds
+}
