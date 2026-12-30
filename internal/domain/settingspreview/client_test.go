@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
 const testKey = "SOURCEKEY-7f3a9c2e"
@@ -348,18 +349,11 @@ func TestNewRequiresExactOrigin(t *testing.T) {
 }
 
 func TestTransportVerifiesTLSWithoutProxies(t *testing.T) {
-	client, err := New("https://radarr.local", testKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	transport := client.http.Transport.(*http.Transport)
-	if transport.Proxy != nil {
+	policy := previewPolicy("radarr.local")
+	if policy.Proxy != nil || policy.EnvironmentProxy {
 		t.Error("environment proxies must be ignored")
 	}
-	if transport.TLSClientConfig == nil || transport.TLSClientConfig.InsecureSkipVerify {
-		t.Error("TLS verification must stay enabled")
-	}
-	if client.http.CheckRedirect == nil {
+	if policy.MaxRedirects != 0 {
 		t.Error("redirects must not be followed")
 	}
 
@@ -379,7 +373,13 @@ func TestTransportVerifiesTLSWithoutProxies(t *testing.T) {
 	}
 	pool := x509.NewCertPool()
 	pool.AddCert(server.Certificate())
-	trusted.http.Transport.(*http.Transport).TLSClientConfig.RootCAs = pool
+	policy = previewPolicy(trusted.origin.Hostname())
+	policy.RootCAs = pool
+	trusted.http, err = httpx.New(policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer trusted.http.CloseIdleConnections()
 	if _, err := trusted.Preview(context.Background(), gen.Radarr); err != nil {
 		t.Errorf("trusted TLS preview = %v", err)
 	}

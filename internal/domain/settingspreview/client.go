@@ -75,16 +75,20 @@ func New(origin, key string) (*Client, error) {
 	if port := base.Port(); port != "" && !validPort(port) {
 		return nil, errors.New("invalid settings source origin or credential")
 	}
-	h, err := httpx.New(httpx.Policy{
-		Purpose: "settings-preview", Class: httpx.AdminConfigured, Host: base.Hostname(),
-		Timeout: 15 * time.Second, ResponseHeaderTimeout: 10 * time.Second,
-		MaxResponseBytes: maxResponse, DisableRetries: true, UserAgent: userAgent,
-		Logger: slog.New(slog.DiscardHandler), // Preview diagnostics are returned as endpoint issues.
-	})
+	h, err := httpx.New(previewPolicy(base.Hostname()))
 	if err != nil {
 		return nil, err
 	}
 	return &Client{origin: &url.URL{Scheme: base.Scheme, Host: base.Host}, key: key, http: h}, nil
+}
+
+func previewPolicy(host string) httpx.Policy {
+	return httpx.Policy{
+		Purpose: "settings-preview", Class: httpx.AdminConfigured, Host: host,
+		Timeout: 15 * time.Second, ResponseHeaderTimeout: 10 * time.Second,
+		MaxResponseBytes: maxResponse, DisableRetries: true, UserAgent: userAgent,
+		Logger: slog.New(slog.DiscardHandler), // Preview diagnostics are returned as endpoint issues.
+	}
 }
 
 func validKey(key string) bool {
