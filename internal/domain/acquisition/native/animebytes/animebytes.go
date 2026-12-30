@@ -126,12 +126,12 @@ func (t *tracker) search(ctx context.Context, search string, limit int) (respons
 		return response{}, err
 	}
 	trimmed := bytes.TrimSpace(body)
-	if len(trimmed) == 0 || trimmed[0] != '{' {
+	if native.HTMLResponse(trimmed) {
 		return response{}, native.Fail(native.ClassAuth)
 	}
 	var result response
 	if err := json.Unmarshal(trimmed, &result); err != nil {
-		return response{}, native.Fail(native.ClassTransient)
+		return response{}, native.Fail(native.ClassDefinition)
 	}
 	if result.Error != "" {
 		return response{}, classify(result.Error)

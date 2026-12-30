@@ -34,6 +34,7 @@ links: [https://tracker.invalid/]
 caps:
   categorymappings:
     - {id: 1, cat: Movies}
+    - {id: 2, cat: TV}
 search:
   paths:
     - path: ${path}
@@ -56,7 +57,11 @@ search:
   await search.press('Enter');
   const add = catalogue.getByRole('button', { name: 'Add Harbor Public', exact: true });
   await add.focus();
+  const created = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/api/v1/indexers' &&
+    response.request().method() === 'POST' && response.status() === 201);
   await page.keyboard.press('Enter');
+  expect(await (await created).json()).toMatchObject({ movieCategories: [2000], tvCategories: [5000] });
   await expect(catalogue.getByRole('status').filter({ hasText: 'Harbor Public added.' })).toBeVisible();
   await expect(indexers.getByRole('listitem').filter({ hasText: 'Cardigann (harbor-public)' })).toBeVisible();
   await expect(catalogue.getByRole('form', { name: 'Settings for Harbor Public' })).toHaveCount(0);

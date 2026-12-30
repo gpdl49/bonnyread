@@ -49,13 +49,6 @@ const (
 type FacetState = model.FacetState
 type Outcome = model.Outcome
 
-type RequestError struct {
-	Class   string
-	RetryAt time.Time
-}
-
-func (e *RequestError) Error() string { return "indexer request: " + e.Class }
-
 type Category = model.Category
 type Caps = model.Caps
 type Release = model.IndexerRelease
@@ -77,7 +70,7 @@ func NewIndexerWithEgress(baseURL, key string, proxy *httpx.Proxy, solver *httpx
 	if err != nil || base.Opaque != "" || base.Hostname() == "" ||
 		(base.Scheme != "http" && base.Scheme != "https") ||
 		base.User != nil || base.Fragment != "" || base.RawQuery != "" || base.ForceQuery {
-		return nil, errors.New("indexer base URL must be an HTTP or HTTPS URL without credentials, query or fragment")
+		return nil, &RequestError{Class: "definition"}
 	}
 	client, err := httpx.New(httpx.Policy{
 		Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured,
@@ -86,7 +79,7 @@ func NewIndexerWithEgress(baseURL, key string, proxy *httpx.Proxy, solver *httpx
 		UserAgent: "bonnyread (+https://github.com/gpdl49/bonnyread)",
 	})
 	if err != nil {
-		return nil, err
+		return nil, &RequestError{Class: "definition"}
 	}
 	return &IndexerClient{base: base, key: key, http: client, solver: solver, beforeReplay: beforeReplay}, nil
 }
@@ -107,7 +100,7 @@ func (c *IndexerClient) endpoint() *url.URL {
 	return c.base.JoinPath("api")
 }
 
-func (c *IndexerClient) get(ctx context.Context, target *url.URL) ([]byte, func(string) string, error) {
+func (c *IndexerClient) get(ctx context.Context, target *url.URL, payload bool) ([]byte, func(string) string, error) {
 	query := target.Query()
 	for name := range query {
 		if strings.EqualFold(name, "apikey") {
@@ -127,11 +120,11 @@ func (c *IndexerClient) get(ctx context.Context, target *url.URL) ([]byte, func(
 	if c.solver == nil {
 		resp, err = c.http.Do(req)
 	} else {
-		resp, clearance, err = c.solver.Do(c.http, req, isChallenge, c.beforeReplay)
+		resp, clearance, err = c.solver.Do(c.http, req, IsChallenge, c.beforeReplay)
 	}
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, nil, ctx.Err()
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return nil, nil, context.Canceled
 		}
 		var limit *RequestError
 		if errors.As(err, &limit) {
@@ -140,14 +133,8 @@ func (c *IndexerClient) get(ctx context.Context, target *url.URL) ([]byte, func(
 		return nil, nil, &RequestError{Class: "transient"}
 	}
 	defer resp.Body.Close()
-	switch resp.StatusCode {
-	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, nil, &RequestError{Class: "auth"}
-	case http.StatusTooManyRequests:
-		return nil, nil, &RequestError{Class: "rate_limited", RetryAt: retryAfter(resp.Header.Get("Retry-After"))}
-	case http.StatusOK:
-	default:
-		return nil, nil, &RequestError{Class: "transient"}
+	if err := classifyIndexerHTTP(resp, payload); err != nil {
+		return nil, nil, err
 	}
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -155,50 +142,57 @@ func (c *IndexerClient) get(ctx context.Context, target *url.URL) ([]byte, func(
 	}
 	var envelope struct {
 		XMLName     xml.Name
-		Code        int    `xml:"code,attr"`
+		Code        string `xml:"code,attr"`
 		Description string `xml:"description,attr"`
 	}
 	if xml.Unmarshal(data, &envelope) == nil && envelope.XMLName.Local == "error" {
-		return nil, nil, classifyNewznab(envelope.Code, envelope.Description)
+		code, err := strconv.Atoi(envelope.Code)
+		if err != nil || (code >= 200 && code <= 203) {
+			return nil, nil, &RequestError{Class: "transient"}
+		}
+		return nil, nil, classifyNewznab(code, envelope.Description, resp.Header.Get("Retry-After"), payload)
 	}
 	return data, httpx.Redactor(c.key, clearance), nil
 }
 
 // IsChallenge reports a Cloudflare or DDoS-Guard challenge page (ACQ-123).
-func IsChallenge(resp *http.Response) bool { return isChallenge(resp) }
+func IsChallenge(resp *http.Response) bool { return httpx.IsChallenge(resp) }
 
-func isChallenge(resp *http.Response) bool {
-	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusServiceUnavailable {
-		return false
+func classifyIndexerHTTP(resp *http.Response, payload bool) error {
+	// A challenge with no usable solver is a transient tracker failure.
+	if IsChallenge(resp) {
+		return &RequestError{Class: "transient"}
 	}
-	server := strings.ToLower(resp.Header.Get("Server"))
-	if !strings.Contains(server, "cloudflare") && !strings.Contains(server, "ddos-guard") {
-		return false
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return nil
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return &RequestError{Class: "auth"}
+	case http.StatusTooManyRequests:
+		return &RequestError{Class: "rate_limited", RetryAt: retryAfter(resp.Header.Get("Retry-After"))}
+	case http.StatusNotFound, http.StatusGone:
+		if payload {
+			return &RequestError{Class: "release_unavailable"}
+		}
 	}
-	defer resp.Body.Close()
-	page, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-	if err != nil {
-		return false
-	}
-	_, markup, found := strings.Cut(strings.ToLower(string(page)), "<title")
-	if !found {
-		return false
-	}
-	_, markup, found = strings.Cut(markup, ">")
-	title, _, closed := strings.Cut(markup, "</title>")
-	return found && closed && (strings.Contains(title, "just a moment") ||
-		strings.Contains(title, "attention required") || strings.Contains(title, "ddos-guard"))
+	return &RequestError{Class: "transient"}
 }
 
-func classifyNewznab(code int, description string) error {
-	class := "transient"
+func classifyNewznab(code int, description, retry string, payload bool) error {
+	message := strings.ToLower(description)
 	switch {
-	case code == 100 || code == 101 || code == 102:
-		class = "auth"
-	case code == 500 || strings.Contains(strings.ToLower(description), "limit reached"):
-		class = "rate_limited"
+	case code == 300 && payload:
+		return &RequestError{Class: "release_unavailable"}
+	case code >= 100 && code <= 104,
+		strings.Contains(message, "invalid api key"), strings.Contains(message, "invalid apikey"),
+		strings.Contains(message, "authentication failed"), strings.Contains(message, "login failed"):
+		return &RequestError{Class: "auth"}
+	case code == 500, strings.Contains(message, "limit reached"),
+		strings.Contains(message, "rate limit exceeded"), strings.Contains(message, "too many requests"):
+		return &RequestError{Class: "rate_limited", RetryAt: retryAfter(retry)}
+	default:
+		return &RequestError{Class: "transient"}
 	}
-	return &RequestError{Class: class}
 }
 
 func retryAfter(value string) time.Time {
@@ -215,22 +209,23 @@ func retryAfter(value string) time.Time {
 func (c *IndexerClient) Capabilities(ctx context.Context) (Caps, error) {
 	target := c.endpoint()
 	target.RawQuery = "t=caps"
-	data, redact, err := c.get(ctx, target)
+	data, redact, err := c.get(ctx, target, false)
 	if err != nil {
 		return Caps{}, err
 	}
 	var response struct {
 		XMLName xml.Name `xml:"caps"`
 		Limits  struct {
-			Max int `xml:"max,attr"`
+			Max     int `xml:"max,attr"`
+			Default int `xml:"default,attr"`
 		} `xml:"limits"`
 		Categories []Category `xml:"categories>category"`
 		// An any field accepts new search modes without treating them as errors.
 		Searching struct {
 			Entries []struct {
 				XMLName   xml.Name
-				Available string `xml:"available,attr"`
-				Params    string `xml:"supportedParams,attr"`
+				Available string  `xml:"available,attr"`
+				Params    *string `xml:"supportedParams,attr"`
 			} `xml:",any"`
 		} `xml:"searching"`
 	}
@@ -239,7 +234,10 @@ func (c *IndexerClient) Capabilities(ctx context.Context) (Caps, error) {
 	}
 	result := Caps{Modes: map[string][]string{}, Categories: response.Categories, MaxPage: response.Limits.Max}
 	if result.MaxPage <= 0 {
-		result.MaxPage = 100
+		result.MaxPage = response.Limits.Default
+		if result.MaxPage <= 0 {
+			result.MaxPage = DefaultIndexerPageSize
+		}
 	}
 	for _, mode := range response.Searching.Entries {
 		if mode.Available != "yes" {
@@ -247,12 +245,15 @@ func (c *IndexerClient) Capabilities(ctx context.Context) (Caps, error) {
 		}
 		name := strings.TrimSuffix(mode.XMLName.Local, "-search")
 		params := []string{}
-		for parameter := range strings.SplitSeq(mode.Params, ",") {
-			if parameter = strings.TrimSpace(parameter); parameter != "" && parameter != "rid" {
-				params = append(params, parameter)
+		if mode.Params != nil {
+			for parameter := range strings.SplitSeq(*mode.Params, ",") {
+				parameter = strings.ToLower(strings.TrimSpace(parameter))
+				if parameter != "" && parameter != "rid" && !slices.Contains(params, parameter) {
+					params = append(params, parameter)
+				}
 			}
-		}
-		if name == "search" && len(params) == 0 {
+		} else if name == "search" {
+			// Basic search predates supportedParams on legacy servers.
 			params = []string{"q"}
 		}
 		result.Modes[name] = params
@@ -279,13 +280,36 @@ func redactCaps(caps Caps, redact func(string) string) Caps {
 	return caps
 }
 
+const DefaultIndexerPageSize = 100
+
 type Page struct {
 	Releases []Release
 	Count    int
 	Total    *int
 }
 
+// SupportedIndexerQuery retains only advertised or explicitly overridden
+// search parameters. The protocol fields for mode and category are independent
+// of supportedParams, which lists the mode's search criteria.
+func SupportedIndexerQuery(caps Caps, overrides map[string][]string, values url.Values) url.Values {
+	mode := strings.TrimSuffix(values.Get("t"), "search")
+	if mode == "" {
+		mode = "search"
+	}
+	params := searchParameters(caps, overrides, mode)
+	query := make(url.Values)
+	for key, values := range values {
+		if key == "t" || key == "cat" || slices.Contains(params, key) {
+			query[key] = values
+		}
+	}
+	return query
+}
+
 func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, limit int) (Page, error) {
+	if offset < 0 || limit <= 0 {
+		return Page{}, &RequestError{Class: "definition"}
+	}
 	target := c.endpoint()
 	query := url.Values{}
 	for key, values := range values {
@@ -294,7 +318,7 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 	query.Set("offset", strconv.Itoa(offset))
 	query.Set("limit", strconv.Itoa(limit))
 	target.RawQuery = query.Encode()
-	data, redact, err := c.get(ctx, target)
+	data, redact, err := c.get(ctx, target, false)
 	if err != nil {
 		return Page{}, err
 	}
@@ -338,7 +362,8 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 			r.PublishedAt, _ = http.ParseTime(item.Published)
 		}
 		for _, attr := range item.Attrs {
-			switch attr.Name {
+			name := strings.ToLower(attr.Name)
+			switch name {
 			case "category":
 				if category, err := strconv.Atoi(attr.Value); err == nil && category > 0 {
 					r.Categories = append(r.Categories, category)
@@ -349,8 +374,8 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 				}
 			case "seeders", "peers", "infohash", "downloadvolumefactor", "uploadvolumefactor",
 				"minimumratio", "minimumseedtime", "imdb", "imdbid", "tmdbid", "tvdbid",
-				"tvmazeid", "poster", "group", "usenetdate", "magneturl":
-				r.Attributes[attr.Name] = redact(attr.Value)
+				"tvmazeid", "traktid", "doubanid", "mbid", "isbn", "poster", "group", "usenetdate", "magneturl":
+				r.Attributes[name] = redact(attr.Value)
 			}
 		}
 		link := firstNonEmpty(item.Enclosure.URL, item.Link)
@@ -401,12 +426,12 @@ func (c *IndexerClient) FetchNZB(ctx context.Context, raw string) ([]byte, error
 	if err != nil {
 		return nil, &RequestError{Class: "definition"}
 	}
-	data, _, err := c.get(ctx, target)
+	data, _, err := c.get(ctx, target, true)
 	if err != nil {
 		return nil, err
 	}
 	if err := validateNZB(data); err != nil {
-		return nil, &RequestError{Class: "definition"}
+		return nil, &ErrPayloadInvalid{}
 	}
 	return data, nil
 }
@@ -449,12 +474,12 @@ func (c *IndexerClient) FetchTorrent(ctx context.Context, raw string) ([]byte, e
 	if err != nil {
 		return nil, &RequestError{Class: "definition"}
 	}
-	data, _, err := c.get(ctx, target)
+	data, _, err := c.get(ctx, target, true)
 	if err != nil {
 		return nil, err
 	}
 	if len(data) < 2 || data[0] != 'd' || data[len(data)-1] != 'e' {
-		return nil, &RequestError{Class: "definition"}
+		return nil, &ErrPayloadInvalid{}
 	}
 	return data, nil
 }

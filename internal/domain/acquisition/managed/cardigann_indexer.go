@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
@@ -156,7 +155,7 @@ func cardigannError(err error) error {
 		return err
 	}
 	var definitionErr *engine.DefinitionError
-	if errors.As(err, &definitionErr) || strings.Contains(err.Error(), "cardigann") {
+	if errors.As(err, &definitionErr) || errors.Is(err, engine.ErrUnsupported) {
 		return &acquisition.RequestError{Class: "definition"}
 	}
 	return &acquisition.RequestError{Class: "transient"}

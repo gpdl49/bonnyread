@@ -57,16 +57,19 @@ func (app *Service) testCardigannLogin(ctx context.Context, row *ent.Indexer) er
 
 func cardigannLoginProblem(err error) error {
 	var captcha *engine.CaptchaError
+	var needsUser *acquisition.ErrNeedsUser
 	var upstream *acquisition.RequestError
 	switch {
 	case err == nil:
 		return nil
-	case errors.As(err, &captcha) || errors.Is(err, errCaptchaPending):
+	case errors.As(err, &captcha) || (errors.As(err, &needsUser) && needsUser.ChallengeID != ""):
 		return problem(409, "captcha_required", "The site asks for a captcha. Answer it to finish logging in.")
 	case errors.As(err, &upstream) && upstream.Class == "needs_user":
 		return problem(422, "session_needs_user", "The site needs a new cookie or captcha answer.")
 	case errors.As(err, &upstream) && upstream.Class == "auth":
 		return problem(422, "upstream_auth_failed", "The indexer rejected its credentials.")
+	case errors.As(err, &upstream) && (upstream.Class == "rate_limited" || upstream.Class == "budget_denied" || upstream.Class == "spacing"):
+		return &IndexerTestLimited{RetryAt: upstream.RetryAt}
 	case errors.As(err, &upstream) && upstream.Class == "definition":
 		return problem(422, "definition_error", "The indexer's definition cannot log in to this site.")
 	default:

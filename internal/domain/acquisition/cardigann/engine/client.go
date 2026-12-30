@@ -172,6 +172,19 @@ func (c *Client) do(ctx context.Context, method string, target *url.URL, form ur
 			}
 			return nil, &acquisition.RequestError{Class: "transient"}
 		}
+		if acquisition.IsChallenge(resp) {
+			resp.Body.Close()
+			return nil, &acquisition.RequestError{Class: "transient"}
+		}
+		// Classify throttling from the headers even if the body cannot be read.
+		if resp.StatusCode == http.StatusTooManyRequests {
+			resp.Body.Close()
+			return nil, &acquisition.RequestError{Class: "rate_limited", RetryAt: retryAt(resp.Header, c.now())}
+		}
+		if resp.StatusCode >= 500 {
+			resp.Body.Close()
+			return nil, &acquisition.RequestError{Class: "transient"}
+		}
 		c.jar.SetCookies(target, resp.Cookies())
 		data, err := readLimited(resp.Body, maxResponseBytes)
 		resp.Body.Close()
@@ -188,12 +201,6 @@ func (c *Client) do(ctx context.Context, method string, target *url.URL, form ur
 			}
 			target = next
 			continue
-		}
-		switch {
-		case resp.StatusCode == http.StatusTooManyRequests:
-			return nil, &acquisition.RequestError{Class: "rate_limited", RetryAt: retryAt(resp.Header, c.now())}
-		case resp.StatusCode >= 500:
-			return nil, &acquisition.RequestError{Class: "transient"}
 		}
 		return &response{URL: target, Status: resp.StatusCode, Header: resp.Header, Body: data}, nil
 	}
@@ -345,6 +352,9 @@ func (c *Client) login(ctx context.Context) error {
 		return err
 	}
 	if resp != nil {
+		if resp.Status == http.StatusUnauthorized || resp.Status == http.StatusForbidden {
+			return ErrAuthFailed
+		}
 		if err := c.checkLoginErrors(resp, values); err != nil {
 			return err
 		}
@@ -886,10 +896,10 @@ func (c *Client) Search(ctx context.Context, q Query) ([]acquisition.Release, er
 					switch {
 					case ended:
 						expired = true
-					case err != nil:
-						return out, err
 					case testErr != nil:
 						return out, testErr
+					case err != nil:
+						return out, err
 					}
 				}
 			}
@@ -1072,11 +1082,15 @@ func (c *Client) download(ctx context.Context, link *url.URL) (Payload, error) {
 	if loc := resp.Header.Get("Location"); resp.Status >= 300 && resp.Status < 400 && strings.HasPrefix(loc, "magnet:") {
 		return Payload{Magnet: loc}, nil
 	}
-	if c.Def.login != nil && (resp.Status == http.StatusUnauthorized || resp.Status == http.StatusForbidden ||
-		c.loginPage(resp, target)) {
-		return Payload{}, errSessionExpired
-	}
-	if resp.Status != http.StatusOK {
+	switch {
+	case resp.Status == http.StatusUnauthorized || resp.Status == http.StatusForbidden || c.loginPage(resp, target):
+		if c.Def.login != nil {
+			return Payload{}, errSessionExpired
+		}
+		return Payload{}, ErrAuthFailed
+	case resp.Status == http.StatusNotFound || resp.Status == http.StatusGone:
+		return Payload{}, &acquisition.RequestError{Class: "release_unavailable"}
+	case resp.Status != http.StatusOK:
 		return Payload{}, &acquisition.RequestError{Class: "transient"}
 	}
 	body := resp.Body
@@ -1084,7 +1098,7 @@ func (c *Client) download(ctx context.Context, link *url.URL) (Payload, error) {
 		return Payload{Magnet: strings.TrimSpace(string(body))}, nil
 	}
 	if len(body) < 2 || body[0] != 'd' || body[len(body)-1] != 'e' {
-		return Payload{}, c.expiredOr(ctx, resp, target, &acquisition.RequestError{Class: "definition"})
+		return Payload{}, c.expiredOr(ctx, resp, target, &acquisition.ErrPayloadInvalid{})
 	}
 	return Payload{Torrent: body}, nil
 }

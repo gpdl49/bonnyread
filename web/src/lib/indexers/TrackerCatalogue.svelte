@@ -51,7 +51,9 @@
     await read(api.POST('/api/v1/indexers', {
       body: {
         name: entry.name, baseUrl: entry.baseUrl, driver: 'cardigann', definitionId: entry.id,
-        movieCategories: entry.categories.includes(2000) ? [2000] : [], settings
+        movieCategories: entry.categories.includes(2000) ? [2000] : [],
+        tvCategories: entry.categories.includes(5000) ? [5000] : [],
+        settings
       }
     }));
     selected = undefined;

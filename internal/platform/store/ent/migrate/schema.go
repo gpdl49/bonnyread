@@ -1784,6 +1784,8 @@ var (
 		{Name: "enable_rss", Type: field.TypeBool, Default: false},
 		{Name: "priority", Type: field.TypeInt, Default: 25},
 		{Name: "movie_categories", Type: field.TypeJSON},
+		{Name: "tv_categories", Type: field.TypeJSON, Nullable: true},
+		{Name: "torrent_policy", Type: field.TypeJSON, Nullable: true},
 		{Name: "tags", Type: field.TypeJSON},
 		{Name: "search_parameters", Type: field.TypeJSON},
 		{Name: "limits", Type: field.TypeJSON},
@@ -1795,12 +1797,21 @@ var (
 		{Name: "irc_definition_id", Type: field.TypeString, Default: ""},
 		{Name: "enable_irc", Type: field.TypeBool, Default: false},
 		{Name: "irc_settings", Type: field.TypeJSON, Nullable: true},
+		{Name: "download_client_hint", Type: field.TypeString, Nullable: true},
 	}
 	// IndexersTable holds the schema information for the "indexers" table.
 	IndexersTable = &schema.Table{
 		Name:       "indexers",
 		Columns:    IndexersColumns,
 		PrimaryKey: []*schema.Column{IndexersColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "indexers_torrent_clients_hinted_client",
+				Columns:    []*schema.Column{IndexersColumns[25]},
+				RefColumns: []*schema.Column{TorrentClientsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 	}
 	// IndexerDiscoveredReleasesColumns holds the columns for the "indexer_discovered_releases" table.
 	IndexerDiscoveredReleasesColumns = []*schema.Column{
@@ -2276,6 +2287,7 @@ var (
 		{Name: "release_at", Type: field.TypeTime, Nullable: true},
 		{Name: "release_precision", Type: field.TypeEnum, Enums: []string{"instant", "day", "month", "year", "unknown"}, Default: "unknown"},
 		{Name: "runtime_min", Type: field.TypeInt, Nullable: true},
+		{Name: "tmdb_metadata", Type: field.TypeJSON, Nullable: true},
 		{Name: "sort_key", Type: field.TypeFloat64},
 		{Name: "catalog_state", Type: field.TypeEnum, Enums: []string{"stub", "complete", "tombstoned"}, Default: "stub"},
 		{Name: "container_id", Type: field.TypeInt64, Nullable: true},
@@ -2288,7 +2300,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "items_entities_container",
-				Columns:    []*schema.Column{ItemsColumns[11]},
+				Columns:    []*schema.Column{ItemsColumns[12]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -2297,7 +2309,7 @@ var (
 			{
 				Name:    "item_container_id_sort_key",
 				Unique:  false,
-				Columns: []*schema.Column{ItemsColumns[11], ItemsColumns[9]},
+				Columns: []*schema.Column{ItemsColumns[12], ItemsColumns[10]},
 			},
 			{
 				Name:    "item_kind_release_at",
@@ -2650,6 +2662,7 @@ var (
 		{Name: "redirect_kind", Type: field.TypeString, Nullable: true},
 		{Name: "redirect_id", Type: field.TypeString, Nullable: true},
 		{Name: "purged_at", Type: field.TypeTime, Nullable: true},
+		{Name: "pending_image_evictions", Type: field.TypeJSON, Nullable: true},
 	}
 	// MetadataDocsTable holds the schema information for the "metadata_docs" table.
 	MetadataDocsTable = &schema.Table{
@@ -5018,6 +5031,7 @@ func init() {
 	ImportListsTable.Annotation.Checks = map[string]string{
 		"import_list_interval": "sync_interval_s > 0",
 	}
+	IndexersTable.ForeignKeys[0].RefTable = TorrentClientsTable
 	IndexerDiscoveredReleasesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSearchesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerStatesTable.ForeignKeys[0].RefTable = IndexersTable

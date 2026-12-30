@@ -25,7 +25,7 @@ const inChunk = 500
 // RefreshRootInput creates a refresh root for a catalog entity.
 type RefreshRootInput struct {
 	Source, Kind, ID string
-	EntityID         int64
+	ItemID, EntityID int64
 	Policy           string
 	NextDueAt        time.Time
 	Priority         string // empty means due
@@ -39,7 +39,12 @@ func (repo *Repository) EnsureRefreshRoot(ctx context.Context, in RefreshRootInp
 		return false, err
 	}
 	create := repo.db.Catalog.MetadataRefresh.Create().SetRootSource(in.Source).SetRootKind(in.Kind).SetRootID(in.ID).
-		SetEntityID(in.EntityID).SetPolicy(metadatarefresh.Policy(in.Policy)).SetNextDueAt(in.NextDueAt.UTC())
+		SetPolicy(metadatarefresh.Policy(in.Policy)).SetNextDueAt(in.NextDueAt.UTC())
+	if in.ItemID != 0 {
+		create.SetItemID(in.ItemID)
+	} else {
+		create.SetEntityID(in.EntityID)
+	}
 	if in.Priority != "" {
 		create.SetPriority(metadatarefresh.Priority(in.Priority))
 	}
@@ -255,7 +260,12 @@ type RefreshOutcome struct {
 // success the terms deadline is recomputed, which may pull next_due_at in
 // (MET-065).
 func (repo *Repository) FinishRefresh(ctx context.Context, rootID int64, out RefreshOutcome) (*ent.MetadataRefresh, error) {
-	update := repo.db.Catalog.MetadataRefresh.UpdateOneID(rootID).SetLastAttemptAt(out.At.UTC()).
+	return FinishRefresh(ctx, repo.db.Catalog, rootID, out)
+}
+
+// FinishRefresh updates a root using the caller's catalog transaction.
+func FinishRefresh(ctx context.Context, client *ent.Client, rootID int64, out RefreshOutcome) (*ent.MetadataRefresh, error) {
+	update := client.MetadataRefresh.UpdateOneID(rootID).SetLastAttemptAt(out.At.UTC()).
 		SetNextDueAt(out.NextDueAt.UTC()).ClearEnqueuedAt()
 	if out.Policy != "" {
 		update.SetPolicy(metadatarefresh.Policy(out.Policy))
@@ -269,7 +279,7 @@ func (repo *Repository) FinishRefresh(ctx context.Context, rootID int64, out Ref
 	if err != nil || !out.Success {
 		return root, err
 	}
-	return repo.RefreshTermsDeadline(ctx, rootID)
+	return refreshTermsDeadline(ctx, client, rootID)
 }
 
 // ChangeFeedState is a source's change-feed cursor (MET-070).

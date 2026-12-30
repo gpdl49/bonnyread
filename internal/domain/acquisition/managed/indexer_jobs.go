@@ -238,10 +238,17 @@ func (w *indexerAutomaticWorker) Work(context.Context, *river.Job[IndexerAutomat
 
 func (app *Service) IndexerPages(ctx context.Context, row *ent.Indexer, client acquisition.IndexerDriver, purpose string,
 	caps acquisition.Caps, query url.Values, categories []int, stop func(acquisition.Release) bool) ([]acquisition.Release, bool, error) {
+	if row.Driver == indexer.DriverNewznab || row.Driver == indexer.DriverTorznab {
+		query = acquisition.SupportedIndexerQuery(caps, row.SearchParameters, query)
+	}
 	var releases []acquisition.Release
 	seen := map[string]bool{}
-	for offset := 0; offset < MaxIndexerResults; {
-		limit := min(caps.MaxPage, MaxIndexerResults-offset)
+	pageSize := caps.MaxPage
+	if pageSize <= 0 {
+		pageSize = acquisition.DefaultIndexerPageSize
+	}
+	for pageNumber, offset := 0, 0; pageNumber < maxIndexerPages && offset < MaxIndexerResults; pageNumber++ {
+		limit := min(pageSize, MaxIndexerResults-offset)
 		fetch := func() (acquisition.Page, error) {
 			var page acquisition.Page
 			err := app.IndexerRequest(ctx, row, purpose, func() error {
@@ -262,14 +269,19 @@ func (app *Service) IndexerPages(ctx context.Context, row *ent.Indexer, client a
 		if err != nil {
 			return releases, false, err
 		}
+		newKeys := 0
 		for _, release := range page.Releases[:min(len(page.Releases), limit)] {
 			if stop != nil && stop(release) {
 				return releases, true, nil
 			}
-			if seen[release.Key] || !acquisition.MatchesCategory(release.Categories, categories) {
+			if seen[release.Key] {
 				continue
 			}
 			seen[release.Key] = true
+			newKeys++
+			if !acquisition.MatchesCategory(release.Categories, categories) {
+				continue
+			}
 			release.Protocol = IndexerProtocol(row)
 			release.Priority = row.Priority
 			if release.Protocol != model.ProtocolTorrent && qbittorrent.Magnet(release.Download) {
@@ -277,9 +289,16 @@ func (app *Service) IndexerPages(ctx context.Context, row *ent.Indexer, client a
 			}
 			releases = append(releases, release)
 		}
-		offset += page.Count
-		if page.Count < limit || (page.Total != nil && offset >= *page.Total) {
-			return releases, offset < MaxIndexerResults, nil
+		offset += min(page.Count, limit)
+		if page.Count == 0 || (page.Total != nil && offset >= *page.Total) {
+			return releases, true, nil
+		}
+		if newKeys == 0 {
+			// A repeated page did not establish that RSS reached its cursor.
+			return releases, false, nil
+		}
+		if page.Total == nil && page.Count < limit {
+			return releases, true, nil
 		}
 	}
 	return releases, false, nil
@@ -290,6 +309,7 @@ func ManagedResultID(id, key string) string {
 }
 
 const MaxIndexerResults = 1000
+const maxIndexerPages = 20
 
 type LoadDiscovered func() ([]*ent.IndexerDiscoveredRelease, error)
 type EvaluateDiscovered func(context.Context, *store.Tx, LoadDiscovered, map[string]string) error

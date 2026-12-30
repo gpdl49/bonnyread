@@ -120,7 +120,10 @@ func (t *tracker) login(ctx context.Context, fresh bool) (string, error) {
 		Token  string `json:"token"`
 		Expiry int64  `json:"expiry"`
 	}
-	if json.Unmarshal(body, &result) != nil || result.Token == "" {
+	if json.Unmarshal(body, &result) != nil {
+		return "", native.Fail(native.ClassDefinition)
+	}
+	if result.Token == "" {
 		// The site answers a rejected login with a message, not a token.
 		return "", native.Fail(native.ClassAuth)
 	}
@@ -221,7 +224,7 @@ func (t *tracker) search(ctx context.Context, params url.Values) (response, erro
 		}
 		var result response
 		if err := json.Unmarshal(body, &result); err != nil {
-			return response{}, native.Fail(native.ClassTransient)
+			return response{}, native.Fail(native.ClassDefinition)
 		}
 		return result, nil
 	}
