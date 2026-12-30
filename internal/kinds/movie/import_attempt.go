@@ -6,9 +6,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
@@ -17,11 +17,11 @@ func (work *DownloadAttempt) checkFence(ctx context.Context, tx *store.Tx) error
 	return work.db.CheckFence(ctx, tx, work.Fence, work.Job.JobRow)
 }
 
-func (work *DownloadAttempt) planUpgrade(ctx context.Context, row *ent.Download, itemSlotID int64, opID string) (*importing.UpgradePlan, pipeline.Code, error) {
+func (work *DownloadAttempt) planUpgrade(ctx context.Context, row *ent.Download, itemSlotID int64, opID string) (*importing.UpgradePlan, importpipeline.Code, error) {
 	return importing.PlanUpgrade(ctx, work.db, work.engine, work.checkFence, row, itemSlotID, opID)
 }
 
-func (work *DownloadAttempt) placeImport(ctx context.Context, root *ent.RootFolder, library *adoption.Library, effect placement.Effect) (placement.Transfer, error) {
+func (work *DownloadAttempt) placeImport(ctx context.Context, root *ent.RootFolder, library *libraryadoption.Library, effect placement.Effect) (placement.Transfer, error) {
 	return importing.PlaceImport(ctx, work.db, work.stateDir, root, effect, library.CheckWrite, func(ctx context.Context, rootID string) (func(), error) {
 		return work.HoldRoot(ctx, rootID, workflow.RootSlotWait)
 	}, work.ports.SuppressWatch, func(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
@@ -33,7 +33,7 @@ func (work *DownloadAttempt) planExtraTarget(ctx context.Context, target *ent.Do
 	return importing.PlanExtraTarget(ctx, work.db, work.checkFence, target, plan)
 }
 
-func (work *DownloadAttempt) placeExtraTarget(ctx context.Context, row *ent.Download, target *ent.DownloadTarget, library *adoption.Library, reserve int64, claims importing.DestinationClaims) (importing.TargetPlacement, error) {
+func (work *DownloadAttempt) placeExtraTarget(ctx context.Context, row *ent.Download, target *ent.DownloadTarget, library *libraryadoption.Library, reserve int64, claims importing.DestinationClaims) (importing.TargetPlacement, error) {
 	return importing.PlaceExtraTarget(ctx, work.db.Catalog,
 		func(ctx context.Context, root *ent.RootFolder, effect placement.Effect) (placement.Transfer, error) {
 			return work.placeImport(ctx, root, library, effect)

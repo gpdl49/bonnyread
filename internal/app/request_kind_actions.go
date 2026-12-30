@@ -38,7 +38,7 @@ func resolveRequestApproval(ctx context.Context, tx *store.Tx, row *ent.Intent) 
 func (app *App) applyPendingRequest(ctx context.Context, tx *store.Tx, scope request.FulfilmentScope) error {
 	row := scope.Intent
 	if repo.IsMovie(row) {
-		return app.fulfilRequestedMovie(ctx, tx, row, scope.Root)
+		return app.movieSearch().FulfilRequestedMovie(ctx, tx, row, scope.Root)
 	}
 	if row.EntityID == nil {
 		return fulfilRequestedEpisode(ctx, tx, row)
