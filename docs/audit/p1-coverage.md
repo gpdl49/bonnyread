@@ -907,7 +907,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [IAM-021](../spec/10-identity-and-access.md#L76) | Built | PASS · Password hash admission is bounded at the password implementation boundary. |
 | [IAM-022](../spec/10-identity-and-access.md#L78) | Built | PASS · The password implementation hashes and verifies argon2id PHC. bundled breach tests reject known weak values. |
 | [IAM-023](../spec/10-identity-and-access.md#L80), [IAM-024](../spec/10-identity-and-access.md#L82) | Built | PASS · TOTP fixture verifies replay rejection, consumption of recovery codes and non-loopback Owner enrollment. |
-| [IAM-025](../spec/10-identity-and-access.md#L84) | Planned | P3 · Implement the shell reset, revoke the Owner sessions and audit it. D41 defers reset by email. |
+| [IAM-025](../spec/10-identity-and-access.md#L84) | Built | P3 · `bonnyread admin reset-password` revokes the Owner sessions and devices and is audited [#449](https://github.com/gpdl49/bonnyread/pull/449). D41 defers reset by email. |
 | [IAM-030](../spec/10-identity-and-access.md#L90) | Built | OIDC · Provider and group-mapping tests exercise scoped JIT assignments and rejection of Owner mappings. |
 | [IAM-031](../spec/10-identity-and-access.md#L92), [IAM-032](../spec/10-identity-and-access.md#L94) | Built | OIDC · Fixture PKCE flow validates nonce and provider discovery backoff. |
 | [IAM-033](../spec/10-identity-and-access.md#L96) | Built | OIDC / SEC · Provider mappings and proxy-only request authentication have fixture coverage. |
@@ -973,7 +973,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [API-041](../spec/11-api-and-clients.md#L125) | Partial | C/T · Scoped request create tests check replay preceding no authorization bypass. Whole-API persistence and exact key behavior could not be established from the request-specific route. I · Other POST operations may return a conflict or redo work after retry. |
 | [API-045](../spec/11-api-and-clients.md#L129) | Partial | C · Some asynchronous POST routes persist operation keys and return job locations. The full POST and long action contract is not established for every route. I · A timeout can leave an operator unsure whether a mutation started. |
 | [API-046](../spec/11-api-and-clients.md#L131) | Built | API · Job contract serialization carries stable result-state fields. |
-| [API-047](../spec/11-api-and-clients.md#L133) | Planned | P2 · Expose filters, listing and cancellation in API and UI with consistent job data. |
+| [API-047](../spec/11-api-and-clients.md#L133) | Built | P2 · Listing, filters and cancellation in the API and web app [#444](https://github.com/gpdl49/bonnyread/pull/444). |
 | [API-049](../spec/11-api-and-clients.md#L137) | Missing | C · internal/httpapi/httpapi.go has sign-in limits and other route guards but no general credential token bucket identified. I · A high-volume automation key can exhaust service capacity. |
 | [API-050](../spec/11-api-and-clients.md#L141) | Built | API · Contract build runs oapi-codegen and checks the TypeScript client, and the SSE path is handwritten and tested. |
 | [API-051](../spec/11-api-and-clients.md#L143) | Partial | C · scripts/check-api checks bundled documents and generated code, with no full convention lint rule coverage identified for API-010–031. I · Naming or authorization annotations can drift until a route is exercised. |
@@ -994,7 +994,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [API-087](../spec/11-api-and-clients.md#L212) | Built, untested | C · Build and notification configuration has no mobile push relay. |
 | [API-088](../spec/11-api-and-clients.md#L216), [API-089](../spec/11-api-and-clients.md#L218), [API-090](../spec/11-api-and-clients.md#L222) | Moved or withdrawn | D35 · Native app, discovery and installed-service obligations do not block P1. |
 | [API-091](../spec/11-api-and-clients.md#L226), [API-092](../spec/11-api-and-clients.md#L228), [API-093](../spec/11-api-and-clients.md#L230) | Moved or withdrawn | D35 · Local desktop bootstrap and pairing do not block P1. headless bootstrap remains under API-100 and the E1.7 security gate. |
-| [API-094](../spec/11-api-and-clients.md#L232) | Planned | P3 · Implement the Owner reset command for a container shell. |
+| [API-094](../spec/11-api-and-clients.md#L232) | Built | P3 · Owner reset from a container shell on both databases [#449](https://github.com/gpdl49/bonnyread/pull/449). |
 | [API-095](../spec/11-api-and-clients.md#L234) | Moved or withdrawn | D35 · Native app, discovery and installed-service obligations do not block P1. |
 | [API-096](../spec/11-api-and-clients.md#L236) | Moved or withdrawn | D35 · Local desktop bootstrap and pairing do not block P1. headless bootstrap remains under API-100 and the E1.7 security gate. |
 | [API-097](../spec/11-api-and-clients.md#L238) | Moved or withdrawn | D35 · Native app, discovery and installed-service obligations do not block P1. |
@@ -1043,7 +1043,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [PLT-038](../spec/12-platform.md#L186) | Built | QUEUE / SCHED · Retryable, terminal and snoozed attempts have fixture coverage and workers set explicit timeouts. |
 | [PLT-039](../spec/12-platform.md#L188) | Partial | C · store.go configures 7/7/14-day River retention and TRACE persists traceparent. The exact retry, bounded logs, configurable retention, parent/progress and trigger metadata contract was not established. I · The operator may lack full history and progress during cancellation or recovery. |
 | [PLT-040](../spec/12-platform.md#L190) | Built | QUEUE / SCHED · Retryable, terminal and snoozed attempts have fixture coverage and workers set explicit timeouts. |
-| [PLT-041](../spec/12-platform.md#L192) | Planned | P2 · Provide job cancellation with consistent effects. |
+| [PLT-041](../spec/12-platform.md#L192) | Partial | P2 · Cancellation and its states are built [#444](https://github.com/gpdl49/bonnyread/pull/444). It is not passed on to child jobs; parent jobs that start work are refused while running. |
 | [PLT-042](../spec/12-platform.md#L194), [PLT-043](../spec/12-platform.md#L196), [PLT-044](../spec/12-platform.md#L198), [PLT-045](../spec/12-platform.md#L200) | Partial | C · store.go configures 7/7/14-day River retention and TRACE persists traceparent. The exact retry, bounded logs, configurable retention, parent/progress and trigger metadata contract was not established. I · The operator may lack full history and progress during cancellation or recovery. |
 | [PLT-046](../spec/12-platform.md#L204) | Built | SCHED · Schedule store and validation cover persisted manual and system schedules. |
 | [PLT-047](../spec/12-platform.md#L206), [PLT-048](../spec/12-platform.md#L208), [PLT-049](../spec/12-platform.md#L210), [PLT-050](../spec/12-platform.md#L212), [PLT-051](../spec/12-platform.md#L214) | Built | SCHED · Schedule tests verify due claiming, priority, interval/cron timing, jitter and overlap behavior. |
