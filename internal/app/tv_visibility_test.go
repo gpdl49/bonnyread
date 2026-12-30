@@ -55,7 +55,7 @@ var liveTVOpenAPIRoutes = map[string][]string{
 }
 
 var tvCatalogOpenAPIFields = map[string]string{
-	// The live indexer settings expose overrides for structured TV searches.
+	// The indexer catalogue names each driver's search parameters per kind.
 	"#/components/schemas/IndexerSearchParameters": "tv",
 	"#/components/schemas/TVPackHeldClaim":         "episode",
 	"#/components/schemas/TVSeasonCandidate":       "episodes",
@@ -100,9 +100,9 @@ func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {
 // the same TV rows as a live TV route (the cross-kind wanted list mirrors
 // GET /api/v1/tv/wanted).
 var tvEnumValueLocations = map[string]bool{
-	// The live tracker catalogue can filter public trackers by TV support.
+	"#/components/schemas/ScopeKind/enum": true,
+	// The indexer catalogue filters trackers that carry TV (D38, ACQ-162).
 	"#/paths//api/v1/indexer-catalogue/get/parameters/schema/enum": true,
-	"#/components/schemas/ScopeKind/enum":                          true,
 	// Profile tests score the tv domain of TV slot profiles, which are live
 	// (PRF-090, PRF-092, PRF-093).
 	"#/components/schemas/ProfileTestDomain/enum":               true,

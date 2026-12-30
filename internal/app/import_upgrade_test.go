@@ -181,11 +181,11 @@ func TestTVImportUpgradeRetiresOldFile(t *testing.T) {
 				if err := f.work(work); !errors.Is(err, interrupted) {
 					t.Fatalf("interrupted import: %v", err)
 				}
-				// G3 replays a verified publication with its retire set still
-				// in place. The journal is committed, but Record has not run.
+				// The new file is published, so recovery rolls forward: the old
+				// file keeps its content under its retired name until Clean.
 				retired := filepath.Join(f.library, placement.RetiredName(filepath.FromSlash(old.Path), row.ID))
 				if content, err := os.ReadFile(retired); err != nil || string(content) != upgradeOldContent {
-					t.Fatalf("retired file after publication = %q, %v", content, err)
+					t.Fatalf("retired file after the interrupted attempt = %q, %v", content, err)
 				}
 				if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
 					t.Fatalf("old file still at its original path: %v", err)

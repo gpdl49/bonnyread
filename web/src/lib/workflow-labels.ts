@@ -44,3 +44,5 @@ export const downloadPhases: Record<Schema['Download']['phase'], string> = {
   failed: 'Failed',
   abandoned: 'Abandoned'
 };
+
+export const releaseUnavailableLabel = 'This release is no longer available from the indexer.';

@@ -89,6 +89,9 @@ func (work *DownloadAttempt) submit(ctx context.Context, row *ent.Download) erro
 		return work.RecordObservation(ctx, row, found)
 	}
 	nzb, err := work.indexers.FetchIndexerNZB(ctx, row)
+	if downloads.ReleaseUnavailable(err) {
+		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: downloads.DetailReleaseUnavailable}, nil, "", 0)
+	}
 	if errors.Is(err, managed.ErrTorrentClientUnavailable) {
 		return work.RecordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "protocol_unsupported"}, nil, "", 0)
 	}

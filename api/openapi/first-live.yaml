@@ -10099,6 +10099,7 @@ components:
         - indexer_settings_changed
         - indexer_budget_denied
         - nzb_fetch_unavailable
+        - release_unavailable
         - download_space_insufficient
     TVDownloads:
       type: object
