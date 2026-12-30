@@ -15,7 +15,7 @@ Audited commit `0b02dcd05c363bfc82e22f13fa90b09ac58e2735`, the starting head of 
 | [02-domain-model.md](../spec/02-domain-model.md) | 67 | 6 | 21 | 0 | 5 | 8 | 9 |
 | [03-acquisition.md](../spec/03-acquisition.md) | 87 | 13 | 29 | 4 | 7 | 4 | 11 |
 | [04-evaluation.md](../spec/04-evaluation.md) | 71 | 2 | 19 | 5 | 7 | 5 | 2 |
-| [05-downloads.md](../spec/05-downloads.md) | 89 | 1 | 16 | 2 | 5 | 1 | 6 |
+| [05-downloads.md](../spec/05-downloads.md) | 93 | 1 | 12 | 2 | 5 | 1 | 6 |
 | [06-import.md](../spec/06-import.md) | 73 | 0 | 10 | 1 | 4 | 2 | 10 |
 | [07-profiles.md](../spec/07-profiles.md) | 83 | 6 | 10 | 1 | 1 | 2 | 5 |
 | [08-metadata.md](../spec/08-metadata.md) | 35 | 6 | 18 | 6 | 8 | 10 | 21 |
@@ -25,7 +25,7 @@ Audited commit `0b02dcd05c363bfc82e22f13fa90b09ac58e2735`, the starting head of 
 | [12-platform.md](../spec/12-platform.md) | 118 | 5 | 10 | 4 | 3 | 12 | 2 |
 | [13-deployment.md](../spec/13-deployment.md) | 19 | 13 | 4 | 0 | 8 | 19 | 0 |
 | [14-roadmap.md](../spec/14-roadmap.md) | 4 | 6 | 4 | 0 | 2 | 4 | 6 |
-| **Total** | 778 | 78 | 172 | 25 | 68 | 116 | 137 |
+| **Total** | 782 | 78 | 168 | 25 | 68 | 116 | 137 |
 
 **Evidence.** **C** means implementation read, including workflow and chart definitions. **T** means a test and its assertions were read. **I** means inferred user impact or a proposal. A named evidence entry supplies its code and test paths. No test inspection is a report of a passing run. **Decision record** identifies an approved scope or historical gate. Planned rows identify the scope covered by a task in the audited delivery plan. The “could join” column proposes task scope changes.
 
@@ -573,12 +573,12 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 |---|---|---|
 | [DLD-001](../spec/05-downloads.md#L33) | Built | ADDS · Initial reservations and DownloadTargets commit before submission, and external calls are followed by marker-based reconciliation in the tested routes. |
 | [DLD-002](../spec/05-downloads.md#L35) | Partial | C/T · ADDS and PHASE show persisted safety state through restart. ORPHAN requires comparable in-memory client listings before deletion, and no exact restart test covers all policy clocks or pack states. I · Some attention or cleanup timing differs after restart. |
-| [DLD-003](../spec/05-downloads.md#L37) | Partial | C · CLEAN is the NZBFast mutation path and torrent_seeding.go owns retained torrent removal. The authorization/captured-client issue in DLD-119 remains. I · A queued mutation can resolve through changed configuration. |
+| [DLD-003](../spec/05-downloads.md#L37) | Built | G4 · Each managed client change checks the client saved with the Download; a mismatch is recorded in its history and the work resumes on the original client [#477](https://github.com/gpdl49/bonnyread/pull/477). NZBFast cleanup of an older Download without an exact marker stays blocked. |
 | [DLD-004](../spec/05-downloads.md#L39), [DLD-005](../spec/05-downloads.md#L41) | Built | PHASE / CLIENT · Adapter observation tests classify tracker strings and lifecycle tests use stable typed phases. Cross-transport taxonomy limitations are in ACQ-111–113. |
 | [DLD-006](../spec/05-downloads.md#L43) | Built | POLICY · Table tests exercise pure policy selection, actions, priorities, simulation, default dispositions and fresh defaults. |
 | [DLD-007](../spec/05-downloads.md#L45) | Missing | C · The required download-client notify endpoint is absent. I · Recovery depends on polling and the user cannot use a scoped external trigger. |
 | [DLD-008](../spec/05-downloads.md#L49) | Built | ADDS · Initial reservations and DownloadTargets commit before submission, and external calls are followed by marker-based reconciliation in the tested routes. |
-| [DLD-009](../spec/05-downloads.md#L51) | Partial | C · Download and DownloadTarget retain identity, payload and targets, but routing stays singleton and DLD-011 obligation propagation is incomplete. I · Changing a client can change how an older reservation is resolved. |
+| [DLD-009](../spec/05-downloads.md#L51) | Partial | G4 · The grab saves the chosen client and the torrent seeding obligation [#477](https://github.com/gpdl49/bonnyread/pull/477). C · The wider release snapshot, provenance and routing hints are open, and DLD-011 obligation propagation is incomplete. |
 | [DLD-010](../spec/05-downloads.md#L53) | Built | TARGET · Each pending slot has its own DownloadTarget and independent outcome. |
 | [DLD-011](../spec/05-downloads.md#L55), [DLD-012](../spec/05-downloads.md#L57) | Partial | C/T · CLIENT and SEED store some private/obligation facts into the Download and exercise retention. Pack-specific obligation handling for public tracker automation was not established. I · A torrent can be retained or removed under the wrong obligation if pack hints are incomplete. |
 | [DLD-013](../spec/05-downloads.md#L59) | Built | ADDS · Initial reservations and DownloadTargets commit before submission, and external calls are followed by marker-based reconciliation in the tested routes. |
@@ -607,7 +607,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [DLD-049](../spec/05-downloads.md#L237) | Built | TARGET · Additional placements settle independently and keep the completed file when another target refuses. |
 | [DLD-050](../spec/05-downloads.md#L239) | Planned | V6, V10 · Carry independent target upgrades through episodes and packs. |
 | [DLD-051](../spec/05-downloads.md#L243), [DLD-052](../spec/05-downloads.md#L261) | Built | POLICY · Observation tests exercise the clock categories and default policy conditions. |
-| [DLD-053](../spec/05-downloads.md#L263) | Partial | C · Indexer/client health and state checks exist. The tested failure episodes do not establish the exact network_degraded guard that suspends lifecycle timers. I · A network outage can look like a local client stall. |
+| [DLD-053](../spec/05-downloads.md#L263) | Built | G7 · Clocks stand still during a node or route outage and continue afterwards, without blocklisting [#474](https://github.com/gpdl49/bonnyread/pull/474). Fake-clock and probe tests cover late polls, recovery, restart, node and route isolation, proxies and NZBFast. |
 | [DLD-054](../spec/05-downloads.md#L265) | Built | POLICY · Observation tests exercise the clock categories and default policy conditions. |
 | [DLD-055](../spec/05-downloads.md#L281) | Planned | P7 · Change the locked NZB path from import_blocked/password_required to failure, blocklisting and replacement search. POLICY tests cover other immediate conditions. |
 | [DLD-056](../spec/05-downloads.md#L283), [DLD-057](../spec/05-downloads.md#L285), [DLD-058](../spec/05-downloads.md#L296), [DLD-059](../spec/05-downloads.md#L298), [DLD-060](../spec/05-downloads.md#L312) | Built | POLICY · Table tests exercise pure policy selection, actions, priorities, simulation, default dispositions and fresh defaults. |
@@ -633,8 +633,8 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [DLD-103](../spec/05-downloads.md#L503) | Outside P1 | Original phase or condition excludes this requirement. |
 | [DLD-104](../spec/05-downloads.md#L505) | Partial | C/T · CLEAN verifies single-episode destinations before NZBFast deletes data. Pack completion enqueues the same cleanup, but pack paths are in TVPackPlacement and releaseImportedSource returns success if the Download paths are empty. I · If a pack destination disappears or is changed after recording and before cleanup, the source may be deleted anyway. |
 | [DLD-105](../spec/05-downloads.md#L507) | Built | SEED · Link ownership, obligation modes and work after seeding policy transitions are covered by fixtures. |
-| [DLD-106](../spec/05-downloads.md#L511) | Partial | C/T · ORPHAN quarantines only when all configured clients can enumerate items. With NZBFast configured, listDownloadClients returns ErrIncomplete before quarantine every time. I · Stray data accumulates indefinitely in the expected P1 deployment. |
-| [DLD-107](../spec/05-downloads.md#L513) | Built | ORPHAN · Cleanup skips when a complete all-client listing is unavailable, including after restart. |
+| [DLD-106](../spec/05-downloads.md#L511) | Built | G8 · With NZBFast, positively identified data is quarantined and purged after repeated ownership checks [#472](https://github.com/gpdl49/bonnyread/pull/472). External data, unknown UUIDs, numbered copies and Downloads without a saved client stay. |
+| [DLD-107](../spec/05-downloads.md#L513) | Built | ORPHAN · A run without a complete, comparable listing of every client is skipped, including after restart, and counted by reason [#472](https://github.com/gpdl49/bonnyread/pull/472). |
 | [DLD-108](../spec/05-downloads.md#L515) | Built | ORPHAN · Inactive staging is pruned separately from client-payload quarantine. |
 | [DLD-109](../spec/05-downloads.md#L517) | Built | ORPHAN · History pruning protects active rows and still-held payloads in unit fixtures. |
 | [DLD-110](../spec/05-downloads.md#L523), [DLD-111](../spec/05-downloads.md#L525) | Built | LANE · Search task tests assert lane rows and linked search/reservation state. |
@@ -644,7 +644,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [DLD-116](../spec/05-downloads.md#L544) | Built | LANE · Search task tests assert lane rows and linked search/reservation state. |
 | [DLD-117](../spec/05-downloads.md#L546) | Built | LANE · Durable lane and backlog selection tests exercise dispatch and configured intervals. |
 | [DLD-118](../spec/05-downloads.md#L548) | Built | LANE · Search task tests assert lane rows and linked search/reservation state. |
-| [DLD-119](../spec/05-downloads.md#L554) | Partial | C · Queue jobs persist an action and a logical client ID. runClientAction resolves the current connection and does not compare its target with the captured download target. T01 targets the final-failure test, not configuration changes during a job. I · An action queued for an old client can stop, relabel or skip files on a replacement client holding the same torrent. |
+| [DLD-119](../spec/05-downloads.md#L554) | Built | G4 · Queued actions carry the client they were created for and are not sent to another one, also after a restart or from an older queue [#477](https://github.com/gpdl49/bonnyread/pull/477). |
 | [DLD-120](../spec/05-downloads.md#L571) | Moved or withdrawn | D36 · Node failover requirement moves to P2. Single-replica interrupted imports still matter under IMP-047. |
 | [DLD-121](../spec/05-downloads.md#L573) | Built | QUEUE · Workers fall back to persisted polling. notifications are wakeups. |
 | [DLD-122](../spec/05-downloads.md#L577) | Partial | C · internal/platform/notify/contract/event.go and internal/app/download_staging.go show the event set and publisher boundaries. Extraction start/finish and seeding stop/removal are absent from the observed publication paths. I · An operator can miss lifecycle transitions needed to diagnose a stuck download. |

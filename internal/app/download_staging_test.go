@@ -22,6 +22,7 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/extract"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -174,12 +175,22 @@ func TestTorrentArchiveIsExtractedIntoStagingAndImported(t *testing.T) {
 		if data, err := os.ReadFile(filepath.Join(entry, "movie.zip")); err != nil || string(data) != string(archive) {
 			t.Fatalf("client archive changed: %v", err)
 		}
-		// Housekeeping removes the staging directory of a terminal download.
+		// The first hour protects recent staging even after import finishes.
 		if err := s.app.downloadStaging().Sweep(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := os.Stat(row.StagingPath); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("staging directory survived the sweep: %v", err)
+		assertFile(t, filepath.Join(s.app.downloadDir, filepath.FromSlash(row.SourcePath)), true)
+		root, err := libraryroots.DefaultMovieRoot(t.Context(), s.app.store.Catalog)
+		if err != nil {
+			t.Fatal(err)
+		}
+		libraryPath := filepath.Join(root.Path, filepath.FromSlash(row.LibraryPath))
+		if err := s.app.downloadStaging().SweepAt(t.Context(), time.Now().Add(2*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		assertFile(t, row.StagingPath, false)
+		if data, err := os.ReadFile(libraryPath); err != nil || string(data) != "extracted movie payload" {
+			t.Fatalf("library file changed during staging sweep: %q, %v", data, err)
 		}
 	})
 }

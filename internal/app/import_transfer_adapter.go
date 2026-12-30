@@ -4,6 +4,8 @@ import (
 	"context"
 	"path/filepath"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 
@@ -17,8 +19,8 @@ import (
 // The Clean step of a released import source (06-import.md IMP-044). Each runs
 // after the Record transaction that enqueued it.
 const (
-	releaseSourceAction   = "release_source"
-	tvReleaseSourceAction = "tv_release_source"
+	releaseSourceAction   = workflow.ReleaseSourceAction
+	tvReleaseSourceAction = workflow.TVReleaseSourceAction
 )
 
 // releaseMovieSource unlinks a movie import's released source.

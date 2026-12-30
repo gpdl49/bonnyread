@@ -19,9 +19,6 @@ import (
 // id, with ".partial" while an attempt runs (extract.Staging); anything else
 // is left alone. live reports whether a Download still
 // needs its directory; an error from it keeps the directory.
-//
-// Nothing calls it yet: the app does not run extraction, so it has no staging
-// root.
 func CleanStaging(ctx context.Context, root string, libraries []string, live func(context.Context, string) (bool, error), now time.Time) (int, error) {
 	root, err := safeDirectory(root, libraries)
 	if err != nil {

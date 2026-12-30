@@ -30,22 +30,13 @@ func (m appModule) Register(r *registry.Registrar) error { return m.register(r) 
 func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Module {
 	unscheduled := registry.JobOptions{}
 	return []registry.Module{
-		appModule{"workflow", func(r *registry.Registrar) error {
-			return registry.Job(r, &worker{app: app}, registry.JobOptions{
-				Queues: []string{tvQueue, tvSeasonSearchQueue, downloads.ExtractQueue},
-				Timeout: func(args []byte) time.Duration {
-					return workflowTimeout((workArgs{}).Kind(), args)
-				},
-			})
-		}},
+		app.workflowWorker(),
 		appModule{"tv", func(r *registry.Registrar) error {
 			return errors.Join(
 				registry.Job(r, &tvImportRecoveryWorker{app: app}, scheduledJob(tvImportRecoveryArgs{})),
 				registry.Job(r, &tvPackWorker{app: app}, unscheduled),
 				registry.Job(r, &tvPackImportWorker{app: app}, registry.JobOptions{
-					Timeout: func(args []byte) time.Duration {
-						return workflowTimeout((tvPackImportArgs{}).Kind(), args)
-					},
+					Timeout: func([]byte) time.Duration { return tvFileTimeout },
 				}),
 			)
 		}},

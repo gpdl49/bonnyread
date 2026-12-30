@@ -8,7 +8,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -27,7 +26,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -41,142 +39,6 @@ import (
 const observationDelay = 2 * time.Second
 
 var errUnsafeImportName = errors.New("movie naming produced no usable library path")
-
-type worker struct {
-	river.WorkerDefaults[workArgs]
-	app *App
-}
-
-// Timeout extends only the TV actions that can read a whole episode. Zero
-// keeps the client's job timeout. River also waits this long before it rescues
-// a running job whose process died.
-func (*worker) Timeout(job *river.Job[workArgs]) time.Duration {
-	switch job.Args.Action {
-	case tvSubmitAction, tvObserveAction, tvImportAction:
-		return tvFileTimeout
-	case downloads.ExtractAction, downloads.ProcessingResumeAction, downloads.ProcessingTimeoutAction:
-		return downloads.ExtractTimeout
-	default:
-		return 0
-	}
-}
-
-// workflowTimeout lets the jobs health check judge a workflow job by the
-// deadline its worker gives it. Other kinds keep the default.
-func workflowTimeout(kind string, encoded []byte) time.Duration {
-	if kind == (tvPackImportArgs{}).Kind() {
-		return tvFileTimeout
-	}
-	var job river.Job[workArgs]
-	if kind != job.Args.Kind() || json.Unmarshal(encoded, &job.Args) != nil {
-		return 0
-	}
-	return (*worker)(nil).Timeout(&job)
-}
-
-type attempt struct {
-	app   *App
-	job   *river.Job[workArgs]
-	fence store.Fence
-	// keys holds a library action's concurrency keys (IMP-093, IMP-094).
-	keys *jobkey.Ring
-}
-
-func (worker *worker) Work(ctx context.Context, job *river.Job[workArgs]) error {
-	work := attempt{app: worker.app, job: job}
-	// The title key comes first: a job that waits for it snoozes without
-	// taking its subject's fence from a running job.
-	ctx, err := work.holdLibraryKey(ctx)
-	if err != nil {
-		return err
-	}
-	defer work.releaseKeys(ctx)
-	// Library actions run in the io queue beside the default and tv queues'
-	// jobs on the same subject (IMP-093). A job waits for a running holder
-	// instead of taking its fence, which would fail the holder after its
-	// external effects and repeat them on retry.
-	work.fence, err = worker.app.store.ClaimIdle(ctx, workSubject(job.Args), job.JobRow)
-	if errors.Is(err, store.ErrSubjectBusy) {
-		return libraryroots.KeyBusySnooze()
-	}
-	if err != nil {
-		return err
-	}
-	return work.run(ctx)
-}
-
-// workSubject names the durable fence that serializes a job with every other
-// job about the same movie, TV search or TV download.
-func workSubject(args workArgs) string {
-	switch args.Action {
-	case tvSearchAction:
-		return "tv_search:" + args.Target
-	case tvSeasonSearchAction:
-		return "tv_season_search:" + args.Requester + ":" + args.TVSeasonPlacement + ":" + args.Target + ":" + args.TVSeasonRoot
-	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, importing.TVWriteMetadataAction:
-		return tvDownloadSubject(args.Target)
-	case downloads.ExtractAction, downloads.ProcessingResumeAction, downloads.ProcessingTimeoutAction, downloads.ClientCleanupAction, importing.RetireCleanAction:
-		if args.ItemID == 0 {
-			return tvDownloadSubject(args.Target)
-		}
-		return "movie:" + strconv.FormatInt(args.ItemID, 10)
-	default:
-		return "movie:" + strconv.FormatInt(args.ItemID, 10)
-	}
-}
-
-func (work attempt) run(ctx context.Context) error {
-	switch work.job.Args.Action {
-	case "search":
-		return work.search(ctx)
-	case tvSearchAction:
-		return work.searchTVEpisode(ctx)
-	case tvSeasonSearchAction:
-		return work.searchTVSeason(ctx)
-	case tvSubmitAction, tvObserveAction:
-		return work.downloadTV(ctx)
-	case tvImportAction:
-		return work.importTV(ctx)
-	case "submit", "observe":
-		return work.download(ctx)
-	case "import":
-		return work.importFile(ctx)
-	case "seed":
-		return work.seed(ctx)
-	case "reindex":
-		return work.reindex(ctx)
-	case releaseSourceAction:
-		return work.releaseMovieSource(ctx)
-	case tvReleaseSourceAction:
-		return work.releaseTVSource(ctx)
-	case downloads.ClientCleanupAction:
-		return work.cleanupClient(ctx)
-	case importing.RetireCleanAction:
-		return work.cleanRetired(ctx)
-	case importing.WriteMetadataAction, importing.TVWriteMetadataAction:
-		return work.writeMetadata(ctx)
-	case downloads.ExtractAction:
-		return work.extractPayload(ctx)
-	case downloads.ProcessingResumeAction, downloads.ProcessingTimeoutAction:
-		return work.processingStep(ctx)
-	default:
-		return river.JobCancel(errors.New("unknown Bonnyread job"))
-	}
-}
-
-func (work attempt) complete(ctx context.Context, fn func(*store.Tx) error) error {
-	return store.Complete(ctx, work.app.store, work.fence, work.job, func(tx *store.Tx) error {
-		if err := work.checkKeys(ctx, tx); err != nil {
-			return err
-		}
-		if err := fn(tx); err != nil {
-			return err
-		}
-		return tx.Publish(ctx, "jobs", "job", map[string]any{
-			"type": "job", "id": strconv.FormatInt(work.job.ID, 10), "state": "succeeded",
-		})
-	})
-}
 
 func (work attempt) search(ctx context.Context) error {
 	movie, err := store.MovieByID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
