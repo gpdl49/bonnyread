@@ -1,11 +1,13 @@
 name: Image
 on:
-  # Only the dummy project-key check runs on pull requests.
+  # Pull requests verify project-key handling and smoke-test the native image.
   pull_request:
     paths:
       - .github/workflows/image.yaml
       - Dockerfile
       - scripts/build-ldflags
+      - scripts/smoke-image
+      - 'cmd/bonnyread/reset_password*.go'
       - internal/platform/projectkeys/**
   workflow_dispatch:
   push:
@@ -36,6 +38,11 @@ jobs:
           persist-credentials: false
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - run: python3 internal/platform/projectkeys/testdata/check-image.py
+      - name: Load the amd64 smoke image
+        if: github.event_name == 'pull_request'
+        run: docker buildx build --platform linux/amd64 --load --tag bonnyread:smoke-amd64 .
+      - if: github.event_name == 'pull_request'
+        run: ./scripts/smoke-image bonnyread:smoke-amd64 linux/amd64
   # RDM-024: every Go module the image ships must carry a licence cleared for
   # AGPL-3.0 distribution. The image build repeats this check together with
   # the bundled native tools and ships the report.

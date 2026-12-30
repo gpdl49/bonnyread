@@ -50,6 +50,18 @@ func (app *App) AuditLocalPeerDenied(ctx context.Context) error {
 	return app.localSignIn.AuditLocalPeerDenied(ctx)
 }
 
+func (app *App) AuditOwnerResetPeerDenied(ctx context.Context) error {
+	ctx, cancel := callContext(ctx)
+	defer cancel()
+	return app.credentials.AuditOwnerResetPeerDenied(ctx)
+}
+
+func (app *App) ResetOwnerPassword(ctx context.Context, username, password string) (identity.OwnerPasswordResetResult, error) {
+	ctx, cancel := callContext(ctx)
+	defer cancel()
+	return app.credentials.ResetOwnerPassword(ctx, username, password)
+}
+
 func (app *App) BeginLocalPair(ctx context.Context, device identity.LocalDevice) (identity.LocalPairResult, error) {
 	value, err := app.localSignIn.BeginLocalPair(ctx, device)
 	return value, httpapi.IdentityProblem(err)

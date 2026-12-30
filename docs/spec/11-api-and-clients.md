@@ -11,7 +11,7 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 - API-061: the current stream needs `library:read`. Requester access is decided for P2 and not built yet (D41).
 - API-073: each browser tab opens its own stream.
 - API-091: the default socket is `<data>/state/run/bonnyread.sock`, and the endpoint is off unless `BONNYREAD_LOCAL_ENDPOINT` is set (`bonnyread service install` sets it for system services).
-- API-094: of the `admin` commands only `create-service-account` exists. It opens the database directly, so a SQLite core must be stopped first.
+- API-094: `admin reset-password` is available by container exec. It opens PostgreSQL or stopped SQLite directly. Running SQLite uses the configured local endpoint and the same peer check as `setup-url`. The reset revokes the selected Owner’s sessions and paired devices and records an audit event. `create-service-account` still requires a stopped SQLite core.
 - API-106: `POST /items/{id}/search`, `POST /download-clients/{id}/notify`, `…/clone` and `POST /system/shutdown` do not exist.
 
 ## Concepts
