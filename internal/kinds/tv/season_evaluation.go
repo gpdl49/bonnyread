@@ -40,6 +40,8 @@ type SeasonEvaluation struct {
 	engine       releaseparser.Engine
 	rootID       string
 	tvdbID       int64
+	catalog      *ent.Client
+	seriesID     int64
 	compiled     *evaluate.Compiled
 	Target       evaluate.Target
 	options      evaluate.Options
@@ -117,7 +119,7 @@ func (s *Search) ReadSeasonEvaluation(ctx context.Context, catalog *ent.Client, 
 		return nil, err
 	}
 	snapshot := &SeasonEvaluation{engine: s.engine,
-		rootID: placement.RootFolderID, tvdbID: tvdbID, compiled: compiled, placement: placement,
+		rootID: placement.RootFolderID, tvdbID: tvdbID, catalog: catalog, seriesID: series.Edges.Entity.ID, compiled: compiled, placement: placement,
 		Offer: model.TVPackOffer{TitleSlotID: placement.ID, SeasonID: season.ID, SeasonNumber: number, TVDBID: tvdbID,
 			RootID: placement.RootFolderID, RootPath: root.Path, Path: placement.Path, SlotDefinitionID: placement.SlotDefinitionID, QualityProfileID: placement.QualityProfileID},
 		Target: evaluate.Target{Season: &evaluate.SeasonTarget{SeriesTitle: series.Edges.Entity.Title, Aliases: aliases, Season: number, Pack: pack}},

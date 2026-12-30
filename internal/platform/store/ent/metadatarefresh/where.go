@@ -80,6 +80,11 @@ func RootID(v string) predicate.MetadataRefresh {
 	return predicate.MetadataRefresh(sql.FieldEQ(FieldRootID, v))
 }
 
+// MergeTarget applies equality check predicate on the "merge_target" field. It's identical to MergeTargetEQ.
+func MergeTarget(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldEQ(FieldMergeTarget, v))
+}
+
 // EntityID applies equality check predicate on the "entity_id" field. It's identical to EntityIDEQ.
 func EntityID(v int64) predicate.MetadataRefresh {
 	return predicate.MetadataRefresh(sql.FieldEQ(FieldEntityID, v))
@@ -393,6 +398,81 @@ func RootIDEqualFold(v string) predicate.MetadataRefresh {
 // RootIDContainsFold applies the ContainsFold predicate on the "root_id" field.
 func RootIDContainsFold(v string) predicate.MetadataRefresh {
 	return predicate.MetadataRefresh(sql.FieldContainsFold(FieldRootID, v))
+}
+
+// MergeTargetEQ applies the EQ predicate on the "merge_target" field.
+func MergeTargetEQ(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldEQ(FieldMergeTarget, v))
+}
+
+// MergeTargetNEQ applies the NEQ predicate on the "merge_target" field.
+func MergeTargetNEQ(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldNEQ(FieldMergeTarget, v))
+}
+
+// MergeTargetIn applies the In predicate on the "merge_target" field.
+func MergeTargetIn(vs ...string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldIn(FieldMergeTarget, vs...))
+}
+
+// MergeTargetNotIn applies the NotIn predicate on the "merge_target" field.
+func MergeTargetNotIn(vs ...string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldNotIn(FieldMergeTarget, vs...))
+}
+
+// MergeTargetGT applies the GT predicate on the "merge_target" field.
+func MergeTargetGT(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldGT(FieldMergeTarget, v))
+}
+
+// MergeTargetGTE applies the GTE predicate on the "merge_target" field.
+func MergeTargetGTE(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldGTE(FieldMergeTarget, v))
+}
+
+// MergeTargetLT applies the LT predicate on the "merge_target" field.
+func MergeTargetLT(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldLT(FieldMergeTarget, v))
+}
+
+// MergeTargetLTE applies the LTE predicate on the "merge_target" field.
+func MergeTargetLTE(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldLTE(FieldMergeTarget, v))
+}
+
+// MergeTargetContains applies the Contains predicate on the "merge_target" field.
+func MergeTargetContains(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldContains(FieldMergeTarget, v))
+}
+
+// MergeTargetHasPrefix applies the HasPrefix predicate on the "merge_target" field.
+func MergeTargetHasPrefix(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldHasPrefix(FieldMergeTarget, v))
+}
+
+// MergeTargetHasSuffix applies the HasSuffix predicate on the "merge_target" field.
+func MergeTargetHasSuffix(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldHasSuffix(FieldMergeTarget, v))
+}
+
+// MergeTargetIsNil applies the IsNil predicate on the "merge_target" field.
+func MergeTargetIsNil() predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldIsNull(FieldMergeTarget))
+}
+
+// MergeTargetNotNil applies the NotNil predicate on the "merge_target" field.
+func MergeTargetNotNil() predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldNotNull(FieldMergeTarget))
+}
+
+// MergeTargetEqualFold applies the EqualFold predicate on the "merge_target" field.
+func MergeTargetEqualFold(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldEqualFold(FieldMergeTarget, v))
+}
+
+// MergeTargetContainsFold applies the ContainsFold predicate on the "merge_target" field.
+func MergeTargetContainsFold(v string) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldContainsFold(FieldMergeTarget, v))
 }
 
 // EntityIDEQ applies the EQ predicate on the "entity_id" field.

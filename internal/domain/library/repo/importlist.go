@@ -13,7 +13,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importlist"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
@@ -207,11 +206,10 @@ func RecordImportListFetch(ctx context.Context, tx *store.Tx, id int64, fetchErr
 	return update.Exec(ctx)
 }
 
-// ResolveExternalRef finds the catalog node an active external id names. It
+// ResolveExternalRef finds the catalog node a known external id names. It
 // returns zeros when the catalog does not know it.
 func ResolveExternalRef(ctx context.Context, tx *store.Tx, ref library.ExternalRef) (entityID, itemID int64, err error) {
-	row, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(ref.Provider), externalid.NamespaceEQ(ref.Namespace),
-		externalid.ValueEQ(ref.Value), externalid.StateEQ(externalid.StateActive)).Order(ent.Asc(externalid.FieldID)).First(ctx)
+	row, err := tx.Catalog.ExternalID.Query().Where(catalogrow.ExternalIdentity(ref.Provider, ref.Namespace, ref.Value)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return 0, 0, nil
 	}

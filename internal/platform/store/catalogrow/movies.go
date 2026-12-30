@@ -148,7 +148,7 @@ func Movies(ctx context.Context, client *ent.Client, preds ...predicate.Item) ([
 	for _, it := range items {
 		itemIDs = append(itemIDs, it.ID)
 	}
-	ids, err := client.ExternalID.Query().Where(externalid.ItemIDIn(itemIDs...), externalid.StateEQ(externalid.StateActive)).
+	ids, err := client.ExternalID.Query().Where(externalid.ItemIDIn(itemIDs...)).
 		Order(ent.Asc(externalid.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
@@ -186,15 +186,15 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 		value := id.Provider + ":" + id.Value
 		switch id.Provider {
 		case "tmdb":
-			if tmdb == "" {
+			if tmdb == "" && id.State == externalid.StateActive {
 				tmdb = value
 			}
 		case "imdb":
-			if imdb == "" {
+			if imdb == "" && id.State == externalid.StateActive {
 				imdb = value
 			}
 		case "fixture":
-			if fixtureID == "" {
+			if fixtureID == "" && id.State == externalid.StateActive {
 				fixtureID = value
 			}
 		default:

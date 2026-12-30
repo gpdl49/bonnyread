@@ -1,0 +1,332 @@
+package repo
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+)
+
+func foldExec(ctx context.Context, tx *store.Tx, statement string, args ...any) (sql.Result, error) {
+	result, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), statement), args...)
+	if err != nil {
+		return nil, fmt.Errorf("catalogue fold (%s): %w", strings.Fields(statement)[0], err)
+	}
+	return result, nil
+}
+
+type keyReference struct {
+	table, column string
+	keys          []string
+	timestamp     bool
+	unique        bool
+}
+
+// moveReferences moves rows to a new foreign key, removing only a duplicate
+// of the same natural key. A caller must move a duplicate's dependents first.
+func moveReferences(ctx context.Context, tx *store.Tx, from, to int64, refs ...keyReference) error {
+	if from == to {
+		return nil
+	}
+	for _, ref := range refs {
+		if ref.unique || len(ref.keys) != 0 {
+			keys := []string{"1 = 1"}
+			for _, key := range ref.keys {
+				keys = append(keys, "other."+key+" = older."+key)
+			}
+			order := "other.id < older.id"
+			if ref.timestamp {
+				order = "(other.created_at < older.created_at OR (other.created_at = older.created_at AND other.id < older.id))"
+			}
+			// Use the same comparison for both sides. Only the newer row is
+			// eligible for deletion even when the source holds the older row.
+			statement := fmt.Sprintf(`DELETE FROM %[1]s AS older WHERE older.%[2]s IN (?, ?) AND EXISTS (
+				SELECT 1 FROM %[1]s other WHERE other.%[2]s IN (?, ?) AND other.%[2]s <> older.%[2]s AND %[3]s AND %[4]s)`,
+				ref.table, ref.column, strings.Join(keys, " AND "), order)
+			if _, err := foldExec(ctx, tx, statement, from, to, from, to); err != nil {
+				return fmt.Errorf("deduplicate %s: %w", ref.table, err)
+			}
+		}
+		if _, err := foldExec(ctx, tx, fmt.Sprintf("UPDATE %s SET %s = ? WHERE %s = ?", ref.table, ref.column, ref.column), to, from); err != nil {
+			return fmt.Errorf("move %s.%s: %w", ref.table, ref.column, err)
+		}
+	}
+	return nil
+}
+
+func olderRow(a time.Time, aID int64, b time.Time, bID int64) bool {
+	return a.Before(b) || a.Equal(b) && aID < bID
+}
+
+func FoldTitles(ctx context.Context, tx *store.Tx, kind string, from, to int64) error {
+	query := func(id int64) *ent.TitleQuery {
+		if kind == "movie" {
+			return tx.Catalog.Title.Query().Where(title.ItemIDEQ(id))
+		}
+		return tx.Catalog.Title.Query().Where(title.EntityIDEQ(id))
+	}
+	source, err := query(from).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	target, err := query(to).Only(ctx)
+	if ent.IsNotFound(err) {
+		return attachTitle(ctx, source, kind, to)
+	}
+	if err != nil {
+		return err
+	}
+	if olderRow(source.CreatedAt, source.ID, target.CreatedAt, target.ID) {
+		source, target = target, source
+	}
+	if source.IncludeSpecials && !target.IncludeSpecials {
+		if err := target.Update().SetIncludeSpecials(true).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	left, err := tx.Catalog.TitleSlot.Query().Where(titleslot.TitleIDEQ(source.ID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	right, err := tx.Catalog.TitleSlot.Query().Where(titleslot.TitleIDEQ(target.ID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	byDefinition := make(map[string]*ent.TitleSlot, len(right))
+	for _, row := range right {
+		byDefinition[row.SlotDefinitionID] = row
+	}
+	for _, row := range left {
+		kept := byDefinition[row.SlotDefinitionID]
+		if kept == nil {
+			continue
+		}
+		if olderRow(row.CreatedAt, row.ID, kept.CreatedAt, kept.ID) {
+			row, kept = kept, row
+		}
+		if row.Monitored && !kept.Monitored {
+			if err := kept.Update().SetMonitored(true).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		if err := moveReferences(ctx, tx, row.ID, kept.ID,
+			keyReference{table: "catalog_files", column: "title_slot_id"},
+			keyReference{table: "item_slots", column: "title_slot_id"},
+			keyReference{table: "pending_grabs", column: "title_slot_id"},
+			keyReference{table: "grab_decisions", column: "title_slot_id"},
+			keyReference{table: "tv_pack_downloads", column: "title_slot_id"},
+		); err != nil {
+			return err
+		}
+		if err := tx.Catalog.TitleSlot.DeleteOneID(row.ID).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	if err := moveReferences(ctx, tx, source.ID, target.ID,
+		keyReference{table: "title_slots", column: "title_id"},
+		keyReference{table: "intents", column: "title_id"},
+		keyReference{table: "issues", column: "title_id"},
+	); err != nil {
+		return err
+	}
+	if err := tx.Catalog.Title.DeleteOneID(source.ID).Exec(ctx); err != nil {
+		return err
+	}
+	return attachTitle(ctx, target, kind, to)
+}
+
+func attachTitle(ctx context.Context, row *ent.Title, kind string, id int64) error {
+	update := row.Update()
+	if kind == "movie" {
+		return update.SetItemID(id).Exec(ctx)
+	}
+	return update.SetEntityID(id).Exec(ctx)
+}
+
+// FoldItem moves an item and its operational references. The caller chooses
+// the surviving catalogue item before invoking it.
+func FoldItem(ctx context.Context, tx *store.Tx, from, to int64, at time.Time) error {
+	slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDIn(from, to)).All(ctx)
+	if err != nil {
+		return err
+	}
+	slotIDs := make([]int64, 0, len(slots))
+	for _, slot := range slots {
+		slotIDs = append(slotIDs, slot.ID)
+	}
+	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, slotIDs...); err != nil {
+		return err
+	}
+	if err := tx.BeforeAvailabilityChange(ctx, store.AvailabilityImpact{ItemIDs: []int64{from, to}}); err != nil {
+		return err
+	}
+	byDefinition := make(map[string]*ent.ItemSlot)
+	for _, row := range slots {
+		if row.ItemID == to {
+			byDefinition[row.SlotDefinitionID] = row
+		}
+	}
+	for _, row := range slots {
+		if row.ItemID != from {
+			continue
+		}
+		kept := byDefinition[row.SlotDefinitionID]
+		if kept == nil {
+			continue
+		}
+		if olderRow(row.CreatedAt, row.ID, kept.CreatedAt, kept.ID) {
+			row, kept = kept, row
+		}
+		if row.Monitored && !kept.Monitored {
+			if err := kept.Update().SetMonitored(true).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		if err := moveReferences(ctx, tx, row.ID, kept.ID,
+			keyReference{table: "catalog_file_links", column: "item_slot_id", keys: []string{"file_id"}, timestamp: true},
+			keyReference{table: "download_targets", column: "item_slot_id", keys: []string{"download_id"}, timestamp: true},
+			keyReference{table: "tv_searches", column: "item_slot_id"},
+		); err != nil {
+			return err
+		}
+		if err := moveSlotSnapshots(ctx, tx, row.ID, kept.ID); err != nil {
+			return err
+		}
+		if err := tx.Catalog.ItemSlot.DeleteOneID(row.ID).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	// Fencing applies even if the older slot already belongs to the target.
+	if _, err := foldExec(ctx, tx, `UPDATE downloads SET version = version + 1 WHERE id IN (
+		SELECT download_id FROM download_targets WHERE item_id IN (?, ?)) AND phase NOT IN ('imported','failed','abandoned')`, from, to); err != nil {
+		return err
+	}
+	if err := moveReferences(ctx, tx, from, to,
+		keyReference{table: "alt_titles", column: "item_id"},
+		keyReference{table: "editions", column: "item_id"},
+		keyReference{table: "item_slots", column: "item_id"},
+		keyReference{table: "download_targets", column: "item_id"},
+		keyReference{table: "pending_grabs", column: "item_id", keys: []string{"slot", "release_key"}, timestamp: true},
+		keyReference{table: "grab_slots", column: "item_id", keys: []string{"slot"}},
+		keyReference{table: "grab_decisions", column: "item_id"},
+		keyReference{table: "release_decisions", column: "item_id"},
+		keyReference{table: "search_intents", column: "item_id"},
+		keyReference{table: "search_ledgers", column: "item_id", keys: []string{"slot_definition_id"}, timestamp: true},
+		keyReference{table: "blocklists", column: "item_id"},
+		keyReference{table: "issues", column: "item_id"},
+		keyReference{table: "exclusions", column: "item_id", unique: true, timestamp: true},
+	); err != nil {
+		return err
+	}
+	if err := moveIntents(ctx, tx, "item_id", model.ItemTargetKey(from), model.ItemTargetKey(to), from, to); err != nil {
+		return err
+	}
+	if err := MoveIdentities(ctx, tx, "item", from, to, at); err != nil {
+		return err
+	}
+	if _, err := foldExec(ctx, tx, `UPDATE item_slots AS s SET coverage = CASE WHEN EXISTS (
+		SELECT 1 FROM catalog_file_links l JOIN catalog_files f ON l.file_id = f.id
+		WHERE l.item_slot_id = s.id AND f.state = 'present') THEN 'complete' ELSE 'none' END
+		WHERE s.item_id = ?`, to); err != nil {
+		return err
+	}
+	return tx.Catalog.Item.DeleteOneID(from).Exec(ctx)
+}
+
+func moveIntents(ctx context.Context, tx *store.Tx, column, oldKey, newKey string, from, to int64) error {
+	if _, err := foldExec(ctx, tx, `DELETE FROM intents AS losing WHERE losing.target_key IN (?, ?) AND EXISTS (
+		SELECT 1 FROM intents AS kept WHERE kept.target_key IN (?, ?) AND kept.target_key <> losing.target_key
+		AND kept.import_list_id = losing.import_list_id AND kept.slot_definition_id = losing.slot_definition_id
+		AND (kept.created_at < losing.created_at OR (kept.created_at = losing.created_at AND kept.id < losing.id)))`,
+		oldKey, newKey, oldKey, newKey); err != nil {
+		return err
+	}
+	_, err := foldExec(ctx, tx, "UPDATE intents SET "+column+" = ?, target_key = ? WHERE "+column+" = ?", to, newKey, from)
+	return err
+}
+
+func moveSlotSnapshots(ctx context.Context, tx *store.Tx, from, to int64) error {
+	for _, target := range []struct{ table, column string }{
+		{"pending_grabs", "item_slot_ids"}, {"grab_decisions", "item_slot_ids"},
+		{"grab_decisions", "gain_item_slot_ids"}, {"tv_pack_placements", "item_slot_ids"},
+	} {
+		// Preserve the order of the coverage snapshot while replacing and
+		// deduplicating only the affected slot.
+		var expr, contains string
+		if tx.IsPostgres() {
+			expr = fmt.Sprintf(`(SELECT jsonb_agg(value ORDER BY position) FROM (
+				SELECT CASE WHEN value::bigint = ? THEN ?::bigint ELSE value::bigint END value, min(position) position
+				FROM jsonb_array_elements_text(t.%s) WITH ORDINALITY AS e(value, position) GROUP BY 1) ids)`, target.column)
+			contains = fmt.Sprintf("t.%s @> jsonb_build_array(?::bigint)", target.column)
+		} else {
+			expr = fmt.Sprintf(`(SELECT json_group_array(value) FROM (
+				SELECT CASE WHEN value = ? THEN ? ELSE value END value, min(key) position
+				FROM json_each(t.%s) GROUP BY 1 ORDER BY position))`, target.column)
+			contains = fmt.Sprintf("EXISTS (SELECT 1 FROM json_each(t.%s) WHERE value = ?)", target.column)
+		}
+		if _, err := foldExec(ctx, tx, fmt.Sprintf("UPDATE %s AS t SET %s = %s WHERE %s", target.table, target.column, expr, contains), from, to, from); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// LockFoldSlots invalidates decisions based on either series' episode slots.
+func LockFoldSlots(ctx context.Context, tx *store.Tx, ids []int64) error {
+	for batch := range slices.Chunk(ids, inChunk) {
+		slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDIn(batch...)).IDs(ctx)
+		if err != nil {
+			return err
+		}
+		if err := downloadrow.LockItemSlots(ctx, tx.Catalog, slots...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// FoldEntityRows transfers references for a series or season. Its caller moves
+// the catalogue children before removing the old node.
+func FoldEntityRows(ctx context.Context, tx *store.Tx, from, to int64, at time.Time) error {
+	if err := moveReferences(ctx, tx, from, to,
+		keyReference{table: "alt_titles", column: "entity_id"},
+		keyReference{table: "intent_scope_entities", column: "entity_id", keys: []string{"intent_id"}},
+		keyReference{table: "issues", column: "entity_id"},
+		keyReference{table: "exclusions", column: "entity_id", unique: true, timestamp: true},
+		keyReference{table: "tv_pack_downloads", column: "season_id"},
+		keyReference{table: "pending_grabs", column: "season_id"},
+	); err != nil {
+		return err
+	}
+	// Follow-owned intents retain their provenance even when the follow de-duplicates.
+	if _, err := foldExec(ctx, tx, `UPDATE intents SET follow_id = (
+		SELECT other.id FROM follows old JOIN follows other ON other.slot_definition_id = old.slot_definition_id
+			WHERE old.id = intents.follow_id AND other.entity_id IN (?, ?) AND other.entity_id <> old.entity_id)
+		WHERE follow_id IN (SELECT losing.id FROM follows losing JOIN follows kept
+			ON kept.slot_definition_id = losing.slot_definition_id AND kept.entity_id <> losing.entity_id
+			WHERE losing.entity_id IN (?, ?) AND kept.entity_id IN (?, ?)
+			AND (kept.created_at < losing.created_at OR (kept.created_at = losing.created_at AND kept.id < losing.id)))`,
+		from, to, from, to, from, to); err != nil {
+		return err
+	}
+	if err := moveReferences(ctx, tx, from, to, keyReference{table: "follows", column: "entity_id", keys: []string{"slot_definition_id"}, timestamp: true}); err != nil {
+		return err
+	}
+	if err := moveIntents(ctx, tx, "entity_id", model.EntityTargetKey(from), model.EntityTargetKey(to), from, to); err != nil {
+		return err
+	}
+	return MoveIdentities(ctx, tx, "entity", from, to, at)
+}

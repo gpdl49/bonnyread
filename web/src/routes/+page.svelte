@@ -328,7 +328,7 @@
         <RequestsPage principal={security.principal} unauthenticated={() => void dashboard.refresh()}
           loadPrincipal={() => security.load(false)} />
       {:else}
-      <HealthPanel panel={dashboard.health} />
+      <HealthPanel panel={dashboard.health} {base} canRelink={can(security.principal, 'system:manage')} />
       <div class="dashboard-grid">
         <div class="column">
           <div id="movie" class="column">

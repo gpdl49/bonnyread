@@ -1206,40 +1206,44 @@ func init() {
 	episodeinfoDescEpisodeNumber := episodeinfoFields[5].Descriptor()
 	// episodeinfo.EpisodeNumberValidator is a validator for the "episode_number" field. It is called by the builders before save.
 	episodeinfo.EpisodeNumberValidator = episodeinfoDescEpisodeNumber.Validators[0].(func(int) error)
+	// episodeinfoDescProviderDeleted is the schema descriptor for provider_deleted field.
+	episodeinfoDescProviderDeleted := episodeinfoFields[6].Descriptor()
+	// episodeinfo.DefaultProviderDeleted holds the default value on creation for the provider_deleted field.
+	episodeinfo.DefaultProviderDeleted = episodeinfoDescProviderDeleted.Default.(bool)
 	// episodeinfoDescAbsoluteNumber is the schema descriptor for absolute_number field.
-	episodeinfoDescAbsoluteNumber := episodeinfoFields[6].Descriptor()
+	episodeinfoDescAbsoluteNumber := episodeinfoFields[7].Descriptor()
 	// episodeinfo.AbsoluteNumberValidator is a validator for the "absolute_number" field. It is called by the builders before save.
 	episodeinfo.AbsoluteNumberValidator = episodeinfoDescAbsoluteNumber.Validators[0].(func(int) error)
 	// episodeinfoDescSceneSeason is the schema descriptor for scene_season field.
-	episodeinfoDescSceneSeason := episodeinfoFields[7].Descriptor()
+	episodeinfoDescSceneSeason := episodeinfoFields[8].Descriptor()
 	// episodeinfo.SceneSeasonValidator is a validator for the "scene_season" field. It is called by the builders before save.
 	episodeinfo.SceneSeasonValidator = episodeinfoDescSceneSeason.Validators[0].(func(int) error)
 	// episodeinfoDescSceneEpisode is the schema descriptor for scene_episode field.
-	episodeinfoDescSceneEpisode := episodeinfoFields[8].Descriptor()
+	episodeinfoDescSceneEpisode := episodeinfoFields[9].Descriptor()
 	// episodeinfo.SceneEpisodeValidator is a validator for the "scene_episode" field. It is called by the builders before save.
 	episodeinfo.SceneEpisodeValidator = episodeinfoDescSceneEpisode.Validators[0].(func(int) error)
 	// episodeinfoDescSceneAbsolute is the schema descriptor for scene_absolute field.
-	episodeinfoDescSceneAbsolute := episodeinfoFields[9].Descriptor()
+	episodeinfoDescSceneAbsolute := episodeinfoFields[10].Descriptor()
 	// episodeinfo.SceneAbsoluteValidator is a validator for the "scene_absolute" field. It is called by the builders before save.
 	episodeinfo.SceneAbsoluteValidator = episodeinfoDescSceneAbsolute.Validators[0].(func(int) error)
 	// episodeinfoDescUnverifiedScene is the schema descriptor for unverified_scene field.
-	episodeinfoDescUnverifiedScene := episodeinfoFields[10].Descriptor()
+	episodeinfoDescUnverifiedScene := episodeinfoFields[11].Descriptor()
 	// episodeinfo.DefaultUnverifiedScene holds the default value on creation for the unverified_scene field.
 	episodeinfo.DefaultUnverifiedScene = episodeinfoDescUnverifiedScene.Default.(bool)
 	// episodeinfoDescAiredBeforeSeason is the schema descriptor for aired_before_season field.
-	episodeinfoDescAiredBeforeSeason := episodeinfoFields[11].Descriptor()
+	episodeinfoDescAiredBeforeSeason := episodeinfoFields[12].Descriptor()
 	// episodeinfo.AiredBeforeSeasonValidator is a validator for the "aired_before_season" field. It is called by the builders before save.
 	episodeinfo.AiredBeforeSeasonValidator = episodeinfoDescAiredBeforeSeason.Validators[0].(func(int) error)
 	// episodeinfoDescAiredBeforeEpisode is the schema descriptor for aired_before_episode field.
-	episodeinfoDescAiredBeforeEpisode := episodeinfoFields[12].Descriptor()
+	episodeinfoDescAiredBeforeEpisode := episodeinfoFields[13].Descriptor()
 	// episodeinfo.AiredBeforeEpisodeValidator is a validator for the "aired_before_episode" field. It is called by the builders before save.
 	episodeinfo.AiredBeforeEpisodeValidator = episodeinfoDescAiredBeforeEpisode.Validators[0].(func(int) error)
 	// episodeinfoDescAiredAfterSeason is the schema descriptor for aired_after_season field.
-	episodeinfoDescAiredAfterSeason := episodeinfoFields[13].Descriptor()
+	episodeinfoDescAiredAfterSeason := episodeinfoFields[14].Descriptor()
 	// episodeinfo.AiredAfterSeasonValidator is a validator for the "aired_after_season" field. It is called by the builders before save.
 	episodeinfo.AiredAfterSeasonValidator = episodeinfoDescAiredAfterSeason.Validators[0].(func(int) error)
 	// episodeinfoDescAirDate is the schema descriptor for air_date field.
-	episodeinfoDescAirDate := episodeinfoFields[14].Descriptor()
+	episodeinfoDescAirDate := episodeinfoFields[15].Descriptor()
 	// episodeinfo.AirDateValidator is a validator for the "air_date" field. It is called by the builders before save.
 	episodeinfo.AirDateValidator = episodeinfoDescAirDate.Validators[0].(func(string) error)
 	evaluationsettingsFields := schema.EvaluationSettings{}.Fields()
@@ -2501,7 +2505,7 @@ func init() {
 		}
 	}()
 	// metadatarefreshDescFailures is the schema descriptor for failures field.
-	metadatarefreshDescFailures := metadatarefreshFields[14].Descriptor()
+	metadatarefreshDescFailures := metadatarefreshFields[15].Descriptor()
 	// metadatarefresh.DefaultFailures holds the default value on creation for the failures field.
 	metadatarefresh.DefaultFailures = metadatarefreshDescFailures.Default.(int)
 	// metadatarefresh.FailuresValidator is a validator for the "failures" field. It is called by the builders before save.

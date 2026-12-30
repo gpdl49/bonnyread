@@ -49,9 +49,10 @@ type TV struct {
 	Store     *store.Store
 	Assembler Assembler
 	// TMDb is optional; without it the TMDb part is skipped.
-	TMDb   TMDbSeries
-	Now    func() time.Time
-	Random func() float64
+	TMDb      TMDbSeries
+	Now       func() time.Time
+	Random    func() float64
+	Reconcile func(context.Context, *ent.MetadataRefresh, tvassemble.Snapshot, time.Time, error) (bool, Result, error)
 }
 
 func (t *TV) now() time.Time {
@@ -174,6 +175,22 @@ func (t *TV) Refresh(ctx context.Context, root *ent.MetadataRefresh, apply func(
 	started := t.now()
 	ref := metadata.Ref{Source: tvdb.SourceID, Kind: metadata.Series, ID: root.RootID}
 	snapshot, err := t.Assembler.Assemble(ctx, ref)
+	if t.Reconcile != nil {
+		handled, result, reconcileErr := t.Reconcile(ctx, root, snapshot, started, err)
+		if handled {
+			return result, reconcileErr
+		}
+		if reconcileErr != nil {
+			return t.failed(ctx, root, started, reconcileErr)
+		}
+		foundEpisodes := false
+		for _, season := range snapshot.Seasons {
+			foundEpisodes = foundEpisodes || len(season.Episodes) != 0
+		}
+		if err == nil && !foundEpisodes {
+			return t.failed(ctx, root, started, errors.New("TVDB returned no episodes for an existing series"))
+		}
+	}
 	if err != nil {
 		return t.failed(ctx, root, started, err)
 	}

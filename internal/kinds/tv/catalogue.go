@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
@@ -86,6 +87,25 @@ func (s *Catalogue) IngestSeries(ctx context.Context, id string) (*ent.Entity, s
 	numericID, err := strconv.ParseInt(value, 10, 64)
 	if err != nil || numericID <= 0 || strconv.FormatInt(numericID, 10) != value || (ref.Source != tmdb.SourceID && ref.Source != tvdb.SourceID) {
 		return nil, "", problem(http.StatusUnprocessableEntity, "validation_failed", "Choose a valid TMDb or TVDB series ID.")
+	}
+	namespace := "series"
+	if ref.Source == tmdb.SourceID {
+		namespace = "tv"
+	}
+	known, err := metadatarepo.FindIdentity(ctx, s.db.Catalog, source, namespace, value)
+	if err != nil {
+		return nil, "", err
+	}
+	if known != nil && known.EntityID != nil {
+		row, err := s.db.Catalog.Entity.Get(ctx, *known.EntityID)
+		if err != nil {
+			return nil, "", err
+		}
+		native, err := SeriesRecord(ctx, s.db.Catalog, row.ID)
+		if err != nil {
+			return nil, "", err
+		}
+		return row, native.Value, nil
 	}
 	var imdbID string
 	var tmdbID int64
@@ -179,16 +199,22 @@ func (s *MetadataRefresh) ApplyMetadataRoot(ctx context.Context, root *ent.Metad
 }
 
 func (s *Catalogue) ApplyMetadataRoot(ctx context.Context, root *ent.MetadataRefresh) (refresh.Result, error) {
-	return s.refresher().Refresh(ctx, root, func(ctx context.Context, snapshot tvassemble.Snapshot, at time.Time) (*ent.Entity, error) {
+	refresher := s.refresher()
+	refresher.Reconcile = s.reconcileTVIdentity
+	return refresher.Refresh(ctx, root, func(ctx context.Context, snapshot tvassemble.Snapshot, at time.Time) (*ent.Entity, error) {
 		return tvassemble.Refresh(ctx, snapshot, at, func(ctx context.Context, input model.TVCatalogSeries) (*ent.Entity, error) {
-			return catalog.RefreshTVSeries(ctx, s.db, input)
+			verdicts, err := catalog.PrepareTVChildVerdicts(ctx, s.db, *root.EntityID, input, s.tvdb)
+			if err != nil {
+				return nil, err
+			}
+			return catalog.RefreshTVSeriesWithVerdicts(ctx, s.db, input, verdicts)
 		})
 	})
 }
 
 func (s *Catalogue) ReadSeriesPage(ctx context.Context, after int64, limit int) ([]library.TVSeries, int64, error) {
 	rows, err := s.db.Catalog.ExternalID.Query().Where(
-		externalid.ProviderEQ(string(tvdb.SourceID)), externalid.NamespaceEQ(string(metadata.Series)), externalid.StateEQ(externalid.StateActive),
+		externalid.ProviderEQ(string(tvdb.SourceID)), externalid.NamespaceEQ(string(metadata.Series)), externalid.StateNEQ(externalid.StateMerged),
 		externalid.HasEntityWith(entity.KindEQ(entity.KindSeries)), externalid.IDGT(after),
 	).WithEntity().Order(externalid.ByID()).Limit(limit + 1).All(ctx)
 	if err != nil {

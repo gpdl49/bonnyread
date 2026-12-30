@@ -33,8 +33,7 @@ func EnsureRequestedMovieItem(ctx context.Context, tx *store.Tx, in MovieInput) 
 		return 0, errors.New("a requested movie needs a TMDb, IMDb or fixture id")
 	}
 	for _, id := range ids {
-		found, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(id[0]), externalid.NamespaceEQ(id[1]),
-			externalid.ValueEQ(id[2]), externalid.ItemIDNotNil()).
+		found, err := tx.Catalog.ExternalID.Query().Where(catalogrow.ExternalIdentity(id[0], id[1], id[2]), externalid.ItemIDNotNil()).
 			QueryItem().Where(item.KindEQ(item.KindMovie)).First(ctx)
 		if err == nil {
 			return found.ID, addMovieExternalIDs(ctx, tx, found.ID, ids)

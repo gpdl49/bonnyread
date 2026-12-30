@@ -64,6 +64,7 @@ func (MetadataRefresh) Fields() []ent.Field {
 		field.String("root_source").NotEmpty().Immutable(),
 		field.String("root_kind").NotEmpty().Immutable(),
 		field.String("root_id").NotEmpty().MaxLen(128).Immutable(),
+		field.String("merge_target").Optional().Nillable(),
 		field.Int64("entity_id").Optional().Nillable(),
 		field.Int64("item_id").Optional().Nillable(),
 		field.Enum("policy").Values("tv_continuing", "tv_ended", "movie", "music_artist", "music_release_group",

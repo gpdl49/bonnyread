@@ -31,8 +31,8 @@ import (
 
 func SeriesRecord(ctx context.Context, catalog *ent.Client, seriesID int64) (*ent.ExternalID, error) {
 	row, err := catalog.ExternalID.Query().Where(externalid.ProviderEQ(string(tvdb.SourceID)),
-		externalid.NamespaceEQ(string(metadata.Series)), externalid.StateEQ(externalid.StateActive), externalid.EntityIDEQ(seriesID),
-		externalid.HasEntityWith(entity.KindEQ(entity.KindSeries))).WithEntity().Only(ctx)
+		externalid.NamespaceEQ(string(metadata.Series)), externalid.StateNEQ(externalid.StateMerged), externalid.EntityIDEQ(seriesID),
+		externalid.HasEntityWith(entity.KindEQ(entity.KindSeries))).WithEntity().Order(externalid.ByState(), externalid.ByID()).First(ctx)
 	return row, notFound(err, "TV series not found.")
 }
 
@@ -99,6 +99,9 @@ func (s *Catalogue) RefreshSeries(ctx context.Context, seriesID int64, run func(
 	if err != nil {
 		return library.TVSeriesDetails{}, err
 	}
+	if record.State != externalid.StateActive {
+		return library.TVSeriesDetails{}, problem(http.StatusConflict, "conflict", "This series was removed from TVDB. Re-link it to resume refresh.")
+	}
 	// Manual refresh runs the planner's refresh in the interactive lane
 	// (MET-077) and reschedules the root.
 	root, err := metadatarepo.New(s.db).RefreshRoot(ctx, string(tvdb.SourceID), string(metadata.Series), record.Value)
@@ -124,6 +127,10 @@ func (s *Catalogue) RefreshSeries(ctx context.Context, seriesID int64, run func(
 		return library.TVSeriesDetails{}, problem(http.StatusConflict, "conflict", "TVDB metadata conflicts with this series in the catalog.")
 	default:
 		return library.TVSeriesDetails{}, ProviderProblem(result.Err)
+	}
+	survivor, err := metadatarepo.FindIdentity(ctx, s.db.Catalog, "tvdb", "series", record.Value)
+	if err == nil && survivor != nil {
+		seriesID = *survivor.EntityID
 	}
 	return s.ReadSeriesDetails(ctx, seriesID)
 }

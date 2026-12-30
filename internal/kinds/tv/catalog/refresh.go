@@ -70,6 +70,10 @@ func tvRefreshConflict(format string, args ...any) error {
 // time, the stored series is returned and nothing is written: it is a replay, or
 // another node's fetch, and the first one applied wins.
 func RefreshTVSeries(ctx context.Context, db *store.Store, input model.TVCatalogSeries) (*ent.Entity, error) {
+	return RefreshTVSeriesWithVerdicts(ctx, db, input, TVChildVerdicts{})
+}
+
+func RefreshTVSeriesWithVerdicts(ctx context.Context, db *store.Store, input model.TVCatalogSeries, verdicts TVChildVerdicts) (*ent.Entity, error) {
 	if err := validateRefresh(input); err != nil {
 		return nil, err
 	}
@@ -100,6 +104,9 @@ func RefreshTVSeries(ctx context.Context, db *store.Store, input model.TVCatalog
 		}
 		if fetchedAt.Before(tvFetchTime(applied)) {
 			return fmt.Errorf("%w: TVDB series %d", model.ErrTVRefreshStale, input.TVDBID)
+		}
+		if err := verdicts.apply(ctx, tx, fetchedAt); err != nil {
+			return err
 		}
 		refresh, err := loadTVRefresh(ctx, tx, row)
 		if err != nil {
@@ -253,14 +260,14 @@ type tvEpisodeSlot struct {
 func (refresh *tvRefresh) checkNumbers(seasons []resolvedTVSeason) error {
 	omittedSeasons := map[int]bool{}
 	for _, row := range refresh.seasons {
-		if !refresh.listedRow[row.ID] {
+		if !refresh.listedRow[row.ID] && row.CatalogState != entity.CatalogStateTombstoned {
 			omittedSeasons[*row.Number] = true
 		}
 	}
 	omittedEpisodes := map[tvEpisodeSlot]bool{}
 	omittedPlacements := map[int64]bool{}
 	for _, node := range refresh.episodes {
-		if info := node.Edges.EpisodeInfo; !refresh.listedNodeID[node.ID] {
+		if info := node.Edges.EpisodeInfo; !refresh.listedNodeID[node.ID] && node.CatalogState != item.CatalogStateTombstoned {
 			omittedEpisodes[tvEpisodeSlot{info.SeasonID, info.EpisodeNumber}] = true
 			if info.AiredBeforeSeason != nil || info.AiredBeforeEpisode != nil || info.AiredAfterSeason != nil {
 				omittedPlacements[info.SeasonID] = true
@@ -485,7 +492,7 @@ func (refresh *tvRefresh) applyEpisode(ctx context.Context, node *ent.Item, seas
 	}
 	// One statement, because placements are only valid in season 0.
 	numbers := refresh.tx.Catalog.EpisodeInfo.UpdateOneID(node.ID).SetSeasonID(season.ID).
-		SetSeasonNumber(*season.Number).SetEpisodeNumber(input.EpisodeNumber)
+		SetSeasonNumber(*season.Number).SetEpisodeNumber(input.EpisodeNumber).SetProviderDeleted(false)
 	setOrClear(input.AbsoluteNumber, numbers.SetAbsoluteNumber, numbers.ClearAbsoluteNumber)
 	setOrClear(input.AirDate, numbers.SetAirDate, numbers.ClearAirDate)
 	setOrClear(input.AiredBeforeSeason, numbers.SetAiredBeforeSeason, numbers.ClearAiredBeforeSeason)
