@@ -144,7 +144,7 @@ func (op *importOperation) transferJournal(ctx context.Context, effect *placemen
 		if err := op.advance(ctx, importop.StateStaged, importop.StateTransformed); err != nil {
 			return err
 		}
-		if op.row.State != importop.StateCommitted && retire != nil {
+		if retire != nil {
 			if err := op.db.Transact(ctx, func(tx *store.Tx) error { return op.fence(ctx, tx) }); err != nil {
 				return err
 			}
@@ -156,9 +156,13 @@ func (op *importOperation) transferJournal(ctx context.Context, effect *placemen
 	}
 	effect.Journal = &placement.TransferJournal{
 		Retired: op.row.State == importop.StateRetired || op.row.State == importop.StateCommitted,
-		Select: func(evidence importOpEvidence) error {
+		Select: func(stage placement.StagedTransfer) error {
 			op.evidence.Stage = stage
-			return op.advance(ctx, importop.StatePlanned, importop.StateStaged)
+			err := op.advance(ctx, importop.StatePlanned, importop.StateStaged)
+			if errors.Is(err, store.ErrStaleClaim) {
+				return errors.Join(err, placement.ErrStageUnselected)
+			}
+			return err
 		},
 		Published: func() error {
 			// An already published legacy file has no selected staging name.
