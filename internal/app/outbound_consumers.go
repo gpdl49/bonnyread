@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/manager"
 )

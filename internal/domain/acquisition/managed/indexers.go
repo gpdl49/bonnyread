@@ -518,3 +518,21 @@ type IndexerInput struct {
 	DefinitionID, DefinitionPin, IrcDefinitionID                    *string
 	Settings, IrcSettings                                           *map[string]string
 }
+
+type IndexerPosition struct {
+	Priority int
+	ID       string
+}
+
+func (app *Service) CountIndexers(ctx context.Context) (int, error) {
+	return app.store.Catalog.Indexer.Query().Count(ctx)
+}
+
+func (app *Service) ListIndexers(ctx context.Context, position *IndexerPosition, limit int) ([]*ent.Indexer, error) {
+	query := app.store.Catalog.Indexer.Query()
+	if position != nil {
+		query.Where(indexer.Or(indexer.PriorityGT(position.Priority),
+			indexer.And(indexer.PriorityEQ(position.Priority), indexer.IDGT(position.ID))))
+	}
+	return query.Order(ent.Asc(indexer.FieldPriority, indexer.FieldID)).WithState().Limit(limit).All(ctx)
+}

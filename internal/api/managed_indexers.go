@@ -23,29 +23,35 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-func ListManagedIndexers(ctx context.Context, catalog *ent.Client, params gen.ListIndexersParams) (gen.IndexerList, error) {
+func ListManagedIndexers(ctx context.Context, service *managed.Service, params gen.ListIndexersParams) (gen.IndexerList, error) {
 	result := gen.IndexerList{Items: []gen.Indexer{}, NextCursor: nullable.NewNullNullable[string]()}
-	query := catalog.Indexer.Query()
-	if params.Include != nil {
-		total, err := query.Count(ctx)
-		if err != nil {
-			return result, err
+	parseCursor := func() (*managed.IndexerPosition, error) {
+		if params.Cursor == nil {
+			return nil, nil
 		}
-		result.TotalCount = &total
-	}
-	if params.Cursor != nil {
 		raw, err := base64.RawURLEncoding.DecodeString(string(*params.Cursor))
 		scope, position, _ := strings.Cut(string(raw), ":")
 		priority, id, _ := strings.Cut(position, ":")
 		rank, rankErr := strconv.Atoi(priority)
 		_, idErr := uuid.Parse(id)
 		if err != nil || scope != "indexers" || rankErr != nil || rank < 1 || rank > 50 || idErr != nil {
-			return result, &Problem{Status: 400, Code: "cursor_mismatch", Detail: "Cursor does not match the indexer list."}
+			return nil, &Problem{Status: 400, Code: "cursor_mismatch", Detail: "Cursor does not match the indexer list."}
 		}
-		query.Where(indexer.Or(indexer.PriorityGT(rank), indexer.And(indexer.PriorityEQ(rank), indexer.IDGT(id))))
+		return &managed.IndexerPosition{Priority: rank, ID: id}, nil
+	}
+	if params.Include != nil {
+		count, err := service.CountIndexers(ctx)
+		if err != nil {
+			return result, err
+		}
+		result.TotalCount = &count
+	}
+	position, err := parseCursor()
+	if err != nil {
+		return result, err
 	}
 	limit := valueOr(params.Limit, 50)
-	rows, err := query.Order(ent.Asc(indexer.FieldPriority, indexer.FieldID)).WithState().Limit(limit + 1).All(ctx)
+	rows, err := service.ListIndexers(ctx, position, limit+1)
 	if err != nil {
 		return result, err
 	}

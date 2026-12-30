@@ -77,6 +77,9 @@ func (w *indexerCapsWorker) Work(ctx context.Context, job *river.Job[IndexerCaps
 }
 
 func (app *Service) RegisterCaps(r *registry.Registrar) error {
+	if app.driverError != nil {
+		return app.driverError
+	}
 	return registry.Job(r, app.CapsWorker(), registry.JobOptions{})
 }
 

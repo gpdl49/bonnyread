@@ -27,6 +27,7 @@ type Service struct {
 	queryMemo            indexerQueryMemo
 	legacy               *acquisition.Client
 	drivers              map[indexer.Driver]driverFactory
+	driverError          error
 }
 
 func New(db *store.Store, clock func() time.Time, audit identity.AuditTransaction,
@@ -38,7 +39,7 @@ func New(db *store.Store, clock func() time.Time, audit identity.AuditTransactio
 		store: db, clock: clock, auditTransact: audit, schedules: schedules,
 		resolveOutbound: resolveOutbound, wakeIRC: wakeIRC, resolveIRCDefinition: resolveIRCDefinition,
 	}
-	service.drivers = service.registerDrivers()
+	service.drivers, service.driverError = service.registerDrivers()
 	return service
 }
 

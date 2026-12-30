@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"context"
+	"fmt"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
@@ -31,23 +32,34 @@ func (app *Service) OutboundIndexer(ctx context.Context, row *ent.Indexer, purpo
 // The factory table is assembled once; indexer settings stay in the stored row.
 type driverFactory func(context.Context, *ent.Indexer, *httpx.Proxy, *httpx.Solver, func(context.Context) error) (acquisition.IndexerDriver, error)
 
-func (app *Service) registerDrivers() map[indexer.Driver]driverFactory {
+func (app *Service) registerDrivers() (map[indexer.Driver]driverFactory, error) {
 	newznab := func(_ context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, replay func(context.Context) error) (acquisition.IndexerDriver, error) {
 		return acquisition.NewIndexerWithEgress(row.BaseURL, row.APIKey, proxy, solver, replay)
 	}
-	return map[indexer.Driver]driverFactory{
-		indexer.DriverNewznab: newznab,
-		indexer.DriverTorznab: newznab,
-		indexer.DriverCardigann: func(ctx context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, replay func(context.Context) error) (acquisition.IndexerDriver, error) {
+	definitions := []struct {
+		driver  indexer.Driver
+		factory driverFactory
+	}{
+		{indexer.DriverNewznab, newznab},
+		{indexer.DriverTorznab, newznab},
+		{indexer.DriverCardigann, func(ctx context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, replay func(context.Context) error) (acquisition.IndexerDriver, error) {
 			return app.cardigannIndexer(ctx, row, proxy, solver, replay)
-		},
-		indexer.DriverNative: func(_ context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, replay func(context.Context) error) (acquisition.IndexerDriver, error) {
+		}},
+		{indexer.DriverNative, func(_ context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, replay func(context.Context) error) (acquisition.IndexerDriver, error) {
 			return app.nativeIndexer(row, proxy, solver, replay)
-		},
-		indexer.DriverRss: func(_ context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, replay func(context.Context) error) (acquisition.IndexerDriver, error) {
+		}},
+		{indexer.DriverRss, func(_ context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, replay func(context.Context) error) (acquisition.IndexerDriver, error) {
 			return newRSSIndexer(row, proxy, solver, replay)
-		},
+		}},
 	}
+	factories := make(map[indexer.Driver]driverFactory, len(definitions))
+	for _, entry := range definitions {
+		if factories[entry.driver] != nil {
+			return nil, fmt.Errorf("duplicate managed indexer driver %q", entry.driver)
+		}
+		factories[entry.driver] = entry.factory
+	}
+	return factories, nil
 }
 
 func (app *Service) AssignOutbound(ctx context.Context, id, tag string, patch func(*ent.Indexer)) (out *ent.Indexer, err error) {

@@ -14,7 +14,7 @@ import (
 var _ httpapi.IndexerBackend = (*App)(nil)
 
 func (app *App) ListIndexers(ctx context.Context, params gen.ListIndexersParams) (gen.IndexerList, error) {
-	return httpapi.ListManagedIndexers(ctx, app.store.Catalog, params)
+	return httpapi.ListManagedIndexers(ctx, app.managed, params)
 }
 
 func (app *App) GetIndexer(ctx context.Context, id string) (gen.Indexer, string, error) {
