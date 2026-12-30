@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/google/uuid"
@@ -278,7 +280,7 @@ func TestTVImportChecksTargetBeforePlacement(t *testing.T) {
 			prepare: func(f *tvWorkerFixture) {
 				f.must(f.app.store.Catalog.ItemSlot.UpdateOneID(f.slot.ID).SetCoverage(itemslot.CoverageComplete).Exec(f.Context()))
 			},
-			phase: download.PhaseImported, detail: store.ImportNotAnUpgrade, outcome: downloadtarget.OutcomeNotWanted,
+			phase: download.PhaseImported, detail: importing.ImportNotAnUpgrade, outcome: downloadtarget.OutcomeNotWanted,
 		},
 		// A reason policy row overrides the default block. (A policy
 		// failure is covered by TestMovieImportNamingAndConflicts; this
@@ -288,7 +290,7 @@ func TestTVImportChecksTargetBeforePlacement(t *testing.T) {
 				f.must(f.app.store.Catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateTombstoned).Exec(f.Context()))
 			},
 			rows:  []gen.ImportReasonPolicy{{Code: "UnknownItem", Action: &notWanted}},
-			phase: download.PhaseImported, detail: store.ImportNotAnUpgrade, outcome: downloadtarget.OutcomeNotWanted,
+			phase: download.PhaseImported, detail: importing.ImportNotAnUpgrade, outcome: downloadtarget.OutcomeNotWanted,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

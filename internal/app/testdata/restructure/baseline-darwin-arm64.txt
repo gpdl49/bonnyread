@@ -633,6 +633,7 @@
   TestServiceAccountScopeWithinCreator
   TestSessionAuthenticationDuringOwnerDemotion
   TestSettingsPreviewDispatch
+  TestSettleDownloadTargetsAndFinishNotWanted
   TestSetupURLCreatesFirstOwner
   TestSetupURLDisabledByBootstrapOwner
   TestSetupURLExpiryAndReplacement
@@ -1068,6 +1069,7 @@
 [internal/domain/evaluation/simulate]
   TestIdentityTV
   TestRunRanksAndCompares
+[internal/domain/importing]
 [internal/domain/importing/fileclass]
   TestOf
 [internal/domain/identity]
@@ -2132,7 +2134,6 @@
   TestScanFollowupsMigrationFromPreviousSchema
   TestSetTVEpisodeMonitoring
   TestSetTVSeriesType
-  TestSettleDownloadTargetsAndFinishNotWanted
   TestStartupPreMigrationSnapshotRiverOnly
   TestSuggestTVSeriesType
   TestTVAcquisitionEligibility

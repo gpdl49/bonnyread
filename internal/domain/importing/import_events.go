@@ -1,10 +1,12 @@
-package app
+package importing
 
 import (
 	"context"
 	"encoding/json"
 	"path/filepath"
 	"strconv"
+
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -28,9 +30,9 @@ import (
 
 // Import statuses of import.completed.
 const (
-	importStatusImported     = "imported"
-	importStatusNotAnUpgrade = "not_an_upgrade"
-	importStatusFailed       = "failed"
+	ImportStatusImported     = "imported"
+	ImportStatusNotAnUpgrade = "not_an_upgrade"
+	ImportStatusFailed       = "failed"
 )
 
 // downloadNotice reads a Download's targets for an import event: the
@@ -57,7 +59,7 @@ func downloadNotice(ctx context.Context, catalog *ent.Client, row *ent.Download)
 		}
 		if file := t.Edges.MediaFile; file != nil {
 			entry["mediaFileId"] = strconv.FormatInt(file.ID, 10)
-			entry["transferMethod"] = transferMethod(file)
+			entry["transferMethod"] = TransferMethod(file)
 		}
 		out = append(out, entry)
 	}
@@ -94,16 +96,16 @@ func publishImportEvent(ctx context.Context, tx *store.Tx, kind string, row *ent
 	return tx.Publish(ctx, "notifications", kind, contract.Source{Actor: actor, Subject: subject, OwnerID: owner, Data: payload})
 }
 
-// notifyImportCompleted publishes import.completed after the Download's
+// NotifyImportCompleted publishes import.completed after the Download's
 // targets are settled.
 //
 // The import metrics count here, as the event is staged: an attempt whose
 // transaction then rolls back and is retried counts twice.
 // overrides are the overridable codes the reason policy accepted on the
 // way (DLD-085 records them in history).
-func notifyImportCompleted(ctx context.Context, tx *store.Tx, row *ent.Download, owner, status string, overrides ...importpipeline.Code) error {
+func NotifyImportCompleted(ctx context.Context, tx *store.Tx, row *ent.Download, owner, status string, overrides ...importpipeline.Code) error {
 	kind := "movie"
-	if row.RootFolderID != nil && *row.RootFolderID == tvMonitoringRootID {
+	if row.RootFolderID != nil && *row.RootFolderID == libraryroots.TVMonitoringRootID {
 		kind = "tv"
 	}
 	series.ImportOutcome(kind, status)
@@ -118,14 +120,14 @@ func notifyImportCompleted(ctx context.Context, tx *store.Tx, row *ent.Download,
 	return publishImportEvent(ctx, tx, contract.ImportCompleted, row, owner, data)
 }
 
-// notifyImportRejected publishes import.rejected for a refusal the reason
+// NotifyImportRejected publishes import.rejected for a refusal the reason
 // policy acted on: code is the refusal's code (empty when its detail names
 // none) and next what the lifecycle did.
-func notifyImportRejected(ctx context.Context, tx *store.Tx, row *ent.Download, owner string, code importpipeline.Code, next importpipeline.Next) error {
+func NotifyImportRejected(ctx context.Context, tx *store.Tx, row *ent.Download, owner string, code importpipeline.Code, next importpipeline.Next) error {
 	series.ImportRejection(string(code), string(next))
 	rejections := []map[string]string{}
 	if code != "" {
-		reasons, err := loadImportReasonPolicy(ctx, tx.Catalog)
+		reasons, err := LoadReasonPolicy(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
@@ -136,23 +138,23 @@ func notifyImportRejected(ctx context.Context, tx *store.Tx, row *ent.Download, 
 		map[string]any{"next": string(next), "rejections": rejections, "targets": nil})
 }
 
-// notifyImportRefused publishes import.rejected, and import.completed when
+// NotifyImportRefused publishes import.rejected, and import.completed when
 // the refusal failed the Download, for a refusal described by a workflow
 // detail.
-func notifyImportRefused(ctx context.Context, tx *store.Tx, row *ent.Download, owner, detail string, next importpipeline.Next) error {
+func NotifyImportRefused(ctx context.Context, tx *store.Tx, row *ent.Download, owner, detail string, next importpipeline.Next) error {
 	code, _ := importpipeline.DetailCode(detail)
-	if err := notifyImportRejected(ctx, tx, row, owner, code, next); err != nil {
+	if err := NotifyImportRejected(ctx, tx, row, owner, code, next); err != nil {
 		return err
 	}
 	if next == importpipeline.NextFail {
-		return notifyImportCompleted(ctx, tx, row, owner, importStatusFailed)
+		return NotifyImportCompleted(ctx, tx, row, owner, ImportStatusFailed)
 	}
 	return nil
 }
 
-// fileSubject is the notification subject of a library file: its first
+// FileSubject is the notification subject of a library file: its first
 // linked item and slot.
-func fileSubject(ctx context.Context, catalog *ent.Client, fileID int64) (contract.Subject, error) {
+func FileSubject(ctx context.Context, catalog *ent.Client, fileID int64) (contract.Subject, error) {
 	link, err := catalog.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(fileID)).
 		WithItemSlot(func(q *ent.ItemSlotQuery) { q.WithItem() }).Order(ent.Asc(catalogfilelink.FieldItemSlotID)).First(ctx)
 	if ent.IsNotFound(err) {
@@ -169,9 +171,9 @@ func fileSubject(ctx context.Context, catalog *ent.Client, fileID int64) (contra
 	return subject, nil
 }
 
-// notifyFileRenamed publishes file.renamed (IMP-095) for a renamed file.
-func notifyFileRenamed(ctx context.Context, tx *store.Tx, file *ent.CatalogFile, from, to string, extras int) error {
-	subject, err := fileSubject(ctx, tx.Catalog, file.ID)
+// NotifyFileRenamed publishes file.renamed (IMP-095) for a renamed file.
+func NotifyFileRenamed(ctx context.Context, tx *store.Tx, file *ent.CatalogFile, from, to string, extras int) error {
+	subject, err := FileSubject(ctx, tx.Catalog, file.ID)
 	if err != nil {
 		return err
 	}
@@ -190,10 +192,10 @@ func notifyFileRenamed(ctx context.Context, tx *store.Tx, file *ent.CatalogFile,
 		Actor: contract.Actor{Type: "system", ID: "rename"}, Subject: subject, Data: payload})
 }
 
-// notifyExtra publishes extra.written or extra.deleted (IMP-095) for a
+// NotifyExtra publishes extra.written or extra.deleted (IMP-095) for a
 // sidecar of fileID.
-func notifyExtra(ctx context.Context, tx *store.Tx, kind string, actor string, extra *ent.CatalogFileExtra, rootID string) error {
-	subject, err := fileSubject(ctx, tx.Catalog, extra.FileID)
+func NotifyExtra(ctx context.Context, tx *store.Tx, kind string, actor string, extra *ent.CatalogFileExtra, rootID string) error {
+	subject, err := FileSubject(ctx, tx.Catalog, extra.FileID)
 	if err != nil {
 		return err
 	}

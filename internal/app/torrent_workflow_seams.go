@@ -2,9 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
-	"os"
-	"path/filepath"
 	"strconv"
 	"time"
 
@@ -16,11 +13,9 @@ import (
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklist"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
@@ -204,63 +199,19 @@ func (work attempt) startSeeding(ctx context.Context, tx *store.Tx, row *ent.Dow
 }
 
 // seed is the seeding manager's evaluation of one Download (DLD-098).
-// overlapsLibrary refuses data removal when a save path overlaps any library
-// root, so a client removal can never reach library files.
 func (work attempt) overlapsLibrary(ctx context.Context, savePath string) bool {
-	roots, err := work.app.store.Catalog.RootFolder.Query().All(ctx)
-	if err != nil {
-		return true
-	}
-	for _, root := range roots {
-		if placement.OverlappingRoots(root.Path, savePath) {
-			return true
-		}
-	}
-	return false
+	return libraryroots.OverlapsLibrary(ctx, work.app.store.Catalog, savePath)
 }
 
-// libraryShares reports whether the movie's library file shares storage
-// with this Download's payload. It compares the one recorded source and
-// destination pair; it is not a link-count scan. A library file the catalog
-// records but that cannot be inspected counts as shared.
 func (app *App) libraryShares(ctx context.Context, row *ent.Download) (bool, error) {
-	if row.SourcePath == "" || row.LibraryPath == "" {
-		return false, nil
-	}
-	// A TV import journal pins its root; a movie uses the default root.
-	var root *ent.RootFolder
-	var err error
-	if row.RootFolderID != nil {
-		root, err = app.store.Catalog.RootFolder.Get(ctx, *row.RootFolderID)
-	} else {
-		root, err = libraryroots.DefaultMovieRoot(ctx, app.store.Catalog)
-	}
-	if ent.IsNotFound(err) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	recorded, err := app.store.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID), catalogfile.PathEQ(row.LibraryPath)).Exist(ctx)
-	if err != nil {
-		return false, err
-	}
-	source, sourceErr := os.Stat(filepath.Join(app.downloadDir, row.SourcePath))
-	if errors.Is(sourceErr, os.ErrNotExist) {
-		return false, nil
-	}
-	library, libraryErr := os.Stat(filepath.Join(root.Path, row.LibraryPath))
-	if sourceErr != nil || libraryErr != nil {
-		return recorded && !errors.Is(libraryErr, os.ErrNotExist), nil
-	}
-	return os.SameFile(source, library), nil
+	return libraryroots.LibraryShares(ctx, app.store, app.downloadDir, row)
 }
 
 // registerTorrentSeeding adds the recovery sweep: every Download the
 // seeding manager owns has a pending evaluation job.
 
 // R8 owns dispatch, publication and the original workflow completion fence.
-// R7b supplies the library evidence used for delete-data decisions.
+// The library supplies the evidence used for delete-data decisions.
 func (work attempt) seed(ctx context.Context) error {
 	service := downloads.NewSeedingAttempt(work.app.store, work.app.downloadDir, work.job.Args.Target, work.complete,
 		work.app.torrentClient, work.app.clock, work.app.libraryShares, work.overlapsLibrary, work.enqueueSeed,

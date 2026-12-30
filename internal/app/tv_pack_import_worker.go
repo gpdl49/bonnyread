@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/google/uuid"
@@ -474,5 +476,5 @@ func (work tvPackImportAttempt) record(ctx context.Context, tx *store.Tx, row *e
 	if err := tx.RecordTVPackPlacement(ctx, snapshot.root.ID, op, store.FileTransfer{Method: catalogfile.Transfer(attempt.prepared.Method())}); err != nil {
 		return err
 	}
-	return work.app.enqueueMetadata(ctx, tx, tvWriteMetadataAction, 0, row.ID, valueOf(row.Edges.TvPack.RequesterID), snapshot.root.ID)
+	return work.app.enqueueMetadata(ctx, tx, importing.TVWriteMetadataAction, 0, row.ID, valueOf(row.Edges.TvPack.RequesterID), snapshot.root.ID)
 }

@@ -1,9 +1,11 @@
-package app
+package importing
 
 import (
 	"context"
 	"errors"
 	"time"
+
+	store "github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
 
@@ -25,46 +27,43 @@ import (
 // live worker has it.
 
 const (
-	// probeToolMissingDetail is the workflow detail of an import waiting
+	// ProbeToolMissingDetail is the workflow detail of an import waiting
 	// for a node with ffprobe.
-	probeToolMissingDetail = "probe_tool_missing"
-	// sampleOnlyDetail is the workflow detail of an import whose only file
+	ProbeToolMissingDetail = "probe_tool_missing"
+	// SampleOnlyDetail is the workflow detail of an import whose only file
 	// is a sample.
-	sampleOnlyDetail = "sample_only"
+	SampleOnlyDetail = "sample_only"
 )
 
-// findImportProber returns this node's ffprobe, or nil. Tests replace it.
-var findImportProber = func() libraryscan.Prober { return libraryscan.FindFFprobe() }
-
-// sampleVerdict is what sample detection decided for an import's file.
-type sampleVerdict struct {
+// SampleVerdict is what sample detection decided for an import's file.
+type SampleVerdict struct {
 	// detail is the refusal's workflow detail; "" lets the import go on.
-	detail string
+	Detail string
 	// wait says the refusal clears when a node with ffprobe runs the job.
-	wait bool
+	Wait bool
 	// overrides are the overridable codes the reason policy accepted, which
 	// import.completed records (DLD-085).
-	overrides []importpipeline.Code
+	Overrides []importpipeline.Code
 }
 
 // checkSample runs sample detection on an import's source file. expected
 // is the items' expected runtime in minutes, 0 when unknown (DetectSample
 // then uses Sonarr's 45-minute fallback).
-func (app *App) checkSample(ctx context.Context, row *ent.Download, source string, special bool, expected int) (sampleVerdict, error) {
+func CheckSample(ctx context.Context, db *store.Store, probeSource func(context.Context, string) (libraryscan.MediaInfo, error), row *ent.Download, source string, special bool, expected int) (SampleVerdict, error) {
 	in := importpipeline.SampleInput{Path: source, Special: special, ExpectedMinutes: expected}
 	if importpipeline.DetectSample(in) == importpipeline.NotSample {
-		return sampleVerdict{}, nil // specials, .flv and .strm need no probe
+		return SampleVerdict{}, nil // specials, .flv and .strm need no probe
 	}
-	info, err := app.probeSource(ctx, source)
+	info, err := probeSource(ctx, source)
 	switch {
 	case ctx.Err() != nil:
-		return sampleVerdict{}, ctx.Err()
+		return SampleVerdict{}, ctx.Err()
 	case errors.Is(err, probe.ErrSourceGone):
 		// A replay after the source moved into the library; placement
 		// verifies the published file or reports the source missing.
-		return sampleVerdict{}, nil
+		return SampleVerdict{}, nil
 	case errors.Is(err, probe.ErrNoProber):
-		return sampleVerdict{detail: probeToolMissingDetail, wait: true}, nil
+		return SampleVerdict{Detail: ProbeToolMissingDetail, Wait: true}, nil
 	case err == nil && info.RuntimeSeconds > 0:
 		// A probe that reports no duration could not read the runtime; it
 		// is indeterminate rather than Sonarr's zero-runtime sample.
@@ -73,28 +72,28 @@ func (app *App) checkSample(ctx context.Context, row *ent.Download, source strin
 	}
 	switch importpipeline.DetectSample(in) {
 	case importpipeline.NotSample:
-		return sampleVerdict{}, nil
+		return SampleVerdict{}, nil
 	case importpipeline.IsSample:
-		return sampleVerdict{detail: sampleOnlyDetail}, nil
+		return SampleVerdict{Detail: SampleOnlyDetail}, nil
 	}
 	// DLD-086 step 1: an accepted overridable code re-runs the import with
 	// the override; here the import simply goes on without the check.
-	l, err := decideRefusal(ctx, app.store.Catalog, row, string(importpipeline.SampleIndeterminate))
+	l, err := DecideRefusal(ctx, db.Catalog, row, string(importpipeline.SampleIndeterminate))
 	if err != nil {
-		return sampleVerdict{}, err
+		return SampleVerdict{}, err
 	}
 	if l.Next == importpipeline.NextRerun && l.Code == importpipeline.SampleIndeterminate {
-		return sampleVerdict{overrides: l.Overrides}, nil
+		return SampleVerdict{Overrides: l.Overrides}, nil
 	}
-	return sampleVerdict{detail: string(importpipeline.SampleIndeterminate)}, nil
+	return SampleVerdict{Detail: string(importpipeline.SampleIndeterminate)}, nil
 }
 
 // probeWaitingImports reports imports waiting for ffprobe to the
 // tool_missing health check as one capability queue (IMP-015). Their age is
 // the oldest such Download's last change.
-func (app *App) probeWaitingImports(ctx context.Context) ([]node.WaitingQueue, error) {
-	oldest, err := app.store.Catalog.Download.Query().
-		Where(download.PhaseEQ(download.PhaseImporting), download.DetailEQ(probeToolMissingDetail), download.UpdatedAtNotNil()).
+func ProbeWaitingImports(ctx context.Context, db *store.Store) ([]node.WaitingQueue, error) {
+	oldest, err := db.Catalog.Download.Query().
+		Where(download.PhaseEQ(download.PhaseImporting), download.DetailEQ(ProbeToolMissingDetail), download.UpdatedAtNotNil()).
 		Order(download.ByUpdatedAt()).First(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil

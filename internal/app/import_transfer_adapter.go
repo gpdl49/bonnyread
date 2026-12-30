@@ -2,15 +2,15 @@ package app
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 
-	"github.com/riverqueue/river"
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 )
 
@@ -20,29 +20,6 @@ const (
 	releaseSourceAction   = "release_source"
 	tvReleaseSourceAction = "tv_release_source"
 )
-
-// importMode picks the transfer order from the payload (IMP-049): a torrent
-// that is still seeding (client_seeding) keeps its source; a finished Usenet
-// download (client_done) gives it up.
-func importMode(seeding bool) placement.Mode {
-	if seeding {
-		return placement.ModeRetain
-	}
-	return placement.ModeRelease
-}
-
-func fileTransfer(transfer placement.Transfer) store.FileTransfer {
-	return store.FileTransfer{Method: catalogfile.Transfer(transfer.Method), SourceKey: transfer.SourceKey}
-}
-
-// transferMethod is the method an import event reports (IMP-055, IMP-091).
-// Files recorded before the method was kept were verified copies.
-func transferMethod(file *ent.CatalogFile) string {
-	if file.Transfer != nil {
-		return string(*file.Transfer)
-	}
-	return string(catalogfile.TransferCopy)
-}
 
 // releaseMovieSource unlinks a movie import's released source.
 func (work attempt) releaseMovieSource(ctx context.Context) error {
@@ -60,7 +37,7 @@ func (work attempt) releaseMovieSource(ctx context.Context) error {
 	}
 	effect := placement.Effect{ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256}}
-	return work.releaseSource(ctx, work.job.Args.RootID, effect)
+	return importing.ReleaseSource(ctx, work.app.store.Catalog, work.app.files, work.complete, work.job.Args.RootID, effect)
 }
 
 // releaseTVSource unlinks a TV episode import's released source.
@@ -77,29 +54,7 @@ func (work attempt) releaseTVSource(ctx context.Context) error {
 	}
 	effect := placement.Effect{ID: row.ID, Source: filepath.FromSlash(row.SourcePath), Destination: filepath.FromSlash(row.LibraryPath),
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256}}
-	return work.releaseSource(ctx, *row.RootFolderID, effect)
-}
-
-// releaseSource runs Clean for a recorded file. A library file that is gone or
-// differs from the journal keeps the source and ends the job: Clean must never
-// delete the only copy.
-func (work attempt) releaseSource(ctx context.Context, rootID string, effect placement.Effect) error {
-	root, err := work.app.store.Catalog.RootFolder.Get(ctx, rootID)
-	if ent.IsNotFound(err) {
-		return river.JobCancel(errors.New("the import's root folder no longer exists; the source is kept"))
-	}
-	if err != nil {
-		return err
-	}
-	effect.RootPath, effect.RootMarker = root.Path, root.Marker
-	err = work.app.files.ReleaseSource(effect)
-	switch {
-	case errors.Is(err, placement.ErrConflict):
-		return river.JobCancel(errors.Join(errors.New("the library file differs from the journal; the source is kept"), err))
-	case err != nil:
-		return err
-	}
-	return work.complete(ctx, func(*store.Tx) error { return nil })
+	return importing.ReleaseSource(ctx, work.app.store.Catalog, work.app.files, work.complete, *row.RootFolderID, effect)
 }
 
 // enqueueRelease schedules Clean in the Record transaction, so a crash after
@@ -110,4 +65,19 @@ func (work attempt) enqueueRelease(ctx context.Context, tx *store.Tx, mode place
 	}
 	_, err := work.app.enqueue(ctx, tx, workArgs{Action: action, ItemID: itemID, Target: target, Owner: work.job.Args.Owner, RootID: rootID}, 0)
 	return err
+}
+
+func (work attempt) finishNotWanted(ctx context.Context, tx *store.Tx, row *ent.Download, l importpipeline.Lifecycle) (*ent.Download, error) {
+	return importing.FinishNotWanted(ctx, tx, row, l, work.job.Args.Requester, work.startSeeding)
+}
+
+func (app *App) inspectPayload(ctx context.Context, category, id, storage string) (placement.Effect, error) {
+	return importing.InspectPayload(ctx, app.files, category, id, storage)
+}
+
+func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adoption *libraryadoption.Library, effect placement.Effect) (placement.Transfer, error) {
+	return importing.PlaceImport(ctx, work.app.store, work.app.stateDir, root, effect, adoption.CheckWrite, work.holdRoot,
+		work.app.SuppressWatch, func(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
+			return work.app.files.Commit(ctx, effect)
+		})
 }

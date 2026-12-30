@@ -4,7 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -26,7 +28,7 @@ func TestTVImportRejectsSample(t *testing.T) {
 		f.app.store.Catalog.ImportReasonPolicy.Create().SetID(string(importpipeline.NoMediaFiles)).
 			SetAction(importreasonpolicy.ActionBlock).ExecX(f.Context())
 		f.must(f.work(f.start(tvImportAction)))
-		f.want(download.PhaseImportBlocked, sampleOnlyDetail)
+		f.want(download.PhaseImportBlocked, importing.SampleOnlyDetail)
 		wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomePending, "")
 		f.wantSlot(itemslot.CoverageNone, 0)
 		rejected := notificationsOf(t, f.app.store.Catalog, contract.ImportRejected)
@@ -81,7 +83,7 @@ func TestTVImportWaitsForProbeTool(t *testing.T) {
 		if err := f.work(work); !isSnooze(err) {
 			t.Fatalf("import without ffprobe = %v, want a snooze", err)
 		}
-		f.want(download.PhaseImporting, probeToolMissingDetail)
+		f.want(download.PhaseImporting, importing.ProbeToolMissingDetail)
 
 		check := node.ToolMissingCheck{
 			Waiting: func(context.Context) ([]node.WaitingQueue, error) { return nil, nil },
@@ -135,6 +137,6 @@ func TestMovieImportRejectsSample(t *testing.T) {
 			}
 		})
 		s.complete(t, map[string][]byte{"movie.mp4": []byte("a short sample payload")})
-		s.wait(t, download.PhaseFailed, sampleOnlyDetail)
+		s.wait(t, download.PhaseFailed, importing.SampleOnlyDetail)
 	})
 }

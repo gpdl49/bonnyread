@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	tvMonitoringRootID      = "tv-library"
+	tvMonitoringRootID      = libraryroots.TVMonitoringRootID
 	tvMonitoringSlotID      = "tv-hd"
 	tvMonitoringProfileName = "Bonnyread TV HD"
 )

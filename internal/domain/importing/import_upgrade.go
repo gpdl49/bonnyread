@@ -1,4 +1,4 @@
-package app
+package importing
 
 import (
 	"context"
@@ -63,10 +63,10 @@ import (
 // Each step checks its postcondition first, so a replay rolls forward.
 // Extra targets (EVL-090) still refuse a covered slot with AlreadyImported.
 
-const retireCleanAction = "retire_clean"
+const RetireCleanAction = "retire_clean"
 
-// upgradePlan is a journaled retire set.
-type upgradePlan struct {
+// UpgradePlan is a journaled retire set.
+type UpgradePlan struct {
 	target *ent.DownloadTarget
 	opID   string
 	files  []model.RetiredFile
@@ -74,7 +74,7 @@ type upgradePlan struct {
 }
 
 // replaces reports whether rel in rootID is a file of the retire set.
-func (plan *upgradePlan) replaces(rootID, rel string) bool {
+func (plan *UpgradePlan) replaces(rootID, rel string) bool {
 	if plan == nil {
 		return false
 	}
@@ -90,7 +90,7 @@ func (plan *upgradePlan) replaces(rootID, rel string) bool {
 // retire is the Retire step, run by placement after staging. When the
 // destination is already published, the file that was at the destination
 // is retired already, and the name now holds the new file.
-func (plan *upgradePlan) retire(rootID, destination string, published bool) error {
+func (plan *UpgradePlan) retire(rootID, destination string, published bool) error {
 	if plan == nil {
 		return nil
 	}
@@ -116,7 +116,7 @@ func (plan *upgradePlan) retire(rootID, destination string, published bool) erro
 
 // restore compensates the Retire step of a placement that did not commit
 // (IMP-047). It is a no-op for files that were never retired.
-func (plan *upgradePlan) restore() error {
+func (plan *UpgradePlan) restore() error {
 	if plan == nil {
 		return nil
 	}
@@ -130,7 +130,7 @@ func (plan *upgradePlan) restore() error {
 }
 
 // apply sets the effect's retire hook.
-func (plan *upgradePlan) apply(rootID string, effect *placement.Effect) {
+func (plan *UpgradePlan) Apply(rootID string, effect *placement.Effect) {
 	if plan == nil {
 		return
 	}
@@ -143,8 +143,8 @@ func (plan *upgradePlan) apply(rootID string, effect *placement.Effect) {
 // target. It returns a nil plan when the slot has no present file or the
 // Download has no targets (from before targets), and a rejection code when
 // the payload does not upgrade the slot. opID is the placement's effect id.
-func (work attempt) planUpgrade(ctx context.Context, row *ent.Download, itemSlotID int64, opID string) (*upgradePlan, importpipeline.Code, error) {
-	catalog := work.app.store.Catalog
+func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engine, checkFence func(context.Context, *store.Tx) error, row *ent.Download, itemSlotID int64, opID string) (*UpgradePlan, importpipeline.Code, error) {
+	catalog := db.Catalog
 	target, err := catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID), downloadtarget.ItemSlotIDEQ(itemSlotID)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, "", nil
@@ -157,7 +157,7 @@ func (work attempt) planUpgrade(ctx context.Context, row *ent.Download, itemSlot
 		if err != nil || len(files) == 0 {
 			return nil, "", err
 		}
-		code, err := upgradeRejection(ctx, work.app.releaseParser, catalog, itemSlotID, row.ReleaseTitle, files)
+		code, err := upgradeRejection(ctx, engine, catalog, itemSlotID, row.ReleaseTitle, files)
 		if err != nil || code != "" {
 			return nil, code, err
 		}
@@ -165,8 +165,8 @@ func (work attempt) planUpgrade(ctx context.Context, row *ent.Download, itemSlot
 		for _, f := range files {
 			set = append(set, model.RetiredFile{FileID: f.ID, RootID: f.RootFolderID, RelPath: filepath.ToSlash(f.Path), SizeBytes: f.SizeBytes})
 		}
-		err = work.app.store.Transact(ctx, func(tx *store.Tx) error {
-			if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
+		err = db.Transact(ctx, func(tx *store.Tx) error {
+			if err := checkFence(ctx, tx); err != nil {
 				return err
 			}
 			if err := tx.Catalog.DownloadTarget.Update().Where(downloadtarget.IDEQ(target.ID),
@@ -180,7 +180,7 @@ func (work attempt) planUpgrade(ctx context.Context, row *ent.Download, itemSlot
 			return nil, "", err
 		}
 	}
-	plan := &upgradePlan{target: target, opID: opID, files: target.Retire, roots: map[string]*ent.RootFolder{}}
+	plan := &UpgradePlan{target: target, opID: opID, files: target.Retire, roots: map[string]*ent.RootFolder{}}
 	for _, f := range plan.files {
 		if _, ok := plan.roots[f.RootID]; ok {
 			continue
@@ -200,9 +200,9 @@ func slotFiles(ctx context.Context, catalog *ent.Client, itemSlotID int64) ([]*e
 		catalogfile.HasLinksWith(catalogfilelink.ItemSlotIDEQ(itemSlotID))).Order(ent.Asc(catalogfile.FieldID)).All(ctx)
 }
 
-// tvFileEvidenceName follows the imported file ID so a rename never hides
+// TVFileEvidenceName follows the imported file ID so a rename never hides
 // the original release name or associates it with a different file.
-func tvFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, filePath string) (string, error) {
+func TVFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, filePath string) (string, error) {
 	imported, err := client.Download.Query().Where(download.PhaseEQ(download.PhaseImported),
 		download.ReleaseTitleNEQ(""), download.HasTargetsWith(downloadtarget.MediaFileIDEQ(fileID))).
 		Order(ent.Desc(download.FieldID)).First(ctx)
@@ -216,17 +216,17 @@ func tvFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, f
 	return strings.TrimSuffix(name, path.Ext(name)), nil
 }
 
-// fileHolder uses the same release-name and probe evidence as a TV rescan.
-func fileHolder(ctx context.Context, engine releaseparser.Engine, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
+// FileHolder uses the same release-name and probe evidence as a TV rescan.
+func FileHolder(ctx context.Context, engine releaseparser.Engine, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
 	id := strconv.FormatInt(f.ID, 10)
 	if mediaKind == "tv" {
-		name, err := tvFileEvidenceName(ctx, client, f.ID, f.Path)
+		name, err := TVFileEvidenceName(ctx, client, f.ID, f.Path)
 		if err != nil {
 			return evaluate.Incumbent{}, err
 		}
 		holder := evaluate.NewIncumbent(engine, mediaKind, evaluate.File, id, name, f.CreatedAt, facts.Item{})
-		info := withProbe(ctx, client, f, &holder)
-		applyTVFileQuality(&holder, f.Quality, info)
+		info := evaluation.WithProbe(ctx, client, f, &holder)
+		ApplyTVFileQuality(&holder, f.Quality, info)
 		return holder, nil
 	}
 
@@ -236,14 +236,14 @@ func fileHolder(ctx context.Context, engine releaseparser.Engine, client *ent.Cl
 		holder.Quality.Quality = f.Quality
 		holder.Facts.Quality = cond.Is(f.Quality)
 	}
-	withProbe(ctx, client, f, &holder)
+	evaluation.WithProbe(ctx, client, f, &holder)
 	return holder, nil
 }
 
-// applyTVFileQuality uses the named release's source and modifier when
+// ApplyTVFileQuality uses the named release's source and modifier when
 // present. Sonarr's defaults (for example 1080p alone implies HDTV) are
 // weaker evidence than a stored quality. A probe wins for resolution.
-func applyTVFileQuality(holder *evaluate.Incumbent, stored string, info *libraryscan.MediaInfo) {
+func ApplyTVFileQuality(holder *evaluate.Incumbent, stored string, info *libraryscan.MediaInfo) {
 	source := holder.Facts.Source.Value
 	if !holder.NamedSource && stored != "" && stored != quality.Unknown {
 		holder.Quality.Quality = stored
@@ -308,7 +308,7 @@ func upgradeRejection(ctx context.Context, engine releaseparser.Engine, client *
 	}
 	candidate := quality(evaluate.NewIncumbent(engine, mediaKind, evaluate.InFlight, "", releaseTitle, time.Time{}, facts.Item{}))
 	for _, f := range files {
-		holder, err := fileHolder(ctx, engine, client, f, mediaKind)
+		holder, err := FileHolder(ctx, engine, client, f, mediaKind)
 		if err != nil {
 			return "", err
 		}
@@ -319,18 +319,18 @@ func upgradeRejection(ctx context.Context, engine releaseparser.Engine, client *
 	return "", nil
 }
 
-// retiredRecord is one replaced file as file.upgraded reports it.
-type retiredRecord struct {
+// RetiredRecord is one replaced file as file.upgraded reports it.
+type RetiredRecord struct {
 	file    *ent.CatalogFile
 	binPath string
 }
 
-// recordRetired is the Record step of the retire set, in the import's
+// RecordRetired is the Record step of the retire set, in the import's
 // Record Tx and before the new file is recorded: it deletes the replaced
 // MediaFiles (their links, extras and subtitles cascade), publishes
 // file.deleted(upgrade) for each, and plans each retired file's recycle-bin
 // path with its recycle_entries row. It returns the affected ItemSlots.
-func recordRetired(ctx context.Context, tx *store.Tx, plan *upgradePlan, tv bool, owner int64, now time.Time) ([]retiredRecord, []int64, error) {
+func RecordRetired(ctx context.Context, tx *store.Tx, plan *UpgradePlan, now time.Time, fileDeletedNotice func(context.Context, *store.Tx, *ent.CatalogFile) (func() error, error)) ([]RetiredRecord, []int64, error) {
 	if plan == nil {
 		return nil, nil, nil
 	}
@@ -338,7 +338,7 @@ func recordRetired(ctx context.Context, tx *store.Tx, plan *upgradePlan, tv bool
 	if err != nil {
 		return nil, nil, err
 	}
-	var out []retiredRecord
+	var out []RetiredRecord
 	var slots []int64
 	journal := make([]model.RetiredFile, len(plan.files))
 	copy(journal, plan.files)
@@ -357,7 +357,7 @@ func recordRetired(ctx context.Context, tx *store.Tx, plan *upgradePlan, tv bool
 		for _, link := range links {
 			slots = append(slots, link.ItemSlotID)
 		}
-		notice, err := fileDeletedNotice(ctx, tx, row, tv, owner, contract.FileDeletedUpgrade)
+		notice, err := fileDeletedNotice(ctx, tx, row)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -367,7 +367,7 @@ func recordRetired(ctx context.Context, tx *store.Tx, plan *upgradePlan, tv bool
 		if err := notice(); err != nil {
 			return nil, nil, err
 		}
-		record := retiredRecord{file: row}
+		record := RetiredRecord{file: row}
 		root := plan.roots[f.RootID]
 		bin := binFor(roots, global, f.RootID)
 		if root != nil && bin.path != "" && f.BinPath == "" {
@@ -395,8 +395,8 @@ func recordRetired(ctx context.Context, tx *store.Tx, plan *upgradePlan, tv bool
 	return out, slots, nil
 }
 
-// notifyUpgraded publishes file.upgraded (IMP-095) for a recorded upgrade.
-func notifyUpgraded(ctx context.Context, tx *store.Tx, subject contract.Subject, row *ent.Download, owner string, file *ent.CatalogFile, retired []retiredRecord) error {
+// NotifyUpgraded publishes file.upgraded (IMP-095) for a recorded upgrade.
+func NotifyUpgraded(ctx context.Context, tx *store.Tx, subject contract.Subject, row *ent.Download, owner string, file *ent.CatalogFile, retired []RetiredRecord) error {
 	if len(retired) == 0 {
 		return nil
 	}
@@ -422,35 +422,20 @@ func notifyUpgraded(ctx context.Context, tx *store.Tx, subject contract.Subject,
 	return tx.Publish(ctx, "notifications", contract.FileUpgraded, contract.Source{Actor: actor, Subject: subject, OwnerID: owner, Data: payload})
 }
 
-// enqueueRetireClean schedules Clean in the Record Tx. A TV download's job
-// carries no item, like client_cleanup.
-func (work attempt) enqueueRetireClean(ctx context.Context, tx *store.Tx, plan *upgradePlan, itemID int64, downloadID string) error {
-	if plan == nil || len(plan.files) == 0 {
-		return nil
-	}
-	_, err := work.app.enqueue(ctx, tx, workArgs{Action: retireCleanAction, ItemID: itemID, Target: downloadID, Owner: work.job.Args.Owner}, 0)
-	return err
-}
-
 // cleanRetired is the Clean step of an upgrade: each retired file goes to
 // its planned recycle-bin path, or is deleted when its root has no bin.
 // Files already cleaned are skipped, so the job is replay-safe.
-func (work attempt) cleanRetired(ctx context.Context) error {
-	if work.job.Args.ItemID != 0 {
-		// A movie root must not change meanwhile.
-		work.app.rootMu.RLock()
-		defer work.app.rootMu.RUnlock()
-	}
-	catalog := work.app.store.Catalog
-	row, err := catalog.Download.Get(ctx, work.job.Args.Target)
+func CleanRetired(ctx context.Context, db *store.Store, targetID string, complete Completion) error {
+	catalog := db.Catalog
+	row, err := catalog.Download.Get(ctx, targetID)
 	if ent.IsNotFound(err) {
-		return work.complete(ctx, func(*store.Tx) error { return nil })
+		return complete(ctx, func(*store.Tx) error { return nil })
 	}
 	if err != nil {
 		return err
 	}
 	if row.Phase != download.PhaseImported {
-		return work.complete(ctx, func(*store.Tx) error { return nil })
+		return complete(ctx, func(*store.Tx) error { return nil })
 	}
 	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID),
 		downloadtarget.OutcomeEQ(downloadtarget.OutcomeImported), downloadtarget.RetireNotNil()).All(ctx)
@@ -460,7 +445,7 @@ func (work attempt) cleanRetired(ctx context.Context) error {
 	for _, target := range targets {
 		opID := row.ID
 		if target.LibraryPath != nil {
-			opID = targetEffectID(row.ID, target.ID)
+			opID = TargetEffectID(row.ID, target.ID)
 		}
 		for _, f := range target.Retire {
 			root, err := catalog.RootFolder.Get(ctx, f.RootID)
@@ -484,12 +469,12 @@ func (work attempt) cleanRetired(ctx context.Context) error {
 			series.ImportRetired(destination)
 		}
 	}
-	return work.complete(ctx, func(*store.Tx) error { return nil })
+	return complete(ctx, func(*store.Tx) error { return nil })
 }
 
-// restoreUpgrade compensates a journaled retire set when the import stops
+// RestoreUpgrade compensates a journaled retire set when the import stops
 // before Record (IMP-047), so the slot keeps its files.
-func (work attempt) restoreUpgrade(plan *upgradePlan) error {
+func RestoreUpgrade(plan *UpgradePlan) error {
 	if plan == nil {
 		return nil
 	}
@@ -499,11 +484,15 @@ func (work attempt) restoreUpgrade(plan *upgradePlan) error {
 	return nil
 }
 
-// upgradeSubject is the notification subject of an upgraded slot.
-func upgradeSubject(tv bool, itemID int64, slot string) contract.Subject {
+// UpgradeSubject is the notification subject of an upgraded slot.
+func UpgradeSubject(tv bool, itemID int64, slot string) contract.Subject {
 	kind := "movie"
 	if tv {
 		kind = access.KindTV
 	}
 	return contract.Subject{Kind: kind, ID: strconv.FormatInt(itemID, 10), Slot: slot}
+}
+
+func (plan *UpgradePlan) HasRetiredFiles() bool {
+	return plan != nil && len(plan.files) != 0
 }

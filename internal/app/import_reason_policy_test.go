@@ -3,8 +3,10 @@ package app
 import (
 	"testing"
 
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
@@ -53,7 +55,7 @@ func TestImportReasonPoliciesRoundTripAndValidate(t *testing.T) {
 		if len(saved.Items) != 2 || saved.Items[0].Code != "DestinationOccupied" || saved.Items[1].Class == nil {
 			t.Fatalf("saved = %+v", saved.Items)
 		}
-		reasons, err := loadImportReasonPolicy(ctx, app.store.Catalog)
+		reasons, err := importing.LoadReasonPolicy(ctx, app.store.Catalog)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,10 +64,14 @@ func TestImportReasonPoliciesRoundTripAndValidate(t *testing.T) {
 			t.Fatalf("loaded = %+v", reasons.Rows)
 		}
 		// The download policy's import_blocked reason class follows the rows.
-		if got := importReasonClass(reasons, "library_path_conflict"); got != "needs_user" {
+		classify, err := importing.ReasonClassifier(ctx, app.store.Catalog)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := classify("library_path_conflict"); got != "needs_user" {
 			t.Errorf("library_path_conflict class = %s", got)
 		}
-		if got := importReasonClass(reasons, "MinimumFreeSpace"); got != "transient" {
+		if got := classify("MinimumFreeSpace"); got != "transient" {
 			t.Errorf("MinimumFreeSpace class = %s", got)
 		}
 		if _, err := app.ReplaceImportReasonPolicies(ctx, gen.ImportReasonPoliciesInput{Items: []gen.ImportReasonPolicy{}}); err != nil {

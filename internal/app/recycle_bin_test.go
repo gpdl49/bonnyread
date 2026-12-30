@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/oapi-codegen/nullable"
@@ -71,7 +73,7 @@ func TestRecycleBinRetireAndPurge(t *testing.T) {
 		}
 		retiredAt := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 		err = app.store.Transact(ctx, func(tx *store.Tx) error {
-			entry, err := retireLibraryFile(ctx, tx, root, rel, retiredAt)
+			entry, err := importing.RetireLibraryFile(ctx, tx, root, rel, retiredAt)
 			if err == nil && (entry == nil || entry.BinPath != filepath.Join(bin, root.ID, "Movie (2024)", "Movie (2024).mkv")) {
 				t.Errorf("entry = %+v", entry)
 			}
@@ -86,10 +88,10 @@ func TestRecycleBinRetireAndPurge(t *testing.T) {
 		entry := app.store.Catalog.RecycleEntry.Query().OnlyX(ctx)
 
 		// The root's two days have not passed yet.
-		if n, err := app.purgeRecycleBins(ctx, retiredAt.Add(47*time.Hour)); err != nil || n != 0 {
+		if n, err := importing.PurgeRecycleBins(ctx, app.store, retiredAt.Add(47*time.Hour)); err != nil || n != 0 {
 			t.Fatalf("early purge = %d, %v", n, err)
 		}
-		if n, err := app.purgeRecycleBins(ctx, retiredAt.Add(48*time.Hour)); err != nil || n != 1 {
+		if n, err := importing.PurgeRecycleBins(ctx, app.store, retiredAt.Add(48*time.Hour)); err != nil || n != 1 {
 			t.Fatalf("due purge = %d, %v", n, err)
 		}
 		if _, err := os.Stat(entry.BinPath); !errors.Is(err, fs.ErrNotExist) {
@@ -109,7 +111,7 @@ func TestRecycleBinRetireAndPurge(t *testing.T) {
 			t.Fatal(err)
 		}
 		err = app.store.Transact(ctx, func(tx *store.Tx) error {
-			entry, err := retireLibraryFile(ctx, tx, root, rel, retiredAt)
+			entry, err := importing.RetireLibraryFile(ctx, tx, root, rel, retiredAt)
 			if entry != nil {
 				t.Errorf("retired without a bin: %+v", entry)
 			}

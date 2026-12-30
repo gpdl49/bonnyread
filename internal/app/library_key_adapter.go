@@ -3,14 +3,15 @@ package app
 import (
 	"context"
 	"errors"
-	"math/rand/v2"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
-	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
@@ -25,10 +26,6 @@ import (
 // has PLT-032's two workers per node.
 const ioQueue = downloads.ExtractQueue
 
-// rootIOLimit is the cluster-wide number of jobs that may copy or verify
-// files on one root folder at a time (IMP-094).
-const rootIOLimit = 2
-
 // rootSlotWait is how long an import waits for a root I/O slot before it
 // snoozes.
 var rootSlotWait = 5 * time.Second
@@ -36,20 +33,14 @@ var rootSlotWait = 5 * time.Second
 // libraryActions plan or execute file operations for one title, so each
 // holds the title's concurrency key for its whole Plan and Execute (IMP-093).
 var libraryActions = map[string]bool{
-	"import":              true,
-	tvImportAction:        true,
-	releaseSourceAction:   true,
-	tvReleaseSourceAction: true,
-	retireCleanAction:     true,
-	writeMetadataAction:   true,
-	tvWriteMetadataAction: true,
-	"reindex":             true,
-}
-
-// keyBusySnooze is how long a job waits for a busy key. Snoozing does not use
-// up an attempt, so contention is never a job failure (PLT-033).
-func keyBusySnooze() error {
-	return river.JobSnooze(2*time.Second + rand.N(time.Second))
+	"import":                        true,
+	tvImportAction:                  true,
+	releaseSourceAction:             true,
+	tvReleaseSourceAction:           true,
+	importing.RetireCleanAction:     true,
+	importing.WriteMetadataAction:   true,
+	importing.TVWriteMetadataAction: true,
+	"reindex":                       true,
 }
 
 // holdLibraryKey takes the title key of a library action. It returns a nil
@@ -57,7 +48,7 @@ func keyBusySnooze() error {
 // the action itself then handles.
 func (work *attempt) holdLibraryKey(ctx context.Context) (context.Context, error) {
 	if work.job.Args.Action == downloads.ExtractAction {
-		return work.holdKey(ctx, extractKey(work.app.nodeID), extractBusySnooze)
+		return work.holdKey(ctx, libraryroots.ExtractKey(work.app.nodeID), libraryroots.ExtractBusySnooze)
 	}
 	if !libraryActions[work.job.Args.Action] {
 		return ctx, nil
@@ -70,7 +61,7 @@ func (work *attempt) holdLibraryKey(ctx context.Context) (context.Context, error
 }
 
 func (work *attempt) holdTitle(ctx context.Context, titleID int64) (context.Context, error) {
-	return work.holdKey(ctx, jobkey.Title(titleID), keyBusySnooze)
+	return work.holdKey(ctx, jobkey.Title(titleID), libraryroots.KeyBusySnooze)
 }
 
 // holdKey takes one slot of key for the attempt or snoozes the job.
@@ -80,44 +71,12 @@ func (work *attempt) holdKey(ctx context.Context, key string, busy func() error)
 	return ctx, err
 }
 
-// holdKey starts a key ring for a job attempt holding one slot of key. When
-// the key is busy it returns busy's error, normally a snooze.
-func (app *App) holdKey(ctx context.Context, job *rivertype.JobRow, key string, busy func() error) (*jobkey.Ring, context.Context, error) {
-	ring, ctx := jobkey.NewRing(ctx, app.store.State.DB, jobkey.Holder(app.nodeID, job.ID, job.Attempt))
-	held, err := ring.TryAcquire(ctx, key, 1)
-	if err != nil || !held {
-		ring.Close(ctx)
-		if err == nil {
-			err = busy()
-		}
-		return nil, ctx, err
-	}
-	return ring, ctx, nil
-}
-
-// extractKey keeps extraction at one job per node although the io queue has
-// two workers (DLD-072).
-func extractKey(node string) string { return "io:extract:" + node }
-
-// extractBusySnooze waits for the node's running extraction, which can take
-// hours, without polling it every few seconds.
-func extractBusySnooze() error {
-	return river.JobSnooze(15*time.Second + rand.N(5*time.Second))
-}
-
-// releaseKeys frees the attempt's keys after it ends.
 func (work attempt) releaseKeys(ctx context.Context) {
-	if work.keys != nil {
-		work.keys.Close(ctx)
-	}
+	libraryroots.ReleaseKeys(ctx, work.keys)
 }
 
-// checkKeys fences a completion transaction by the attempt's keys.
 func (work attempt) checkKeys(ctx context.Context, tx *store.Tx) error {
-	if work.keys == nil {
-		return nil
-	}
-	return work.keys.Check(ctx, tx.SQL)
+	return libraryroots.CheckKeys(ctx, work.keys, tx)
 }
 
 // holdRoot takes one of the root's I/O slots for the heavy part of an
@@ -125,35 +84,6 @@ func (work attempt) checkKeys(ctx context.Context, tx *store.Tx) error {
 // A job outside a key ring (none should reach here) runs unguarded.
 func (work attempt) holdRoot(ctx context.Context, rootID string) (func(), error) {
 	return holdRootSlot(ctx, work.keys, rootID)
-}
-
-func holdRootSlot(ctx context.Context, ring *jobkey.Ring, rootID string) (func(), error) {
-	if ring == nil {
-		return func() {}, nil
-	}
-	key := jobkey.Root(rootID)
-	deadline := time.Now().Add(rootSlotWait)
-	backoff := 50 * time.Millisecond
-	for {
-		held, err := ring.TryAcquire(ctx, key, rootIOLimit)
-		if err != nil {
-			return nil, err
-		}
-		if held {
-			return func() { ring.Release(ctx, key) }, nil
-		}
-		if time.Now().After(deadline) {
-			return nil, keyBusySnooze()
-		}
-		timer := time.NewTimer(backoff/2 + rand.N(backoff/2))
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return nil, ctx.Err()
-		case <-timer.C:
-		}
-		backoff = min(backoff*2, 500*time.Millisecond)
-	}
 }
 
 // workTitle finds the title a library action works on: the title of the
@@ -196,5 +126,14 @@ func (app *App) holdPackTitle(ctx context.Context, job *rivertype.JobRow, titleS
 	if err != nil {
 		return nil, ctx, err
 	}
-	return app.holdKey(ctx, job, jobkey.Title(slot.TitleID), keyBusySnooze)
+	return app.holdKey(ctx, job, jobkey.Title(slot.TitleID), libraryroots.KeyBusySnooze)
+}
+
+// R8a keeps action dispatch and attempt lifecycle together.
+func (app *App) holdKey(ctx context.Context, job *rivertype.JobRow, key string, busy func() error) (*jobkey.Ring, context.Context, error) {
+	return libraryroots.HoldKey(ctx, app.store.State.DB, app.nodeID, job, key, busy)
+}
+
+func holdRootSlot(ctx context.Context, ring *jobkey.Ring, rootID string) (func(), error) {
+	return libraryroots.HoldRootSlot(ctx, ring, rootID, rootSlotWait)
 }

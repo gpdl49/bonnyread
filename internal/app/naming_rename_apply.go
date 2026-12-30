@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -217,7 +219,7 @@ func (app *App) applyRename(ctx context.Context, root *os.Root, entry renamePlan
 			extrasMoved++
 			moved++
 		}
-		if err := notifyFileRenamed(ctx, tx, file, from, to, moved); err != nil {
+		if err := importing.NotifyFileRenamed(ctx, tx, file, from, to, moved); err != nil {
 			return err
 		}
 		id := strconv.Itoa(entry.MediaFileId)

@@ -1,9 +1,9 @@
-package app
+package importing
 
 import (
 	"context"
 
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
@@ -36,10 +36,10 @@ func refusalOutcome(ctx context.Context, catalog *ent.Client, row *ent.Download,
 	return importpipeline.NewOutcome(row.ID, row.ID, results), nil
 }
 
-// decideRefusal returns what the lifecycle does with a refusal described by
+// DecideRefusal returns what the lifecycle does with a refusal described by
 // a workflow detail. A detail that stands for no code needs the user.
-func decideRefusal(ctx context.Context, catalog *ent.Client, row *ent.Download, detail string) (importpipeline.Lifecycle, error) {
-	reasons, err := loadImportReasonPolicy(ctx, catalog)
+func DecideRefusal(ctx context.Context, catalog *ent.Client, row *ent.Download, detail string) (importpipeline.Lifecycle, error) {
+	reasons, err := LoadReasonPolicy(ctx, catalog)
 	if err != nil {
 		return importpipeline.Lifecycle{}, err
 	}
@@ -54,16 +54,16 @@ func decideRefusal(ctx context.Context, catalog *ent.Client, row *ent.Download, 
 	return importpipeline.Decide(outcome, nil, reasons), nil
 }
 
-// settleTargets records the lifecycle's target outcomes (DLD-086 step 3).
+// SettleTargets records the lifecycle's target outcomes (DLD-086 step 3).
 // Only terminal steps call it: a blocked or retrying Download keeps its
 // targets pending, so they still count as in-flight holders (EVL-061).
-func settleTargets(ctx context.Context, tx *store.Tx, downloadID string, l importpipeline.Lifecycle) error {
-	settled := make([]store.TargetSettlement, 0, len(l.Targets))
+func SettleTargets(ctx context.Context, tx *store.Tx, downloadID string, l importpipeline.Lifecycle) error {
+	settled := make([]TargetSettlement, 0, len(l.Targets))
 	for _, t := range l.Targets {
 		if t.Target.TargetID == 0 {
 			continue
 		}
-		s := store.TargetSettlement{TargetID: t.Target.TargetID}
+		s := TargetSettlement{TargetID: t.Target.TargetID}
 		switch t.Result {
 		case importpipeline.ResultRejected:
 			s.Outcome, s.Reason = downloadtarget.OutcomeRejected, string(t.Reason)
@@ -76,12 +76,12 @@ func settleTargets(ctx context.Context, tx *store.Tx, downloadID string, l impor
 		}
 		settled = append(settled, s)
 	}
-	return tx.SettleDownloadTargets(ctx, downloadID, settled)
+	return SettleDownloadTargets(ctx, tx, downloadID, settled)
 }
 
-// failedImportTargets rejects every pending target of a Download that an
+// FailedImportTargets rejects every pending target of a Download that an
 // import refusal failed, with the code its detail stands for.
-func failedImportTargets(ctx context.Context, tx *store.Tx, row *ent.Download, detail string) error {
+func FailedImportTargets(ctx context.Context, tx *store.Tx, row *ent.Download, detail string) error {
 	code, ok := importpipeline.DetailCode(detail)
 	if !ok {
 		return nil
@@ -94,18 +94,18 @@ func failedImportTargets(ctx context.Context, tx *store.Tx, row *ent.Download, d
 	for _, t := range outcome.Targets {
 		l.Targets = append(l.Targets, importpipeline.TargetDecision{Target: t.Target, Result: importpipeline.ResultRejected, Reason: code})
 	}
-	return settleTargets(ctx, tx, row.ID, l)
+	return SettleTargets(ctx, tx, row.ID, l)
 }
 
 // finishNotWanted completes an importing Download whose targets were all
 // not wanted: imported(not_an_upgrade), each target not_wanted, and a
 // torrent's payload handed to the seeding manager unlinked (DLD-085).
-func (work attempt) finishNotWanted(ctx context.Context, tx *store.Tx, row *ent.Download, l importpipeline.Lifecycle) (*ent.Download, error) {
-	updated, err := tx.FinishImportNotWanted(ctx, row.ID, row.Version)
+func FinishNotWanted(ctx context.Context, tx *store.Tx, row *ent.Download, l importpipeline.Lifecycle, requester string, startSeeding func(context.Context, *store.Tx, *ent.Download) error) (*ent.Download, error) {
+	updated, err := FinishImportNotWanted(ctx, tx, row.ID, row.Version)
 	if err != nil {
 		return nil, err
 	}
-	if err := settleTargets(ctx, tx, row.ID, l); err != nil {
+	if err := SettleTargets(ctx, tx, row.ID, l); err != nil {
 		return nil, err
 	}
 	code := l.Code
@@ -114,14 +114,14 @@ func (work attempt) finishNotWanted(ctx context.Context, tx *store.Tx, row *ent.
 			code = t.Reason
 		}
 	}
-	if err := notifyImportRejected(ctx, tx, updated, work.job.Args.Requester, code, l.Next); err != nil {
+	if err := NotifyImportRejected(ctx, tx, updated, requester, code, l.Next); err != nil {
 		return nil, err
 	}
-	if err := notifyImportCompleted(ctx, tx, updated, work.job.Args.Requester, importStatusNotAnUpgrade); err != nil {
+	if err := NotifyImportCompleted(ctx, tx, updated, requester, ImportStatusNotAnUpgrade); err != nil {
 		return nil, err
 	}
 	if updated.TorrentTarget != "" {
-		if err := work.startSeeding(ctx, tx, updated); err != nil {
+		if err := startSeeding(ctx, tx, updated); err != nil {
 			return nil, err
 		}
 	}

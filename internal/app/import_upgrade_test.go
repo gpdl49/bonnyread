@@ -10,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -96,7 +98,7 @@ func TestTVFileHolderQualityEvidence(t *testing.T) {
 				catalog.ProbeResult.Create().SetContentKey(key).SetSchemaVersion(libraryscan.ProbeSchemaVersion).SetResult(data).
 					SetProbedAt(time.Now()).ExecX(ctx)
 			}
-			holder, err := fileHolder(ctx, arr.Engine{}, catalog, file, "tv")
+			holder, err := importing.FileHolder(ctx, arr.Engine{}, catalog, file, "tv")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -121,7 +123,7 @@ func TestTVFileHolderQualityEvidence(t *testing.T) {
 			}
 		})
 	}
-	movie, err := fileHolder(ctx, arr.Engine{}, catalog, &ent.CatalogFile{Path: "Lantern Harbor.2024.1080p.BluRay.mkv", Quality: "WEBDL-1080p"}, "movie")
+	movie, err := importing.FileHolder(ctx, arr.Engine{}, catalog, &ent.CatalogFile{Path: "Lantern Harbor.2024.1080p.BluRay.mkv", Quality: "WEBDL-1080p"}, "movie")
 	if err != nil || movie.Quality.Quality != "WEBDL-1080p" || movie.Facts.Source.Value != "bluray" {
 		t.Fatalf("movie holder quality=%q source=%q error=%v", movie.Quality.Quality, movie.Facts.Source.Value, err)
 	}
@@ -133,7 +135,7 @@ func (f *tvWorkerFixture) setRecycleBin() string {
 	f.must(os.Mkdir(bin, 0o755))
 	bin, err := filepath.EvalSymlinks(bin)
 	f.must(err)
-	f.app.store.Catalog.RecycleBinSettings.Create().SetID(globalRecycleBin).SetPath(bin).ExecX(f.Context())
+	f.app.store.Catalog.RecycleBinSettings.Create().SetID(importing.GlobalRecycleBin).SetPath(bin).ExecX(f.Context())
 	return bin
 }
 
@@ -241,7 +243,7 @@ func TestTVImportUpgradeRetiresOldFile(t *testing.T) {
 					t.Errorf("the retired file was removed before Clean: %v", err)
 				}
 
-				f.run(retireCleanAction)
+				f.run(importing.RetireCleanAction)
 				if _, err := os.Stat(retired); !os.IsNotExist(err) {
 					t.Errorf("retired file after Clean: %v", err)
 				}
@@ -260,10 +262,10 @@ func TestTVImportUpgradeRetiresOldFile(t *testing.T) {
 				}
 				// Clean replays.
 				f.must(f.app.store.Transact(t.Context(), func(tx *store.Tx) error {
-					_, err := f.app.enqueue(t.Context(), tx, workArgs{Action: retireCleanAction, Target: row.ID}, 0)
+					_, err := f.app.enqueue(t.Context(), tx, workArgs{Action: importing.RetireCleanAction, Target: row.ID}, 0)
 					return err
 				}))
-				f.run(retireCleanAction)
+				f.run(importing.RetireCleanAction)
 			})
 		})
 	}
@@ -287,7 +289,7 @@ func TestTVImportUpgradeReplacesSamePath(t *testing.T) {
 	if len(files) != 1 || files[0].ID == old.ID || files[0].Path != row.LibraryPath {
 		t.Errorf("library files = %+v", files)
 	}
-	f.run(retireCleanAction)
+	f.run(importing.RetireCleanAction)
 	if _, err := os.Stat(retired); !os.IsNotExist(err) {
 		t.Errorf("retired file after Clean without a bin: %v", err)
 	}

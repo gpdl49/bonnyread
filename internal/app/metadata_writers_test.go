@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/riverqueue/river"
@@ -52,7 +54,7 @@ func metadataJobs(t *testing.T, app *App) []workArgs {
 		if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 			t.Fatal(err)
 		}
-		if args.Action == writeMetadataAction || args.Action == tvWriteMetadataAction {
+		if args.Action == importing.WriteMetadataAction || args.Action == importing.TVWriteMetadataAction {
 			out = append(out, args)
 		}
 	}
@@ -110,10 +112,10 @@ func TestMetadataWriterTVImport(t *testing.T) {
 		// Someone else's series NFO is never overwritten.
 		f.must(os.WriteFile(filepath.Join(folder, "tvshow.nfo"), []byte("unmanaged"), 0o600))
 		f.run(tvImportAction)
-		if jobs := metadataJobs(t, f.app); len(jobs) != 1 || jobs[0].Action != tvWriteMetadataAction || jobs[0].Target != row.ID {
+		if jobs := metadataJobs(t, f.app); len(jobs) != 1 || jobs[0].Action != importing.TVWriteMetadataAction || jobs[0].Target != row.ID {
 			t.Fatalf("metadata jobs = %+v", jobs)
 		}
-		f.run(tvWriteMetadataAction)
+		f.run(importing.TVWriteMetadataAction)
 
 		video := f.destination(row)
 		episode := strings.TrimSuffix(video, filepath.Ext(video)) + ".nfo"
@@ -152,14 +154,14 @@ func TestMetadataWriterTVImport(t *testing.T) {
 		// Writing again skips unchanged files and adds no rows.
 		old := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 		f.must(os.Chtimes(episode, old, old))
-		f.run(tvWriteMetadataAction)
+		f.run(importing.TVWriteMetadataAction)
 		if info, err := os.Stat(episode); err != nil || !info.ModTime().Equal(old) {
 			t.Errorf("an unchanged NFO was rewritten: %v", err)
 		}
 		// An edited file is left alone; a deleted one is written again.
 		f.must(os.WriteFile(plexmatch, []byte("edited"), 0o600))
 		f.must(os.Remove(episode))
-		f.run(tvWriteMetadataAction)
+		f.run(importing.TVWriteMetadataAction)
 		if got := readSidecar(t, plexmatch); got != "edited" || readSidecar(t, episode) != body {
 			t.Errorf(".plexmatch = %q", got)
 		}
@@ -311,12 +313,12 @@ func TestMetadataWriterTVPackImport(t *testing.T) {
 		shared := journal[0]
 		f.must(work.apply(f.workCtx, shared.ID, false))
 		jobs := metadataJobs(t, f.app)
-		if len(jobs) != 1 || jobs[0].Action != tvWriteMetadataAction || jobs[0].Target != f.pack.ID {
+		if len(jobs) != 1 || jobs[0].Action != importing.TVWriteMetadataAction || jobs[0].Target != f.pack.ID {
 			t.Fatalf("metadata jobs = %+v", jobs)
 		}
 		ids, err := (attempt{app: f.app, job: &river.Job[workArgs]{Args: jobs[0]}}).importedFiles(ctx)
 		f.must(err)
-		writers, err := enabledMetadataWriters(ctx, f.app.store.Catalog)
+		writers, err := importing.EnabledMetadataWriters(ctx, f.app.store.Catalog)
 		f.must(err)
 		if len(ids) != 1 {
 			t.Fatalf("files = %v", ids)
