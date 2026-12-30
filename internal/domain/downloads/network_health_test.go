@@ -25,8 +25,8 @@ func (reannounceFixture) Reannounce(context.Context, dlclient.ClientRef) error {
 func TestReannounceResumesWithRemainingDelay(t *testing.T) {
 	now := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
 	at := now.Add(-3 * time.Second)
-	private := true
-	row := &ent.Download{CreatedAt: &at, ObservedAt: &now, ReannouncedAt: &at, ReannounceAttempts: 1,
+	observed, private := now, true
+	row := &ent.Download{CreatedAt: &at, ObservedAt: &observed, ReannouncedAt: &at, ReannounceAttempts: 1,
 		ClientID: "fixture", Private: &private}
 	subject := PolicySubject{reannouncer: reannounceFixture{}}
 	obs := &dlclient.Observation{Tracker: dlclient.TrackerUnregistered}

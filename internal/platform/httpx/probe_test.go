@@ -4,12 +4,14 @@ import (
 	"bufio"
 	"context"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"testing"
 	"time"
 
@@ -190,8 +192,11 @@ func socksProbeFixture(conn net.Conn, reject bool, reply byte) error {
 		return err
 	}
 	var data [1]byte
-	if _, err := conn.Read(data[:]); err != io.EOF {
-		return fmt.Errorf("received data in the SOCKS tunnel: %v", err)
+	// The probe may close with part of the reply unread, which resets the
+	// connection instead of ending it cleanly. Both mean no data was sent.
+	n, err := conn.Read(data[:])
+	if n != 0 || err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		return fmt.Errorf("SOCKS tunnel read %d bytes: %v", n, err)
 	}
 	return nil
 }
