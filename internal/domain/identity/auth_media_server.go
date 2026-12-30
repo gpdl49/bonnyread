@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/mediaserver"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -29,7 +31,7 @@ import (
 // minimal MediaServer row until a media-server connection entity for
 // library scans exists (02-domain-model.md DOM-111).
 
-// mediaServerRegistry caches one client per server row version.
+// mediaServerRegistry caches one client per server row version and egress revision.
 type mediaServerRegistry struct {
 	mu      sync.Mutex
 	clients map[string]mediaServerEntry
@@ -39,6 +41,7 @@ type mediaServerRegistry struct {
 
 type mediaServerEntry struct {
 	version int
+	egress  string
 	client  *mediaserver.Client
 }
 
@@ -47,13 +50,19 @@ func (app *Federation) mediaServerConfig(kind entmedia.Kind, url, machine, ca st
 		ClientIdentifier: app.serverID(), Version: app.version, PlexTVOrigin: app.mediaServers.plexOrigin}
 }
 
-func (app *Federation) mediaServerClient(row *ent.MediaServer) (*mediaserver.Client, error) {
+func (app *Federation) mediaServerClient(ctx context.Context, row *ent.MediaServer) (*mediaserver.Client, error) {
+	proxy, egress, err := settings.Proxy(ctx, app.store.Catalog, nil)
+	if err != nil {
+		return nil, fmt.Errorf("%w: egress unavailable", mediaserver.ErrUnavailable)
+	}
 	app.mediaServers.mu.Lock()
 	defer app.mediaServers.mu.Unlock()
-	if entry, ok := app.mediaServers.clients[row.ID]; ok && entry.version == row.Version {
+	if entry, ok := app.mediaServers.clients[row.ID]; ok && entry.version == row.Version && entry.egress == egress {
 		return entry.client, nil
 	}
-	client, err := mediaserver.New(app.mediaServerConfig(row.Kind, row.URL, row.MachineIdentifier, row.CaCertificates))
+	config := app.mediaServerConfig(row.Kind, row.URL, row.MachineIdentifier, row.CaCertificates)
+	config.Proxy = proxy
+	client, err := mediaserver.New(config)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +72,7 @@ func (app *Federation) mediaServerClient(row *ent.MediaServer) (*mediaserver.Cli
 	if old, ok := app.mediaServers.clients[row.ID]; ok {
 		old.client.CloseIdleConnections()
 	}
-	app.mediaServers.clients[row.ID] = mediaServerEntry{version: row.Version, client: client}
+	app.mediaServers.clients[row.ID] = mediaServerEntry{version: row.Version, egress: egress, client: client}
 	return client, nil
 }
 
@@ -125,7 +134,7 @@ func mediaThrottleKeys(ip string, row *ent.MediaServer, input MediaServerSignIn)
 // verifyMediaAccount checks the credentials with the server. The Plex token
 // and the password are used only here and are not stored (IAM-042).
 func (app *Federation) verifyMediaAccount(ctx context.Context, row *ent.MediaServer, input MediaServerSignIn) (mediaserver.Account, error) {
-	client, err := app.mediaServerClient(row)
+	client, err := app.mediaServerClient(ctx, row)
 	if err != nil {
 		return mediaserver.Account{}, err
 	}
@@ -666,7 +675,13 @@ func (app *Federation) resolveMachineIdentifier(ctx context.Context, valid *medi
 	if valid.kind != entmedia.KindPlex || valid.machine != "" {
 		return nil
 	}
-	client, err := mediaserver.New(app.mediaServerConfig(valid.kind, valid.url, "", valid.ca))
+	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, nil)
+	if err != nil {
+		return fmt.Errorf("%w: egress unavailable", mediaserver.ErrUnavailable)
+	}
+	config := app.mediaServerConfig(valid.kind, valid.url, "", valid.ca)
+	config.Proxy = proxy
+	client, err := mediaserver.New(config)
 	if err != nil {
 		return err
 	}
