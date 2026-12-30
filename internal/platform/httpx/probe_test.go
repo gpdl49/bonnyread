@@ -291,3 +291,28 @@ func TestProbeFallsBackFromHangingIPv6ToIPv4(t *testing.T) {
 		}
 	}
 }
+
+func TestProbeMissingProxyNameReportsDNSFailure(t *testing.T) {
+	for _, proxy := range []Proxy{
+		{Kind: "http", URL: "http://missing-proxy.invalid:8080"},
+		{Kind: "socks5", URL: "socks5://missing-proxy.invalid:1080"},
+	} {
+		t.Run(proxy.Kind, func(t *testing.T) {
+			target, ok := NewProbeTarget("http://configured.example", Policy{Class: AdminConfigured, Proxy: &proxy}, "fixture")
+			if !ok {
+				t.Fatal("configured target excluded")
+			}
+			failed := func(context.Context, string, string) (net.Conn, error) {
+				dns := &net.DNSError{Name: "missing-proxy.invalid", IsNotFound: true}
+				err := &net.OpError{Op: "dial", Net: "tcp", Err: dns}
+				if proxy.Kind == "socks5" {
+					err = &net.OpError{Op: "socks connect", Net: "tcp", Err: err}
+				}
+				return nil, err
+			}
+			if got := target.probeAddress(t.Context(), failed, "configured.example:80", nil); got != ProbeDNS {
+				t.Fatalf("missing proxy name reported as %s, want %s", got, ProbeDNS)
+			}
+		})
+	}
+}

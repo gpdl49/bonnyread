@@ -244,3 +244,26 @@ func TestInitialDirectNetworkProbeWithDNSFailures(t *testing.T) {
 		})
 	}
 }
+
+func TestMissingProxyNameDegradesRoute(t *testing.T) {
+	check := NewNetworkCheck(time.Now)
+	proxy := &httpx.Proxy{Kind: "http", URL: "http://missing-proxy.invalid:8080"}
+	var targets []httpx.ProbeTarget
+	for _, hostname := range []string{"tracker.example", "indexer.example"} {
+		target, ok := httpx.NewProbeTarget("https://"+hostname, httpx.Policy{Proxy: proxy}, "fixture-proxy")
+		if !ok {
+			t.Fatalf("configured host %q excluded", hostname)
+		}
+		targets = append(targets, target)
+	}
+	var attempts atomic.Int64
+	status := check.observe(t.Context(), "fixture-proxy", NetworkAction, func(context.Context) []httpx.ProbeTarget {
+		return targets
+	}, func(context.Context, httpx.ProbeTarget) httpx.ProbeResult {
+		attempts.Add(1)
+		return httpx.ProbeResult{Reason: httpx.ProbeDNS}
+	})
+	if !status.Degraded() || status.Reason != "dns" || attempts.Load() != 2 {
+		t.Fatalf("missing proxy health = %+v after %d attempts, want degraded DNS after two", status, attempts.Load())
+	}
+}

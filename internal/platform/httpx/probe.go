@@ -242,7 +242,9 @@ func probeDialReason(err error, proxy *Proxy) ProbeReason {
 	case errors.Is(err, errProxyTLS):
 		return ProbeTLS
 	case errors.As(err, &dns):
-		return probeDNSReason(err)
+		// Target names are resolved before dialing or by the proxy. A
+		// DNS error here means the configured proxy could not be reached.
+		return ProbeDNS
 	}
 	if proxy != nil && proxy.Kind == "socks5" {
 		var op *net.OpError
