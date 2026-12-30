@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -45,10 +47,10 @@ func TestMediaSettingsPropersOverHTTP(t *testing.T) {
 		t.Fatalf("audit rows: %d", len(events))
 	}
 	catalog := h.core.store.Catalog
-	if propers, err := loadPropers(ctx, catalog, mediasettings.MediaKindTv); err != nil || propers != evaluate.DoNotPrefer {
+	if propers, err := profiles.LoadPropers(ctx, catalog, mediasettings.MediaKindTv); err != nil || propers != evaluate.DoNotPrefer {
 		t.Fatalf("tv propers = %q %v", propers, err)
 	}
-	if propers, err := loadPropers(ctx, catalog, mediasettings.MediaKindMovie); err != nil || propers != evaluate.PreferAndUpgrade {
+	if propers, err := profiles.LoadPropers(ctx, catalog, mediasettings.MediaKindMovie); err != nil || propers != evaluate.PreferAndUpgrade {
 		t.Fatalf("movie propers = %q %v", propers, err)
 	}
 

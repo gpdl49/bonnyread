@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	stdmaps "maps"
 	"net/http"
 	"slices"
@@ -12,15 +11,12 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
 )
 
@@ -37,8 +33,6 @@ import (
 // default) on top of the route's permission. Local entities are created
 // and deleted here (PRF-035, PRF-050); publishing is in profile_publish.go.
 // Database, entity and conflict listings are in profile_listings.go.
-
-const profileEntityTarget = "profile_entity"
 
 func (app *App) GetProfileEntity(ctx context.Context, id int64) (gen.ProfileEntity, error) {
 	state, err := app.pcdRepository().ReadPcdEntity(ctx, id)
@@ -85,91 +79,9 @@ func (app *App) ReplaceProfileEntity(ctx context.Context, id int64, ifMatch stri
 	if err != nil {
 		return gen.ProfileEntityWrite{}, err
 	}
-	return app.writeProfileEntity(ctx, id, ifMatch, "edited", "/doc/", func(tx *store.Tx, revision int64, author string) (pcdstore.PcdWriteResult, error) {
-		return app.pcdRepository().EditPcdEntity(ctx, tx, pcdstore.PcdEdit{EntityID: id, ExpectedRevision: revision, Layer: target, Candidate: candidate, AuthorID: author})
+	return app.writeProfileEntity(ctx, id, ifMatch, "edited", "/doc/", func(repo *pcdstore.Repository, tx *store.Tx, revision int64, author string) (pcdstore.PcdWriteResult, error) {
+		return repo.EditPcdEntity(ctx, tx, pcdstore.PcdEdit{EntityID: id, ExpectedRevision: revision, Layer: target, Candidate: candidate, AuthorID: author})
 	})
-}
-
-// CreateProfileEntity creates a local entity (PRF-035): in the local layer
-// by default, in the draft layer for publishing. The Local database always
-// takes drafts (PRF-016).
-func (app *App) CreateProfileEntity(ctx context.Context, databaseID int64, input gen.ProfileEntityCreateInput) (gen.ProfileEntityWrite, error) {
-	doc, err := parseDoc(input.Doc)
-	if err != nil {
-		return gen.ProfileEntityWrite{}, err
-	}
-	var requested *string
-	if input.Layer != nil {
-		l := string(*input.Layer)
-		requested = &l
-	}
-	layer, err := writeLayer(ctx, requested)
-	if err != nil {
-		return gen.ProfileEntityWrite{}, err
-	}
-	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
-	var body gen.ProfileEntityWrite
-	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		database, err := tx.Catalog.PcdDatabase.Get(ctx, databaseID)
-		if err != nil {
-			return err
-		}
-		if target, err := pcdstore.PcdLayerFor(database, layer); err != nil {
-			return err
-		} else if target == merge.LayerDraft {
-			if err := requirePublishPermission(ctx); err != nil {
-				return err
-			}
-		}
-		id, err := app.pcdRepository().CreatePcdLocalEntity(ctx, tx, pcdstore.PcdLocalCreate{DatabaseID: databaseID, Kind: merge.Aggregate(input.Kind), Layer: layer, Doc: doc, AuthorID: author})
-		if err != nil {
-			return err
-		}
-		after, err := app.pcdRepository().LoadPcdEntity(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		entity, err := profileEntityBody(after)
-		if err != nil {
-			return err
-		}
-		body = gen.ProfileEntityWrite{Entity: entity, Changed: true, Shadowed: []string{}}
-		return audit.Record(identity.AuditRecord{Action: profileEntityTarget + ".created", TargetType: profileEntityTarget, TargetID: fmt.Sprint(id),
-			TargetName: after.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"kind": string(input.Kind), "layer": string(layer)}})
-	})
-	if err != nil {
-		return gen.ProfileEntityWrite{}, profileEntityProblem(err, "/doc/")
-	}
-	return body, nil
-}
-
-// DeleteProfileEntity deletes a local entity, or stores a delete patch on
-// an upstream one in the chosen layer (PRF-050).
-func (app *App) DeleteProfileEntity(ctx context.Context, id int64, ifMatch string, layer *string) error {
-	revision := httpapi.ParseProfileEntityETag(ifMatch)
-	if revision == 0 {
-		return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not name a profile entity revision.")
-	}
-	target, err := writeLayer(ctx, layer)
-	if err != nil {
-		return err
-	}
-	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
-	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		before, err := app.pcdRepository().LoadPcdEntity(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if _, err := app.pcdRepository().DeletePcdEntity(ctx, tx, pcdstore.PcdDelete{EntityID: id, ExpectedRevision: revision, Layer: target, AuthorID: author}); err != nil {
-			return err
-		}
-		return audit.Record(identity.AuditRecord{Action: profileEntityTarget + ".deleted", TargetType: profileEntityTarget, TargetID: fmt.Sprint(id),
-			TargetName: before.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"origin": string(before.Origin), "layer": string(target)}})
-	})
-	if err != nil {
-		return profileEntityProblem(err, "")
-	}
-	return nil
 }
 
 func (app *App) ResetProfileEntity(ctx context.Context, id int64, ifMatch string, input gen.ProfileEntityResetInput) (gen.ProfileEntityWrite, error) {
@@ -177,8 +89,8 @@ func (app *App) ResetProfileEntity(ctx context.Context, id int64, ifMatch string
 	if input.Paths != nil {
 		paths = append([]string{}, *input.Paths...)
 	}
-	return app.writeProfileEntity(ctx, id, ifMatch, "reset", "/effective/", func(tx *store.Tx, revision int64, _ string) (pcdstore.PcdWriteResult, error) {
-		return app.pcdRepository().ResetPcdEntity(ctx, tx, pcdstore.PcdReset{EntityID: id, ExpectedRevision: revision, Layer: merge.LayerLocal, Paths: paths})
+	return app.writeProfileEntity(ctx, id, ifMatch, "reset", "/effective/", func(repo *pcdstore.Repository, tx *store.Tx, revision int64, _ string) (pcdstore.PcdWriteResult, error) {
+		return repo.ResetPcdEntity(ctx, tx, pcdstore.PcdReset{EntityID: id, ExpectedRevision: revision, Layer: merge.LayerLocal, Paths: paths})
 	})
 }
 
@@ -187,88 +99,9 @@ func (app *App) ResolveProfileEntityConflicts(ctx context.Context, id int64, ifM
 	for i, r := range input.Resolutions {
 		requests[i] = merge.ResolutionRequest{Layer: merge.LayerLocal, Path: r.Path, Resolution: merge.Resolution(r.Resolution)}
 	}
-	return app.writeProfileEntity(ctx, id, ifMatch, "conflicts_resolved", "/effective/", func(tx *store.Tx, revision int64, author string) (pcdstore.PcdWriteResult, error) {
-		return app.pcdRepository().ResolvePcdConflicts(ctx, tx, pcdstore.PcdResolution{EntityID: id, ExpectedRevision: revision, Requests: requests, AuthorID: author})
+	return app.writeProfileEntity(ctx, id, ifMatch, "conflicts_resolved", "/effective/", func(repo *pcdstore.Repository, tx *store.Tx, revision int64, author string) (pcdstore.PcdWriteResult, error) {
+		return repo.ResolvePcdConflicts(ctx, tx, pcdstore.PcdResolution{EntityID: id, ExpectedRevision: revision, Requests: requests, AuthorID: author})
 	})
-}
-
-// writeProfileEntity runs one local-layer write with its audit event in a
-// single transaction, then returns the entity as committed. Any error,
-// including a failed audit insert, rolls the patch change back.
-func (app *App) writeProfileEntity(ctx context.Context, id int64, ifMatch, action, pointer string,
-	write func(tx *store.Tx, revision int64, author string) (pcdstore.PcdWriteResult, error),
-) (gen.ProfileEntityWrite, error) {
-	revision := httpapi.ParseProfileEntityETag(ifMatch)
-	if revision == 0 {
-		return gen.ProfileEntityWrite{}, problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not name a profile entity revision.")
-	}
-	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
-	var body gen.ProfileEntityWrite
-	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		before, err := app.pcdRepository().LoadPcdEntity(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		result, err := write(tx, revision, author)
-		if err != nil {
-			return err
-		}
-		after, err := app.pcdRepository().LoadPcdEntity(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		entity, err := profileEntityBody(after)
-		if err != nil {
-			return err
-		}
-		body = gen.ProfileEntityWrite{Entity: entity, Changed: result.Changed, Shadowed: append([]string{}, result.Shadowed...)}
-		return audit.Record(identity.AuditRecord{
-			Action: profileEntityTarget + "." + action, TargetType: profileEntityTarget, TargetID: fmt.Sprint(id),
-			TargetName: before.Name, Outcome: auditevent.OutcomeOk, Diff: patchDiff(before, after),
-		})
-	})
-	if err != nil {
-		return gen.ProfileEntityWrite{}, profileEntityProblem(err, pointer)
-	}
-	return body, nil
-}
-
-// patchDiff is the audit diff of a write: the revisions and every stored
-// patch that changed, keyed by layer and path, before and after.
-func patchDiff(before, after pcdstore.PcdEntityState) map[string]any {
-	index := func(patches []merge.Patch) map[string]merge.Patch {
-		out := make(map[string]merge.Patch, len(patches))
-		for _, p := range patches {
-			out[string(p.Layer)+":"+p.Path] = p
-		}
-		return out
-	}
-	was, now := index(before.Patches), index(after.Patches)
-	old, next := map[string]any{}, map[string]any{}
-	keys := map[string]bool{}
-	for k := range was {
-		keys[k] = true
-	}
-	for k := range now {
-		keys[k] = true
-	}
-	for _, key := range slices.Sorted(stdmaps.Keys(keys)) {
-		a, inA := was[key]
-		b, inB := now[key]
-		if inA && inB && a == b {
-			continue
-		}
-		if inA {
-			old[key] = patchBody(a)
-		}
-		if inB {
-			next[key] = patchBody(b)
-		}
-	}
-	return map[string]any{
-		"revision": map[string]any{"before": before.Revision, "after": after.Revision},
-		"before":   old, "after": next,
-	}
 }
 
 func profileEntityBody(state pcdstore.PcdEntityState) (gen.ProfileEntity, error) {
@@ -398,4 +231,83 @@ func invalidProfileEntity(fields []httpapi.FieldError) error {
 // pointerToken escapes a path as one JSON pointer token (RFC 6901).
 func pointerToken(path string) string {
 	return strings.NewReplacer("~", "~0", "/", "~1").Replace(path)
+}
+
+// CreateProfileEntity creates a local entity (PRF-035): in the local layer
+// by default, in the draft layer for publishing. The Local database always
+// takes drafts (PRF-016).
+func (app *App) CreateProfileEntity(ctx context.Context, databaseID int64, input gen.ProfileEntityCreateInput) (gen.ProfileEntityWrite, error) {
+	doc, err := parseDoc(input.Doc)
+	if err != nil {
+		return gen.ProfileEntityWrite{}, err
+	}
+	var requested *string
+	if input.Layer != nil {
+		l := string(*input.Layer)
+		requested = &l
+	}
+	layer, err := writeLayer(ctx, requested)
+	if err != nil {
+		return gen.ProfileEntityWrite{}, err
+	}
+	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
+	var body gen.ProfileEntityWrite
+	err = app.profileService().CreateProfileEntity(ctx, databaseID, merge.Aggregate(input.Kind), layer, doc, author,
+		requirePublishPermission, func(after pcdstore.PcdEntityState) error {
+			entity, err := profileEntityBody(after)
+			if err == nil {
+				body = gen.ProfileEntityWrite{Entity: entity, Changed: true, Shadowed: []string{}}
+			}
+			return err
+		})
+	if err != nil {
+		return gen.ProfileEntityWrite{}, profileEntityProblem(err, "/doc/")
+	}
+	return body, nil
+}
+
+// DeleteProfileEntity deletes a local entity, or stores a delete patch on
+// an upstream one in the chosen layer (PRF-050).
+func (app *App) DeleteProfileEntity(ctx context.Context, id int64, ifMatch string, layer *string) error {
+	revision := httpapi.ParseProfileEntityETag(ifMatch)
+	if revision == 0 {
+		return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not name a profile entity revision.")
+	}
+	target, err := writeLayer(ctx, layer)
+	if err != nil {
+		return err
+	}
+	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
+	err = app.profileService().DeleteProfileEntity(ctx, id, revision, target, author)
+	if err != nil {
+		return profileEntityProblem(err, "")
+	}
+	return nil
+}
+
+// writeProfileEntity runs one local-layer write with its audit event in a
+// single transaction, then returns the entity as committed. Any error,
+// including a failed audit insert, rolls the patch change back.
+func (app *App) writeProfileEntity(ctx context.Context, id int64, ifMatch, action, pointer string,
+	write func(repo *pcdstore.Repository, tx *store.Tx, revision int64, author string) (pcdstore.PcdWriteResult, error),
+) (gen.ProfileEntityWrite, error) {
+	revision := httpapi.ParseProfileEntityETag(ifMatch)
+	if revision == 0 {
+		return gen.ProfileEntityWrite{}, problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not name a profile entity revision.")
+	}
+	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
+	var body gen.ProfileEntityWrite
+	err := app.profileService().WriteProfileEntity(ctx, id, action, func(repo *pcdstore.Repository, tx *store.Tx) (pcdstore.PcdWriteResult, error) {
+		return write(repo, tx, revision, author)
+	}, func(after pcdstore.PcdEntityState, result pcdstore.PcdWriteResult) error {
+		entity, err := profileEntityBody(after)
+		if err == nil {
+			body = gen.ProfileEntityWrite{Entity: entity, Changed: result.Changed, Shadowed: append([]string{}, result.Shadowed...)}
+		}
+		return err
+	})
+	if err != nil {
+		return gen.ProfileEntityWrite{}, profileEntityProblem(err, pointer)
+	}
+	return body, nil
 }

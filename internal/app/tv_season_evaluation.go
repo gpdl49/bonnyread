@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -119,7 +121,7 @@ func readTVSeasonEvaluation(ctx context.Context, engine releaseparser.Engine, ca
 	if snapshot.options, err = tvEvaluationOptions(ctx, catalog, placement, now); err != nil {
 		return nil, err
 	}
-	snapshot.target.SizeDefinitions, err = movieSizeDefinitions(ctx, catalog)
+	snapshot.target.SizeDefinitions, err = profiles.MovieSizeDefinitions(ctx, catalog)
 	if err != nil {
 		return nil, err
 	}

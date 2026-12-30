@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/google/uuid"
@@ -269,16 +271,6 @@ func (app *App) ApplyNamingPreset(ctx context.Context, id int64) (gen.NamingPres
 	return body, err
 }
 
-// storedPropers is the stored setting of an EVL-068 policy.
-func storedPropers(policy evaluate.Propers) (mediasettings.PropersRepacks, bool) {
-	for stored, p := range propersByStored {
-		if p == policy {
-			return stored, true
-		}
-	}
-	return "", false
-}
-
 // ApplyMediaSettingsPreset copies the propers and repacks policy of a preset
 // into the media settings of its kind.
 func (app *App) ApplyMediaSettingsPreset(ctx context.Context, id int64) (gen.MediaSettingsPresetApplyResult, error) {
@@ -300,11 +292,11 @@ func (app *App) ApplyMediaSettingsPreset(ctx context.Context, id int64) (gen.Med
 		before := mediaSettingsBody(kind, current)
 		skipped := []gen.PresetSkippedField{skippedField("enableMediaInfo", "This server has no media info setting.")}
 		settings, after := before, map[string]any{}
-		propers, known := storedPropers(evaluate.Propers(preset.PropersRepacks))
+		propers, known := profiles.StoredPropers(evaluate.Propers(preset.PropersRepacks))
 		if !known {
 			skipped = append(skipped, skippedField("propersRepacks", "The preset has no known value."))
 		} else {
-			row, err := app.saveMediaSettings(ctx, tx, kind, propers)
+			row, err := app.profileService().SaveMediaSettings(ctx, tx, kind, propers)
 			if err != nil {
 				return err
 			}
@@ -345,11 +337,11 @@ func (app *App) ApplyQualitySizePreset(ctx context.Context, id int64) (gen.Quali
 			if row.Max != 0 {
 				def.Max = &row.Max
 			}
-			if reason := invalidQualitySize(def); reason != "" {
+			if reason := profiles.InvalidQualitySize(def); reason != "" {
 				body.Skipped = append(body.Skipped, skippedField(row.Quality, reason))
 				continue
 			}
-			if err := saveQualitySize(ctx, tx, row.Quality, def); err != nil {
+			if err := profiles.SaveQualitySize(ctx, tx, row.Quality, def); err != nil {
 				return err
 			}
 			body.Items = append(body.Items, qualitySizeBody(row.Quality, def))

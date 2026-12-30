@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -268,7 +270,7 @@ func (app *App) UpdateBlocklistEntry(ctx context.Context, id int64, input gen.Bl
 		if saved, err = update.Save(ctx); err != nil {
 			return notFound(err, "Blocklist entry not found")
 		}
-		return profileChanged(ctx, tx, audit, "blocklist", id, saved.Title, "updated")
+		return profiles.ProfileChanged(ctx, tx, audit, "blocklist", id, saved.Title, "updated")
 	})
 	if err != nil {
 		return gen.BlocklistEntry{}, err
@@ -366,6 +368,6 @@ func (app *App) DeleteBlocklistEntry(ctx context.Context, id int64) error {
 		if err := tx.Catalog.Blocklist.DeleteOneID(id).Exec(ctx); err != nil {
 			return err
 		}
-		return profileChanged(ctx, tx, audit, "blocklist", id, row.Title, "deleted")
+		return profiles.ProfileChanged(ctx, tx, audit, "blocklist", id, row.Title, "deleted")
 	})
 }

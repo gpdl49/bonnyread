@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"context"
 	"path/filepath"
@@ -85,7 +86,7 @@ func loadMovieEvaluation(ctx context.Context, engine releaseparser.Engine, clien
 		return nil, err
 	}
 	e.profileGen = max(e.profileGen, e.profile.Version)
-	if e.options.Propers, err = loadPropers(ctx, client, mediasettings.MediaKindMovie); err != nil {
+	if e.options.Propers, err = profiles.LoadPropers(ctx, client, mediasettings.MediaKindMovie); err != nil {
 		return nil, err
 	}
 	if e.compiled, err = compileProfile(ctx, engine, client, e.profile); err != nil {
@@ -156,7 +157,7 @@ func movieEvalTarget(ctx context.Context, engine releaseparser.Engine, client *e
 	}
 	target.Blocklisted = blocklist.lookup
 	target.RuntimeMinutes = valueOf(movie.RuntimeMinutes)
-	target.SizeDefinitions, err = movieSizeDefinitions(ctx, client)
+	target.SizeDefinitions, err = profiles.MovieSizeDefinitions(ctx, client)
 	return target, err
 }
 

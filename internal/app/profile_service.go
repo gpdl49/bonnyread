@@ -15,7 +15,7 @@ func (app *App) newProfileService(seedDefaults bool) *profiles.Service {
 		LoadSnapshot: func() (*bundled.Snapshot, bool, error) { return loadBundledSnapshot() },
 		SchemaURL:    func() string { return pcdSchemaURL },
 		ExtensionURL: func() string { return pcdExtensionURL },
-	}, seedDefaults)
+	}, profiles.HoldResolvers{Movie: app.resolveMovieHolds, TV: app.resolveTVHolds, Slots: app.resolveSlotHolds}, seedDefaults)
 }
 
 // Worker and adapter fixtures may supply only a store and a parser.

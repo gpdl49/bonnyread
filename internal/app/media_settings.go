@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/oapi-codegen/nullable"
@@ -26,30 +28,10 @@ import (
 
 var _ httpapi.MediaSettingsBackend = (*App)(nil)
 
-var propersByStored = map[mediasettings.PropersRepacks]evaluate.Propers{
-	mediasettings.PropersRepacksPreferAndUpgrade: evaluate.PreferAndUpgrade,
-	mediasettings.PropersRepacksDoNotUpgrade:     evaluate.DoNotUpgrade,
-	mediasettings.PropersRepacksDoNotPrefer:      evaluate.DoNotPrefer,
-}
-
 var propersByAPI = map[gen.PropersRepacks]mediasettings.PropersRepacks{
 	gen.PreferAndUpgrade: mediasettings.PropersRepacksPreferAndUpgrade,
 	gen.DoNotUpgrade:     mediasettings.PropersRepacksDoNotUpgrade,
 	gen.DoNotPrefer:      mediasettings.PropersRepacksDoNotPrefer,
-}
-
-// loadPropers returns the effective propers_repacks policy for a media kind
-// (EVL-068). A kind without a saved row uses PreferAndUpgrade, the Arr
-// default.
-func loadPropers(ctx context.Context, client *ent.Client, kind mediasettings.MediaKind) (evaluate.Propers, error) {
-	row, err := client.MediaSettings.Query().Where(mediasettings.MediaKindEQ(kind)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return evaluate.PreferAndUpgrade, nil
-	}
-	if err != nil {
-		return "", err
-	}
-	return propersByStored[row.PropersRepacks], nil
 }
 
 func mediaSettingsBody(kind mediasettings.MediaKind, row *ent.MediaSettings) gen.MediaSettings {
@@ -95,7 +77,7 @@ func (app *App) ReplaceMediaSettings(ctx context.Context, kind gen.LibraryMediaK
 		if !ok {
 			return problem(http.StatusUnprocessableEntity, "validation_failed", "Unknown propers and repacks policy.")
 		}
-		row, err := app.saveMediaSettings(ctx, tx, stored, propers)
+		row, err := app.profileService().SaveMediaSettings(ctx, tx, stored, propers)
 		if err != nil {
 			return err
 		}
@@ -105,35 +87,6 @@ func (app *App) ReplaceMediaSettings(ctx context.Context, kind gen.LibraryMediaK
 			Diff: map[string]any{"after": map[string]any{"propersRepacks": string(input.PropersRepacks)}}})
 	})
 	return body, err
-}
-
-// saveMediaSettings writes a kind's settings, re-evaluates its Delay holds and
-// publishes the change.
-func (app *App) saveMediaSettings(ctx context.Context, tx *store.Tx, kind mediasettings.MediaKind, propers mediasettings.PropersRepacks) (*ent.MediaSettings, error) {
-	row, err := tx.Catalog.MediaSettings.Query().Where(mediasettings.MediaKindEQ(kind)).Only(ctx)
-	switch {
-	case ent.IsNotFound(err):
-		row, err = tx.Catalog.MediaSettings.Create().SetMediaKind(kind).SetPropersRepacks(propers).Save(ctx)
-	case err == nil && row.PropersRepacks != propers:
-		row, err = row.Update().SetPropersRepacks(propers).AddVersion(1).Save(ctx)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := app.resolveKindHolds(ctx, tx, kind); err != nil {
-		return nil, err
-	}
-	return row, tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "media_settings", "mediaKind": string(kind)})
-}
-
-// resolveKindHolds schedules the resolve job of every Delay hold of a media
-// kind, so it is re-evaluated under changed settings (EVL-079).
-func (app *App) resolveKindHolds(ctx context.Context, tx *store.Tx, kind mediasettings.MediaKind) error {
-	query := tx.Catalog.PendingGrab.Query().Where(pendinggrab.ReasonEQ(pendinggrab.ReasonDelay))
-	if kind == mediasettings.MediaKindTv {
-		return app.resolveTVHolds(ctx, tx, query)
-	}
-	return app.resolveMovieHolds(ctx, tx, query.Where(pendinggrab.TitleSlotIDIsNil()))
 }
 
 // resolveMovieHolds schedules the movie resolve job of each matching hold.
@@ -151,28 +104,13 @@ func (app *App) resolveMovieHolds(ctx context.Context, tx *store.Tx, query *ent.
 	return nil
 }
 
-// delayPolicyOf converts a stored delay profile.
-func delayPolicyOf(p *ent.DelayProfile) *evaluate.DelayPolicy {
-	if p == nil {
-		return nil
-	}
-	return &evaluate.DelayPolicy{
-		PreferredProtocol:      string(p.PreferredProtocol),
-		OnlyProtocol:           p.OnlyProtocol,
-		UsenetDelay:            time.Duration(p.UsenetDelaySeconds) * time.Second,
-		TorrentDelay:           time.Duration(p.TorrentDelaySeconds) * time.Second,
-		BypassIfHighestQuality: p.BypassIfHighestQuality, BypassIfAboveScore: p.BypassIfAboveScore,
-		BypassMinScore: p.BypassMinScore,
-	}
-}
-
 // loadTVDelayPolicy resolves the delay of a TV placement (PRF-073): the
 // placement's override, else its slot definition's link, else no delay.
 func loadTVDelayPolicy(ctx context.Context, client *ent.Client, placement *ent.TitleSlot) (*evaluate.DelayPolicy, error) {
 	if id := placement.DelayProfileOverrideID; id != nil {
 		profile, err := client.DelayProfile.Get(ctx, *id)
 		if err == nil || !ent.IsNotFound(err) {
-			return delayPolicyOf(profile), err
+			return profiles.DelayPolicyOf(profile), err
 		}
 	}
 	link, err := client.DelaySlot.Query().Where(delayslot.MediaKindEQ(delayslot.MediaKindTv), delayslot.SlotEQ(placement.SlotDefinitionID)).
@@ -183,7 +121,7 @@ func loadTVDelayPolicy(ctx context.Context, client *ent.Client, placement *ent.T
 	if err != nil {
 		return nil, err
 	}
-	return delayPolicyOf(link.Edges.DelayProfile), nil
+	return profiles.DelayPolicyOf(link.Edges.DelayProfile), nil
 }
 
 func (app *App) ListTVDelaySlots(ctx context.Context) (gen.TVDelaySlots, error) {

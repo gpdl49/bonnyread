@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -108,7 +110,7 @@ func TestQualitySizeSettingsOverHTTP(t *testing.T) {
 	if saved.MinMbPerMinute != 1.5 || saved.PreferredMbPerMinute != 6 || !saved.MaxMbPerMinute.IsNull() {
 		t.Fatalf("saved size %+v", saved)
 	}
-	defs, err := movieSizeDefinitions(t.Context(), h.core.store.Catalog)
+	defs, err := profiles.MovieSizeDefinitions(t.Context(), h.core.store.Catalog)
 	if d := defs["WEBDL-1080p"]; err != nil || d.Max != nil || d.Min != 1.5 || d.Preferred != 6 {
 		t.Fatalf("effective size %+v err=%v", d, err)
 	}

@@ -26,6 +26,14 @@ type Service struct {
 	schemaURL    func() string
 	extensionURL func() string
 	seedDefaults bool
+	holds        HoldResolvers
+}
+
+// HoldResolvers keep the kind-specific jobs in their R8 application adapters.
+type HoldResolvers struct {
+	Movie func(context.Context, *store.Tx, *ent.PendingGrabQuery) error
+	TV    func(context.Context, *store.Tx, *ent.PendingGrabQuery) error
+	Slots func(context.Context, *store.Tx, ...string) error
 }
 
 type Sources struct {
@@ -35,10 +43,10 @@ type Sources struct {
 }
 
 func New(db *store.Store, repo *pcdstore.Repository, transact identity.AuditTransaction,
-	newCutoff func(*ent.Client) wanted.CutoffFunc, sources Sources, seedDefaults bool,
+	newCutoff func(*ent.Client) wanted.CutoffFunc, sources Sources, holds HoldResolvers, seedDefaults bool,
 ) *Service {
 	return &Service{store: db, repo: repo, transact: transact, newCutoff: newCutoff,
-		loadSnapshot: sources.LoadSnapshot, schemaURL: sources.SchemaURL, extensionURL: sources.ExtensionURL, seedDefaults: seedDefaults}
+		loadSnapshot: sources.LoadSnapshot, schemaURL: sources.SchemaURL, extensionURL: sources.ExtensionURL, seedDefaults: seedDefaults, holds: holds}
 }
 
 func (app *Service) SeedDefaultsEnabled() bool { return app.seedDefaults }

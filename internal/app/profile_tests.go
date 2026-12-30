@@ -1,8 +1,10 @@
 package app
 
 import (
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
 
 	"context"
@@ -215,7 +217,7 @@ func (app *App) simulate(ctx context.Context, ref gen.ProfileRef, domain string,
 	if domain == "tv" {
 		kind = mediasettings.MediaKindTv
 	}
-	propers, err := loadPropers(ctx, client, kind)
+	propers, err := profiles.LoadPropers(ctx, client, kind)
 	if err != nil {
 		return gen.ProfileSimulation{}, nil, err
 	}
@@ -406,7 +408,7 @@ func (app *App) profileFormatFacts(domain, title string) (cond.Facts, error) {
 }
 
 func compileDraftProfile(ctx context.Context, engine releaseparser.Engine, client *ent.Client, input gen.QualityProfileInput, domain string) (*evaluate.Compiled, []cfeval.Problem, error) {
-	if err := checkProfileInput(ctx, client, input); err != nil {
+	if err := httpapi.ProfileProblem(profiles.CheckProfileInput(ctx, client, qualityProfileInput(input))); err != nil {
 		return nil, nil, err
 	}
 	scores := make([]evaluation.DraftScore, 0, len(input.FormatScores))
@@ -416,6 +418,6 @@ func compileDraftProfile(ctx context.Context, engine releaseparser.Engine, clien
 	return evaluation.CompileDraftProfile(ctx, engine, client, evaluate.Profile{
 		Name: input.Name, Version: 1, Items: evaluation.EvaluateItems(profileItems(input.Items)), Cutoff: input.Cutoff,
 		UpgradesAllowed: input.UpgradesAllowed, MinFormatScore: input.MinFormatScore, UpgradeUntilScore: input.UpgradeUntilScore,
-		UpgradeScoreIncrement: input.UpgradeScoreIncrement, Language: profileLanguage(input.Language),
+		UpgradeScoreIncrement: input.UpgradeScoreIncrement, Language: profiles.ProfileLanguage(input.Language),
 	}, scores, domain)
 }
