@@ -207,23 +207,23 @@ func TestTVFailedGrabPromotesFallback(t *testing.T) {
 		failed := result.Grabbed[0]
 		before := len(tvResolveJobs(t, f.app, f.ctx))
 		if err := f.app.store.Transact(f.ctx, func(tx *store.Tx) error {
-			updated, _, err := tx.RecordTVObservation(f.ctx, failed.ID, failed.Version,
+			updated, _, err := tvcatalog.RecordTVObservation(f.ctx, tx, failed.ID, failed.Version,
 				store.TVObservation{Phase: download.PhaseFailed, Detail: "download_failed"})
 			if err != nil {
 				return err
 			}
-			if err := f.app.tvGrabEnded(f.ctx, tx, updated); err != nil {
+			if err := f.app.tvSearch().GrabEnded(f.ctx, tx, updated); err != nil {
 				return err
 			}
 			// An automatic grab's failure searches its targets again
 			// (DLD-089 step 4); an interactive one does not.
-			if err := f.app.tvRedownload(f.ctx, tx, updated, "someone"); err != nil {
+			if err := f.app.tvSearch().Redownload(f.ctx, tx, updated, "someone"); err != nil {
 				return err
 			}
 			if n := tx.Catalog.SearchIntent.Query().Where(searchintent.LaneEQ(searchintent.LaneRedownload)).CountX(f.ctx); n != 0 {
 				t.Errorf("interactive failure queued %d redownloads", n)
 			}
-			return f.app.tvRedownload(f.ctx, tx, updated, "")
+			return f.app.tvSearch().Redownload(f.ctx, tx, updated, "")
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -245,12 +245,12 @@ func TestTVFailedGrabPromotesFallback(t *testing.T) {
 		// A configuration failure blocklists nothing but still resolves.
 		if err := f.app.store.Transact(f.ctx, func(tx *store.Tx) error {
 			row := result.Grabbed[0]
-			updated, _, err := tx.RecordTVObservation(f.ctx, row.ID, row.Version,
+			updated, _, err := tvcatalog.RecordTVObservation(f.ctx, tx, row.ID, row.Version,
 				store.TVObservation{Phase: download.PhaseFailed, Detail: "nzb_fetch_unavailable"})
 			if err != nil {
 				return err
 			}
-			return f.app.tvGrabEnded(f.ctx, tx, updated)
+			return f.app.tvSearch().GrabEnded(f.ctx, tx, updated)
 		}); err != nil {
 			t.Fatal(err)
 		}

@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
@@ -127,7 +129,7 @@ func TestJobsCancelTVGrabKeepsAddIntent(t *testing.T) {
 				}
 				consumed := state == "add-intent" || state == "client-accepted"
 				if consumed {
-					_, err := running.claimTVIntent(ctx, f.row)
+					_, err := running.tvAttempt().ClaimIntent(ctx, f.row)
 					f.must(err)
 				}
 				if state == "client-accepted" {
@@ -275,7 +277,7 @@ func TestJobsCancelTVPackKeepsAddIntent(t *testing.T) {
 				accepted := state == "client-accepted"
 				if accepted {
 					f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
-						_, err := tx.ClaimTVAddIntent(ctx, f.pack.ID, f.pack.Version)
+						_, err := tvcatalog.ClaimTVAddIntent(ctx, tx, f.pack.ID, f.pack.Version)
 						return err
 					}))
 					_, err := f.app.downloader.(tvDownloader).AddForCategory(ctx, f.category, f.pack.ID, []byte(tvFlowNZB))

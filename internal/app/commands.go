@@ -158,7 +158,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			}
 		}
 		if call.Operation == "retryTVImport" {
-			if err := authorizeTVImportRetry(ctx, tx.Catalog, call.DownloadID); err != nil {
+			if err := app.tvSearch().AuthorizeImportRetry(ctx, tx.Catalog, call.DownloadID); err != nil {
 				return workflow.Command{}, err
 			}
 		}

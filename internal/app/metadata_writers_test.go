@@ -320,7 +320,7 @@ func TestMetadataWriterTVPackImport(t *testing.T) {
 		if len(jobs) != 1 || jobs[0].Action != importing.TVWriteMetadataAction || jobs[0].Target != f.pack.ID {
 			t.Fatalf("metadata jobs = %+v", jobs)
 		}
-		ids, err := (attempt{app: f.app, job: &river.Job[workArgs]{Args: jobs[0]}}).importedFiles(ctx)
+		ids, err := (attempt{app: f.app, job: &river.Job[workArgs]{Args: jobs[0]}}).tvAttempt().ImportedFiles(ctx)
 		f.must(err)
 		writers, err := importing.EnabledMetadataWriters(ctx, f.app.store.Catalog)
 		f.must(err)

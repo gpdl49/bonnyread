@@ -335,11 +335,11 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	const destination = "shows/private-library.mkv"
 	digest := strings.Repeat("9", 64)
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
-		claimed, err := tx.ClaimTVAddIntent(ctx, row.ID, row.Version)
+		claimed, err := tvcatalog.ClaimTVAddIntent(ctx, tx, row.ID, row.Version)
 		if err != nil {
 			return err
 		}
-		_, _, err = tx.RecordTVObservation(ctx, claimed.ID, claimed.Version, store.TVObservation{
+		_, _, err = tvcatalog.RecordTVObservation(ctx, tx, claimed.ID, claimed.Version, store.TVObservation{
 			Phase: download.PhaseImporting, Detail: "ready", ClientID: "client-1", HeldClientID: "held-2",
 			Journal: &store.TVImportJournal{RootFolderID: tvMonitoringRootID, SourcePath: source, LibraryPath: destination, SHA256: digest, SizeBytes: 42},
 		})

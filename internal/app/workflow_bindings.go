@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/kinds/movie"
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 
@@ -15,7 +17,6 @@ import (
 
 const tvQueue = workflow.TVQueue
 
-// R8c replaces the remaining TV attempts with shared attempt state.
 // R8d removes the shared action adapters after the kind bindings land.
 type attempt struct {
 	app   *App
@@ -44,6 +45,12 @@ func (app *App) workflowWorker() *workflow.Worker {
 			return run(work.movieAttempt(), ctx)
 		}
 	}
+	bindTV := func(run func(*tv.DownloadAttempt, context.Context) error) workflow.Action {
+		return func(ctx context.Context, shared workflow.Attempt) error {
+			work := attempt{app: app, job: shared.Job, fence: shared.Fence, keys: shared.Keys}
+			return run(work.tvAttempt(), ctx)
+		}
+	}
 	return workflow.NewWorker(app.store, app.nodeID, moviecatalog.ReindexTitle, workflow.Actions{
 		// R8d composes the kind actions with the shared dispatcher.
 		SearchMovie:        app.movieSearch().Work,
@@ -59,12 +66,12 @@ func (app *App) workflowWorker() *workflow.Worker {
 		SearchSeason: func(ctx context.Context, shared workflow.Attempt) error {
 			return app.tvSearch().WorkSeason(ctx, shared)
 		},
-		DownloadEpisode:      bind(attempt.downloadTV),
-		ImportEpisode:        bind(attempt.importTV),
-		ReleaseEpisodeSource: bind(attempt.releaseTVSource),
+		DownloadEpisode:      bindTV((*tv.DownloadAttempt).Download),
+		ImportEpisode:        bindTV((*tv.DownloadAttempt).Import),
+		ReleaseEpisodeSource: bindTV((*tv.DownloadAttempt).ReleaseSource),
 
 		// R8d composes the actions that still dispatch to both kinds.
-		Seed:          bindMovie((*movie.DownloadAttempt).Seed),
+		Seed:          bind(attempt.seed),
 		CleanupClient: bind(attempt.cleanupClient),
 		CleanRetired:  bind(attempt.cleanRetired),
 		WriteMetadata: bind(attempt.writeMetadata),

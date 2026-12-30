@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
@@ -40,20 +42,20 @@ func testTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 		}
 		return row.ID
 	}
-	special := tvSeasonPlan{SeasonID: seasons[0].ID, EpisodeIDs: []int64{episode(930)}}
-	first := tvSeasonPlan{SeasonID: seasons[1].ID, EpisodeIDs: []int64{episode(931), episode(932)}}
-	second := tvSeasonPlan{SeasonID: seasons[2].ID}
+	special := tv.SeasonPlan{SeasonID: seasons[0].ID, EpisodeIDs: []int64{episode(930)}}
+	first := tv.SeasonPlan{SeasonID: seasons[1].ID, EpisodeIDs: []int64{episode(931), episode(932)}}
+	second := tv.SeasonPlan{SeasonID: seasons[2].ID}
 
-	makePlan := func(target int64, children []int64, specials bool, preset string, search bool) (*tvRequestPlan, error) {
+	makePlan := func(target int64, children []int64, specials bool, preset string, search bool) (*tv.RequestPlan, error) {
 		t.Helper()
 		intent, err := request.New("requester", request.Scope{EntityID: target, Kind: "tv", SlotID: tvMonitoringSlotID, ChildEntityIDs: children, IncludeSpecials: specials})
 		if err != nil {
 			t.Fatal(err)
 		}
-		var plan *tvRequestPlan
+		var plan *tv.RequestPlan
 		err = db.Transact(ctx, func(tx *store.Tx) error {
 			var err error
-			plan, err = planTVRequest(ctx, tx, intent, preset, search)
+			plan, err = tv.PlanRequest(ctx, tx, intent, preset, search)
 			return err
 		})
 		return plan, err
@@ -63,20 +65,20 @@ func testTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 		target                         int64
 		children                       []int64
 		specials, search, followSeries bool
-		want                           []tvSeasonPlan
+		want                           []tv.SeasonPlan
 	}{
-		{"whole", series.ID, nil, false, false, true, []tvSeasonPlan{first, second}},
-		{"whole with specials", series.ID, nil, true, true, true, []tvSeasonPlan{special, first, second}},
-		{"subset", series.ID, []int64{second.SeasonID, first.SeasonID}, true, false, false, []tvSeasonPlan{first, second}},
-		{"season", first.SeasonID, nil, false, true, false, []tvSeasonPlan{first}},
-		{"special season", special.SeasonID, nil, true, false, false, []tvSeasonPlan{special}},
+		{"whole", series.ID, nil, false, false, true, []tv.SeasonPlan{first, second}},
+		{"whole with specials", series.ID, nil, true, true, true, []tv.SeasonPlan{special, first, second}},
+		{"subset", series.ID, []int64{second.SeasonID, first.SeasonID}, true, false, false, []tv.SeasonPlan{first, second}},
+		{"season", first.SeasonID, nil, false, true, false, []tv.SeasonPlan{first}},
+		{"special season", special.SeasonID, nil, true, false, false, []tv.SeasonPlan{special}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plan, err := makePlan(tc.target, tc.children, tc.specials, "all", tc.search)
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := tvRequestPlan{RequestedBy: "requester", SeriesID: series.ID, SlotID: tvMonitoringSlotID, Preset: "all", SearchOnFulfil: tc.search, IncludeSpecials: tc.specials, FollowSeries: tc.followSeries, Seasons: tc.want}
+			want := tv.RequestPlan{RequestedBy: "requester", SeriesID: series.ID, SlotID: tvMonitoringSlotID, Preset: "all", SearchOnFulfil: tc.search, IncludeSpecials: tc.specials, FollowSeries: tc.followSeries, Seasons: tc.want}
 			if !reflect.DeepEqual(*plan, want) {
 				t.Fatalf("got %+v, want %+v", plan, want)
 			}

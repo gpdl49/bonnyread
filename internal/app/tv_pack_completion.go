@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/google/uuid"
@@ -154,7 +156,7 @@ func (work tvPackImportAttempt) finish(ctx context.Context, tx *store.Tx) error 
 	if err != nil {
 		return err
 	}
-	if err := publishTVDownload(ctx, tx, imported, "updated"); err != nil {
+	if err := tv.PublishDownload(ctx, tx, imported, "updated"); err != nil {
 		return err
 	}
 	// NZBFast removal after import (DLD-104). Every pack file is a private
@@ -163,5 +165,5 @@ func (work tvPackImportAttempt) finish(ctx context.Context, tx *store.Tx) error 
 		return err
 	}
 	// The import changes what the episodes' holds would gain (EVL-079).
-	return work.app.resolveDownloadHolds(ctx, tx, row.ID)
+	return work.app.tvSearch().ResolveDownloadHolds(ctx, tx, row.ID)
 }

@@ -9,10 +9,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
-
-	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
@@ -20,7 +19,6 @@ import (
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
-	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklist"
@@ -179,41 +177,9 @@ func (s *Search) RequestRedownload(ctx context.Context, tx *store.Tx, movieID in
 }
 
 func (s *Search) EnqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay time.Duration) error {
-	if row.RetentionDetail == downloads.DetailClientTargetChanged {
-		current, err := torrenttransport.CurrentTarget(ctx, tx.Catalog)
-		if err != nil || current == "" || current != row.TorrentTarget {
-			return err
-		}
-	}
-	movieID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID)
-	if err != nil {
-		return err
-	}
-	_, err = s.enqueue(ctx, tx, workflow.Args{Action: "seed", ItemID: movieID, Target: row.ID,
-		Owner: s.owner(), TorrentTarget: row.TorrentTarget}, delay)
-	return err
+	return workflow.EnqueueSeed(ctx, tx, row, delay, s.owner, s.enqueue)
 }
 
-func (work *DownloadAttempt) Seed(ctx context.Context) error {
-	service := downloads.NewSeedingAttempt(work.db, work.downloadDir, work.Job.Args.Target, work.Job.Args.TorrentTarget, work.complete,
-		work.ports.TorrentClient, work.ports.Clock, work.clientSnapshots, work.ports.DownloadNetwork,
-		work.libraryShares, work.overlapsLibrary, work.enqueueSeed,
-		func(ctx context.Context, tx *store.Tx, id string, version int64) error {
-			return store.PublishChange(ctx, tx, "activity", "download", id, "updated", version)
-		})
-	return service.Run(ctx)
-}
-func (work *DownloadAttempt) overlapsLibrary(ctx context.Context, savePath string) bool {
-	return libraryroots.OverlapsLibrary(ctx, work.db.Catalog, savePath)
-}
-
-func (work *DownloadAttempt) libraryShares(ctx context.Context, row *ent.Download) (bool, error) {
-	return libraryroots.LibraryShares(ctx, work.db, work.downloadDir, row)
-}
-
-func (work *DownloadAttempt) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay time.Duration) error {
-	return work.search.EnqueueSeed(ctx, tx, row, delay)
-}
 func (work *DownloadAttempt) inspectDownloadImport(ctx context.Context, id, storage string) (placement.Effect, error) {
 	if work.ports.Staged(storage) {
 		return work.ports.InspectStaged(ctx, id, storage)
@@ -260,4 +226,12 @@ func (work *DownloadAttempt) torrentDownload(ctx context.Context, row *ent.Downl
 			return work.RecordAndFollow(ctx, row, observation, nil, action, delay)
 		}, work.RecordObservation, work.ports.BlockClientSubmission, work.ports.Clock, work.ports.DownloadDegraded)
 	return service.Run(ctx, row)
+}
+
+func (work *DownloadAttempt) overlapsLibrary(ctx context.Context, savePath string) bool {
+	return libraryroots.OverlapsLibrary(ctx, work.db.Catalog, savePath)
+}
+
+func (work *DownloadAttempt) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay time.Duration) error {
+	return work.search.EnqueueSeed(ctx, tx, row, delay)
 }

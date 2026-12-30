@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -43,9 +45,9 @@ func packRefusalCode(err error) (importpipeline.Code, bool) {
 		return importpipeline.SourceNotAccessible, true
 	case errors.Is(err, tvimportplan.ErrDestination), errors.Is(err, store.ErrTVImportPathTaken), errors.Is(err, placement.ErrConflict):
 		return importpipeline.DestinationOccupied, true
-	case errors.Is(err, errTVImportName):
+	case errors.Is(err, tv.ErrImportName):
 		return importpipeline.DestinationInvalid, true
-	case errors.Is(err, errTVImportRoot), errors.Is(err, placement.ErrRootMarkerMismatch), errors.Is(err, placement.ErrRootMarkerMissing):
+	case errors.Is(err, tv.ErrImportRoot), errors.Is(err, placement.ErrRootMarkerMismatch), errors.Is(err, placement.ErrRootMarkerMissing):
 		return importpipeline.RootFolderMissing, true
 	case errors.Is(err, downloads.ErrMinimumFreeSpace):
 		return importpipeline.MinimumFreeSpace, true
@@ -119,7 +121,7 @@ func (work tvPackImportAttempt) refuse(ctx context.Context, code importpipeline.
 				}
 				// Blocklist the release and re-evaluate the season's holds
 				// (EVL-058, EVL-079), like a failed episode grab.
-				return app.tvGrabEnded(ctx, tx, updated)
+				return app.tvSearch().GrabEnded(ctx, tx, updated)
 			})
 		case importpipeline.NextImported:
 			current, err := store.ReadTVPack(ctx, tx.Catalog, row.ID)
@@ -136,10 +138,10 @@ func (work tvPackImportAttempt) refuse(ctx context.Context, code importpipeline.
 			if err := importing.SettleTargets(ctx, tx, updated.ID, l); err != nil {
 				return err
 			}
-			if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {
+			if err := tv.PublishDownload(ctx, tx, updated, "updated"); err != nil {
 				return err
 			}
-			return app.resolveDownloadHolds(ctx, tx, updated.ID)
+			return app.tvSearch().ResolveDownloadHolds(ctx, tx, updated.ID)
 		default:
 			return work.changePack(ctx, tx, download.PhaseImportBlocked, string(code), nil)
 		}
@@ -156,7 +158,7 @@ func (work tvPackImportAttempt) changePack(ctx context.Context, tx *store.Tx, ph
 	if err != nil {
 		return err
 	}
-	if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {
+	if err := tv.PublishDownload(ctx, tx, updated, "updated"); err != nil {
 		return err
 	}
 	if then == nil {

@@ -22,51 +22,6 @@ var (
 	ErrCatalogFileMismatch   = errors.New("a library file's items must belong to one title and slot")
 )
 
-// RetryTVImport returns a blocked or stranded import to importing under its
-// existing journal and always advances the version. The caller must refuse a
-// download that still has a live import job, and enqueue the new one, in this
-// Tx.
-func (tx *Tx) RetryTVImport(ctx context.Context, id string, version int64) (*ent.Download, error) {
-	row, err := tx.Catalog.Download.Get(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if err := CheckTVDownloadResumable(row); err != nil {
-		return nil, err
-	}
-	if row.Version != version {
-		return nil, ErrTVDownloadStale
-	}
-	if row.Phase != download.PhaseImportBlocked && row.Phase != download.PhaseImporting {
-		return nil, ErrTVTransitionForbidden
-	}
-	if row.RootFolderID == nil {
-		return nil, ErrTVJournalRequired
-	}
-	// The import would only refuse these again.
-	slotID, err := downloadrow.DownloadItemSlot(ctx, tx.Catalog, row.ID)
-	if err != nil {
-		return nil, err
-	}
-	slot, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(slotID)).WithItem().Only(ctx)
-	if err != nil {
-		return nil, err
-	}
-	switch {
-	case slot.Edges.Item.CatalogState == item.CatalogStateTombstoned:
-		return nil, ErrTVImportTargetInvalid
-	case slot.Coverage == itemslot.CoverageComplete:
-		return nil, ErrTVImportSlotCovered
-	}
-	updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, id, version, row.Phase, download.PhaseImporting, func(update *ent.DownloadUpdateOne) {
-		update.Where(download.NzbURLNEQ("")).SetDetail("operator_retry")
-	})
-	if errors.Is(err, downloadrow.ErrDownloadMoved) {
-		return nil, ErrTVDownloadStale
-	}
-	return updated, err
-}
-
 // CompleteTVImport is the Record step of a TV import. In the caller's Tx it
 // records the journaled file, links it to the download's item slot, marks the
 // slot covered and finishes the download, which releases the slot.

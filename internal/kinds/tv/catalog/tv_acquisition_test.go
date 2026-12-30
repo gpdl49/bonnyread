@@ -63,7 +63,7 @@ func (db tvAcquisitionFixture) claimGrab(ctx context.Context, slot int64, releas
 
 func (db tvAcquisitionFixture) claimIntent(ctx context.Context, id string, version int64) (row *ent.Download, err error) {
 	err = db.Transact(ctx, func(tx *store.Tx) error {
-		row, err = tx.ClaimTVAddIntent(ctx, id, version)
+		row, err = ClaimTVAddIntent(ctx, tx, id, version)
 		return err
 	})
 	return row, err
@@ -71,7 +71,7 @@ func (db tvAcquisitionFixture) claimIntent(ctx context.Context, id string, versi
 
 func (db tvAcquisitionFixture) observe(ctx context.Context, id string, version int64, next store.TVObservation) (row *ent.Download, changed bool, err error) {
 	err = db.Transact(ctx, func(tx *store.Tx) error {
-		row, changed, err = tx.RecordTVObservation(ctx, id, version, next)
+		row, changed, err = RecordTVObservation(ctx, tx, id, version, next)
 		return err
 	})
 	return row, changed, err
@@ -327,7 +327,7 @@ func TestClaimTVAddIntentOnce(t *testing.T) {
 				if i%2 == 0 {
 					_, errs[i] = db.claimIntent(ctx, row.ID, current.Version)
 				} else {
-					_, errs[i] = (&store.Tx{Catalog: db.Catalog}).ClaimTVAddIntent(ctx, row.ID, current.Version)
+					_, errs[i] = ClaimTVAddIntent(ctx, &store.Tx{Catalog: db.Catalog}, row.ID, current.Version)
 				}
 			})
 		}
@@ -555,7 +555,7 @@ func TestTVObservationSharesFenceAndQueue(t *testing.T) {
 			}
 			record := func(fence store.Fence, fail error) error {
 				return store.Complete(ctx, db.Store, fence, job, func(tx *store.Tx) error {
-					if _, _, err := tx.RecordTVObservation(ctx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseDownloading,
+					if _, _, err := RecordTVObservation(ctx, tx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseDownloading,
 						Detail: "add_acknowledged", ClientID: "NZB-1"}); err != nil {
 						return err
 					}

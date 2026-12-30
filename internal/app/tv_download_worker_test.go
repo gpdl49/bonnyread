@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -141,7 +142,7 @@ func (f *tvWorkerFixture) holdQueue(extraQueues ...string) {
 	river.AddWorker(workers, gate)
 	river.AddWorker(workers, &tvSearchDispatchStub{})
 	river.AddWorker(workers, &worker{app: f.app})
-	river.AddWorker(workers, &tvImportRecoveryWorker{app: f.app})
+	river.AddWorker(workers, tv.NewImportRecoveryWorker(f.app.store))
 	river.AddWorker(workers, &tvPackWorker{app: f.app})
 	river.AddWorker(workers, &tvPackImportWorker{app: f.app})
 	f.app.addIndexerWorkers(workers)
@@ -502,9 +503,9 @@ func TestTVLostAddResponseIsObserved(t *testing.T) {
 func TestTVInterruptedSubmitNeverAddsAgain(t *testing.T) {
 	f := newTVWorkerFixture(t, store.DatabaseConfig{})
 	work := f.start(tvSubmitAction)
-	claimed, err := work.claimTVIntent(t.Context(), f.row)
+	claimed, err := work.tvAttempt().ClaimIntent(t.Context(), f.row)
 	f.must(err)
-	if _, err := work.claimTVIntent(t.Context(), claimed); !errors.Is(err, store.ErrTVAddIntentUsed) {
+	if _, err := work.tvAttempt().ClaimIntent(t.Context(), claimed); !errors.Is(err, store.ErrTVAddIntentUsed) {
 		t.Fatalf("second claim: %v", err)
 	}
 	f.must(f.work(work)) // the add never arrived
@@ -608,7 +609,7 @@ func TestTVStaleRowIsNotAdded(t *testing.T) {
 	f := newTVWorkerFixture(t, store.DatabaseConfig{})
 	f.onFetch = func() {
 		err := f.app.store.Transact(context.Background(), func(tx *store.Tx) error {
-			_, _, err := tx.RecordTVObservation(context.Background(), f.row.ID, f.row.Version,
+			_, _, err := tvcatalog.RecordTVObservation(context.Background(), tx, f.row.ID, f.row.Version,
 				store.TVObservation{Phase: download.PhaseFailed, Detail: "user_failed"})
 			return err
 		})

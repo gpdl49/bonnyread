@@ -1,45 +1,28 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+
 	"context"
 	"time"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
-	"github.com/gpdl49/bonnyread/internal/domain/downloads"
-
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 )
 
-// R8d binds the movie continuation for callers still in the app.
+// R8d composes the shared seeding enqueue.
 func (app *App) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay time.Duration) error {
-	return app.movieSearch().EnqueueSeed(ctx, tx, row, delay)
+	return workflow.EnqueueSeed(ctx, tx, row, delay, func() string { return app.server.OwnerName }, app.enqueue)
 }
 
 func (work attempt) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay time.Duration) error {
-	return work.app.movieSearch().EnqueueSeed(ctx, tx, row, delay)
+	return work.app.enqueueSeed(ctx, tx, row, delay)
 }
 
-// R8d binds the movie seeding enqueue while TV retains its caller.
-// startSeeding hands an imported torrent to the seeding manager (DLD-095)
-// and evaluates it at once (DLD-105).
 func (work attempt) startSeeding(ctx context.Context, tx *store.Tx, row *ent.Download) error {
-	if row.ClientID == "" {
-		// A blackhole download has no client torrent: its retention axis
-		// stays none and nothing is ever removed (DLD-030).
-		return nil
-	}
-	update := tx.Catalog.Download.UpdateOneID(row.ID).SetRetention(download.RetentionSeeding).SetRetentionDetail(downloads.RetentionSeeding)
-	if row.TorrentTarget == "" {
-		update.SetTorrentTarget(work.job.Args.TorrentTarget)
-	}
-	updated, err := update.Save(ctx)
-	if err != nil {
-		return err
-	}
-	return work.enqueueSeed(ctx, tx, updated, 0)
+	return workflow.StartSeeding(ctx, tx, row, func() string { return work.job.Args.TorrentTarget }, work.enqueueSeed)
 }
 
 // seed is the seeding manager's evaluation of one Download (DLD-098).
@@ -49,4 +32,13 @@ func (work attempt) overlapsLibrary(ctx context.Context, savePath string) bool {
 
 func (app *App) libraryShares(ctx context.Context, row *ent.Download) (bool, error) {
 	return libraryroots.LibraryShares(ctx, app.store, app.downloadDir, row)
+}
+
+// R8d binds the shared seeding action for both kinds.
+func (work attempt) seed(ctx context.Context) error {
+	app := work.app
+	return work.shared().Seed(ctx, app.store, workflow.SeedRuntime{
+		DownloadDir: app.downloadDir, TorrentClient: app.torrentClient, Clock: app.clock, Snapshots: &app.clientSnapshots,
+		Network: app.downloadNetwork, Enqueue: app.enqueueSeed,
+	})
 }

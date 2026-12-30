@@ -30,7 +30,7 @@ func (app *App) newDownloadWorkers() *downloads.Jobs {
 			return !unconfigured
 		}, app.schedules, app.clock,
 		// R8d composes hold handling for the shared download workers.
-		app.resolveDownloadHolds,
+		app.tvSearch().ResolveDownloadHolds,
 		func(ctx context.Context, tx *store.Tx, id string, version int64) error {
 			return publishChange(ctx, tx, "activity", "download", id, "updated", version)
 		})

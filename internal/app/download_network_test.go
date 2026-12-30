@@ -167,7 +167,7 @@ func TestNativeFailureUsesPersistedNetworkOutage(t *testing.T) {
 		check := func(detail string, want bool) {
 			t.Helper()
 			if err := app.store.Transact(ctx, func(tx *store.Tx) error {
-				block, err := blocklistNativeFailure(ctx, tx, row.ID, detail)
+				block, err := downloads.BlocklistNativeFailure(ctx, tx, row.ID, detail)
 				if err == nil && block != want {
 					t.Errorf("blocklist %q = %v, want %v", detail, block, want)
 				}

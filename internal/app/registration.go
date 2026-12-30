@@ -6,6 +6,7 @@ import (
 	librarylists "github.com/gpdl49/bonnyread/internal/domain/library/lists"
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
 	"errors"
@@ -33,7 +34,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 		app.workflowWorker(),
 		appModule{"tv", func(r *registry.Registrar) error {
 			return errors.Join(
-				registry.Job(r, &tvImportRecoveryWorker{app: app}, scheduledJob(tvImportRecoveryArgs{})),
+				tv.RegisterImportRecovery(r, app.store),
 				registry.Job(r, &tvPackWorker{app: app}, unscheduled),
 				registry.Job(r, &tvPackImportWorker{app: app}, registry.JobOptions{
 					Timeout: func([]byte) time.Duration { return tvFileTimeout },

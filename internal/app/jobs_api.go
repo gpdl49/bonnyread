@@ -8,6 +8,10 @@ import (
 	"strconv"
 	"time"
 
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -359,13 +363,13 @@ func (app *App) cancelJobDomain(ctx context.Context, tx *store.Tx, job jobs.Row)
 		if err != nil {
 			return err
 		}
-		updated, _, err := tx.RecordTVObservation(ctx, row.ID, row.Version, store.TVObservation{
+		updated, _, err := tvcatalog.RecordTVObservation(ctx, tx, row.ID, row.Version, store.TVObservation{
 			Phase: download.PhaseImportBlocked, Detail: "import_cancelled",
 		})
 		if err != nil {
 			return err
 		}
-		return publishTVDownload(ctx, tx, updated, "updated")
+		return tv.PublishDownload(ctx, tx, updated, "updated")
 	default:
 		return nil
 	}
@@ -412,7 +416,7 @@ func (app *App) cancelJobGrab(ctx context.Context, tx *store.Tx, job jobs.Row) e
 	if job.Type == "submit" {
 		return publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version)
 	}
-	return publishTVDownload(ctx, tx, row, "updated")
+	return tv.PublishDownload(ctx, tx, row, "updated")
 }
 
 func (app *App) jobEventVisible(ctx context.Context, p access.Principal, event httpapi.Event) (bool, error) {

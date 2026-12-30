@@ -1,8 +1,6 @@
 package tv
 
 import (
-	"github.com/gpdl49/bonnyread/internal/kinds/tv"
-
 	"context"
 	"encoding/json"
 	"strconv"
@@ -24,9 +22,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 )
 
-func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal access.Principal, kind contract.EventType, source contract.Source) (bool, error) {
-	id, err := tvCatalogID(source.Subject.ID)
-	if err != nil || source.Subject.Slot != tvMonitoringSlotID {
+func NotificationAudience(ctx context.Context, catalog *ent.Client, principal access.Principal, kind contract.EventType, source contract.Source) (bool, error) {
+	id, err := ParseCatalogID(source.Subject.ID)
+	if err != nil || source.Subject.Slot != MonitoringSlotID {
 		return false, nil
 	}
 	slot, err := catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(id), itemslot.SlotDefinitionIDEQ(source.Subject.Slot)).
@@ -37,7 +35,7 @@ func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal 
 	if err != nil {
 		return false, err
 	}
-	target, err := tv.AcquisitionTarget(ctx, catalog, slot)
+	target, err := AcquisitionTarget(ctx, catalog, slot)
 	if err != nil {
 		return false, err
 	}
@@ -50,9 +48,9 @@ func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal 
 	return access.Authorize(principal, kind.Permission, &target) == nil, nil
 }
 
-// notifyTVObservation reports a phase that needs attention. The caller must
+// NotifyObservation reports a phase that needs attention. The caller must
 // have just moved the row to it in tx, or the notification would repeat.
-func notifyTVObservation(ctx context.Context, tx *store.Tx, row *ent.Download, owner string) error {
+func NotifyObservation(ctx context.Context, tx *store.Tx, row *ent.Download, owner string) error {
 	var kind string
 	switch row.Phase {
 	case download.PhaseFailed:
@@ -78,10 +76,10 @@ func notifyTVObservation(ctx context.Context, tx *store.Tx, row *ent.Download, o
 	if err != nil {
 		return err
 	}
-	return notifyTVDownload(ctx, tx, kind, row, slot, owner, nil)
+	return NotifyDownload(ctx, tx, kind, row, slot, owner, nil)
 }
 
-func notifyTVDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, slot *ent.ItemSlot, owner string, file *ent.CatalogFile) error {
+func NotifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, slot *ent.ItemSlot, owner string, file *ent.CatalogFile) error {
 	subject := contract.Subject{Kind: access.KindTV, ID: strconv.FormatInt(slot.ItemID, 10), Slot: slot.SlotDefinitionID}
 	redactURL := httpx.Redactor(row.NzbURL)
 	scrub := func(value string) string { return metrics.Secrets.String(redactURL(value)) }

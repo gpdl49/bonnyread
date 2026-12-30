@@ -1,8 +1,6 @@
 package tv
 
 import (
-	"github.com/gpdl49/bonnyread/internal/kinds/tv"
-
 	"context"
 	"errors"
 	"fmt"
@@ -36,38 +34,38 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 )
 
-// A TV import is planned in two steps. inspectTVImport hashes the payload
-// outside a transaction. planTVImport then derives the destination inside the
+// A TV import is planned in two steps. InspectImport hashes the payload
+// outside a transaction. PlanImport then derives the destination inside the
 // Tx that records the journal, so numbering and root are current. Neither step
 // writes to the library or the catalog.
 
 var (
-	errTVImportMismatch    = errors.New("the payload does not match the selected TV episode")
-	errTVImportUnavailable = errors.New("the selected TV episode is no longer in the catalog")
-	errTVImportRoot        = errors.New("the TV root folder is not a verified writable library")
-	errTVImportName        = errors.New("TV naming produced no usable library path")
+	ErrImportMismatch    = errors.New("the payload does not match the selected TV episode")
+	ErrImportUnavailable = errors.New("the selected TV episode is no longer in the catalog")
+	ErrImportRoot        = errors.New("the TV root folder is not a verified writable library")
+	ErrImportName        = errors.New("TV naming produced no usable library path")
 )
 
-// inspectTVImport finds and fingerprints the one video of a finished download.
+// InspectImport finds and fingerprints the one video of a finished download.
 // It reads only the TV download category. The effect has no destination yet.
-func (app *App) inspectTVImport(ctx context.Context, row *ent.Download, storage string) (placement.Effect, error) {
+func (work *DownloadAttempt) InspectImport(ctx context.Context, row *ent.Download, storage string) (placement.Effect, error) {
 	if err := checkTVImportPlannable(row); err != nil {
 		return placement.Effect{}, err
 	}
-	if app.staged(storage) {
-		return app.inspectStaged(ctx, row.ID, storage)
+	if work.staged(storage) {
+		return work.inspectStaged(ctx, row.ID, storage)
 	}
 	if row.TorrentTarget != "" {
-		return app.inspectTorrentPayload(ctx, row.ID, storage)
+		return work.inspectTorrentPayload(ctx, row.ID, storage)
 	}
-	return app.inspectPayload(ctx, nzbfast.TVCategory, row.ID, storage)
+	return work.inspectPayload(ctx, nzbfast.TVCategory, row.ID, storage)
 }
 
 // inspectTorrentPayload fingerprints the one video of a finished torrent,
 // which must be inside the Download's own save path (EVL-090: one library
 // file per target).
-func (app *App) inspectTorrentPayload(ctx context.Context, id, storage string) (placement.Effect, error) {
-	roots, ok := app.files.(interface {
+func (work *DownloadAttempt) inspectTorrentPayload(ctx context.Context, id, storage string) (placement.Effect, error) {
+	roots, ok := work.files.(interface {
 		TorrentFile(string, string, string) (string, error)
 	})
 	if !ok {
@@ -77,16 +75,16 @@ func (app *App) inspectTorrentPayload(ctx context.Context, id, storage string) (
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	fingerprint, err := app.files.Inspect(ctx, source)
+	fingerprint, err := work.files.Inspect(ctx, source)
 	return placement.Effect{ID: id, Source: source, Fingerprint: fingerprint}, err
 }
 
-// planTVImport returns the journal for an inspected payload. Call it in the Tx
+// PlanImport returns the journal for an inspected payload. Call it in the Tx
 // that passes the journal to RecordTVObservation.
 //
 // An episode without a title is stored as "TBA" and is planned under that name.
 // The wait for a real title (IMP-034) is not implemented yet.
-func planTVImport(ctx context.Context, tx *store.Tx, payload placement.Effect) (store.TVImportJournal, error) {
+func (work *DownloadAttempt) PlanImport(ctx context.Context, tx *store.Tx, payload placement.Effect) (store.TVImportJournal, error) {
 	var none store.TVImportJournal
 	row, err := tx.Catalog.Download.Query().Where(download.IDEQ(payload.ID)).Only(ctx)
 	if err != nil {
@@ -99,14 +97,14 @@ func planTVImport(ctx context.Context, tx *store.Tx, payload placement.Effect) (
 	if err != nil {
 		return none, err
 	}
-	return planTVSlot(ctx, tx.Catalog, row, slotID, payload)
+	return work.planSlot(ctx, tx.Catalog, row, slotID, payload)
 }
 
-// planTVSlot plans the library file of one target slot of a TV Download:
+// PlanSlot plans the library file of one target slot of a TV Download:
 // the payload must name the slot's episode, and the destination comes from
 // the slot's root and naming scheme. The Download's first target and each
 // attached target are planned the same way (EVL-090).
-func planTVSlot(ctx context.Context, catalog *ent.Client, row *ent.Download, slotID int64, payload placement.Effect) (store.TVImportJournal, error) {
+func (work *DownloadAttempt) planSlot(ctx context.Context, catalog *ent.Client, row *ent.Download, slotID int64, payload placement.Effect) (store.TVImportJournal, error) {
 	var none store.TVImportJournal
 	slot, err := catalog.ItemSlot.Query().Where(itemslot.IDEQ(slotID)).
 		WithItem(func(query *ent.ItemQuery) {
@@ -123,18 +121,18 @@ func planTVSlot(ctx context.Context, catalog *ent.Client, row *ent.Download, slo
 	if episode.Kind != item.KindEpisode || episode.CatalogState != item.CatalogStateComplete || info == nil ||
 		library.MediaKind != title.MediaKindTv || library.SeriesType == nil || library.EntityID == nil ||
 		info.Edges.Season == nil || info.Edges.Season.Edges.Parent == nil || info.Edges.Season.Edges.Parent.ID != *library.EntityID {
-		return none, errTVImportUnavailable
+		return none, ErrImportUnavailable
 	}
 	series := info.Edges.Season.Edges.Parent
 
-	identity, err := loadTVPayloadIdentity(ctx, catalog, series, info)
+	identity, err := LoadPayloadIdentity(ctx, catalog, series, info)
 	if err != nil {
 		return none, err
 	}
 	if *library.SeriesType == title.SeriesTypeDaily {
 		// The air date must still name exactly this episode (IMP-098).
-		if err := tv.CheckAirDateUnique(ctx, catalog, series.ID, info); errors.Is(err, tv.ErrDailyAmbiguous) {
-			return none, fmt.Errorf("%w: %w", errTVImportMismatch, err)
+		if err := CheckAirDateUnique(ctx, catalog, series.ID, info); errors.Is(err, ErrDailyAmbiguous) {
+			return none, fmt.Errorf("%w: %w", ErrImportMismatch, err)
 		} else if err != nil {
 			return none, err
 		}
@@ -149,15 +147,15 @@ func planTVSlot(ctx context.Context, catalog *ent.Client, row *ent.Download, slo
 	root := titleSlot.Edges.RootFolder
 	if root.MediaKind != rootfolder.MediaKindTv || root.ReadOnly ||
 		root.SlotDefinitionID != nil && *root.SlotDefinitionID != slot.SlotDefinitionID {
-		return none, errTVImportRoot
+		return none, ErrImportRoot
 	}
-	if issue, _ := inspectRoot(root); issue != "" {
-		return none, fmt.Errorf("%w: %s", errTVImportRoot, issue)
+	if issue, _ := work.search.inspectRoot(root); issue != "" {
+		return none, fmt.Errorf("%w: %s", ErrImportRoot, issue)
 	}
 	// The TitleSlot's scheme, else the root's, else the built-in (DOM-044).
 	scheme, err := namingsvc.ResolveTVScheme(ctx, catalog, titleSlot)
 	if err != nil {
-		return none, fmt.Errorf("%w: %w", errTVImportName, err)
+		return none, fmt.Errorf("%w: %w", ErrImportName, err)
 	}
 
 	tv := naming.TV{
@@ -171,13 +169,13 @@ func planTVSlot(ctx context.Context, catalog *ent.Client, row *ent.Download, slo
 	if info.AirDate != nil {
 		tv.Episodes[0].AirDate = *info.AirDate
 	}
-	destination, err := renderTVDestination(titleSlot, scheme, tv, filename)
+	destination, err := RenderDestination(titleSlot, scheme, tv, filename)
 	if err != nil {
 		return none, err
 	}
 	source := filepath.ToSlash(payload.Source)
 	if !fs.ValidPath(source) {
-		return none, errTVImportName
+		return none, ErrImportName
 	}
 	return store.TVImportJournal{RootFolderID: root.ID, SourcePath: source, LibraryPath: destination,
 		SHA256: payload.Fingerprint.SHA256, SizeBytes: payload.Fingerprint.Size}, nil
@@ -198,12 +196,12 @@ func checkTVImportPlannable(row *ent.Download) error {
 	return nil
 }
 
-// renderTVDestination renders the library path of an episode file with the
+// RenderDestination renders the library path of an episode file with the
 // resolved scheme. An invalid stored scheme or an empty component fails
 // planning rather than being rewritten.
-func renderTVDestination(titleSlot *ent.TitleSlot, scheme namingsvc.NamingScheme, tv naming.TV, originalName string) (string, error) {
+func RenderDestination(titleSlot *ent.TitleSlot, scheme namingsvc.NamingScheme, tv naming.TV, originalName string) (string, error) {
 	if namingsvc.HasNamingErrors(namingsvc.NamingIssues(namingscheme.KindTv, scheme.Templates, scheme.Options)) {
-		return "", errTVImportName
+		return "", ErrImportName
 	}
 	// The same preference as Store.TVSeasonFolders, read in this Tx.
 	seasonFolder := titleSlot.SeasonFolder
@@ -212,12 +210,12 @@ func renderTVDestination(titleSlot *ent.TitleSlot, scheme namingsvc.NamingScheme
 	}
 	rest, _ := namingsvc.RenderTVScheme(scheme, tv, seasonFolder == nil || *seasonFolder, originalName)
 	if rest == "" {
-		return "", errTVImportName
+		return "", ErrImportName
 	}
 	parts := append([]string{titleSlot.Path}, strings.Split(rest, "/")...)
 	for _, part := range parts {
 		if part == "." || strings.ContainsAny(part, "\\\x00") || !fs.ValidPath(part) {
-			return "", errTVImportName
+			return "", ErrImportName
 		}
 	}
 	return path.Join(parts...), nil
@@ -264,7 +262,7 @@ const (
 	tvNameContradicts
 )
 
-func loadTVPayloadIdentity(ctx context.Context, catalog *ent.Client, series *ent.Entity, info *ent.EpisodeInfo) (tvPayloadIdentity, error) {
+func LoadPayloadIdentity(ctx context.Context, catalog *ent.Client, series *ent.Entity, info *ent.EpisodeInfo) (tvPayloadIdentity, error) {
 	identity := tvPayloadIdentity{titles: map[string]bool{}, season: info.SeasonNumber, episode: info.EpisodeNumber}
 	if info.AbsoluteNumber != nil {
 		identity.absolute = *info.AbsoluteNumber
@@ -297,10 +295,10 @@ func (identity tvPayloadIdentity) check(filename, releaseTitle string) error {
 	case tvNameConfirms:
 		return nil
 	case tvNameContradicts:
-		return fmt.Errorf("%w: the filename names something else", errTVImportMismatch)
+		return fmt.Errorf("%w: the filename names something else", ErrImportMismatch)
 	}
 	if identity.claim(releaseTitle) != tvNameConfirms {
-		return fmt.Errorf("%w: neither the filename nor the release title identifies it", errTVImportMismatch)
+		return fmt.Errorf("%w: neither the filename nor the release title identifies it", ErrImportMismatch)
 	}
 	return nil
 }

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
@@ -91,7 +93,7 @@ func TestRequestedTVAvailability(t *testing.T) {
 		}
 		record := func(episodeID int64) error {
 			return h.core.store.Transact(ctx, func(tx *store.Tx) error {
-				_, err := tx.RecordTVFileInPlace(ctx, store.TVFileInput{
+				_, err := tvcatalog.RecordTVFileInPlace(ctx, tx, tvcatalog.TVFileInput{
 					RootID: placement.RootFolderID, TitleSlotID: placement.ID, EpisodeIDs: []int64{episodeID},
 					Path: fmt.Sprintf("fixture/%d.mkv", episodeID), SizeBytes: 100, Source: catalogfile.SourceLibraryImport,
 				})
@@ -252,11 +254,11 @@ func TestRequestAvailabilityUpgradeBackfill(t *testing.T) {
 		slot := catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(episodeID)).OnlyX(ctx)
 		placement := catalog.TitleSlot.GetX(ctx, slot.TitleSlotID)
 		h.must(h.core.store.Transact(ctx, func(tx *store.Tx) error {
-			_, err := tx.RefreshTVCoverage(ctx, slot.ID)
+			_, err := tvcatalog.RefreshTVCoverage(ctx, tx, slot.ID)
 			return err
 		}))
 		h.must(h.core.store.Transact(ctx, func(tx *store.Tx) error {
-			_, err := tx.RecordTVFileInPlace(ctx, store.TVFileInput{
+			_, err := tvcatalog.RecordTVFileInPlace(ctx, tx, tvcatalog.TVFileInput{
 				RootID: placement.RootFolderID, TitleSlotID: placement.ID, EpisodeIDs: []int64{episodeID},
 				Path: "fixture/restored.mkv", SizeBytes: 100, Source: catalogfile.SourceLibraryImport,
 			})
@@ -277,7 +279,7 @@ func TestRequestedAvailabilityPackImport(t *testing.T) {
 		// coverage before adding the request, as a library scan would.
 		incumbent := catalog.CatalogFileLink.Query().OnlyX(ctx)
 		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
-			_, err := tx.RefreshTVCoverage(ctx, incumbent.ItemSlotID)
+			_, err := tvcatalog.RefreshTVCoverage(ctx, tx, incumbent.ItemSlotID)
 			return err
 		}))
 		catalog.User.Create().SetID("requester").SetKind("human").SetUsername("requester").

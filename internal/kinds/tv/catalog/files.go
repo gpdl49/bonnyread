@@ -1,6 +1,8 @@
 package catalog
 
 import (
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+
 	"context"
 	"slices"
 
@@ -38,11 +40,11 @@ type TVFileInput struct {
 // It refuses, before writing, episodes outside the placement's series and
 // episodes that already have a present file (an upgrade conflict, IMP-079
 // item 3). The linked ItemSlots become covered.
-func (tx *Tx) RecordTVFileInPlace(ctx context.Context, input TVFileInput) (*ent.CatalogFile, error) {
+func RecordTVFileInPlace(ctx context.Context, tx *store.Tx, input TVFileInput) (*ent.CatalogFile, error) {
 	placement, err := tx.Catalog.TitleSlot.Query().Where(titleslot.IDEQ(input.TitleSlotID), titleslot.RootFolderIDEQ(input.RootID)).
 		WithTitle().Only(ctx)
 	if ent.IsNotFound(err) {
-		return nil, ErrTVImportTargetInvalid
+		return nil, store.ErrTVImportTargetInvalid
 	}
 	if err != nil {
 		return nil, err
@@ -50,7 +52,7 @@ func (tx *Tx) RecordTVFileInPlace(ctx context.Context, input TVFileInput) (*ent.
 	owner := placement.Edges.Title
 	ids := slices.Compact(slices.Sorted(slices.Values(input.EpisodeIDs)))
 	if owner.MediaKind != title.MediaKindTv || owner.EntityID == nil || len(ids) == 0 {
-		return nil, ErrTVImportTargetInvalid
+		return nil, store.ErrTVImportTargetInvalid
 	}
 	found, err := tx.Catalog.Item.Query().Where(item.IDIn(ids...), item.KindEQ(item.KindEpisode),
 		item.CatalogStateNEQ(item.CatalogStateTombstoned),
@@ -59,14 +61,14 @@ func (tx *Tx) RecordTVFileInPlace(ctx context.Context, input TVFileInput) (*ent.
 		return nil, err
 	}
 	if found != len(ids) {
-		return nil, ErrTVImportTargetInvalid
+		return nil, store.ErrTVImportTargetInvalid
 	}
 	taken, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(input.RootID), catalogfile.PathEQ(input.Path)).Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if taken {
-		return nil, ErrTVImportPathTaken
+		return nil, store.ErrTVImportPathTaken
 	}
 	existing, err := tx.Catalog.ItemSlot.Query().Where(itemslot.TitleSlotIDEQ(placement.ID), itemslot.ItemIDIn(ids...)).All(ctx)
 	if err != nil {
@@ -85,10 +87,10 @@ func (tx *Tx) RecordTVFileInPlace(ctx context.Context, input TVFileInput) (*ent.
 			return nil, err
 		}
 		if covered {
-			return nil, ErrTVImportSlotCovered
+			return nil, store.ErrTVImportSlotCovered
 		}
 	}
-	if err := tx.BeforeAvailabilityChange(ctx, AvailabilityImpact{Slot: placement.SlotDefinitionID, ItemIDs: ids}); err != nil {
+	if err := tx.BeforeAvailabilityChange(ctx, store.AvailabilityImpact{Slot: placement.SlotDefinitionID, ItemIDs: ids}); err != nil {
 		return nil, err
 	}
 	for _, id := range ids {
@@ -133,7 +135,7 @@ func (tx *Tx) RecordTVFileInPlace(ctx context.Context, input TVFileInput) (*ent.
 // slot is complete while a present file is linked to it and none otherwise.
 // It never changes monitoring (IMP-080). Changed slots bump their version
 // (DOM-047). It returns the ItemSlots whose coverage changed.
-func (tx *Tx) RefreshTVCoverage(ctx context.Context, itemSlotIDs ...int64) ([]*ent.ItemSlot, error) {
+func RefreshTVCoverage(ctx context.Context, tx *store.Tx, itemSlotIDs ...int64) ([]*ent.ItemSlot, error) {
 	ids := slices.Compact(slices.Sorted(slices.Values(itemSlotIDs)))
 	if len(ids) == 0 {
 		return nil, nil
@@ -155,7 +157,7 @@ func (tx *Tx) RefreshTVCoverage(ctx context.Context, itemSlotIDs ...int64) ([]*e
 		if slot.Coverage == want {
 			continue
 		}
-		if err := tx.BeforeAvailabilityChange(ctx, AvailabilityImpact{Slot: slot.SlotDefinitionID, ItemIDs: []int64{slot.ItemID}}); err != nil {
+		if err := tx.BeforeAvailabilityChange(ctx, store.AvailabilityImpact{Slot: slot.SlotDefinitionID, ItemIDs: []int64{slot.ItemID}}); err != nil {
 			return nil, err
 		}
 		updated, err := slot.Update().SetCoverage(want).AddVersion(1).Save(ctx)
@@ -166,6 +168,3 @@ func (tx *Tx) RefreshTVCoverage(ctx context.Context, itemSlotIDs ...int64) ([]*e
 	}
 	return changed, nil
 }
-
-// presentItemSlots returns the ItemSlots among ids that a present file is
-// linked to.

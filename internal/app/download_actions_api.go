@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	tvkind "github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -39,7 +39,7 @@ func isDownloadAction(operation string) bool {
 // of a journaled import.
 func authorizeDownloadAction(ctx context.Context, catalog *ent.Client, id string) error {
 	row, err := catalog.Download.Query().Where(download.IDEQ(id)).
-		WithTargets(withTVTargetSlot(func(slot *ent.ItemSlotQuery) { slot.WithTitleSlot().WithItem() })).Only(ctx)
+		WithTargets(tvkind.WithTargetSlot(func(slot *ent.ItemSlotQuery) { slot.WithTitleSlot().WithItem() })).Only(ctx)
 	if err != nil {
 		return notFound(err, "Download not found.")
 	}
@@ -55,7 +55,7 @@ func authorizeDownloadAction(ctx context.Context, catalog *ent.Client, id string
 			}
 			continue
 		}
-		if err := tv.AuthorizeAcquisitionSlot(ctx, catalog, downloadActionPermission, slot, authorizeTarget); err != nil {
+		if err := tvkind.AuthorizeAcquisitionSlot(ctx, catalog, downloadActionPermission, slot, authorizeTarget); err != nil {
 			return err
 		}
 		if row.RootFolderID == nil || *row.RootFolderID == slot.Edges.TitleSlot.RootFolderID {
@@ -109,15 +109,15 @@ func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *identit
 		// R8 supplies the TV and movie notifications, hold handling and fallback.
 		AfterDisposition: func(ctx context.Context, tx *store.Tx, row *ent.Download, tv bool, phase download.Phase, actor, detail string) error {
 			if tv {
-				if err := publishTVDownload(ctx, tx, row, "updated"); err != nil {
+				if err := tvkind.PublishDownload(ctx, tx, row, "updated"); err != nil {
 					return err
 				}
 				if phase == download.PhaseFailed {
-					if err := notifyTVObservation(ctx, tx, row, actor); err != nil {
+					if err := tvkind.NotifyObservation(ctx, tx, row, actor); err != nil {
 						return err
 					}
 				}
-				return app.resolveDownloadHolds(ctx, tx, row.ID)
+				return app.tvSearch().ResolveDownloadHolds(ctx, tx, row.ID)
 			}
 			if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version); err != nil {
 				return err

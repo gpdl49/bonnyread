@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
-	"slices"
-	"strings"
 	"time"
 
 	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
@@ -20,7 +20,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackplacement"
 )
 
 // enqueueMetadata schedules the metadata writers in the Record transaction.
@@ -32,29 +31,6 @@ func (app *App) enqueueMetadata(ctx context.Context, tx *store.Tx, action string
 	}
 	_, err = app.enqueue(ctx, tx, workArgs{Action: action, ItemID: itemID, Target: target, Owner: owner, RootID: rootID}, 0)
 	return err
-}
-
-// R8c supplies the TV pack file lookup.
-func (work attempt) importedFiles(ctx context.Context) ([]int64, error) {
-	args := work.job.Args
-	var packFiles func(context.Context, *ent.Client, string) ([]int64, error)
-	if args.Action == importing.TVWriteMetadataAction {
-		packFiles = metadataPackFiles
-	}
-	return importing.ImportedFiles(ctx, work.app.store.Catalog, args.Target, args.RootID, packFiles)
-}
-
-func metadataPackFiles(ctx context.Context, catalog *ent.Client, target string) ([]int64, error) {
-	placements, err := catalog.TVPackPlacement.Query().
-		Where(tvpackplacement.DownloadIDEQ(target), tvpackplacement.FileIDNotNil()).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var ids []int64
-	for _, placed := range placements {
-		ids = append(ids, *placed.FileID)
-	}
-	return ids, nil
 }
 
 // loadSidecarSubject reads the ids, titles and dates of a file's movie or
@@ -77,47 +53,7 @@ func loadSidecarSubject(ctx context.Context, catalog *ent.Client, file *ent.Cata
 	case item.KindMovie:
 		return moviework.SidecarSubject(ctx, catalog, file, items[0], sidecarItem)
 	case item.KindEpisode:
-		entityID := placed.Edges.Title.EntityID
-		if entityID == nil {
-			return none, false, nil
-		}
-		row, err := catalog.Entity.Get(ctx, *entityID)
-		if err != nil {
-			return none, false, err
-		}
-		ids, err := externalIDs(ctx, catalog, externalid.EntityIDEQ(row.ID))
-		if err != nil {
-			return none, false, err
-		}
-		series := metadatawriter.Item{Type: metadatawriter.ItemSeries, Title: row.Title, IDs: ids}
-		if row.Year != nil {
-			series.Year = *row.Year
-		}
-		if strings.HasPrefix(file.Path, placed.Path+"/") {
-			series.Folder = placed.Path
-		}
-		var episodes []metadatawriter.Item
-		for _, node := range items {
-			info := node.Edges.EpisodeInfo
-			if node.Kind != item.KindEpisode || info == nil {
-				continue
-			}
-			episode, err := sidecarItem(ctx, catalog, metadatawriter.ItemEpisode, node)
-			if err != nil {
-				return none, false, err
-			}
-			episode.Show, episode.Season, episode.Episode = row.Title, info.SeasonNumber, info.EpisodeNumber
-			// The air date is the local calendar date; release_at is not.
-			episode.Date, episode.Year = "", 0
-			if info.AirDate != nil {
-				episode.Date = *info.AirDate
-			}
-			episodes = append(episodes, episode)
-		}
-		slices.SortFunc(episodes, func(a, b metadatawriter.Item) int {
-			return (a.Season-b.Season)*1_000_000 + a.Episode - b.Episode
-		})
-		return importing.SidecarSubject{Kind: metadatawriter.KindTV, Item: series, Files: episodes}, true, nil
+		return tv.SidecarSubject(ctx, catalog, file, placed, items, sidecarItem, externalIDs)
 	default:
 		return none, false, nil
 	}
@@ -160,7 +96,7 @@ func (work attempt) writeMetadata(ctx context.Context) error {
 	if work.job.Args.Action != importing.TVWriteMetadataAction {
 		return work.movieAttempt().WriteMetadata(ctx, work.app.writeFileMetadata)
 	}
-	return importing.WriteMetadata(ctx, work.app.store, work.app.rootMu.RLocker(), work.importedFiles, work.app.writeFileMetadata, work.complete)
+	return work.tvAttempt().WriteMetadata(ctx)
 }
 
 func (app *App) writeFileMetadata(ctx context.Context, fileID int64, writers []metadatawriter.MetadataWriter) error {

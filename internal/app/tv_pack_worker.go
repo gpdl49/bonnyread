@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -175,7 +176,7 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client 
 	fetchCtx, cancel := context.WithTimeout(ctx, tvFetchTimeout)
 	payload, err := work.app.managed.FetchIndexerPayload(fetchCtx, source, row.NzbURL, false)
 	cancel()
-	if permanentTVFetchFailure(err) != "" {
+	if tv.PermanentFetchFailure(err) != "" {
 		return work.record(ctx, row, download.PhaseFailed, nzbfast.Observation{Detail: "nzb_fetch_unavailable"}, false, 0)
 	}
 	if err != nil {
@@ -221,7 +222,7 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client 
 		}
 		// The intent is claimed in submitting, as for an episode, so that
 		// every client answer is an allowed transition (DLD-042).
-		claimed, err = tx.ClaimTVAddIntent(ctx, row.ID, row.Version)
+		claimed, err = tvcatalog.ClaimTVAddIntent(ctx, tx, row.ID, row.Version)
 		if err != nil {
 			return err
 		}
@@ -231,7 +232,7 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client 
 			}
 		}
 		claimed.Edges = current.Edges
-		return publishTVDownload(ctx, tx, claimed, "updated")
+		return tv.PublishDownload(ctx, tx, claimed, "updated")
 	})
 	if err != nil {
 		return work.validationFailure(ctx, row, err)
@@ -356,7 +357,7 @@ func (work tvPackAttempt) record(ctx context.Context, row *ent.Download, phase d
 		if err := handOffTVPackImport(ctx, tx, work.app.store, row, updated); err != nil {
 			return err
 		}
-		if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {
+		if err := tv.PublishDownload(ctx, tx, updated, "updated"); err != nil {
 			return err
 		}
 		return work.packEnded(ctx, tx, row, updated)
@@ -412,9 +413,9 @@ func (work tvPackAttempt) packEnded(ctx context.Context, tx *store.Tx, before, a
 		}
 	}
 	if after.Detail == "submission_revalidation_refused" {
-		return app.resolveDownloadHolds(ctx, tx, after.ID)
+		return app.tvSearch().ResolveDownloadHolds(ctx, tx, after.ID)
 	}
-	return app.tvGrabEnded(ctx, tx, after)
+	return app.tvSearch().GrabEnded(ctx, tx, after)
 }
 
 // Packs re-evaluate existing holds on failure. V10 adds fresh pack searches.
@@ -425,8 +426,8 @@ func (app *App) failLockedTVPack(ctx context.Context, tx *store.Tx, row *ent.Dow
 	if err := app.planFailedUsenetCleanup(ctx, tx, row.ID, row.Detail); err != nil {
 		return err
 	}
-	if err := notifyTVObservation(ctx, tx, row, requester); err != nil {
+	if err := tv.NotifyObservation(ctx, tx, row, requester); err != nil {
 		return err
 	}
-	return app.tvGrabEnded(ctx, tx, row)
+	return app.tvSearch().GrabEnded(ctx, tx, row)
 }

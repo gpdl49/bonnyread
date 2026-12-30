@@ -15,10 +15,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 )
 
-// tvRequestPlan describes work for an executor inside the same authorized
+// RequestPlan describes work for an executor inside the same authorized
 // transaction. SeriesID and SlotID identify the Title and TitleSlot to ensure;
 // placement resolution, mutations and fulfilment attribution belong to that executor.
-type tvRequestPlan struct {
+type RequestPlan struct {
 	RequestedBy     string
 	SeriesID        int64
 	SlotID          string
@@ -26,19 +26,19 @@ type tvRequestPlan struct {
 	IncludeSpecials bool
 	SearchOnFulfil  bool
 	FollowSeries    bool
-	Seasons         []tvSeasonPlan
+	Seasons         []SeasonPlan
 }
 
 // The explicit all preset needs a season Follow(add=all, monitor=all)
 // and a monitored ItemSlot for each listed episode in the requested slot.
-type tvSeasonPlan struct {
+type SeasonPlan struct {
 	SeasonID   int64
 	EpisodeIDs []int64
 }
 
-// planTVRequest reads only catalog identities and existing title settings.
+// PlanRequest reads only catalog identities and existing title settings.
 // Other presets require different selection and Follow rules (DOM-082).
-func planTVRequest(ctx context.Context, tx *store.Tx, intent request.Intent, preset string, searchOnFulfil bool) (*tvRequestPlan, error) {
+func PlanRequest(ctx context.Context, tx *store.Tx, intent request.Intent, preset string, searchOnFulfil bool) (*RequestPlan, error) {
 	scope := intent.Scope()
 	if intent.Status() != request.Pending || scope.Kind != "tv" || scope.EntityID <= 0 || preset != "all" {
 		return nil, errors.New("TV planning requires a pending entity request and the explicit all preset")
@@ -70,7 +70,7 @@ func planTVRequest(ctx context.Context, tx *store.Tx, intent request.Intent, pre
 	if err := checkStandardRequestSeries(ctx, c, seriesID); err != nil {
 		return nil, err
 	}
-	plan := &tvRequestPlan{RequestedBy: intent.RequestedBy(), SeriesID: seriesID, SlotID: scope.SlotID, Preset: preset,
+	plan := &RequestPlan{RequestedBy: intent.RequestedBy(), SeriesID: seriesID, SlotID: scope.SlotID, Preset: preset,
 		IncludeSpecials: scope.IncludeSpecials, SearchOnFulfil: searchOnFulfil, FollowSeries: len(children) == 0}
 	if err := plan.loadSeasons(ctx, c, children); err != nil {
 		return nil, err
@@ -118,7 +118,7 @@ func checkStandardRequestSeries(ctx context.Context, c *ent.Client, seriesID int
 
 // loadSeasons returns a deferred error for stubs only after it has checked the
 // rest of the scope, so that a refusal takes precedence.
-func (plan *tvRequestPlan) loadSeasons(ctx context.Context, c *ent.Client, children []int64) error {
+func (plan *RequestPlan) loadSeasons(ctx context.Context, c *ent.Client, children []int64) error {
 	q := c.Entity.Query().Where(entity.ParentIDEQ(plan.SeriesID), entity.KindEQ(entity.KindSeason))
 	if len(children) > 0 {
 		q.Where(entity.IDIn(children...))
@@ -155,7 +155,7 @@ func (plan *tvRequestPlan) loadSeasons(ctx context.Context, c *ent.Client, child
 		indices[s.ID] = len(plan.Seasons)
 		seasonNumbers[s.ID] = *s.Number
 		ids = append(ids, s.ID)
-		plan.Seasons = append(plan.Seasons, tvSeasonPlan{SeasonID: s.ID})
+		plan.Seasons = append(plan.Seasons, SeasonPlan{SeasonID: s.ID})
 	}
 	if len(ids) == 0 {
 		return nil

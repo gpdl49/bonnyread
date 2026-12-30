@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -12,7 +14,7 @@ import (
 var _ httpapi.MappingDatasetBackend = (*App)(nil)
 
 func (app *App) mappingService() *mappings.Service {
-	return mappings.NewService(app.store, app.auditTransact, settings.DefaultProxy(app.store.Catalog, settings.Feeds()), projectAllSceneMappings)
+	return mappings.NewService(app.store, app.auditTransact, settings.DefaultProxy(app.store.Catalog, settings.Feeds()), tv.ProjectAllSceneMappings)
 }
 
 func (app *App) ListMappingDatasets(ctx context.Context) ([]gen.MappingDataset, error) {

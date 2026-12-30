@@ -494,7 +494,7 @@ func (s *Search) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *Seaso
 			return nil, "", err
 		}
 	}
-	if err := s.publishDownload(ctx, tx, download, "created"); err != nil {
+	if err := PublishDownload(ctx, tx, download, "created"); err != nil {
 		return nil, "", err
 	}
 	if _, err := s.enqueue(ctx, tx, workflow.Args{Action: workflow.TVSubmitAction, Target: download.ID, Owner: s.owner(),
@@ -505,21 +505,21 @@ func (s *Search) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *Seaso
 	if err != nil {
 		return nil, "", err
 	}
-	return download, "", s.notifyDownload(ctx, tx, contract.Grabbed, download, slot, "", nil)
+	return download, "", NotifyDownload(ctx, tx, contract.Grabbed, download, slot, "", nil)
 }
 
 // tvTargetAttached publishes and announces a slot attached to an existing
 // Download (EVL-091, TargetAttached). The Download is already submitted, so
 // no submit job follows.
 func (s *Search) tvTargetAttached(ctx context.Context, tx *store.Tx, row *ent.Download, slotID int64, requester string) error {
-	if err := s.publishDownload(ctx, tx, row, "target_attached"); err != nil {
+	if err := PublishDownload(ctx, tx, row, "target_attached"); err != nil {
 		return err
 	}
 	slot, err := tx.Catalog.ItemSlot.Get(ctx, slotID)
 	if err != nil {
 		return err
 	}
-	return s.notifyDownload(ctx, tx, contract.Grabbed, row, slot, requester, nil)
+	return NotifyDownload(ctx, tx, contract.Grabbed, row, slot, requester, nil)
 }
 
 // ClaimRefusal maps a TV grab claim's outcome to a refusal code; an

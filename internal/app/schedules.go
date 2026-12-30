@@ -8,6 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
 	"time"
@@ -51,7 +52,7 @@ func scheduledJobKinds() []schedule.Kind {
 		health.ScheduleKind(),
 		managed.IndexerDispatchKind(),
 		managed.IndexerAutomaticKind(),
-		schedule.KindOf(tvImportRecoveryArgs{}),
+		tv.ImportRecoveryKind(),
 		schedule.KindOf(backupservice.Args{}),
 		schedule.KindOf(scanning.Args{}),
 		identity.AuditScheduleKind(),
@@ -104,7 +105,7 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 			SpecKind: schedule.Cron, Spec: "15 4 * * *", TZ: "UTC", Overlap: schedule.Skip},
 		interval("system:notify.alerts", notify.AlertsKind, nil, time.Minute, true),
 		managed.DispatchSchedule(),
-		interval("system:tv.import_recovery", tvImportRecoveryArgs{}.Kind(), nil, time.Minute, true),
+		tv.ImportRecoverySchedule(),
 		scanning.Schedule(),
 		identity.AuditSchedule(),
 		identity.LoginThrottleSchedule(),
