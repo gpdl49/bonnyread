@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Page, Response } from '@playwright/test';
 import { tvCategory } from './support/fake-nzbfast';
-import { fakeTVIndexer, tvNZB, tvReleaseTitles } from './support/fake-tv-indexer';
+import { fakeTVIndexer, tvNZB } from './support/fake-tv-indexer';
 import { expect, expectAccessible, signIn, test } from './support/fixtures';
 import { addHarborSignal, createUser, ownerAPI, saveMetadataKeys, signInAs } from './support/request-catalog';
 import type { Stack } from './support/stack';
@@ -19,7 +19,7 @@ test.use({ tvMonitoring: true });
 type Indexer = Awaited<ReturnType<typeof fakeTVIndexer>>;
 type CreateBody = { searchOnFulfil?: boolean; preset?: string };
 
-// Episode 1 matches on its TVDB ID search. Episode 2 has no releases, so the
+// Episode 1's TVDB ID search also offers the season pack. Episode 2 has no releases, so the
 // server follows with the same season and episode by title (no TVDB ID).
 const episodeSearches = [['', '1', '2', '5000'], [String(harborSignal.id), '1', '1', '5000'], [String(harborSignal.id), '1', '2', '5000']];
 const searchDescription = 'When the request is approved and fulfilled, the app searches for aired regular episodes in scope that are still missing.';
@@ -56,7 +56,7 @@ async function openRequests(page: Page) {
   await expect(page.getByRole('heading', { name: 'My requests', level: 1 })).toBeVisible();
 }
 
-test('approval searches aired episodes and grabs one matching release after a replayed request', async ({ page, stack, playwright, browser }) => {
+test('approval searches aired episodes and grabs the season pack once after a replayed request', async ({ page, stack, playwright, browser }) => {
   const indexer = await fakeTVIndexer();
   try {
     const owner = await ownerAPI(playwright, stack);
@@ -134,16 +134,17 @@ test('approval searches aired episodes and grabs one matching release after a re
     await expect(region(page, 'Requests to review').getByRole('status')).toHaveText('Request approved.');
     await expect(queued.getByText('Fulfilled', { exact: true })).toBeVisible();
 
-    // Episode 1 has one eligible release. Episode 2 has no releases.
+    // Both episodes are missing, so the pack that covers both wins over the
+    // single episode found by the same search.
     await expect.poll(() => tvSearchStates(stack), { timeout: 60_000 }).toEqual(['succeeded', 'succeeded']);
     await expect.poll(() => stack.nzbfast.adds.length, { timeout: 60_000 }).toBe(1);
     expect(stack.nzbfast.adds[0]).toMatchObject({ category: tvCategory, nzb: tvNZB });
     await page.getByRole('link', { name: 'TV', exact: true }).click();
     await region(page, 'TV series').getByRole('button', { name: `Open ${harborSignal.name}` }).click();
-    const downloaded = region(page, 'TV downloads').getByRole('list', { name: 'Series downloads' }).getByRole('listitem');
-    await expect(downloaded).toHaveCount(1);
-    await expect(downloaded.getByText(tvReleaseTitles.exact, { exact: true })).toBeVisible();
-    await expect(downloaded.getByText('Downloading', { exact: true })).toBeVisible();
+    const packs = region(page, 'TV pack reservations').getByRole('list', { name: 'Reservations', exact: true }).locator(':scope > li');
+    await expect(packs).toHaveCount(1);
+    await expect(packs.getByText('Full season pack', { exact: true })).toBeVisible();
+    await expect(packs.getByText('Downloading', { exact: true })).toBeVisible();
 
     await rhea.reload();
     await openRequests(rhea);
@@ -152,7 +153,7 @@ test('approval searches aired episodes and grabs one matching release after a re
     await expect(own.getByText(requestSearchSummary)).toBeVisible();
     expect(tvSearchStates(stack)).toEqual(['succeeded', 'succeeded']);
     expect(sorted(indexer.searches)).toEqual(episodeSearches);
-    expect(indexer.nzbRequests).toEqual(['exact']);
+    expect(indexer.nzbRequests).toEqual(['pack']);
     expect(stack.nzbfast.adds).toHaveLength(1);
     await context.close();
   } finally {

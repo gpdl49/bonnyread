@@ -37,7 +37,7 @@ export async function fakeTVIndexer() {
     if (params.get('t') === 'get') {
       const id = params.get('id') ?? '';
       nzbRequests.push(id);
-      if (id !== 'exact' && id !== 'daily-exact') return response.writeHead(404).end();
+      if (!['exact', 'pack', 'daily-exact'].includes(id)) return response.writeHead(404).end();
       return response.end(tvNZB);
     }
     if (params.get('t') !== 'tvsearch') return response.writeHead(400).end();
