@@ -37,6 +37,10 @@ type Config struct {
 	RequestsPerSecond int
 	// ConfigurationTTL defaults to 24 hours and is capped at the hard max age.
 	ConfigurationTTL time.Duration
+	// Now supplies the clock for change windows and cached configuration.
+	Now func() time.Time
+	// Rejected observes an upstream rejection of the credential used by a normal request.
+	Rejected func(context.Context, string)
 	// Gate, when set, holds requests while TMDb cools down and records the
 	// cooldowns its responses ask for (MET-083).
 	Gate metadata.Gate
@@ -46,6 +50,7 @@ type Client struct {
 	origin      string
 	http        *httpx.EgressClient
 	credentials CredentialFunc
+	rejected    func(context.Context, string)
 	gate        metadata.Gate
 	now         func() time.Time
 
@@ -90,12 +95,16 @@ func New(config Config) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	if config.Now == nil {
+		config.Now = time.Now
+	}
 	return &Client{
 		origin:      u.Scheme + "://" + u.Host,
 		http:        client,
 		credentials: config.Credentials,
+		rejected:    config.Rejected,
 		gate:        config.Gate,
-		now:         time.Now,
+		now:         config.Now,
 		configTTL:   min(ttl, hardMaxAge),
 		configGate:  make(chan struct{}, 1),
 	}, nil
@@ -183,7 +192,11 @@ func (c *Client) send(ctx context.Context, token, path string, query url.Values,
 		return result, nil
 	}
 	if res.StatusCode != http.StatusOK {
-		return metadata.FetchResult{}, c.statusError(res.StatusCode, res.Header.Get("Retry-After"))
+		err := c.statusError(res.StatusCode, res.Header.Get("Retry-After"))
+		if _, ok := errors.AsType[*metadata.AuthError](err); ok && path != "/authentication" && c.rejected != nil {
+			c.rejected(ctx, token)
+		}
+		return metadata.FetchResult{}, err
 	}
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
@@ -236,25 +249,35 @@ func retryDelay(value string, now time.Time) time.Duration {
 }
 
 type requestLimiter struct {
-	mu       sync.Mutex
-	interval time.Duration
-	next     time.Time
+	mu              sync.Mutex
+	interval        time.Duration
+	next            time.Time
+	nextBackground  time.Time
+	interactiveWait int
 }
 
 func (l *requestLimiter) wait(ctx context.Context) error {
+	interactive := metadata.LaneOf(ctx) == metadata.LaneInteractive
+	if interactive {
+		l.mu.Lock()
+		l.interactiveWait++
+		l.mu.Unlock()
+		defer func() {
+			l.mu.Lock()
+			l.interactiveWait--
+			l.mu.Unlock()
+		}()
+	}
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		l.mu.Lock()
-		now := time.Now()
-		delay := l.next.Sub(now)
+		delay := l.admit(time.Now(), interactive)
+		l.mu.Unlock()
 		if delay <= 0 {
-			l.next = now.Add(l.interval)
-			l.mu.Unlock()
 			return nil
 		}
-		l.mu.Unlock()
 
 		timer := time.NewTimer(delay)
 		select {
@@ -264,6 +287,27 @@ func (l *requestLimiter) wait(ctx context.Context) error {
 			return ctx.Err()
 		}
 	}
+}
+
+// admit returns the time before the next attempt, or reserves a slot.
+func (l *requestLimiter) admit(now time.Time, interactive bool) time.Duration {
+	delay := l.next.Sub(now)
+	if !interactive {
+		delay = max(delay, l.nextBackground.Sub(now))
+		if l.interactiveWait > 0 {
+			delay = max(delay, l.interval)
+		}
+	}
+	if delay > 0 {
+		return delay
+	}
+	l.next = now.Add(l.interval)
+	if !interactive {
+		// All background lanes share at most three quarters of
+		// the configured per-IP request rate.
+		l.nextBackground = now.Add(l.interval + (l.interval+2)/3)
+	}
+	return 0
 }
 
 // ProbeTarget is available only when this installation can query TMDb.

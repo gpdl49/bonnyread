@@ -445,6 +445,16 @@ func RuntimeMinNotNil() predicate.Item {
 	return predicate.Item(sql.FieldNotNull(FieldRuntimeMin))
 }
 
+// TmdbMetadataIsNil applies the IsNil predicate on the "tmdb_metadata" field.
+func TmdbMetadataIsNil() predicate.Item {
+	return predicate.Item(sql.FieldIsNull(FieldTmdbMetadata))
+}
+
+// TmdbMetadataNotNil applies the NotNil predicate on the "tmdb_metadata" field.
+func TmdbMetadataNotNil() predicate.Item {
+	return predicate.Item(sql.FieldNotNull(FieldTmdbMetadata))
+}
+
 // SortKeyEQ applies the EQ predicate on the "sort_key" field.
 func SortKeyEQ(v float64) predicate.Item {
 	return predicate.Item(sql.FieldEQ(FieldSortKey, v))
