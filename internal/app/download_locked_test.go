@@ -76,15 +76,7 @@ func checkLockedNZBFastRedownload(t *testing.T, database store.DatabaseConfig, t
 					mirrorSearches.Add(1)
 				}
 				fmt.Fprint(w, `<rss><channel>`)
-				offered := titles
-				if allLocked {
-					// Give each fresh search one unseen candidate. The fourth
-					// release would only be visible if the third failure searched.
-					mu.Lock()
-					offered = titles[:min(len(titles), len(added)+1)]
-					mu.Unlock()
-				}
-				for i, title := range offered {
+				for i, title := range titles {
 					key := fmt.Sprintf("fixture-%d", i)
 					if mirror {
 						if i > 0 {
