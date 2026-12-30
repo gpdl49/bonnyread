@@ -102,7 +102,7 @@ docker run -d --name "$name" --platform "$platform" --read-only --tmpfs /tmp \
 	-e BONNYREAD_INDEXER_URL=http://127.0.0.1:9 -e BONNYREAD_INDEXER_KEY_FILE=/run/secrets/indexer \
 	-e BONNYREAD_NZBFAST_URL=http://127.0.0.1:9 -e BONNYREAD_NZBFAST_KEY_FILE=/run/secrets/nzbfast \
 	-v "$work/media:/media" -e BONNYREAD_DOWNLOAD_DIR=/media/downloads -e BONNYREAD_LIBRARY_DIR=/media/library \
-	-e BOOTSTRAP_OWNER_USERNAME=owner -e BOOTSTRAP_OWNER_PASSWORD_FILE=/run/secrets/owner \
+	-e BONNYREAD_BOOTSTRAP_OWNER_USERNAME=owner -e BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE=/run/secrets/owner \
 	"$image" >/dev/null
 status=starting
 for _ in $(seq 1 90); do

@@ -142,7 +142,7 @@ func writeFileAtomic(path string, data []byte) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// fileCertificate serves TLS_CERT_FILE and TLS_KEY_FILE and reloads them when
+// fileCertificate serves BONNYREAD_TLS_CERT_FILE and BONNYREAD_TLS_KEY_FILE and reloads them when
 // either file changes (DEP-013 `files`). A failed reload keeps the previous
 // pair.
 type fileCertificate struct {

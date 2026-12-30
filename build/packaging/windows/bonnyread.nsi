@@ -109,7 +109,7 @@ Section "Bonnyread"
   ; Windows deletes a service only once every handle to it is closed.
   StrCpy $1 0
   ${Do}
-    !insertmacro Run '"$INSTDIR\bonnyread.exe" service install --data "$DataDir" --grant-pairing current-user --env SETUP_URL_LOG=true'
+    !insertmacro Run '"$INSTDIR\bonnyread.exe" service install --data "$DataDir" --grant-pairing current-user --env BONNYREAD_SETUP_URL_LOG=true'
     ${If} $0 == 0
       ${ExitDo}
     ${EndIf}

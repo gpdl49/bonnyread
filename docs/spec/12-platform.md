@@ -6,7 +6,7 @@ This file specifies the runtime kernel under `internal/platform/`: the database 
 
 - PLT-005 (outside P1, D35): SQLite uses one connection for reads and writes, with `synchronous=FULL` (`internal/platform/storage/sqlite.go`).
 - PLT-008: `internal/app/metadata_writers.go` also takes a transaction advisory lock, for sidecar rows.
-- PLT-014 to PLT-016, PLT-021: bootstrap keys come only from environment variables: no `config.toml`, flags or `BONNYREAD_SET__` pinning, and `_FILE` for a few keys only. `13-deployment.md` DEP-061 lists the differences.
+- PLT-014 to PLT-016, PLT-021: bootstrap keys come only from environment variables: no `config.toml`, flags or environment pinning, and `_FILE` for a few keys only. `13-deployment.md` DEP-061 lists the differences.
 - PLT-018 to PLT-020, PLT-023: no Registrar and no typed settings namespaces. Each area stores its own settings.
 - PLT-026: no `POST /system/shutdown`. On shutdown, running jobs are cancelled at once and River runs them again later.
 - PLT-032 (P2, D36): pools are fixed at one worker per queue and two for `io` (`internal/platform/store/store.go`).
@@ -48,7 +48,7 @@ Aliases: the API (`11-api-and-clients.md`) shows job states as `queued|running|s
 
 **PLT-002** (MUST) The SQLite driver **MUST** be `modernc.org/sqlite` (pure Go), embedded in every build, so that builds stay `CGO_ENABLED=0`. The same library serves the PCD decoder (`07-profiles.md`). _Source: open-issues A18._
 
-**PLT-003** (MUST) On PostgreSQL the core **MUST** use one `pgxpool.Pool` shared by ent (via `stdlib.OpenDBFromPool`), plus one separately held session connection for `LISTEN` (from `DB_LISTEN_DSN`, default `DB_DSN`). At startup the core **MUST** verify `server_version_num ≥ 150000` and refuse to start otherwise. _Source: design/runtime.md §3.3; D20._
+**PLT-003** (MUST) On PostgreSQL the core **MUST** use one `pgxpool.Pool` shared by ent (via `stdlib.OpenDBFromPool`), plus one separately held session connection for `LISTEN` (from `BONNYREAD_DB_LISTEN_DSN`, default `BONNYREAD_DB_DSN`). At startup the core **MUST** verify `server_version_num ≥ 150000` and refuse to start otherwise. _Source: design/runtime.md §3.3; D20._
 
 **PLT-004** (MUST) ent **MUST** be built with the `sql/lock`, `sql/upsert` and `sql/execquery` features. Hot statements (claim, heartbeat, reaper, slot reservation) **MAY** be raw SQL through `execquery`, one file per dialect behind one Go interface. _Source: design/runtime.md §3.3–3.4._
 
@@ -64,7 +64,7 @@ Aliases: the API (`11-api-and-clients.md`) shows job states as `queued|running|s
 
 **PLT-010** (MUST) CI **MUST** check that each release's migrations are expand-only subject to the pre-release D25 exception, and **MUST** run the full platform conformance suite (claim, reaper, leases, schedules, rate limiter, change log) against PostgreSQL 15 and SQLite. _Source: open-issues A7; design/runtime.md §3.4._
 
-**PLT-011** (MUST) Whether migrations run at node startup **MUST** be controlled by the bootstrap key `MIGRATE` (`auto` by default, or `off`; `13-deployment.md` DEP-061). With `off`, a node with pending migrations **MUST** wait unready until they are applied externally (`bonnyread migrate up`, for example a Helm hook job, `13-deployment.md`). _Source: design/runtime.md §3.2; design/identity-api-deployment.md §3.10._
+**PLT-011** (MUST) Whether migrations run at node startup **MUST** be controlled by the bootstrap key `BONNYREAD_MIGRATE` (`auto` by default, or `off`; `13-deployment.md` DEP-061). With `off`, a node with pending migrations **MUST** wait unready until they are applied externally (`bonnyread migrate up`, for example a Helm hook job, `13-deployment.md`). _Source: design/runtime.md §3.2; design/identity-api-deployment.md §3.10._
 
 **PLT-012** (MUST) [Outside P1 for SQLite backup and copy work, D35] On SQLite, before applying pending migrations, the core **MUST** run `PRAGMA quick_check` and take a pre-migration backup with `VACUUM INTO`. On PostgreSQL it **MUST** log a warning that the operator's backup is the safety net. _Source: design/runtime.md §3.2; I11._
 
@@ -74,33 +74,33 @@ Aliases: the API (`11-api-and-clients.md`) shows job states as `queued|running|s
 
 Two layers with no overlapping keys: bootstrap configuration (needed before the database opens, or per node) and typed runtime settings in the database.
 
-**PLT-014** (MUST) [P1, D41] Bootstrap configuration **MUST** use environment variables and built-in defaults. Bonnyread-specific settings **MUST** follow the `BONNYREAD_<KEY>` naming scheme. Unknown `BONNYREAD_` variables **MUST** be reported.
+**PLT-014** (MUST) [P1, D41] Bootstrap configuration **MUST** use environment variables and built-in defaults. Bonnyread-specific settings **MUST** follow the `BONNYREAD_<KEY>` naming scheme. Unknown `BONNYREAD_` variables **MUST** be reported by name. Renamed bootstrap variables **MUST** stop startup with an error that identifies the replacement.
 
-**PLT-015** (MUST) For bootstrap keys that support a file-backed secret, `BONNYREAD_<KEY>_FILE` supplies the file path through the environment (DEP-061, D41).
+**PLT-015** (MUST) For bootstrap keys that support a file-backed secret, `BONNYREAD_<KEY>_FILE` supplies the file path through the environment (DEP-061, D41). Setting both forms **MUST** fail, as **MUST** an unavailable or empty secret file.
 
 **PLT-016** (MUST) The bootstrap keys **MUST** include at least:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `DATA_DIR` | OS-specific (`/data` in containers) | durable per-installation directory (development SQLite DB, TLS files) |
-| `STATE_DIR` | `<DATA_DIR>/state` | node-local disposable state: lock file, WASM compilation cache, temp, extraction scratch |
-| `DB_DSN` | PostgreSQL supplied by Helm | database DSN (secret) |
-| `DB_LISTEN_DSN` | `DB_DSN` | session-level DSN for `LISTEN` (PostgreSQL) |
-| `DB_MAX_CONNS` | 20 (PostgreSQL) | pool size |
-| `MIGRATE` | `auto` | `auto` runs migrations at startup; `off` never migrates (§1) |
-| `HTTP_ADDR` | `127.0.0.1:7979` desktop (after P1), `:7979` container | main listener |
-| `ADMIN_ADDR` | off | optional admin listener (`/metrics`, `/metrics/cluster`, `/livez`, `/readyz`, and `/debug/pprof` when `PPROF=true`) |
-| `PPROF` | `false` | serve `/debug/pprof` on the admin listener (requires `system:manage`) |
-| `BASE_URL` | none | external URL; its path is the sub-path the core is served under |
-| `TRUSTED_PROXIES` | empty | CIDRs whose `X-Forwarded-*` headers are honoured |
-| `TLS_MODE`, `TLS_CERT_FILE`, `TLS_KEY_FILE` | `off` | `off` \| `self-signed` \| `files` |
-| `LOG_LEVEL`, `LOG_FORMAT`, `LOG_FILE` | `info`, `json` (non-TTY) / `text` (TTY), none | logging (§13) |
-| `NODE_ID` | hostname + persisted random suffix | stable node identity |
-| `ROLES` | `api,worker` | node roles |
-| `READINESS_DRAIN`, `SHUTDOWN_GRACE` | `0s`/`25s` single node; `5s`/`25s` Kubernetes | shutdown timing (§3) |
-| `ALLOW_SCRIPTS` | `true` | deployment-wide switch for script targets |
-| `PLUGINS_ALLOW` | `signed` | ceiling for third-party plug-ins: `none` \| `signed` \| `any` |
-| `PLUGINS_MAX_MEMORY_MIB` | `256` | admin cap on plug-in memory requests, 1–256 (PLT-149) |
+| `BONNYREAD_DATA_DIR` | OS-specific (`/data` in containers) | durable per-installation directory (development SQLite DB, TLS files) |
+| `BONNYREAD_STATE_DIR` | `<BONNYREAD_DATA_DIR>/state` | node-local disposable state: lock file, WASM compilation cache, temp, extraction scratch |
+| `BONNYREAD_DB_DSN` | PostgreSQL supplied by Helm | database DSN (secret) |
+| `BONNYREAD_DB_LISTEN_DSN` | `BONNYREAD_DB_DSN` | session-level DSN for `LISTEN` (PostgreSQL) |
+| `BONNYREAD_DB_MAX_CONNS` | 20 (PostgreSQL) | pool size |
+| `BONNYREAD_MIGRATE` | `auto` | `auto` runs migrations at startup; `off` never migrates (§1) |
+| `BONNYREAD_HTTP_ADDR` | `127.0.0.1:7979` desktop (after P1), `:7979` container | main listener |
+| `BONNYREAD_ADMIN_ADDR` | off | optional admin listener (`/metrics`, `/metrics/cluster`, `/livez`, `/readyz`, and `/debug/pprof` when `BONNYREAD_PPROF=true`) |
+| `BONNYREAD_PPROF` | `false` | serve `/debug/pprof` on the admin listener (requires `system:manage`) |
+| `BONNYREAD_BASE_URL` | `http://127.0.0.1:7979` | external URL; its path is the sub-path the core is served under |
+| `BONNYREAD_TRUSTED_PROXIES` | empty | CIDRs whose `X-Forwarded-*` headers are honoured |
+| `BONNYREAD_TLS_MODE`, `BONNYREAD_TLS_CERT_FILE`, `BONNYREAD_TLS_KEY_FILE` | `off` | `off` \| `self-signed` \| `files` |
+| `BONNYREAD_LOG_LEVEL`, `BONNYREAD_LOG_FORMAT`, `BONNYREAD_LOG_FILE` | `info`, `json` (non-TTY) / `text` (TTY), none | logging (§13) |
+| `BONNYREAD_NODE_ID` | hostname + persisted random suffix | stable node identity |
+| `BONNYREAD_ROLES` | `api,worker` | node roles |
+| `BONNYREAD_READINESS_DRAIN`, `BONNYREAD_SHUTDOWN_GRACE` | `0s`/`25s` standalone; `20s` grace for the Windows service; `5s`/`17s` Helm | shutdown timing (§3) |
+| `BONNYREAD_ALLOW_SCRIPTS` | `true` | deployment-wide switch for script targets |
+| `BONNYREAD_PLUGINS_ALLOW` | `signed` | ceiling for third-party plug-ins: `none` \| `signed` \| `any` |
+| `BONNYREAD_PLUGINS_MAX_MEMORY_MIB` | `256` | admin cap on plug-in memory requests, 1–256 (PLT-149) |
 | `OTEL_*` | unset | standard OpenTelemetry variables (§14) |
 
 Identity bootstrap keys (bootstrap owner, OIDC seed, argon2 parameters) are specified in `10-identity-and-access.md`. _Source: design/runtime.md §3.10; design/identity-api-deployment.md §3.10._
@@ -136,7 +136,7 @@ Duplicate names **MUST** fail startup. The [restructure contract](../design/rest
 
 **PLT-024** (MUST) Startup **MUST** run these steps in order, each blocking the next:
 1. **Config:** parse and validate bootstrap configuration; derive `node_id`.
-2. **Storage guard:** on SQLite, take an exclusive `flock` on `<DATA_DIR>/bonnyread.lock`; if held, exit with "another instance is running".
+2. **Storage guard:** on SQLite, take an exclusive `flock` on `<BONNYREAD_DATA_DIR>/bonnyread.lock`; if held, exit with "another instance is running".
 3. **DB open:** pools as in §1; version check on PostgreSQL.
 4. **Migrate or verify:** §1.
 5. **Recover (SQLite only):** return every `running` job to `available` immediately, without decrementing its attempt; if the unclean-shutdown marker exists, run `PRAGMA quick_check` and raise a health issue on failure.
@@ -151,9 +151,9 @@ _Status (2026-12-29):_ the current startup order differs. The restructure keeps 
 **PLT-025** (MUST) Each node **MUST** upsert its `node` row (hostname, version, schema version, roles, advertised tools, `started_at`) and heartbeat it every 10 s. A node is **live** when `heartbeat_at` is within 30 s of `now()`. _Source: design/runtime.md §3.5; open-issues A6._
 
 **PLT-026** (MUST) On SIGTERM, SIGINT, a service-manager stop or `POST /api/v1/system/shutdown`, the node **MUST**:
-1. make `/readyz` return 503 and wait `READINESS_DRAIN`;
+1. make `/readyz` return 503 and wait `BONNYREAD_READINESS_DRAIN`;
 2. stop the scheduler loop and release all leases (`expires_at = now()`, then `NOTIFY bonnyread_lease`);
-3. stop claiming through River; allow running jobs the remaining `SHUTDOWN_GRACE`, then cancel their contexts and let River release or recover interrupted work. Invalidate any Bonnyread ownership token before a stale result can commit;
+3. stop claiming through River; allow running jobs `BONNYREAD_SHUTDOWN_GRACE` after the readiness drain, then cancel their contexts and let River release or recover interrupted work. Invalidate any Bonnyread ownership token before a stale result can commit;
 4. close SSE streams with a `retry` hint, then shut down HTTP (in-flight requests bounded by the grace period);
 5. delete its per-node schedules and cancel its pending node-affine jobs through River; mark the `node` row stopped;
 6. on SQLite: `PRAGMA optimize`, `wal_checkpoint(TRUNCATE)`, remove the unclean-shutdown marker, close, release the `flock`.
@@ -313,7 +313,7 @@ _D41 (P1):_ Deliver one availability notification to the requester for each fulf
 
 **PLT-085** (MUST) A script target **MUST** run the configured executable path with configured arguments in the `script` queue, with a timeout (default 60 s), the envelope on stdin, and a sanitised environment containing only `PATH`, `HOME`, `TZ`, `BONNYREAD_EVENT_TYPE`, `BONNYREAD_EVENT_ID` and `BONNYREAD_EVENT_FILE` (path of a temp file holding the envelope). Arguments **MUST NOT** be interpreted by a shell. Combined stdout and stderr **MUST** be captured into the delivery row, capped at 64 KB. A non-zero exit is a failed delivery. Managing or testing a script target requires an unscoped Owner assignment because these actions can execute programs on the host (IAM-076). A target read **MUST** return the executable path only to an unscoped Owner. Configured arguments **MUST** be write-only. Script delivery output **MUST** be visible only to an unscoped Owner because a script can print its configuration. _Source: design/runtime.md §3.7; D7._
 
-**PLT-086** (MUST) With `ALLOW_SCRIPTS=false`, script targets **MUST** be rejected on create and skipped (with a health issue) on delivery. _Source: design/runtime.md §3.7._
+**PLT-086** (MUST) With `BONNYREAD_ALLOW_SCRIPTS=false`, script targets **MUST** be rejected on create and skipped (with a health issue) on delivery. _Source: design/runtime.md §3.7._
 
 **PLT-087** (MUST) In HA, a node-scoped health check **MUST** verify that each enabled script exists and is executable on every node. _Source: design/runtime.md §3.7._
 
@@ -347,7 +347,7 @@ _D41 (P1):_ Deliver one availability notification to the requester for each fulf
 | `platform.tool_missing` | cluster | jobs waiting > 5 min for a tool no live node has (`01-architecture.md` §9) |
 | `platform.root_unavailable` | node | root folder marker missing, mismatched or not writable |
 | `platform.colocation` | node | staging or download path not on a root's filesystem where hardlinks are expected (`01-architecture.md` §10) |
-| `platform.temp_space` | node | free space in `STATE_DIR` below the configured minimum |
+| `platform.temp_space` | node | free space in `BONNYREAD_STATE_DIR` below the configured minimum |
 | `platform.script_missing` | node | an enabled script target is absent or not executable |
 | `platform.plugin_cache` | node | the WASM compilation cache is not writable |
 | `platform.sqlite_integrity` | node | `quick_check` failed after an unclean shutdown |
@@ -370,7 +370,7 @@ _Source: design/runtime.md §3.2, §3.8, §3.14–3.15; open-issues A5, A6._
 
 ### 13. Logging
 
-**PLT-100** (MUST) Logging **MUST** use `log/slog`, JSON when not on a TTY and text on a TTY, to stdout, plus an optional size-rotated `LOG_FILE` for desktop installs after P1 (D35). Records **MUST** carry `node` and, where relevant, `job_id`, `job_kind`, `attempt`, `request_id`, `user_id`, `trace_id` and `span_id`. _Source: design/runtime.md §3.11._
+**PLT-100** (MUST) Logging **MUST** use `log/slog`, JSON when not on a TTY and text on a TTY, to stdout, plus an optional size-rotated `BONNYREAD_LOG_FILE` for desktop installs after P1 (D35). Records **MUST** carry `node` and, where relevant, `job_id`, `job_kind`, `attempt`, `request_id`, `user_id`, `trace_id` and `span_id`. _Source: design/runtime.md §3.11._
 
 _D41 (P1):_ Structured logging with secret removal is decided, not built yet.
 
@@ -398,11 +398,11 @@ _D41 (P1):_ Structured logging with secret removal is decided, not built yet.
 
 **PLT-109** (MUST) [Outside P1 for SQLite backup and copy work, D35] On SQLite the core **MUST** take backups with `VACUUM INTO` a temp file and package them as `bonnyread-<version>-<timestamp>.tar.zst` containing the database and `manifest.json` (app version, schema version, dialect, created_at, node, encrypted flag). Everything else durable (plug-ins, fetched definitions, PCD data) is in the database and needs no separate copy. _Source: design/runtime.md §3.14; open-issues A2._
 
-**PLT-110** (MUST) [Outside P1 for SQLite backup and copy work, D35] Backup kinds **MUST** be scheduled (weekly by default), manual and pre-migration, with a retention count (default 7 scheduled backups; pre-migration backups kept until 3 newer ones exist) and a directory defaulting to `<DATA_DIR>/backups`. _Source: design/runtime.md §3.14 (retention counts chosen here)._
+**PLT-110** (MUST) [Outside P1 for SQLite backup and copy work, D35] Backup kinds **MUST** be scheduled (weekly by default), manual and pre-migration, with a retention count (default 7 scheduled backups; pre-migration backups kept until 3 newer ones exist) and a directory defaulting to `<BONNYREAD_DATA_DIR>/backups`. _Source: design/runtime.md §3.14 (retention counts chosen here)._
 
 **PLT-111** (MUST) Backup archives and logical exports **MUST** support optional passphrase encryption with age (scrypt recipient). An encrypted archive's manifest **MUST** be readable only after decryption; the outer file is the age ciphertext. _Source: D20; open-issues B10._
 
-**PLT-112** (MUST) [Outside P1 for SQLite backup and copy work, D35] Restore **MUST** be staged: validate the archive (decrypt if needed; dialect match; manifest schema version ≤ the binary's), extract to `<DATA_DIR>/restore-pending/`, run `PRAGMA integrity_check` on the extracted database, then restart. The next startup **MUST** swap the files before opening the database and keep the replaced database as `pre-restore-<timestamp>.db`; pending migrations then apply normally. _Source: design/runtime.md §3.14; I11._
+**PLT-112** (MUST) [Outside P1 for SQLite backup and copy work, D35] Restore **MUST** be staged: validate the archive (decrypt if needed; dialect match; manifest schema version ≤ the binary's), extract to `<BONNYREAD_DATA_DIR>/restore-pending/`, run `PRAGMA integrity_check` on the extracted database, then restart. The next startup **MUST** swap the files before opening the database and keep the replaced database as `pre-restore-<timestamp>.db`; pending migrations then apply normally. _Source: design/runtime.md §3.14; I11._
 
 **PLT-113** (MUST NOT) [P1, D35] On PostgreSQL the core **MUST NOT** take physical backups; point-in-time recovery, `pg_dump` and operators are the operator's responsibility (operator guide task P12 in the [delivery plan](../delivery-plan.md)), and `platform.no_external_backup` applies until acknowledged. _Source: design/runtime.md §3.14._
 
@@ -472,7 +472,7 @@ The check **MUST** run on the resolved IP at dial time and on every redirect hop
 
 ### 20. WASM plug-in host
 
-**PLT-139** (MUST) Plug-ins **MUST** run in-process on `tetratelabs/wazero` with one runtime per plug-in configuration (wazero caps memory per runtime), each configured with `WithCloseOnContextDone(true)` and the plug-in's memory limit, sharing one compilation cache in `<STATE_DIR>/wasm-cache` keyed by module hash. `WithCloseOnContextDone` **MUST NOT** be turned off: RDM-015 measured about 4.6× on loop-heavy guest code, per loop iteration rather than per call, so compute-heavy loops **SHOULD** be host functions (D27). _Source: D15; design/runtime.md §3.12._
+**PLT-139** (MUST) Plug-ins **MUST** run in-process on `tetratelabs/wazero` with one runtime per plug-in configuration (wazero caps memory per runtime), each configured with `WithCloseOnContextDone(true)` and the plug-in's memory limit, sharing one compilation cache in `<BONNYREAD_STATE_DIR>/wasm-cache` keyed by module hash. `WithCloseOnContextDone` **MUST NOT** be turned off: RDM-015 measured about 4.6× on loop-heavy guest code, per loop iteration rather than per call, so compute-heavy loops **SHOULD** be host functions (D27). _Source: D15; design/runtime.md §3.12._
 
 **PLT-140** (MUST) Guests **MUST** get WASI preview 1 with no preopened directories, no environment variables, no arguments and no sockets; only wall clock, monotonic clock and random. There **MUST** be no filesystem, network or process access except through host functions. _Source: D15; design/runtime.md §3.12; design/metadata-and-subtitles.md §B10._
 
@@ -484,7 +484,7 @@ The check **MUST** run on the resolved IP at dial time and on every redirect hop
 
 **PLT-144** (MUST) Installed plug-ins **MUST** be stored in the database (`plugin` row: manifest, sha256, wasm bytes, signature, signer, granted capabilities, enabled). First-party plug-ins built from `plugins/` **MUST** be embedded in the binary and versioned with the core. Nodes **MUST** compile on first use and cache by hash. _Source: open-issues A2; design/runtime.md §3.12; design/metadata-and-subtitles.md §B10._
 
-**PLT-145** (MUST) Third-party plug-ins **MUST** be verified against ed25519 (minisign) trust keys managed by an admin (`plugin_trust_key`). Unsigned or untrusted plug-ins **MAY** be installed only when `PLUGINS_ALLOW=any` and the admin enables "allow unsigned" for that install. With `PLUGINS_ALLOW=none`, only first-party plug-ins run. First-party embedded plug-ins are trusted as part of the binary [OPN-066]. The `signature` entry is a minisign signature (legacy or prehashed ed25519, trusted comment authenticated) over the payload `bonnyread-plugin-v1\nmanifest.json <sha256 hex>\nplugin.wasm <sha256 hex>\n`, so neither the manifest's requests nor the module can be swapped under a valid signature. A signature that is present but does not verify against its key is refused under every policy; only an untrusted key or a missing signature can be accepted with "allow unsigned". _Source: D15; design/runtime.md §3.12; open-issues Group C (runtime)._
+**PLT-145** (MUST) Third-party plug-ins **MUST** be verified against ed25519 (minisign) trust keys managed by an admin (`plugin_trust_key`). Unsigned or untrusted plug-ins **MAY** be installed only when `BONNYREAD_PLUGINS_ALLOW=any` and the admin enables "allow unsigned" for that install. With `BONNYREAD_PLUGINS_ALLOW=none`, only first-party plug-ins run. First-party embedded plug-ins are trusted as part of the binary [OPN-066]. The `signature` entry is a minisign signature (legacy or prehashed ed25519, trusted comment authenticated) over the payload `bonnyread-plugin-v1\nmanifest.json <sha256 hex>\nplugin.wasm <sha256 hex>\n`, so neither the manifest's requests nor the module can be swapped under a valid signature. A signature that is present but does not verify against its key is refused under every policy; only an untrusted key or a missing signature can be accepted with "allow unsigned". _Source: D15; design/runtime.md §3.12; open-issues Group C (runtime)._
 
 **PLT-146** (MUST) The admin **MUST** approve requested capabilities and hosts at install. An upgrade that requests any new capability, host or larger limit **MUST** be held until re-approved; the old version keeps running meanwhile. `private_networks: true` **MUST** be shown as a distinct warning in the approval UI. _Source: design/runtime.md §3.12, §6 item 6._
 

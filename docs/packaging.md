@@ -46,7 +46,7 @@ service and keeps `/var/lib/bonnyread` and the account.
 
 `bonnyread-setup-<version>-amd64.exe` installs to
 `%ProgramFiles%\bonnyread`; `/S` installs silently. It runs
-`bonnyread service install --data "%ProgramData%\bonnyread" --grant-pairing current-user --env SETUP_URL_LOG=true`
+`bonnyread service install --data "%ProgramData%\bonnyread" --grant-pairing current-user --env BONNYREAD_SETUP_URL_LOG=true`
 and starts the service. `service install` gives the data directory a
 protected ACL (SYSTEM and Administrators full control, `NT SERVICE\bonnyread`
 modify) and resets everything below it to inherit only. `current-user` is

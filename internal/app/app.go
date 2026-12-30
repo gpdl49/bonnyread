@@ -76,6 +76,7 @@ type Config struct {
 	NZBFastKeepCompleted, NZBFastKeepFailed bool
 	OwnerName                               string
 	OwnerPasswordFile                       string
+	PasswordHash                            identity.PasswordHashConfig
 	LocalPairing                            bool
 	// SetupURLLog prints the first-Owner setup URL to standard output while
 	// no Owner exists and no bootstrap owner is configured (API-100).
@@ -86,7 +87,7 @@ type Config struct {
 	// OIDCSeed providers are created at start when their slug is absent
 	// (DEP-064).
 	OIDCSeed []identity.OIDCSeed
-	// TrustedProxies are the TRUSTED_PROXIES CIDRs whose X-Forwarded-For
+	// TrustedProxies are the BONNYREAD_TRUSTED_PROXIES CIDRs whose X-Forwarded-For
 	// and forward-auth headers are honoured (DEP-061, IAM-046).
 	TrustedProxies []netip.Prefix
 	// OIDCHTTPClient replaces the providers' HTTP client. Test-only.
@@ -325,7 +326,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupIdentity(config); err != nil {
 		return err
 	}
-	if err := identity.RecoverSanitisedOwner(ctx, app.store, config.OwnerName, config.OwnerPasswordFile); err != nil {
+	if err := app.credentials.RecoverSanitisedOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}
 	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {

@@ -49,7 +49,7 @@ var slugPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`)
 type oidcRegistry struct {
 	mu        sync.Mutex
 	providers map[string]oidcEntry
-	// bootstrapGroup is BOOTSTRAP_OWNER_OIDC_GROUP (API-101).
+	// bootstrapGroup is BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP (API-101).
 	bootstrapGroup string
 	// client replaces the HTTP client of every provider (tests).
 	client *http.Client
@@ -406,7 +406,7 @@ func (app *Federation) oidcSignIn(ctx context.Context, tx *store.Tx, log *AuditS
 		}
 	case !hasOwner:
 		// Before the first Owner exists, only a member of
-		// BOOTSTRAP_OWNER_OIDC_GROUP may sign in, and becomes Owner (API-101).
+		// BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP may sign in, and becomes Owner (API-101).
 		if app.oidc.bootstrapGroup == "" || !slices.Contains(groups, app.oidc.bootstrapGroup) {
 			return oidcOutcome{}, &oidcDenial{code: "not_provisioned"}
 		}
@@ -1179,7 +1179,7 @@ func (app *Federation) SeedOIDC(ctx context.Context, seeds []OIDCSeed) error {
 		})
 		var p *Problem
 		if errors.As(err, &p) {
-			return fmt.Errorf("OIDC_SEED provider %q: %s", seed.Slug, p.Detail)
+			return fmt.Errorf("BONNYREAD_OIDC_SEED provider %q: %s", seed.Slug, p.Detail)
 		}
 		if err != nil {
 			return err

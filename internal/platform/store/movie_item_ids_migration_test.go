@@ -89,7 +89,7 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 		var db *sql.DB
 		var closeOld func() error
 		if postgres {
-			pool, pg, err := openPostgres(ctx, config.dsn)
+			pool, pg, err := config.openPostgres(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}

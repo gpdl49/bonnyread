@@ -42,16 +42,11 @@ func terminationContext() (context.Context, func()) {
 	}
 }
 
-func shutdownDuration(key string, fallback time.Duration) (time.Duration, error) {
-	value := bootstrapValue(key)
-	if value == "" {
-		return fallback, nil
+func (cfg bootstrapConfig) shutdownGrace(fallback time.Duration) time.Duration {
+	if cfg.value("BONNYREAD_SHUTDOWN_GRACE") == "" {
+		return fallback
 	}
-	duration, err := time.ParseDuration(value)
-	if err != nil || duration < 0 {
-		return 0, fmt.Errorf("BONNYREAD_%s must be a non-negative duration", key)
-	}
-	return duration, nil
+	return cfg.duration("BONNYREAD_SHUTDOWN_GRACE")
 }
 
 // closeListeners first ends SSE, then gives all listeners the same window

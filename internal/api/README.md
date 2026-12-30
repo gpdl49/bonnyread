@@ -7,7 +7,7 @@ Run `go generate ./internal/api/gen` to bind the contract `api/openapi/first-liv
 - Login, session validity, readiness, workflow state, and event storage come from `Backend`. Return a typed `*Problem` with a client-safe detail for expected errors. For invalid login credentials return a typed 401. Other errors receive a generic 500, or 503 from readiness. `Execute` returns the contract's success status and serialized JSON, plus a `Location` on job acceptance. The raw representation is preserved across idempotent replies.
 - A keyed request passes the idempotency key and a SHA-256 fingerprint of the operation ID, HTTP method, canonical route path with bound parameters, and normalized JSON body. The fingerprint is independent of the key, session, and process. The backend owns durable key scope, conflict and replay decisions, and atomicity.
 - `POST /api/v1/auth/logout` requires the session cookie and the same-origin check. It calls `Backend.Logout` with that cookie, which must revoke only that session and treat an unknown one as already revoked. It then closes the session's event streams on this process and expires the cookie with the attributes Login set. Streams on other processes end at their next heartbeat check. The answer is 204, or 200 with `endSessionUrl` when an OIDC provider that advertises `end_session_endpoint` issued the session (IAM-038).
-- Login throttling belongs to the backend (IAM-058, `internal/app/auth_throttle.go`). Its counters are database rows, so nodes share them and they survive restarts. This package supplies the client address, which it takes from forwarding headers only when the peer is in `TRUSTED_PROXIES`.
+- Login throttling belongs to the backend (IAM-058, `internal/app/auth_throttle.go`). Its counters are database rows, so nodes share them and they survive restarts. This package supplies the client address, which it takes from forwarding headers only when the peer is in `BONNYREAD_TRUSTED_PROXIES`.
 - SSE starts at the current tail when no cursor is supplied. A cursor older than the replay window or ahead of the tail receives a reset with the current tail ID. The immediately preceding ID can replay the oldest retained event. Supply ordered, positive event IDs from `EventsAfter`, and use zero bounds for an empty log. Comma-separated `topics` matches `Event.Topic` exactly. The backend owns retention, and each event carries the permission a principal needs to see it. The transport sends new events when the backend signals a change, polls every 500 ms as a fallback, and sends ephemeral progress events without an ID. It rechecks session validity at each 15-second heartbeat, and caps connections at four per session and 64 per process. Proxy buffering and timeouts, principal-wide limits, and server-shutdown draining belong to the outer server or a later integration.
 - Every contract operation is authorised from its `x-permission` after authentication by the single route authoriser in `auth.go` (IAM-007, IAM-060, API-031). The backend resolves the session or API key to a `Principal`, and `Principal.Can` checks the permission, with an API key's cap applied (IAM-054). Handlers never check permissions. `public` operations skip it, and startup fails if an operation lacks `x-permission`, or if a `public` operation does not declare `security: []`.
 - Scoped resources (`library`, `request`, `issue`, `discover`, `activity`; IAM-062) are checked twice. The route authoriser admits a principal that holds the permission in any of its role assignments. The backend then calls `Authorize(principal, permission, target)` for one row, which returns 404 `not_found` for a row outside every assignment's scope and 403 `forbidden` for a row the principal can read but not act on, or `ScopeFilter(principal, permission)` for a list, so lists and their cursors contain only rows in scope (IAM-060, IAM-063, IAM-064). A backend implementing `EventScope` hides events about out-of-scope rows from event streams. Library groups and role assignments are served by `ScopeBackend`.
@@ -21,11 +21,11 @@ Run `go generate ./internal/api/gen` to bind the contract `api/openapi/first-liv
 
 ## Local first-Owner pairing
 
-On Linux or macOS, set `LOCAL_ENDPOINT=default` to listen at
+On Linux or macOS, set `BONNYREAD_LOCAL_ENDPOINT=default` to listen at
 `<state>/run/bonnyread.sock`, or supply a Unix socket pathname in a dedicated
 directory. The service account must be able to assign the `bonnyread` group.
 That group and any comma-separated OS usernames in
-`LOCAL_PAIRING_PRINCIPALS` need traverse access to the directories above
+`BONNYREAD_LOCAL_PAIRING_PRINCIPALS` need traverse access to the directories above
 the socket's parent. The listener sets the parent and socket permissions
 for the group and, on Linux, adds POSIX ACL entries for the explicit grants.
 The server identifies each connection only from the kernel's peer
@@ -34,7 +34,7 @@ credentials: `SO_PEERCRED` and `SO_PEERGROUPS` on Linux, `LOCAL_PEERCRED`
 A configured endpoint fails to start if the platform cannot verify OS peers
 or if the socket pathname is occupied.
 
-macOS differs in three ways. `LOCAL_PAIRING_PRINCIPALS` naming any account
+macOS differs in three ways. `BONNYREAD_LOCAL_PAIRING_PRINCIPALS` naming any account
 other than root or the service account stops startup, because the socket
 cannot grant such an account access without extended ACLs; add the user to
 the `bonnyread` group instead. Group membership counts only if the group is
@@ -61,12 +61,12 @@ user receives a fresh credential, and an unlinked user receives
 `{"step":"sign-in"}`.
 
 Unattended password-file bootstrap remains available. The endpoint is off
-unless `LOCAL_ENDPOINT` is set; `bonnyread service install` sets it for system
+unless `BONNYREAD_LOCAL_ENDPOINT` is set; `bonnyread service install` sets it for system
 services. The [desktop app](../../desktop/app/README.md) is the client.
 
 ### Windows named-pipe validation
 
-On Windows, `LOCAL_ENDPOINT=default` listens at `\\.\pipe\bonnyread`. The
+On Windows, `BONNYREAD_LOCAL_ENDPOINT=default` listens at `\\.\pipe\bonnyread`. The
 `Desktop pairing and first run` workflow installs the service, pairs and creates
 the Owner on a Windows runner.
 The transport in `internal/platform/localpeer` can be exercised independently with

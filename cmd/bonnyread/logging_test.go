@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/logging"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 )
 
 func TestServerStdout(t *testing.T) {
@@ -46,10 +48,10 @@ func TestServerStdout(t *testing.T) {
 		"BONNYREAD_STATE_DIR=" + filepath.Join(dir, "state"),
 		"BONNYREAD_DOWNLOAD_DIR=" + filepath.Join(dir, "downloads"),
 		"BONNYREAD_LIBRARY_DIR=" + filepath.Join(dir, "library"),
-		"BONNYREAD_LISTEN=" + address,
+		"BONNYREAD_HTTP_ADDR=" + address,
 		"BONNYREAD_NODE_ID=stdout-fixture",
 		"BONNYREAD_PROFILE_DEFAULTS=false",
-		"SETUP_URL_LOG=true",
+		"BONNYREAD_SETUP_URL_LOG=true",
 	}
 	for _, name := range []string{"downloads", "library"} {
 		if err := os.Mkdir(filepath.Join(dir, name), 0o700); err != nil {
@@ -154,5 +156,34 @@ func TestAdminKeyStdout(t *testing.T) {
 	}
 	if bytes.Contains(stderr.Bytes(), bytes.TrimSpace(stdout)) {
 		t.Fatal("admin generated key was logged to stderr")
+	}
+}
+
+func TestBootstrapLoggingOptions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bonnyread.log")
+	t.Setenv("BONNYREAD_LOG_FILE", path)
+	t.Setenv("BONNYREAD_LOG_FORMAT", "text")
+	t.Setenv("BONNYREAD_LOG_LEVEL", "warn")
+	previous := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	closeLog, err := configureLogging([]string{"healthcheck"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeLog()
+
+	const secret = "synthetic-bootstrap-log-secret"
+	metrics.Secrets.Add(secret)
+	slog.Info("below configured level")
+	slog.Warn("configured stderr and log file", "example", secret)
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := string(raw)
+	if !strings.Contains(result, "level=WARN") || !strings.Contains(result, metrics.Marker) ||
+		strings.Contains(result, secret) || strings.Contains(result, "below configured level") {
+		t.Fatal("file output did not apply the configured log format, level and redaction")
 	}
 }

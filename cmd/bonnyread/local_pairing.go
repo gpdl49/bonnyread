@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -13,12 +12,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/service"
 )
 
-func localPairingConfig() (string, []string, error) {
-	path := os.Getenv("LOCAL_ENDPOINT")
-	raw := os.Getenv("LOCAL_PAIRING_PRINCIPALS")
+func localPairingConfig(cfg bootstrapConfig) (string, []string, error) {
+	path := cfg.value("BONNYREAD_LOCAL_ENDPOINT")
+	raw := cfg.value("BONNYREAD_LOCAL_PAIRING_PRINCIPALS")
 	if path == "" {
 		if raw != "" {
-			return "", nil, errors.New("LOCAL_PAIRING_PRINCIPALS requires LOCAL_ENDPOINT")
+			return "", nil, errors.New("BONNYREAD_LOCAL_PAIRING_PRINCIPALS requires BONNYREAD_LOCAL_ENDPOINT")
 		}
 		return "", nil, nil
 	}
@@ -30,7 +29,7 @@ func localPairingConfig() (string, []string, error) {
 		for _, name := range strings.Split(raw, ",") {
 			name = strings.TrimSpace(name)
 			if name == "" {
-				return "", nil, errors.New("LOCAL_PAIRING_PRINCIPALS must contain comma-separated OS usernames")
+				return "", nil, errors.New("BONNYREAD_LOCAL_PAIRING_PRINCIPALS must contain comma-separated OS usernames")
 			}
 			principals = append(principals, name)
 		}

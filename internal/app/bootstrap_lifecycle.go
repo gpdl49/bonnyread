@@ -41,7 +41,7 @@ func (app *App) SetupURL(ctx context.Context) (string, error) {
 	return app.setupURL(secret), nil
 }
 
-// printSetupURL creates a secret and prints its URL when SETUP_URL_LOG is set.
+// printSetupURL creates a secret and prints its URL when BONNYREAD_SETUP_URL_LOG is set.
 func (app *App) printSetupURL(ctx context.Context) error {
 	secret, err := app.localSignIn.NewBootstrapSecret(ctx)
 	if err != nil {
@@ -129,7 +129,7 @@ func (app *App) replaceSetupURL(ctx context.Context) (bool, error) {
 }
 
 func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error {
-	// BOOTSTRAP_OWNER_OIDC_GROUP replaces the setup URL (API-101).
+	// BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP replaces the setup URL (API-101).
 	app.setupURLs.enabled = name == "" && passwordFile == "" && !app.federation.OIDCOwnerBootstrap()
 	return app.localSignIn.SetupOwner(ctx, name, passwordFile)
 }

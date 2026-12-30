@@ -134,7 +134,7 @@ func (app *LocalSignIn) CompleteSetup(ctx context.Context, token, username, pass
 	if err := app.credentials.CheckPasswordPolicy(ctx, password); err != nil {
 		return LoginSession{}, err
 	}
-	phc, err := NewBoundPasswordHash(ctx, password)
+	phc, err := app.credentials.passwordHash.newBoundHash(ctx, password)
 	if err != nil {
 		return LoginSession{}, err
 	}

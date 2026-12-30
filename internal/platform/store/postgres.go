@@ -23,12 +23,13 @@ import (
 // DatabaseConfig is bootstrap-only. Its connection string is kept out of
 // formatting and serialization, including when embedded in the App config.
 // DatabaseConfig selects SQLite (empty) or PostgreSQL and how the node opens
-// it. listenDSN is DB_LISTEN_DSN (DEP-018); migrateOff is MIGRATE=off
+// it. listenDSN is BONNYREAD_DB_LISTEN_DSN (DEP-018); migrateOff is BONNYREAD_MIGRATE=off
 // (DEP-053, DEP-092).
 type DatabaseConfig struct {
 	dsn        string
 	listenDSN  string
 	migrateOff bool
+	maxConns   int32
 }
 
 func PostgreSQL(dsn string) DatabaseConfig     { return DatabaseConfig{dsn: dsn} }
@@ -46,42 +47,48 @@ func ParseDatabaseConfig(dsn string) (DatabaseConfig, error) {
 		}
 		return PostgreSQL(dsn), nil
 	default:
-		return DatabaseConfig{}, errors.New("DB_DSN must be a PostgreSQL URL or empty for SQLite")
+		return DatabaseConfig{}, errors.New("BONNYREAD_DB_DSN must be a PostgreSQL URL or empty for SQLite")
 	}
 }
 
-// WithListenDSN sets DB_LISTEN_DSN: the connection for LISTEN sessions
+// WithListenDSN sets BONNYREAD_DB_LISTEN_DSN: the connection for LISTEN sessions
 // (River's listener and the change doorbells). It must be a direct or
-// session-pooled PostgreSQL connection (DEP-018). Empty means DB_DSN.
+// session-pooled PostgreSQL connection (DEP-018). Empty means BONNYREAD_DB_DSN.
 func (config DatabaseConfig) WithListenDSN(dsn string) (DatabaseConfig, error) {
 	if dsn == "" {
 		config.listenDSN = ""
 		return config, nil
 	}
 	if !config.IsPostgres() {
-		return DatabaseConfig{}, errors.New("DB_LISTEN_DSN requires a PostgreSQL DB_DSN")
+		return DatabaseConfig{}, errors.New("BONNYREAD_DB_LISTEN_DSN requires a PostgreSQL BONNYREAD_DB_DSN")
 	}
 	parsed, err := ParseDatabaseConfig(dsn)
 	if err != nil || !parsed.IsPostgres() {
-		return DatabaseConfig{}, errors.New("DB_LISTEN_DSN must be a PostgreSQL URL")
+		return DatabaseConfig{}, errors.New("BONNYREAD_DB_LISTEN_DSN must be a PostgreSQL URL")
 	}
 	config.listenDSN = dsn
 	return config, nil
 }
 
-// WithoutMigrations is MIGRATE=off: the node never applies migrations and
+// WithMaxConns sets the main PostgreSQL pool limit.
+func (config DatabaseConfig) WithMaxConns(maxConns int32) DatabaseConfig {
+	config.maxConns = maxConns
+	return config
+}
+
+// WithoutMigrations is BONNYREAD_MIGRATE=off: the node never applies migrations and
 // refuses to open a database that lacks a migration this binary needs.
 func (config DatabaseConfig) WithoutMigrations() DatabaseConfig {
 	config.migrateOff = true
 	return config
 }
 
-// MigrationsOff reports MIGRATE=off.
+// MigrationsOff reports BONNYREAD_MIGRATE=off.
 func (config DatabaseConfig) MigrationsOff() bool { return config.migrateOff }
 
-// ErrMigrationsPending means MIGRATE=off and the database lacks migrations
+// ErrMigrationsPending means BONNYREAD_MIGRATE=off and the database lacks migrations
 // this binary needs (DEP-092).
-var ErrMigrationsPending = errors.New("database migrations are pending and MIGRATE=off")
+var ErrMigrationsPending = errors.New("database migrations are pending and BONNYREAD_MIGRATE=off")
 
 func OpenConfigured(ctx context.Context, directory string, config DatabaseConfig, backups BackupOptions) (*Store, error) {
 	if !config.IsPostgres() {
@@ -90,7 +97,7 @@ func OpenConfigured(ctx context.Context, directory string, config DatabaseConfig
 	if err := os.MkdirAll(directory, 0750); err != nil {
 		return nil, err
 	}
-	pool, db, err := openPostgres(ctx, config.dsn)
+	pool, db, err := config.openPostgres(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -130,12 +137,12 @@ func OpenConfigured(ctx context.Context, directory string, config DatabaseConfig
 	}, nil
 }
 
-// openListenPool opens the DB_LISTEN_DSN pool. It holds only LISTEN sessions:
+// openListenPool opens the BONNYREAD_DB_LISTEN_DSN pool. It holds only LISTEN sessions:
 // River's leader/notifier listener and the change doorbells.
 func openListenPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	config, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
-		return nil, errors.New("invalid DB_LISTEN_DSN")
+		return nil, errors.New("invalid BONNYREAD_DB_LISTEN_DSN")
 	}
 	config.MaxConns = 4
 	config.ConnConfig.RuntimeParams["timezone"] = "UTC"
@@ -146,7 +153,7 @@ func openListenPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
 		// pgx connection errors can contain credentials or DSN text.
-		return nil, errors.New("could not connect to PostgreSQL with DB_LISTEN_DSN")
+		return nil, errors.New("could not connect to PostgreSQL with BONNYREAD_DB_LISTEN_DSN")
 	}
 	return pool, nil
 }
@@ -156,7 +163,7 @@ func (config DatabaseConfig) OpenPostgresDB(ctx context.Context) (*sql.DB, func(
 	if !config.IsPostgres() {
 		return nil, nil, errors.New("PostgreSQL configuration is required")
 	}
-	pool, db, err := openPostgres(ctx, config.dsn)
+	pool, db, err := config.openPostgres(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -172,7 +179,7 @@ func (config DatabaseConfig) MigratePostgres(ctx context.Context) error {
 	if !config.IsPostgres() {
 		return errors.New("PostgreSQL configuration is required")
 	}
-	pool, db, err := openPostgres(ctx, config.dsn)
+	pool, db, err := config.openPostgres(ctx)
 	if err != nil {
 		return err
 	}
@@ -181,12 +188,16 @@ func (config DatabaseConfig) MigratePostgres(ctx context.Context) error {
 	return migratePostgres(ctx, db, pool)
 }
 
-func openPostgres(ctx context.Context, dsn string) (*pgxpool.Pool, *sql.DB, error) {
-	config, err := pgxpool.ParseConfig(dsn)
+func (database DatabaseConfig) openPostgres(ctx context.Context) (*pgxpool.Pool, *sql.DB, error) {
+	config, err := pgxpool.ParseConfig(database.dsn)
 	if err != nil {
 		return nil, nil, errors.New("invalid PostgreSQL DSN")
 	}
-	config.MaxConns = 20
+	maxConns := database.maxConns
+	if maxConns == 0 {
+		maxConns = 20
+	}
+	config.MaxConns = maxConns
 	config.ConnConfig.RuntimeParams["timezone"] = "UTC"
 	if telemetry.Enabled() {
 		config.ConnConfig.Tracer = telemetry.PostgresQueries()

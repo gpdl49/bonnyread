@@ -162,7 +162,7 @@ func (app *LocalSignIn) CompleteLocalPair(ctx context.Context, input LocalPairCo
 
 	ctx, cancel := app.callContext(ctx)
 	defer cancel()
-	phc, err := NewBoundPasswordHash(ctx, input.Password)
+	phc, err := app.credentials.passwordHash.newBoundHash(ctx, input.Password)
 	if err != nil {
 		return LocalPairResult{}, err
 	}

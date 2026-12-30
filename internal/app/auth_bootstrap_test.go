@@ -246,11 +246,11 @@ func TestSetupURLDisabledByBootstrapOwner(t *testing.T) {
 }
 
 // TestSetupURLWithoutLogging creates the secret but prints nothing; the CLI
-// path still works (desktop installs, SETUP_URL_LOG=false).
+// path still works (desktop installs, BONNYREAD_SETUP_URL_LOG=false).
 func TestSetupURLWithoutLogging(t *testing.T) {
 	h, out := openSetupApp(t, func(c *Config) { c.SetupURLLog = false })
 	if out.Len() != 0 {
-		t.Fatal("printed a setup URL with SETUP_URL_LOG=false")
+		t.Fatal("printed a setup URL with BONNYREAD_SETUP_URL_LOG=false")
 	}
 	cli, err := h.core.SetupURL(t.Context())
 	if err != nil {

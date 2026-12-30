@@ -124,7 +124,7 @@ func runServiceCommand(ctx context.Context, args []string, stdout io.Writer) err
 // where the service has no console, logs also go to <data>/logs.
 func runAsService() error {
 	if runtime.GOOS == "windows" {
-		if data := os.Getenv("BONNYREAD_DATA_DIR"); data != "" {
+		if data := plainBootstrap("BONNYREAD_DATA_DIR"); data != defaultDataDir {
 			logs := filepath.Join(data, "logs")
 			if err := os.MkdirAll(logs, 0o750); err == nil {
 				if file, err := os.OpenFile(filepath.Join(logs, "bonnyread.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640); err == nil {
@@ -134,11 +134,16 @@ func runAsService() error {
 					// Whatever the core prints, such as the setup URL, goes
 					// to the log file too.
 					os.Stdout, os.Stderr = file, file
-					setLogOutput(file)
 				}
 			}
 		}
 	}
+	closeLogging, err := configureLogging([]string{"service", "run"})
+	if err != nil {
+		return err
+	}
+	defer closeLogging()
+
 	// The service host waits 25 seconds for Stop, including resource close.
 	return service.Run(func(ctx context.Context) error {
 		return runWithShutdownGrace(ctx, nil, 20*time.Second)

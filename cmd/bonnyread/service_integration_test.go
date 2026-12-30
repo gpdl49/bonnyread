@@ -59,7 +59,7 @@ func TestServiceLifecycle(t *testing.T) {
 	listen := freeLoopbackAddress(t)
 	// A fresh install (11-api F1, F2): no owner, indexer, download client
 	// or library. The core must still start and serve setup.
-	args := []string{"service", "install", "--data", data, "--env", "BONNYREAD_LISTEN=" + listen}
+	args := []string{"service", "install", "--data", data, "--env", "BONNYREAD_HTTP_ADDR=" + listen}
 	switch runtime.GOOS {
 	case "linux":
 		if invoker := os.Getenv("SUDO_USER"); invoker != "" {
@@ -95,7 +95,7 @@ func TestServiceLifecycle(t *testing.T) {
 	}
 	expectStatus(t, binary, "running")
 	healthcheck := exec.Command(binary, "healthcheck")
-	healthcheck.Env = append(os.Environ(), "BONNYREAD_LISTEN="+listen)
+	healthcheck.Env = append(os.Environ(), "BONNYREAD_HTTP_ADDR="+listen)
 	if out, err := healthcheck.CombinedOutput(); err != nil {
 		t.Fatalf("healthcheck: %v\n%s", err, out)
 	}

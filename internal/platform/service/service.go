@@ -68,7 +68,7 @@ type Plan struct {
 const WindowsLocalEndpoint = `\\.\pipe\bonnyread`
 
 // Keys the plan sets itself; --env must not override them.
-var managedKeys = []string{"BONNYREAD_DATA_DIR", "BONNYREAD_STATE_DIR", "LOCAL_ENDPOINT", "LOCAL_PAIRING_PRINCIPALS"}
+var managedKeys = []string{"BONNYREAD_DATA_DIR", "BONNYREAD_STATE_DIR", "BONNYREAD_LOCAL_ENDPOINT", "BONNYREAD_LOCAL_PAIRING_PRINCIPALS"}
 
 var envKey = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 
@@ -129,15 +129,15 @@ func NewPlan(p Platform, o Options) (Plan, error) {
 	// skip it until the core supports an endpoint without that group.
 	switch {
 	case p.OS == "windows":
-		env["LOCAL_ENDPOINT"] = WindowsLocalEndpoint
+		env["BONNYREAD_LOCAL_ENDPOINT"] = WindowsLocalEndpoint
 	case scope == ScopeSystem:
-		env["LOCAL_ENDPOINT"] = "default"
+		env["BONNYREAD_LOCAL_ENDPOINT"] = "default"
 	}
 	if len(o.GrantPairing) > 0 {
 		if p.OS == "darwin" {
 			return Plan{}, errors.New("--grant-pairing is not supported on macOS; add the user to the bonnyread group instead (DEP-031)")
 		}
-		if env["LOCAL_ENDPOINT"] == "" {
+		if env["BONNYREAD_LOCAL_ENDPOINT"] == "" {
 			return Plan{}, errors.New("--grant-pairing needs the local endpoint, which only a system service has")
 		}
 		for _, principal := range o.GrantPairing {
@@ -145,7 +145,7 @@ func NewPlan(p Platform, o Options) (Plan, error) {
 				return Plan{}, fmt.Errorf("--grant-pairing %q is not a valid OS user", principal)
 			}
 		}
-		env["LOCAL_PAIRING_PRINCIPALS"] = strings.Join(o.GrantPairing, ",")
+		env["BONNYREAD_LOCAL_PAIRING_PRINCIPALS"] = strings.Join(o.GrantPairing, ",")
 	}
 	for _, entry := range o.Env {
 		key, value, ok := strings.Cut(entry, "=")

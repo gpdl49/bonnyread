@@ -69,6 +69,7 @@ LOCATIONS
 	lacks "$name" '^kind: \(Cluster\)\?Role'
 	lacks "$name" '^kind: \(Cluster\)\?RoleBinding'
 	lacks "$name" 'automountServiceAccountToken: true'
+	has "$name" 'enableServiceLinks: false'
 	# DEP-056 and DEP-060.
 	has "$name" 'path: /livez'
 	has "$name" 'path: /readyz'
@@ -86,6 +87,7 @@ done
 
 # Single-replica SQLite: PVC, Recreate, no migration Job, no PDB.
 count sqlite '^kind: PersistentVolumeClaim' 1
+count sqlite 'enableServiceLinks: false' 1
 count sqlite '^kind: Secret' 1
 has sqlite 'type: Recreate'
 lacks sqlite '^kind: Job'
@@ -96,6 +98,7 @@ has sqlite 'nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"'
 # HA PostgreSQL: hook Job running migrate up, emptyDir data, PDB, spread, monitors.
 has postgres-ha 'helm.sh/hook: pre-install,pre-upgrade'
 has postgres-ha 'args: \[migrate, up\]'
+count postgres-ha 'enableServiceLinks: false' 2
 count postgres-ha '^kind: PodDisruptionBudget' 1
 lacks postgres-ha '^kind: PersistentVolumeClaim'
 lacks postgres-ha '^kind: Secret'
@@ -105,7 +108,7 @@ has postgres-ha 'path: /metrics/cluster'
 has postgres-ha 'name: BONNYREAD_DB_DSN_FILE'
 has postgres-ha 'image: "ghcr.io/gpdl49/bonnyread@sha256:'
 
-# Pods leave migrations to the hook (MIGRATE=off, DEP-053); admin listener on :9979 (DEP-011).
+# Pods leave migrations to the hook (BONNYREAD_MIGRATE=off, DEP-053); admin listener on :9979 (DEP-011).
 has postgres-ha 'name: BONNYREAD_MIGRATE'
 has postgres-ha 'value: "off"'
 has postgres-ha 'name: BONNYREAD_ADMIN_ADDR'
@@ -114,8 +117,9 @@ lacks postgres-ha 'metrics-scraper'
 has sqlite 'name: BONNYREAD_ADMIN_ADDR'
 lacks sqlite 'name: BONNYREAD_MIGRATE'
 
-# Generated Metrics scraper key and its registration hook (DEP-060), DB_LISTEN_DSN (DEP-018), pprof.
+# Generated Metrics scraper key and its registration hook (DEP-060), BONNYREAD_DB_LISTEN_DSN (DEP-018), pprof.
 count postgres-scraper '^kind: Secret' 1
+count postgres-scraper 'enableServiceLinks: false' 3
 has postgres-scraper 'name: bonnyread-metrics-scraper'
 has postgres-scraper 'helm.sh/hook: post-install,post-upgrade'
 has postgres-scraper 'args: \[admin, create-service-account, --preset, metrics, --key-file, /run/secrets/metrics-scraper/token\]'
@@ -124,8 +128,8 @@ has postgres-scraper 'name: BONNYREAD_DB_LISTEN_DSN_FILE'
 has postgres-scraper 'path: listen-dsn'
 has postgres-scraper 'name: BONNYREAD_PPROF'
 # OIDC seeding and the bootstrap OIDC group (DEP-060, API-101); the secret is a file.
-has postgres-scraper 'name: BOOTSTRAP_OWNER_OIDC_GROUP'
-has postgres-scraper 'name: OIDC_SEED'
+has postgres-scraper 'name: BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP'
+has postgres-scraper 'name: BONNYREAD_OIDC_SEED'
 has postgres-scraper 'clientSecretFile\\":\\"/run/secrets/bonnyread-oidc/authentik'
 lacks postgres-scraper 'clientSecretRef'
 has postgres-scraper 'path: authentik'
