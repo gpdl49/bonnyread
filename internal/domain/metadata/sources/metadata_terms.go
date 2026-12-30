@@ -1,4 +1,4 @@
-package app
+package sources
 
 import (
 	"context"
@@ -14,30 +14,33 @@ import (
 
 // TMDb 180-day rule health (MET-066, MET-098).
 const (
-	metadataTermsCheckID = "metadata_terms"
-	codeTMDbTermsPurged  = "metadata.tmdb_terms_purged"
+	TermsCheckID        = "metadata_terms"
+	CodeTMDbTermsPurged = "metadata.tmdb_terms_purged"
 )
 
 // metadataTermsCheck reports cached TMDb documents that the daily terms sweep
 // purged and no refresh has restored yet, with the count and the likely cause.
 // A full refresh of every purged document resolves it.
-type metadataTermsCheck struct{ app *App }
+type TermsCheck struct {
+	Repository *metadatarepo.Repository
+	Resolver   func() *credentials.Resolver
+}
 
-func (metadataTermsCheck) ID() string              { return metadataTermsCheckID }
-func (metadataTermsCheck) Scope() health.Scope     { return health.ScopeCluster }
-func (metadataTermsCheck) Interval() time.Duration { return time.Hour }
-func (metadataTermsCheck) Triggers() []string      { return nil }
+func (TermsCheck) ID() string              { return TermsCheckID }
+func (TermsCheck) Scope() health.Scope     { return health.ScopeCluster }
+func (TermsCheck) Interval() time.Duration { return time.Hour }
+func (TermsCheck) Triggers() []string      { return nil }
 
-func (check metadataTermsCheck) Run(ctx context.Context) ([]health.Issue, error) {
-	count, err := metadatarepo.New(check.app.store).CountPurgedMetadataDocs(ctx, string(tmdb.SourceID))
+func (check TermsCheck) Run(ctx context.Context) ([]health.Issue, error) {
+	count, err := check.Repository.CountPurgedMetadataDocs(ctx, string(tmdb.SourceID))
 	if err != nil || count == 0 {
 		return nil, err
 	}
-	status, err := check.app.Credentials().Status(ctx, projectkeys.TMDb)
+	status, err := check.Resolver().Status(ctx, projectkeys.TMDb)
 	if err != nil {
 		return nil, err
 	}
-	return []health.Issue{{Code: codeTMDbTermsPurged, Severity: health.SeverityWarning, Subject: string(tmdb.SourceID),
+	return []health.Issue{{Code: CodeTMDbTermsPurged, Severity: health.SeverityWarning, Subject: string(tmdb.SourceID),
 		Args: map[string]any{"source": string(tmdb.SourceID), "count": count, "cause": termsPurgeCause(status)}}}, nil
 }
 

@@ -66,7 +66,7 @@ func (app *App) lookupRequestTarget(ctx context.Context, target request.External
 	var tmdbID int64
 	if target.Provider == "tmdb" {
 		tmdbID, _ = strconv.ParseInt(target.ID, 10, 64)
-		resolved, err := tvresolve.Resolve(ctx, app.tmdb, app.tvdb, metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Series, ID: target.ID})
+		resolved, err := tvresolve.Resolve(ctx, app.metadataSources.TMDb(), app.metadataSources.TVDB(), metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Series, ID: target.ID})
 		if selection, ok := errors.AsType[*tvresolve.SelectionRequired](err); ok {
 			candidates := make([]request.MetadataCandidate, 0, len(selection.Candidates))
 			for _, match := range selection.Candidates {
@@ -87,7 +87,7 @@ func (app *App) lookupRequestTarget(ctx context.Context, target request.External
 			return nil, err
 		}
 	}
-	snapshot, err := app.tvAssembler.Assemble(ctx, ref)
+	snapshot, err := app.metadataSources.Assembler().Assemble(ctx, ref)
 	if err != nil {
 		return nil, tvProviderProblem(err)
 	}

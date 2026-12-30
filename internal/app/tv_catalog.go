@@ -34,7 +34,7 @@ func (app *App) searchTVMetadata(ctx context.Context, title string) (httpapi.Rep
 	if title == "" {
 		return httpapi.Reply{}, problem(http.StatusBadRequest, "validation_failed", "Enter a TV series title to search.")
 	}
-	page, err := app.tmdb.SearchTV(ctx, title, 1)
+	page, err := app.metadataSources.TMDb().SearchTV(ctx, title, 1)
 	if err != nil {
 		return httpapi.Reply{}, tvProviderProblem(err)
 	}
@@ -84,7 +84,7 @@ func (app *App) ingestTVSeries(ctx context.Context, id string) (*ent.Entity, str
 	var tmdbID int64
 	if ref.Source == tmdb.SourceID {
 		tmdbID = numericID
-		resolved, err := tvresolve.Resolve(ctx, app.tmdb, app.tvdb, ref)
+		resolved, err := tvresolve.Resolve(ctx, app.metadataSources.TMDb(), app.metadataSources.TVDB(), ref)
 		if selection, ok := errors.AsType[*tvresolve.SelectionRequired](err); ok {
 			candidates := make([]gen.TVMetadataCandidate, 0, len(selection.Candidates))
 			for _, match := range selection.Candidates {
@@ -103,7 +103,7 @@ func (app *App) ingestTVSeries(ctx context.Context, id string) (*ent.Entity, str
 		}
 		ref, imdbID = resolved.Ref, resolved.IMDbID
 	}
-	snapshot, err := app.tvAssembler.Assemble(ctx, ref)
+	snapshot, err := app.metadataSources.Assembler().Assemble(ctx, ref)
 	if err != nil {
 		return nil, "", tvProviderProblem(err)
 	}

@@ -26,7 +26,7 @@ func (app *App) searchMovieMetadata(ctx context.Context, query string) (httpapi.
 		return httpapi.Reply{}, problem(http.StatusBadRequest, "validation_failed", "Enter a movie title to search.")
 	}
 
-	page, err := app.tmdb.SearchMovies(ctx, query, 0, 1)
+	page, err := app.metadataSources.TMDb().SearchMovies(ctx, query, 0, 1)
 	if err != nil {
 		var auth *metadata.AuthError
 		if errors.As(err, &auth) {

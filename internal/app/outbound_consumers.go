@@ -29,10 +29,5 @@ func (app *App) closeOutboundHTTP() {
 	if app.managed != nil {
 		app.managed.CloseIdleConnections()
 	}
-	if app.tvdb != nil {
-		app.tvdb.CloseIdleConnections()
-	}
-	if app.tmdb != nil {
-		app.tmdb.CloseIdleConnections()
-	}
+	app.metadataSources.CloseIdleConnections()
 }

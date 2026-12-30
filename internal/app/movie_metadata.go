@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 )
@@ -28,7 +28,7 @@ func (app *App) lookupMovie(ctx context.Context, metadataID string) (acquisition
 	if err != nil || parsed <= 0 || strconv.FormatInt(parsed, 10) != id {
 		return acquisition.Movie{}, problem(422, "validation_failed", "Choose a valid TMDb movie ID")
 	}
-	doc, err := app.tmdb.Fetch(ctx, metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Movie, ID: id}, metadata.FetchOpts{})
+	doc, err := app.metadataSources.TMDb().Fetch(ctx, metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Movie, ID: id}, metadata.FetchOpts{})
 	if errors.Is(err, metadata.ErrNotFound) {
 		return acquisition.Movie{}, problem(404, "not_found", "TMDb movie not found")
 	}

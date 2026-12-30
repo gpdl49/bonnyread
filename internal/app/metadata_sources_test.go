@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/sources"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/credentials"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -127,7 +129,7 @@ func checkMetadataCredentialTest(t *testing.T, database store.DatabaseConfig) {
 		h.expect(w, 200, "")
 		var issues []gen.HealthIssue
 		for _, issue := range decode[gen.HealthIssueList](t, w).Issues {
-			if issue.Code == codeSourceDegraded {
+			if issue.Code == sources.CodeSourceDegraded {
 				issues = append(issues, issue)
 			}
 		}
@@ -248,7 +250,7 @@ func TestMetadataSourceCheckFollowsOriginInUse(t *testing.T) {
 	if _, err := credentials.RecordValidation(ctx, catalog, "tvdb", credentials.OriginProject, "", credentials.ValidationInvalid, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	check := metadataSourceCheck{app: h.core}
+	check := sources.SourceCheck{Resolver: h.core.Credentials, Sources: h.core.metadataSources, Now: h.core.clock}
 	// This build has no project key, so the project verdict is not in use.
 	if issues, err := check.Run(ctx); err != nil || len(issues) != 0 {
 		t.Fatalf("issues for an unused origin = %d, %v", len(issues), err)
@@ -260,7 +262,7 @@ func TestMetadataSourceCheckFollowsOriginInUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	issues, err := check.Run(ctx)
-	if err != nil || len(issues) != 1 || issues[0].Code != codeSourceDegraded || issues[0].Subject != "tvdb" {
+	if err != nil || len(issues) != 1 || issues[0].Code != sources.CodeSourceDegraded || issues[0].Subject != "tvdb" {
 		t.Fatalf("issues = %+v, %v", issues, err)
 	}
 }
@@ -270,14 +272,14 @@ func TestMetadataSourceCheckFollowsOriginInUse(t *testing.T) {
 func TestMetadataSourceCheckReportsLongCooldown(t *testing.T) {
 	h := openIdentityApp(t, nil)
 	ctx := t.Context()
-	check := metadataSourceCheck{app: h.core}
-	h.core.metadataGates["tmdb"].Throttled(ctx, time.Minute, "HTTP 429")
+	check := sources.SourceCheck{Resolver: h.core.Credentials, Sources: h.core.metadataSources, Now: h.core.clock}
+	h.core.metadataSources.Gate("tmdb").Throttled(ctx, time.Minute, "HTTP 429")
 	if issues, err := check.Run(ctx); err != nil || len(issues) != 0 {
 		t.Fatalf("issues for a short cooldown = %+v, %v", issues, err)
 	}
-	h.core.metadataGates["tmdb"].Throttled(ctx, 3*time.Hour, "Retry-After")
+	h.core.metadataSources.Gate("tmdb").Throttled(ctx, 3*time.Hour, "Retry-After")
 	issues, err := check.Run(ctx)
-	if err != nil || len(issues) != 1 || issues[0].Code != codeSourceDegraded || issues[0].Subject != "tmdb" ||
+	if err != nil || len(issues) != 1 || issues[0].Code != sources.CodeSourceDegraded || issues[0].Subject != "tmdb" ||
 		issues[0].Args["reason"] != "cooldown" {
 		t.Fatalf("issues = %+v, %v", issues, err)
 	}

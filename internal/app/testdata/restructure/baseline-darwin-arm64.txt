@@ -754,7 +754,6 @@
   TestTVTorrentDownloadToJournaledImport
   TestTVTorrentProcessingHoldReleasesToTheJournal
   TestTVVanishedGrabResolvesHolds
-  TestTermsPurgeCause
   TestTorrentActivityBody
   TestTorrentAddUsesTypedPayloads
   TestTorrentArchiveIsExtractedIntoStagingAndImported
@@ -1179,6 +1178,9 @@
   TestXEMPreservesPriorMappings
   TestXEMRejectsMappingAcrossRenumber
   TestXEMRejectsMappingAcrossSceneUpdate
+[internal/domain/metadata/sources]
+  TestTermsPurgeCause
+  TestTVDBClientFollowsCredentialChanges
 [internal/domain/metadata/tmdb]
   TestChangeCursorBoundaries
   TestChangesDiscardPartialBatch
@@ -1411,7 +1413,6 @@
   TestConformancePostgres
   TestConformanceSQLite
   TestResolvedValuesAreRedacted
-  TestTVDBClientFollowsCredentialChanges
   TestValuesNeverFormat
 [internal/platform/dotnetregex]
   FuzzPrefilter

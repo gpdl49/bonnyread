@@ -1,4 +1,4 @@
-package credentials
+package sources
 
 import (
 	"context"
@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/credentials"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
@@ -27,7 +29,17 @@ func TestTVDBClientFollowsCredentialChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = catalog.Close() })
-	resolver := newResolver(catalog, projectKey)
+	const (
+		projectKey = "synthetic-project-key-0001"
+		userKey    = "synthetic-user-key-0002"
+		userPIN    = "synthetic-pin-0003"
+	)
+	resolver := credentials.NewResolverWithProjectKeys(catalog.Catalog, func(source projectkeys.Source) (string, bool) {
+		if source == projectkeys.TVDB {
+			return projectKey, true
+		}
+		return "", false
+	})
 
 	var mu sync.Mutex
 	var logins []string // "apikey/pin" per login, synthetic values only
@@ -60,7 +72,7 @@ func TestTVDBClientFollowsCredentialChanges(t *testing.T) {
 		Origin: server.URL,
 		Credentials: func(ctx context.Context) (tvdb.Credentials, error) {
 			resolved, err := resolver.TVDB(ctx)
-			if errors.Is(err, ErrNoCredential) {
+			if errors.Is(err, credentials.ErrNoCredential) {
 				return tvdb.Credentials{}, nil
 			}
 			return tvdb.Credentials{APIKey: resolved.APIKey, PIN: resolved.PIN}, err
@@ -80,15 +92,15 @@ func TestTVDBClientFollowsCredentialChanges(t *testing.T) {
 	ctx := t.Context()
 	fetch()
 	fetch() // the stored token is reused
-	if err := SetUser(ctx, catalog.Catalog, projectkeys.TVDB, KindAPIKey, userKey); err != nil {
+	if err := credentials.SetUser(ctx, catalog.Catalog, projectkeys.TVDB, credentials.KindAPIKey, userKey); err != nil {
 		t.Fatal(err)
 	}
 	fetch()
-	if err := SetUser(ctx, catalog.Catalog, projectkeys.TVDB, KindPIN, userPIN); err != nil {
+	if err := credentials.SetUser(ctx, catalog.Catalog, projectkeys.TVDB, credentials.KindPIN, userPIN); err != nil {
 		t.Fatal(err)
 	}
 	fetch()
-	if _, err := DeleteUser(ctx, catalog.Catalog, projectkeys.TVDB, KindAPIKey); err != nil {
+	if _, err := credentials.DeleteUser(ctx, catalog.Catalog, projectkeys.TVDB, credentials.KindAPIKey); err != nil {
 		t.Fatal(err)
 	}
 	fetch()

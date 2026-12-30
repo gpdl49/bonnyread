@@ -80,7 +80,12 @@ type Resolver struct {
 
 // NewResolver returns a resolver over catalog.
 func NewResolver(catalog *ent.Client) *Resolver {
-	return &Resolver{catalog: catalog, project: projectkeys.Key}
+	return NewResolverWithProjectKeys(catalog, projectkeys.Key)
+}
+
+// NewResolverWithProjectKeys takes the project key lookup for this resolver.
+func NewResolverWithProjectKeys(catalog *ent.Client, project func(projectkeys.Source) (string, bool)) *Resolver {
+	return &Resolver{catalog: catalog, project: project}
 }
 
 // APIKey is a resolved API key and where it came from.

@@ -5,6 +5,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/sources"
+
 	dto "github.com/prometheus/client_model/go"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -55,9 +58,9 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 		app.managed.DefinitionHealth(),
 		mappingHealthCheck{app: app},
 		libraryScanCheck{app: app},
-		metadataSourceCheck{app: app},
+		sources.SourceCheck{Resolver: app.Credentials, Sources: app.metadataSources, Now: app.clock},
 		app.federation.OIDCHealthCheck(),
-		metadataTermsCheck{app: app},
+		sources.TermsCheck{Repository: metadatarepo.New(app.store), Resolver: app.Credentials},
 		tvRootCheck{app: app, logged: new(atomic.Value)},
 		tvClientCheck{app: app},
 		health.EventLogLagCheck{Read: app.store.ChangeLogLag},

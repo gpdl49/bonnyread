@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/sources"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
@@ -80,7 +82,7 @@ func checkMetadataTMDbCredentialTest(t *testing.T, database store.DatabaseConfig
 		w := h.send("GET", "/api/v1/health", "", admin)
 		h.expect(w, 200, "")
 		for _, issue := range decode[gen.HealthIssueList](t, w).Issues {
-			if issue.Code == codeSourceDegraded && issue.Subject == "tmdb" {
+			if issue.Code == sources.CodeSourceDegraded && issue.Subject == "tmdb" {
 				return true
 			}
 		}

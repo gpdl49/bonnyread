@@ -5,10 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/sources"
+
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
-	"github.com/gpdl49/bonnyread/internal/platform/credentials"
 )
 
 // A purge raises one issue with the count and cause; a full refresh resolves it (MET-066, MET-098).
@@ -16,7 +17,7 @@ func TestMetadataTermsCheckReportsPurges(t *testing.T) {
 	h := openIdentityApp(t, nil)
 	ctx := t.Context()
 	db := h.core.store
-	check := metadataTermsCheck{app: h.core}
+	check := sources.TermsCheck{Repository: metadatarepo.New(db), Resolver: h.core.Credentials}
 	if issues, err := check.Run(ctx); err != nil || len(issues) != 0 {
 		t.Fatalf("issues before a purge = %+v, %v", issues, err)
 	}
@@ -31,7 +32,7 @@ func TestMetadataTermsCheckReportsPurges(t *testing.T) {
 		t.Fatal(err)
 	}
 	issues, err := check.Run(ctx)
-	if err != nil || len(issues) != 1 || issues[0].Code != codeTMDbTermsPurged || issues[0].Args["count"] != 1 ||
+	if err != nil || len(issues) != 1 || issues[0].Code != sources.CodeTMDbTermsPurged || issues[0].Args["count"] != 1 ||
 		issues[0].Args["cause"] != "source_disabled" {
 		t.Fatalf("issues = %+v, %v", issues, err)
 	}
@@ -41,17 +42,5 @@ func TestMetadataTermsCheckReportsPurges(t *testing.T) {
 	}
 	if issues, err := check.Run(ctx); err != nil || len(issues) != 0 {
 		t.Fatalf("issues after the refresh = %+v, %v", issues, err)
-	}
-}
-
-func TestTermsPurgeCause(t *testing.T) {
-	for want, status := range map[string]credentials.Status{
-		"source_disabled": {Origin: credentials.OriginNone},
-		"key_revoked":     {Origin: credentials.OriginUser, Validation: credentials.ValidationInvalid},
-		"unreachable":     {Origin: credentials.OriginProject},
-	} {
-		if got := termsPurgeCause(status); got != want {
-			t.Errorf("cause(%+v) = %q, want %q", status, got, want)
-		}
 	}
 }
