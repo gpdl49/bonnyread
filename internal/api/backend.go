@@ -10,6 +10,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/platform/jobs"
 )
 
 // Login steps beyond the password (F1 steps 3 and 4).
@@ -30,6 +31,8 @@ type Call struct {
 	ResultID       string
 	IndexerID      string
 	JobID          string
+	JobFilter      jobs.Filter
+	Count          bool
 	DownloadID     string
 	ReservationID  string
 	Version        int64

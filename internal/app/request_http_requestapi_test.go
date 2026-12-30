@@ -418,12 +418,14 @@ func (s *requestServer) progress(who caller, id string, state gen.RequestFulfilm
 // hiddenJob checks that a job cannot be told apart from an absent one.
 func (s *requestServer) hiddenJob(who caller, id int64) {
 	s.Helper()
-	hidden := s.fails(s.send(who, "GET", jobPath(id), ""), 404, "not_found")
-	absent := s.fails(s.send(who, "GET", jobPath(99999999), ""), 404, "not_found")
-	delete(hidden, "instance")
-	delete(absent, "instance")
-	if !maps.Equal(hidden, absent) {
-		s.Fatalf("hidden job: %v, absent job: %v", hidden, absent)
+	for _, check := range []struct{ method, suffix string }{{http.MethodGet, ""}, {http.MethodPost, "/cancel"}} {
+		hidden := s.fails(s.send(who, check.method, jobPath(id)+check.suffix, ""), 404, "not_found")
+		absent := s.fails(s.send(who, check.method, jobPath(99999999)+check.suffix, ""), 404, "not_found")
+		delete(hidden, "instance")
+		delete(absent, "instance")
+		if !maps.Equal(hidden, absent) {
+			s.Fatalf("hidden job: %v, absent job: %v", hidden, absent)
+		}
 	}
 }
 
@@ -743,7 +745,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		s.hiddenJob(who, job)
 	}
 	for _, who := range []caller{alice, bob} {
-		s.fails(s.send(who, "GET", jobPath(job), ""), 403, "forbidden")
+		s.hiddenJob(who, job)
 	}
 
 	// A new reason is a new version, although the row did not change.

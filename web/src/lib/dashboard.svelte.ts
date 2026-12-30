@@ -33,6 +33,7 @@ export class Dashboard {
   movieLookup = $state<Schema['MovieMetadataResults']>();
   movieLookupError = $state('');
   grabbed = $state<string[]>([]);
+  jobsRevision = $state(0);
   jobs = $state<Schema['Job'][]>([]);
   jobIds = $state<string[]>([]);
   busy = $state('');
@@ -654,6 +655,7 @@ export class Dashboard {
       this.pluginRevision++;
       return;
     }
+    if (message.type === 'job' || message.type === 'reset' || message.type === 'principal.changed') this.jobsRevision++;
     if (message.type === 'reset') {
       this.pluginRevision++;
       this.naming.handleEvent();

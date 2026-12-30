@@ -80,8 +80,10 @@ type requestFulfilOutput struct {
 // requestFulfilMetadata is what a job is queued with. A job without RetriedBy
 // was queued by the decision.
 type requestFulfilMetadata struct {
-	Output    requestFulfilOutput `json:"output"` // rivertype.MetadataKeyOutput
-	RetriedBy string              `json:"retriedBy,omitempty"`
+	Output     requestFulfilOutput `json:"output"` // rivertype.MetadataKeyOutput
+	RetriedBy  string              `json:"retriedBy,omitempty"`
+	Creator    string              `json:"job_creator,omitempty"`
+	Permission string              `json:"job_permission,omitempty"`
 }
 
 // requestFulfilArgs identifies an approved request (DOM-068). Everything else is
@@ -119,6 +121,15 @@ func (app *App) deferRequestFulfilment(ctx context.Context, tx *store.Tx, id int
 // queueRequestFulfilment reports false if the request already has a job that
 // has not finished. River's unique key decides that.
 func (app *App) queueRequestFulfilment(ctx context.Context, tx *store.Tx, id int64, metadata requestFulfilMetadata) (bool, error) {
+	switch httpapi.RequestMetaFrom(ctx).Operation {
+	case "createUserRequest":
+		metadata.Permission = "request:create"
+	case "approveUserRequest", "retryUserRequest":
+		metadata.Permission = "request:approve"
+	}
+	if metadata.Permission != "" {
+		metadata.Creator = requestPrincipal(ctx).UserID
+	}
 	raw, err := json.Marshal(metadata)
 	if err != nil {
 		return false, err
