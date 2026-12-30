@@ -7,6 +7,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/extract"
@@ -17,13 +18,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 )
-
-func jobKind(args workArgs) string {
-	if args.ItemID == 0 {
-		return extract.KindTV
-	}
-	return extract.KindMovie
-}
 
 func publishDownloadRow(ctx context.Context, tx *store.Tx, row *ent.Download, version int64) error {
 	resource := "download"
@@ -75,22 +69,9 @@ func (app *App) downloadStaging() *downloads.Staging {
 func (app *App) staging() extract.Staging { return app.downloadStaging().Layout() }
 func (app *App) staged(path string) bool  { return app.downloadStaging().Contains(path) }
 
-// R8d composes the shared staging attempt with the kind handoffs.
-func (work attempt) stagingAttempt() *downloads.StagingAttempt {
-	if work.job != nil && jobKind(work.job.Args) == extract.KindMovie {
-		return work.movieAttempt().Staging()
+func (app *App) settleCompletion(work workflow.Attempt, ctx context.Context, row *ent.Download, storage string) (bool, error) {
+	if work.Job != nil && work.Job.Args.ItemID != 0 {
+		return app.movieAttempt(work).Staging().SettleCompletion(ctx, row, storage)
 	}
-	return work.tvAttempt().Staging()
-}
-
-func (work attempt) settleCompletion(ctx context.Context, row *ent.Download, storage string) (bool, error) {
-	return work.stagingAttempt().SettleCompletion(ctx, row, storage)
-}
-
-func (work attempt) extractPayload(ctx context.Context) error {
-	return work.stagingAttempt().ExtractPayload(ctx)
-}
-
-func (work attempt) processingStep(ctx context.Context) error {
-	return work.stagingAttempt().ProcessingStep(ctx)
+	return app.tvAttempt(work).Staging().SettleCompletion(ctx, row, storage)
 }

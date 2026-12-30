@@ -38,6 +38,42 @@ type Actions struct {
 	Process              Action
 }
 
+// KindActions contributes the actions implemented by a media kind to first_live.
+type KindActions struct {
+	Search, SearchSeason, Download, Import, Reindex, ReleaseSource     Action
+	Seed, CleanupClient, CleanRetired, WriteMetadata, Extract, Process Action
+}
+
+// ComposeActions keeps the legacy action identifiers and selects a kind using
+// the same fields as the persisted workflow envelope.
+func ComposeActions(movie, tv KindActions) Actions {
+	byItem := func(movie, tv Action) Action {
+		return func(ctx context.Context, work Attempt) error {
+			if work.Job.Args.ItemID != 0 {
+				return movie(ctx, work)
+			}
+			return tv(ctx, work)
+		}
+	}
+	return Actions{
+		SearchMovie: movie.Search, SearchEpisode: tv.Search, SearchSeason: tv.SearchSeason,
+		DownloadMovie: movie.Download, DownloadEpisode: tv.Download,
+		ImportMovie: movie.Import, ImportEpisode: tv.Import, Reindex: movie.Reindex,
+		ReleaseMovieSource: movie.ReleaseSource, ReleaseEpisodeSource: tv.ReleaseSource,
+		Seed:          byItem(movie.Seed, tv.Seed),
+		CleanupClient: byItem(movie.CleanupClient, tv.CleanupClient),
+		CleanRetired:  byItem(movie.CleanRetired, tv.CleanRetired),
+		WriteMetadata: func(ctx context.Context, work Attempt) error {
+			if work.Job.Args.Action == importing.TVWriteMetadataAction {
+				return tv.WriteMetadata(ctx, work)
+			}
+			return movie.WriteMetadata(ctx, work)
+		},
+		Extract: byItem(movie.Extract, tv.Extract),
+		Process: byItem(movie.Process, tv.Process),
+	}
+}
+
 type Worker struct {
 	river.WorkerDefaults[Args]
 	db           *store.Store

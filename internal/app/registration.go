@@ -6,7 +6,6 @@ import (
 	librarylists "github.com/gpdl49/bonnyread/internal/domain/library/lists"
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
-	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
 	"errors"
@@ -29,25 +28,25 @@ func (m appModule) Name() string                         { return m.name }
 func (m appModule) Register(r *registry.Registrar) error { return m.register(r) }
 
 func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Module {
+	movie, tv := app.movieModule(), app.tvModule()
 	return []registry.Module{
-		app.workflowWorker(),
-		tv.NewModule(app.store, app.tvPacks),
+		app.workflowWorker(movie, tv),
+		tv,
 		app.notifications,
 		healthregistration.New(
 			func(timeout func(string, []byte) time.Duration) []health.Check {
-				return app.healthChecks(config, timeout)
+				return app.healthChecks(config, timeout, app.tvHealthChecks(tv))
 			},
 			func() *health.Service { return app.observability.health },
 		),
 		app.housekeepingModule(),
 		identity.NewModule(app.auditTransact, app.auditRetentionDays, app.credentials),
 		appModule{"acquisition", func(r *registry.Registrar) error {
-			return errors.Join(
-				app.managed.RegisterIndexerJobs(r, app.movieSearch().PrepareFeed),
-				app.movieSearch().RegisterResolve(r),
-				app.tvSearch().RegisterResolve(r),
-				app.managed.RegisterSearchQueue(r),
-			)
+			return app.managed.RegisterIndexerJobs(r, app.movieSearch().PrepareFeed)
+		}},
+		movie,
+		appModule{"acquisition_search_queue", func(r *registry.Registrar) error {
+			return errors.Join(tv.RegisterResolve(r), app.managed.RegisterSearchQueue(r))
 		}},
 		appModule{"downloads", func(r *registry.Registrar) error {
 			app.torrent.Register()
@@ -64,7 +63,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 			)
 		}},
 		app.requests,
-		registry.NewScheduleModule(app.systemScheduleDefaults(config.ProfileDatabaseDefaults),
+		registry.NewScheduleModule(app.systemScheduleDefaults(config.ProfileDatabaseDefaults, tv.RecoverySchedule()),
 			registry.BootSchedule{Prefix: "health:", Kind: health.RunKind, Reconcile: func(ctx context.Context) error {
 				return app.observability.health.ReconcileSchedules(ctx, app.schedules())
 			}},

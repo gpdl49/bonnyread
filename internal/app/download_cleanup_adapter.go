@@ -48,10 +48,8 @@ func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Downl
 }
 
 // R8d binds the pack evidence check to the shared import journal cleanup.
-func (work attempt) releaseImportedSource(ctx context.Context, row *ent.Download) error {
-	return importing.ReleaseImportedSource(ctx, work.app.store, work.app.rootMu.RLocker(), work.app.files, row, func(ctx context.Context, row *ent.Download) error {
-		return tv.VerifyImportedPack(ctx, work.app.store.Catalog, row)
-	})
+func (app *App) releaseImportedSource(ctx context.Context, row *ent.Download) error {
+	return importing.ReleaseImportedSource(ctx, app.store, app.rootMu.RLocker(), app.files, row, app.verifyImportedPack)
 }
 
 func (app *App) downloadCleanup() *downloads.Cleanup {
@@ -70,15 +68,6 @@ func (app *App) planFailedUsenetCleanup(ctx context.Context, tx *store.Tx, id, r
 	return app.downloadCleanup().PlanFailedUsenetCleanup(ctx, tx, id, reason)
 }
 
-// R8d composes cleanup for the existing shared job action.
-func (work attempt) cleanupClient(ctx context.Context) error {
-	if work.job.Args.ItemID != 0 {
-		return work.movieAttempt().CleanupClient(ctx)
-	}
-	return work.tvAttempt().CleanupClient(ctx)
-}
-
-// R8d supplies the kind evidence reader to shared source cleanup.
-func (work attempt) verifyImportedPack(ctx context.Context, row *ent.Download) error {
-	return tv.VerifyImportedPack(ctx, work.app.store.Catalog, row)
+func (app *App) verifyImportedPack(ctx context.Context, row *ent.Download) error {
+	return tv.VerifyImportedPack(ctx, app.store.Catalog, row)
 }

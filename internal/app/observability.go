@@ -43,7 +43,7 @@ type observability struct {
 }
 
 // healthChecks contributes the built-in checks in their existing order.
-func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Duration) []health.Check {
+func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Duration, kindChecks []health.Check) []health.Check {
 	metrics.Secrets.Add(config.IndexerKey, config.NZBFastKey, config.RadarrPreview.Key, config.SonarrPreview.Key)
 	roots := []health.Root{{Name: "download", Path: app.downloadDir, Writable: true}}
 	listRoots := func(ctx context.Context) ([]health.Root, error) {
@@ -87,12 +87,13 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 		sources.SourceCheck{Resolver: app.Credentials, Sources: app.metadataSources, Now: app.clock},
 		app.federation.OIDCHealthCheck(),
 		sources.TermsCheck{Repository: metadatarepo.New(app.store), Resolver: app.Credentials},
-		tv.NewRootHealthCheck(app.store, inspectTVRoot),
-		tv.NewClientHealthCheck(app.store, func() tv.UsenetObserver { return app.downloader }, func() string { return app.downloadDir }),
+	}
+	checks = append(checks, kindChecks...)
+	checks = append(checks,
 		health.EventLogLagCheck{Read: app.store.ChangeLogLag},
 		node.MixedVersionsCheck{DB: app.store.State.DB},
 		node.ToolMissingCheck{DB: app.store.State.DB, Extra: app.probeWaitingImports},
-	}
+	)
 	checks = append(checks, health.PlatformChecks(health.PlatformOptions{
 		DB: app.store.State.DB, Postgres: app.store.IsPostgres(), Download: app.downloadDir,
 		Staging:   filepath.Join(app.downloadDir, extract.StagingDirName),
@@ -178,4 +179,8 @@ func (app *App) ClusterMetrics(ctx context.Context) ([]*dto.MetricFamily, error)
 		return nil, nil
 	}
 	return app.observability.cluster.Gather(ctx)
+}
+
+func (app *App) tvHealthChecks(module *tv.Module) []health.Check {
+	return module.HealthChecks(inspectTVRoot, func() tv.UsenetObserver { return app.downloader }, func() string { return app.downloadDir })
 }

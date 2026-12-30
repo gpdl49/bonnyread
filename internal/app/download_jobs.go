@@ -38,7 +38,7 @@ func (app *App) newDownloadWorkers() *downloads.Jobs {
 		jobs.ConfigureOrphanClients(downloads.OrphanClients{
 			NZBFast: mapped.Client, NZBFastTarget: app.nzbfastTarget, KeepCompleted: app.keepCompleted, KeepFailed: app.keepFailed,
 			VerifyImport: func(ctx context.Context, row *ent.Download) error {
-				return importing.VerifyImportedSource(ctx, app.store, app.rootMu.RLocker(), row, (attempt{app: app}).verifyImportedPack)
+				return importing.VerifyImportedSource(ctx, app.store, app.rootMu.RLocker(), row, app.verifyImportedPack)
 			},
 		})
 	}
