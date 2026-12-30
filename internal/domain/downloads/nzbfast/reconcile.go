@@ -1,5 +1,8 @@
 package nzbfast
 
+// DetailEncrypted is a confirmed password lock on the managed item.
+const DetailEncrypted = "encrypted"
+
 // Observation describes the newest complete queue and history reads. A ready
 // result still needs root-scoped storage validation before import.
 type Observation struct {
@@ -76,6 +79,8 @@ func Reconcile(marker, knownID string, queue, history []Row) Observation {
 			unknown.Detail = "client_identity_changed"
 			return unknown
 		}
+		// NZBFast's in-stream probe can raise password_needed before a
+		// working password arrives. Only parked history confirms a lock.
 		result := Observation{Phase: "downloading", Detail: "queue_observed", ClientID: id}
 		if len(held) > 0 {
 			result.HeldID = held[0].ID
@@ -105,12 +110,14 @@ func historyObservation(row Row) Observation {
 	switch {
 	case retryPending(row):
 		observed.Phase, observed.Detail = "downloading", "native_retry_pending"
+	// v1.11.0 parks locks as Failed, while older history can say Completed.
+	// fail_action=password is the typed rendering of the same flag on failed rows.
+	case row.PasswordRequired != nil && *row.PasswordRequired || row.PasswordRequired == nil && row.Status == "Failed" && row.FailAction == "password":
+		observed.Phase, observed.Detail = "failed", DetailEncrypted
 	case row.Status == "Failed":
 		observed.Phase, observed.Detail = "failed", "native_failed"
 	case row.Status == "Moving" || row.MovePending != nil && *row.MovePending:
 		observed.Phase, observed.Detail = "downloading", "move_pending"
-	case row.PasswordRequired != nil && *row.PasswordRequired:
-		observed.Phase, observed.Detail = "import_blocked", "password_required"
 	case row.UnpackBlockedBy != nil && *row.UnpackBlockedBy != "":
 		observed.Phase, observed.Detail = "import_blocked", "unpack_blocked"
 	case row.MoveFailed != nil && *row.MoveFailed != "" || row.MoveSplit != nil && *row.MoveSplit != "":

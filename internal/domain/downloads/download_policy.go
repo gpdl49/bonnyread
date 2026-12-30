@@ -16,6 +16,7 @@ import (
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/metainfo"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
@@ -526,14 +527,14 @@ const ContentBlocked = "grab_content_blocked"
 // policyFailureReason reports a failure the policy engine decided: a
 // condition, or the content checkpoint.
 func PolicyFailureReason(reason string) bool {
-	return reason == ContentBlocked || slices.Contains(policy.Conditions, policy.Condition(reason))
+	return reason == ContentBlocked || reason == nzbfast.DetailEncrypted || slices.Contains(policy.Conditions, policy.Condition(reason))
 }
 
 // policyFailOptions returns the options of the policy fail decision that
 // moved a Download to failed with reason, if one did. A content-blocked
 // grab blocklists the release and searches again.
 func PolicyFailOptions(ctx context.Context, tx *store.Tx, id, reason string) (policy.ActionParams, bool, error) {
-	if reason == ContentBlocked {
+	if reason == ContentBlocked || reason == nzbfast.DetailEncrypted {
 		return policy.ActionParams{Blocklist: true, Search: true}, true, nil
 	}
 	if !slices.Contains(policy.Conditions, policy.Condition(reason)) {
