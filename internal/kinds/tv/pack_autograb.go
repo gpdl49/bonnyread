@@ -3,6 +3,7 @@ package tv
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 
@@ -50,6 +51,9 @@ func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *S
 		return nil, "", err
 	}
 	if err := PublishDownload(ctx, tx, pack, "created"); err != nil {
+		return nil, "", err
+	}
+	if err := notifyPack(ctx, tx, pack.ID, contract.Grabbed, ""); err != nil {
 		return nil, "", err
 	}
 	if _, err := s.db.Queue.InsertTx(ctx, tx.SQL, PackArgs{GrabID: pack.ID}, nil); err != nil {

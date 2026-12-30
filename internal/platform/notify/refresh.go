@@ -83,6 +83,7 @@ func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envel
 	}
 	var data struct {
 		File           file   `json:"file"`
+		SeriesFolder   file   `json:"seriesFolder"`
 		Retired        []file `json:"retired"`
 		TransferMethod string `json:"transferMethod"`
 		FromScan       bool   `json:"fromScan"`
@@ -91,7 +92,7 @@ func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envel
 		return nil, nil
 	}
 	var changed []contract.RefreshPath
-	add := func(f file, deleted bool) error {
+	add := func(f file, deleted, folder bool) error {
 		if f.RootID == "" || f.Path == "" {
 			return nil
 		}
@@ -102,7 +103,7 @@ func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envel
 		if err != nil {
 			return err
 		}
-		changed = append(changed, contract.RefreshPath{Path: path.Join(strings.ReplaceAll(root.Path, `\`, "/"), f.Path), Deleted: deleted})
+		changed = append(changed, contract.RefreshPath{Path: path.Join(strings.ReplaceAll(root.Path, `\`, "/"), f.Path), Deleted: deleted, Folder: folder})
 		return nil
 	}
 	switch event.Type {
@@ -110,20 +111,24 @@ func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envel
 		if data.FromScan || data.TransferMethod == "in_place" {
 			return nil, nil
 		}
-		err := add(data.File, false)
+		if data.SeriesFolder.RootID != "" {
+			err := add(data.SeriesFolder, false, true)
+			return changed, err
+		}
+		err := add(data.File, false, false)
 		return changed, err
 	case contract.FileUpgraded:
-		if err := add(data.File, false); err != nil {
+		if err := add(data.File, false, false); err != nil {
 			return nil, err
 		}
 		for _, retired := range data.Retired {
-			if err := add(retired, true); err != nil {
+			if err := add(retired, true, false); err != nil {
 				return nil, err
 			}
 		}
 		return changed, nil
 	case contract.FileDeleted:
-		err := add(data.File, true)
+		err := add(data.File, true, false)
 		return changed, err
 	}
 	return nil, nil
@@ -163,6 +168,7 @@ func parentDir(p string) string {
 type refreshItem struct {
 	path    string
 	deleted bool
+	folder  bool
 }
 
 // mapped rewrites and deduplicates changed files; a file both deleted and
@@ -177,7 +183,7 @@ func mapped(mappings []contract.PathMapping, changes []contract.RefreshPath) []r
 			continue
 		}
 		index[p] = len(out)
-		out = append(out, refreshItem{path: p, deleted: c.Deleted})
+		out = append(out, refreshItem{path: p, deleted: c.Deleted, folder: c.Folder})
 	}
 	return out
 }
@@ -185,7 +191,11 @@ func mapped(mappings []contract.PathMapping, changes []contract.RefreshPath) []r
 func folders(items []refreshItem) []string {
 	var out []string
 	for _, item := range items {
-		if dir := parentDir(item.path); !slices.Contains(out, dir) {
+		dir := item.path
+		if !item.folder {
+			dir = parentDir(dir)
+		}
+		if !slices.Contains(out, dir) {
 			out = append(out, dir)
 		}
 	}

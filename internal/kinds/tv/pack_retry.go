@@ -218,7 +218,10 @@ func recoverPackImport(ctx context.Context, db *store.Store, job *rivertype.JobR
 		if err != nil {
 			return err
 		}
-		return PublishDownload(ctx, tx, updated, "updated")
+		if err := PublishDownload(ctx, tx, updated, "updated"); err != nil {
+			return err
+		}
+		return NotifyObservation(ctx, tx, updated, "")
 	})
 }
 

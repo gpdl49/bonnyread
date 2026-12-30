@@ -21094,6 +21094,14 @@ components:
           type: string
         reason:
           type: string
+        reasonCode:
+          type: string
+          description: Stable typed reason for a blocked download.
+        reasonText:
+          type: string
+          description: Human-readable explanation of the typed reason.
+        pack:
+          $ref: '#/components/schemas/NotificationSeasonPack'
         condition:
           type: string
           description: The policy condition of download.attention (DLD-057).
@@ -21192,6 +21200,26 @@ components:
           type: string
         reason:
           type: string
+        reasonCode:
+          type: string
+          description: Stable typed reason for a blocked download.
+        reasonText:
+          type: string
+          description: Human-readable explanation of the typed reason.
+        pack:
+          $ref: '#/components/schemas/NotificationSeasonPack'
+        seriesFolder:
+          type: object
+          description: The directory a pack import changed. The file field represents the first recorded file for a pack.
+          required:
+            - rootId
+            - path
+          properties:
+            rootId:
+              type: string
+            path:
+              type: string
+              description: Series folder relative to the root.
         targets:
           type: array
           items:
@@ -21236,6 +21264,36 @@ components:
         fromScan:
           type: boolean
           description: True when a library scan found and linked the file.
+    NotificationSeasonPack:
+      type: object
+      required:
+        - series
+        - season
+        - episodes
+      properties:
+        series:
+          type: string
+        season:
+          type: integer
+        episodes:
+          type: array
+          items:
+            type: object
+            required:
+              - number
+              - result
+            properties:
+              number:
+                type: integer
+              result:
+                type: string
+                description: Human-readable episode outcome.
+              reasonCode:
+                type: string
+                description: Stable typed reason when the episode was not imported.
+              reasonText:
+                type: string
+                description: Human-readable explanation of the typed reason.
     NotificationHealthData:
       type: object
       required:

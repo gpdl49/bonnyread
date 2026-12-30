@@ -10215,6 +10215,11 @@ export interface components {
             downloadId: string;
             releaseTitle: string;
             reason?: string;
+            /** @description Stable typed reason for a blocked download. */
+            reasonCode?: string;
+            /** @description Human-readable explanation of the typed reason. */
+            reasonText?: string;
+            pack?: components["schemas"]["NotificationSeasonPack"];
             /** @description The policy condition of download.attention (DLD-057). */
             condition?: string;
             targets: {
@@ -10254,6 +10259,17 @@ export interface components {
             downloadId?: string;
             releaseTitle?: string;
             reason?: string;
+            /** @description Stable typed reason for a blocked download. */
+            reasonCode?: string;
+            /** @description Human-readable explanation of the typed reason. */
+            reasonText?: string;
+            pack?: components["schemas"]["NotificationSeasonPack"];
+            /** @description The directory a pack import changed. The file field represents the first recorded file for a pack. */
+            seriesFolder?: {
+                rootId: string;
+                /** @description Series folder relative to the root. */
+                path: string;
+            };
             targets: {
                 itemId: string;
                 slot: string;
@@ -10272,6 +10288,19 @@ export interface components {
             transferMethod: string;
             /** @description True when a library scan found and linked the file. */
             fromScan?: boolean;
+        };
+        NotificationSeasonPack: {
+            series: string;
+            season: number;
+            episodes: {
+                number: number;
+                /** @description Human-readable episode outcome. */
+                result: string;
+                /** @description Stable typed reason when the episode was not imported. */
+                reasonCode?: string;
+                /** @description Human-readable explanation of the typed reason. */
+                reasonText?: string;
+            }[];
         };
         NotificationHealthData: {
             id: string;

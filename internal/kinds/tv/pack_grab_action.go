@@ -5,6 +5,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 
 	"context"
 	"encoding/json"
@@ -64,6 +65,9 @@ func (s *Search) GrabSeasonPack(ctx context.Context, tx *store.Tx, job *rivertyp
 	}
 	if created {
 		if err := PublishDownload(ctx, tx, row, "created"); err != nil {
+			return downloads.PackReservation{}, err
+		}
+		if err := notifyPack(ctx, tx, row.ID, contract.Grabbed, principal.UserID); err != nil {
 			return downloads.PackReservation{}, err
 		}
 	}

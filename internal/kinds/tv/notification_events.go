@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
 )
 
 type NotificationAudience struct{}
@@ -41,6 +42,28 @@ func (NotificationAudience) CanReceive(ctx context.Context, catalog *ent.Client,
 	if err != nil {
 		return false, err
 	}
+	// A provider identity merge may move the episode's live placement.
+	// Pack details also require access to the originally reserved root.
+	var data struct {
+		DownloadID string          `json:"downloadId"`
+		Pack       json.RawMessage `json:"pack"`
+	}
+	if json.Unmarshal(source.Data, &data) == nil && len(data.Pack) > 0 {
+		pack, err := catalog.TVPackDownload.Query().Where(tvpackdownload.DownloadIDEQ(data.DownloadID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		pinned, err := PackRootTarget(ctx, catalog, pack.RootFolderID)
+		if err != nil {
+			return false, err
+		}
+		if access.Authorize(principal, "library:read", &pinned) != nil {
+			return false, nil
+		}
+	}
 	target.OwnerID = source.OwnerID
 	// TV activity is scoped by media kind. Notifications expose episode
 	// acquisition details, which also require access to the placement's group.
@@ -53,6 +76,22 @@ func (NotificationAudience) CanReceive(ctx context.Context, catalog *ent.Client,
 // NotifyObservation reports a phase that needs attention. The caller must
 // have just moved the row to it in tx, or the notification would repeat.
 func NotifyObservation(ctx context.Context, tx *store.Tx, row *ent.Download, owner string) error {
+	if row.Phase != download.PhaseFailed && row.Phase != download.PhaseImportBlocked {
+		return nil
+	}
+	isPack, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.DownloadIDEQ(row.ID)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if isPack {
+		switch row.Phase {
+		case download.PhaseFailed:
+			return notifyPack(ctx, tx, row.ID, contract.DownloadFailed, owner)
+		case download.PhaseImportBlocked:
+			return notifyPack(ctx, tx, row.ID, contract.ManualInteraction, owner)
+		}
+		return nil
+	}
 	var kind string
 	switch row.Phase {
 	case download.PhaseFailed:
@@ -94,28 +133,24 @@ func NotifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Dow
 	case contract.DownloadFailed:
 		data["reason"], severity = scrub(row.Detail), "error"
 	case contract.ManualInteraction:
-		data["reason"], severity = scrub(row.Detail), "warning"
-		data["actions"] = []string{}
+		data["reason"] = scrub(row.Detail)
+		retry := row.SourcePath != "" && row.LibraryPath != "" && row.Sha256 != "" && row.RootFolderID != nil &&
+			store.CheckTVDownloadResumable(row) == nil
+		return downloads.PublishBlockNotice(ctx, tx, owner, row.Detail, retry, subject, data)
 	}
 	if file != nil {
-		data["file"] = map[string]any{
-			"id": strconv.FormatInt(file.ID, 10), "rootId": file.RootFolderID,
-			"path": scrub(file.Path), "sizeBytes": file.SizeBytes,
-		}
-		data["source"], data["sourcePath"], data["transferMethod"] = "download", scrub(row.SourcePath), importing.TransferMethod(file)
-		if file.TransferSourceKey != nil {
-			data["inode"] = *file.TransferSourceKey
-		}
+		addDownloadFile(data, row, file, scrub)
 	}
-	payload, err := json.Marshal(data)
-	if err != nil {
-		return err
+	return downloads.PublishNotice(ctx, tx, kind, owner, severity, subject, data)
+}
+
+func addDownloadFile(data map[string]any, row *ent.Download, file *ent.CatalogFile, scrub func(string) string) {
+	data["file"] = map[string]any{
+		"id": strconv.FormatInt(file.ID, 10), "rootId": file.RootFolderID,
+		"path": scrub(file.Path), "sizeBytes": file.SizeBytes,
 	}
-	actor := contract.Actor{Type: "system", ID: "download"}
-	if owner != "" {
-		actor = contract.Actor{Type: "user", ID: owner}
+	data["source"], data["sourcePath"], data["transferMethod"] = "download", scrub(row.SourcePath), importing.TransferMethod(file)
+	if file.TransferSourceKey != nil {
+		data["inode"] = *file.TransferSourceKey
 	}
-	return tx.Publish(ctx, "notifications", kind, contract.Source{
-		Actor: actor, Subject: subject, OwnerID: owner, Severity: severity, Data: payload,
-	})
 }
