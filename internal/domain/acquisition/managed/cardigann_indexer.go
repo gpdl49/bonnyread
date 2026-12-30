@@ -58,6 +58,10 @@ func (app *Service) cardigannIndexer(ctx context.Context, row *ent.Indexer, prox
 		if solver == nil {
 			return client.Do(req)
 		}
+		// The engine represents an empty GET body as http.NoBody.
+		if req.Body == http.NoBody {
+			req.Body = nil
+		}
 		resp, _, err := solver.Do(client, req, acquisition.IsChallenge, beforeReplay)
 		return resp, err
 	})
