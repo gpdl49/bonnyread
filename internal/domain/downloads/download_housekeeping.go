@@ -127,7 +127,7 @@ func (jobs *Jobs) listDownloadClients(ctx context.Context) ([]string, error) {
 		}
 		// A listing that collapsed, or the first after a restart, proves no
 		// absence (DLD-020).
-		if !jobs.snapshots.observe(torrenttransport.MovieClientID+":all", snapshot) {
+		if !jobs.snapshots.observe(torrenttransport.MovieClientID+":all", snapshot, jobs.clock()) {
 			return nil, errors.Join(dlhousekeeping.ErrIncomplete, errors.New("the torrent listing has no comparable predecessor"))
 		}
 		snapshots = append(snapshots, snapshot)

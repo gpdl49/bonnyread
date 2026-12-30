@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -49,6 +50,11 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 	match, ambiguous := found.Match(dlclient.ClientRef(known), row.ID)
 	if match == nil || ambiguous {
 		return work.recordObservation(ctx, row, observation)
+	}
+	if err := downloads.VerifyTorrentTarget(ctx, work.app.store.Catalog, row.TorrentTarget); errors.Is(err, downloads.ErrClientTargetChanged) {
+		return work.blockClientSubmission(ctx, row)
+	} else if err != nil {
+		return err
 	}
 	row, failure, err := work.applyDownloadPolicy(ctx, row, downloads.TorrentPolicySubject(client.Adapter, "movie"), match)
 	if err != nil {
@@ -221,7 +227,8 @@ func (app *App) libraryShares(ctx context.Context, row *ent.Download) (bool, err
 // The library supplies the evidence used for delete-data decisions.
 func (work attempt) seed(ctx context.Context) error {
 	service := downloads.NewSeedingAttempt(work.app.store, work.app.downloadDir, work.job.Args.Target, work.job.Args.TorrentTarget, work.complete,
-		work.app.torrentClient, work.app.clock, work.app.libraryShares, work.overlapsLibrary, work.enqueueSeed,
+		work.app.torrentClient, work.app.clock, &work.app.clientSnapshots, work.app.downloadNetwork,
+		work.app.libraryShares, work.overlapsLibrary, work.enqueueSeed,
 		func(ctx context.Context, tx *store.Tx, id string, version int64) error {
 			return publishChange(ctx, tx, "activity", "download", id, "updated", version)
 		})

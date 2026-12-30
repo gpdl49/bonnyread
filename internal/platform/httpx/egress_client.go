@@ -64,3 +64,16 @@ func (c *EgressClient) CloseIdleConnections() {
 	defer c.mu.Unlock()
 	c.client.CloseIdleConnections()
 }
+
+// ProbeTarget uses the same configured route and TLS policy as Do.
+func (c *EgressClient) ProbeTarget(ctx context.Context, origin string) (ProbeTarget, bool) {
+	policy, route := c.policy, "direct"
+	if c.resolve != nil {
+		proxy, revision, err := c.resolve(ctx)
+		if err != nil {
+			return ProbeTarget{}, false
+		}
+		policy.Proxy, route = proxy, revision
+	}
+	return NewProbeTarget(origin, policy, route)
+}

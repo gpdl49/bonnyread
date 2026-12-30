@@ -85,10 +85,24 @@ func (work *Submission) blackholeWaiting(ctx context.Context, row *ent.Download,
 		return work.blackholeRetry(ctx, row, "blackhole_waiting")
 	}
 	sec, nsec := id.Time().UnixTime()
-	if time.Since(time.Unix(sec, nsec)) < time.Duration(limit)*time.Second {
+	if work.clock().Sub(time.Unix(sec, nsec)) < time.Duration(limit)*time.Second {
 		return work.blackholeRetry(ctx, row, "blackhole_waiting")
 	}
 	if fail {
+		if err := VerifyTorrentTarget(ctx, work.store.Catalog, row.TorrentTarget); errors.Is(err, ErrClientTargetChanged) {
+			return work.blockTarget(ctx, row)
+		} else if err != nil {
+			return err
+		}
+		degraded := work.degraded(ctx, row)
+		if err := VerifyTorrentTarget(ctx, work.store.Catalog, row.TorrentTarget); errors.Is(err, ErrClientTargetChanged) {
+			return work.blockTarget(ctx, row)
+		} else if err != nil {
+			return err
+		}
+		if degraded {
+			return work.blackholeRetry(ctx, row, "blackhole_waiting")
+		}
 		return work.record(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "max_age"}, "", 0)
 	}
 	return work.blackholeRetry(ctx, row, "max_age")

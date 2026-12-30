@@ -98,7 +98,7 @@ func (work attempt) downloadPolicy() *downloads.PolicyAttempt {
 		row, requester = work.job.JobRow, work.job.Args.Requester
 	}
 	return downloads.NewPolicyAttempt(work.app.store, work.app.downloadWorkers(), &work.app.clientSnapshots,
-		work.fence, row, requester, observationDelay, importing.ReasonClassifier)
+		work.fence, row, requester, observationDelay, work.app.clock, work.app.downloadNetwork, importing.ReasonClassifier)
 }
 
 func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, subject downloads.PolicySubject, obs *dlclient.Observation) (*ent.Download, *downloads.PolicyFailure, error) {

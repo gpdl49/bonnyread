@@ -5,6 +5,7 @@ import (
 
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/metainfo"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -53,11 +55,15 @@ type PolicySubject struct {
 	stopper          dlclient.Stopper
 	labeler          dlclient.Labeler
 	reannouncer      dlclient.Reannouncer
+	connectivity     func(context.Context) (bool, error)
 }
 
 func TorrentPolicySubject(adapter dlclient.TorrentAdapter, MediaKind string) PolicySubject {
 	subject := PolicySubject{Caps: adapter.Caps(), ClientID: PolicyClientTorrent, PollID: torrenttransport.MovieClientID,
 		MediaKind: MediaKind, Blackhole: adapter.Kind == dlclient.Blackhole}
+	if status, ok := adapter.Connectivity(); ok {
+		subject.connectivity = status.TorrentDisconnected
+	}
 	// The adapter implements every optional interface; Caps says which ones
 	// the transport behind it supports (DLD-017, DLD-018).
 	if subject.Caps.Stop {
@@ -162,9 +168,24 @@ type reannounceStep struct {
 	fire bool
 }
 
-// reannounce advances the loop by one observation.
-func reannounce(ctx context.Context, row *ent.Download, subject PolicySubject, obs *dlclient.Observation, now time.Time) reannounceStep {
+// advanceReannounce defers the existing retry window by the unobserved
+// portion of this step. Persisting the adjusted time keeps the remaining
+// delay intact across worker restarts.
+func advanceReannounce(row *ent.Download, subject PolicySubject, obs *dlclient.Observation,
+	now time.Time, elapsed time.Duration, healthState policy.Health) reannounceStep {
 	step := reannounceStep{attempts: row.ReannounceAttempts, at: row.ReannouncedAt}
+	if step.at != nil && row.ObservedAt != nil && step.at.Before(now) {
+		at := step.at.Add(max(now.Sub(*row.ObservedAt)-elapsed, 0))
+		step.at = &at
+	}
+	if healthState.Degraded() {
+		return step
+	}
+	return reannounce(row, subject, obs, now, step)
+}
+
+// reannounce advances the loop by one observation.
+func reannounce(row *ent.Download, subject PolicySubject, obs *dlclient.Observation, now time.Time, step reannounceStep) reannounceStep {
 	private := MergePrivate(row.Private, obs.Private)
 	if subject.reannouncer == nil || row.ClientID == "" || private == nil || !*private ||
 		obs.Tracker != dlclient.TrackerUnregistered || step.attempts >= ReannounceLimit {
@@ -189,6 +210,73 @@ func reannounce(ctx context.Context, row *ent.Download, subject PolicySubject, o
 	return step
 }
 
+type policyPlan struct {
+	clocks  policy.Clocks
+	loop    reannounceStep
+	blocked *time.Time
+	result  policy.Result
+}
+
+func (work *PolicyAttempt) plan(row *ent.Download, sel policy.Selection, subject PolicySubject, obs *dlclient.Observation,
+	now time.Time, state policy.Health, reasonClass func(string) string, simulate bool) policyPlan {
+	plan := policyPlan{clocks: clocksOf(row), loop: reannounceStep{attempts: row.ReannounceAttempts, at: row.ReannouncedAt},
+		blocked: row.BlockedSince}
+	downloading := row.Phase == download.PhaseDownloading
+	if obs != nil && downloading {
+		elapsed := state.ObservationElapsed(now, row.ObservedAt, work.pollDelay)
+		if row.Detail == "client_observation_unavailable" {
+			elapsed = 0
+		}
+		plan.clocks = policy.Advance(plan.clocks, policy.Step{Obs: *obs, Caps: subject.Caps, Elapsed: elapsed, Poll: work.pollDelay, Health: state}, sel)
+		plan.loop = advanceReannounce(row, subject, obs, now, elapsed, state)
+		if plan.loop.holding {
+			// The unregistered clock starts only after the loop (DLD-102).
+			plan.clocks.Unregistered = 0
+		}
+	}
+	switch {
+	case row.Phase != download.PhaseImportBlocked:
+		plan.blocked = nil
+	case plan.blocked == nil:
+		plan.blocked = &now
+	}
+	timing := policy.Timing{Now: now, Health: state, Downloading: downloading, BlockedSince: plan.blocked,
+		ReasonClass: reasonClass(row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
+	if row.CreatedAt != nil {
+		timing.GrabbedAt = *row.CreatedAt
+	}
+	plan.result = policy.Evaluate(sel, plan.clocks, timing, episodesOf(row), row.StoppedByPolicy, simulate)
+	return plan
+}
+
+func destructivePolicy(result policy.Result) bool {
+	return slices.ContainsFunc(result.Decisions, func(decision policy.Decision) bool {
+		return !decision.Simulated && (decision.Action == policy.Fail || decision.Action == policy.Stop)
+	})
+}
+
+func policyNetworkDemand(row *ent.Download, sel policy.Selection, obs *dlclient.Observation, plan policyPlan) health.ProbeDemand {
+	if destructivePolicy(plan.result) {
+		return health.NetworkAction
+	}
+	if plan.loop.fire || plan.loop.holding {
+		return health.NetworkClock
+	}
+	before := clocksOf(row)
+	for condition := range sel {
+		if condition == policy.NoProgress && obs != nil && row.TorrentObservation != nil &&
+			obs.Downloaded > row.TorrentObservation.Downloaded {
+			continue
+		}
+		if plan.clocks.Value(condition) > before.Value(condition) {
+			return health.NetworkClock
+		}
+	}
+	return health.NetworkCached
+}
+
+var errPolicyNeedsFreshHealth = errors.New("download policy needs fresh network health")
+
 // policyAction is one decision and what became of it.
 type policyAction struct {
 	decision    policy.Decision
@@ -202,7 +290,7 @@ type policyAction struct {
 // conditions (max_age, import_blocked) can fire. It returns the updated row
 // and a real fail decision, if any.
 func (work *PolicyAttempt) Apply(ctx context.Context, row *ent.Download, subject PolicySubject, obs *dlclient.Observation) (*ent.Download, *PolicyFailure, error) {
-	now := time.Now().UTC()
+	now := work.clock().UTC()
 	policies, simulate, err := LoadPolicies(ctx, work.store.Catalog)
 	if err != nil {
 		return nil, nil, err
@@ -211,9 +299,13 @@ func (work *PolicyAttempt) Apply(ctx context.Context, row *ent.Download, subject
 	if err != nil {
 		return nil, nil, err
 	}
+	d, completion := PolicyDownload(row, subject, obs)
+	selected := policy.Select(policies, d, subject.Caps, completion)
+	demand := policyNetworkDemand(row, selected, obs, work.plan(row, selected, subject, obs, now, policy.Health{}, reasonClass, simulate))
+	healthState, network := work.snapshots.policyHealth(ctx, now, row, subject, work.network, demand)
 	var updated *ent.Download
 	var failure *PolicyFailure
-	err = work.store.Transact(ctx, func(tx *store.Tx) error {
+	apply := func(tx *store.Tx) error {
 		if err := work.store.CheckFence(ctx, tx, work.fence, work.attempt); err != nil {
 			return err
 		}
@@ -226,37 +318,18 @@ func (work *PolicyAttempt) Apply(ctx context.Context, row *ent.Download, subject
 		}
 		d, completion := PolicyDownload(row, subject, obs)
 		sel := policy.Select(policies, d, subject.Caps, completion)
-		clocks := clocksOf(row)
-		downloading := row.Phase == download.PhaseDownloading
-		if obs != nil && downloading {
-			var elapsed time.Duration
-			if row.ObservedAt != nil {
-				elapsed = now.Sub(*row.ObservedAt)
-			}
-			clocks = policy.Advance(clocks, policy.Step{Obs: *obs, Caps: subject.Caps, Elapsed: elapsed, Poll: work.pollDelay,
-				Health: policy.Health{ClientDegraded: work.snapshots.Degraded(subject.PollID)}}, sel)
-		}
-		loop := reannounceStep{attempts: row.ReannounceAttempts, at: row.ReannouncedAt}
-		if obs != nil && downloading {
-			loop = reannounce(ctx, row, subject, obs, now)
-			if loop.holding {
-				// The unregistered clock starts only after the loop (DLD-102).
-				clocks.Unregistered = 0
+		if subject.ClientID == PolicyClientNZBFast && network.Degraded() {
+			if err := RememberNetworkOutage(ctx, tx, row.ID, network.Reason); err != nil {
+				return err
 			}
 		}
-		blocked := row.BlockedSince
-		switch {
-		case row.Phase != download.PhaseImportBlocked:
-			blocked = nil
-		case blocked == nil:
-			blocked = &now
+		plan := work.plan(row, sel, subject, obs, now, healthState, reasonClass, simulate)
+		clocks, loop, blocked, result := plan.clocks, plan.loop, plan.blocked, plan.result
+		// Client-action completion can change policy episodes between the
+		// preview and this fenced read. Refresh outside the transaction.
+		if demand != health.NetworkAction && destructivePolicy(result) {
+			return errPolicyNeedsFreshHealth
 		}
-		timing := policy.Timing{Now: now, Downloading: downloading, BlockedSince: blocked,
-			ReasonClass: reasonClass(row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
-		if row.CreatedAt != nil {
-			timing.GrabbedAt = *row.CreatedAt
-		}
-		result := policy.Evaluate(sel, clocks, timing, episodesOf(row), row.StoppedByPolicy, simulate)
 		episodes := episodeList(result.Episodes)
 		if obs == nil && len(result.Decisions) == 0 && slices.Equal(episodes, row.PolicyEpisodes) &&
 			((blocked == nil) == (row.BlockedSince == nil)) {
@@ -332,7 +405,13 @@ func (work *PolicyAttempt) Apply(ctx context.Context, row *ent.Download, subject
 				Action: ClientReannounce, Ref: row.ClientID})
 		}
 		return nil
-	})
+	}
+	err = work.store.Transact(ctx, apply)
+	if errors.Is(err, errPolicyNeedsFreshHealth) {
+		demand = health.NetworkAction
+		healthState, network = work.snapshots.policyHealth(ctx, now, row, subject, work.network, demand)
+		err = work.store.Transact(ctx, apply)
+	}
 	if err != nil {
 		return nil, nil, err
 	}

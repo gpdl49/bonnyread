@@ -307,7 +307,11 @@ func tvPlanRefusal(err error) string {
 }
 
 func (work attempt) recordTV(ctx context.Context, row *ent.Download, next store.TVObservation, action string, delay time.Duration) error {
+	outage := work.app.usenetOutage(ctx, row, next.Detail)
 	return work.complete(ctx, func(tx *store.Tx) error {
+		if err := rememberUsenetOutage(ctx, tx, row, outage); err != nil {
+			return err
+		}
 		return work.applyTV(ctx, tx, row, next, action, delay)
 	})
 }
@@ -370,7 +374,11 @@ func (app *App) tvGrabEnded(ctx context.Context, tx *store.Tx, after *ent.Downlo
 		if err != nil {
 			return err
 		}
-		if !fromPolicy {
+		block, err := blocklistNativeFailure(ctx, tx, after.ID, after.Detail)
+		if err != nil {
+			return err
+		}
+		if !fromPolicy && block {
 			if err := downloads.BlocklistDownload(ctx, tx, after, after.Detail, after.TorrentTarget != ""); err != nil {
 				return err
 			}

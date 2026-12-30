@@ -408,7 +408,11 @@ func (work attempt) recordObservation(ctx context.Context, row *ent.Download, ob
 }
 
 func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, observation nzbfast.Observation, effect *placement.Effect, next string, delay time.Duration) error {
+	outage := work.app.usenetOutage(ctx, row, observation.Detail)
 	return work.complete(ctx, func(tx *store.Tx) error {
+		if err := rememberUsenetOutage(ctx, tx, row, outage); err != nil {
+			return err
+		}
 		if effect != nil {
 			movieID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID)
 			if err != nil {
@@ -470,9 +474,18 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 					failed = err
 				} else if fromPolicy {
 					failed = work.policyFailed(ctx, tx, row, downloads.NZBFastPolicySubject("movie"), observation.Detail, options)
-				} else if failed = downloads.BlocklistDownload(ctx, tx, row, observation.Detail); failed == nil && work.job.Args.Requester == "" {
-					// Automatic grabs search again (DLD-089 step 4).
-					failed = work.app.requestTargetRedownloads(ctx, tx, row.ID, time.Now().UTC())
+				} else {
+					block, err := blocklistNativeFailure(ctx, tx, row.ID, observation.Detail)
+					if err != nil {
+						return err
+					}
+					if block {
+						failed = downloads.BlocklistDownload(ctx, tx, row, observation.Detail)
+					}
+					if failed == nil && work.job.Args.Requester == "" {
+						// Automatic grabs search again (DLD-089 step 4).
+						failed = work.app.requestTargetRedownloads(ctx, tx, row.ID, time.Now().UTC())
+					}
 				}
 				if failed != nil {
 					return failed

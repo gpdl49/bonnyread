@@ -23,6 +23,7 @@ import (
 
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/sources"
@@ -159,6 +160,7 @@ type App struct {
 	keepCompleted   bool
 	keepFailed      bool
 	downloadJobs    *downloads.Jobs
+	networkHealth   *health.NetworkCheck
 	clientSnapshots downloads.ClientSnapshots // each download client's last listing size
 	torrent         torrenttransport.Clients
 	files           mediaRoots

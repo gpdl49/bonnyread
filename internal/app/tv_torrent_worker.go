@@ -119,6 +119,11 @@ func (work attempt) observeTVTorrent(ctx context.Context, row *ent.Download, ada
 	}
 	observation := downloads.TorrentObservation(found, row.ID, known)
 	if match, ambiguous := found.Match(dlclient.ClientRef(known), row.ID); match != nil && !ambiguous {
+		if err := downloads.VerifyTorrentTarget(ctx, work.app.store.Catalog, row.TorrentTarget); errors.Is(err, downloads.ErrClientTargetChanged) {
+			return work.blockClientSubmission(ctx, row)
+		} else if err != nil {
+			return err
+		}
 		updated, failure, err := work.applyDownloadPolicy(ctx, row, downloads.TorrentPolicySubject(adapter, "tv"), match)
 		if err != nil {
 			return err

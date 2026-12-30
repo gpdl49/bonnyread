@@ -68,6 +68,10 @@ type Policy struct {
 	BeforeRequest func(context.Context) error
 }
 
+func (p Policy) allowsPrivate() bool {
+	return p.Class == AdminConfigured || (p.Class == Plugin && p.PluginPrivateNetworks)
+}
+
 type Client struct {
 	policy      Policy
 	client      *http.Client
@@ -109,7 +113,7 @@ func New(policy Policy) (*Client, error) {
 	if policy.Metrics == nil {
 		policy.Metrics = DefaultMetrics
 	}
-	private := policy.Class == AdminConfigured || (policy.Class == Plugin && policy.PluginPrivateNetworks)
+	private := policy.allowsPrivate()
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: policy.RootCAs}
 	if policy.SPKIPin != nil {
 		pin := *policy.SPKIPin
@@ -351,8 +355,7 @@ func publicDialer(dial dialFunc) dialFunc {
 		lastErr := ErrDestination
 		for _, addr := range ips {
 			ip := addr.Unmap()
-			if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() ||
-				sharedIPv4.Contains(ip) || reservedIPv4.Contains(ip) || legacyIPv6.Contains(ip) {
+			if !publicIP(ip) {
 				continue
 			}
 			conn, err := dial(ctx, network, net.JoinHostPort(ip.String(), port))
@@ -363,6 +366,11 @@ func publicDialer(dial dialFunc) dialFunc {
 		}
 		return nil, lastErr
 	}
+}
+
+func publicIP(ip netip.Addr) bool {
+	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !ip.IsLoopback() &&
+		!sharedIPv4.Contains(ip) && !reservedIPv4.Contains(ip) && !legacyIPv6.Contains(ip)
 }
 
 var (

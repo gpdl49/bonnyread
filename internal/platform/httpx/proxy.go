@@ -14,6 +14,13 @@ import (
 	"time"
 )
 
+var (
+	errProxyUnreachable = errors.New("outbound proxy could not reach target")
+	errProxyAuth        = errors.New("outbound proxy authentication rejected")
+	errProxyTarget      = errors.New("outbound proxy CONNECT rejected")
+	errProxyTLS         = errors.New("outbound proxy TLS failed")
+)
+
 type Proxy struct {
 	Kind     string
 	URL      string
@@ -57,7 +64,7 @@ func (p Proxy) url() (*url.URL, error) {
 	return u, nil
 }
 
-func connectDialer(dial dialFunc, proxy *url.URL, roots *x509.CertPool) dialFunc {
+func connectProxy(ctx context.Context, dial dialFunc, network string, proxy *url.URL, roots *x509.CertPool) (net.Conn, error) {
 	port := proxy.Port()
 	if port == "" {
 		port = "80"
@@ -66,10 +73,25 @@ func connectDialer(dial dialFunc, proxy *url.URL, roots *x509.CertPool) dialFunc
 		}
 	}
 	addr := net.JoinHostPort(proxy.Hostname(), port)
+	conn, err := dial(ctx, network, addr)
+	if err != nil || proxy.Scheme != "https" {
+		return conn, err
+	}
+	secured := tls.Client(conn, &tls.Config{
+		ServerName: proxy.Hostname(), RootCAs: roots, MinVersion: tls.VersionTLS12,
+	})
+	if err := secured.HandshakeContext(ctx); err != nil {
+		_ = conn.Close()
+		return nil, errProxyTLS
+	}
+	return secured, nil
+}
+
+func connectDialer(dial dialFunc, proxy *url.URL, roots *x509.CertPool) dialFunc {
 	return func(ctx context.Context, network, destination string) (net.Conn, error) {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		raw, err := dial(ctx, network, addr)
+		raw, err := connectProxy(ctx, dial, network, proxy, roots)
 		if err != nil {
 			return nil, err
 		}
@@ -85,15 +107,6 @@ func connectDialer(dial dialFunc, proxy *url.URL, roots *x509.CertPool) dialFunc
 		deadline, _ := ctx.Deadline()
 		if err := raw.SetDeadline(deadline); err != nil {
 			return nil, err
-		}
-		if proxy.Scheme == "https" {
-			secured := tls.Client(raw, &tls.Config{
-				ServerName: proxy.Hostname(), RootCAs: roots, MinVersion: tls.VersionTLS12,
-			})
-			if err := secured.HandshakeContext(ctx); err != nil {
-				return nil, err
-			}
-			conn = secured
 		}
 		req := &http.Request{
 			Method: http.MethodConnect, URL: &url.URL{Host: destination}, Host: destination, Header: http.Header{},
@@ -111,8 +124,17 @@ func connectDialer(dial dialFunc, proxy *url.URL, roots *x509.CertPool) dialFunc
 		header := &connectHeaderReader{Conn: conn, remaining: 32 << 10}
 		reader := bufio.NewReader(header)
 		resp, err := http.ReadResponse(reader, req)
-		if err != nil || resp.StatusCode != http.StatusOK {
-			return nil, errors.New("outbound proxy CONNECT rejected")
+		if err != nil {
+			return nil, errProxyTarget
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+		case http.StatusProxyAuthRequired:
+			return nil, errProxyAuth
+		case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			return nil, errProxyUnreachable
+		default:
+			return nil, errProxyTarget
 		}
 		header.tunneled = true
 		if !stop() {
