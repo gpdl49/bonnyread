@@ -143,6 +143,67 @@ func TestUndoRenameKeepsLastCopiesAndReportsUnverifiedPublication(t *testing.T) 
 	}
 }
 
+func TestUndoCaseOnlyRenameAfterPublication(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		sensitive bool
+	}{{"case-sensitive", true}, {"case-insensitive", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			const from, to, id, payload = "Before.mkv", "before.mkv", "rename", "movie"
+			path, marker := markedLibrary(t)
+			root, err := OpenLibrary(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer root.Close()
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			must(root.WriteFile(from, []byte(payload), 0600))
+			_, err = root.Lstat(to)
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+			if errors.Is(err, os.ErrNotExist) != tc.sensitive {
+				t.Skip("test filesystem does not use this case behavior")
+			}
+			saved, err := ReadWitness(root, from)
+			must(err)
+			want := Fingerprint{Size: saved.Size}
+			ctx := t.Context()
+			must(StageLibraryMove(ctx, root, id, from, to, want, saved))
+			must(Retire(path, marker, from, id))
+			must(PublishLibraryMove(ctx, root, id, to, want, saved))
+			checkEntries := func(visible string, hidden bool) {
+				t.Helper()
+				entries, err := os.ReadDir(path)
+				must(err)
+				for _, name := range []string{from, to, libraryMoveStage(id, to), RetiredName(from, id)} {
+					var present bool
+					for _, entry := range entries {
+						present = present || entry.Name() == name
+					}
+					want := name == visible || hidden && name != from && name != to
+					if present != want {
+						t.Errorf("directory entry %q present = %v, want %v", name, present, want)
+					}
+				}
+			}
+			checkEntries(to, true)
+			must(UndoLibraryMove(ctx, root, id, from, to, want, saved))
+			must(UndoLibraryMove(ctx, root, id, from, to, want, saved))
+			checkEntries(from, false)
+			content, err := root.ReadFile(from)
+			if err != nil || string(content) != payload {
+				t.Fatalf("restored original = %q: %v", content, err)
+			}
+		})
+	}
+}
+
 func TestJournalReadsOnlyNewPayloadAndChangedPublication(t *testing.T) {
 	f := newTransferFixture(t, ModeRelease)
 	effect := f.effect
