@@ -37,7 +37,7 @@ func (work attempt) downloadTVTorrent(ctx context.Context, row *ent.Download) er
 		return err
 	}
 	if connection == nil || connection.Target != work.job.Args.TorrentTarget || connection.Blackhole != nil {
-		return retry("torrent_client_configuration_changed", observationDelay)
+		return work.blockClientSubmission(ctx, row)
 	}
 	client := downloads.TorrentDownloadClient{Adapter: connection.Adapter}
 	if row.AddIntent {
@@ -86,6 +86,11 @@ func (work attempt) downloadTVTorrent(ctx context.Context, row *ent.Download) er
 		}
 	}
 	if row, err = work.claimTVIntent(ctx, row); err != nil {
+		return err
+	}
+	if err := downloads.VerifyTorrentTarget(ctx, work.app.store.Catalog, row.TorrentTarget); errors.Is(err, downloads.ErrClientTargetChanged) {
+		return work.blockClientSubmission(ctx, row)
+	} else if err != nil {
 		return err
 	}
 	receipt, err := client.Add(ctx, row.ID, data)

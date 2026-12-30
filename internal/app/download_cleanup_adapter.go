@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -24,13 +25,25 @@ func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Downl
 		return err
 	}
 	var itemID int64
+	// A blocked removal is still owned by the original client. Housekeeping
+	// may queue it again when that client is configured.
+	if row.RetentionDetail == downloads.DetailClientTargetChanged {
+		if row.TorrentTarget != "" {
+			current, err := torrenttransport.CurrentTarget(ctx, tx.Catalog)
+			if err != nil || current != row.TorrentTarget {
+				return err
+			}
+		} else if row.UsenetTarget == "" || row.UsenetTarget != app.nzbfastTarget {
+			return nil
+		}
+	}
 	if movie {
 		if itemID, err = downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID); err != nil {
 			return err
 		}
 	}
 	_, err = app.enqueue(ctx, tx, workArgs{Action: downloads.ClientCleanupAction, ItemID: itemID, Target: row.ID,
-		Owner: app.server.OwnerName, TorrentTarget: row.TorrentTarget}, 0)
+		Owner: app.server.OwnerName, TorrentTarget: row.TorrentTarget, UsenetTarget: row.UsenetTarget}, 0)
 	return err
 }
 
@@ -158,6 +171,7 @@ func (app *App) planFailedUsenetCleanup(ctx context.Context, tx *store.Tx, id, r
 func (work attempt) cleanupClient(ctx context.Context) error {
 	cleanup := downloads.NewCleanupAttempt(work.app.store, work.app.downloadDir, work.job.Args.Target,
 		work.job.Args.ItemID == 0, work.job.CreatedAt, observationDelay, work.complete, work.app.torrentClient,
+		work.job.Args.TorrentTarget, work.job.Args.UsenetTarget, work.app.nzbfastTarget,
 		func() (downloads.UsenetRemover, bool) {
 			remover, ok := work.app.downloader.(downloads.UsenetRemover)
 			return remover, ok

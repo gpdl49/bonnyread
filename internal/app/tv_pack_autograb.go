@@ -39,6 +39,9 @@ func (app *App) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *tv
 	if code, err := tvClaimRefusal(err, true); code != "" || err != nil {
 		return nil, code, err
 	}
+	if err := app.captureNZBFastTarget(ctx, tx, pack); err != nil {
+		return nil, "", err
+	}
 	if err := publishTVDownload(ctx, tx, pack, "created"); err != nil {
 		return nil, "", err
 	}

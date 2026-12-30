@@ -155,6 +155,7 @@ type App struct {
 	managed         *managed.Service
 	adoption        *libraryadoption.Library
 	downloader      downloader
+	nzbfastTarget   string
 	keepCompleted   bool
 	keepFailed      bool
 	downloadJobs    *downloads.Jobs

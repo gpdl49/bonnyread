@@ -81,8 +81,17 @@ func (work attempt) downloadTV(ctx context.Context) error {
 	if downloadrow.DownloadTerminal(row.Phase) || row.RootFolderID != nil {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
-	if work.job.Args.TorrentTarget != "" {
+	if row.TorrentTarget != "" || work.job.Args.TorrentTarget != "" {
+		if row.TorrentTarget == "" || (work.job.Args.TorrentTarget != "" && work.job.Args.TorrentTarget != row.TorrentTarget) {
+			return work.blockClientSubmission(ctx, row)
+		}
+		// Jobs without a captured target use the one stored with the grab.
+		work.job.Args.TorrentTarget = row.TorrentTarget
 		return work.downloadTVTorrent(ctx, row)
+	}
+	if row.UsenetTarget == "" || row.UsenetTarget != work.app.nzbfastTarget ||
+		(work.job.Args.UsenetTarget != "" && row.UsenetTarget != work.job.Args.UsenetTarget) {
+		return work.blockClientSubmission(ctx, row)
 	}
 	client, ok := work.app.downloader.(tvDownloader)
 	if !ok {

@@ -487,11 +487,16 @@ func (app *App) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *tvSeas
 			return nil, code, err
 		}
 	}
+	if torrentTarget == "" {
+		if err := app.captureNZBFastTarget(ctx, tx, download); err != nil {
+			return nil, "", err
+		}
+	}
 	if err := publishTVDownload(ctx, tx, download, "created"); err != nil {
 		return nil, "", err
 	}
 	if _, err := app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: download.ID, Owner: app.server.OwnerName,
-		TorrentTarget: torrentTarget}, 0); err != nil {
+		TorrentTarget: torrentTarget, UsenetTarget: download.UsenetTarget}, 0); err != nil {
 		return nil, "", err
 	}
 	slot, err := tx.Catalog.ItemSlot.Get(ctx, slotID)

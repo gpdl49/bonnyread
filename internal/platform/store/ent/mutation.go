@@ -22189,6 +22189,7 @@ type DownloadMutation struct {
 	addversion              *int64
 	retention               *download.Retention
 	torrent_target          *string
+	usenet_target           *string
 	seed_obligation         **model.SeedObligation
 	private                 *bool
 	torrent_observation     **model.TorrentObservation
@@ -23290,6 +23291,55 @@ func (m *DownloadMutation) TorrentTargetCleared() bool {
 func (m *DownloadMutation) ResetTorrentTarget() {
 	m.torrent_target = nil
 	delete(m.clearedFields, download.FieldTorrentTarget)
+}
+
+// SetUsenetTarget sets the "usenet_target" field.
+func (m *DownloadMutation) SetUsenetTarget(s string) {
+	m.usenet_target = &s
+}
+
+// UsenetTarget returns the value of the "usenet_target" field in the mutation.
+func (m *DownloadMutation) UsenetTarget() (r string, exists bool) {
+	v := m.usenet_target
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUsenetTarget returns the old "usenet_target" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldUsenetTarget(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUsenetTarget is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUsenetTarget requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUsenetTarget: %w", err)
+	}
+	return oldValue.UsenetTarget, nil
+}
+
+// ClearUsenetTarget clears the value of the "usenet_target" field.
+func (m *DownloadMutation) ClearUsenetTarget() {
+	m.usenet_target = nil
+	m.clearedFields[download.FieldUsenetTarget] = struct{}{}
+}
+
+// UsenetTargetCleared returns if the "usenet_target" field was cleared in this mutation.
+func (m *DownloadMutation) UsenetTargetCleared() bool {
+	_, ok := m.clearedFields[download.FieldUsenetTarget]
+	return ok
+}
+
+// ResetUsenetTarget resets all changes to the "usenet_target" field.
+func (m *DownloadMutation) ResetUsenetTarget() {
+	m.usenet_target = nil
+	delete(m.clearedFields, download.FieldUsenetTarget)
 }
 
 // SetSeedObligation sets the "seed_obligation" field.
@@ -25138,7 +25188,7 @@ func (m *DownloadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadMutation) Fields() []string {
-	fields := make([]string, 0, 51)
+	fields := make([]string, 0, 52)
 	if m.created_at != nil {
 		fields = append(fields, download.FieldCreatedAt)
 	}
@@ -25198,6 +25248,9 @@ func (m *DownloadMutation) Fields() []string {
 	}
 	if m.torrent_target != nil {
 		fields = append(fields, download.FieldTorrentTarget)
+	}
+	if m.usenet_target != nil {
+		fields = append(fields, download.FieldUsenetTarget)
 	}
 	if m.seed_obligation != nil {
 		fields = append(fields, download.FieldSeedObligation)
@@ -25340,6 +25393,8 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 		return m.Retention()
 	case download.FieldTorrentTarget:
 		return m.TorrentTarget()
+	case download.FieldUsenetTarget:
+		return m.UsenetTarget()
 	case download.FieldSeedObligation:
 		return m.SeedObligation()
 	case download.FieldPrivate:
@@ -25451,6 +25506,8 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldRetention(ctx)
 	case download.FieldTorrentTarget:
 		return m.OldTorrentTarget(ctx)
+	case download.FieldUsenetTarget:
+		return m.OldUsenetTarget(ctx)
 	case download.FieldSeedObligation:
 		return m.OldSeedObligation(ctx)
 	case download.FieldPrivate:
@@ -25661,6 +25718,13 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTorrentTarget(v)
+		return nil
+	case download.FieldUsenetTarget:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUsenetTarget(v)
 		return nil
 	case download.FieldSeedObligation:
 		v, ok := value.(*model.SeedObligation)
@@ -26104,6 +26168,9 @@ func (m *DownloadMutation) ClearedFields() []string {
 	if m.FieldCleared(download.FieldTorrentTarget) {
 		fields = append(fields, download.FieldTorrentTarget)
 	}
+	if m.FieldCleared(download.FieldUsenetTarget) {
+		fields = append(fields, download.FieldUsenetTarget)
+	}
 	if m.FieldCleared(download.FieldSeedObligation) {
 		fields = append(fields, download.FieldSeedObligation)
 	}
@@ -26210,6 +26277,9 @@ func (m *DownloadMutation) ClearField(name string) error {
 		return nil
 	case download.FieldTorrentTarget:
 		m.ClearTorrentTarget()
+		return nil
+	case download.FieldUsenetTarget:
+		m.ClearUsenetTarget()
 		return nil
 	case download.FieldSeedObligation:
 		m.ClearSeedObligation()
@@ -26335,6 +26405,9 @@ func (m *DownloadMutation) ResetField(name string) error {
 		return nil
 	case download.FieldTorrentTarget:
 		m.ResetTorrentTarget()
+		return nil
+	case download.FieldUsenetTarget:
+		m.ResetUsenetTarget()
 		return nil
 	case download.FieldSeedObligation:
 		m.ResetSeedObligation()

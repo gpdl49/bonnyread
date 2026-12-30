@@ -110,6 +110,11 @@ func (worker *tvPackWorker) Work(ctx context.Context, job *river.Job[tvPackArgs]
 	if packSubmissionDone(row.Phase) {
 		return store.Complete(ctx, app.store, fence, job, func(*store.Tx) error { return nil })
 	}
+	if row.UsenetTarget == "" || row.UsenetTarget != app.nzbfastTarget {
+		return store.Complete(ctx, app.store, fence, job, func(tx *store.Tx) error {
+			return recordBlockedSubmission(ctx, tx, row)
+		})
+	}
 	client, ok := app.downloader.(tvDownloader)
 	if !ok {
 		return errors.New("TV pack submission requires NZBFast")

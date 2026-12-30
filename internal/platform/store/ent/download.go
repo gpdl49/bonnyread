@@ -61,6 +61,8 @@ type Download struct {
 	Retention download.Retention `json:"retention,omitempty"`
 	// TorrentTarget holds the value of the "torrent_target" field.
 	TorrentTarget string `json:"torrent_target,omitempty"`
+	// UsenetTarget holds the value of the "usenet_target" field.
+	UsenetTarget string `json:"usenet_target,omitempty"`
 	// SeedObligation holds the value of the "seed_obligation" field.
 	SeedObligation *model.SeedObligation `json:"seed_obligation,omitempty"`
 	// Private holds the value of the "private" field.
@@ -193,7 +195,7 @@ func (*Download) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes, download.FieldAbsentPolls, download.FieldReannounceAttempts, download.FieldMetadataSeconds, download.FieldSlowSeconds, download.FieldSlowEtaSeconds, download.FieldUnregisteredSeconds, download.FieldNoSeedersSeconds, download.FieldExtractAttempts:
 			values[i] = new(sql.NullInt64)
-		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldIndexerID, download.FieldRootFolderID, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldRemoval, download.FieldRetentionDetail, download.FieldOutputPath, download.FieldStagingPath, download.FieldProcessingRuleID:
+		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldIndexerID, download.FieldRootFolderID, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldUsenetTarget, download.FieldRemoval, download.FieldRetentionDetail, download.FieldOutputPath, download.FieldStagingPath, download.FieldProcessingRuleID:
 			values[i] = new(sql.NullString)
 		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt, download.FieldAbsentSince, download.FieldReannouncedAt, download.FieldUnlinkedAt, download.FieldBlockedSince, download.FieldProcessingAt, download.FieldProcessingDeadline:
 			values[i] = new(sql.NullTime)
@@ -342,6 +344,12 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field torrent_target", values[i])
 			} else if value.Valid {
 				_m.TorrentTarget = value.String
+			}
+		case download.FieldUsenetTarget:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field usenet_target", values[i])
+			} else if value.Valid {
+				_m.UsenetTarget = value.String
 			}
 		case download.FieldSeedObligation:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -675,6 +683,9 @@ func (_m *Download) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("torrent_target=")
 	builder.WriteString(_m.TorrentTarget)
+	builder.WriteString(", ")
+	builder.WriteString("usenet_target=")
+	builder.WriteString(_m.UsenetTarget)
 	builder.WriteString(", ")
 	builder.WriteString("seed_obligation=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SeedObligation))

@@ -116,9 +116,13 @@ func (work *CleanupAttempt) Run(ctx context.Context) error {
 	if row.Removal == nil {
 		return done()
 	}
+	if row.UsenetTarget == "" || row.UsenetTarget != work.usenetTarget ||
+		(work.queuedUsenetTarget != "" && row.UsenetTarget != work.queuedUsenetTarget) {
+		return work.recordBlockedCleanup(ctx, row)
+	}
 	remover, ok := work.remover()
 	if !ok {
-		return river.JobSnooze(cleanupRetry)
+		return work.recordBlockedCleanup(ctx, row)
 	}
 	deleteData := *row.Removal == download.RemovalRemoveData
 	detail := RemovalDetail(deleteData)
@@ -164,6 +168,26 @@ func (work *CleanupAttempt) Run(ctx context.Context) error {
 	})
 }
 
+func (work *CleanupAttempt) recordBlockedCleanup(ctx context.Context, row *ent.Download) error {
+	return work.complete(ctx, func(tx *store.Tx) error {
+		if row.RetentionDetail == DetailClientTargetChanged {
+			return nil
+		}
+		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase,
+			func(update *ent.DownloadUpdateOne) { update.SetRetentionDetail(DetailClientTargetChanged) })
+		if err != nil {
+			return err
+		}
+		if err := RecordClientTargetBlocked(ctx, tx, row.ID, "cleanup"); err != nil {
+			return err
+		}
+		if work.tv {
+			return work.publishTV(ctx, tx, updated)
+		}
+		return work.publishActivity(ctx, tx, row.ID, updated.Version)
+	})
+}
+
 // recordCleanup writes the outcome of a removal and publishes it on the
 // Download's own resource.
 func (work *CleanupAttempt) recordCleanup(ctx context.Context, row *ent.Download, change func(*ent.DownloadUpdateOne)) error {
@@ -191,8 +215,9 @@ func (work *CleanupAttempt) findUnacknowledgedTorrent(ctx context.Context, row *
 	if err != nil {
 		return err
 	}
-	if connection == nil || connection.Target != row.TorrentTarget {
-		return river.JobSnooze(cleanupRetry)
+	if connection == nil || connection.Target != row.TorrentTarget ||
+		(work.queuedTorrentTarget != "" && row.TorrentTarget != work.queuedTorrentTarget) {
+		return work.recordBlockedCleanup(ctx, row)
 	}
 	if connection.Blackhole != nil {
 		return done()
