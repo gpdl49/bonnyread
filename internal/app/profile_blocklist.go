@@ -3,11 +3,12 @@ package app
 import (
 	"context"
 	"encoding/base64"
-	"encoding/hex"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -45,19 +46,6 @@ func identityOf(resultID, indexerID string) blockKey {
 	return blockKey{indexerID, resultID}
 }
 
-// normalInfoHash returns a v1 info hash in lower-case hex, or "" when value
-// is not one.
-func normalInfoHash(value string) string {
-	value = strings.ToLower(strings.TrimSpace(value))
-	if len(value) != 40 {
-		return ""
-	}
-	if _, err := hex.DecodeString(value); err != nil {
-		return ""
-	}
-	return value
-}
-
 type blockIndex struct {
 	byKey   map[blockKey]*ent.Blocklist
 	byHash  map[string]*ent.Blocklist
@@ -84,7 +72,7 @@ func loadBlocklist(ctx context.Context, client *ent.Client, now time.Time) (*blo
 
 func (b *blockIndex) lookup(r evaluate.Release) (evaluate.Block, bool) {
 	// The info hash is the torrent identity across indexers (DLD-090).
-	if hash := normalInfoHash(r.InfoHash); hash != "" {
+	if hash := evaluation.NormalInfoHash(r.InfoHash); hash != "" {
 		if row, ok := b.byHash[hash]; ok {
 			return evaluate.Block{ID: row.ID, Reason: row.Reason}, true
 		}
@@ -141,7 +129,7 @@ func blocklistRelease(ctx context.Context, tx *store.Tx, row *ent.Download, reas
 	}
 	hash := ""
 	if protocol == blocklist.ProtocolTorrent {
-		hash = normalInfoHash(row.ClientID)
+		hash = evaluation.NormalInfoHash(row.ClientID)
 	}
 	expires, err := blocklistExpiry(ctx, tx.Catalog, protocol, public, reason, now)
 	if err != nil {
@@ -168,7 +156,7 @@ func blocklistRelease(ctx context.Context, tx *store.Tx, row *ent.Download, reas
 func blocklistExpiry(ctx context.Context, client *ent.Client, protocol blocklist.Protocol, public bool, reason string, now time.Time) (*time.Time, error) {
 	rule, err := client.BlocklistExpiry.Get(ctx, reason)
 	if ent.IsNotFound(err) {
-		return blocklistExpiration(protocol, public, reason, now), nil
+		return evaluation.BlocklistExpiration(protocol, public, reason, now), nil
 	}
 	if err != nil {
 		return nil, err

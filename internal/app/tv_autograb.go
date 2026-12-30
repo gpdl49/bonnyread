@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -216,7 +218,7 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 			}
 		}
 		opt := tvOptions(base, j.source, now)
-		j.decision = snapshot.compiled.Timing(j.decision, evaluateRelease(j.key, j.indexerID, j.release),
+		j.decision = snapshot.compiled.Timing(j.decision, evaluation.EvaluateRelease(j.key, j.indexerID, j.release),
 			snapshot.releaseTarget(j.release.Title), policy, j.window, opt)
 	}
 	for _, j := range judgedAll {

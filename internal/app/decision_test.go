@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -117,16 +119,16 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Second)
 	movie := newTestMovie(t, app.store, store.MovieInput{Title: "Prune Harbor", Year: 2024})
-	expires := blocklistExpiration(blocklist.ProtocolTorrent, true, "no_progress", now.AddDate(0, 0, -30))
-	if expires == nil || !expires.Equal(now) || blocklistExpiration(blocklist.ProtocolTorrent, false, "no_progress", now) != nil ||
-		blocklistExpiration(blocklist.ProtocolUsenet, true, "no_progress", now) != nil ||
-		blocklistExpiration(blocklist.ProtocolTorrent, true, "add_rejected", now) != nil {
+	expires := evaluation.BlocklistExpiration(blocklist.ProtocolTorrent, true, "no_progress", now.AddDate(0, 0, -30))
+	if expires == nil || !expires.Equal(now) || evaluation.BlocklistExpiration(blocklist.ProtocolTorrent, false, "no_progress", now) != nil ||
+		evaluation.BlocklistExpiration(blocklist.ProtocolUsenet, true, "no_progress", now) != nil ||
+		evaluation.BlocklistExpiration(blocklist.ProtocolTorrent, true, "add_rejected", now) != nil {
 		t.Fatalf("DLD-091 expiry: %v", expires)
 	}
 	for _, row := range []struct {
 		key     string
 		expires *time.Time
-	}{{"expired", expires}, {"permanent", nil}, {"active", blocklistExpiration(blocklist.ProtocolTorrent, true, "no_progress", now)}} {
+	}{{"expired", expires}, {"permanent", nil}, {"active", evaluation.BlocklistExpiration(blocklist.ProtocolTorrent, true, "no_progress", now)}} {
 		if err := app.store.Catalog.Blocklist.Create().SetProtocol(blocklist.ProtocolTorrent).SetIndexerID("synthetic").
 			SetReleaseKey(row.key).SetTitle("Synthetic").SetReason("no_progress").SetNillableExpiresAt(row.expires).Exec(ctx); err != nil {
 			t.Fatal(err)
@@ -139,7 +141,7 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 	for _, row := range []struct {
 		key string
 		ts  time.Time
-	}{{"expired", now.Add(-decisionRetention)}, {"active", now.Add(-decisionRetention + time.Second)}} {
+	}{{"expired", now.Add(-evaluation.DecisionRetention)}, {"active", now.Add(-evaluation.DecisionRetention + time.Second)}} {
 		err := app.store.Catalog.ReleaseDecision.Create().SetReleaseKey(row.key).SetIndexerID("synthetic").SetTitle("Synthetic").
 			SetTargetKind(releasedecision.TargetKindSlot).SetItemID(1).SetSlot(Slot).SetItemIds([]int{1}).SetGainItemIds([]int{}).
 			SetVerdict(releasedecision.VerdictReject).SetCodes([]string{}).SetParams([]model.EvaluationFinding{}).
@@ -155,7 +157,7 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := app.store.Transact(ctx, func(tx *store.Tx) error { _, err := pruneEvaluationHistory(ctx, tx, now); return err }); err != nil {
+	if err := app.store.Transact(ctx, func(tx *store.Tx) error { _, err := evaluation.PruneEvaluationHistory(ctx, tx, now); return err }); err != nil {
 		t.Fatal(err)
 	}
 	blocks := app.store.Catalog.Blocklist.Query().Select(blocklist.FieldReleaseKey).StringsX(ctx)

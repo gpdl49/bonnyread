@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"cmp"
 	"context"
@@ -190,7 +191,7 @@ func (snapshot *tvSeasonEvaluation) evaluate(ctx context.Context, row *ent.Index
 	}
 	season := snapshot.target.Season
 	target := snapshot.releaseTarget(release.Title)
-	decision := snapshot.compiled.Evaluate(ctx, evaluateRelease(id, row.ID, release), target, snapshot.options)
+	decision := snapshot.compiled.Evaluate(ctx, evaluation.EvaluateRelease(id, row.ID, release), target, snapshot.options)
 	if decision.Verdict != evaluate.Accept {
 		return decision
 	}

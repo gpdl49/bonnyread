@@ -1,4 +1,4 @@
-package app
+package evaluation
 
 import (
 	"context"
@@ -10,9 +10,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/releasedecision"
 )
 
-// blocklistExpiration implements DLD-091. All first-live Usenet failures
+// BlocklistExpiration implements DLD-091. All first-live Usenet failures
 // are permanent. Future torrent callers can indicate a public torrent.
-func blocklistExpiration(protocol blocklist.Protocol, public bool, reason string, now time.Time) *time.Time {
+func BlocklistExpiration(protocol blocklist.Protocol, public bool, reason string, now time.Time) *time.Time {
 	if protocol == blocklist.ProtocolTorrent && public && reason == "no_progress" {
 		expires := now.UTC().AddDate(0, 0, 30)
 		return &expires
@@ -20,10 +20,10 @@ func blocklistExpiration(protocol blocklist.Protocol, public bool, reason string
 	return nil
 }
 
-// pruneEvaluationHistory removes expired blocklist entries, and release and
-// grab decisions older than decisionRetention. It runs as the
+// PruneEvaluationHistory removes expired blocklist entries, and release and
+// grab decisions older than DecisionRetention. It runs as the
 // evaluation.history housekeeper.
-func pruneEvaluationHistory(ctx context.Context, tx *store.Tx, now time.Time) (int, error) {
+func PruneEvaluationHistory(ctx context.Context, tx *store.Tx, now time.Time) (int, error) {
 	expired, err := tx.Catalog.Blocklist.Delete().Where(blocklist.ExpiresAtLTE(now)).Exec(ctx)
 	if err != nil {
 		return 0, err
@@ -33,7 +33,7 @@ func pruneEvaluationHistory(ctx context.Context, tx *store.Tx, now time.Time) (i
 			return 0, err
 		}
 	}
-	cutoff := now.Add(-decisionRetention)
+	cutoff := now.Add(-DecisionRetention)
 	decisions, err := tx.Catalog.ReleaseDecision.Delete().Where(releasedecision.CreatedAtLTE(cutoff)).Exec(ctx)
 	if err != nil {
 		return 0, err

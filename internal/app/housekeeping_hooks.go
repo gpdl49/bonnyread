@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
@@ -71,7 +73,7 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 			if err := register("evaluation.history", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 				var deleted int
 				err := db.Transact(ctx, func(tx *store.Tx) error {
-					n, err := pruneEvaluationHistory(ctx, tx, now())
+					n, err := evaluation.PruneEvaluationHistory(ctx, tx, now())
 					deleted = n
 					return err
 				})
