@@ -1,8 +1,10 @@
-package store
+package pcdstore
 
 import (
 	"context"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
@@ -14,9 +16,9 @@ import (
 // would change and the conflicts ask would leave pending, and changes
 // nothing (PRF-094).
 func TestPcdPreviewPull(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+		s := openTestStore(t, ctx, t.TempDir(), config)
 		db, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Synthetic", ShortName: "syn", RepoURL: "https://example.test/db", Strategy: merge.StrategyAsk})
 		pcdCheck(t, err)
 		hdr := func(desc string) PcdPullDoc {
@@ -38,8 +40,8 @@ func TestPcdPreviewPull(t *testing.T) {
 			candidate[k] = v
 		}
 		candidate["description"] = pcdValue(t, `"mine"`)
-		pcdCheck(t, s.Transact(ctx, func(tx *Tx) error {
-			_, err := tx.EditPcdEntity(ctx, PcdEdit{EntityID: ids["HDR"], ExpectedRevision: state.Revision, Layer: merge.LayerLocal, Candidate: candidate})
+		pcdCheck(t, s.Transact(ctx, func(tx *store.Tx) error {
+			_, err := s.EditPcdEntity(ctx, tx, PcdEdit{EntityID: ids["HDR"], ExpectedRevision: state.Revision, Layer: merge.LayerLocal, Candidate: candidate})
 			return err
 		}))
 		pinBefore, err := s.ReadPcdPin(ctx, db)
@@ -55,11 +57,11 @@ func TestPcdPreviewPull(t *testing.T) {
 			Dependency: &PcdDependencyTree{URL: "https://github.com/dictionarry-hub/schema", Tag: "1.1.0",
 				PcdTree: PcdTree{Commit: "s1", Files: map[string][]byte{"ops/0.schema.sql": []byte("CREATE TABLE x (id INTEGER)")}}},
 		}, PcdPreviewHooks{
-			Before: func(ctx context.Context, tx *Tx) error {
+			Before: func(ctx context.Context, tx *store.Tx) error {
 				hooked = append(hooked, tx.Catalog.PcdEntity.Query().CountX(ctx))
 				return nil
 			},
-			After: func(ctx context.Context, tx *Tx) error {
+			After: func(ctx context.Context, tx *store.Tx) error {
 				hooked = append(hooked, tx.Catalog.PcdEntity.Query().CountX(ctx))
 				return nil
 			},

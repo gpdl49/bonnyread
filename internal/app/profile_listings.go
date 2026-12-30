@@ -9,9 +9,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/oapi-codegen/nullable"
 )
@@ -41,7 +42,7 @@ func (app *App) ListProfileDatabases(ctx context.Context, params gen.ListProfile
 	if err != nil {
 		return body, err
 	}
-	rows, next, err := app.store.ListPcdDatabases(ctx, after, pcdLimit(params.Limit))
+	rows, next, err := app.pcdRepository().ListPcdDatabases(ctx, after, pcdLimit(params.Limit))
 	if err != nil {
 		return body, err
 	}
@@ -58,7 +59,7 @@ func (app *App) ListProfileDatabaseEntities(ctx context.Context, databaseID int6
 	if err != nil {
 		return body, err
 	}
-	rows, next, err := app.store.ListPcdEntities(ctx, filter)
+	rows, next, err := app.pcdRepository().ListPcdEntities(ctx, filter)
 	if err != nil {
 		return body, profileDatabaseProblem(err)
 	}
@@ -79,7 +80,7 @@ func (app *App) ListProfileDatabaseConflicts(ctx context.Context, databaseID int
 	if err != nil {
 		return body, err
 	}
-	rows, next, err := app.store.ListPcdConflicts(ctx, filter)
+	rows, next, err := app.pcdRepository().ListPcdConflicts(ctx, filter)
 	if err != nil {
 		return body, profileDatabaseProblem(err)
 	}
@@ -103,8 +104,8 @@ func (app *App) ListProfileDatabaseConflicts(ctx context.Context, databaseID int
 // pcdListFilter decodes the filters and cursor of a per-database list. The
 // cursor scope is the list, the database and the sorted, deduplicated kind
 // set, so the order or repetition of `kind` does not change it.
-func pcdListFilter(list string, databaseID int64, kinds *gen.ProfileAggregateFilter, cursor *string, limit *int) (store.PcdListFilter, string, error) {
-	filter := store.PcdListFilter{DatabaseID: databaseID, Limit: pcdLimit(limit)}
+func pcdListFilter(list string, databaseID int64, kinds *gen.ProfileAggregateFilter, cursor *string, limit *int) (pcdstore.PcdListFilter, string, error) {
+	filter := pcdstore.PcdListFilter{DatabaseID: databaseID, Limit: pcdLimit(limit)}
 	var names []string
 	if kinds != nil {
 		for _, k := range *kinds {

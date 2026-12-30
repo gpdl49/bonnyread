@@ -1,7 +1,9 @@
-package store
+package pcdstore
 
 import (
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayprofile"
@@ -10,9 +12,9 @@ import (
 
 // Materialiser fidelity: only_* delay modes and the kindless HDTV-480p.
 func TestPcdMaterialiseFidelity(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+		s := openTestStore(t, ctx, t.TempDir(), config)
 		db, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Synthetic", ShortName: "syn", RepoURL: "https://example.test/db"})
 		pcdCheck(t, err)
 		delay := func(name, protocol string) PcdPullDoc {

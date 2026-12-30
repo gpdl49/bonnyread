@@ -93,7 +93,7 @@ func TestProfileDatabasePublish(t *testing.T) {
 	}
 	// Selecting only the score adds the format's create (PRF-056).
 	scoreDraft := h.core.store.Catalog.PcdPatch.Query().Where(pcdpatch.EntityID(profile), pcdpatch.LayerEQ(pcdpatch.LayerDraft)).OnlyIDX(ctx)
-	plan, err := h.core.store.PlanPcdPublish(ctx, db, []int64{scoreDraft})
+	plan, err := h.core.pcdRepository().PlanPcdPublish(ctx, db, []int64{scoreDraft})
 	if err != nil || len(plan.PatchIDs) != 2 || len(plan.Changes) != 2 {
 		t.Fatalf("closure = %+v, %v", plan, err)
 	}

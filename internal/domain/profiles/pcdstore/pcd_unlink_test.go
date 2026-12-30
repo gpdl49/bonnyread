@@ -1,8 +1,10 @@
-package store
+package pcdstore
 
 import (
 	"errors"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/customformat"
@@ -19,9 +21,9 @@ import (
 // Local and repoints the slot and the local profile's score in one
 // transaction.
 func TestPcdUnlink(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+		s := openTestStore(t, ctx, t.TempDir(), config)
 		local := s.Catalog.PcdDatabase.Create().SetName("Local").SetShortName("local").SetKind(pcddatabase.KindLocal).SetWritable(true).SaveX(ctx).ID
 
 		// An unused database unlinks outright.

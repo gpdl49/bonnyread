@@ -123,7 +123,7 @@ func TestProfileDatabaseLinkAndPullOverHTTP(t *testing.T) {
 	}
 
 	// The schedule finds notify databases due for a check.
-	due, err := h.core.store.PcdDatabasesDue(ctx, row.CheckedAt.AddDate(0, 0, 1))
+	due, err := h.core.pcdRepository().PcdDatabasesDue(ctx, row.CheckedAt.AddDate(0, 0, 1))
 	if err != nil || len(due) != 1 {
 		t.Fatalf("due = %v, %v", due, err)
 	}

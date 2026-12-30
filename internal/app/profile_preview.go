@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd"
@@ -47,7 +49,7 @@ func (app *App) previewProfileDatabase(ctx context.Context, id int64, commit str
 	if commit != "" {
 		target.Branch = ""
 	}
-	prepared, err := pcd.Prepare(ctx, pcdRemote(row), target, app.store, row.AppliedOps)
+	prepared, err := pcd.Prepare(ctx, pcdRemote(row), target, app.pcdRepository(), row.AppliedOps)
 	if err != nil {
 		preview := model.PcdUpdatePreview{Commit: commit, BuiltAt: time.Now().UTC(), Error: safeGitError(err),
 			Changes: []model.PcdPreviewChange{}, Conflicts: []model.PcdPreviewConflict{}, Profiles: []model.PcdPreviewProfileSlot{}}
@@ -58,10 +60,10 @@ func (app *App) previewProfileDatabase(ctx context.Context, id int64, commit str
 		if row.PinnedCommit != nil {
 			preview.FromCommit = *row.PinnedCommit
 		}
-		return app.store.StorePcdUpdatePreview(ctx, id, preview)
+		return app.pcdRepository().StorePcdUpdatePreview(ctx, id, preview)
 	}
 	slots := &previewSlots{newCutoff: app.newCutoffFunc}
-	preview, err := app.store.PreviewPcdPull(ctx, pullApply(row, pcdpull.TriggerManual, prepared, ""), store.PcdPreviewHooks{
+	preview, err := app.pcdRepository().PreviewPcdPull(ctx, pullApply(row, pcdpull.TriggerManual, prepared, ""), pcdstore.PcdPreviewHooks{
 		Before: func(ctx context.Context, tx *store.Tx) error { return slots.measure(ctx, tx, id, false) },
 		After:  func(ctx context.Context, tx *store.Tx) error { return slots.measure(ctx, tx, id, true) },
 	})
@@ -71,7 +73,7 @@ func (app *App) previewProfileDatabase(ctx context.Context, id int64, commit str
 	preview.Profiles = slots.result()
 	slog.InfoContext(ctx, "profile database update preview built", "database", id, "commit", preview.Commit,
 		"changes", len(preview.Changes), "conflicts", len(preview.Conflicts))
-	return app.store.StorePcdUpdatePreview(ctx, id, preview)
+	return app.pcdRepository().StorePcdUpdatePreview(ctx, id, preview)
 }
 
 // previewSlots holds the cutoff-met state of every covered item slot bound

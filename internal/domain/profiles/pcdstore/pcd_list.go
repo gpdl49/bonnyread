@@ -1,4 +1,4 @@
-package store
+package pcdstore
 
 import (
 	"context"
@@ -76,8 +76,8 @@ type PcdListFilter struct {
 }
 
 // ListPcdDatabases returns up to limit databases with ids above after.
-func (store *Store) ListPcdDatabases(ctx context.Context, after int64, limit int) ([]PcdDatabaseSummary, int64, error) {
-	rows, err := store.Catalog.PcdDatabase.Query().Where(pcddatabase.IDGT(after)).
+func (repo *Repository) ListPcdDatabases(ctx context.Context, after int64, limit int) ([]PcdDatabaseSummary, int64, error) {
+	rows, err := repo.db.Catalog.PcdDatabase.Query().Where(pcddatabase.IDGT(after)).
 		Order(ent.Asc(pcddatabase.FieldID)).Limit(limit + 1).All(ctx)
 	if err != nil {
 		return nil, 0, err
@@ -97,7 +97,7 @@ func (store *Store) ListPcdDatabases(ctx context.Context, after int64, limit int
 		DatabaseID int64 `json:"database_id"`
 		Count      int64 `json:"count"`
 	}
-	if err := store.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseIDIn(ids...)).
+	if err := repo.db.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseIDIn(ids...)).
 		GroupBy(pcdentity.FieldDatabaseID).Aggregate(ent.Count()).Scan(ctx, &entityCounts); err != nil {
 		return nil, 0, err
 	}
@@ -105,7 +105,7 @@ func (store *Store) ListPcdDatabases(ctx context.Context, after int64, limit int
 	for _, c := range entityCounts {
 		entities[c.DatabaseID] = c.Count
 	}
-	pending, err := store.pendingByDatabase(ctx, ids)
+	pending, err := repo.pendingByDatabase(ctx, ids)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -121,12 +121,12 @@ func (store *Store) ListPcdDatabases(ctx context.Context, after int64, limit int
 }
 
 // pendingByDatabase counts pending patches per database.
-func (store *Store) pendingByDatabase(ctx context.Context, databases []int64) (map[int64]int64, error) {
+func (repo *Repository) pendingByDatabase(ctx context.Context, databases []int64) (map[int64]int64, error) {
 	var perEntity []struct {
 		EntityID int64 `json:"entity_id"`
 		Count    int64 `json:"count"`
 	}
-	if err := store.Catalog.PcdPatch.Query().
+	if err := repo.db.Catalog.PcdPatch.Query().
 		Where(pcdpatch.StateEQ(pcdpatch.StatePending), pcdpatch.HasEntityWith(pcdentity.DatabaseIDIn(databases...))).
 		GroupBy(pcdpatch.FieldEntityID).Aggregate(ent.Count()).Scan(ctx, &perEntity); err != nil {
 		return nil, err
@@ -143,7 +143,7 @@ func (store *Store) pendingByDatabase(ctx context.Context, databases []int64) (m
 		ID         int64 `json:"id"`
 		DatabaseID int64 `json:"database_id"`
 	}
-	if err := store.Catalog.PcdEntity.Query().Where(pcdentity.IDIn(ids...)).
+	if err := repo.db.Catalog.PcdEntity.Query().Where(pcdentity.IDIn(ids...)).
 		Select(pcdentity.FieldID, pcdentity.FieldDatabaseID).Scan(ctx, &owners); err != nil {
 		return nil, err
 	}
@@ -163,11 +163,11 @@ func (store *Store) pendingByDatabase(ctx context.Context, databases []int64) (m
 // database is an ent not-found error. The entity rows are read before their
 // patches, so the counts may be newer than the returned revision, never
 // older (see ReadPcdEntity).
-func (store *Store) ListPcdEntities(ctx context.Context, filter PcdListFilter) ([]PcdEntitySummary, int64, error) {
-	if err := store.pcdDatabaseExists(ctx, filter.DatabaseID); err != nil {
+func (repo *Repository) ListPcdEntities(ctx context.Context, filter PcdListFilter) ([]PcdEntitySummary, int64, error) {
+	if err := repo.pcdDatabaseExists(ctx, filter.DatabaseID); err != nil {
 		return nil, 0, err
 	}
-	rows, err := store.Catalog.PcdEntity.Query().Where(entityFilter(filter)...).Where(pcdentity.IDGT(filter.After)).
+	rows, err := repo.db.Catalog.PcdEntity.Query().Where(entityFilter(filter)...).Where(pcdentity.IDGT(filter.After)).
 		Order(ent.Asc(pcdentity.FieldID)).Limit(filter.Limit + 1).All(ctx)
 	if err != nil {
 		return nil, 0, err
@@ -188,7 +188,7 @@ func (store *Store) ListPcdEntities(ctx context.Context, filter PcdListFilter) (
 		Layer    pcdpatch.Layer `json:"layer"`
 		State    pcdpatch.State `json:"state"`
 	}
-	if err := store.Catalog.PcdPatch.Query().Where(pcdpatch.EntityIDIn(ids...)).
+	if err := repo.db.Catalog.PcdPatch.Query().Where(pcdpatch.EntityIDIn(ids...)).
 		Select(pcdpatch.FieldEntityID, pcdpatch.FieldLayer, pcdpatch.FieldState).Scan(ctx, &patches); err != nil {
 		return nil, 0, err
 	}
@@ -225,8 +225,8 @@ func (store *Store) ListPcdEntities(ctx context.Context, filter PcdListFilter) (
 // what the client saw or fails its revision check. A patch resolved in
 // between is dropped, so a page may be shorter than limit while more
 // follow; the cursor still advances past it.
-func (store *Store) ListPcdConflicts(ctx context.Context, filter PcdListFilter) ([]PcdConflict, int64, error) {
-	if err := store.pcdDatabaseExists(ctx, filter.DatabaseID); err != nil {
+func (repo *Repository) ListPcdConflicts(ctx context.Context, filter PcdListFilter) ([]PcdConflict, int64, error) {
+	if err := repo.pcdDatabaseExists(ctx, filter.DatabaseID); err != nil {
 		return nil, 0, err
 	}
 	pending := []predicate.PcdPatch{pcdpatch.StateEQ(pcdpatch.StatePending), pcdpatch.HasEntityWith(entityFilter(filter)...)}
@@ -234,7 +234,7 @@ func (store *Store) ListPcdConflicts(ctx context.Context, filter PcdListFilter) 
 		ID       int64 `json:"id"`
 		EntityID int64 `json:"entity_id"`
 	}
-	if err := store.Catalog.PcdPatch.Query().Where(pending...).Where(pcdpatch.IDGT(filter.After)).
+	if err := repo.db.Catalog.PcdPatch.Query().Where(pending...).Where(pcdpatch.IDGT(filter.After)).
 		Order(ent.Asc(pcdpatch.FieldID)).Limit(filter.Limit+1).
 		Select(pcdpatch.FieldID, pcdpatch.FieldEntityID).Scan(ctx, &page); err != nil {
 		return nil, 0, err
@@ -256,7 +256,7 @@ func (store *Store) ListPcdConflicts(ctx context.Context, filter PcdListFilter) 
 			entityIDs = append(entityIDs, p.EntityID)
 		}
 	}
-	entities, err := store.Catalog.PcdEntity.Query().Where(pcdentity.IDIn(entityIDs...)).All(ctx)
+	entities, err := repo.db.Catalog.PcdEntity.Query().Where(pcdentity.IDIn(entityIDs...)).All(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -264,7 +264,7 @@ func (store *Store) ListPcdConflicts(ctx context.Context, filter PcdListFilter) 
 	for _, e := range entities {
 		byID[e.ID] = e
 	}
-	rows, err := store.Catalog.PcdPatch.Query().Where(pcdpatch.IDIn(ids...), pcdpatch.StateEQ(pcdpatch.StatePending)).
+	rows, err := repo.db.Catalog.PcdPatch.Query().Where(pcdpatch.IDIn(ids...), pcdpatch.StateEQ(pcdpatch.StatePending)).
 		Order(ent.Asc(pcdpatch.FieldID)).All(ctx)
 	if err != nil {
 		return nil, 0, err
@@ -298,8 +298,8 @@ func nextAfter(more bool, last int64) int64 {
 	return 0
 }
 
-func (store *Store) pcdDatabaseExists(ctx context.Context, id int64) error {
-	_, err := store.Catalog.PcdDatabase.Query().Where(pcddatabase.ID(id)).OnlyID(ctx)
+func (repo *Repository) pcdDatabaseExists(ctx context.Context, id int64) error {
+	_, err := repo.db.Catalog.PcdDatabase.Query().Where(pcddatabase.ID(id)).OnlyID(ctx)
 	return err
 }
 

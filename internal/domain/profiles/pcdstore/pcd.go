@@ -1,4 +1,4 @@
-package store
+package pcdstore
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
@@ -127,7 +129,7 @@ type PcdWriteResult struct {
 }
 
 // CreatePcdDatabase stores a linked profile database.
-func (tx *Tx) CreatePcdDatabase(ctx context.Context, spec PcdDatabaseSpec) (int64, error) {
+func (repo *Repository) CreatePcdDatabase(ctx context.Context, tx *store.Tx, spec PcdDatabaseSpec) (int64, error) {
 	strategy := spec.Strategy
 	if strategy == "" {
 		strategy = merge.StrategyOverride
@@ -142,8 +144,8 @@ func (tx *Tx) CreatePcdDatabase(ctx context.Context, spec PcdDatabaseSpec) (int6
 
 // CreatePcdEntity seeds an upstream entity in an unpinned database.
 // Its name is upstream["name"], which must be a JSON string.
-func (tx *Tx) CreatePcdEntity(ctx context.Context, databaseID int64, kind merge.Aggregate, upstream map[string]merge.Value) (int64, error) {
-	database, err := tx.lockPcdDatabase(ctx, databaseID)
+func (repo *Repository) CreatePcdEntity(ctx context.Context, tx *store.Tx, databaseID int64, kind merge.Aggregate, upstream map[string]merge.Value) (int64, error) {
+	database, err := repo.lockPcdDatabase(ctx, tx, databaseID)
 	if err != nil {
 		return 0, err
 	}
@@ -167,7 +169,7 @@ func (tx *Tx) CreatePcdEntity(ctx context.Context, databaseID int64, kind merge.
 }
 
 // LoadPcdEntity reads one entity with its stored patches.
-func (tx *Tx) LoadPcdEntity(ctx context.Context, id int64) (PcdEntityState, error) {
+func (repo *Repository) LoadPcdEntity(ctx context.Context, tx *store.Tx, id int64) (PcdEntityState, error) {
 	row, err := tx.Catalog.PcdEntity.Query().Where(pcdentity.ID(id)).WithDatabase().Only(ctx)
 	if err != nil {
 		return PcdEntityState{}, err
@@ -184,12 +186,12 @@ func (tx *Tx) LoadPcdEntity(ctx context.Context, id int64) (PcdEntityState, erro
 // commits in between leaves the returned revision older than the patches,
 // never newer: a write prepared against it fails its revision check instead
 // of overwriting a state the reader did not see.
-func (store *Store) ReadPcdEntity(ctx context.Context, id int64) (PcdEntityState, error) {
-	row, err := store.Catalog.PcdEntity.Query().Where(pcdentity.ID(id)).WithDatabase().Only(ctx)
+func (repo *Repository) ReadPcdEntity(ctx context.Context, id int64) (PcdEntityState, error) {
+	row, err := repo.db.Catalog.PcdEntity.Query().Where(pcdentity.ID(id)).WithDatabase().Only(ctx)
 	if err != nil {
 		return PcdEntityState{}, err
 	}
-	rows, err := store.Catalog.PcdPatch.Query().Where(pcdpatch.EntityID(id)).All(ctx)
+	rows, err := repo.db.Catalog.PcdPatch.Query().Where(pcdpatch.EntityID(id)).All(ctx)
 	if err != nil {
 		return PcdEntityState{}, err
 	}
@@ -201,22 +203,22 @@ func (store *Store) ReadPcdEntity(ctx context.Context, id int64) (PcdEntityState
 // entity and stores the patch set. Patches of other layers and entities,
 // pending conflicts the write does not touch, and authorship of unchanged
 // patches are preserved.
-func (tx *Tx) EditPcdEntity(ctx context.Context, edit PcdEdit) (PcdWriteResult, error) {
+func (repo *Repository) EditPcdEntity(ctx context.Context, tx *store.Tx, edit PcdEdit) (PcdWriteResult, error) {
 	if edit.ExpectedRevision <= 0 {
 		return PcdWriteResult{}, errNoRevision
 	}
 	if row, err := tx.Catalog.PcdEntity.Get(ctx, edit.EntityID); err != nil {
 		return PcdWriteResult{}, err
 	} else if row.Origin == pcdentity.OriginLocal {
-		return tx.editPcdLocalEntity(ctx, edit)
+		return repo.editPcdLocalEntity(ctx, tx, edit)
 	} else if row.Origin == pcdentity.OriginDetached {
 		// A detached entity is edited as the local create it becomes.
-		if err := tx.refreshDetachedPcdEntityByID(ctx, edit.EntityID); err != nil {
+		if err := repo.refreshDetachedPcdEntityByID(ctx, tx, edit.EntityID); err != nil {
 			return PcdWriteResult{}, err
 		}
-		return tx.editPcdLocalEntity(ctx, edit)
+		return repo.editPcdLocalEntity(ctx, tx, edit)
 	}
-	state, rows, err := tx.lockPcdEntity(ctx, edit.EntityID, edit.ExpectedRevision)
+	state, rows, err := repo.lockPcdEntity(ctx, tx, edit.EntityID, edit.ExpectedRevision)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
@@ -227,7 +229,7 @@ func (tx *Tx) EditPcdEntity(ctx context.Context, edit PcdEdit) (PcdWriteResult, 
 	if edit.Layer == merge.LayerDraft && !state.Writable {
 		return PcdWriteResult{}, fmt.Errorf("%w: database %d is not writable, so it takes no drafts", ErrPcdUnsupported, state.DatabaseID)
 	}
-	db, err := tx.pcdValidationDatabase(ctx, state.DatabaseID)
+	db, err := repo.pcdValidationDatabase(ctx, tx, state.DatabaseID)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
@@ -247,26 +249,26 @@ func (tx *Tx) EditPcdEntity(ctx context.Context, edit PcdEdit) (PcdWriteResult, 
 		return PcdWriteResult{}, err
 	}
 	authored := func(p merge.Patch) bool { return p.Layer == edit.Layer }
-	result, err := tx.storePcdOutcomes(ctx, state, rows, merged, edit.AuthorID, authored, false)
+	result, err := repo.storePcdOutcomes(ctx, tx, state, rows, merged, edit.AuthorID, authored, false)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
 	result.Shadowed = change.Shadowed
-	return result, tx.materialiseAfterWrite(ctx, state.DatabaseID, result)
+	return result, repo.materialiseAfterWrite(ctx, tx, state.DatabaseID, result)
 }
 
 // ResolvePcdConflicts applies a batch of conflict resolutions to one entity
 // (PRF-042) through validate.CheckResolution. A stale selection fails the
 // whole batch with merge.ErrStaleConflict.
-func (tx *Tx) ResolvePcdConflicts(ctx context.Context, resolution PcdResolution) (PcdWriteResult, error) {
+func (repo *Repository) ResolvePcdConflicts(ctx context.Context, tx *store.Tx, resolution PcdResolution) (PcdWriteResult, error) {
 	if resolution.ExpectedRevision <= 0 {
 		return PcdWriteResult{}, errNoRevision
 	}
-	state, rows, err := tx.lockPcdEntity(ctx, resolution.EntityID, resolution.ExpectedRevision)
+	state, rows, err := repo.lockPcdEntity(ctx, tx, resolution.EntityID, resolution.ExpectedRevision)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
-	db, err := tx.pcdValidationDatabase(ctx, state.DatabaseID)
+	db, err := repo.pcdValidationDatabase(ctx, tx, state.DatabaseID)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
@@ -279,27 +281,27 @@ func (tx *Tx) ResolvePcdConflicts(ctx context.Context, resolution PcdResolution)
 		selected[[2]string{string(r.Layer), r.Path}] = true
 	}
 	authored := func(p merge.Patch) bool { return selected[[2]string{string(p.Layer), p.Path}] }
-	result, err := tx.storePcdOutcomes(ctx, state, rows, resolved, resolution.AuthorID, authored, false)
+	result, err := repo.storePcdOutcomes(ctx, tx, state, rows, resolved, resolution.AuthorID, authored, false)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
-	return result, tx.materialiseAfterWrite(ctx, state.DatabaseID, result)
+	return result, repo.materialiseAfterWrite(ctx, tx, state.DatabaseID, result)
 }
 
 // ResetPcdEntity removes the selected layer patches and validates the new
 // effective state under the same database lock and revision guard as edits.
-func (tx *Tx) ResetPcdEntity(ctx context.Context, reset PcdReset) (PcdWriteResult, error) {
+func (repo *Repository) ResetPcdEntity(ctx context.Context, tx *store.Tx, reset PcdReset) (PcdWriteResult, error) {
 	if reset.ExpectedRevision <= 0 {
 		return PcdWriteResult{}, errNoRevision
 	}
-	state, rows, err := tx.lockPcdEntity(ctx, reset.EntityID, reset.ExpectedRevision)
+	state, rows, err := repo.lockPcdEntity(ctx, tx, reset.EntityID, reset.ExpectedRevision)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
 	if reset.Layer == merge.LayerDraft && !state.Writable {
 		return PcdWriteResult{}, fmt.Errorf("%w: database %d is not writable, so it takes no drafts", ErrPcdUnsupported, state.DatabaseID)
 	}
-	db, err := tx.pcdValidationDatabase(ctx, state.DatabaseID)
+	db, err := repo.pcdValidationDatabase(ctx, tx, state.DatabaseID)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
@@ -307,30 +309,30 @@ func (tx *Tx) ResetPcdEntity(ctx context.Context, reset PcdReset) (PcdWriteResul
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
-	result, err := tx.storePcdOutcomes(ctx, state, rows, merged, "", nil, false)
+	result, err := repo.storePcdOutcomes(ctx, tx, state, rows, merged, "", nil, false)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
-	return result, tx.materialiseAfterWrite(ctx, state.DatabaseID, result)
+	return result, repo.materialiseAfterWrite(ctx, tx, state.DatabaseID, result)
 }
 
 // UpdatePcdUpstream updates a single upstream document in an unpinned
 // database. Use RefreshPcdUpstream to change documents at a recorded pin.
-func (tx *Tx) UpdatePcdUpstream(ctx context.Context, id int64, upstream map[string]merge.Value) (PcdWriteResult, error) {
-	state, rows, err := tx.lockPcdEntity(ctx, id, 0)
+func (repo *Repository) UpdatePcdUpstream(ctx context.Context, tx *store.Tx, id int64, upstream map[string]merge.Value) (PcdWriteResult, error) {
+	state, rows, err := repo.lockPcdEntity(ctx, tx, id, 0)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
-	result, err := tx.updatePcdUpstream(ctx, state, rows, upstream)
+	result, err := repo.updatePcdUpstream(ctx, tx, state, rows, upstream)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
-	return result, tx.materialiseAfterWrite(ctx, state.DatabaseID, result)
+	return result, repo.materialiseAfterWrite(ctx, tx, state.DatabaseID, result)
 }
 
 // updatePcdUpstream re-merges the current patches under the database's
 // strategy. The caller holds the database lock and has checked revisions.
-func (tx *Tx) updatePcdUpstream(ctx context.Context, state PcdEntityState, rows []*ent.PcdPatch, upstream map[string]merge.Value) (PcdWriteResult, error) {
+func (repo *Repository) updatePcdUpstream(ctx context.Context, tx *store.Tx, state PcdEntityState, rows []*ent.PcdPatch, upstream map[string]merge.Value) (PcdWriteResult, error) {
 	name, err := docName(upstream)
 	if err != nil {
 		return PcdWriteResult{}, err
@@ -354,7 +356,7 @@ func (tx *Tx) updatePcdUpstream(ctx context.Context, state PcdEntityState, rows 
 			return PcdWriteResult{}, err
 		}
 	}
-	result, err := tx.storePcdOutcomes(ctx, state, rows, merged, "", func(merge.Patch) bool { return false }, docChanged)
+	result, err := repo.storePcdOutcomes(ctx, tx, state, rows, merged, "", func(merge.Patch) bool { return false }, docChanged)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
@@ -365,12 +367,12 @@ func (tx *Tx) updatePcdUpstream(ctx context.Context, state PcdEntityState, rows 
 // entity's database (PRF-104) and checks the caller's revision. A zero
 // revision is reserved for unpinned updates. SQLite transactions already
 // hold the writer lock.
-func (tx *Tx) lockPcdEntity(ctx context.Context, id, expected int64) (PcdEntityState, []*ent.PcdPatch, error) {
+func (repo *Repository) lockPcdEntity(ctx context.Context, tx *store.Tx, id, expected int64) (PcdEntityState, []*ent.PcdPatch, error) {
 	row, err := tx.Catalog.PcdEntity.Get(ctx, id)
 	if err != nil {
 		return PcdEntityState{}, nil, err
 	}
-	database, err := tx.lockPcdDatabase(ctx, row.DatabaseID)
+	database, err := repo.lockPcdDatabase(ctx, tx, row.DatabaseID)
 	if err != nil {
 		return PcdEntityState{}, nil, err
 	}
@@ -378,16 +380,16 @@ func (tx *Tx) lockPcdEntity(ctx context.Context, id, expected int64) (PcdEntityS
 		return PcdEntityState{}, nil, fmt.Errorf("%w: database %d has a recorded pin", ErrPcdUnsupported, database.ID)
 	}
 	// Re-read after locking on PostgreSQL: a previous writer may have committed.
-	if tx.postgres {
+	if tx.IsPostgres() {
 		if row, err = tx.Catalog.PcdEntity.Get(ctx, id); err != nil {
 			return PcdEntityState{}, nil, err
 		}
 	}
-	return tx.loadPcdEntityForWrite(ctx, database, row, expected)
+	return repo.loadPcdEntityForWrite(ctx, tx, database, row, expected)
 }
 
-func (tx *Tx) lockPcdDatabase(ctx context.Context, id int64) (*ent.PcdDatabase, error) {
-	if tx.postgres {
+func (repo *Repository) lockPcdDatabase(ctx context.Context, tx *store.Tx, id int64) (*ent.PcdDatabase, error) {
+	if tx.IsPostgres() {
 		if _, err := tx.SQL.ExecContext(ctx, "SELECT id FROM pcd_databases WHERE id = $1 FOR UPDATE", id); err != nil {
 			return nil, err
 		}
@@ -395,7 +397,7 @@ func (tx *Tx) lockPcdDatabase(ctx context.Context, id int64) (*ent.PcdDatabase, 
 	return tx.Catalog.PcdDatabase.Get(ctx, id)
 }
 
-func (tx *Tx) loadPcdEntityForWrite(ctx context.Context, database *ent.PcdDatabase, row *ent.PcdEntity, expected int64) (PcdEntityState, []*ent.PcdPatch, error) {
+func (repo *Repository) loadPcdEntityForWrite(ctx context.Context, tx *store.Tx, database *ent.PcdDatabase, row *ent.PcdEntity, expected int64) (PcdEntityState, []*ent.PcdPatch, error) {
 	id := row.ID
 	if expected != 0 && row.Revision != expected {
 		return PcdEntityState{}, nil, fmt.Errorf("%w: entity %d is at revision %d, the write expected %d", ErrPcdStaleRevision, id, row.Revision, expected)
@@ -434,7 +436,7 @@ func pathRows(rows []*ent.PcdPatch) []*ent.PcdPatch {
 
 // pcdValidationDatabase lists the effective identities of every entity of
 // one database, with names after their draft and local patches.
-func (tx *Tx) pcdValidationDatabase(ctx context.Context, databaseID int64) (*validate.Database, error) {
+func (repo *Repository) pcdValidationDatabase(ctx context.Context, tx *store.Tx, databaseID int64) (*validate.Database, error) {
 	entities, err := tx.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(databaseID)).WithDatabase().All(ctx)
 	if err != nil {
 		return nil, err
@@ -480,7 +482,7 @@ func (tx *Tx) pcdValidationDatabase(ctx context.Context, databaseID int64) (*val
 // id, local_only flag and, unless authored, their author) and new ones
 // inserted. The revision bump is conditional on the revision read, so a
 // concurrent commit can never be overwritten.
-func (tx *Tx) storePcdOutcomes(ctx context.Context, state PcdEntityState, rows []*ent.PcdPatch, merged merge.Result,
+func (repo *Repository) storePcdOutcomes(ctx context.Context, tx *store.Tx, state PcdEntityState, rows []*ent.PcdPatch, merged merge.Result,
 	authorID string, authored func(merge.Patch) bool, bump bool,
 ) (PcdWriteResult, error) {
 	stored := make(map[[2]string]*ent.PcdPatch, len(rows))
@@ -572,7 +574,7 @@ func (tx *Tx) storePcdOutcomes(ctx context.Context, state PcdEntityState, rows [
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
-	if err := tx.recordMergeEvents(ctx, state.DatabaseID, state.ID, merged.Outcomes); err != nil {
+	if err := repo.recordMergeEvents(ctx, tx, state.DatabaseID, state.ID, merged.Outcomes); err != nil {
 		return PcdWriteResult{}, err
 	}
 	return PcdWriteResult{Revision: revision, Changed: changed, Effective: merged.Effective, Outcomes: merged.Outcomes, Patches: patches}, nil

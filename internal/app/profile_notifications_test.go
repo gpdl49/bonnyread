@@ -7,11 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/pcdtest"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
@@ -71,7 +72,7 @@ func TestProfilePullNotifications(t *testing.T) {
 	pull(bad)
 	pull(bad)
 	// A fetch failure in between does not end the blocked spell.
-	if err := h.core.recordPullFailure(ctx, "syn", store.PcdPullFailure{DatabaseID: db, Trigger: pcdpull.TriggerSchedule, Error: "offline"}, h.clock); err != nil {
+	if err := h.core.recordPullFailure(ctx, "syn", pcdstore.PcdPullFailure{DatabaseID: db, Trigger: pcdpull.TriggerSchedule, Error: "offline"}, h.clock); err != nil {
 		t.Fatal(err)
 	}
 	pull(bad)

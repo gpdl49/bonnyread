@@ -1,7 +1,9 @@
-package store
+package pcdstore
 
 import (
 	"context"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -25,7 +27,7 @@ type PcdEventSpec struct {
 }
 
 // RecordPcdEvent writes one event in the caller's transaction.
-func (tx *Tx) RecordPcdEvent(ctx context.Context, spec PcdEventSpec) error {
+func (repo *Repository) RecordPcdEvent(ctx context.Context, tx *store.Tx, spec PcdEventSpec) error {
 	create := tx.Catalog.PcdEvent.Create().SetDatabaseID(spec.DatabaseID).SetType(spec.Type)
 	if spec.EntityID != 0 {
 		create.SetEntityID(spec.EntityID)
@@ -40,7 +42,7 @@ func (tx *Tx) RecordPcdEvent(ctx context.Context, spec PcdEventSpec) error {
 }
 
 // recordMergeEvents writes the events of a re-merge's outcomes.
-func (tx *Tx) recordMergeEvents(ctx context.Context, databaseID, entityID int64, outcomes []merge.Outcome) error {
+func (repo *Repository) recordMergeEvents(ctx context.Context, tx *store.Tx, databaseID, entityID int64, outcomes []merge.Outcome) error {
 	for _, o := range outcomes {
 		if o.Event == merge.EventNone {
 			continue
@@ -49,7 +51,7 @@ func (tx *Tx) recordMergeEvents(ctx context.Context, databaseID, entityID int64,
 		if o.Class != "" {
 			detail["class"] = string(o.Class)
 		}
-		if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: databaseID, EntityID: entityID,
+		if err := repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: databaseID, EntityID: entityID,
 			Type: pcdevent.Type(o.Event), Detail: detail}); err != nil {
 			return err
 		}
@@ -59,7 +61,7 @@ func (tx *Tx) recordMergeEvents(ctx context.Context, databaseID, entityID int64,
 
 // pcdEventMark returns the highest event id, so events written after it
 // can be tied to a pull.
-func (tx *Tx) pcdEventMark(ctx context.Context) (int64, error) {
+func (repo *Repository) pcdEventMark(ctx context.Context, tx *store.Tx) (int64, error) {
 	row, err := tx.Catalog.PcdEvent.Query().Order(ent.Desc(pcdevent.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {
 		return 0, nil
@@ -71,7 +73,7 @@ func (tx *Tx) pcdEventMark(ctx context.Context) (int64, error) {
 }
 
 // linkPcdEvents ties the database's events written after mark to a pull.
-func (tx *Tx) linkPcdEvents(ctx context.Context, databaseID, mark, pullID int64) error {
+func (repo *Repository) linkPcdEvents(ctx context.Context, tx *store.Tx, databaseID, mark, pullID int64) error {
 	return tx.Catalog.PcdEvent.Update().Where(pcdevent.DatabaseID(databaseID), pcdevent.IDGT(mark), pcdevent.PullIDIsNil()).
 		SetPullID(pullID).Exec(ctx)
 }
@@ -85,11 +87,11 @@ type PcdEventFilter struct {
 }
 
 // ListPcdEvents returns events newest first and the cursor of the next page.
-func (store *Store) ListPcdEvents(ctx context.Context, filter PcdEventFilter) ([]*ent.PcdEvent, int64, error) {
-	if err := store.pcdDatabaseExists(ctx, filter.DatabaseID); err != nil {
+func (repo *Repository) ListPcdEvents(ctx context.Context, filter PcdEventFilter) ([]*ent.PcdEvent, int64, error) {
+	if err := repo.pcdDatabaseExists(ctx, filter.DatabaseID); err != nil {
 		return nil, 0, err
 	}
-	query := store.Catalog.PcdEvent.Query().Where(pcdevent.DatabaseID(filter.DatabaseID))
+	query := repo.db.Catalog.PcdEvent.Query().Where(pcdevent.DatabaseID(filter.DatabaseID))
 	if filter.EntityID != 0 {
 		query.Where(pcdevent.EntityID(filter.EntityID))
 	}

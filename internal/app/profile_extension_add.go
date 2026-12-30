@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/riverqueue/river"
@@ -124,7 +126,7 @@ func (app *App) addProfileExtension(ctx context.Context, args pcdExtensionArgs) 
 		stdmaps.Copy(detail, extra)
 		slog.ErrorContext(ctx, "adding the extension schema did not land", "database", args.DatabaseID, "stage", stage,
 			"outcome", outcome, "error", safeGitError(cause))
-		if err := app.store.RecordPcdPublishFailure(ctx, args.DatabaseID, detail,
+		if err := app.pcdRepository().RecordPcdPublishFailure(ctx, args.DatabaseID, detail,
 			notifyPublishFailed(args.ActorID, stage, string(outcome))); err != nil && !ent.IsNotFound(err) {
 			return pcdPublishOutcome{Outcome: outcome}, err
 		}
@@ -155,7 +157,7 @@ func (app *App) addProfileExtension(ctx context.Context, args pcdExtensionArgs) 
 		// replays and decodes.
 		tree := stdmaps.Clone(snap.Files)
 		tree["pcd.json"] = manifest
-		prepared, err := pcd.PrepareSnapshot(ctx, pcd.Snapshot{Commit: "extension-check", Files: tree}, remote.Token, app.store, row.AppliedOps)
+		prepared, err := pcd.PrepareSnapshot(ctx, pcd.Snapshot{Commit: "extension-check", Files: tree}, remote.Token, app.pcdRepository(), row.AppliedOps)
 		if err != nil {
 			return fail("verify", pcd.PushFailed, err, nil)
 		}
@@ -187,7 +189,7 @@ func (app *App) recordExtensionAdded(ctx context.Context, row *ent.PcdDatabase, 
 	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		event := stdmaps.Clone(detail)
 		event["change"] = "extension_added"
-		if err := tx.RecordPcdEvent(ctx, store.PcdEventSpec{DatabaseID: row.ID, Type: pcdevent.TypePublished, Detail: event}); err != nil {
+		if err := app.pcdRepository().RecordPcdEvent(ctx, tx, pcdstore.PcdEventSpec{DatabaseID: row.ID, Type: pcdevent.TypePublished, Detail: event}); err != nil {
 			return err
 		}
 		record := identity.AuditRecord{Action: profileDatabaseTarget + ".extension_added", TargetType: profileDatabaseTarget,

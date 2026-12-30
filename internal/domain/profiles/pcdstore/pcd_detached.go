@@ -1,7 +1,9 @@
-package store
+package pcdstore
 
 import (
 	"context"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -19,7 +21,7 @@ import (
 // write prepared against the detached entity still applies. An entity that
 // already has a create patch is left as it is. The caller holds the
 // database lock.
-func (tx *Tx) refreshDetachedPcdEntity(ctx context.Context, database *ent.PcdDatabase, row *ent.PcdEntity) error {
+func (repo *Repository) refreshDetachedPcdEntity(ctx context.Context, tx *store.Tx, database *ent.PcdDatabase, row *ent.PcdEntity) error {
 	if row.Origin != pcdentity.OriginDetached {
 		return nil
 	}
@@ -56,19 +58,19 @@ func (tx *Tx) refreshDetachedPcdEntity(ctx context.Context, database *ent.PcdDat
 
 // refreshDetachedPcdEntityByID locks the entity's database and refreshes
 // the entity if it is detached.
-func (tx *Tx) refreshDetachedPcdEntityByID(ctx context.Context, id int64) error {
+func (repo *Repository) refreshDetachedPcdEntityByID(ctx context.Context, tx *store.Tx, id int64) error {
 	row, err := tx.Catalog.PcdEntity.Get(ctx, id)
 	if err != nil || row.Origin != pcdentity.OriginDetached {
 		return err
 	}
-	database, err := tx.lockPcdDatabase(ctx, row.DatabaseID)
+	database, err := repo.lockPcdDatabase(ctx, tx, row.DatabaseID)
 	if err != nil {
 		return err
 	}
-	if tx.postgres {
+	if tx.IsPostgres() {
 		if row, err = tx.Catalog.PcdEntity.Get(ctx, id); err != nil {
 			return err
 		}
 	}
-	return tx.refreshDetachedPcdEntity(ctx, database, row)
+	return repo.refreshDetachedPcdEntity(ctx, tx, database, row)
 }

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -140,10 +142,10 @@ func TestProfileDatabaseAndEntityListingsOverHTTP(t *testing.T) {
 	var second, secondCF int64
 	if err := f.h.core.store.Transact(ctx, func(tx *store.Tx) error {
 		var err error
-		if second, err = tx.CreatePcdDatabase(ctx, store.PcdDatabaseSpec{Name: "Second", ShortName: "two", Kind: "local", Writable: true}); err != nil {
+		if second, err = f.h.core.pcdRepository().CreatePcdDatabase(ctx, tx, pcdstore.PcdDatabaseSpec{Name: "Second", ShortName: "two", Kind: "local", Writable: true}); err != nil {
 			return err
 		}
-		secondCF, err = tx.CreatePcdEntity(ctx, second, merge.AggregateCustomFormat, pcdTestDoc(t, map[string]string{
+		secondCF, err = f.h.core.pcdRepository().CreatePcdEntity(ctx, tx, second, merge.AggregateCustomFormat, pcdTestDoc(t, map[string]string{
 			"name": `"HDR Formats"`, "include_in_rename": `true`,
 		}))
 		return err
@@ -224,7 +226,7 @@ func TestProfileDatabaseAndEntityListingsOverHTTP(t *testing.T) {
 	edited := f.profileDoc(map[string]string{"min_cf_score": `50`, "upgrades_allowed": `false`})
 	expectPcd(t, f.do(t, "PUT", f.entityRoute(f.profile, ""), `"1"`, docJSON(edited), owner), 200, "")
 	if err := f.h.core.store.Transact(ctx, func(tx *store.Tx) error {
-		_, err := tx.UpdatePcdUpstream(ctx, f.profile, pcdTestDoc(t, f.profileDoc(map[string]string{"min_cf_score": `20`})))
+		_, err := f.h.core.pcdRepository().UpdatePcdUpstream(ctx, tx, f.profile, pcdTestDoc(t, f.profileDoc(map[string]string{"min_cf_score": `20`})))
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -283,12 +285,12 @@ func TestProfileConflictListingOverHTTP(t *testing.T) {
 	expectPcd(t, f.do(t, "PUT", f.entityRoute(f.cf, ""), `"1"`,
 		`{"doc":{"name":"\"HDR Formats\"","include_in_rename":true}}`, owner), 200, "")
 	if err := f.h.core.store.Transact(ctx, func(tx *store.Tx) error {
-		if _, err := tx.UpdatePcdUpstream(ctx, f.profile, pcdTestDoc(t, f.profileDoc(map[string]string{
+		if _, err := f.h.core.pcdRepository().UpdatePcdUpstream(ctx, tx, f.profile, pcdTestDoc(t, f.profileDoc(map[string]string{
 			"min_cf_score": `20`, "upgrade_until_score": `15000`,
 		}))); err != nil {
 			return err
 		}
-		_, err := tx.UpdatePcdUpstream(ctx, f.cf, pcdTestDoc(t, map[string]string{"name": `"HDR Formats"`, "include_in_rename": `null`}))
+		_, err := f.h.core.pcdRepository().UpdatePcdUpstream(ctx, tx, f.cf, pcdTestDoc(t, map[string]string{"name": `"HDR Formats"`, "include_in_rename": `null`}))
 		return err
 	}); err != nil {
 		t.Fatal(err)

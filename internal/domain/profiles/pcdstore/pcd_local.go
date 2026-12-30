@@ -1,4 +1,4 @@
-package store
+package pcdstore
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/validate"
@@ -83,8 +85,8 @@ func PcdLayerFor(database *ent.PcdDatabase, requested merge.Layer) (merge.Layer,
 // (PRF-035), returning its id. References must resolve inside the same
 // database (PRF-052) and the name must be unique case-insensitively within
 // the database and kind (PRF-053).
-func (tx *Tx) CreatePcdLocalEntity(ctx context.Context, create PcdLocalCreate) (int64, error) {
-	database, err := tx.lockPcdDatabase(ctx, create.DatabaseID)
+func (repo *Repository) CreatePcdLocalEntity(ctx context.Context, tx *store.Tx, create PcdLocalCreate) (int64, error) {
+	database, err := repo.lockPcdDatabase(ctx, tx, create.DatabaseID)
 	if err != nil {
 		return 0, err
 	}
@@ -92,7 +94,7 @@ func (tx *Tx) CreatePcdLocalEntity(ctx context.Context, create PcdLocalCreate) (
 	if err != nil {
 		return 0, err
 	}
-	db, err := tx.pcdValidationDatabase(ctx, database.ID)
+	db, err := repo.pcdValidationDatabase(ctx, tx, database.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -139,11 +141,11 @@ func (tx *Tx) CreatePcdLocalEntity(ctx context.Context, create PcdLocalCreate) (
 	if err := patch.Exec(ctx); err != nil {
 		return 0, err
 	}
-	if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeCreated,
+	if err := repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeCreated,
 		Detail: map[string]any{"kind": string(create.Kind), "name": name, "layer": string(layer)}}); err != nil {
 		return 0, err
 	}
-	if _, err := tx.MaterialisePcd(ctx, database.ID); err != nil {
+	if _, err := repo.MaterialisePcd(ctx, tx, database.ID); err != nil {
 		return 0, err
 	}
 	return row.ID, nil
@@ -151,16 +153,16 @@ func (tx *Tx) CreatePcdLocalEntity(ctx context.Context, create PcdLocalCreate) (
 
 // lockPcdEntityAny locks the entity's database and checks the revision,
 // for entities of any origin.
-func (tx *Tx) lockPcdEntityAny(ctx context.Context, id, expected int64) (*ent.PcdDatabase, PcdEntityState, error) {
+func (repo *Repository) lockPcdEntityAny(ctx context.Context, tx *store.Tx, id, expected int64) (*ent.PcdDatabase, PcdEntityState, error) {
 	row, err := tx.Catalog.PcdEntity.Get(ctx, id)
 	if err != nil {
 		return nil, PcdEntityState{}, err
 	}
-	database, err := tx.lockPcdDatabase(ctx, row.DatabaseID)
+	database, err := repo.lockPcdDatabase(ctx, tx, row.DatabaseID)
 	if err != nil {
 		return nil, PcdEntityState{}, err
 	}
-	if tx.postgres {
+	if tx.IsPostgres() {
 		if row, err = tx.Catalog.PcdEntity.Get(ctx, id); err != nil {
 			return nil, PcdEntityState{}, err
 		}
@@ -178,15 +180,15 @@ func (tx *Tx) lockPcdEntityAny(ctx context.Context, id, expected int64) (*ent.Pc
 }
 
 // editPcdLocalEntity rewrites a local entity's create patch (PRF-035).
-func (tx *Tx) editPcdLocalEntity(ctx context.Context, edit PcdEdit) (PcdWriteResult, error) {
-	database, state, err := tx.lockPcdEntityAny(ctx, edit.EntityID, edit.ExpectedRevision)
+func (repo *Repository) editPcdLocalEntity(ctx context.Context, tx *store.Tx, edit PcdEdit) (PcdWriteResult, error) {
+	database, state, err := repo.lockPcdEntityAny(ctx, tx, edit.EntityID, edit.ExpectedRevision)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
 	if state.Create == nil {
 		return PcdWriteResult{}, fmt.Errorf("%w: entity %d has no create patch", ErrPcdUnsupported, state.ID)
 	}
-	db, err := tx.pcdValidationDatabase(ctx, database.ID)
+	db, err := repo.pcdValidationDatabase(ctx, tx, database.ID)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
@@ -225,7 +227,7 @@ func (tx *Tx) editPcdLocalEntity(ctx context.Context, edit PcdEdit) (PcdWriteRes
 		return PcdWriteResult{}, fmt.Errorf("%w: entity %d moved past revision %d", ErrPcdStaleRevision, state.ID, state.Revision)
 	}
 	result.Revision, result.Changed = state.Revision+1, true
-	return result, tx.materialiseAfterWrite(ctx, database.ID, result)
+	return result, repo.materialiseAfterWrite(ctx, tx, database.ID, result)
 }
 
 // PcdDelete deletes an entity (PRF-050).
@@ -242,14 +244,14 @@ type PcdDelete struct {
 // upstream entity. It is refused with *ErrPcdReferenced while a slot, rule
 // or local entity uses the entity (PRF-050). A custom format that only
 // upstream profiles score may be deleted; those scores become inert.
-func (tx *Tx) DeletePcdEntity(ctx context.Context, del PcdDelete) (PcdWriteResult, error) {
+func (repo *Repository) DeletePcdEntity(ctx context.Context, tx *store.Tx, del PcdDelete) (PcdWriteResult, error) {
 	if del.ExpectedRevision <= 0 {
 		return PcdWriteResult{}, errNoRevision
 	}
-	if err := tx.refreshDetachedPcdEntityByID(ctx, del.EntityID); err != nil {
+	if err := repo.refreshDetachedPcdEntityByID(ctx, tx, del.EntityID); err != nil {
 		return PcdWriteResult{}, err
 	}
-	database, state, err := tx.lockPcdEntityAny(ctx, del.EntityID, del.ExpectedRevision)
+	database, state, err := repo.lockPcdEntityAny(ctx, tx, del.EntityID, del.ExpectedRevision)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
@@ -259,7 +261,7 @@ func (tx *Tx) DeletePcdEntity(ctx context.Context, del PcdDelete) (PcdWriteResul
 	if state.Delete != nil {
 		return PcdWriteResult{Revision: state.Revision}, nil
 	}
-	referrers, err := tx.pcdEntityReferrers(ctx, database.ID, state)
+	referrers, err := repo.pcdEntityReferrers(ctx, tx, database.ID, state)
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
@@ -277,13 +279,13 @@ func (tx *Tx) DeletePcdEntity(ctx context.Context, del PcdDelete) (PcdWriteResul
 			AddRevision(1).Exec(ctx); err != nil {
 			return PcdWriteResult{}, err
 		}
-		if _, err := tx.MaterialisePcd(ctx, database.ID); err != nil {
+		if _, err := repo.MaterialisePcd(ctx, tx, database.ID); err != nil {
 			return PcdWriteResult{}, err
 		}
 		if err := tx.Catalog.PcdEntity.DeleteOneID(state.ID).Exec(ctx); err != nil {
 			return PcdWriteResult{}, err
 		}
-		if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, Type: pcdevent.TypeDeleted, Detail: detail}); err != nil {
+		if err := repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: database.ID, Type: pcdevent.TypeDeleted, Detail: detail}); err != nil {
 			return PcdWriteResult{}, err
 		}
 		return PcdWriteResult{Changed: true}, nil
@@ -307,23 +309,23 @@ func (tx *Tx) DeletePcdEntity(ctx context.Context, del PcdDelete) (PcdWriteResul
 		return PcdWriteResult{}, err
 	}
 	detail["layer"] = string(layer)
-	if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, EntityID: state.ID, Type: pcdevent.TypeDeleted, Detail: detail}); err != nil {
+	if err := repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: database.ID, EntityID: state.ID, Type: pcdevent.TypeDeleted, Detail: detail}); err != nil {
 		return PcdWriteResult{}, err
 	}
 	result := PcdWriteResult{Revision: state.Revision + 1, Changed: true}
-	return result, tx.materialiseAfterWrite(ctx, database.ID, result)
+	return result, repo.materialiseAfterWrite(ctx, tx, database.ID, result)
 }
 
 // pcdEntityReferrers lists what uses an entity (PRF-050): slots and local
 // profiles through its materialised rows, and the local entities and
 // patches of its own database that reference it by id.
-func (tx *Tx) pcdEntityReferrers(ctx context.Context, databaseID int64, state PcdEntityState) ([]string, error) {
+func (repo *Repository) pcdEntityReferrers(ctx context.Context, tx *store.Tx, databaseID int64, state PcdEntityState) ([]string, error) {
 	var out []string
 	row, err := tx.Catalog.PcdEntity.Get(ctx, state.ID)
 	if err != nil {
 		return nil, err
 	}
-	if used, err := tx.pcdReferenced(ctx, row); err != nil {
+	if used, err := repo.pcdReferenced(ctx, tx, row); err != nil {
 		return nil, err
 	} else if used {
 		out = append(out, "a version slot or a profile outside the profile databases uses it")
@@ -412,11 +414,11 @@ type PcdDraft struct {
 
 // ListPcdDrafts returns every draft-layer patch of a database, by entity
 // then path.
-func (store *Store) ListPcdDrafts(ctx context.Context, databaseID int64) ([]PcdDraft, error) {
-	if err := store.pcdDatabaseExists(ctx, databaseID); err != nil {
+func (repo *Repository) ListPcdDrafts(ctx context.Context, databaseID int64) ([]PcdDraft, error) {
+	if err := repo.pcdDatabaseExists(ctx, databaseID); err != nil {
 		return nil, err
 	}
-	rows, err := store.Catalog.PcdPatch.Query().Where(pcdpatch.LayerEQ(pcdpatch.LayerDraft),
+	rows, err := repo.db.Catalog.PcdPatch.Query().Where(pcdpatch.LayerEQ(pcdpatch.LayerDraft),
 		pcdpatch.HasEntityWith(pcdentity.DatabaseID(databaseID))).WithEntity().
 		Order(ent.Asc(pcdpatch.FieldEntityID), ent.Asc(pcdpatch.FieldPath)).All(ctx)
 	if err != nil {
@@ -440,8 +442,8 @@ func (store *Store) ListPcdDrafts(ctx context.Context, databaseID int64) ([]PcdD
 // DiscardPcdDrafts deletes draft patches of a database. Discarding the
 // create draft of a local entity deletes the entity, which is refused
 // while something references it.
-func (tx *Tx) DiscardPcdDrafts(ctx context.Context, databaseID int64, patchIDs []int64) (int, error) {
-	database, err := tx.lockPcdDatabase(ctx, databaseID)
+func (repo *Repository) DiscardPcdDrafts(ctx context.Context, tx *store.Tx, databaseID int64, patchIDs []int64) (int, error) {
+	database, err := repo.lockPcdDatabase(ctx, tx, databaseID)
 	if err != nil {
 		return 0, err
 	}
@@ -456,7 +458,7 @@ func (tx *Tx) DiscardPcdDrafts(ctx context.Context, databaseID int64, patchIDs [
 			if err != nil {
 				return 0, err
 			}
-			if _, err := tx.DeletePcdEntity(ctx, PcdDelete{EntityID: entity.ID, ExpectedRevision: entity.Revision}); err != nil {
+			if _, err := repo.DeletePcdEntity(ctx, tx, PcdDelete{EntityID: entity.ID, ExpectedRevision: entity.Revision}); err != nil {
 				return 0, err
 			}
 			continue
@@ -469,7 +471,7 @@ func (tx *Tx) DiscardPcdDrafts(ctx context.Context, databaseID int64, patchIDs [
 		}
 	}
 	if len(rows) > 0 {
-		if _, err := tx.MaterialisePcd(ctx, database.ID); err != nil {
+		if _, err := repo.MaterialisePcd(ctx, tx, database.ID); err != nil {
 			return 0, err
 		}
 	}
@@ -480,7 +482,7 @@ func (tx *Tx) DiscardPcdDrafts(ctx context.Context, databaseID int64, patchIDs [
 // that holds a create patch (PRF-041 duplicate_key, PRF-048, PRF-061):
 // equal docs satisfy the create (a published draft); otherwise a draft
 // always pends (PRF-043) and a local create follows the database strategy.
-func (tx *Tx) reconcileLocalCreate(ctx context.Context, database *ent.PcdDatabase, row *ent.PcdEntity, state PcdEntityState,
+func (repo *Repository) reconcileLocalCreate(ctx context.Context, tx *store.Tx, database *ent.PcdDatabase, row *ent.PcdEntity, state PcdEntityState,
 	doc map[string]merge.Value, encoded string, stats *PcdPullCounters,
 ) error {
 	create := state.Create
@@ -495,11 +497,11 @@ func (tx *Tx) reconcileLocalCreate(ctx context.Context, database *ent.PcdDatabas
 	switch {
 	case value == encoded || docContains(doc, create.Doc):
 		stats.Satisfied++
-		return tx.attachLocalCreate(ctx, database.ID, row.ID, state, doc, encoded, false, pcdevent.TypeSatisfied, string(merge.ClassSatisfied))
+		return repo.attachLocalCreate(ctx, tx, database.ID, row.ID, state, doc, encoded, false, pcdevent.TypeSatisfied, string(merge.ClassSatisfied))
 	case strategy == merge.StrategyAlign:
-		return tx.attachLocalCreate(ctx, database.ID, row.ID, state, doc, encoded, false, pcdevent.TypeAligned, "duplicate_key")
+		return repo.attachLocalCreate(ctx, tx, database.ID, row.ID, state, doc, encoded, false, pcdevent.TypeAligned, "duplicate_key")
 	case strategy == merge.StrategyOverride:
-		return tx.attachLocalCreate(ctx, database.ID, row.ID, state, doc, encoded, true, pcdevent.TypeRebased, "duplicate_key")
+		return repo.attachLocalCreate(ctx, tx, database.ID, row.ID, state, doc, encoded, true, pcdevent.TypeRebased, "duplicate_key")
 	}
 	stats.Conflicts++
 	if err := tx.Catalog.PcdPatch.UpdateOneID(create.ID).SetState(pcdpatch.StatePending).
@@ -509,7 +511,7 @@ func (tx *Tx) reconcileLocalCreate(ctx context.Context, database *ent.PcdDatabas
 	if err := tx.Catalog.PcdEntity.UpdateOneID(row.ID).SetUpstreamPresent(true).SetUpstreamDoc(encoded).AddRevision(1).Exec(ctx); err != nil {
 		return err
 	}
-	return tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypePending,
+	return repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypePending,
 		Detail: map[string]any{"path": pcdCreatePath, "layer": string(create.Patch.Layer), "class": "duplicate_key"}})
 }
 
@@ -528,7 +530,7 @@ func docContains(doc, sub map[string]merge.Value) bool {
 // name. keep converts the create into field patches in its layer, so the
 // user's values stay in effect (the override action); otherwise the create
 // is dropped and upstream takes effect (align, or satisfied).
-func (tx *Tx) attachLocalCreate(ctx context.Context, databaseID, id int64, state PcdEntityState, doc map[string]merge.Value,
+func (repo *Repository) attachLocalCreate(ctx context.Context, tx *store.Tx, databaseID, id int64, state PcdEntityState, doc map[string]merge.Value,
 	encoded string, keep bool, event pcdevent.Type, class string,
 ) error {
 	create := state.Create
@@ -551,7 +553,7 @@ func (tx *Tx) attachLocalCreate(ctx context.Context, databaseID, id int64, state
 		SetUpstreamDoc(encoded).AddRevision(1).Exec(ctx); err != nil {
 		return err
 	}
-	return tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: databaseID, EntityID: id, Type: event,
+	return repo.RecordPcdEvent(ctx, tx, PcdEventSpec{DatabaseID: databaseID, EntityID: id, Type: event,
 		Detail: map[string]any{"path": pcdCreatePath, "layer": string(create.Patch.Layer), "class": class}})
 }
 
@@ -561,8 +563,8 @@ type PcdPullCounters struct{ Satisfied, Conflicts int }
 // ResolvePcdLocalCreate resolves a pending duplicate_key create (PRF-042):
 // keep applies the override action and take the align action, against the
 // upstream doc current at resolution time.
-func (tx *Tx) ResolvePcdLocalCreate(ctx context.Context, id, expected int64, resolution merge.Resolution) error {
-	database, state, err := tx.lockPcdEntityAny(ctx, id, expected)
+func (repo *Repository) ResolvePcdLocalCreate(ctx context.Context, tx *store.Tx, id, expected int64, resolution merge.Resolution) error {
+	database, state, err := repo.lockPcdEntityAny(ctx, tx, id, expected)
 	if err != nil {
 		return err
 	}
@@ -580,10 +582,10 @@ func (tx *Tx) ResolvePcdLocalCreate(ctx context.Context, id, expected int64, res
 	if err != nil {
 		return err
 	}
-	if err := tx.attachLocalCreate(ctx, database.ID, id, state, doc, *row.UpstreamDoc, resolution == merge.ResolutionKeep,
+	if err := repo.attachLocalCreate(ctx, tx, database.ID, id, state, doc, *row.UpstreamDoc, resolution == merge.ResolutionKeep,
 		pcdevent.TypeResolved, string(resolution)); err != nil {
 		return err
 	}
-	_, err = tx.MaterialisePcd(ctx, database.ID)
+	_, err = repo.MaterialisePcd(ctx, tx, database.ID)
 	return err
 }

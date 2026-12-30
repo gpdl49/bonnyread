@@ -6,15 +6,7 @@ internal/platform/store internal/domain/acquisition test
 internal/platform/store internal/domain/downloads/blackhole production
 internal/platform/store internal/domain/downloads/blackhole test
 internal/platform/store internal/domain/downloads/policy test
-internal/platform/store internal/domain/evaluation/cftest production
-internal/platform/store internal/domain/evaluation/cond production
-internal/platform/store internal/domain/evaluation/cond test
 internal/platform/store internal/domain/library production
 internal/platform/store internal/domain/library test
 internal/platform/store internal/domain/metadata/xem production
 internal/platform/store internal/domain/metadata/xem test
-internal/platform/store internal/domain/profiles/merge production
-internal/platform/store internal/domain/profiles/merge test
-internal/platform/store internal/domain/profiles/pcdcodec production
-internal/platform/store internal/domain/profiles/validate production
-internal/platform/store internal/domain/profiles/validate test

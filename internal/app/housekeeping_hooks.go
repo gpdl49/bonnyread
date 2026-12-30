@@ -49,7 +49,7 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 				return err
 			}
 			if err := register("profiles.pcd_objects", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
-				result, err := db.CollectPcdGarbage(ctx)
+				result, err := app.pcdRepository().CollectPcdGarbage(ctx)
 				return housekeeping.Result{Deleted: result.TreeFiles + result.Blobs}, err
 			}); err != nil {
 				return err

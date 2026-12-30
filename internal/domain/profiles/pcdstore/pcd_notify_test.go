@@ -1,8 +1,10 @@
-package store
+package pcdstore
 
 import (
 	"context"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -13,9 +15,9 @@ import (
 // TestPcdPullNotificationHooks checks when a pull runs its notification
 // hooks (PRF-109): once per blocked spell, and only for new conflicts.
 func TestPcdPullNotificationHooks(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
-		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+		s := openTestStore(t, ctx, t.TempDir(), config)
 		db, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Synthetic", ShortName: "syn", RepoURL: "https://example.test/db",
 			Branch: "v2", Strategy: merge.StrategyAsk})
 		pcdCheck(t, err)
@@ -24,7 +26,7 @@ func TestPcdPullNotificationHooks(t *testing.T) {
 		fail := func(isBlocked bool) {
 			t.Helper()
 			_, err := s.RecordPcdPullFailure(ctx, PcdPullFailure{DatabaseID: db, Trigger: pcdpull.TriggerSchedule, Blocked: isBlocked,
-				Error: "synthetic", OnBlocked: func(context.Context, *Tx, *ent.PcdDatabase) error { blocked++; return nil }})
+				Error: "synthetic", OnBlocked: func(context.Context, *store.Tx, *ent.PcdDatabase) error { blocked++; return nil }})
 			pcdCheck(t, err)
 		}
 		var conflicts []PcdNewConflicts
@@ -35,7 +37,7 @@ func TestPcdPullNotificationHooks(t *testing.T) {
 			_, err = s.ApplyPcdPull(ctx, PcdPullApply{DatabaseID: db, ExpectedPinRevision: pin.Revision, Trigger: pcdpull.TriggerManual,
 				Commit: commit, AppliedOps: []model.PcdAppliedOp{}, Docs: []PcdPullDoc{pullDoc(t, merge.AggregateCustomFormat, "HDR",
 					map[string]string{"description": `"` + desc + `"`, "include_in_rename": "false"}, nil)},
-				OnNewConflicts: func(_ context.Context, _ *Tx, _ *ent.PcdDatabase, c PcdNewConflicts) error {
+				OnNewConflicts: func(_ context.Context, _ *store.Tx, _ *ent.PcdDatabase, c PcdNewConflicts) error {
 					conflicts = append(conflicts, c)
 					return nil
 				}})
@@ -60,8 +62,8 @@ func TestPcdPullNotificationHooks(t *testing.T) {
 			candidate[k] = v
 		}
 		candidate["description"] = pcdValue(t, `"mine"`)
-		pcdCheck(t, s.Transact(ctx, func(tx *Tx) error {
-			_, err := tx.EditPcdEntity(ctx, PcdEdit{EntityID: id, ExpectedRevision: state.Revision, Layer: merge.LayerLocal, Candidate: candidate})
+		pcdCheck(t, s.Transact(ctx, func(tx *store.Tx) error {
+			_, err := s.EditPcdEntity(ctx, tx, PcdEdit{EntityID: id, ExpectedRevision: state.Revision, Layer: merge.LayerLocal, Candidate: candidate})
 			return err
 		}))
 		pull("c2", "two")
