@@ -6,6 +6,7 @@ import (
 
 	"github.com/oapi-codegen/nullable"
 
+	"github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 )
 
@@ -35,12 +36,12 @@ type CreateIssueComment struct {
 }
 
 type CreateUserRequest struct {
-	BypassQuota     *bool           `json:"bypassQuota,omitempty"`
-	IncludeSpecials *bool           `json:"includeSpecials,omitempty"`
-	Preset          *RequestPreset  `json:"preset,omitempty"`
-	SearchOnFulfil  *bool           `json:"searchOnFulfil,omitempty"`
-	SlotId          string          `json:"slotId"`
-	Target          json.RawMessage `json:"target"`
+	BypassQuota     *bool                `json:"bypassQuota,omitempty"`
+	IncludeSpecials *bool                `json:"includeSpecials,omitempty"`
+	Preset          *model.RequestPreset `json:"preset,omitempty"`
+	SearchOnFulfil  *bool                `json:"searchOnFulfil,omitempty"`
+	SlotId          string               `json:"slotId"`
+	Target          json.RawMessage      `json:"target"`
 }
 
 type DeclineRequest struct {
@@ -142,9 +143,9 @@ type NotificationRequestDataMediaKind string
 type NotificationRequestDataStatus string
 
 type NotificationRequestFulfilmentData struct {
-	Reason    RequestFulfilmentReason `json:"reason"`
-	RequestId string                  `json:"requestId"`
-	State     RequestFulfilmentState  `json:"state"`
+	Reason    model.RequestFulfilmentReason `json:"reason"`
+	RequestId string                        `json:"requestId"`
+	State     RequestFulfilmentState        `json:"state"`
 }
 
 type NullableRequestQuotaSetting struct {
@@ -159,12 +160,10 @@ type QuotaTarget struct {
 }
 
 type RequestFulfilment struct {
-	JobId  *string                  `json:"jobId,omitempty"`
-	Reason *RequestFulfilmentReason `json:"reason,omitempty"`
-	State  RequestFulfilmentState   `json:"state"`
+	JobId  *string                        `json:"jobId,omitempty"`
+	Reason *model.RequestFulfilmentReason `json:"reason,omitempty"`
+	State  RequestFulfilmentState         `json:"state"`
 }
-
-type RequestFulfilmentReason string
 
 type RequestFulfilmentState string
 
@@ -173,8 +172,6 @@ type RequestPage struct {
 	NextCursor nullable.Nullable[string] `json:"nextCursor"`
 	TotalCount *int                      `json:"totalCount,omitempty"`
 }
-
-type RequestPreset string
 
 type RequestQuotaSetting struct {
 	Days  int                      `json:"days"`
@@ -217,7 +214,7 @@ type UserRequest struct {
 	IgnoreQuota     *bool                `json:"ignoreQuota,omitempty"`
 	IncludeSpecials bool                 `json:"includeSpecials"`
 	MediaKind       UserRequestMediaKind `json:"mediaKind"`
-	Preset          *RequestPreset       `json:"preset,omitempty"`
+	Preset          *model.RequestPreset `json:"preset,omitempty"`
 	QuotaUnits      int64                `json:"quotaUnits"`
 	RequestedBy     string               `json:"requestedBy"`
 	SearchOnFulfil  *bool                `json:"searchOnFulfil,omitempty"`
@@ -234,7 +231,7 @@ type UserRequestStatus string
 
 type WriteConditions struct {
 	IdempotencyKey string
-	IfMatch        string
+	Matches        func(string) bool
 }
 
 const (
@@ -268,37 +265,8 @@ func (v IssueStatus) Valid() bool {
 }
 
 const (
-	RequestPresetAll RequestPreset = "all"
-)
-
-const (
 	RequestFulfilmentBlocked   RequestFulfilmentState = "blocked"
 	RequestFulfilmentFulfilled RequestFulfilmentState = "fulfilled"
 	RequestFulfilmentStopped   RequestFulfilmentState = "stopped"
 	RequestFulfilmentWaiting   RequestFulfilmentState = "waiting"
 )
-
-const (
-	RequestFulfilmentReasonCatalogRemoved     RequestFulfilmentReason = "catalog_removed"
-	RequestFulfilmentReasonJobDiscarded       RequestFulfilmentReason = "job_discarded"
-	RequestFulfilmentReasonJobMissing         RequestFulfilmentReason = "job_missing"
-	RequestFulfilmentReasonMetadataIncomplete RequestFulfilmentReason = "metadata_incomplete"
-	RequestFulfilmentReasonMonitoringConflict RequestFulfilmentReason = "monitoring_conflict"
-	RequestFulfilmentReasonPlacementChanged   RequestFulfilmentReason = "placement_changed"
-	RequestFulfilmentReasonPlacementInvalid   RequestFulfilmentReason = "placement_invalid"
-	RequestFulfilmentReasonPlacementPaused    RequestFulfilmentReason = "placement_paused"
-	RequestFulfilmentReasonQueued             RequestFulfilmentReason = "queued"
-	RequestFulfilmentReasonStorageUnavailable RequestFulfilmentReason = "storage_unavailable"
-	RequestFulfilmentReasonTemporaryError     RequestFulfilmentReason = "temporary_error"
-	RequestFulfilmentReasonUnsupportedRequest RequestFulfilmentReason = "unsupported_request"
-	RequestFulfilmentReasonUnsupportedSeries  RequestFulfilmentReason = "unsupported_series"
-)
-
-func (v RequestFulfilmentReason) Valid() bool {
-	switch v {
-	case RequestFulfilmentReasonCatalogRemoved, RequestFulfilmentReasonJobDiscarded, RequestFulfilmentReasonJobMissing, RequestFulfilmentReasonMetadataIncomplete, RequestFulfilmentReasonMonitoringConflict, RequestFulfilmentReasonPlacementChanged, RequestFulfilmentReasonPlacementInvalid, RequestFulfilmentReasonPlacementPaused, RequestFulfilmentReasonQueued, RequestFulfilmentReasonStorageUnavailable, RequestFulfilmentReasonTemporaryError, RequestFulfilmentReasonUnsupportedRequest, RequestFulfilmentReasonUnsupportedSeries:
-		return true
-	default:
-		return false
-	}
-}

@@ -6,12 +6,12 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -109,7 +109,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		if deferred := c.AuditEvent.Query().Where(auditevent.OperationIDEQ("createUserRequest"), auditevent.OutcomeEQ("ok")).OnlyX(ctx); deferred.Diff["autoApproved"] != true || deferred.Diff["fulfilled"] != false {
 			t.Fatalf("deferred audit: %+v", deferred.Diff)
 		}
-		jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(requestFulfilArgs{}.Kind()))
+		jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(requestpolicy.FulfilArgs{}.Kind()))
 		if err != nil || len(jobs.Jobs) != 1 || strconv.FormatInt(jobRequest(t, jobs.Jobs[0]), 10) != waiting.Body.Id {
 			t.Fatalf("deferred jobs: %+v %v", jobs, err)
 		}

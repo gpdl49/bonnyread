@@ -14,6 +14,8 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
+	"github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -48,7 +50,7 @@ func (h *fulfilHarness) failures(id int64) []string {
 		var data map[string]string
 		h.must(json.Unmarshal(source.Data, &data))
 		reason := gen.RequestFulfilmentReason(data["reason"])
-		if len(data) != 3 || data["requestId"] != source.Subject.ID || data["state"] != string(reasonState(reason)) || source.Subject.Kind != "request" ||
+		if len(data) != 3 || data["requestId"] != source.Subject.ID || data["state"] != string(requestpolicy.FulfilmentState(model.RequestFulfilmentReason(reason))) || source.Subject.Kind != "request" ||
 			source.Subject.Slot != tvMonitoringSlotID || source.OwnerID != "alice" || source.Actor != (contract.Actor{Type: "system", ID: "request_fulfil"}) {
 			h.t.Fatalf("event: %s", row.Data)
 		}

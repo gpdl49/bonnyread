@@ -35,7 +35,7 @@ func (app *App) setupNotifications(config Config) {
 		Instance: contract.Instance{Name: "Bonnyread", URL: publicURL},
 		NodeID:   node, AllowScripts: !config.DisableScripts,
 		Scrub: metrics.Secrets.String, CanReceive: app.notificationAudience, OutboundClient: notify.NewOutboundClient,
-		OnDiscard: map[string]func(context.Context, *store.Tx, *rivertype.JobRow) error{requestFulfilArgs{}.Kind(): app.notifyDiscardedFulfilment},
+		OnDiscard: map[string]func(context.Context, *store.Tx, *rivertype.JobRow) error{requestpolicy.FulfilArgs{}.Kind(): app.requests.NotifyDiscardedFulfilment},
 	})
 }
 
@@ -64,7 +64,7 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 		return principal.Can(kind.Permission), nil
 	}
 	if source.Subject.Kind == "request" {
-		return app.requestAudience(ctx, catalog, principal, kind.ID, source.Subject.ID)
+		return app.requests.Audience(ctx, catalog, principal, kind.ID, source.Subject.ID)
 	}
 	if source.Subject.Kind == "issue" {
 		return requestpolicy.IssueAudience(ctx, catalog, principal, source.Subject.ID)

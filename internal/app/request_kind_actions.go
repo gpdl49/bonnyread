@@ -5,46 +5,51 @@ import (
 	"errors"
 	"strconv"
 
-	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
 // These movie and TV adapters keep their existing catalog and search actions
 // together until R8 moves them to the kind packages.
-func (app *App) applyPendingRequest(ctx context.Context, tx *store.Tx, scope requestpolicy.FulfilmentScope) (string, error) {
+func resolveRequestApproval(ctx context.Context, tx *store.Tx, row *ent.Intent) (request.FulfilmentScope, error) {
+	scope := request.FulfilmentScope{Intent: row}
+	var err error
+	switch {
+	case repo.IsMovie(row):
+		scope.Root, err = approvedMovieRoot(ctx, tx, row)
+	case row.EntityID != nil:
+		scope.SeriesID, scope.Root, err = approvedRequestRoot(ctx, tx, row)
+	}
+	return scope, err
+}
+
+func (app *App) applyPendingRequest(ctx context.Context, tx *store.Tx, scope request.FulfilmentScope) error {
 	row := scope.Intent
-	if requestpolicy.IsMovie(row) {
-		root, err := approvedMovieRoot(ctx, tx, row)
-		if err != nil {
-			return "", err
-		}
-		return root, app.fulfilRequestedMovie(ctx, tx, row, root)
+	if repo.IsMovie(row) {
+		return app.fulfilRequestedMovie(ctx, tx, row, scope.Root)
 	}
 	if row.EntityID == nil {
-		return "", fulfilRequestedEpisode(ctx, tx, row)
+		return fulfilRequestedEpisode(ctx, tx, row)
 	}
-	seriesID, root, err := approvedRequestRoot(ctx, tx, row)
-	if err != nil {
-		return "", err
-	}
-	err = app.fulfilRequestedTVScope(ctx, tx, row, root)
-	var waiting *requestpolicy.DeferredFulfilment
+	err := app.fulfilRequestedTVScope(ctx, tx, row, scope.Root)
+	var waiting *request.DeferredFulfilment
 	if !errors.As(err, &waiting) {
-		return root, err
+		return err
 	}
 	// The plan may have stopped before the placement was checked.
-	_, err = resolveRequestTVPlacement(ctx, tx, &tvRequestPlan{SeriesID: seriesID, SlotID: row.SlotDefinitionID}, root)
-	if err != nil && !errors.As(err, new(*requestpolicy.DeferredFulfilment)) {
-		return root, err
+	_, err = resolveRequestTVPlacement(ctx, tx, &tvRequestPlan{SeriesID: scope.SeriesID, SlotID: row.SlotDefinitionID}, scope.Root)
+	if err != nil && !errors.As(err, new(*request.DeferredFulfilment)) {
+		return err
 	}
-	return root, waiting
+	return waiting
 }
 
 // approvedRequestRoot returns the series of a request and the root that its
@@ -56,7 +61,7 @@ func approvedRequestRoot(ctx context.Context, tx *store.Tx, row *ent.Intent) (in
 		return 0, "", err
 	}
 	seriesID := requestSeriesID(target)
-	root, err := requestpolicy.SeriesRoot(ctx, tx, seriesID, row.SlotDefinitionID)
+	root, err := repo.SeriesRoot(ctx, tx, seriesID, row.SlotDefinitionID)
 	if err == nil && root == "" {
 		root = tvMonitoringRootID
 	}
@@ -95,30 +100,30 @@ func (app *App) fulfilRequestedTVScope(ctx context.Context, tx *store.Tx, row *e
 // on it. It only reads.
 func storedTVRequestPlan(ctx context.Context, tx *store.Tx, row *ent.Intent) (intent request.Intent, plan *tvRequestPlan, err error) {
 	if row.Preset == nil {
-		return intent, nil, requestpolicy.NewProblem(409, "conflict", "This request predates stored fulfilment choices. Withdraw it and request again.")
+		return intent, nil, request.Problem(409, "conflict", "This request predates stored fulfilment choices. Withdraw it and request again.")
 	}
 	scope := request.Scope{Kind: row.Edges.SlotDefinition.MediaKind, SlotID: row.SlotDefinitionID, EntityID: *row.EntityID, IncludeSpecials: row.IncludeSpecials}
 	for _, child := range row.Edges.Scope {
 		scope.ChildEntityIDs = append(scope.ChildEntityIDs, child.EntityID)
 	}
 	if scope.Kind != "tv" {
-		return intent, nil, requestpolicy.NewProblem(409, "conflict", "Only TV requests can be fulfilled.")
+		return intent, nil, request.Problem(409, "conflict", "Only TV requests can be fulfilled.")
 	}
-	if intent, err = request.New(requestpolicy.RequesterOf(row), scope); err != nil {
+	if intent, err = request.New(repo.RequesterOf(row), scope); err != nil {
 		return intent, nil, err
 	}
 	if plan, err = planTVRequest(ctx, tx, intent, string(*row.Preset), row.SearchOnFulfil); err != nil {
 		return intent, nil, err
 	}
 	if len(plan.Seasons) == 0 {
-		return intent, nil, requestpolicy.NewProblem(409, "conflict", "The series has no known seasons to fulfil.")
+		return intent, nil, request.Problem(409, "conflict", "The series has no known seasons to fulfil.")
 	}
 	return intent, plan, nil
 }
 
 func fulfilRequestedEpisode(ctx context.Context, tx *store.Tx, row *ent.Intent) error {
 	if row.ItemID == nil || row.SlotDefinitionID != tvMonitoringSlotID || row.Edges.SlotDefinition.MediaKind != "tv" || row.IncludeSpecials || len(row.Edges.Scope) != 0 {
-		return requestpolicy.NewProblem(409, "conflict", "This request has no supported episode fulfilment plan.")
+		return request.Problem(409, "conflict", "This request has no supported episode fulfilment plan.")
 	}
 	episode, err := tx.Catalog.EpisodeInfo.Query().Where(episodeinfo.IDEQ(*row.ItemID), episodeinfo.UnverifiedSceneEQ(false), episodeinfo.SeasonNumberGT(0), episodeinfo.EpisodeNumberGT(0),
 		episodeinfo.HasItemWith(item.KindEQ(item.KindEpisode), item.CatalogStateEQ(item.CatalogStateComplete)),
@@ -126,19 +131,19 @@ func fulfilRequestedEpisode(ctx context.Context, tx *store.Tx, row *ent.Intent) 
 			entity.HasParentWith(entity.KindEQ(entity.KindSeries), entity.CatalogStateEQ(entity.CatalogStateComplete)))).
 		WithItem().WithSeason().Only(ctx)
 	if ent.IsNotFound(err) {
-		return requestpolicy.NewProblem(409, "conflict", "A complete episode with verified standard numbering is required.")
+		return request.Problem(409, "conflict", "A complete episode with verified standard numbering is required.")
 	}
 	if err != nil {
 		return err
 	}
 	season := episode.Edges.Season
 	if season.ParentID == nil || season.Number == nil || *season.Number != episode.SeasonNumber || episode.Edges.Item.ContainerID == nil || *episode.Edges.Item.ContainerID != season.ID {
-		return requestpolicy.NewProblem(409, "conflict", "Episode catalog membership is inconsistent.")
+		return request.Problem(409, "conflict", "Episode catalog membership is inconsistent.")
 	}
 	placement, err := tx.Catalog.TitleSlot.Query().Where(titleslot.SlotDefinitionIDEQ(row.SlotDefinitionID), titleslot.MonitoredEQ(true),
 		titleslot.HasTitleWith(title.EntityIDEQ(*season.ParentID), title.KindEQ(title.KindSeries), title.MediaKindEQ(title.MediaKindTv), title.SeriesTypeEQ(title.SeriesTypeStandard))).WithRootFolder().Only(ctx)
 	if ent.IsNotFound(err) {
-		return requestpolicy.NewProblem(409, "conflict", "The standard series needs an existing monitored placement for this slot.")
+		return request.Problem(409, "conflict", "The standard series needs an existing monitored placement for this slot.")
 	}
 	if err != nil {
 		return err
@@ -146,7 +151,7 @@ func fulfilRequestedEpisode(ctx context.Context, tx *store.Tx, row *ent.Intent) 
 	input := store.TVMonitoringInput{EpisodeID: episode.ID, SeriesID: *season.ParentID, Monitored: true, SlotDefinitionID: row.SlotDefinitionID,
 		RootFolderID: placement.RootFolderID, QualityProfileID: placement.QualityProfileID, Path: placement.Path}
 	if issue, _ := inspectRoot(placement.Edges.RootFolder); issue != "" {
-		return requestpolicy.NewProblem(409, "conflict", "The series root is unavailable.")
+		return request.Problem(409, "conflict", "The series root is unavailable.")
 	}
 	if err := tx.ValidateTVMonitoringBindings(ctx, input); err != nil {
 		return err
@@ -162,7 +167,7 @@ func monitorRequestedEpisode(ctx context.Context, tx *store.Tx, input store.TVMo
 		return nil, err
 	}
 	if slot == nil || !slot.Monitored || slot.TitleSlotID != placementID {
-		return nil, requestpolicy.NewProblem(409, "conflict", "Episode placement is inconsistent.")
+		return nil, request.Problem(409, "conflict", "Episode placement is inconsistent.")
 	}
 	if !changed {
 		return slot, nil
@@ -176,26 +181,26 @@ func monitorRequestedEpisode(ctx context.Context, tx *store.Tx, input store.TVMo
 // checkRequestRetry reads whether a job could fulfil the request now or by
 // waiting, and returns the reason to report until it runs. It refuses what only
 // a change to the library or catalog resolves. The job checks everything again.
-func checkRequestRetry(ctx context.Context, tx *store.Tx, scope requestpolicy.FulfilmentScope) (requestpolicy.RequestFulfilmentReason, error) {
+func checkRequestRetry(ctx context.Context, tx *store.Tx, scope request.FulfilmentScope) (request.RequestFulfilmentReason, error) {
 	row := scope.Intent
-	reason := requestpolicy.RequestFulfilmentReasonQueued
-	var waiting *requestpolicy.DeferredFulfilment
-	if requestpolicy.IsMovie(row) {
+	reason := request.RequestFulfilmentReasonQueued
+	var waiting *request.DeferredFulfilment
+	if repo.IsMovie(row) {
 		plan, err := store.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
 		switch {
 		case err != nil:
 			return "", movieFulfilmentProblem(err)
 		case plan.RootFolderID != scope.Root:
-			return "", requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonPlacementChanged, "The movie is no longer in the library root that this request was approved for.")
+			return "", request.BlockFulfilment(request.RequestFulfilmentReasonPlacementChanged, "The movie is no longer in the library root that this request was approved for.")
 		case plan.Paused:
-			return "", requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonPlacementPaused, "The movie placement is paused.")
+			return "", request.BlockFulfilment(request.RequestFulfilmentReasonPlacementPaused, "The movie placement is paused.")
 		}
 		folder, err := tx.Catalog.RootFolder.Get(ctx, plan.RootFolderID)
 		if err != nil {
 			return "", err
 		}
 		if issue, _ := inspectRoot(folder); issue != "" {
-			reason = requestpolicy.RequestFulfilmentReasonStorageUnavailable
+			reason = request.RequestFulfilmentReasonStorageUnavailable
 		}
 		return reason, nil
 	}
@@ -209,17 +214,17 @@ func checkRequestRetry(ctx context.Context, tx *store.Tx, scope requestpolicy.Fu
 		reason, plan, err = waiting.Reason, &tvRequestPlan{SeriesID: requestSeriesID(target), SlotID: row.SlotDefinitionID}, nil
 	}
 	if err != nil {
-		return "", requestpolicy.FulfilmentProblem(err)
+		return "", request.FulfilmentProblem(err)
 	}
 	_, err = resolveRequestTVPlacement(ctx, tx, plan, scope.Root)
-	var blocked *requestpolicy.BlockedFulfilment
+	var blocked *request.BlockedFulfilment
 	switch {
 	case errors.As(err, &waiting):
 		reason = waiting.Reason
-	case errors.As(err, &blocked) && blocked.Reason == requestpolicy.RequestFulfilmentReasonPlacementChanged:
-		return "", requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonPlacementChanged, "The series is no longer in the library root that this request was approved for.")
+	case errors.As(err, &blocked) && blocked.Reason == request.RequestFulfilmentReasonPlacementChanged:
+		return "", request.BlockFulfilment(request.RequestFulfilmentReasonPlacementChanged, "The series is no longer in the library root that this request was approved for.")
 	case err != nil:
-		return "", requestpolicy.FulfilmentProblem(err)
+		return "", request.FulfilmentProblem(err)
 	}
 	var followed []int64
 	if plan.FollowSeries {
@@ -234,53 +239,53 @@ func checkRequestRetry(ctx context.Context, tx *store.Tx, scope requestpolicy.Fu
 		return "", err
 	}
 	if conflict {
-		return "", requestpolicy.FulfilmentProblem(store.ErrTVFollowConflict)
+		return "", request.FulfilmentProblem(store.ErrTVFollowConflict)
 	}
 	return reason, nil
 }
-func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, scope request.Scope, body requestpolicy.CreateUserRequest) error {
+func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, scope request.Scope, body request.AdmissionChoices) error {
 	if scope.Kind == slotdefinition.MediaKindMovie && scope.ItemID != 0 {
 		return checkMovieRequestSupport(ctx, tx, scope, body)
 	}
 	if scope.Kind != slotdefinition.MediaKindTv || scope.EntityID == 0 {
-		return requestpolicy.NewProblem(422, "validation_failed", "Only movies, TV series and seasons can be requested.")
+		return request.Problem(422, "validation_failed", "Only movies, TV series and seasons can be requested.")
 	}
-	if body.Preset == nil || *body.Preset != requestpolicy.RequestPresetAll {
-		return requestpolicy.NewProblem(422, "validation_failed", "State the preset. Only all is supported.")
+	if body.Preset == nil || *body.Preset != request.RequestPresetAll {
+		return request.Problem(422, "validation_failed", "State the preset. Only all is supported.")
 	}
 	if body.SearchOnFulfil == nil {
-		return requestpolicy.NewProblem(422, "validation_failed", "State searchOnFulfil.")
+		return request.Problem(422, "validation_failed", "State searchOnFulfil.")
 	}
 	intent, err := request.New(requester, scope)
 	if err != nil {
-		return requestpolicy.NewProblem(422, "validation_failed", "The request scope is invalid.")
+		return request.Problem(422, "validation_failed", "The request scope is invalid.")
 	}
 	plan, err := planTVRequest(ctx, tx, intent, string(*body.Preset), *body.SearchOnFulfil)
 	if err != nil {
 		return err
 	}
 	if len(plan.Seasons) == 0 {
-		return requestpolicy.NewProblem(409, "conflict", "The series has no known seasons to request.")
+		return request.Problem(409, "conflict", "The series has no known seasons to request.")
 	}
 	return nil
 }
 
 // checkMovieRequestSupport accepts a complete movie that is not yet monitored
 // in the slot.
-func checkMovieRequestSupport(ctx context.Context, tx *store.Tx, scope request.Scope, body requestpolicy.CreateUserRequest) error {
+func checkMovieRequestSupport(ctx context.Context, tx *store.Tx, scope request.Scope, body request.AdmissionChoices) error {
 	if body.Preset != nil || (body.IncludeSpecials != nil && *body.IncludeSpecials) {
-		return requestpolicy.NewProblem(422, "validation_failed", "A movie request takes no preset or includeSpecials.")
+		return request.Problem(422, "validation_failed", "A movie request takes no preset or includeSpecials.")
 	}
 	plan, err := store.PlanRequestedMovie(ctx, tx, scope.ItemID, scope.SlotID)
 	switch {
 	case errors.Is(err, store.ErrRequestedMovieNotComplete):
-		return requestpolicy.NewProblem(409, "conflict", "The movie is not complete in the catalog.")
+		return request.Problem(409, "conflict", "The movie is not complete in the catalog.")
 	case errors.Is(err, store.ErrMovieHasNoSlot):
-		return requestpolicy.NewProblem(409, "conflict", "Configure a default movie root folder and a movie quality profile before requesting movies.")
+		return request.Problem(409, "conflict", "Configure a default movie root folder and a movie quality profile before requesting movies.")
 	case err != nil:
 		return err
 	case plan.Monitored:
-		return requestpolicy.NewProblem(409, "already_in_library", "This movie is already monitored in this slot.")
+		return request.Problem(409, "already_in_library", "This movie is already monitored in this slot.")
 	}
 	return nil
 }

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	healthregistration "github.com/gpdl49/bonnyread/internal/platform/health/registration"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
@@ -104,9 +103,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 				registry.Job(r, &scanWorker{app: app}, scheduledJob(scanArgs{})),
 			)
 		}},
-		appModule{"requests", func(r *registry.Registrar) error {
-			return registry.Job(r, &requestFulfilWorker{app: app}, unscheduled)
-		}},
+		app.requests,
 		registry.NewScheduleModule(app.systemScheduleDefaults(config.ProfileDatabaseDefaults),
 			registry.BootSchedule{Prefix: "health:", Kind: health.RunKind, Reconcile: func(ctx context.Context) error {
 				return app.observability.health.ReconcileSchedules(ctx, app.schedules())

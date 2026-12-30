@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -31,6 +32,6 @@ func publishRequestEvent(ctx context.Context, tx *store.Tx, kind string, row *en
 	return tx.Publish(ctx, "notifications", kind, contract.Source{
 		Actor:   contract.Actor{Type: "user", ID: actor},
 		Subject: contract.Subject{Kind: "request", ID: id, Slot: row.SlotDefinitionID},
-		OwnerID: RequesterOf(row), Data: data,
+		OwnerID: repo.RequesterOf(row), Data: data,
 	})
 }

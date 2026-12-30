@@ -14,6 +14,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
+// R8 moves these movie placement primitives with the application movie adapter.
+
 // ErrRequestedMovieNotComplete means a movie request targets an item that is
 // not a complete movie, so it cannot be placed.
 var ErrRequestedMovieNotComplete = errors.New("requested item is not a complete movie")

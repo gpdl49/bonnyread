@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -62,11 +61,11 @@ func planTVRequest(ctx context.Context, tx *store.Tx, intent request.Intent, pre
 	case entity.KindSeries:
 	case entity.KindSeason:
 		if target.ParentID == nil || len(children) != 0 {
-			return nil, requestpolicy.NewProblem(422, "validation_failed", "A season target takes no child seasons.")
+			return nil, request.Problem(422, "validation_failed", "A season target takes no child seasons.")
 		}
 		seriesID, children = *target.ParentID, []int64{target.ID}
 	default:
-		return nil, requestpolicy.NewProblem(422, "validation_failed", "Choose a series or season.")
+		return nil, request.Problem(422, "validation_failed", "Choose a series or season.")
 	}
 	if err := checkStandardRequestSeries(ctx, c, seriesID); err != nil {
 		return nil, err
@@ -82,7 +81,7 @@ func planTVRequest(ctx context.Context, tx *store.Tx, intent request.Intent, pre
 func checkStandardRequestSeries(ctx context.Context, c *ent.Client, seriesID int64) error {
 	series, err := c.Entity.Query().Where(entity.IDEQ(seriesID), entity.KindEQ(entity.KindSeries), entity.ParentIDIsNil()).WithSeriesInfo().Only(ctx)
 	if ent.IsNotFound(err) {
-		return requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonCatalogRemoved, "The series metadata is incomplete.")
+		return request.BlockFulfilment(request.RequestFulfilmentReasonCatalogRemoved, "The series metadata is incomplete.")
 	}
 	if err != nil {
 		return err
@@ -91,16 +90,16 @@ func checkStandardRequestSeries(ctx context.Context, c *ent.Client, seriesID int
 	switch series.CatalogState {
 	case entity.CatalogStateComplete:
 	case entity.CatalogStateStub:
-		return requestpolicy.DeferFulfilment(requestpolicy.RequestFulfilmentReasonMetadataIncomplete, incomplete)
+		return request.DeferFulfilment(request.RequestFulfilmentReasonMetadataIncomplete, incomplete)
 	default:
-		return requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonCatalogRemoved, incomplete)
+		return request.BlockFulfilment(request.RequestFulfilmentReasonCatalogRemoved, incomplete)
 	}
 	identities, err := c.ExternalID.Query().Where(externalid.EntityIDEQ(seriesID), externalid.ProviderEQ("tvdb"), externalid.NamespaceEQ("series"), externalid.StateEQ(externalid.StateActive)).Count(ctx)
 	if err != nil {
 		return err
 	}
 	if identities != 1 || series.Edges.SeriesInfo == nil {
-		return requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonUnsupportedSeries, "The series needs one active TVDB identity.")
+		return request.BlockFulfilment(request.RequestFulfilmentReasonUnsupportedSeries, "The series needs one active TVDB identity.")
 	}
 	standard := series.Edges.SeriesInfo.SuggestedSeriesType == "standard"
 	libraryTitle, err := c.Title.Query().Where(title.EntityIDEQ(seriesID)).Only(ctx)
@@ -111,7 +110,7 @@ func checkStandardRequestSeries(ctx context.Context, c *ent.Client, seriesID int
 		standard = libraryTitle.Kind == title.KindSeries && libraryTitle.MediaKind == title.MediaKindTv && libraryTitle.SeriesType != nil && *libraryTitle.SeriesType == title.SeriesTypeStandard && (libraryTitle.UseSceneNumbering == nil || !*libraryTitle.UseSceneNumbering)
 	}
 	if !standard {
-		return requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonUnsupportedSeries, "Only series with standard numbering can be requested.")
+		return request.BlockFulfilment(request.RequestFulfilmentReasonUnsupportedSeries, "Only series with standard numbering can be requested.")
 	}
 
 	return nil
@@ -129,7 +128,7 @@ func (plan *tvRequestPlan) loadSeasons(ctx context.Context, c *ent.Client, child
 		return err
 	}
 	if len(children) > 0 && len(seasons) != len(children) {
-		return requestpolicy.NewProblem(422, "validation_failed", "A requested season does not belong to this series.")
+		return request.Problem(422, "validation_failed", "A requested season does not belong to this series.")
 	}
 	var waiting error
 	var ids []int64
@@ -141,7 +140,7 @@ func (plan *tvRequestPlan) loadSeasons(ctx context.Context, c *ent.Client, child
 		}
 		if *s.Number == 0 && !plan.IncludeSpecials {
 			if len(children) > 0 {
-				return requestpolicy.NewProblem(422, "validation_failed", "Requesting specials requires includeSpecials.")
+				return request.Problem(422, "validation_failed", "Requesting specials requires includeSpecials.")
 			}
 			continue
 		}
@@ -149,9 +148,9 @@ func (plan *tvRequestPlan) loadSeasons(ctx context.Context, c *ent.Client, child
 		switch s.CatalogState {
 		case entity.CatalogStateComplete:
 		case entity.CatalogStateStub:
-			waiting = requestpolicy.DeferFulfilment(requestpolicy.RequestFulfilmentReasonMetadataIncomplete, incomplete)
+			waiting = request.DeferFulfilment(request.RequestFulfilmentReasonMetadataIncomplete, incomplete)
 		default:
-			return requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonCatalogRemoved, incomplete)
+			return request.BlockFulfilment(request.RequestFulfilmentReasonCatalogRemoved, incomplete)
 		}
 		indices[s.ID] = len(plan.Seasons)
 		seasonNumbers[s.ID] = *s.Number
@@ -173,14 +172,14 @@ func (plan *tvRequestPlan) loadSeasons(ctx context.Context, c *ent.Client, child
 		switch ep.CatalogState {
 		case item.CatalogStateComplete:
 		case item.CatalogStateStub:
-			waiting = requestpolicy.DeferFulfilment(requestpolicy.RequestFulfilmentReasonMetadataIncomplete, incomplete)
+			waiting = request.DeferFulfilment(request.RequestFulfilmentReasonMetadataIncomplete, incomplete)
 			continue
 		default:
-			return requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonCatalogRemoved, incomplete)
+			return request.BlockFulfilment(request.RequestFulfilmentReasonCatalogRemoved, incomplete)
 		}
 		info := ep.Edges.EpisodeInfo
 		if ep.ContainerID == nil || ep.Kind != item.KindEpisode || info == nil || info.SeasonID != *ep.ContainerID || info.UnverifiedScene || info.EpisodeNumber <= 0 || seasonNumbers[info.SeasonID] != info.SeasonNumber {
-			return requestpolicy.BlockFulfilment(requestpolicy.RequestFulfilmentReasonUnsupportedSeries, incomplete)
+			return request.BlockFulfilment(request.RequestFulfilmentReasonUnsupportedSeries, incomplete)
 		}
 		season := &plan.Seasons[indices[info.SeasonID]]
 		season.EpisodeIDs = append(season.EpisodeIDs, ep.ID)

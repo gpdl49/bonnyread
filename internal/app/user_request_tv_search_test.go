@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
@@ -246,7 +246,7 @@ func TestRequestTVSearchDeferred(t *testing.T) {
 			t.Fatal("retry did not fulfil the request")
 		}
 		requestTVSearchJobs(h, 2)
-		again, err := h.core.store.Queue.Insert(ctx, requestFulfilArgs{Version: requestFulfilVersion, RequestID: pending}, nil)
+		again, err := h.core.store.Queue.Insert(ctx, requestpolicy.FulfilArgs{Version: requestpolicy.FulfilVersion, RequestID: pending}, nil)
 		h.must(err)
 		h.await(again.Job.ID, nil, rivertype.JobStateCancelled)
 		requestTVSearchJobs(h, 2)

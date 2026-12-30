@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
@@ -179,7 +180,7 @@ func RequestQuotaReadKinds(p access.Principal, subjectID string, named bool) ([]
 		return nil, &access.Denial{Status: 401, Code: "unauthenticated", Detail: "Authentication required."}
 	}
 	if p.TOTPEnrolmentRequired {
-		return nil, NewProblem(403, "totp_enrolment_required", "Set up two-step verification before using this server.")
+		return nil, model.Problem(403, "totp_enrolment_required", "Set up two-step verification before using this server.")
 	}
 	kinds := []string{access.KindMovie, access.KindTV, access.KindMusic, access.KindBook, access.KindComic}
 	if !named && subjectID == p.UserID {
@@ -211,4 +212,58 @@ func AuthorizeRequestHandoff(p access.Principal, kind string) error {
 		return &PermissionDenied{Denial: &access.Denial{Status: 403, Code: "forbidden", Detail: "This credential cannot request this media kind."}, Permission: requestCreate}
 	}
 	return nil
+}
+
+const discoverRead = "discover:read"
+
+// AuthorizeDiscover checks that a discover:read grant covers the media kind.
+// Discovery is scoped by kind alone (IAM-062), so a kind outside every
+// assignment is a missing permission: 403, not a hidden row.
+func AuthorizeDiscover(p access.Principal, kind string) error {
+	if !p.Authenticated() {
+		return &access.Denial{Status: 401, Code: "unauthenticated", Detail: "Authentication required."}
+	}
+	if p.TOTPEnrolmentRequired {
+		return model.Problem(403, "totp_enrolment_required", "Set up two-step verification before using this server.")
+	}
+	if !access.ScopeFilter(p, discoverRead).Contains(access.Target{Kind: kind}) {
+		return &PermissionDenied{Denial: &access.Denial{Status: 403, Code: "forbidden", Detail: "This credential cannot discover this media kind."}, Permission: discoverRead}
+	}
+	return nil
+}
+
+// RequestProbe is what creating a request for a target would do.
+type RequestProbe int
+
+const (
+	// RequestHidden: creation would refuse the target as absent. Callers
+	// must report it exactly like a target that does not exist.
+	RequestHidden RequestProbe = iota
+	// RequestSlotRefused: the target is in scope, but no role of the
+	// principal is in the slot's requestableBy (IAM-069).
+	RequestSlotRefused
+	// RequestCreatable: creation would pass authorization.
+	RequestCreatable
+)
+
+// ProbeRequestCreate runs the createUserRequest authorization of
+// WithAuthorizedRequestWrite without its work, so a read can tell a caller
+// what creation would accept. Every refusal other than the slot's, including a
+// 403 for a target the principal can see but not request, is RequestHidden, so
+// the answer never depends on library groups outside the caller's request
+// scope. Nothing is audited.
+func ProbeRequestCreate(p access.Principal, target *access.Target, rights RequestSlotRights) (RequestProbe, error) {
+	_, err := AuthorizeRequestWrite(p, RequestWrite{Operation: "createUserRequest", Target: target, SlotRights: rights})
+	if err == nil {
+		return RequestCreatable, nil
+	}
+	if problem, ok := errors.AsType[*access.Denial](err); ok {
+		if problem.Code == "slot_not_requestable" {
+			return RequestSlotRefused, nil
+		}
+		if problem.Status == 403 || problem.Status == 404 {
+			return RequestHidden, nil
+		}
+	}
+	return RequestHidden, err
 }

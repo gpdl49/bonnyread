@@ -1,4 +1,4 @@
-package app
+package request
 
 import (
 	"context"
@@ -10,16 +10,16 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 )
 
 // requestViews adds the progress of requests that the caller may already read.
-func (app *App) requestProgressRows(ctx context.Context, tx *store.Tx, rows []*ent.Intent) ([]*requestpolicy.RequestFulfilment, error) {
-	views := make([]*requestpolicy.RequestFulfilment, len(rows))
+func (app *Service) requestProgressRows(ctx context.Context, tx *store.Tx, rows []*ent.Intent) ([]*RequestFulfilment, error) {
+	views := make([]*RequestFulfilment, len(rows))
 	var deferred []string
 	for _, row := range rows {
 		if row.Status == intent.StatusApproved && row.FulfilledAt == nil && row.FulfilmentRootID != nil {
@@ -29,7 +29,7 @@ func (app *App) requestProgressRows(ctx context.Context, tx *store.Tx, rows []*e
 	// A request has at most one unfinished job. Without one, its newest counts.
 	jobs := make(map[int64]*rivertype.JobRow, len(deferred))
 	if len(deferred) > 0 {
-		params := river.NewJobListParams().Kinds(requestFulfilArgs{}.Kind()).First(1000).
+		params := river.NewJobListParams().Kinds(FulfilArgs{}.Kind()).First(1000).
 			Where("args ->> 'requestId' IN (" + strings.Join(deferred, ",") + ")")
 		for {
 			page, err := app.store.Queue.JobListTx(ctx, tx.SQL, params)
@@ -37,7 +37,7 @@ func (app *App) requestProgressRows(ctx context.Context, tx *store.Tx, rows []*e
 				return nil, err
 			}
 			for _, job := range page.Jobs {
-				var args requestFulfilArgs
+				var args FulfilArgs
 				if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 					return nil, err
 				}
@@ -62,12 +62,12 @@ func (app *App) requestProgressRows(ctx context.Context, tx *store.Tx, rows []*e
 
 // requestProgress reports an approved request. Its job's state decides whether
 // anything will still happen, and the job's output says why it has not yet.
-func requestProgress(row *ent.Intent, job *rivertype.JobRow) *requestpolicy.RequestFulfilment {
+func requestProgress(row *ent.Intent, job *rivertype.JobRow) *RequestFulfilment {
 	if row.FulfilledAt != nil {
-		return &requestpolicy.RequestFulfilment{State: requestpolicy.RequestFulfilmentFulfilled}
+		return &RequestFulfilment{State: RequestFulfilmentFulfilled}
 	}
-	report := func(reason requestpolicy.RequestFulfilmentReason) *requestpolicy.RequestFulfilment {
-		out := &requestpolicy.RequestFulfilment{State: reasonState(reason), Reason: &reason}
+	report := func(reason model.RequestFulfilmentReason) *RequestFulfilment {
+		out := &RequestFulfilment{State: FulfilmentState(reason), Reason: &reason}
 		if job != nil {
 			id := strconv.FormatInt(job.ID, 10)
 			out.JobId = &id
@@ -75,50 +75,49 @@ func requestProgress(row *ent.Intent, job *rivertype.JobRow) *requestpolicy.Requ
 		return out
 	}
 	if job == nil {
-		return report(requestpolicy.RequestFulfilmentReasonJobMissing)
+		return report(model.RequestFulfilmentReasonJobMissing)
 	}
 	switch job.State {
 	case rivertype.JobStateDiscarded:
-		return report(requestpolicy.RequestFulfilmentReasonJobDiscarded)
+		return report(model.RequestFulfilmentReasonJobDiscarded)
 	case rivertype.JobStateCancelled, rivertype.JobStateCompleted:
-		return report(requestpolicy.RequestFulfilmentReasonJobMissing)
+		return report(model.RequestFulfilmentReasonJobMissing)
 	}
 	// Jobs queued before reasons were recorded have no output until they run.
 	var output requestFulfilOutput
 	if json.Unmarshal(job.Output(), &output) != nil || !output.Reason.Valid() {
-		return report(requestpolicy.RequestFulfilmentReasonQueued)
+		return report(model.RequestFulfilmentReasonQueued)
 	}
 	return report(output.Reason)
 }
 
-func reasonState(reason requestpolicy.RequestFulfilmentReason) requestpolicy.RequestFulfilmentState {
+func FulfilmentState(reason model.RequestFulfilmentReason) RequestFulfilmentState {
 	switch reason {
-	case requestpolicy.RequestFulfilmentReasonQueued, requestpolicy.RequestFulfilmentReasonMetadataIncomplete, requestpolicy.RequestFulfilmentReasonStorageUnavailable, requestpolicy.RequestFulfilmentReasonTemporaryError:
-		return requestpolicy.RequestFulfilmentWaiting
-	case requestpolicy.RequestFulfilmentReasonJobDiscarded, requestpolicy.RequestFulfilmentReasonJobMissing:
-		return requestpolicy.RequestFulfilmentStopped
+	case model.RequestFulfilmentReasonQueued, model.RequestFulfilmentReasonMetadataIncomplete, model.RequestFulfilmentReasonStorageUnavailable, model.RequestFulfilmentReasonTemporaryError:
+		return RequestFulfilmentWaiting
+	case model.RequestFulfilmentReasonJobDiscarded, model.RequestFulfilmentReasonJobMissing:
+		return RequestFulfilmentStopped
 	default:
-		return requestpolicy.RequestFulfilmentBlocked
+		return RequestFulfilmentBlocked
 	}
 }
 
 // getRequestJob returns a fulfilment job to principals who may also read its
 // request. To anyone else, the job looks absent.
-func (app *App) getRequestJob(ctx context.Context, job *rivertype.JobRow) (httpapi.Reply, error) {
+func (app *Service) ReadFulfilmentJob(ctx context.Context, principal access.Principal, job *rivertype.JobRow) (requestID, decider string, err error) {
 	absent := problem(404, "not_found", "Job not found")
-	var args requestFulfilArgs
+	var args FulfilArgs
 	if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
-		return httpapi.Reply{}, err
+		return "", "", err
 	}
 	id := strconv.FormatInt(args.RequestID, 10)
-	var decider string
-	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		row, target, err := requestpolicy.RequestRow(ctx, tx, id)
+	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+		row, target, err := RequestRow(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if err := httpapi.AuthorizeRequestRead(requestPrincipal(ctx), target); err != nil {
-			if errors.As(err, new(*httpapi.Problem)) {
+		if err := AuthorizeRequestRead(principal, target); err != nil {
+			if errors.As(err, new(*access.Denial)) {
 				return absent
 			}
 			return err
@@ -129,15 +128,12 @@ func (app *App) getRequestJob(ctx context.Context, job *rivertype.JobRow) (httpa
 		return nil
 	})
 	if err != nil {
-		return httpapi.Reply{}, err
+		return "", "", err
 	}
 	// A job that somebody queued again is theirs, not the decider's.
 	var metadata requestFulfilMetadata
 	if json.Unmarshal(job.Metadata, &metadata) == nil && metadata.RetriedBy != "" {
 		decider = metadata.RetriedBy
 	}
-	body := jobBody(job)
-	body["type"], body["createdBy"] = job.Kind, decider
-	body["target"] = map[string]string{"type": "request", "id": id}
-	return response(200, body)
+	return id, decider, nil
 }
