@@ -6600,8 +6600,11 @@ export interface components {
             /** @enum {string} */
             source: "import" | "reindex" | "library_import";
             rootId?: string;
-            /** @enum {string} */
-            transfer?: "in_place";
+            /**
+             * @description How the file was placed. Omitted when the transfer method was not recorded.
+             * @enum {string}
+             */
+            transfer?: "in_place" | "rename" | "reflink" | "hardlink" | "copy";
             extras?: components["schemas"]["LibraryExtra"][];
         };
         Items: {

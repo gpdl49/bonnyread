@@ -11459,6 +11459,17 @@ components:
           type: string
           enum:
             - in_place
+            - rename
+            - reflink
+            - hardlink
+            - copy
+          x-enum-varnames:
+            - InPlace
+            - MediaFileTransferRename
+            - MediaFileTransferReflink
+            - MediaFileTransferHardlink
+            - MediaFileTransferCopy
+          description: How the file was placed. Omitted when the transfer method was not recorded.
         extras:
           type: array
           items:

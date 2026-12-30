@@ -9717,7 +9717,11 @@ components:
         sizeBytes: {type: integer, format: int64, minimum: 0}
         source: {type: string, enum: [import, reindex, library_import]}
         rootId: {type: string}
-        transfer: {type: string, enum: [in_place]}
+        transfer:
+          type: string
+          enum: [in_place, rename, reflink, hardlink, copy]
+          x-enum-varnames: [InPlace, MediaFileTransferRename, MediaFileTransferReflink, MediaFileTransferHardlink, MediaFileTransferCopy]
+          description: How the file was placed. Omitted when the transfer method was not recorded.
         extras:
           type: array
           items:
