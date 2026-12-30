@@ -110,6 +110,8 @@ type Tx struct {
 	IdentitySettings *IdentitySettingsClient
 	// ImportList is the client for interacting with the ImportList builders.
 	ImportList *ImportListClient
+	// ImportOp is the client for interacting with the ImportOp builders.
+	ImportOp *ImportOpClient
 	// ImportReasonPolicy is the client for interacting with the ImportReasonPolicy builders.
 	ImportReasonPolicy *ImportReasonPolicyClient
 	// Indexer is the client for interacting with the Indexer builders.
@@ -475,6 +477,7 @@ func (tx *Tx) init() {
 	tx.Identity = NewIdentityClient(tx.config)
 	tx.IdentitySettings = NewIdentitySettingsClient(tx.config)
 	tx.ImportList = NewImportListClient(tx.config)
+	tx.ImportOp = NewImportOpClient(tx.config)
 	tx.ImportReasonPolicy = NewImportReasonPolicyClient(tx.config)
 	tx.Indexer = NewIndexerClient(tx.config)
 	tx.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(tx.config)

@@ -328,10 +328,9 @@ func MoveTo(rootPath, rel, binPath, target string) error {
 		if os.SameFile(info, moved) {
 			return root.Remove(rel) // the link was made; finish the move
 		}
-		// A copy that stopped before the original was removed.
-		if err := bin.Remove(binRel); err != nil {
-			return err
-		}
+		// An occupied bin path may be from a different operation. Keep
+		// both files until we can prove which copy is safe to remove.
+		return ErrConflict
 	}
 	if err := bin.MkdirAll(filepath.Dir(binRel), 0o755); err != nil {
 		return err

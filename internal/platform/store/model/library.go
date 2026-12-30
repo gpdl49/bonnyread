@@ -37,10 +37,13 @@ type RetiredFile struct {
 	RootID  string `json:"rootId"`
 	RelPath string `json:"relPath"`
 	// SizeBytes is the file's size when the set was planned.
-	SizeBytes int64 `json:"sizeBytes"`
+	SizeBytes int64  `json:"sizeBytes"`
+	SHA256    string `json:"sha256,omitempty"`
 	// Bin and BinPath are the recycle bin and the absolute path in it,
 	// planned in the Record transaction; empty when the root has no recycle
 	// bin and Clean deletes the file.
-	Bin     string `json:"bin,omitempty"`
-	BinPath string `json:"binPath,omitempty"`
+	RetiredSize *int64 `json:"retiredSize,omitempty"`
+	RetiredKey  string `json:"retiredKey,omitempty"`
+	Bin         string `json:"bin,omitempty"`
+	BinPath     string `json:"binPath,omitempty"`
 }

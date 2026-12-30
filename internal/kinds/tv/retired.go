@@ -14,10 +14,7 @@ import (
 
 // enqueueRetireClean schedules Clean in the Record Tx. A TV download's job
 // carries no item, like client_cleanup.
-func (work *DownloadAttempt) enqueueRetireClean(ctx context.Context, tx *store.Tx, plan *importing.UpgradePlan, itemID int64, downloadID string) error {
-	if !plan.HasRetiredFiles() {
-		return nil
-	}
+func (work *DownloadAttempt) enqueueRetireClean(ctx context.Context, tx *store.Tx, itemID int64, downloadID string) error {
 	_, err := work.search.enqueue(ctx, tx, workflow.Args{Action: importing.RetireCleanAction, ItemID: itemID, Target: downloadID, Owner: work.Job.Args.Owner}, 0)
 	return err
 }
@@ -29,5 +26,5 @@ func (work *DownloadAttempt) planUpgrade(ctx context.Context, row *ent.Download,
 }
 
 func (work *DownloadAttempt) CleanRetired(ctx context.Context) error {
-	return importing.CleanRetired(ctx, work.search.db, work.Job.Args.Target, work.complete)
+	return importing.CleanRetired(ctx, work.search.db, work.Job.Args.Target, work.keepCompleted, work.files, work.checkFence, work.complete)
 }

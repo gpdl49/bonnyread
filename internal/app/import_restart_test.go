@@ -223,11 +223,8 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 	}
 	if !afterPublication {
 		stages, err := filepath.Glob(filepath.Join(filepath.Dir(target), ".bonnyread-import-*.part"))
-		if err != nil || len(stages) != 1 {
-			t.Fatalf("expected the interrupted attempt's stage after replay, got %v (%v)", stages, err)
-		}
-		if got, err := os.ReadFile(stages[0]); err != nil || string(got) != "interrupted fixture" {
-			t.Fatalf("interrupted stage changed during replay: %q (%v)", got, err)
+		if err != nil || len(stages) != 0 {
+			t.Fatalf("interrupted stage remains after replay: %v (%v)", stages, err)
 		}
 	}
 	row, err := restored.store.Catalog.Download.Get(ctx, marker)

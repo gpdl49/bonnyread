@@ -312,3 +312,7 @@ func AvailableBytes(root *os.Root) (*int64, error) {
 // fileKey is empty: os.FileInfo carries no file ID on Windows, as in
 // libraryscan.
 func fileKey(os.FileInfo) string { return "" }
+
+func tryMutationLock(*os.File) (acquired, supported bool, err error) {
+	return false, false, nil
+}

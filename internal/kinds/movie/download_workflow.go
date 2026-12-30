@@ -400,7 +400,7 @@ func (work *DownloadAttempt) ImportFile(ctx context.Context) error {
 	effect := placement.Effect{
 		ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
-		Mode:        importing.ImportMode(work.Job.Args.TorrentTarget != ""),
+		Mode:        importing.ImportMode(work.Job.Args.TorrentTarget != "" || work.keepCompleted),
 	}
 	reserve, err := downloads.MinimumFreeBytes(ctx, work.db.Catalog)
 	if err != nil {
@@ -435,14 +435,9 @@ func (work *DownloadAttempt) ImportFile(ctx context.Context) error {
 	} else if !errors.Is(err, downloadrow.ErrDownloadTargetsMissing) {
 		return err
 	}
-	upgrade.Apply(root.ID, &effect)
+	upgrade.Apply(ctx, root.ID, &effect)
 	effect.BeforeCopy = downloads.ImportSpaceCheck(work.ports.AvailableBytes, effect.Fingerprint.Size, reserve)
-	transfer, err := work.placeImport(ctx, root, work.roots.Adoption(), effect)
-	if err != nil {
-		if err := importing.RestoreUpgrade(upgrade); err != nil {
-			return err
-		}
-	}
+	transfer, err := work.placeImport(ctx, root, work.roots.Adoption(), effect, upgrade)
 	if errors.Is(err, downloads.ErrMinimumFreeSpace) {
 		return work.refuseMovieImport(ctx, row, downloads.ErrMinimumFreeSpace.Error(), true)
 	}
@@ -457,6 +452,9 @@ func (work *DownloadAttempt) ImportFile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := importing.PrepareRetired(ctx, work.db.Catalog, upgrade); err != nil {
+		return err
+	}
 	return work.complete(ctx, func(tx *store.Tx) error {
 		retired, _, err := importing.RecordRetired(ctx, tx, upgrade, work.ports.Clock(), func(ctx context.Context, tx *store.Tx, file *ent.CatalogFile) (func() error, error) {
 			return MovieDeletedNotice(ctx, tx, file, movieID, contract.FileDeletedUpgrade)
@@ -468,10 +466,7 @@ func (work *DownloadAttempt) ImportFile(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if err := work.enqueueRetireClean(ctx, tx, upgrade, movieID, row.ID); err != nil {
-			return err
-		}
-		if err := work.enqueueRelease(ctx, tx, effect.Mode, workflow.ReleaseSourceAction, movieID, row.ID, root.ID); err != nil {
+		if err := work.enqueueRetireClean(ctx, tx, movieID, row.ID); err != nil {
 			return err
 		}
 		if err := work.enqueueMetadata(ctx, tx, importing.WriteMetadataAction, movieID, row.ID, work.Job.Args.Owner, root.ID); err != nil {
@@ -509,6 +504,9 @@ func (work *DownloadAttempt) ImportFile(ctx context.Context) error {
 				return err
 			}
 		} else if err := work.ports.PlanImportedCleanup(ctx, tx, row.ID); err != nil {
+			return err
+		}
+		if err := importing.RecordImportOps(ctx, tx, row.ID); err != nil {
 			return err
 		}
 		return PublishFiles(ctx, tx, movieID)
@@ -680,7 +678,7 @@ func (work *DownloadAttempt) ReleaseMovieSource(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if row.Phase != download.PhaseImported || row.SourcePath == "" || row.LibraryPath == "" {
+	if work.keepCompleted || row.TorrentTarget != "" || row.Phase != download.PhaseImported || row.SourcePath == "" || row.LibraryPath == "" {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
 	effect := placement.Effect{ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,

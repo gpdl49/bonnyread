@@ -1757,6 +1757,32 @@ var (
 			},
 		},
 	}
+	// ImportOpsColumns holds the columns for the "import_ops" table.
+	ImportOpsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "owner", Type: field.TypeString},
+		{Name: "plan", Type: field.TypeJSON},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"planned", "staged", "transformed", "retired", "committed", "recorded", "cleaned", "done", "failed"}},
+		{Name: "evidence", Type: field.TypeJSON, Nullable: true},
+	}
+	// ImportOpsTable holds the schema information for the "import_ops" table.
+	ImportOpsTable = &schema.Table{
+		Name:       "import_ops",
+		Columns:    ImportOpsColumns,
+		PrimaryKey: []*schema.Column{ImportOpsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "importop_owner",
+				Unique:  false,
+				Columns: []*schema.Column{ImportOpsColumns[1]},
+			},
+			{
+				Name:    "importop_state",
+				Unique:  false,
+				Columns: []*schema.Column{ImportOpsColumns[3]},
+			},
+		},
+	}
 	// ImportReasonPoliciesColumns holds the columns for the "import_reason_policies" table.
 	ImportReasonPoliciesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -4835,6 +4861,7 @@ var (
 		IdentitiesTable,
 		IdentitySettingsTable,
 		ImportListsTable,
+		ImportOpsTable,
 		ImportReasonPoliciesTable,
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,

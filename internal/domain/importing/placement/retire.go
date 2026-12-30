@@ -108,15 +108,33 @@ func renameRetired(rootPath string, marker uuid.UUID, rel, opID string, retire b
 	case !src.Mode().IsRegular():
 		return errors.New("the retired entry is not a regular file")
 	}
-	if _, err := dir.Lstat(to); err == nil {
-		if retire {
-			return errors.New("the retired name is taken")
-		}
-		return nil // the original name is taken again; keep the retired copy
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	if err := dir.Link(from, to); err != nil && !errors.Is(err, fs.ErrExist) {
 		return err
 	}
-	if err := dir.Rename(from, to); err != nil {
+	dst, err := dir.Lstat(to)
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(src, dst) {
+		if retire {
+			return errors.Join(ErrConflict, errors.New("the retired name is taken"))
+		}
+		return nil // the original name is taken again; keep the retired copy
+	}
+	if err := syncDirectory(dir); err != nil {
+		return err
+	}
+	current, err := dir.Lstat(from)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(src, current) {
+		return ErrConflict
+	}
+	if err := dir.Remove(from); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	return syncDirectory(dir)

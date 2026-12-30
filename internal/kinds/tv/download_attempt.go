@@ -29,6 +29,7 @@ type ImportFiles interface {
 }
 
 type DownloadRuntime struct {
+	KeepCompleted                       bool
 	ClientSnapshots                     *downloads.ClientSnapshots
 	Files                               ImportFiles
 	Downloader                          UsenetObserver
@@ -71,12 +72,13 @@ type DownloadAttempt struct {
 	files                               ImportFiles
 	downloader                          UsenetObserver
 	downloadDir, stateDir, usenetTarget string
+	keepCompleted                       bool
 	ports                               DownloadPorts
 }
 
 func (s *Search) DownloadAttempt(attempt workflow.Attempt, roots *roots.State, runtime DownloadRuntime, ports DownloadPorts) *DownloadAttempt {
 	return &DownloadAttempt{Attempt: attempt, clientSnapshots: runtime.ClientSnapshots, search: s, roots: roots, files: runtime.Files, downloader: runtime.Downloader,
-		downloadDir: runtime.DownloadDir, stateDir: runtime.StateDir, usenetTarget: runtime.UsenetTarget, ports: ports}
+		downloadDir: runtime.DownloadDir, stateDir: runtime.StateDir, keepCompleted: runtime.KeepCompleted, usenetTarget: runtime.UsenetTarget, ports: ports}
 }
 
 func (work *DownloadAttempt) complete(ctx context.Context, apply func(*store.Tx) error) error {

@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/google/uuid"
 )
 
 // Method is the transfer method a placement actually used (06-import.md
@@ -91,7 +93,7 @@ func (roots *Roots) ReleaseSource(effect Effect) error {
 	if err := VerifyMarker(library, effect.RootMarker); err != nil {
 		return err
 	}
-	if err := VerifyPublishedFile(library, effect.Destination, effect.Fingerprint.Size); err != nil {
+	if err := VerifyFingerprint(context.Background(), library, effect.Destination, effect.Fingerprint); err != nil {
 		return err
 	}
 	dir := filepath.Dir(effect.Source)
@@ -102,12 +104,49 @@ func (roots *Roots) ReleaseSource(effect Effect) error {
 	if err != nil {
 		return err
 	}
-	err = source.Remove(filepath.Base(effect.Source))
+	name := filepath.Base(effect.Source)
+	if err := VerifyFingerprint(context.Background(), source, name, effect.Fingerprint); err != nil {
+		closeErr := source.Close()
+		if _, statErr := roots.downloads.Lstat(effect.Source); errors.Is(statErr, fs.ErrNotExist) {
+			return closeErr
+		}
+		return errors.Join(err, closeErr)
+	}
+	err = source.Remove(name)
 	err = errors.Join(ignoreMissing(err), syncDirectory(source), source.Close())
 	if err != nil {
 		return err
 	}
 	return roots.removeEmptyParents(dir)
+}
+
+// InspectLibrary reads evidence through the configured root marker.
+func InspectLibrary(ctx context.Context, path string, marker uuid.UUID, name string) (Fingerprint, error) {
+	root, err := OpenLibrary(path)
+	if err != nil {
+		return Fingerprint{}, err
+	}
+	defer root.Close()
+	if err := VerifyMarker(root, marker); err != nil {
+		return Fingerprint{}, err
+	}
+	if !safeRelative(name) {
+		return Fingerprint{}, ErrConflict
+	}
+	return inspect(ctx, root, name)
+}
+
+// VerifyFingerprint checks saved content before a destructive cleanup. Old
+// journals without a digest can still use the size check at read-only callers.
+func VerifyFingerprint(ctx context.Context, root *os.Root, name string, expected Fingerprint) error {
+	if !safeRelative(name) || expected.SHA256 == "" {
+		return ErrConflict
+	}
+	actual, err := inspect(ctx, root, name)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && actual != expected {
+		return ErrConflict
+	}
+	return err
 }
 
 // VerifyPublishedFile checks that the journaled destination still holds a

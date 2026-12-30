@@ -365,3 +365,28 @@ func TestTVImportUpgradeRestoresOnFailure(t *testing.T) {
 		t.Errorf("old MediaFile: %v", err)
 	}
 }
+
+func TestTVRetireCleanKeepsOnlyCopyWhenPublicationDisappears(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		t.Parallel()
+		f, _, row := journaledTVFixture(t, database)
+		old := f.seedEpisodeFile(row.LibraryPath, "HDTV-1080p")
+		f.run(workflow.TVImportAction)
+		f.must(os.Remove(f.destination(row)))
+
+		clean := f.start(importing.RetireCleanAction)
+		if err := f.work(clean); !errors.Is(err, placement.ErrConflict) {
+			t.Fatalf("clean with missing publication: %v", err)
+		}
+		retired := filepath.Join(f.library, placement.RetiredName(filepath.FromSlash(old.Path), row.ID))
+		content, err := os.ReadFile(retired)
+		if err != nil || string(content) != upgradeOldContent {
+			t.Fatalf("retired file = %q, %v", content, err)
+		}
+		source := filepath.Join(f.app.downloadDir, filepath.FromSlash(row.SourcePath))
+		content, err = os.ReadFile(source)
+		if err != nil || string(content) != tvImportContent {
+			t.Fatalf("source file = %q, %v", content, err)
+		}
+	})
+}

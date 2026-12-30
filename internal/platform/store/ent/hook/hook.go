@@ -585,6 +585,18 @@ func (f ImportListFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ImportListMutation", m)
 }
 
+// The ImportOpFunc type is an adapter to allow the use of ordinary
+// function as ImportOp mutator.
+type ImportOpFunc func(context.Context, *ent.ImportOpMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ImportOpFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ImportOpMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ImportOpMutation", m)
+}
+
 // The ImportReasonPolicyFunc type is an adapter to allow the use of ordinary
 // function as ImportReasonPolicy mutator.
 type ImportReasonPolicyFunc func(context.Context, *ent.ImportReasonPolicyMutation) (ent.Value, error)

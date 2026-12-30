@@ -83,9 +83,6 @@ func (f *tvWorkerFixture) wantSlot(coverage itemslot.Coverage, files int) {
 func TestTVImportReplaysPublishedFile(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, roots, row := journaledTVFixture(t, database)
-		// Only the release of the source is followed here; NZBFast removal has
-		// its own test.
-		f.app.keepCompleted = true
 		f.app.scans.SetImportProber(unreadableProber{}) // the subtitle probe below must miss the cache
 		interrupted := errors.New("synthetic interruption")
 		roots.interrupt = interrupted
@@ -154,12 +151,12 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 			file.TransferSourceKey == nil || *file.TransferSourceKey == "" {
 			t.Errorf("recorded transfer %v from %v, want rename", file.Transfer, file.TransferSourceKey)
 		}
-		f.wantNext(workflow.TVReleaseSourceAction)
-		f.run(workflow.TVReleaseSourceAction)
+		f.wantNext(importing.RetireCleanAction)
+		f.run(importing.RetireCleanAction)
 		if _, err := os.Stat(source); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("the source after Clean: %v", err)
 		}
-		f.run(workflow.TVReleaseSourceAction)
+		f.run(importing.RetireCleanAction)
 		if content, err := os.ReadFile(f.destination(row)); err != nil || string(content) != tvImportContent {
 			t.Fatalf("library file after Clean = %q, %v", content, err)
 		}
@@ -331,5 +328,23 @@ func TestRestoredTVJournalIsNotPlaced(t *testing.T) {
 		f.wantLibraryUntouched()
 		f.wantSlot(itemslot.CoverageNone, 0)
 		wantTVNotifications(t, f.app, row.NzbURL)
+	})
+}
+
+func TestTVImportKeepCompletedPreservesSource(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		t.Parallel()
+		f, _, row := journaledTVFixture(t, database)
+		f.app.keepCompleted = true
+		f.run(workflow.TVImportAction)
+		f.run(importing.RetireCleanAction)
+		source := filepath.Join(f.app.downloadDir, filepath.FromSlash(row.SourcePath))
+		for _, name := range []string{source, f.destination(row)} {
+			content, err := os.ReadFile(name)
+			if err != nil || string(content) != tvImportContent {
+				t.Fatalf("%s: expected intact payload, got %q, %v", name, content, err)
+			}
+		}
+		f.wantSlot(itemslot.CoverageComplete, 1)
 	})
 }
