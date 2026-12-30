@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/ircchannel"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -143,6 +144,32 @@ func (_c *IndexerCreate) SetNillablePriority(v *int) *IndexerCreate {
 // SetMovieCategories sets the "movie_categories" field.
 func (_c *IndexerCreate) SetMovieCategories(v []int) *IndexerCreate {
 	_c.mutation.SetMovieCategories(v)
+	return _c
+}
+
+// SetTvCategories sets the "tv_categories" field.
+func (_c *IndexerCreate) SetTvCategories(v []int) *IndexerCreate {
+	_c.mutation.SetTvCategories(v)
+	return _c
+}
+
+// SetTorrentPolicy sets the "torrent_policy" field.
+func (_c *IndexerCreate) SetTorrentPolicy(v *model.TorrentPolicy) *IndexerCreate {
+	_c.mutation.SetTorrentPolicy(v)
+	return _c
+}
+
+// SetDownloadClientHint sets the "download_client_hint" field.
+func (_c *IndexerCreate) SetDownloadClientHint(v string) *IndexerCreate {
+	_c.mutation.SetDownloadClientHint(v)
+	return _c
+}
+
+// SetNillableDownloadClientHint sets the "download_client_hint" field if the given value is not nil.
+func (_c *IndexerCreate) SetNillableDownloadClientHint(v *string) *IndexerCreate {
+	if v != nil {
+		_c.SetDownloadClientHint(*v)
+	}
 	return _c
 }
 
@@ -283,6 +310,25 @@ func (_c *IndexerCreate) SetNillableStateID(id *int) *IndexerCreate {
 // SetState sets the "state" edge to the IndexerState entity.
 func (_c *IndexerCreate) SetState(v *IndexerState) *IndexerCreate {
 	return _c.SetStateID(v.ID)
+}
+
+// SetHintedClientID sets the "hinted_client" edge to the TorrentClient entity by ID.
+func (_c *IndexerCreate) SetHintedClientID(id string) *IndexerCreate {
+	_c.mutation.SetHintedClientID(id)
+	return _c
+}
+
+// SetNillableHintedClientID sets the "hinted_client" edge to the TorrentClient entity by ID if the given value is not nil.
+func (_c *IndexerCreate) SetNillableHintedClientID(id *string) *IndexerCreate {
+	if id != nil {
+		_c = _c.SetHintedClientID(*id)
+	}
+	return _c
+}
+
+// SetHintedClient sets the "hinted_client" edge to the TorrentClient entity.
+func (_c *IndexerCreate) SetHintedClient(v *TorrentClient) *IndexerCreate {
+	return _c.SetHintedClientID(v.ID)
 }
 
 // AddReleaseIDs adds the "releases" edge to the IndexerDiscoveredRelease entity by IDs.
@@ -581,6 +627,14 @@ func (_c *IndexerCreate) createSpec() (*Indexer, *sqlgraph.CreateSpec) {
 		_spec.SetField(indexer.FieldMovieCategories, field.TypeJSON, value)
 		_node.MovieCategories = value
 	}
+	if value, ok := _c.mutation.TvCategories(); ok {
+		_spec.SetField(indexer.FieldTvCategories, field.TypeJSON, value)
+		_node.TvCategories = value
+	}
+	if value, ok := _c.mutation.TorrentPolicy(); ok {
+		_spec.SetField(indexer.FieldTorrentPolicy, field.TypeJSON, value)
+		_node.TorrentPolicy = value
+	}
 	if value, ok := _c.mutation.Tags(); ok {
 		_spec.SetField(indexer.FieldTags, field.TypeJSON, value)
 		_node.Tags = value
@@ -639,6 +693,23 @@ func (_c *IndexerCreate) createSpec() (*Indexer, *sqlgraph.CreateSpec) {
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.HintedClientIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   indexer.HintedClientTable,
+			Columns: []string{indexer.HintedClientColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(torrentclient.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.DownloadClientHint = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	if nodes := _c.mutation.ReleasesIDs(); len(nodes) > 0 {

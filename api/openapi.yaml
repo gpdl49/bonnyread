@@ -13605,6 +13605,23 @@ components:
           items:
             type: integer
             minimum: 1
+        tvCategories:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          description: TV categories. Defaults to 5000 and its subcategories. An empty list disables the TV scope.
+          items:
+            type: integer
+            minimum: 1
+        torrentPolicy:
+          $ref: '#/components/schemas/IndexerTorrentPolicy'
+        downloadClientHint:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 128
+          description: Optional torrent client ID. Send null to clear it. Removing the client clears this hint.
         tags:
           type: array
           maxItems: 50
@@ -13639,6 +13656,36 @@ components:
         enableIrc:
           type: boolean
           description: Take announces from the indexer's IRC channels.
+    IndexerTorrentPolicy:
+      type:
+        - object
+        - 'null'
+      description: Optional torrent policy. Send null to clear it. Missing fields retain the default behaviour.
+      additionalProperties: false
+      properties:
+        minSeeders:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        seedRatio:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        seedSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 31536000
+        packSeedSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 31536000
+        preferMagnet:
+          type: boolean
+        rejectBlockedExtensions:
+          type: boolean
     IndexerDriver:
       type: string
       enum:
@@ -13722,6 +13769,16 @@ components:
               - year
               - imdbid
               - tmdbid
+        tv:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - q
+              - season
+              - ep
+              - tvdbid
         search:
           type: array
           uniqueItems: true

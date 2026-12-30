@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +25,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersession"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 func ReadIndexer(ctx context.Context, catalog *ent.Client, id string) (*ent.Indexer, error) {
@@ -48,6 +51,7 @@ func (app *Service) CreateIndexer(ctx context.Context, input IndexerInput) (*ent
 		RssIntervalMinutes: valueOr(input.RssIntervalMinutes, 15), SearchParameters: input.SearchParameters,
 		Limits: valueOr(input.Limits, acquisition.Limits{QueryWindow: "day", GrabWindow: "day", MinIntervalSeconds: 1}),
 	}
+	applyIndexerHints(row, input)
 	if row.SearchParameters == nil {
 		row.SearchParameters = map[string][]string{}
 	}
@@ -62,12 +66,23 @@ func (app *Service) CreateIndexer(ctx context.Context, input IndexerInput) (*ent
 		return nil, err
 	}
 	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		if err := tx.Catalog.Indexer.Create().SetID(row.ID).SetName(row.Name).SetBaseURL(row.BaseURL).SetDriver(row.Driver).
+		if err := checkIndexerHint(ctx, tx.Catalog, row); err != nil {
+			return err
+		}
+		create := tx.Catalog.Indexer.Create().SetID(row.ID).SetName(row.Name).SetBaseURL(row.BaseURL).SetDriver(row.Driver).
 			SetAPIKey(row.APIKey).SetPriority(row.Priority).SetEnableInteractiveSearch(row.EnableInteractiveSearch).
 			SetEnableAutoSearch(row.EnableAutoSearch).SetEnableRss(row.EnableRss).SetMovieCategories(row.MovieCategories).
 			SetTags(row.Tags).SetRssIntervalMinutes(row.RssIntervalMinutes).SetSearchParameters(row.SearchParameters).
 			SetLimits(row.Limits).SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).SetDefinitionPin(row.DefinitionPin).
-			SetIrcDefinitionID(row.IrcDefinitionID).SetEnableIrc(row.EnableIrc).SetIrcSettings(row.IrcSettings).Exec(ctx); err != nil {
+			SetIrcDefinitionID(row.IrcDefinitionID).SetEnableIrc(row.EnableIrc).SetIrcSettings(row.IrcSettings).
+			SetNillableDownloadClientHint(row.DownloadClientHint)
+		if row.TvCategories != nil {
+			create.SetTvCategories(row.TvCategories)
+		}
+		if row.TorrentPolicy != nil {
+			create.SetTorrentPolicy(row.TorrentPolicy)
+		}
+		if err := create.Exec(ctx); err != nil {
 			return err
 		}
 		if err := checkIndexerDefinition(ctx, tx.Catalog, row); err != nil {
@@ -112,6 +127,7 @@ func (app *Service) UpdateIndexer(ctx context.Context, id, tag string, input Ind
 		row.EnableAutoSearch = valueOr(input.EnableAutoSearch, row.EnableAutoSearch)
 		row.EnableRss = valueOr(input.EnableRss, row.EnableRss)
 		row.MovieCategories = valueOr(input.MovieCategories, row.MovieCategories)
+		applyIndexerHints(row, input)
 		row.Tags = valueOr(input.Tags, row.Tags)
 		row.RssIntervalMinutes = valueOr(input.RssIntervalMinutes, row.RssIntervalMinutes)
 		row.Limits = valueOr(input.Limits, row.Limits)
@@ -142,12 +158,33 @@ func (app *Service) UpdateIndexer(ctx context.Context, id, tag string, input Ind
 		if err := app.checkIndexerIRCDefinition(ctx, tx.Catalog, row); err != nil {
 			return err
 		}
-		if err := row.Update().SetName(row.Name).SetBaseURL(row.BaseURL).SetDriver(row.Driver).SetAPIKey(row.APIKey).
+		if err := checkIndexerHint(ctx, tx.Catalog, row); err != nil {
+			return err
+		}
+		update := row.Update().SetName(row.Name).SetBaseURL(row.BaseURL).SetDriver(row.Driver).SetAPIKey(row.APIKey).
 			SetPriority(row.Priority).SetEnableInteractiveSearch(row.EnableInteractiveSearch).SetEnableAutoSearch(row.EnableAutoSearch).
 			SetEnableRss(row.EnableRss).SetMovieCategories(row.MovieCategories).SetTags(row.Tags).
 			SetRssIntervalMinutes(row.RssIntervalMinutes).SetSearchParameters(row.SearchParameters).SetLimits(row.Limits).
 			SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).SetDefinitionPin(row.DefinitionPin).
-			SetIrcDefinitionID(row.IrcDefinitionID).SetEnableIrc(row.EnableIrc).SetIrcSettings(row.IrcSettings).AddVersion(1).Exec(ctx); err != nil {
+			SetIrcDefinitionID(row.IrcDefinitionID).SetEnableIrc(row.EnableIrc).SetIrcSettings(row.IrcSettings).AddVersion(1)
+		if input.TVCategories != nil {
+			update.SetTvCategories(row.TvCategories)
+		}
+		if input.TorrentPolicy != nil {
+			if row.TorrentPolicy == nil {
+				update.ClearTorrentPolicy()
+			} else {
+				update.SetTorrentPolicy(row.TorrentPolicy)
+			}
+		}
+		if input.DownloadClientHint != nil {
+			if row.DownloadClientHint == nil {
+				update.ClearDownloadClientHint()
+			} else {
+				update.SetDownloadClientHint(*row.DownloadClientHint)
+			}
+		}
+		if err := update.Exec(ctx); err != nil {
 			return err
 		}
 		used, err := definitionSHA(ctx, tx.Catalog, row)
@@ -252,10 +289,15 @@ func (app *Service) TestIndexer(ctx context.Context, id string) (*ent.Indexer, e
 }
 
 func IndexerETag(row *ent.Indexer) string {
+	tag := strconv.Itoa(row.Version)
 	if state := row.Edges.State; state != nil && state.CapsFetchedAt != nil {
-		return fmt.Sprintf("\"%d-%d\"", row.Version, state.CapsFetchedAt.UnixNano())
+		tag += "-" + strconv.FormatInt(state.CapsFetchedAt.UnixNano(), 10)
 	}
-	return versionTag(row.Version)
+	// Deleting a hinted client clears the foreign key without a settings edit.
+	if row.DownloadClientHint != nil {
+		tag += "-client"
+	}
+	return strconv.Quote(tag)
 }
 
 func checkIndexerTag(row *ent.Indexer, tag string) error {
@@ -271,7 +313,51 @@ func checkIndexerTag(row *ent.Indexer, tag string) error {
 	return &IndexerPrecondition{ETag: current}
 }
 
+func applyIndexerHints(row *ent.Indexer, input IndexerInput) {
+	row.TvCategories = valueOr(input.TVCategories, row.TvCategories)
+	row.TorrentPolicy = valueOr(input.TorrentPolicy, row.TorrentPolicy)
+	row.DownloadClientHint = valueOr(input.DownloadClientHint, row.DownloadClientHint)
+}
+
+func checkIndexerHint(ctx context.Context, catalog *ent.Client, row *ent.Indexer) error {
+	if row.DownloadClientHint == nil {
+		return nil
+	}
+	exists, err := catalog.TorrentClient.Query().Where(torrentclient.IDEQ(*row.DownloadClientHint)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return problem(400, "validation_failed", "Choose an existing torrent client.")
+	}
+	return nil
+}
+
 func validateIndexer(row *ent.Indexer) error {
+	if len(row.TvCategories) > 100 {
+		return problem(400, "validation_failed", "Enter at most 100 TV categories.")
+	}
+	seen := map[int]bool{}
+	for _, category := range row.TvCategories {
+		if category < 1 || seen[category] {
+			return problem(400, "validation_failed", "Enter distinct positive TV category IDs.")
+		}
+		seen[category] = true
+	}
+	if policy := row.TorrentPolicy; policy != nil {
+		if n := policy.MinSeeders; n != nil && (*n < 0 || *n > math.MaxInt32) {
+			return problem(400, "validation_failed", "Enter a minimum seeder count between 0 and 2147483647.")
+		}
+		if ratio := policy.SeedRatio; ratio != nil && (math.IsNaN(*ratio) || *ratio < 0 || *ratio > 100) {
+			return problem(400, "validation_failed", "Enter a seed ratio between 0 and 100.")
+		}
+		for _, seconds := range []*int64{policy.SeedSeconds, policy.PackSeedSeconds} {
+			if seconds != nil && (*seconds < 0 || *seconds > 31536000) {
+				return problem(400, "validation_failed", "Enter a seed time between 0 and 31536000 seconds.")
+			}
+		}
+	}
+
 	row.Name = strings.TrimSpace(row.Name)
 	row.BaseURL = strings.TrimSpace(row.BaseURL)
 	if row.Name == "" {
@@ -511,7 +597,9 @@ type IndexerInput struct {
 	Driver                                                          *indexer.Driver
 	Priority, RssIntervalMinutes                                    *int
 	EnableInteractiveSearch, EnableAutoSearch, EnableRss, EnableIrc *bool
-	MovieCategories                                                 *[]int
+	MovieCategories, TVCategories                                   *[]int
+	TorrentPolicy                                                   **model.TorrentPolicy
+	DownloadClientHint                                              **string
 	Tags                                                            *[]string
 	Limits                                                          *acquisition.Limits
 	SearchParameters                                                map[string][]string
