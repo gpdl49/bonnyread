@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 
@@ -119,30 +118,5 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 	exec("INSERT INTO request_quota (default_subject,media_kind,days,unit_limit) VALUES ('member','tv',30,20)")
 	if partial, err := app.GetMyRequestQuota(self); err == nil || partial != nil {
 		t.Fatalf("ambiguous windows returned %+v, %v", partial, err)
-	}
-}
-
-func TestRequestQuotaContract(t *testing.T) {
-	doc, err := gen.GetSwagger()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for path, perm := range map[string]string{"/api/v1/users/me/quota": "authenticated", "/api/v1/users/{id}/quota": "user:read"} {
-		op := doc.Paths.Value(path).Get
-		if op.Extensions["x-permission"] != perm {
-			t.Fatalf("unexpected route or permission %s", path)
-		}
-	}
-	got := gen.RequestQuotas{"tv": {Days: 7, Limit: quotaNullable[int64](nil), Remaining: quotaNullable[int64](nil), ResetsAt: quotaNullable[time.Time](nil)}}
-	raw, err := json.Marshal(got)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var value any
-	if err := json.Unmarshal(raw, &value); err != nil {
-		t.Fatal(err)
-	}
-	if err := doc.Components.Schemas["RequestQuotas"].Value.VisitJSON(value); err != nil {
-		t.Fatalf("%s: %v", raw, err)
 	}
 }

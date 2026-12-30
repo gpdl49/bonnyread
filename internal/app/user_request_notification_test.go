@@ -103,7 +103,7 @@ func TestRequestFulfilmentNotification(t *testing.T) {
 		h.sql("UPDATE river_job SET state = 'running', attempt = attempt + 1, attempted_at = CURRENT_TIMESTAMP WHERE id = ?", job.ID)
 		running, err := h.core.store.Queue.JobGet(ctx, job.ID)
 		h.must(err)
-		if err := h.core.notifyBlockedFulfilment(ctx, running, id, gen.RequestFulfilmentReasonMonitoringConflict); err == nil {
+		if err := h.core.notifyBlockedFulfilment(ctx, running, id, requestpolicy.RequestFulfilmentReasonMonitoringConflict); err == nil {
 			t.Fatal("expected the outbox failure")
 		}
 		h.notified(id)
@@ -114,12 +114,12 @@ func TestRequestFulfilmentNotification(t *testing.T) {
 		// A worker that lost its job publishes nothing.
 		stale := *running
 		stale.Attempt--
-		if err := h.core.notifyBlockedFulfilment(ctx, &stale, id, gen.RequestFulfilmentReasonMonitoringConflict); !errors.Is(err, store.ErrStaleClaim) {
+		if err := h.core.notifyBlockedFulfilment(ctx, &stale, id, requestpolicy.RequestFulfilmentReasonMonitoringConflict); !errors.Is(err, store.ErrStaleClaim) {
 			t.Fatalf("stale worker: %v", err)
 		}
 		h.notified(id)
 		// A crash after the commit does not repeat the event.
-		h.must(h.core.notifyBlockedFulfilment(ctx, running, id, gen.RequestFulfilmentReasonMonitoringConflict))
+		h.must(h.core.notifyBlockedFulfilment(ctx, running, id, requestpolicy.RequestFulfilmentReasonMonitoringConflict))
 		h.notified(id, "monitoring_conflict")
 		h.sql("UPDATE river_job SET state = 'scheduled' WHERE id = ?", job.ID)
 		h.reopen()
