@@ -1,7 +1,10 @@
 package app
 
 import (
+	"errors"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -10,7 +13,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -25,8 +27,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchledger"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
@@ -113,11 +113,11 @@ func (app *App) ListDownloadTargets(ctx context.Context, params gen.ListDownload
 		rows = rows[:limit]
 	}
 	now := app.clock()
-	states := map[int64]targetState{}
+	states := map[int64]downloads.TargetState{}
 	for _, row := range rows {
 		state, ok := states[row.ItemSlotID]
 		if !ok {
-			if state, err = loadTargetState(ctx, app.store.Catalog, row, now); err != nil {
+			if state, err = downloads.LoadTargetState(ctx, app.store.Catalog, row, now); err != nil {
 				return result, err
 			}
 			states[row.ItemSlotID] = state
@@ -131,52 +131,7 @@ func (app *App) ListDownloadTargets(ctx context.Context, params gen.ListDownload
 	return result, nil
 }
 
-// targetState is what redownload depends on for one (item, slot).
-type targetState struct {
-	recentFailures int
-	inFlight       bool
-}
-
-// loadTargetState counts the (item, slot)'s failed Downloads in the
-// recurrence window since the user's last acknowledgement (DLD-093; a query
-// over Download rows, not a counter) and whether another Download is
-// already fetching it.
-func loadTargetState(ctx context.Context, client *ent.Client, target *ent.DownloadTarget, now time.Time) (targetState, error) {
-	since := now.Add(-redownloadWindow)
-	ledger, err := client.SearchLedger.Query().Where(searchledger.ItemIDEQ(target.ItemID),
-		searchledger.SlotDefinitionIDEQ(target.SlotDefinitionID)).Only(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return targetState{}, err
-	}
-	if ledger != nil && ledger.RecurrenceAckAt != nil && ledger.RecurrenceAckAt.After(since) {
-		since = *ledger.RecurrenceAckAt
-	}
-	recent, err := client.Download.Query().Where(download.PhaseEQ(download.PhaseFailed), download.FailedAtGT(since),
-		download.HasTargetsWith(downloadtarget.ItemIDEQ(target.ItemID), downloadtarget.SlotDefinitionIDEQ(target.SlotDefinitionID))).Count(ctx)
-	if err != nil {
-		return targetState{}, err
-	}
-	inFlight, err := client.DownloadTarget.Query().Where(downloadrow.InFlightTargets(target.ItemSlotID)).Exist(ctx)
-	return targetState{recentFailures: recent, inFlight: inFlight}, err
-}
-
-// redownloadRefusal is why a target cannot be redownloaded now, or nil.
-func redownloadRefusal(target *ent.DownloadTarget, state targetState) error {
-	phase := target.Edges.Download.Phase
-	switch {
-	case phase != download.PhaseFailed && phase != download.PhaseAbandoned,
-		target.Outcome == downloadtarget.OutcomeImported, target.Outcome == downloadtarget.OutcomeNotWanted:
-		return problem(http.StatusConflict, "not_redownloadable", "Only a failed or abandoned download's unfilled targets can be redownloaded.")
-	case state.inFlight:
-		return problem(http.StatusConflict, "not_redownloadable", "Another download is already fetching this item and slot.")
-	case state.recentFailures >= redownloadLimit:
-		return problem(http.StatusConflict, "recurrence_guard",
-			"This item and slot failed 3 times in 24 hours. Acknowledge the recurrence before redownloading.")
-	}
-	return nil
-}
-
-func downloadTargetBody(row *ent.DownloadTarget, state targetState) (gen.DownloadTargetRow, error) {
+func downloadTargetBody(row *ent.DownloadTarget, state downloads.TargetState) (gen.DownloadTargetRow, error) {
 	d := row.Edges.Download
 	id, err := uuid.Parse(d.ID)
 	if err != nil {
@@ -185,8 +140,8 @@ func downloadTargetBody(row *ent.DownloadTarget, state targetState) (gen.Downloa
 	body := gen.DownloadTargetRow{Id: row.ID, DownloadId: id, Kind: gen.DownloadTargetKindMovie,
 		ItemId: strconv.FormatInt(row.ItemID, 10), SlotId: row.SlotDefinitionID, Outcome: gen.DownloadTargetRowOutcome(row.Outcome),
 		Reason: row.Reason, Phase: gen.DownloadTargetRowPhase(d.Phase), Detail: d.Detail, ReleaseTitle: d.ReleaseTitle,
-		CreatedAt: d.CreatedAt, FailedAt: d.FailedAt, RecentFailures: state.recentFailures,
-		Redownloadable: redownloadRefusal(row, state) == nil}
+		CreatedAt: d.CreatedAt, FailedAt: d.FailedAt, RecentFailures: state.RecentFailures,
+		Redownloadable: downloads.RedownloadRefusal(row, state) == nil}
 	if row.Edges.Item != nil && row.Edges.Item.Kind == item.KindEpisode {
 		body.Kind = gen.DownloadTargetKindTV
 		if slot := row.Edges.ItemSlot; slot != nil && slot.Edges.TitleSlot != nil && slot.Edges.TitleSlot.Edges.Title != nil {
@@ -205,38 +160,29 @@ func downloadTargetBody(row *ent.DownloadTarget, state targetState) (gen.Downloa
 func (app *App) RedownloadDownloadTarget(ctx context.Context, id int64) (gen.DownloadTargetRedownload, error) {
 	var out gen.DownloadTargetRedownload
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		target, err := tx.Catalog.DownloadTarget.Query().Where(downloadtarget.IDEQ(id)).WithDownload().
-			WithItem(func(query *ent.ItemQuery) { query.Select(item.FieldKind) }).
-			WithItemSlot(func(slot *ent.ItemSlotQuery) { slot.WithTitleSlot() }).Only(ctx)
+		target, err := downloads.RedownloadTarget(ctx, tx, id)
 		if err != nil {
 			return notFound(err, "Download target not found")
 		}
 		if err := authorizeRedownload(ctx, tx.Catalog, target); err != nil {
 			return err
 		}
-		state, err := loadTargetState(ctx, tx.Catalog, target, app.clock())
-		if err != nil {
+		out.Queued, err = downloads.QueueRedownload(ctx, tx, target, app.clock(), requestPrincipal(ctx).UserID,
+			func(ctx context.Context, tx *store.Tx) error {
+				_, err := app.store.Queue.InsertTx(ctx, tx.SQL, managed.SearchQueueDispatchArgs{}, nil)
+				return err
+			})
+		switch {
+		case errors.Is(err, downloads.ErrTargetSettled):
+			return problem(http.StatusConflict, "not_redownloadable", "Only a failed or abandoned download's unfilled targets can be redownloaded.")
+		case errors.Is(err, downloads.ErrTargetInFlight):
+			return problem(http.StatusConflict, "not_redownloadable", "Another download is already fetching this item and slot.")
+		case errors.Is(err, downloads.ErrTargetRecurrence):
+			return problem(http.StatusConflict, "recurrence_guard", "This item and slot failed 3 times in 24 hours. Acknowledge the recurrence before redownloading.")
+		default:
 			return err
 		}
-		if refusal := redownloadRefusal(target, state); refusal != nil {
-			return refusal
-		}
-		user := requestPrincipal(ctx).UserID
-		var createdBy *string
-		if user != "" {
-			createdBy = &user
-		}
-		queued, err := managed.EnqueueSearchIntent(ctx, tx, managed.SearchIntentInput{ItemID: target.ItemID, Slot: target.SlotDefinitionID,
-			Lane: searchintent.LaneRedownload, Reason: "user_redownload", CreatedBy: createdBy})
-		if err != nil {
-			return err
-		}
-		out.Queued = queued
-		if !queued {
-			return nil
-		}
-		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, managed.SearchQueueDispatchArgs{}, nil)
-		return err
+
 	})
 	return out, err
 }

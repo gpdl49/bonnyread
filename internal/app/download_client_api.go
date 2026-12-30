@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
@@ -20,8 +18,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/rtorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/transmission"
-	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
@@ -116,7 +112,7 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 
 	var saved gen.TorrentSeedingSettings
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		values, err := torrenttransport.SaveSettings(ctx, tx, config, hole, seedInput, downloads.SyncStallPolicies, syncBlackholeAgePolicy)
+		values, err := torrenttransport.SaveSettings(ctx, tx, config, hole, seedInput, downloads.SyncStallPolicies, downloads.SyncBlackholeAgePolicy)
 		if err != nil {
 			return err
 		}
@@ -179,37 +175,6 @@ func (app *App) TestTorrentClient(ctx context.Context) (gen.TorrentClientTest, e
 	return gen.TorrentClientTest{WebApiVersion: version}, nil
 }
 
-type torrentSpaceKey struct{}
-
 func (app *App) withTorrentSpace(ctx context.Context) context.Context {
-	connection, err := app.torrentClient(ctx)
-	if err != nil || connection == nil {
-		return ctx
-	}
-	probe, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	sample := evaluate.Space{Location: "downloadClient"}
-	space, err := connection.Adapter.FreeSpace(probe)
-	if err == nil && health.SameFilesystem(space.SavePath, app.downloadDir) {
-		sample.Available = space.Available
-	}
-	if sample.Available == nil {
-		if root, err := os.OpenRoot(app.downloadDir); err == nil {
-			sample.Available, _ = availableDirectoryBytes(root)
-			root.Close()
-		}
-	}
-	return context.WithValue(ctx, torrentSpaceKey{}, sample)
-}
-
-func torrentEvaluationTarget(ctx context.Context, target evaluate.Target, protocol string) evaluate.Target {
-	if protocol != "torrent" || len(target.FreeSpace) == 0 {
-		return target
-	}
-	sample, ok := ctx.Value(torrentSpaceKey{}).(evaluate.Space)
-	if !ok {
-		sample = evaluate.Space{Location: "downloadClient"}
-	}
-	target.FreeSpace = append([]evaluate.Space{sample}, target.FreeSpace[1:]...)
-	return target
+	return downloads.WithTorrentSpace(ctx, app.downloadDir, app.torrentClient, availableDirectoryBytes)
 }

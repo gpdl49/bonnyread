@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
@@ -27,8 +29,8 @@ func TestWorkerTimeoutByAction(t *testing.T) {
 			want = 30 * time.Minute
 		}
 		// Extraction and processing-hold jobs copy or extract whole payloads.
-		if slices.Contains([]string{extractAction, processingResumeAction, processingTimeoutAction}, action) {
-			want = extractTimeout
+		if slices.Contains([]string{downloads.ExtractAction, downloads.ProcessingResumeAction, downloads.ProcessingTimeoutAction}, action) {
+			want = downloads.ExtractTimeout
 		}
 		if got := (&worker{}).Timeout(&river.Job[workArgs]{Args: workArgs{Action: action}}); got != want {
 			t.Errorf("%s timeout = %s, want %s", action, got, want)

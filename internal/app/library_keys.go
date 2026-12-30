@@ -6,6 +6,8 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/riverqueue/river"
@@ -21,7 +23,7 @@ import (
 // ioQueue runs library file work: import, its Clean step, metadata writes,
 // reindex and extraction (06-import.md IMP-093, 05-downloads.md DLD-119). It
 // has PLT-032's two workers per node.
-const ioQueue = extractQueue
+const ioQueue = downloads.ExtractQueue
 
 // rootIOLimit is the cluster-wide number of jobs that may copy or verify
 // files on one root folder at a time (IMP-094).
@@ -54,7 +56,7 @@ func keyBusySnooze() error {
 // ring for other actions and for a job whose subject no longer exists, which
 // the action itself then handles.
 func (work *attempt) holdLibraryKey(ctx context.Context) (context.Context, error) {
-	if work.job.Args.Action == extractAction {
+	if work.job.Args.Action == downloads.ExtractAction {
 		return work.holdKey(ctx, extractKey(work.app.nodeID), extractBusySnooze)
 	}
 	if !libraryActions[work.job.Args.Action] {

@@ -1,6 +1,9 @@
 package downloads
 
 const (
+	RetentionKeptFailure    = "kept_private_failure"
+	RetentionFailureRemoval = "failure_disposition"
+
 	RetentionKeptOutside = "data_kept_outside_download_root"
 	RetentionSeeding     = "seeding_obligation"
 	RetentionRemovedData = "removed_with_data"
