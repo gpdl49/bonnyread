@@ -368,5 +368,5 @@ test('hides season search without search access, a server contract or standard n
   await choose.getByRole('button', { name: 'Save series type' }).click();
   await expect(detail.getByText('Daily numbering selected. Files already in the library keep their names.')).toBeVisible();
   await expect(button).toHaveCount(0);
-  await expect(region(page, 'Season 1').getByText('Season search is available for standard numbering only.')).toBeVisible();
+  await expect(region(page, 'Season 1').getByText('Search for a daily episode by its air date.')).toBeVisible();
 });

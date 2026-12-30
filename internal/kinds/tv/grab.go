@@ -25,6 +25,7 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -274,14 +275,6 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 	if err != nil {
 		return err
 	}
-	// Revalidate the exact current identity: a refresh may have changed the
-	// numbers or the air date since the search, or added an episode that now
-	// shares the air date.
-	if err := checkDailyIdentity(ctx, catalog, slot); errors.Is(err, ErrDailyAmbiguous) {
-		return tvDailyAmbiguousProblem()
-	} else if err != nil {
-		return err
-	}
 	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0), valueOf(series.Edges.Entity.Year))
 	if err != nil {
 		return err
@@ -300,6 +293,9 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 		return problem(http.StatusConflict, "conflict", "The configured TV library directory is unavailable.")
 	}
 	eval.target.FreeSpace = []evaluate.Space{{Location: "library", Available: free}}
+	if _, err := eval.dailyTarget(candidate.Title); errors.Is(err, ErrDailyAmbiguous) || errors.Is(err, releaseparser.ErrAmbiguousTVDate) {
+		return problem(http.StatusConflict, "conflict", err.Error())
+	}
 	checked := eval.searchVerdict(ctx, candidate.ID, indexerID, acquisition.Release{
 		Title: candidate.Title, Size: candidate.SizeBytes, Protocol: candidate.Protocol, Download: candidate.NZBURL,
 	})
