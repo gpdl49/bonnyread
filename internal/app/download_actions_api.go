@@ -73,8 +73,11 @@ func (app *App) importRunning(ctx context.Context, tx *store.Tx, id string) (boo
 	jobs, err := app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(workArgs{}.Kind()).First(1).
 		States("running").Where(`args ->> 'action' IN ('import', 'tv_import') AND args ->> 'target' = @target`,
 		river.NamedArgs{"target": id}))
-	if err != nil || len(jobs.Jobs) > 0 {
-		return len(jobs.Jobs) > 0, err
+	if err != nil {
+		return false, err
+	}
+	if len(jobs.Jobs) > 0 {
+		return true, nil
 	}
 	// A season pack places its files in its own import job (D30).
 	jobs, err = app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(tvPackImportArgs{}.Kind()).First(1).
