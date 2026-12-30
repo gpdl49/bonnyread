@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -41,11 +40,11 @@ func openLocalPairing(path, stateDir string, principals []string, core *app.App)
 	if path == "default" && runtime.GOOS == "windows" {
 		path = service.WindowsLocalEndpoint
 	} else if path == "default" {
-		state, err := filepath.EvalSymlinks(stateDir)
+		var err error
+		path, err = localSocketPath(path, stateDir)
 		if err != nil {
 			return nil, err
 		}
-		path = filepath.Join(state, "run", "bonnyread.sock")
 	}
 	return localpeer.Listen(path, "bonnyread", principals, httpapi.NewLocalPairingHandler(core))
 }

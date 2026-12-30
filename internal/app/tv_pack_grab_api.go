@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -67,7 +68,7 @@ func (app *App) grabTVSeasonPack(ctx context.Context, tx *store.Tx, job *riverty
 	// A new pack, or one whose add was never committed, needs its submission
 	// job. The job is unique by Download while it is active.
 	if !row.AddIntent && !packSubmissionDone(row.Phase) {
-		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, tvPackArgs{GrabID: row.ID}, nil); err != nil {
+		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, tvPackArgs{GrabID: row.ID}, &river.InsertOpts{Metadata: jobOriginMetadata(ctx, tvGrabPermission, row.ID)}); err != nil {
 			return httpapi.Reply{}, err
 		}
 	}

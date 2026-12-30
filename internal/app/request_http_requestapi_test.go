@@ -418,12 +418,14 @@ func (s *requestServer) progress(who caller, id string, state gen.RequestFulfilm
 // hiddenJob checks that a job cannot be told apart from an absent one.
 func (s *requestServer) hiddenJob(who caller, id int64) {
 	s.Helper()
-	hidden := s.fails(s.send(who, "GET", jobPath(id), ""), 404, "not_found")
-	absent := s.fails(s.send(who, "GET", jobPath(99999999), ""), 404, "not_found")
-	delete(hidden, "instance")
-	delete(absent, "instance")
-	if !maps.Equal(hidden, absent) {
-		s.Fatalf("hidden job: %v, absent job: %v", hidden, absent)
+	for _, check := range []struct{ method, suffix string }{{http.MethodGet, ""}, {http.MethodPost, "/cancel"}} {
+		hidden := s.fails(s.send(who, check.method, jobPath(id)+check.suffix, ""), 404, "not_found")
+		absent := s.fails(s.send(who, check.method, jobPath(99999999)+check.suffix, ""), 404, "not_found")
+		delete(hidden, "instance")
+		delete(absent, "instance")
+		if !maps.Equal(hidden, absent) {
+			s.Fatalf("hidden job: %v, absent job: %v", hidden, absent)
+		}
 	}
 }
 
@@ -743,7 +745,20 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		s.hiddenJob(who, job)
 	}
 	for _, who := range []caller{alice, bob} {
-		s.fails(s.send(who, "GET", jobPath(job), ""), 403, "forbidden")
+		s.hiddenJob(who, job)
+	}
+	jobsForRequest := "/api/v1/jobs?type=request_fulfil&include=totalCount&targetId=" + fourth.Id
+	for _, who := range []caller{owner, alice, bob, s.apiKey(mod, `"system:read:jobs"`)} {
+		got := s.send(who, "GET", jobsForRequest, "")
+		var page gen.JobPage
+		s.must(json.Unmarshal(got.body, &page))
+		want := 0
+		if who.id == owner.id {
+			want = 1
+		}
+		if got.StatusCode != 200 || page.TotalCount == nil || *page.TotalCount != want || len(page.Items) != want {
+			t.Fatalf("request job listing: %d %s", got.StatusCode, got.body)
+		}
 	}
 
 	// A new reason is a new version, although the row did not change.
@@ -861,7 +876,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	stoppedTag := s.progress(alice, sixth.Id, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobDiscarded)
 	s.fails(s.act(mod, sixth.Id, "approve", waitingTag, ""), 412, "precondition_failed")
 	s.fails(s.act(mod, sixth.Id, "approve", stoppedTag, ""), 409, "conflict")
-	s.fails(s.send(alice, "GET", jobPath(job), ""), 403, "forbidden")
+	s.hiddenJob(alice, job)
 	s.hiddenJob(tvMod, job)
 	if got := s.readJob(owner, job); got.State != "failed" || got.Type != "request_fulfil" || got.Target.Id != sixth.Id {
 		t.Fatalf("discarded job: %+v", got)
@@ -959,12 +974,13 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		t.Fatalf("request acquisition: %d episode targets, %d searches, %d jobs, %d downloads", scoped, searches, jobs, downloads)
 	}
 
-	// Jobs of the movie and TV workflows read as before.
+	// The system jobs permission includes movie and TV workflow jobs.
+	// A legacy workflow owner name does not establish who created the job.
 	// RETURNING names this row: running workers insert other jobs concurrently.
 	s.must(s.db.QueryRowContext(t.Context(), `INSERT INTO river_job (kind, args, max_attempts, state, finalized_at)
 		VALUES ('first_live', '{"action":"search","movieId":1,"target":"movie-search","owner":"owner"}', 1, 'completed', CURRENT_TIMESTAMP) RETURNING id`).Scan(&job))
 	for _, who := range []caller{owner, mod, tvMod} {
-		if got := s.readJob(who, job); got.Type != "search" || got.Target.Type != "search" || got.Target.Id != "movie-search" || got.CreatedBy != "owner" || got.State != "succeeded" {
+		if got := s.readJob(who, job); got.Type != "search" || got.Target.Type != "search" || got.Target.Id != "movie-search" || got.CreatedBy != "" || got.State != "succeeded" {
 			t.Fatalf("movie job: %+v", got)
 		}
 	}
@@ -979,5 +995,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	if got := s.readJob(tvMod, job); got.Type != "tv_search" || got.Target.Type != "tv_search" || got.Target.Id != search.SearchID {
 		t.Fatalf("TV job: %+v", got)
 	}
-	s.fails(s.send(otherMod, "GET", jobPath(job), ""), 404, "not_found")
+	if got := s.readJob(otherMod, job); got.Type != "tv_search" || got.Target.Id != search.SearchID {
+		t.Fatalf("TV job with system jobs permission: %+v", got)
+	}
 }

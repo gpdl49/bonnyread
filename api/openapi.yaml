@@ -2074,6 +2074,53 @@ paths:
                 $ref: '#/components/schemas/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/jobs:
+    get:
+      operationId: listJobs
+      summary: List jobs visible to the caller
+      x-permission: authenticated
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum:
+              - queued
+              - scheduled
+              - retrying
+              - running
+              - succeeded
+              - failed
+              - cancelled
+        - name: type
+          in: query
+          schema:
+            type: string
+        - name: targetId
+          in: query
+          schema:
+            type: string
+        - name: createdBy
+          in: query
+          schema:
+            type: string
+        - name: include
+          in: query
+          schema:
+            type: string
+            enum:
+              - totalCount
+      responses:
+        '200':
+          description: A page of visible jobs, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobPage'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/jobs/{jobId}:
     parameters:
       - name: jobId
@@ -2084,10 +2131,35 @@ paths:
     get:
       operationId: getJob
       summary: Get a job
-      x-permission: system:read:jobs
+      x-permission: authenticated
       responses:
         '200':
           description: Durable work status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/jobs/{jobId}/cancel:
+    post:
+      operationId: cancelJob
+      summary: Cancel a job
+      x-permission: authenticated
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      responses:
+        '200':
+          description: Current job state and whether cancellation was requested.
+          headers:
+            Idempotent-Replayed:
+              schema:
+                type: boolean
           content:
             application/json:
               schema:
@@ -12019,6 +12091,23 @@ components:
         - ratio_or_time
         - ratio_and_time
         - time_only
+    JobPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Job'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+        totalCount:
+          type: integer
+          minimum: 0
     Job:
       type: object
       required:
@@ -12069,6 +12158,35 @@ components:
               type: string
             id:
               type: string
+        queueState:
+          type: string
+          enum:
+            - queued
+            - scheduled
+            - retrying
+            - running
+            - succeeded
+            - failed
+            - cancelled
+        scheduledAt:
+          type: string
+          format: date-time
+        attempt:
+          type: integer
+          minimum: 0
+        maxAttempts:
+          type: integer
+          minimum: 1
+        cancellationRequested:
+          type: boolean
+        canCancel:
+          type: boolean
+        cancelReason:
+          type: string
+        cancelEffect:
+          type: string
+        lastError:
+          type: string
         progress:
           type: object
           properties:

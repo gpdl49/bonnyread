@@ -5,13 +5,13 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 **Status (2026-12-27).** The contract source is `api/openapi/first-live.yaml`, bundled into `api/openapi.yaml`. The implementation gaps below include deferred features.
 
 - API-035: only some resources send an `ETag`, and fewer honour `If-None-Match`.
-- API-047: only `GET /jobs/{jobId}` exists. P1 job listing and cancellation in the API and UI are decided, not built yet (D41).
+- API-047: listing and cancellation are built. Each job says whether it can be cancelled and why not. Movie imports, upgrades, pack imports, and jobs that a download or its cleanup still needs cannot be cancelled.
 - API-049: no per-credential rate limit.
 - API-067: the stream cap is fixed at 4 per session and 64 per process (`internal/api/events.go`), not a setting.
 - API-061: the current stream needs `library:read`. Requester access is decided for P2 and not built yet (D41).
 - API-073: each browser tab opens its own stream.
 - API-091: the default socket is `<data>/state/run/bonnyread.sock`, and the endpoint is off unless `BONNYREAD_LOCAL_ENDPOINT` is set (`bonnyread service install` sets it for system services).
-- API-094: of the `admin` commands only `create-service-account` exists. It opens the database directly, so a SQLite core must be stopped first.
+- API-094: `admin reset-password` is available by container exec. It opens PostgreSQL or stopped SQLite directly. Running SQLite uses the configured local endpoint and the same peer check as `setup-url`. The reset revokes the selected Owner’s sessions and paired devices and records an audit event. `create-service-account` still requires a stopped SQLite core.
 - API-106: `POST /items/{id}/search`, `POST /download-clients/{id}/notify`, `…/clone` and `POST /system/shutdown` do not exist.
 
 ## Concepts

@@ -23,22 +23,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
-// authorizeTVDownloadJob requires the slot's grab permission. An import job can
-// also be read with the permission that retries it, and so can the Clean job
-// that releases its source.
-func authorizeTVDownloadJob(ctx context.Context, catalog *ent.Client, args workArgs) error {
-	row, err := catalog.Download.Query().Where(download.IDEQ(args.Target), store.TargetsItemKind(item.KindEpisode)).Select(download.FieldID).
-		WithTargets(withTVTargetSlot(func(slot *ent.ItemSlotQuery) { slot.WithTitleSlot() })).Only(ctx)
-	if err != nil {
-		return notFound(err, "Job not found")
-	}
-	slot := tvTargetSlot(row)
-	if (args.Action == tvImportAction || args.Action == tvReleaseSourceAction || args.Action == tvWriteMetadataAction) && authorizeTVAcquisitionSlot(ctx, catalog, tvImportPermission, slot) == nil {
-		return nil
-	}
-	return authorizeTVAcquisitionSlot(ctx, catalog, tvGrabPermission, slot)
-}
-
 // withTVTargetSlot loads a TV download's one target with its ItemSlot.
 func withTVTargetSlot(slot func(*ent.ItemSlotQuery)) func(*ent.DownloadTargetQuery) {
 	return func(target *ent.DownloadTargetQuery) { target.WithItemSlot(slot) }

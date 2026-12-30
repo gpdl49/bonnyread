@@ -21,6 +21,7 @@
   import Indexers from '$lib/indexers/Indexers.svelte';
   import IrcNetworks from '$lib/indexers/IrcNetworks.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
+  import JobsPage from '$lib/jobs/JobsPage.svelte';
   import Backups from '$lib/backups/Backups.svelte';
   import Plugins from '$lib/plugins/Plugins.svelte';
   import HealthPanel from '$lib/health/HealthPanel.svelte';
@@ -65,7 +66,7 @@
   });
   let hash = $state('');
   const view = $derived(hash === '#naming' || hash.startsWith('#naming-') ? 'naming' :
-    hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : hash === '#tv' ? 'tv' : hash === '#requests' ? 'requests' : hash === '#issues' ? 'issues' : hash === '#about' ? 'about' : 'dashboard');
+    hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : hash === '#tv' ? 'tv' : hash === '#requests' ? 'requests' : hash === '#issues' ? 'issues' : hash === '#about' ? 'about' : hash === '#jobs' ? 'jobs' : 'dashboard');
   // The request operations are linked only when the server advertises them.
   let requestSupport = $state<RequestSupport>();
   let requestProbe = '';
@@ -162,7 +163,7 @@
 </script>
 
 <svelte:head>
-  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : view === 'tv' ? 'TV library' : view === 'requests' ? 'My requests' : view === 'issues' ? 'Issues' : view === 'about' ? 'About data sources' : 'Movie operations'}</title>
+  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : view === 'tv' ? 'TV library' : view === 'requests' ? 'My requests' : view === 'issues' ? 'Issues' : view === 'about' ? 'About data sources' : view === 'jobs' ? 'Jobs' : 'Movie operations'}</title>
   <meta name="description" content="Bonnyread movie and TV library dashboard" />
 </svelte:head>
 
@@ -216,7 +217,7 @@
         {#if can(security.principal, 'credential:read')}<a href="#metadata-credentials">Metadata sources</a>{/if}
         {#if isOwner(security.principal)}<a href="#identity-settings">Identity</a>{/if}
         {#if can(security.principal, 'library:read')}<a href="#library-scans">Library scans</a>{/if}
-        <a href="#jobs">Jobs</a>
+        <a href="#jobs" aria-current={view === 'jobs' ? 'page' : undefined}>Jobs</a>
         <a href="#security">Security</a>
         {#if can(security.principal, 'user:read')}<a href="#users">Users</a>{/if}
         {#if can(security.principal, 'media_management:read')}<a href="#library-groups">Library groups</a>{/if}
@@ -253,6 +254,8 @@
           {:else if view === 'issues'}
             <h1 bind:this={heading} tabindex="-1">Issues</h1>
             <p>Problems reported with library titles</p>
+          {:else if view === 'jobs'}
+            <h1 bind:this={heading} tabindex="-1">Jobs</h1>
           {:else if view === 'about'}
             <h1 bind:this={heading} tabindex="-1">About data sources</h1>
             <p>Where Bonnyread's metadata and images come from</p>
@@ -267,7 +270,7 @@
             {dashboard.streamState === 'live' ? 'Live updates' :
               dashboard.streamState === 'polling' ? 'Polling' : 'Connecting'}
           </span>
-          {#if view !== 'tv' && view !== 'requests' && view !== 'issues' && view !== 'about'}
+          {#if view !== 'tv' && view !== 'requests' && view !== 'issues' && view !== 'about' && view !== 'jobs'}
             <button class="button secondary" disabled={dashboard.refreshing} onclick={() => {
               void dashboard.refresh();
               if (view === 'naming') void dashboard.naming.refresh();
@@ -312,6 +315,8 @@
       {:else if view === 'tv'}
         <TVSeriesPanel principal={security.principal} unauthenticated={() => void dashboard.refresh()}
           loadPrincipal={() => security.load(false)} />
+      {:else if view === 'jobs'}
+        <JobsPage revision={dashboard.jobsRevision} />
       {:else if view === 'about'}
         <AboutSources principal={security.principal} />
       {:else if view === 'issues'}

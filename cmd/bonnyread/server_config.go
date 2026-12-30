@@ -71,11 +71,7 @@ func serverConfig(cfg bootstrapConfig, adoptionRoots []string) (app.Config, erro
 		PluginsAllow:            cfg.value("BONNYREAD_PLUGINS_ALLOW"),
 		PluginMaxMemoryMiB:      uint32(cfg.integer("BONNYREAD_PLUGINS_MAX_MEMORY_MIB")),
 		AuditRetentionDays:      int(cfg.integer("BONNYREAD_AUDIT_RETENTION_DAYS")),
-		PasswordHash: identity.PasswordHashConfig{
-			MemoryKiB:   uint32(cfg.integer("BONNYREAD_ARGON2_MEMORY_KIB")),
-			Iterations:  uint32(cfg.integer("BONNYREAD_ARGON2_TIME")),
-			Parallelism: uint8(cfg.integer("BONNYREAD_ARGON2_PARALLELISM")),
-		},
+		PasswordHash:            passwordHashConfig(cfg),
 	}
 	if !database.IsPostgres() {
 		config.NodeID = resolveNodeID(config.NodeID)
@@ -95,6 +91,14 @@ func serverConfig(cfg bootstrapConfig, adoptionRoots []string) (app.Config, erro
 		return app.Config{}, errors.New("BONNYREAD_TLS_MODE=files requires BONNYREAD_TLS_CERT_FILE and BONNYREAD_TLS_KEY_FILE")
 	}
 	return config, nil
+}
+
+func passwordHashConfig(cfg bootstrapConfig) identity.PasswordHashConfig {
+	return identity.PasswordHashConfig{
+		MemoryKiB:   uint32(cfg.integer("BONNYREAD_ARGON2_MEMORY_KIB")),
+		Iterations:  uint32(cfg.integer("BONNYREAD_ARGON2_TIME")),
+		Parallelism: uint8(cfg.integer("BONNYREAD_ARGON2_PARALLELISM")),
+	}
 }
 
 func validateBaseURL(raw string) error {

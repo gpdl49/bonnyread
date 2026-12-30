@@ -33,11 +33,12 @@ type requestFulfilOutput struct {
 	Notified bool `json:"notified,omitempty"`
 }
 
-// requestFulfilMetadata is what a job is queued with. A job without RetriedBy
-// was queued by the decision.
+// requestFulfilMetadata retains the retry actor for older job readers.
 type requestFulfilMetadata struct {
-	Output    requestFulfilOutput `json:"output"` // rivertype.MetadataKeyOutput
-	RetriedBy string              `json:"retriedBy,omitempty"`
+	Output     requestFulfilOutput `json:"output"` // rivertype.MetadataKeyOutput
+	RetriedBy  string              `json:"retriedBy,omitempty"`
+	Creator    string              `json:"job_creator"`
+	Permission string              `json:"job_permission"`
 }
 
 // FulfilArgs identifies an approved request (DOM-068). Everything else is
@@ -57,10 +58,10 @@ func (FulfilArgs) InsertOpts() river.InsertOpts {
 	}}}
 }
 
-// queueRequestFulfilment reports false if the request already has a job that
+// queueFulfilment reports false if the request already has a job that
 // has not finished. River's unique key decides that.
-func (app *Service) queueFulfilment(ctx context.Context, tx *store.Tx, id int64, reason model.RequestFulfilmentReason, retriedBy string) (bool, error) {
-	raw, err := json.Marshal(requestFulfilMetadata{Output: requestFulfilOutput{Reason: reason}, RetriedBy: retriedBy})
+func (app *Service) queueFulfilment(ctx context.Context, tx *store.Tx, id int64, reason model.RequestFulfilmentReason, creator, permission, retriedBy string) (bool, error) {
+	raw, err := json.Marshal(requestFulfilMetadata{Output: requestFulfilOutput{Reason: reason}, RetriedBy: retriedBy, Creator: creator, Permission: permission})
 	if err != nil {
 		return false, err
 	}

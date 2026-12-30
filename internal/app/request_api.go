@@ -3,9 +3,6 @@ package app
 import (
 	"context"
 
-	"github.com/riverqueue/river/rivertype"
-
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -114,17 +111,6 @@ func (app *App) setupRequests() {
 		}, requestpolicy.DiscoverySources{Search: app.searchRequestMetadata, Resolve: app.resolveRequestMetadata}, requestapi.WireFormat(),
 	)
 	app.requestBackend = requestapi.NewServiceBackend(app.requests, app.AuditDenied)
-}
-
-func (app *App) getRequestJob(ctx context.Context, job *rivertype.JobRow) (httpapi.Reply, error) {
-	id, decider, err := app.requests.ReadFulfilmentJob(ctx, requestPrincipal(ctx), job)
-	if err != nil {
-		return httpapi.Reply{}, requestapi.DomainProblem(err)
-	}
-	body := jobBody(job)
-	body["type"], body["createdBy"] = job.Kind, decider
-	body["target"] = map[string]string{"type": "request", "id": id}
-	return response(200, body)
 }
 
 func requestRootIssue(folder *ent.RootFolder) string {

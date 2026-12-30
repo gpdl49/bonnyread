@@ -35,7 +35,9 @@ RUN set -eu; \
     mkdir -p /out/rootfs/data /out/rootfs/tmp; \
     chown 65532:65532 /out/rootfs/data; \
     chmod 0750 /out/rootfs/data; \
-    chmod 1777 /out/rootfs/tmp
+    chmod 1777 /out/rootfs/tmp; \
+    mkdir -p /out/rootfs/etc; \
+    printf 'bonnyread:x:65532:\n' > /out/rootfs/etc/group
 
 FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS go
 ARG TARGETOS

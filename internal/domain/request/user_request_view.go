@@ -3,14 +3,12 @@ package request
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strconv"
 	"strings"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -100,40 +98,4 @@ func FulfilmentState(reason model.RequestFulfilmentReason) RequestFulfilmentStat
 	default:
 		return RequestFulfilmentBlocked
 	}
-}
-
-// getRequestJob returns a fulfilment job to principals who may also read its
-// request. To anyone else, the job looks absent.
-func (app *Service) ReadFulfilmentJob(ctx context.Context, principal access.Principal, job *rivertype.JobRow) (requestID, decider string, err error) {
-	absent := problem(404, "not_found", "Job not found")
-	var args FulfilArgs
-	if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
-		return "", "", err
-	}
-	id := strconv.FormatInt(args.RequestID, 10)
-	err = app.store.Transact(ctx, func(tx *store.Tx) error {
-		row, target, err := RequestRow(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if err := AuthorizeRequestRead(principal, target); err != nil {
-			if errors.As(err, new(*access.Denial)) {
-				return absent
-			}
-			return err
-		}
-		if row.DecidedBy != nil {
-			decider = *row.DecidedBy
-		}
-		return nil
-	})
-	if err != nil {
-		return "", "", err
-	}
-	// A job that somebody queued again is theirs, not the decider's.
-	var metadata requestFulfilMetadata
-	if json.Unmarshal(job.Metadata, &metadata) == nil && metadata.RetriedBy != "" {
-		decider = metadata.RetriedBy
-	}
-	return id, decider, nil
 }

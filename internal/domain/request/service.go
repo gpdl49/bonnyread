@@ -66,7 +66,7 @@ func withAuthorizedRequestWrite(p access.Principal, write RequestWrite, work fun
 }
 
 // deferRequestFulfilment records the authorized root before queueing in the same transaction.
-func (app *Service) deferRequestFulfilment(ctx context.Context, tx *store.Tx, id int64, root string, reason model.RequestFulfilmentReason) error {
+func (app *Service) deferRequestFulfilment(ctx context.Context, tx *store.Tx, id int64, root string, reason model.RequestFulfilmentReason, creator, permission string) error {
 	n, err := tx.Catalog.Intent.Update().Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved),
 		intent.FulfilledAtIsNil(), intent.FulfilmentRootIDIsNil()).SetFulfilmentRootID(root).Save(ctx)
 	if err != nil {
@@ -75,6 +75,6 @@ func (app *Service) deferRequestFulfilment(ctx context.Context, tx *store.Tx, id
 	if n != 1 {
 		return errors.New("could not defer request fulfilment")
 	}
-	_, err = app.queueFulfilment(ctx, tx, id, reason, "")
+	_, err = app.queueFulfilment(ctx, tx, id, reason, creator, permission, "")
 	return err
 }
