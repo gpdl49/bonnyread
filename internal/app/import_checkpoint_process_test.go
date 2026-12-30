@@ -27,6 +27,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -205,6 +206,23 @@ func TestEpisodeReplacementJournalProcessReplay(t *testing.T) {
 	}
 }
 
+// The OS can report a subprocess as exited before releasing its writer
+// lock. Wait for that lock alone; any other startup failure is a test error.
+func reopenCheckpointApp(t *testing.T, config Config) *App {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		app, err := Open(t.Context(), config)
+		if err == nil {
+			return app
+		}
+		if !errors.Is(err, storage.ErrWriterActive) || time.Now().After(deadline) {
+			t.Fatalf("reopen checkpoint app: %v", err)
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+}
+
 func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, method placement.Method, pack, replaces bool, interruptions ...string) {
 	t.Helper()
 	db, err := store.ParseDatabaseConfig(dsn)
@@ -252,8 +270,7 @@ func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, method pla
 		t.Fatalf("checkpoint subprocess: %v (%s)", err, output)
 	}
 	config.App.Database = db
-	reopened, err := Open(t.Context(), config.App)
-	f.must(err)
+	reopened := reopenCheckpointApp(t, config.App)
 	f.app, f.web.core = reopened, reopened
 	f.holdQueue()
 	query := f.app.store.Catalog.ImportOp.Query().Where(importop.OwnerEQ(f.marker()))
@@ -311,8 +328,7 @@ func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, method pla
 					}
 					f.stopQueue()
 					f.must(f.app.Close())
-					reopened, err := Open(ctx, config.App)
-					f.must(err)
+					reopened := reopenCheckpointApp(t, config.App)
 					f.app, f.web.core = reopened, reopened
 					f.holdQueue()
 					now = now.Add(30 * time.Second)
