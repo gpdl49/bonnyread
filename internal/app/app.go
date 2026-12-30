@@ -79,6 +79,9 @@ type Config struct {
 	IndexerKey    string
 	NZBFastOrigin string
 	NZBFastKey    string
+	// DownloadUnresolvedAfter is the alert threshold for unresolved NZBFast
+	// work and pending client cleanup. Zero uses the one-hour default.
+	DownloadUnresolvedAfter time.Duration
 	// NZBFastKeepCompleted and NZBFastKeepFailed turn off the DLD-104 removal
 	// of NZBFast items after an import or a failure. Items are removed by
 	// default (remove_completed, remove_failed).

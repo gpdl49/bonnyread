@@ -815,6 +815,7 @@ var (
 		{Name: "release_size_bytes", Type: field.TypeInt64, Nullable: true},
 		{Name: "root_folder_id", Type: field.TypeString, Nullable: true},
 		{Name: "phase", Type: field.TypeEnum, Enums: []string{"submitting", "submission_unknown", "downloading", "duplicate_held", "extracting", "processing", "import_blocked", "importing", "imported", "failed", "abandoned"}, Default: "submitting"},
+		{Name: "phase_entered_at", Type: field.TypeTime, Nullable: true},
 		{Name: "detail", Type: field.TypeString, Default: "queued"},
 		{Name: "add_intent", Type: field.TypeBool, Default: false},
 		{Name: "client_id", Type: field.TypeString, Nullable: true},
@@ -834,6 +835,7 @@ var (
 		{Name: "no_progress_seconds", Type: field.TypeInt64, Default: 0},
 		{Name: "progress_mark_bytes", Type: field.TypeInt64, Default: 0},
 		{Name: "removal", Type: field.TypeEnum, Nullable: true, Enums: []string{"remove", "remove_data"}},
+		{Name: "cleanup_pending_since", Type: field.TypeTime, Nullable: true},
 		{Name: "data_deleted", Type: field.TypeBool, Default: false},
 		{Name: "retention_detail", Type: field.TypeString, Nullable: true},
 		{Name: "failed_at", Type: field.TypeTime, Nullable: true},
@@ -873,12 +875,17 @@ var (
 			{
 				Name:    "download_retention",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[19]},
+				Columns: []*schema.Column{DownloadsColumns[20]},
 			},
 			{
 				Name:    "download_root_folder_id",
 				Unique:  false,
 				Columns: []*schema.Column{DownloadsColumns[8]},
+			},
+			{
+				Name:    "download_phase",
+				Unique:  false,
+				Columns: []*schema.Column{DownloadsColumns[9]},
 			},
 		},
 	}

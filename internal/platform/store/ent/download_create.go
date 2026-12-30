@@ -128,6 +128,20 @@ func (_c *DownloadCreate) SetNillablePhase(v *download.Phase) *DownloadCreate {
 	return _c
 }
 
+// SetPhaseEnteredAt sets the "phase_entered_at" field.
+func (_c *DownloadCreate) SetPhaseEnteredAt(v time.Time) *DownloadCreate {
+	_c.mutation.SetPhaseEnteredAt(v)
+	return _c
+}
+
+// SetNillablePhaseEnteredAt sets the "phase_entered_at" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillablePhaseEnteredAt(v *time.Time) *DownloadCreate {
+	if v != nil {
+		_c.SetPhaseEnteredAt(*v)
+	}
+	return _c
+}
+
 // SetDetail sets the "detail" field.
 func (_c *DownloadCreate) SetDetail(v string) *DownloadCreate {
 	_c.mutation.SetDetail(v)
@@ -374,6 +388,20 @@ func (_c *DownloadCreate) SetRemoval(v download.Removal) *DownloadCreate {
 func (_c *DownloadCreate) SetNillableRemoval(v *download.Removal) *DownloadCreate {
 	if v != nil {
 		_c.SetRemoval(*v)
+	}
+	return _c
+}
+
+// SetCleanupPendingSince sets the "cleanup_pending_since" field.
+func (_c *DownloadCreate) SetCleanupPendingSince(v time.Time) *DownloadCreate {
+	_c.mutation.SetCleanupPendingSince(v)
+	return _c
+}
+
+// SetNillableCleanupPendingSince sets the "cleanup_pending_since" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableCleanupPendingSince(v *time.Time) *DownloadCreate {
+	if v != nil {
+		_c.SetCleanupPendingSince(*v)
 	}
 	return _c
 }
@@ -1116,6 +1144,10 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 		_spec.SetField(download.FieldPhase, field.TypeEnum, value)
 		_node.Phase = value
 	}
+	if value, ok := _c.mutation.PhaseEnteredAt(); ok {
+		_spec.SetField(download.FieldPhaseEnteredAt, field.TypeTime, value)
+		_node.PhaseEnteredAt = &value
+	}
 	if value, ok := _c.mutation.Detail(); ok {
 		_spec.SetField(download.FieldDetail, field.TypeString, value)
 		_node.Detail = value
@@ -1191,6 +1223,10 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Removal(); ok {
 		_spec.SetField(download.FieldRemoval, field.TypeEnum, value)
 		_node.Removal = &value
+	}
+	if value, ok := _c.mutation.CleanupPendingSince(); ok {
+		_spec.SetField(download.FieldCleanupPendingSince, field.TypeTime, value)
+		_node.CleanupPendingSince = &value
 	}
 	if value, ok := _c.mutation.DataDeleted(); ok {
 		_spec.SetField(download.FieldDataDeleted, field.TypeBool, value)

@@ -22176,6 +22176,7 @@ type DownloadMutation struct {
 	addrelease_size_bytes   *int64
 	root_folder_id          *string
 	phase                   *download.Phase
+	phase_entered_at        *time.Time
 	detail                  *string
 	add_intent              *bool
 	client_id               *string
@@ -22199,6 +22200,7 @@ type DownloadMutation struct {
 	progress_mark_bytes     *int64
 	addprogress_mark_bytes  *int64
 	removal                 *download.Removal
+	cleanup_pending_since   *time.Time
 	data_deleted            *bool
 	retention_detail        *string
 	failed_at               *time.Time
@@ -22763,6 +22765,55 @@ func (m *DownloadMutation) OldPhase(ctx context.Context) (v download.Phase, err 
 // ResetPhase resets all changes to the "phase" field.
 func (m *DownloadMutation) ResetPhase() {
 	m.phase = nil
+}
+
+// SetPhaseEnteredAt sets the "phase_entered_at" field.
+func (m *DownloadMutation) SetPhaseEnteredAt(t time.Time) {
+	m.phase_entered_at = &t
+}
+
+// PhaseEnteredAt returns the value of the "phase_entered_at" field in the mutation.
+func (m *DownloadMutation) PhaseEnteredAt() (r time.Time, exists bool) {
+	v := m.phase_entered_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPhaseEnteredAt returns the old "phase_entered_at" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldPhaseEnteredAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPhaseEnteredAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPhaseEnteredAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPhaseEnteredAt: %w", err)
+	}
+	return oldValue.PhaseEnteredAt, nil
+}
+
+// ClearPhaseEnteredAt clears the value of the "phase_entered_at" field.
+func (m *DownloadMutation) ClearPhaseEnteredAt() {
+	m.phase_entered_at = nil
+	m.clearedFields[download.FieldPhaseEnteredAt] = struct{}{}
+}
+
+// PhaseEnteredAtCleared returns if the "phase_entered_at" field was cleared in this mutation.
+func (m *DownloadMutation) PhaseEnteredAtCleared() bool {
+	_, ok := m.clearedFields[download.FieldPhaseEnteredAt]
+	return ok
+}
+
+// ResetPhaseEnteredAt resets all changes to the "phase_entered_at" field.
+func (m *DownloadMutation) ResetPhaseEnteredAt() {
+	m.phase_entered_at = nil
+	delete(m.clearedFields, download.FieldPhaseEnteredAt)
 }
 
 // SetDetail sets the "detail" field.
@@ -23697,6 +23748,55 @@ func (m *DownloadMutation) RemovalCleared() bool {
 func (m *DownloadMutation) ResetRemoval() {
 	m.removal = nil
 	delete(m.clearedFields, download.FieldRemoval)
+}
+
+// SetCleanupPendingSince sets the "cleanup_pending_since" field.
+func (m *DownloadMutation) SetCleanupPendingSince(t time.Time) {
+	m.cleanup_pending_since = &t
+}
+
+// CleanupPendingSince returns the value of the "cleanup_pending_since" field in the mutation.
+func (m *DownloadMutation) CleanupPendingSince() (r time.Time, exists bool) {
+	v := m.cleanup_pending_since
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCleanupPendingSince returns the old "cleanup_pending_since" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldCleanupPendingSince(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCleanupPendingSince is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCleanupPendingSince requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCleanupPendingSince: %w", err)
+	}
+	return oldValue.CleanupPendingSince, nil
+}
+
+// ClearCleanupPendingSince clears the value of the "cleanup_pending_since" field.
+func (m *DownloadMutation) ClearCleanupPendingSince() {
+	m.cleanup_pending_since = nil
+	m.clearedFields[download.FieldCleanupPendingSince] = struct{}{}
+}
+
+// CleanupPendingSinceCleared returns if the "cleanup_pending_since" field was cleared in this mutation.
+func (m *DownloadMutation) CleanupPendingSinceCleared() bool {
+	_, ok := m.clearedFields[download.FieldCleanupPendingSince]
+	return ok
+}
+
+// ResetCleanupPendingSince resets all changes to the "cleanup_pending_since" field.
+func (m *DownloadMutation) ResetCleanupPendingSince() {
+	m.cleanup_pending_since = nil
+	delete(m.clearedFields, download.FieldCleanupPendingSince)
 }
 
 // SetDataDeleted sets the "data_deleted" field.
@@ -25188,7 +25288,7 @@ func (m *DownloadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadMutation) Fields() []string {
-	fields := make([]string, 0, 52)
+	fields := make([]string, 0, 54)
 	if m.created_at != nil {
 		fields = append(fields, download.FieldCreatedAt)
 	}
@@ -25215,6 +25315,9 @@ func (m *DownloadMutation) Fields() []string {
 	}
 	if m.phase != nil {
 		fields = append(fields, download.FieldPhase)
+	}
+	if m.phase_entered_at != nil {
+		fields = append(fields, download.FieldPhaseEnteredAt)
 	}
 	if m.detail != nil {
 		fields = append(fields, download.FieldDetail)
@@ -25272,6 +25375,9 @@ func (m *DownloadMutation) Fields() []string {
 	}
 	if m.removal != nil {
 		fields = append(fields, download.FieldRemoval)
+	}
+	if m.cleanup_pending_since != nil {
+		fields = append(fields, download.FieldCleanupPendingSince)
 	}
 	if m.data_deleted != nil {
 		fields = append(fields, download.FieldDataDeleted)
@@ -25371,6 +25477,8 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 		return m.RootFolderID()
 	case download.FieldPhase:
 		return m.Phase()
+	case download.FieldPhaseEnteredAt:
+		return m.PhaseEnteredAt()
 	case download.FieldDetail:
 		return m.Detail()
 	case download.FieldAddIntent:
@@ -25409,6 +25517,8 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 		return m.ProgressMarkBytes()
 	case download.FieldRemoval:
 		return m.Removal()
+	case download.FieldCleanupPendingSince:
+		return m.CleanupPendingSince()
 	case download.FieldDataDeleted:
 		return m.DataDeleted()
 	case download.FieldRetentionDetail:
@@ -25484,6 +25594,8 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldRootFolderID(ctx)
 	case download.FieldPhase:
 		return m.OldPhase(ctx)
+	case download.FieldPhaseEnteredAt:
+		return m.OldPhaseEnteredAt(ctx)
 	case download.FieldDetail:
 		return m.OldDetail(ctx)
 	case download.FieldAddIntent:
@@ -25522,6 +25634,8 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldProgressMarkBytes(ctx)
 	case download.FieldRemoval:
 		return m.OldRemoval(ctx)
+	case download.FieldCleanupPendingSince:
+		return m.OldCleanupPendingSince(ctx)
 	case download.FieldDataDeleted:
 		return m.OldDataDeleted(ctx)
 	case download.FieldRetentionDetail:
@@ -25641,6 +25755,13 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPhase(v)
+		return nil
+	case download.FieldPhaseEnteredAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPhaseEnteredAt(v)
 		return nil
 	case download.FieldDetail:
 		v, ok := value.(string)
@@ -25774,6 +25895,13 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRemoval(v)
+		return nil
+	case download.FieldCleanupPendingSince:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCleanupPendingSince(v)
 		return nil
 	case download.FieldDataDeleted:
 		v, ok := value.(bool)
@@ -26147,6 +26275,9 @@ func (m *DownloadMutation) ClearedFields() []string {
 	if m.FieldCleared(download.FieldRootFolderID) {
 		fields = append(fields, download.FieldRootFolderID)
 	}
+	if m.FieldCleared(download.FieldPhaseEnteredAt) {
+		fields = append(fields, download.FieldPhaseEnteredAt)
+	}
 	if m.FieldCleared(download.FieldClientID) {
 		fields = append(fields, download.FieldClientID)
 	}
@@ -26185,6 +26316,9 @@ func (m *DownloadMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(download.FieldRemoval) {
 		fields = append(fields, download.FieldRemoval)
+	}
+	if m.FieldCleared(download.FieldCleanupPendingSince) {
+		fields = append(fields, download.FieldCleanupPendingSince)
 	}
 	if m.FieldCleared(download.FieldRetentionDetail) {
 		fields = append(fields, download.FieldRetentionDetail)
@@ -26257,6 +26391,9 @@ func (m *DownloadMutation) ClearField(name string) error {
 	case download.FieldRootFolderID:
 		m.ClearRootFolderID()
 		return nil
+	case download.FieldPhaseEnteredAt:
+		m.ClearPhaseEnteredAt()
+		return nil
 	case download.FieldClientID:
 		m.ClearClientID()
 		return nil
@@ -26295,6 +26432,9 @@ func (m *DownloadMutation) ClearField(name string) error {
 		return nil
 	case download.FieldRemoval:
 		m.ClearRemoval()
+		return nil
+	case download.FieldCleanupPendingSince:
+		m.ClearCleanupPendingSince()
 		return nil
 	case download.FieldRetentionDetail:
 		m.ClearRetentionDetail()
@@ -26373,6 +26513,9 @@ func (m *DownloadMutation) ResetField(name string) error {
 	case download.FieldPhase:
 		m.ResetPhase()
 		return nil
+	case download.FieldPhaseEnteredAt:
+		m.ResetPhaseEnteredAt()
+		return nil
 	case download.FieldDetail:
 		m.ResetDetail()
 		return nil
@@ -26429,6 +26572,9 @@ func (m *DownloadMutation) ResetField(name string) error {
 		return nil
 	case download.FieldRemoval:
 		m.ResetRemoval()
+		return nil
+	case download.FieldCleanupPendingSince:
+		m.ResetCleanupPendingSince()
 		return nil
 	case download.FieldDataDeleted:
 		m.ResetDataDeleted()

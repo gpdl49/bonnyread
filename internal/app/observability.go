@@ -2,9 +2,14 @@ package app
 
 import (
 	"context"
+	"path/filepath"
 	"sync/atomic"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/extract"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
@@ -57,8 +62,19 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 	}
 	checks := []health.Check{
 		app.networkHealth,
+		downloads.HealthCheck{Store: app.store, UnresolvedAfter: config.DownloadUnresolvedAfter, Now: app.clock,
+			NZBFastOrigin: config.NZBFastOrigin,
+			LegacyIndexerRoute: func(ctx context.Context) string {
+				target, _ := app.managed.LegacyIndexer().ProbeTarget(ctx)
+				return target.Route()
+			},
+			ClientDegraded: func() (bool, bool) {
+				return app.clientSnapshots.Degraded(torrenttransport.NZBFastClientID),
+					app.clientSnapshots.Degraded(torrenttransport.MovieClientID)
+			}},
 		health.StateCheck{Dir: config.StateDir, DB: app.store.State.DB},
 		health.RootsCheck{Roots: roots, List: listRoots},
+		libraryroots.HealthCheck{Catalog: app.store.Catalog},
 		health.JobsCheck{DB: app.store.State.DB, Timeout: timeout},
 		health.CredentialExpiryCheck{List: app.credentials.ExpiringServiceKeys},
 		app.managed.IndexerHealth(),
@@ -78,6 +94,7 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 	}
 	checks = append(checks, health.PlatformChecks(health.PlatformOptions{
 		DB: app.store.State.DB, Postgres: app.store.IsPostgres(), Download: app.downloadDir,
+		Staging:   filepath.Join(app.downloadDir, extract.StagingDirName),
 		ListRoots: listRoots, Subscribed: app.store.ListenerSubscribed, ExternalBackup: func(ctx context.Context) (bool, error) {
 			return backupservice.ExternalBackupAcknowledged(ctx, app.store)
 		},

@@ -177,6 +177,7 @@ matching values. An import that is cut off resumes after the restart.
 | `BONNYREAD_DB_LISTEN_DSN` | Empty | true | `BONNYREAD_DB_LISTEN_DSN_FILE` | Direct or session-pooled PostgreSQL connection URL for LISTEN. Empty uses the main DSN. |
 | `BONNYREAD_DB_MAX_CONNS` | `20` | false | — | Maximum connections in the main PostgreSQL pool. At least 4 when it also serves LISTEN sessions, or 2 with a separate LISTEN pool. |
 | `BONNYREAD_DOWNLOAD_DIR` | Empty | false | — | Download directory. Empty uses the downloads directory under the state directory. |
+| `BONNYREAD_DOWNLOAD_UNRESOLVED_AFTER` | `1h` | false | — | Time before unresolved downloads or pending cleanup raise a health issue. |
 | `BONNYREAD_HTTP_ADDR` | `127.0.0.1:7979` | false | — | Main HTTP listener. The image sets 0.0.0.0:7979. |
 | `BONNYREAD_INDEXER_KEY` | Empty | true | `BONNYREAD_INDEXER_KEY_FILE` | Bootstrap indexer API key. |
 | `BONNYREAD_INDEXER_URL` | Empty | false | — | Bootstrap indexer URL. |

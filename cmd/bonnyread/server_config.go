@@ -74,6 +74,7 @@ func serverConfig(cfg bootstrapConfig, adoptionRoots []string) (app.Config, erro
 		AuditRetentionDays:      int(cfg.integer("BONNYREAD_AUDIT_RETENTION_DAYS")),
 		PasswordHash:            passwordHashConfig(cfg),
 	}
+	config.DownloadUnresolvedAfter = cfg.duration("BONNYREAD_DOWNLOAD_UNRESOLVED_AFTER")
 	if !database.IsPostgres() {
 		config.NodeID = resolveNodeID(config.NodeID)
 	}

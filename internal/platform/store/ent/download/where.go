@@ -105,6 +105,11 @@ func RootFolderID(v string) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldRootFolderID, v))
 }
 
+// PhaseEnteredAt applies equality check predicate on the "phase_entered_at" field. It's identical to PhaseEnteredAtEQ.
+func PhaseEnteredAt(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldPhaseEnteredAt, v))
+}
+
 // Detail applies equality check predicate on the "detail" field. It's identical to DetailEQ.
 func Detail(v string) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldDetail, v))
@@ -178,6 +183,11 @@ func NoProgressSeconds(v int64) predicate.Download {
 // ProgressMarkBytes applies equality check predicate on the "progress_mark_bytes" field. It's identical to ProgressMarkBytesEQ.
 func ProgressMarkBytes(v int64) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldProgressMarkBytes, v))
+}
+
+// CleanupPendingSince applies equality check predicate on the "cleanup_pending_since" field. It's identical to CleanupPendingSinceEQ.
+func CleanupPendingSince(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldCleanupPendingSince, v))
 }
 
 // DataDeleted applies equality check predicate on the "data_deleted" field. It's identical to DataDeletedEQ.
@@ -798,6 +808,56 @@ func PhaseIn(vs ...Phase) predicate.Download {
 // PhaseNotIn applies the NotIn predicate on the "phase" field.
 func PhaseNotIn(vs ...Phase) predicate.Download {
 	return predicate.Download(sql.FieldNotIn(FieldPhase, vs...))
+}
+
+// PhaseEnteredAtEQ applies the EQ predicate on the "phase_entered_at" field.
+func PhaseEnteredAtEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldPhaseEnteredAt, v))
+}
+
+// PhaseEnteredAtNEQ applies the NEQ predicate on the "phase_entered_at" field.
+func PhaseEnteredAtNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldPhaseEnteredAt, v))
+}
+
+// PhaseEnteredAtIn applies the In predicate on the "phase_entered_at" field.
+func PhaseEnteredAtIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldPhaseEnteredAt, vs...))
+}
+
+// PhaseEnteredAtNotIn applies the NotIn predicate on the "phase_entered_at" field.
+func PhaseEnteredAtNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldPhaseEnteredAt, vs...))
+}
+
+// PhaseEnteredAtGT applies the GT predicate on the "phase_entered_at" field.
+func PhaseEnteredAtGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldPhaseEnteredAt, v))
+}
+
+// PhaseEnteredAtGTE applies the GTE predicate on the "phase_entered_at" field.
+func PhaseEnteredAtGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldPhaseEnteredAt, v))
+}
+
+// PhaseEnteredAtLT applies the LT predicate on the "phase_entered_at" field.
+func PhaseEnteredAtLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldPhaseEnteredAt, v))
+}
+
+// PhaseEnteredAtLTE applies the LTE predicate on the "phase_entered_at" field.
+func PhaseEnteredAtLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldPhaseEnteredAt, v))
+}
+
+// PhaseEnteredAtIsNil applies the IsNil predicate on the "phase_entered_at" field.
+func PhaseEnteredAtIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldPhaseEnteredAt))
+}
+
+// PhaseEnteredAtNotNil applies the NotNil predicate on the "phase_entered_at" field.
+func PhaseEnteredAtNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldPhaseEnteredAt))
 }
 
 // DetailEQ applies the EQ predicate on the "detail" field.
@@ -1708,6 +1768,56 @@ func RemovalIsNil() predicate.Download {
 // RemovalNotNil applies the NotNil predicate on the "removal" field.
 func RemovalNotNil() predicate.Download {
 	return predicate.Download(sql.FieldNotNull(FieldRemoval))
+}
+
+// CleanupPendingSinceEQ applies the EQ predicate on the "cleanup_pending_since" field.
+func CleanupPendingSinceEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldCleanupPendingSince, v))
+}
+
+// CleanupPendingSinceNEQ applies the NEQ predicate on the "cleanup_pending_since" field.
+func CleanupPendingSinceNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldCleanupPendingSince, v))
+}
+
+// CleanupPendingSinceIn applies the In predicate on the "cleanup_pending_since" field.
+func CleanupPendingSinceIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldCleanupPendingSince, vs...))
+}
+
+// CleanupPendingSinceNotIn applies the NotIn predicate on the "cleanup_pending_since" field.
+func CleanupPendingSinceNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldCleanupPendingSince, vs...))
+}
+
+// CleanupPendingSinceGT applies the GT predicate on the "cleanup_pending_since" field.
+func CleanupPendingSinceGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldCleanupPendingSince, v))
+}
+
+// CleanupPendingSinceGTE applies the GTE predicate on the "cleanup_pending_since" field.
+func CleanupPendingSinceGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldCleanupPendingSince, v))
+}
+
+// CleanupPendingSinceLT applies the LT predicate on the "cleanup_pending_since" field.
+func CleanupPendingSinceLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldCleanupPendingSince, v))
+}
+
+// CleanupPendingSinceLTE applies the LTE predicate on the "cleanup_pending_since" field.
+func CleanupPendingSinceLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldCleanupPendingSince, v))
+}
+
+// CleanupPendingSinceIsNil applies the IsNil predicate on the "cleanup_pending_since" field.
+func CleanupPendingSinceIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldCleanupPendingSince))
+}
+
+// CleanupPendingSinceNotNil applies the NotNil predicate on the "cleanup_pending_since" field.
+func CleanupPendingSinceNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldCleanupPendingSince))
 }
 
 // DataDeletedEQ applies the EQ predicate on the "data_deleted" field.

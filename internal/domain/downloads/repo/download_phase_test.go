@@ -87,6 +87,8 @@ func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
 		}
 		if err := s.Catalog.Download.Update().Where(download.IDEQ("done")).SetPhase(download.PhaseDownloading).Exec(ctx); !errors.Is(err, downloadrow.ErrDownloadTransition) {
 			t.Fatalf("bulk imported → downloading: %v", err)
+		} else if err.Error() != "download transition not allowed: download done imported → downloading" {
+			t.Fatalf("bulk transition did not identify the source phase: %v", err)
 		}
 		// Rewriting the current phase is not a transition.
 		if err := s.Catalog.Download.UpdateOne(done).SetPhase(download.PhaseImported).SetDetail("again").Exec(ctx); err != nil {
@@ -94,6 +96,10 @@ func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
 		}
 
 		active := create("active", download.PhaseDownloading)
+		now := time.Now().UTC()
+		if active.PhaseEnteredAt == nil || active.PhaseEnteredAt.After(now) {
+			t.Fatalf("create did not record the phase: %+v", active.PhaseEnteredAt)
+		}
 		err = s.Transact(ctx, func(tx *store.Tx) error {
 			return downloadrow.TransitionDownload(ctx, tx.Catalog, active.ID, active.Version, download.PhaseDownloading, download.PhaseExtracting, "extraction_needed")
 		})
@@ -103,6 +109,9 @@ func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
 		row := s.Catalog.Download.GetX(ctx, active.ID)
 		if row.Phase != download.PhaseExtracting || row.Version != active.Version+1 || row.Detail != "extraction_needed" {
 			t.Fatalf("after transition: %+v", row)
+		}
+		if row.PhaseEnteredAt == nil || row.PhaseEnteredAt.Before(now.Truncate(time.Millisecond)) {
+			t.Fatalf("transition did not record the phase: %+v", row.PhaseEnteredAt)
 		}
 		// The old version no longer matches.
 		err = s.Transact(ctx, func(tx *store.Tx) error {
@@ -130,6 +139,9 @@ func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
 		if err != nil || observed.Phase != download.PhaseExtracting || observed.Version != row.Version+1 || observed.Detail != "unpacking" {
 			t.Fatalf("observation = %+v, %v", observed, err)
 		}
+		if observed.PhaseEnteredAt == nil || !observed.PhaseEnteredAt.Equal(*row.PhaseEnteredAt) {
+			t.Fatalf("observation reset the phase clock: %+v", observed.PhaseEnteredAt)
+		}
 		// An extra predicate that no longer holds is a miss too.
 		if _, err := change(observed, download.PhaseExtracting, download.PhaseExtracting, func(u *ent.DownloadUpdateOne) {
 			u.Where(download.AddIntentEQ(true))
@@ -146,6 +158,38 @@ func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
 		failed, err := change(observed, download.PhaseExtracting, download.PhaseFailed, func(u *ent.DownloadUpdateOne) { u.SetDetail("bad_archive") })
 		if err != nil || failed.Phase != download.PhaseFailed || failed.FailedAt == nil || failed.Version != observed.Version+1 {
 			t.Fatalf("failed = %+v, %v", failed, err)
+		}
+
+		bulk := create("bulk", download.PhaseDownloading)
+		alreadyExtracting := create("already-extracting", download.PhaseExtracting)
+		// Use a known old value so a writer cannot pass by preserving it.
+		old := now.Add(-time.Hour)
+		if err := s.Catalog.Download.UpdateOneID(bulk.ID).SetPhaseEnteredAt(old).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		count, err := s.Catalog.Download.Update().Where(download.IDIn(bulk.ID, alreadyExtracting.ID)).
+			SetPhase(download.PhaseExtracting).Save(ctx)
+		if err != nil || count != 2 {
+			t.Fatalf("mixed bulk extraction transition: %d rows, %v", count, err)
+		}
+		entered := s.Catalog.Download.GetX(ctx, bulk.ID).PhaseEnteredAt
+		if entered == nil || !entered.After(old) {
+			t.Fatalf("bulk phase change without a new phase clock: %+v", entered)
+		}
+
+		alreadyPending := create("already-pending", download.PhaseImported)
+		newRemoval := create("new-removal", download.PhaseImported)
+		if err := s.Catalog.Download.UpdateOneID(alreadyPending.ID).SetRemoval(download.RemovalRemove).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		count, err = s.Catalog.Download.Update().Where(download.IDIn(alreadyPending.ID, newRemoval.ID)).
+			SetRemoval(download.RemovalRemoveData).Save(ctx)
+		if err != nil || count != 2 {
+			t.Fatalf("mixed bulk removal: %d rows, %v", count, err)
+		}
+		pending := s.Catalog.Download.GetX(ctx, newRemoval.ID)
+		if pending.CleanupPendingSince == nil {
+			t.Fatal("mixed bulk removal did not start the cleanup clock")
 		}
 	})
 }

@@ -367,6 +367,9 @@ func InspectRoot(row *ent.RootFolder, availableDirectoryBytes func(*os.Root) (*i
 	case !row.ReadOnly && placement.DirectoryWritable(row.Path) != nil:
 		return "root_not_writable", nil
 	}
+	if availableDirectoryBytes == nil {
+		return "", nil
+	}
 	free, _ := availableDirectoryBytes(dir)
 	return "", free
 }

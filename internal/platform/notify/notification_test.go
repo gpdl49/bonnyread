@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
@@ -223,6 +224,47 @@ func TestNotificationWebhookRetryAndRestart(t *testing.T) {
 	if count.Load() != 2 {
 		t.Fatalf("receiver got %d requests after replaying the route and delivery", count.Load())
 	}
+}
+
+func TestNotificationExpiredDeliveryRaisesBackoffIssue(t *testing.T) {
+	var sends atomic.Int32
+	receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sends.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer receiver.Close()
+	ctx := t.Context()
+	db, service, _ := openNotificationStore(t, t.TempDir(), Options{})
+	createWebhook(t, db, "webhook", receiver.URL, "", contract.FileImported)
+	source := movieSource()
+	old := contract.NewEnvelope(contract.FileImported, service.Instance, source, time.Now().Add(-maxAge-time.Minute))
+	requireOK(t, db.Transact(ctx, func(tx *store.Tx) error {
+		target, err := getTarget(ctx, tx.Catalog, "webhook")
+		if err != nil {
+			return err
+		}
+		// The delivery was routed before its deadline. Exercise the worker
+		// that picks it up after its retry window has expired.
+		return service.enqueue(ctx, tx, target, routeArgs{Event: old, Source: source})
+	}))
+	requireOK(t, db.Queue.Start(ctx))
+	await(t, func() bool {
+		row, err := db.Catalog.NotificationDelivery.Query().Only(ctx)
+		return err == nil && row.Status == notificationdelivery.StatusDropped && row.Error == "delivery_expired"
+	})
+	issues, err := db.Catalog.HealthIssue.Query().Where(healthissue.ResolvedAtIsNil()).All(ctx)
+	requireOK(t, err)
+	if len(issues) != 1 || issues[0].Code != "platform.target_backoff" || issues[0].Subject != "webhook" || sends.Load() != 0 {
+		t.Fatalf("expired delivery: issues = %+v, sends = %d", issues, sends.Load())
+	}
+	requireOK(t, db.Transact(ctx, func(tx *store.Tx) error {
+		return tx.Publish(ctx, "notifications", contract.FileImported, source)
+	}))
+	await(t, func() bool {
+		issues, err := db.Catalog.HealthIssue.Query().Where(healthissue.ResolvedAtIsNil()).Count(ctx)
+		requireOK(t, err)
+		return issues == 0 && sends.Load() == 1
+	})
 }
 
 func TestNotificationGoneRaisesHealthAndRoutesTransitions(t *testing.T) {

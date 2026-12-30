@@ -31,6 +31,12 @@
             <dl class="facts">
               <dt>Code</dt><dd><code>{issue.code}</code></dd>
               <dt>Subject</dt><dd><code>{issue.subject}</code></dd>
+              {#if (issue.code === 'downloads.unresolved' || issue.code === 'downloads.cleanup_blocked') && typeof issue.args?.count === 'number'}
+                <dt>Affected downloads</dt><dd>{issue.args.count}</dd>
+                {#if Array.isArray(issue.args.examples) && issue.args.examples.every((id) => typeof id === 'string')}
+                  <dt>Example download IDs</dt><dd><code>{issue.args.examples.join(', ')}</code></dd>
+                {/if}
+              {/if}
               <dt>Since</dt><dd><time datetime={issue.firstSeen}>{new Date(issue.firstSeen).toLocaleString()}</time></dd>
             </dl>
           </li>

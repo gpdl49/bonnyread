@@ -33,6 +33,7 @@ func (Download) Fields() []ent.Field {
 		// and processing-hold packages.
 		field.Enum("phase").Values("submitting", "submission_unknown", "downloading", "duplicate_held", "extracting", "processing",
 			"import_blocked", "importing", "imported", "failed", "abandoned").Default("submitting"),
+		field.Time("phase_entered_at").Optional().Nillable(),
 		field.String("detail").Default("queued"),
 		field.Bool("add_intent").Default(false),
 		field.String("client_id").Optional(),
@@ -60,6 +61,7 @@ func (Download) Fields() []ent.Field {
 		// removal is the pending client disposition decided by the seeding
 		// manager or the failure handler.
 		field.Enum("removal").Values("remove", "remove_data").Optional().Nillable(),
+		field.Time("cleanup_pending_since").Optional().Nillable(),
 		field.Bool("data_deleted").Default(false),
 		// retention_detail is a typed code for the last retention change, for
 		// example a removal demoted because a library hardlink shares the data.
@@ -101,5 +103,10 @@ func (Download) Edges() []ent.Edge {
 func (Download) Indexes() []ent.Index {
 	// A Download's items are its targets' items (DLD-047); the grab checks
 	// release reuse through the targets (EVL-091).
-	return []ent.Index{index.Fields("release_id"), index.Fields("retention"), index.Fields("root_folder_id")}
+	return []ent.Index{
+		index.Fields("release_id"),
+		index.Fields("retention"),
+		index.Fields("root_folder_id"),
+		index.Fields("phase").StorageKey("download_phase"),
+	}
 }

@@ -33,6 +33,8 @@ const (
 	FieldRootFolderID = "root_folder_id"
 	// FieldPhase holds the string denoting the phase field in the database.
 	FieldPhase = "phase"
+	// FieldPhaseEnteredAt holds the string denoting the phase_entered_at field in the database.
+	FieldPhaseEnteredAt = "phase_entered_at"
 	// FieldDetail holds the string denoting the detail field in the database.
 	FieldDetail = "detail"
 	// FieldAddIntent holds the string denoting the add_intent field in the database.
@@ -71,6 +73,8 @@ const (
 	FieldProgressMarkBytes = "progress_mark_bytes"
 	// FieldRemoval holds the string denoting the removal field in the database.
 	FieldRemoval = "removal"
+	// FieldCleanupPendingSince holds the string denoting the cleanup_pending_since field in the database.
+	FieldCleanupPendingSince = "cleanup_pending_since"
 	// FieldDataDeleted holds the string denoting the data_deleted field in the database.
 	FieldDataDeleted = "data_deleted"
 	// FieldRetentionDetail holds the string denoting the retention_detail field in the database.
@@ -171,6 +175,7 @@ var Columns = []string{
 	FieldReleaseSizeBytes,
 	FieldRootFolderID,
 	FieldPhase,
+	FieldPhaseEnteredAt,
 	FieldDetail,
 	FieldAddIntent,
 	FieldClientID,
@@ -190,6 +195,7 @@ var Columns = []string{
 	FieldNoProgressSeconds,
 	FieldProgressMarkBytes,
 	FieldRemoval,
+	FieldCleanupPendingSince,
 	FieldDataDeleted,
 	FieldRetentionDetail,
 	FieldFailedAt,
@@ -444,6 +450,11 @@ func ByPhase(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPhase, opts...).ToFunc()
 }
 
+// ByPhaseEnteredAt orders the results by the phase_entered_at field.
+func ByPhaseEnteredAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPhaseEnteredAt, opts...).ToFunc()
+}
+
 // ByDetail orders the results by the detail field.
 func ByDetail(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDetail, opts...).ToFunc()
@@ -527,6 +538,11 @@ func ByProgressMarkBytes(opts ...sql.OrderTermOption) OrderOption {
 // ByRemoval orders the results by the removal field.
 func ByRemoval(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRemoval, opts...).ToFunc()
+}
+
+// ByCleanupPendingSince orders the results by the cleanup_pending_since field.
+func ByCleanupPendingSince(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCleanupPendingSince, opts...).ToFunc()
 }
 
 // ByDataDeleted orders the results by the data_deleted field.
