@@ -1,8 +1,5 @@
 internal/domain/settingspreview internal/api/gen production
 internal/domain/settingspreview internal/api/gen test
 internal/platform/store internal/domain/acquisition test
-internal/platform/store internal/domain/downloads/blackhole production
-internal/platform/store internal/domain/downloads/blackhole test
-internal/platform/store internal/domain/downloads/policy test
 internal/platform/store internal/domain/library production
 internal/platform/store internal/domain/library test
