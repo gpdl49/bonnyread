@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"

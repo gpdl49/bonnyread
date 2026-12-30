@@ -4,16 +4,16 @@ import (
 	"errors"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 )
 
 const requestCreate = "request:create"
 
-type RequestSlotRights = request.RequestSlotRights
-type RequestWrite = request.RequestWrite
+type RequestSlotRights = requestpolicy.RequestSlotRights
+type RequestWrite = requestpolicy.RequestWrite
 
 func DefaultRequestSlotRights(defaultSlot bool) RequestSlotRights {
-	return request.DefaultRequestSlotRights(defaultSlot)
+	return requestpolicy.DefaultRequestSlotRights(defaultSlot)
 }
 
 // PermissionDenied is a 403 for a permission that the principal lacks. The
@@ -26,7 +26,7 @@ type PermissionDenied struct {
 func (e *PermissionDenied) Unwrap() error { return e.Problem }
 
 func requestAccessProblem(err error) error {
-	if denied, ok := errors.AsType[*request.PermissionDenied](err); ok {
+	if denied, ok := errors.AsType[*requestpolicy.PermissionDenied](err); ok {
 		return &PermissionDenied{Permission: denied.Permission, Problem: &Problem{
 			Status: denied.Status, Code: denied.Code, Detail: denied.Detail,
 		}}
@@ -35,20 +35,20 @@ func requestAccessProblem(err error) error {
 }
 
 func checkRequestGrant(p access.Principal, permission string) error {
-	return requestAccessProblem(request.CheckRequestGrant(p, permission))
+	return requestAccessProblem(requestpolicy.CheckRequestGrant(p, permission))
 }
 
 func RequestReadScope(p access.Principal) (access.Scope, error) {
-	scope, err := request.RequestReadScope(p)
+	scope, err := requestpolicy.RequestReadScope(p)
 	return scope, requestAccessProblem(err)
 }
 
 func AuthorizeRequestRead(p access.Principal, target *access.Target) error {
-	return requestAccessProblem(request.AuthorizeRequestRead(p, target))
+	return requestAccessProblem(requestpolicy.AuthorizeRequestRead(p, target))
 }
 
 func WithAuthorizedRequestWrite(p access.Principal, write RequestWrite, work func(bool) error) error {
-	auto, err := request.AuthorizeRequestWrite(p, write)
+	auto, err := requestpolicy.AuthorizeRequestWrite(p, write)
 	if err != nil {
 		return requestAccessProblem(err)
 	}
@@ -56,5 +56,5 @@ func WithAuthorizedRequestWrite(p access.Principal, write RequestWrite, work fun
 }
 
 func RequestCreateRoles(p access.Principal, kind string) []string {
-	return request.RequestCreateRoles(p, kind)
+	return requestpolicy.RequestCreateRoles(p, kind)
 }

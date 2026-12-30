@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 )
 
 const discoverRead = "discover:read"
@@ -28,7 +28,7 @@ func AuthorizeDiscover(p access.Principal, kind string) error {
 // AuthorizeRequestHandoff checks, before any catalog lookup, that some
 // assignment grants request:create for the kind.
 func AuthorizeRequestHandoff(p access.Principal, kind string) error {
-	return requestAccessProblem(request.AuthorizeRequestHandoff(p, kind))
+	return requestAccessProblem(requestpolicy.AuthorizeRequestHandoff(p, kind))
 }
 
 // RequestProbe is what creating a request for a target would do.

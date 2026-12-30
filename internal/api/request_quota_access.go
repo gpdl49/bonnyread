@@ -2,10 +2,10 @@ package api
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 )
 
 func RequestQuotaReadKinds(p access.Principal, subjectID string, named bool) ([]string, error) {
-	kinds, err := request.RequestQuotaReadKinds(p, subjectID, named)
+	kinds, err := requestpolicy.RequestQuotaReadKinds(p, subjectID, named)
 	return kinds, requestAccessProblem(err)
 }
