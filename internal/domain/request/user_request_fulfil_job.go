@@ -165,7 +165,7 @@ func (w *FulfilWorker) fulfil(ctx context.Context, job *river.Job[FulfilArgs], r
 		if err := RecordFulfilment(ctx, tx, row.ID); err != nil {
 			return err
 		}
-		return checkAvailability(ctx, tx, row.ID, app.clock(), nil)
+		return checkAvailability(ctx, tx, row.ID, w.service.clock(), nil)
 	})
 }
 
