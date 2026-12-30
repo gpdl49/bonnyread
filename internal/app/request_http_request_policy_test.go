@@ -19,12 +19,16 @@ func TestRequestPolicyAdministrationOverHTTP(t *testing.T) {
 func testRequestPolicyAdministration(t *testing.T, database store.DatabaseConfig) {
 	s := newRequestServer(t, database)
 	owner := s.login("owner")
+	s.must(s.db.QueryRowContext(t.Context(), "SELECT id FROM users WHERE username = 'owner'").Scan(&owner.id))
 	spec, err := openapi3.NewLoader().LoadFromData(s.send(owner, "GET", "/api/v1/openapi.json", "").body)
 	s.must(err)
 	s.must(spec.Validate(t.Context()))
 	s.spec = spec
 	alice := s.user(owner, "alice", "requester", "")
 	admin := s.user(owner, "admin", "admin", "")
+	member := s.user(owner, "member", "member", "")
+	managerUser := s.user(owner, "manager", "manager", "")
+	viewer := s.user(owner, "viewer", "viewer", "")
 	group := s.created(s.send(owner, "POST", "/api/v1/library-groups", `{"name":"TV","rootFolderIds":["tv-library"]}`))
 	scoped := s.user(owner, "scoped", "admin", group)
 	key := s.apiKey(owner, `"user:read","library:read"`)
@@ -34,6 +38,7 @@ func testRequestPolicyAdministration(t *testing.T, database store.DatabaseConfig
 		requester = defaults + "requester/tv"
 		manager   = defaults + "manager/tv"
 		global    = defaults + "global/music"
+		globalTV  = defaults + "global/tv"
 		slot      = "/api/v1/slot-definitions/tv-hd/request-rights"
 		mine      = "/api/v1/users/me/quota"
 		requests  = "/api/v1/requests"
@@ -48,9 +53,9 @@ func testRequestPolicyAdministration(t *testing.T, database store.DatabaseConfig
 		}
 		return got
 	}
-	assertQuota := func(kind string, days int, limit string) {
+	assertQuotaFor := func(who caller, path, kind string, days int, limit string) {
 		t.Helper()
-		res := check(alice, "GET", mine, "", 200, "")
+		res := check(who, "GET", path, "", 200, "")
 		var quotas gen.RequestQuotas
 		s.must(json.Unmarshal(res.body, &quotas))
 		actual, err := json.Marshal(quotas[kind].Limit)
@@ -58,6 +63,10 @@ func testRequestPolicyAdministration(t *testing.T, database store.DatabaseConfig
 		if quotas[kind].Days != days || string(actual) != limit {
 			t.Fatalf("%s quota: %s", kind, res.body)
 		}
+	}
+	assertQuota := func(kind string, days int, limit string) {
+		t.Helper()
+		assertQuotaFor(alice, mine, kind, days, limit)
 	}
 	audit := func(res reply, operation, action, target, outcome string) json.RawMessage {
 		t.Helper()
@@ -73,7 +82,26 @@ func testRequestPolicyAdministration(t *testing.T, database store.DatabaseConfig
 		return diff
 	}
 
-	assertQuota("tv", 7, "10")
+	assertQuota("tv", 7, "null")
+	for _, who := range []caller{alice, member, managerUser, admin, owner} {
+		assertQuotaFor(who, mine, "tv", 7, "null")
+		assertQuotaFor(owner, "/api/v1/users/"+who.id+"/quota", "movie", 7, "null")
+	}
+	check(viewer, "GET", mine, "", 200, "{}")
+	// A whole eleven-season series exceeds the old Requester default.
+	check(alice, "POST", requests, target(s.series[3][0]), 201, "")
+	check(admin, "PUT", globalTV, `{"days":2,"limit":0}`, 200, "")
+	for _, who := range []caller{alice, member, owner} {
+		assertQuotaFor(who, mine, "tv", 2, "0")
+		assertQuotaFor(owner, "/api/v1/users/"+who.id+"/quota", "tv", 2, "0")
+		s.fails(s.send(who, "POST", requests, target(s.series[4][1])), 403, "quota_exceeded")
+	}
+	check(owner, "POST", requests, target(s.series[4][1], `,"bypassQuota":true`), 201, "")
+	check(admin, "PUT", defaults+"member/tv", `{"days":3,"limit":null}`, 200, "")
+	assertQuotaFor(member, mine, "tv", 3, "null")
+	check(member, "POST", requests, target(s.series[5][1]), 201, "")
+	check(admin, "DELETE", defaults+"member/tv", "", 204, "")
+	check(admin, "DELETE", globalTV, "", 204, "")
 	check(owner, "GET", requester, "", 200, inherited)
 	check(key, "GET", override, "", 200, inherited)
 	denial := s.send(key, "PUT", override, `{"days":7,"limit":0}`)
@@ -103,22 +131,23 @@ func testRequestPolicyAdministration(t *testing.T, database store.DatabaseConfig
 	check(admin, "DELETE", global, "", 204, "")
 	assertQuota("music", 7, "null")
 
+	check(admin, "PUT", requester, `{"days":7,"limit":10}`, 200, "")
 	conflict := s.send(admin, "PUT", manager, `{"days":3,"limit":5}`)
 	s.fails(conflict, 409, "conflict")
 	check(admin, "GET", manager, "", 200, inherited)
 	if s.count("SELECT COUNT(*) FROM audit_events WHERE request_id = ? AND outcome = 'ok'", conflict.Header.Get("X-Request-Id")) != 0 {
 		t.Fatal("rejected policy write left a success audit")
 	}
-	// Unlimited roles with different reporting windows are ambiguous too.
+	// Explicitly unlimited roles still need a common reporting window.
+	check(admin, "PUT", requester, `{"days":7,"limit":null}`, 200, "")
 	s.fails(s.send(admin, "PUT", manager, `{"days":3,"limit":null}`), 409, "conflict")
 	check(admin, "PUT", requester, `{"days":7,"limit":4}`, 200, `{"configured":{"days":7,"limit":4}}`)
 	check(admin, "PUT", manager, `{"days":3,"limit":5}`, 200, "")
-	s.fails(s.send(admin, "DELETE", requester, ""), 409, "conflict")
-	check(admin, "GET", requester, "", 200, `{"configured":{"days":7,"limit":4}}`)
 	assertQuota("tv", 7, "4")
-	check(admin, "DELETE", manager, "", 204, "")
 	check(admin, "DELETE", requester, "", 204, "")
-	assertQuota("tv", 7, "10")
+	check(admin, "GET", requester, "", 200, inherited)
+	assertQuota("tv", 7, "null")
+	check(admin, "DELETE", manager, "", 204, "")
 
 	res := check(admin, "PUT", override, `{"days":1,"limit":0}`, 200, `{"configured":{"days":1,"limit":0}}`)
 	diff := audit(res, "putUserQuotaOverride", "user:update", alice.id, "ok")
@@ -130,9 +159,10 @@ func testRequestPolicyAdministration(t *testing.T, database store.DatabaseConfig
 	check(admin, "PUT", override, `{"days":1,"limit":null}`, 200, `{"configured":{"days":1,"limit":null}}`)
 	check(key, "GET", override, "", 200, `{"configured":{"days":1,"limit":null}}`)
 	assertQuota("tv", 1, "null")
+	check(alice, "POST", requests, target(s.series[6][1]), 201, "")
 	res = check(admin, "DELETE", override, "", 204, "")
 	audit(res, "deleteUserQuotaOverride", "user:update", alice.id, "ok")
-	assertQuota("tv", 7, "10")
+	assertQuota("tv", 7, "null")
 
 	const reset = `{"requestableBy":null,"autoApproveFor":null}`
 	const defaultRights = `{"configured":` + reset + `,"effective":{"requestableBy":["owner","admin","manager","member","requester"],"autoApproveFor":["owner","admin","manager","member"]}}`

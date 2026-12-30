@@ -92,7 +92,7 @@ _2026-12-29._ D34–D42 supersede the original review resolutions where they dif
 
 **Identity and API**
 - Passkeys come later.
-- Requester quota defaults to 10 movies and 10 seasons per 7 days.
+- Request limits are off by default. Administrators can configure them for everyone or per user (D41).
 - TOTP is mandatory for Owner/Admin unless the server is loopback-only.
 - macOS uses a per-user agent by default, and a daemon `.pkg` for server mode.
 - No OIDC back-channel logout in v1.

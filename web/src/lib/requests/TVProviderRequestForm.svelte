@@ -31,7 +31,7 @@
         Results are listed for review; nothing is downloaded automatically.
       </p>
     </div>
-    {#if book.quota}<p class="detail">{quotaSummary(book.quota)}.</p>{/if}
+    {#if book.quota && book.quota.limit !== null}<p class="detail">{quotaSummary(book.quota)}.</p>{/if}
     <div class="field-row">
       <button class="button primary" disabled={book.busy !== '' || !book.tvSlot}>
         {book.busy === `create:tmdb:tv:${tmdbId}` ? 'Submitting…' : 'Submit request'}

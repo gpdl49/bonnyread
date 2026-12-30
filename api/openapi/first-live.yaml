@@ -7341,10 +7341,13 @@ paths:
       summary: Replace the configured quota for the global fallback or a built-in role.
       description: |
         Requires user:update across all library groups for this media kind. Only
-        Owners can change the Owner default. For any pair of roles that can
-        grant request creation for the kind, one rolling policy must admit every
-        request the other would admit. If both admit the same requests, their
-        reporting windows must agree. Ambiguous defaults return 409.
+        Owners can change the Owner default. The configured global limit applies
+        to every user without an override or a configured role quota. Without
+        any applicable setting there is no limit. A setting with a null limit
+        explicitly grants unlimited requests. For any pair of configured roles
+        that can grant request creation for the kind, one rolling policy must
+        admit every request the other would admit. If both admit the same
+        requests, their reporting windows must agree. Ambiguous defaults return 409.
       x-permission: user:update
       requestBody:
         required: true
@@ -7357,7 +7360,7 @@ paths:
     delete:
       operationId: deleteRequestQuotaDefault
       summary: Remove the configured quota for the global fallback or a built-in role and restore inheritance.
-      description: Returns 409 if restoring the built-in default would leave an ambiguous role window.
+      description: Removing a role setting restores inheritance from the other applicable settings. Removing the global setting leaves no limit for users who inherit it.
       x-permission: user:update
       responses:
         '204': {description: The quota is inherited.}

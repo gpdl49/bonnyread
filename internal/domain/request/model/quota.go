@@ -2,11 +2,7 @@ package model
 
 import (
 	"errors"
-	"fmt"
 	"time"
-
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
 // Quota limits the units one user may request per media kind in a rolling
@@ -29,39 +25,6 @@ func (q Quota) Validate() error {
 
 // Window is the rolling period, in fixed 24-hour days.
 func (q Quota) Window() time.Duration { return time.Duration(q.Days) * 24 * time.Hour }
-
-const (
-	defaultQuotaDays      = 7
-	requesterDefaultLimit = 10
-)
-
-// BuiltInQuota returns the most generous built-in default (IAM-081) among the
-// roles whose assignments grant request:create for kind. The caller selects
-// those assignments and applies any configured override first.
-func BuiltInQuota(kind slotdefinition.MediaKind, roles []user.Role) (Quota, error) {
-	if err := slotdefinition.MediaKindValidator(kind); err != nil {
-		return Quota{}, err
-	}
-	if len(roles) == 0 {
-		return Quota{}, errors.New("no role grants request creation")
-	}
-	quota := Quota{Days: defaultQuotaDays}
-	limited := kind == slotdefinition.MediaKindMovie || kind == slotdefinition.MediaKindTv
-	for _, role := range roles {
-		switch role {
-		case user.RoleRequester:
-		case user.RoleOwner, user.RoleAdmin, user.RoleManager, user.RoleMember, user.RoleService:
-			limited = false
-		default:
-			return Quota{}, fmt.Errorf("role %q does not grant request creation", role)
-		}
-	}
-	if limited {
-		limit := int64(requesterDefaultLimit)
-		quota.Limit = &limit
-	}
-	return quota, nil
-}
 
 // QuotaUsage is a user's position for one media kind (IAM-084). Remaining is
 // nil when the quota is unlimited. ResetsAt is when the oldest counted request
