@@ -11,21 +11,21 @@ Audited commit `0b02dcd05c363bfc82e22f13fa90b09ac58e2735`, the starting head of 
 | Spec | Built | Built, untested | Partial | Missing | Planned | Moved or withdrawn | Outside P1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | [00-overview.md](../spec/00-overview.md) | 4 | 6 | 4 | 0 | 5 | 3 | 0 |
-| [01-architecture.md](../spec/01-architecture.md) | 32 | 10 | 7 | 0 | 8 | 17 | 0 |
+| [01-architecture.md](../spec/01-architecture.md) | 33 | 10 | 6 | 0 | 8 | 17 | 0 |
 | [02-domain-model.md](../spec/02-domain-model.md) | 67 | 6 | 21 | 0 | 5 | 8 | 9 |
 | [03-acquisition.md](../spec/03-acquisition.md) | 87 | 13 | 29 | 4 | 7 | 4 | 11 |
 | [04-evaluation.md](../spec/04-evaluation.md) | 71 | 2 | 19 | 5 | 7 | 5 | 2 |
-| [05-downloads.md](../spec/05-downloads.md) | 94 | 1 | 12 | 2 | 4 | 1 | 6 |
+| [05-downloads.md](../spec/05-downloads.md) | 95 | 1 | 12 | 2 | 3 | 1 | 6 |
 | [06-import.md](../spec/06-import.md) | 73 | 0 | 10 | 1 | 4 | 2 | 10 |
 | [07-profiles.md](../spec/07-profiles.md) | 83 | 6 | 10 | 1 | 1 | 2 | 5 |
 | [08-metadata.md](../spec/08-metadata.md) | 35 | 6 | 18 | 6 | 8 | 10 | 21 |
 | [09-subtitles.md](../spec/09-subtitles.md) | 3 | 0 | 1 | 0 | 0 | 0 | 65 |
 | [10-identity-and-access.md](../spec/10-identity-and-access.md) | 60 | 1 | 7 | 1 | 2 | 6 | 0 |
 | [11-api-and-clients.md](../spec/11-api-and-clients.md) | 34 | 3 | 11 | 1 | 3 | 23 | 0 |
-| [12-platform.md](../spec/12-platform.md) | 118 | 5 | 10 | 4 | 3 | 12 | 2 |
+| [12-platform.md](../spec/12-platform.md) | 119 | 5 | 9 | 4 | 3 | 12 | 2 |
 | [13-deployment.md](../spec/13-deployment.md) | 19 | 13 | 4 | 0 | 8 | 19 | 0 |
 | [14-roadmap.md](../spec/14-roadmap.md) | 4 | 6 | 4 | 0 | 2 | 4 | 6 |
-| **Total** | 784 | 78 | 167 | 25 | 67 | 116 | 137 |
+| **Total** | 787 | 78 | 165 | 25 | 66 | 116 | 137 |
 
 **Evidence.** **C** means implementation read, including workflow and chart definitions. **T** means a test and its assertions were read. **I** means inferred user impact or a proposal. A named evidence entry supplies its code and test paths. No test inspection is a report of a passing run. **Decision record** identifies an approved scope or historical gate. Planned rows identify the scope covered by a task in the audited delivery plan. The “could join” column proposes task scope changes.
 
@@ -260,7 +260,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [ARC-053](../spec/01-architecture.md#L273) | Built | QUEUE · PostgreSQL conformance records node versions and listener readiness. Operational readiness is separate from P2 rollout claims. |
 | [ARC-054](../spec/01-architecture.md#L277) | Built | PROBE · Node tool discovery and import gating have fixtures. |
 | [ARC-055](../spec/01-architecture.md#L279) | Moved or withdrawn | D35 · Packaging component is deferred. the P1 image carries ffprobe. Track container scope under DEP-041. |
-| [ARC-056](../spec/01-architecture.md#L281) | Partial | C/T · PROBE shows an episode waits when ffprobe is unavailable. No cross-kind five-minute alert was established for every required tool. I · An import can stay queued when the image lacks a capability. |
+| [ARC-056](../spec/01-architecture.md#L281) | Built | P6 · Jobs and imports that wait more than five minutes for a tool no live worker has raise `platform.tool_missing`, which clears when a worker offers it [#486](https://github.com/gpdl49/bonnyread/pull/486). |
 | [ARC-057](../spec/01-architecture.md#L285) | Moved or withdrawn | D36 · Equal active nodes, same coordination behavior on clusters and mount parity across nodes move to P2. Single-replica mounting still applies under DEP-070. |
 | [ARC-058](../spec/01-architecture.md#L287) | Partial | C/T · STAGE and PLACE cover staging and ordinary transfers. The chart leaves co-location up to mount configuration and release paths can fall back to copy. I · A separated staging mount can increase disk use and turn a filesystem rename into a longer copy. |
 | [ARC-059](../spec/01-architecture.md#L289) | Built | ROOT · A mismatched root marker prevents both import and adoption. |
@@ -601,7 +601,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [DLD-036](../spec/05-downloads.md#L173), [DLD-037](../spec/05-downloads.md#L175) | Built | CLIENT · Fixture observations cover incomplete status, identifiers, settled states and unmanaged listings. |
 | [DLD-039](../spec/05-downloads.md#L181), [DLD-040](../spec/05-downloads.md#L187), [DLD-041](../spec/05-downloads.md#L189), [DLD-042](../spec/05-downloads.md#L191), [DLD-043](../spec/05-downloads.md#L219) | Built | PHASE · State-transition and missing-list tests exercise incomplete snapshots and CAS version rejection. |
 | [DLD-044](../spec/05-downloads.md#L221), [DLD-045](../spec/05-downloads.md#L223) | Built | PHASE / SEED · Poll transitions, imported retention and seeding/vanished states have fixture coverage. |
-| [DLD-046](../spec/05-downloads.md#L225) | Planned | P6 · Alert when unresolved too long and clear the issue on recovery, without adding again. |
+| [DLD-046](../spec/05-downloads.md#L225) | Built | P6 · Unresolved Downloads and blocked cleanup raise health issues after their time and clear on recovery; the add is sent once [#486](https://github.com/gpdl49/bonnyread/pull/486). |
 | [DLD-047](../spec/05-downloads.md#L231) | Built | TARGET · Each pending slot has its own DownloadTarget and independent outcome. |
 | [DLD-048](../spec/05-downloads.md#L233) | Built | TARGET · TestDownloadTargetViews asserts distinct queue/history rows per target, and records redownload outcomes. |
 | [DLD-049](../spec/05-downloads.md#L237) | Built | TARGET · Additional placements settle independently and keep the completed file when another target refuses. |
@@ -1070,7 +1070,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [PLT-089](../spec/12-platform.md#L321) | Built | SINK · Fixture sends check 410 disable and health transition, disabled script behavior, and timed Alertmanager resend. |
 | [PLT-090](../spec/12-platform.md#L323) | Built | OBS · Health transition and alert target fixtures exercise supported delivery. |
 | [PLT-091](../spec/12-platform.md#L327), [PLT-092](../spec/12-platform.md#L329), [PLT-093](../spec/12-platform.md#L331) | Built | OBS · Health tests check persistence, transition/dedupe and worker registration. |
-| [PLT-094](../spec/12-platform.md#L333) | Partial | C/T · OBS covers health API and several checks. Unresolved downloads are P6 and not every catalogue health/check condition is exercised. I · Health can show OK while a required upstream or import capability is missing. |
+| [PLT-094](../spec/12-platform.md#L333) | Built | P6 · Every check in the list is registered and has test coverage. Library root markers and the staging directory are now included [#486](https://github.com/gpdl49/bonnyread/pull/486). |
 | [PLT-095](../spec/12-platform.md#L356) | Built | SEC · Probes test readiness errors, startup and public response shape. |
 | [PLT-096](../spec/12-platform.md#L360) | Built | OBS · Metrics fixtures check caller permission and bounded/redacted label shape. |
 | [PLT-097](../spec/12-platform.md#L362) | Built | OBS · Health end-to-end uses the separate cluster metrics path. |
