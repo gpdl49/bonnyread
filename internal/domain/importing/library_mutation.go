@@ -8,6 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+
+	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/recycle"
@@ -18,6 +21,41 @@ import (
 )
 
 type mutationCheckpointKey struct{}
+type deletionSharedLockKey struct{}
+
+var localDeletionLocks sync.Map // root marker (uuid.UUID) -> release notification (chan struct{})
+
+// holdDeletionMutationLock uses the filesystem lock when available. On a
+// filesystem without shared locks, P1's single server process serialises
+// deletions and their recovery by root marker.
+func holdDeletionMutationLock(ctx context.Context, root *os.Root, marker uuid.UUID) (func(), error) {
+	holdShared := placement.HoldRequiredMutationLock
+	if override, ok := ctx.Value(deletionSharedLockKey{}).(func(context.Context, *os.Root) (func(), error)); ok {
+		holdShared = override
+	}
+	unlock, err := holdShared(ctx, root)
+	if !errors.Is(err, placement.ErrMutationLockUnsupported) {
+		return unlock, err
+	}
+	released := make(chan struct{})
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		current, held := localDeletionLocks.LoadOrStore(marker, released)
+		if !held {
+			return func() {
+				localDeletionLocks.Delete(marker)
+				close(released)
+			}, nil
+		}
+		select {
+		case <-current.(chan struct{}):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+}
 
 // LibraryMove belongs to a recorded rename or deletion. An empty To path
 // retires the file without publishing a replacement.
@@ -107,11 +145,12 @@ func executeLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 	if err := placement.VerifyMarker(root, plan.RootMarker); err != nil {
 		return err
 	}
-	holdLock := placement.HoldMutationLock
+	var unlock func()
 	if strings.HasPrefix(owner, deleteOwnerPrefix) {
-		holdLock = placement.HoldRequiredMutationLock
+		unlock, err = holdDeletionMutationLock(ctx, root, plan.RootMarker)
+	} else {
+		unlock, err = placement.HoldMutationLock(ctx, root)
 	}
-	unlock, err := holdLock(ctx, root)
 	if err != nil {
 		return err
 	}

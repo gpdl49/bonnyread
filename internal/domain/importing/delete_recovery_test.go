@@ -128,7 +128,19 @@ func TestDeletionRecoversEachCheckpoint(t *testing.T) {
 }
 
 func TestDeletionRecoveryWaitsForLiveMutation(t *testing.T) {
-	ctx := t.Context()
+	t.Run("filesystem lock", func(t *testing.T) {
+		checkDeletionRecoveryWaits(t, t.Context(), false)
+	})
+	t.Run("unsupported filesystem lock", func(t *testing.T) {
+		ctx := context.WithValue(t.Context(), deletionSharedLockKey{}, func(context.Context, *os.Root) (func(), error) {
+			return nil, placement.ErrMutationLockUnsupported
+		})
+		checkDeletionRecoveryWaits(t, ctx, true)
+	})
+}
+
+func checkDeletionRecoveryWaits(t *testing.T, ctx context.Context, checkCancellation bool) {
+	t.Helper()
 	db := openDeletionRecoveryDB(t, t.TempDir(), store.DatabaseConfig{})
 	defer db.Close()
 	root, file := seedDeletionRecovery(t, db)
@@ -157,10 +169,18 @@ func TestDeletionRecoveryWaitsForLiveMutation(t *testing.T) {
 	if err := json.Unmarshal(stale.Plan, &plan); err != nil {
 		t.Fatal(err)
 	}
+	recover := func(ctx context.Context) error {
+		return executeLibraryMutation(ctx, db, stale.Owner, plan, discardDeletionWatch, nil, stale.ID)
+	}
+	if checkCancellation {
+		waitCtx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+		defer cancel()
+		if err := recover(waitCtx); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("recovery waiting for the process lock returned %v", err)
+		}
+	}
 	recovered := make(chan error, 1)
-	go func() {
-		recovered <- executeLibraryMutation(ctx, db, stale.Owner, plan, discardDeletionWatch, nil, stale.ID)
-	}()
+	go func() { recovered <- recover(ctx) }()
 	select {
 	case err := <-recovered:
 		t.Fatalf("recovery did not wait for the live deletion: %v", err)
