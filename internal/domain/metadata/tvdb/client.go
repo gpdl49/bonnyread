@@ -224,3 +224,12 @@ func retryDelay(value string, now time.Time) time.Duration {
 func authError() *metadata.AuthError {
 	return &metadata.AuthError{Credential: metadata.CredentialRef{Source: SourceID}}
 }
+
+// ProbeTarget is available only when this installation can query TVDB.
+func (c *Client) ProbeTarget(ctx context.Context) (httpx.ProbeTarget, bool) {
+	key, err := c.credentials(ctx)
+	if err != nil || key.APIKey == "" {
+		return httpx.ProbeTarget{}, false
+	}
+	return c.http.ProbeTarget(ctx, c.origin)
+}

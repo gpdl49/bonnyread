@@ -42,10 +42,9 @@ type Client struct {
 	key         string
 	resolve     ProxyResolver
 
-	mu             sync.Mutex
-	http           *httpx.Client
-	revision       string
-	orphanReceipts string
+	mu       sync.Mutex
+	http     *httpx.Client
+	revision string
 }
 
 func New(origin, key string) (*Client, error) {
@@ -153,7 +152,6 @@ func (client *Client) AddForCategory(ctx context.Context, category, marker strin
 	case len(*result.Held) == 1 && (*result.Held)[0] == result.IDs[0]:
 		return AddReceipt{ClientID: result.IDs[0], Held: true}, nil
 	case len(*result.Held) == 0:
-		client.recordOrphanReceipt(category, marker, result.IDs[0])
 		return AddReceipt{ClientID: result.IDs[0]}, nil
 	default:
 		return AddReceipt{}, ErrUncertain

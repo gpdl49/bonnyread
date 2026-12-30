@@ -6,8 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -26,32 +28,6 @@ var testProbe = libraryscan.MediaInfo{
 	SubtitleStreams: []libraryscan.SubtitleStream{{Index: 4, Language: "fre", Codec: "subrip"}},
 }
 
-func TestNamingMediaInfo(t *testing.T) {
-	got := namingMediaInfo(testProbe)
-	want := naming.MediaInfo{VideoCodec: "h265", VideoBitDepth: 10, VideoDynamicRange: "HDR", VideoDynamicRangeType: "DV HDR10",
-		AudioCodec: "TrueHD", AudioChannels: "7.1", AudioLanguages: []string{"de", "en", ""}, SubtitleLanguages: []string{"fr"}}
-	if got.VideoCodec != want.VideoCodec || got.VideoBitDepth != want.VideoBitDepth || got.VideoDynamicRange != want.VideoDynamicRange ||
-		got.VideoDynamicRangeType != want.VideoDynamicRangeType || got.AudioCodec != want.AudioCodec || got.AudioChannels != want.AudioChannels ||
-		!slices.Equal(got.AudioLanguages, want.AudioLanguages) || !slices.Equal(got.SubtitleLanguages, want.SubtitleLanguages) {
-		t.Fatalf("media info = %+v, want %+v", *got, want)
-	}
-	// The tokens render it.
-	rendered, _ := naming.Render("{MediaInfo VideoCodec} {MediaInfo VideoDynamicRangeType} {MediaInfo AudioCodec} {MediaInfo AudioChannels}{MediaInfo AudioLanguages}",
-		naming.Context{Slot: naming.SlotFile, Movie: naming.Movie{Title: "Lantern Harbor", Year: 2024, MediaInfo: got}})
-	if rendered != "h265 DV HDR10 TrueHD 7.1[DE+EN]" {
-		t.Fatalf("rendered = %q", rendered)
-	}
-	sdr := namingMediaInfo(libraryscan.MediaInfo{Codec: "h264", AudioStreams: []libraryscan.AudioStream{{Codec: "pcm_s16le", Channels: 2}}})
-	if sdr.VideoDynamicRange != "" || sdr.AudioCodec != "PCM" || sdr.AudioChannels != "2.0" || sdr.VideoCodec != "h264" {
-		t.Fatalf("sdr = %+v", *sdr)
-	}
-	for channels, want := range map[int]string{0: "", 1: "1.0", 2: "2.0", 3: "2.1", 6: "5.1", 8: "7.1"} {
-		if got := audioChannels(channels); got != want {
-			t.Fatalf("audioChannels(%d) = %q, want %q", channels, got, want)
-		}
-	}
-}
-
 // A file's cached probe reaches its incumbent facts and its naming input;
 // a file without a cached result keeps its name facts.
 func TestCachedProbeFeedsIncumbentsAndNaming(t *testing.T) {
@@ -60,11 +36,11 @@ func TestCachedProbeFeedsIncumbentsAndNaming(t *testing.T) {
 	s := h.core.store
 	m := newTestMovie(t, s, store.MovieInput{Title: "Lantern Harbor", Year: 2024})
 	file := addTestMovieFile(t, s, m.ID, m.RootID, "Lantern Harbor (2024)/Lantern.Harbor.2024.2160p.WEB-DL.HDR.x265-GRP.mkv", 8<<30, catalogfile.SourceImport)
-	if info := cachedProbe(ctx, s.Catalog, file); info != nil {
+	if info := probe.Cached(ctx, s.Catalog, file); info != nil {
 		t.Fatalf("probe without a file key = %+v", info)
 	}
 	file = s.Catalog.CatalogFile.UpdateOne(file).SetFileKey("2049:77").SetMtimeNs(1234).SaveX(ctx)
-	if info := cachedProbe(ctx, s.Catalog, file); info != nil {
+	if info := probe.Cached(ctx, s.Catalog, file); info != nil {
 		t.Fatalf("probe before caching = %+v", info)
 	}
 	data, err := json.Marshal(testProbe)
@@ -93,13 +69,13 @@ func TestCachedProbeFeedsIncumbentsAndNaming(t *testing.T) {
 		f.BitDepth.Value != "10" || f.Container.Value != "mkv" || f.Codec.Value != "h265" {
 		t.Fatalf("incumbent facts = %+v", f)
 	}
-	if info := fileMediaInfo(ctx, s.Catalog, file); info == nil || info.AudioCodec != "TrueHD" {
+	if info := naming.FileMediaInfo(ctx, s.Catalog, file); info == nil || info.AudioCodec != "TrueHD" {
 		t.Fatalf("naming media info = %+v", info)
 	}
 
 	// A result from an older prober schema is stale and ignored.
 	s.Catalog.ProbeResult.Update().SetSchemaVersion(libraryscan.ProbeSchemaVersion - 1).ExecX(ctx)
-	if info := cachedProbe(ctx, s.Catalog, file); info != nil {
+	if info := probe.Cached(ctx, s.Catalog, file); info != nil {
 		t.Fatalf("stale probe = %+v", info)
 	}
 }

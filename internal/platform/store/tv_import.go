@@ -200,3 +200,21 @@ func (tx *Tx) RecordTVPackPlacement(ctx context.Context, rootID string, op *ent.
 	}
 	return op.Update().SetFileID(file.ID).Exec(ctx)
 }
+
+// RecordTVTargetImport records the library file of a journaled extra TV
+// target and imports the target, in the Tx of CompleteTVImport (EVL-090).
+// The file shares the Download's source and content. Refusals
+// (ErrTVImportTargetInvalid, ErrTVImportSlotCovered, ErrTVImportPathTaken)
+// happen before any write.
+func (tx *Tx) RecordTVTargetImport(ctx context.Context, row *ent.Download, target *ent.DownloadTarget, transfer FileTransfer) (*ent.CatalogFile, error) {
+	if target.RootFolderID == nil || target.LibraryPath == nil {
+		return nil, ErrTVJournalRequired
+	}
+	journal := TVImportJournal{RootFolderID: *target.RootFolderID, SourcePath: row.SourcePath, LibraryPath: *target.LibraryPath,
+		SHA256: row.Sha256, SizeBytes: row.SizeBytes}
+	file, err := tx.recordTVFile(ctx, journal, transfer, target.ItemSlotID)
+	if err != nil {
+		return nil, err
+	}
+	return file, downloadrow.ImportDownloadTarget(ctx, tx.Catalog, row.ID, target.ItemSlotID, file.ID)
+}

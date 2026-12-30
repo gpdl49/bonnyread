@@ -26,6 +26,13 @@ type TorrentTransport interface {
 	Remove(ctx context.Context, hash string, deleteData bool) error
 }
 
+// TorrentCapabilitySource exposes the optional interfaces hidden by a
+// transport decorator. Decorators can delegate here when those operations
+// need no translation. File paths in Files are relative to the torrent.
+type TorrentCapabilitySource interface {
+	TorrentCapabilities() TorrentTransport
+}
+
 // Optional transport capabilities. A transport that implements one lets the
 // adapter offer the matching Client capability (DLD-017); Caps reflects
 // exactly what the transport implements.
@@ -45,6 +52,10 @@ type (
 	// trackers now (DLD-102).
 	TorrentReannouncer interface {
 		Reannounce(ctx context.Context, hash string) error
+	}
+	// TorrentConnectivity reports the torrent daemon's outbound connection state.
+	TorrentConnectivity interface {
+		TorrentDisconnected(context.Context) (bool, error)
 	}
 	// TorrentFileSelector lists one torrent's files and skips file indexes.
 	// Files of a magnet still fetching metadata is an empty list.
@@ -93,6 +104,19 @@ func (a TorrentAdapter) SavePath(marker string) string {
 	return filepath.Join(a.Root, a.Category, marker)
 }
 
+func (a TorrentAdapter) capabilitySource() TorrentTransport {
+	if source, ok := a.Transport.(TorrentCapabilitySource); ok {
+		return source.TorrentCapabilities()
+	}
+	return a.Transport
+}
+
+// Connectivity returns the optional daemon connectivity reporter.
+func (a TorrentAdapter) Connectivity() (TorrentConnectivity, bool) {
+	status, ok := a.capabilitySource().(TorrentConnectivity)
+	return status, ok
+}
+
 func (a TorrentAdapter) Caps() Caps {
 	if a.Kind == Blackhole {
 		// No progress, no labels and no removal (DLD-030).
@@ -110,19 +134,20 @@ func (a TorrentAdapter) Caps() Caps {
 		// Neither has a category: the managed directory groups the items.
 		caps.Labels, caps.ReportsPrivate = LabelDirectory, true
 	}
-	if _, ok := a.Transport.(TorrentTagger); ok {
+	transport := a.capabilitySource()
+	if _, ok := transport.(TorrentTagger); ok {
 		// Category or directory still scopes the listing; tags are cosmetic.
 		caps.Labels = LabelTags
 	}
-	_, caps.Stop = a.Transport.(TorrentStopper)
-	_, caps.FileSelection = a.Transport.(TorrentFileSelector)
-	_, caps.Reannounce = a.Transport.(TorrentReannouncer)
+	_, caps.Stop = transport.(TorrentStopper)
+	_, caps.FileSelection = transport.(TorrentFileSelector)
+	_, caps.Reannounce = transport.(TorrentReannouncer)
 	return caps
 }
 
 // Reannounce announces one torrent to its trackers again (DLD-102).
 func (a TorrentAdapter) Reannounce(ctx context.Context, ref ClientRef) error {
-	reannouncer, ok := a.Transport.(TorrentReannouncer)
+	reannouncer, ok := a.capabilitySource().(TorrentReannouncer)
 	if !ok || a.Kind == Blackhole {
 		return ErrUnsupported
 	}
@@ -131,7 +156,7 @@ func (a TorrentAdapter) Reannounce(ctx context.Context, ref ClientRef) error {
 
 // Stop stops one torrent (DLD-057 stop action).
 func (a TorrentAdapter) Stop(ctx context.Context, ref ClientRef) error {
-	stopper, ok := a.Transport.(TorrentStopper)
+	stopper, ok := a.capabilitySource().(TorrentStopper)
 	if !ok || a.Kind == Blackhole {
 		return ErrUnsupported
 	}
@@ -140,7 +165,7 @@ func (a TorrentAdapter) Stop(ctx context.Context, ref ClientRef) error {
 
 // Start starts one torrent again.
 func (a TorrentAdapter) Start(ctx context.Context, ref ClientRef) error {
-	stopper, ok := a.Transport.(TorrentStopper)
+	stopper, ok := a.capabilitySource().(TorrentStopper)
 	if !ok || a.Kind == Blackhole {
 		return ErrUnsupported
 	}
@@ -149,7 +174,7 @@ func (a TorrentAdapter) Start(ctx context.Context, ref ClientRef) error {
 
 // AddLabels mirrors cosmetic lifecycle labels as tags (DLD-022).
 func (a TorrentAdapter) AddLabels(ctx context.Context, ref ClientRef, labels []string) error {
-	tagger, ok := a.Transport.(TorrentTagger)
+	tagger, ok := a.capabilitySource().(TorrentTagger)
 	if !ok || a.Kind == Blackhole {
 		return ErrUnsupported
 	}
@@ -158,7 +183,7 @@ func (a TorrentAdapter) AddLabels(ctx context.Context, ref ClientRef, labels []s
 
 // RemoveLabels removes cosmetic tags.
 func (a TorrentAdapter) RemoveLabels(ctx context.Context, ref ClientRef, labels []string) error {
-	tagger, ok := a.Transport.(TorrentTagger)
+	tagger, ok := a.capabilitySource().(TorrentTagger)
 	if !ok || a.Kind == Blackhole {
 		return ErrUnsupported
 	}
@@ -167,7 +192,7 @@ func (a TorrentAdapter) RemoveLabels(ctx context.Context, ref ClientRef, labels 
 
 // Files lists one torrent's files; a magnet without metadata has none.
 func (a TorrentAdapter) Files(ctx context.Context, ref ClientRef) ([]File, error) {
-	selector, ok := a.Transport.(TorrentFileSelector)
+	selector, ok := a.capabilitySource().(TorrentFileSelector)
 	if !ok || a.Kind == Blackhole {
 		return nil, ErrUnsupported
 	}
@@ -176,7 +201,7 @@ func (a TorrentAdapter) Files(ctx context.Context, ref ClientRef) ([]File, error
 
 // SkipFiles stops one torrent from downloading the given file indexes.
 func (a TorrentAdapter) SkipFiles(ctx context.Context, ref ClientRef, indexes []int) error {
-	selector, ok := a.Transport.(TorrentFileSelector)
+	selector, ok := a.capabilitySource().(TorrentFileSelector)
 	if !ok || a.Kind == Blackhole {
 		return ErrUnsupported
 	}

@@ -4,7 +4,9 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/gpdl49/bonnyread/internal/domain/library"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
@@ -118,7 +120,7 @@ func (tx *Tx) SetTVSeriesType(ctx context.Context, seriesID int64, choice title.
 		created, err := catalog.Title.Create().SetKind(title.KindSeries).SetMediaKind(title.MediaKindTv).
 			SetEntityID(seriesID).SetSeriesType(newTVTitleSeriesType(&choice)).Save(ctx)
 		if err == nil {
-			_, err = tx.EnsureTitleIntent(ctx, created, library.OriginManual, "", "")
+			_, err = catalogrow.EnsureTitleIntent(ctx, tx.Catalog, created, model.OriginManual, "", "")
 		}
 		return choice != title.SeriesTypeStandard, err
 	}

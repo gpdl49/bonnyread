@@ -136,6 +136,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			SavePath string   `json:"download-dir"`
 			Path     string   `json:"path"`
 			Labels   []string `json:"labels"`
+			Unwanted []int    `json:"files-unwanted"`
 			Delete   bool     `json:"delete-local-data"`
 		} `json:"arguments"`
 	}
@@ -190,6 +191,33 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			items = append(items, item)
 		}
 		reply(w, map[string]any{"torrents": items})
+	case "torrent-start", "torrent-stop", "torrent-reannounce", "torrent-set":
+		if len(req.Args.IDs) != 1 {
+			http.Error(w, "unscoped torrent action", http.StatusBadRequest)
+			return
+		}
+		if torrent := s.torrents[req.Args.IDs[0]]; torrent != nil {
+			switch req.Method {
+			case "torrent-start":
+				torrent["status"] = 4
+			case "torrent-stop":
+				torrent["status"] = 0
+			case "torrent-reannounce":
+				torrent["reannounced"] = true
+			case "torrent-set":
+				if req.Args.Labels != nil {
+					torrent["labels"] = req.Args.Labels
+				}
+				if wanted, ok := torrent["wanted"].([]int); ok {
+					for _, index := range req.Args.Unwanted {
+						if index >= 0 && index < len(wanted) {
+							wanted[index] = 0
+						}
+					}
+				}
+			}
+		}
+		reply(w, map[string]any{})
 	case "torrent-remove":
 		if len(req.Args.IDs) != 1 {
 			http.Error(w, "unscoped remove", http.StatusBadRequest)

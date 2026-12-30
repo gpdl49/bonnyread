@@ -45,6 +45,10 @@ var (
 		Name: "bonnyread_evaluation_grab_conflicts_total", Help: "Grab transactions that lost to a concurrent grab for the same slot (EVL-105).",
 	})
 
+	networkChecks = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "bonnyread_network_checks_total", Help: "Node-local outbound network observations by route class, state and reason.",
+	}, []string{"route", "state", "reason"})
+
 	downloadPolicyFirings = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "bonnyread_download_policy_firings_total", Help: "Download policy firings by condition and action (DLD-123).",
 	}, []string{"condition", "action"})
@@ -122,7 +126,7 @@ func areaCollectors() []prometheus.Collector {
 	return []prometheus.Collector{
 		acquisitionRequests, acquisitionSeconds,
 		evaluationParse, evaluationMatch, evaluationCF, evaluationTotal, evaluationEnrich, evaluationDeadline, evaluationGrabConflicts,
-		downloadPolicyFirings, downloadPhaseSeconds, downloadExtractionBytes, downloadExtractionSeconds, downloadHoldSeconds,
+		networkChecks, downloadPolicyFirings, downloadPhaseSeconds, downloadExtractionBytes, downloadExtractionSeconds, downloadHoldSeconds,
 		downloadPollSeconds, downloadPollErrors, downloadSeedRatio, downloadOrphanBytes,
 		downloadOrphanSkips, downloadOrphanUnidentifiedEntries, downloadOrphanUnidentifiedBytes,
 		backlogSearches, backlogGrabsPerSearch, backlogUpgradesPerCycle,
@@ -262,3 +266,12 @@ func ImportRejection(code, next string) { importRejections.WithLabelValues(code,
 // ImportRetired records a replaced file that Clean moved to the recycle bin
 // or deleted.
 func ImportRetired(destination string) { importRetired.WithLabelValues(destination).Inc() }
+
+// NetworkChecked records an observation without exposing its destinations.
+func NetworkChecked(proxied bool, state, reason string) {
+	route := "direct"
+	if proxied {
+		route = "proxy"
+	}
+	networkChecks.WithLabelValues(route, state, reason).Inc()
+}

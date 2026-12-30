@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
@@ -117,18 +118,24 @@ func newOrphanNZBApp(t *testing.T, keepFailed bool) (*App, *orphanNZBFixture, st
 
 func addOrphanNZB(t *testing.T, app *App, marker string, phase download.Phase, acknowledged bool, edit func(*ent.DownloadCreate)) {
 	t.Helper()
-	if acknowledged {
-		if _, err := app.downloader.Add(t.Context(), marker, []byte("<nzb/>")); err != nil {
-			t.Fatal(err)
+	movie := newTestMovie(t, app.store, store.MovieInput{Title: marker, Year: 2020})
+	err := app.store.Transact(t.Context(), func(tx *store.Tx) error {
+		create := tx.Catalog.Download.Create().SetID(marker).SetNzbURL("fixture").SetReleaseTitle(marker).SetReleaseID(marker).
+			SetAddIntent(true).SetUsenetTarget(app.nzbfastTarget).SetPhase(phase).SetRetention(download.RetentionRemoved).
+			SetRemoval(download.RemovalRemoveData)
+		if acknowledged {
+			create.SetClientID(orphanJobID)
 		}
-	}
-	create := app.store.Catalog.Download.Create().SetID(marker).SetNzbURL("fixture").SetReleaseTitle(marker).SetReleaseID(marker).
-		SetAddIntent(true).SetPhase(phase).SetClientID(orphanJobID).SetRetention(download.RetentionRemoved).
-		SetRemoval(download.RemovalRemoveData)
-	if edit != nil {
-		edit(create)
-	}
-	if err := create.Exec(t.Context()); err != nil {
+		if edit != nil {
+			edit(create)
+		}
+		if err := create.Exec(t.Context()); err != nil {
+			return err
+		}
+		_, err := downloadrow.AddDownloadTargets(t.Context(), tx.Catalog, marker, movie.ItemSlotID)
+		return err
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 }
@@ -200,7 +207,7 @@ func TestNZBFastOrphanCleanupKeepsProtectedPayloads(t *testing.T) {
 		"submitting", "submission_unknown", "downloading", "duplicate_held", "extracting",
 		"processing", "import_blocked", "importing", "lost reply", "client queue", "client history",
 		"hidden history", "removed without data", "kept retention", "removal turned off", "ignored",
-		"wrong category", "changed client", "library hardlink", "library symlink", "source symlink",
+		"wrong category", "changed client", "blocked cleanup", "missing target", "library hardlink", "library symlink", "source symlink",
 		"library overlap", "other staging claim", "import evidence missing", "symlink in payload", "running temporary directory",
 	} {
 		t.Run(capture, func(t *testing.T) {
@@ -239,9 +246,16 @@ func TestNZBFastOrphanCleanupKeepsProtectedPayloads(t *testing.T) {
 				case "ignored":
 					create.SetDetail("user_ignored")
 				case "changed client":
-					create.SetClientID("SABnzbd_nzo_nzbfast124")
+					create.SetUsenetTarget("different-target")
+				case "blocked cleanup":
+					create.SetRetentionDetail(downloads.DetailClientTargetChanged)
 				}
 			})
+			if capture == "missing target" {
+				if err := app.store.Catalog.Download.UpdateOneID(marker).ClearUsenetTarget().Exec(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			}
 			dir := marker
 			if capture == "running temporary directory" {
 				dir += ".partial"
@@ -292,6 +306,9 @@ func TestNZBFastOrphanCleanupKeepsProtectedPayloads(t *testing.T) {
 				}
 			} else if err != nil {
 				t.Fatal(err)
+			}
+			if capture == "missing target" && report.Unidentified[filepath.Dir(filepath.Dir(path))].Entries != 0 {
+				t.Fatalf("known Download reported as unidentified: %+v", report)
 			}
 			if report.Quarantined != 0 {
 				t.Fatalf("changed: %+v", report)

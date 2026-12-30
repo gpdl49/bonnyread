@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -86,7 +88,7 @@ func (work tvPackImportAttempt) refuse(ctx context.Context, code importpipeline.
 	if err != nil {
 		return err
 	}
-	l, err := decideRefusal(ctx, app.store.Catalog, row, string(code))
+	l, err := importing.DecideRefusal(ctx, app.store.Catalog, row, string(code))
 	if err != nil {
 		return err
 	}
@@ -109,7 +111,7 @@ func (work tvPackImportAttempt) refuse(ctx context.Context, code importpipeline.
 		switch l.Next {
 		case importpipeline.NextFail:
 			return work.changePack(ctx, tx, download.PhaseFailed, string(code), func(tx *store.Tx, updated *ent.Download) error {
-				if err := settleTargets(ctx, tx, updated.ID, l); err != nil {
+				if err := importing.SettleTargets(ctx, tx, updated.ID, l); err != nil {
 					return err
 				}
 				if err := app.planFailedUsenetCleanup(ctx, tx, updated.ID, updated.Detail); err != nil {
@@ -127,11 +129,11 @@ func (work tvPackImportAttempt) refuse(ctx context.Context, code importpipeline.
 			if current.Version != work.version || current.Phase != download.PhaseImporting {
 				return store.ErrStaleClaim
 			}
-			updated, err := tx.FinishImportNotWanted(ctx, current.ID, current.Version)
+			updated, err := importing.FinishImportNotWanted(ctx, tx, current.ID, current.Version)
 			if err != nil {
 				return err
 			}
-			if err := settleTargets(ctx, tx, updated.ID, l); err != nil {
+			if err := importing.SettleTargets(ctx, tx, updated.ID, l); err != nil {
 				return err
 			}
 			if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {

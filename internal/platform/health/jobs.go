@@ -23,6 +23,7 @@ const (
 // arrives during a run is covered by that run or the next scheduled one.
 type RunArgs struct {
 	CheckID string `json:"checkId"`
+	NodeID  string `json:"nodeId,omitempty"`
 }
 
 func (RunArgs) Kind() string { return RunKind }

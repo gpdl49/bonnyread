@@ -238,7 +238,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			panic(http.ErrAbortHandler)
 		}
 		result(hash)
-	case "core.pause_torrent", "core.resume_torrent":
+	case "core.pause_torrent", "core.resume_torrent", "core.force_reannounce":
 		var ids []string
 		if !param(0, &ids) {
 			failure(3)
@@ -251,6 +251,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			switch {
+			case req.Method == "core.force_reannounce":
+				torrent["reannounced"] = true
 			case req.Method == "core.pause_torrent":
 				torrent["state"] = "Paused"
 			case torrent["is_finished"] == true:

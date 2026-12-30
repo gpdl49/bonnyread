@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/blackhole"
@@ -103,6 +104,25 @@ func Target(config qbittorrent.Config) string {
 	}
 	target := sha256.Sum256([]byte(identity))
 	return hex.EncodeToString(target[:])
+}
+
+// NZBFastTarget identifies the configured API endpoint. The API key gives
+// access to the endpoint and may rotate without changing its identity.
+func NZBFastTarget(origin string) string {
+	if origin == "" {
+		return ""
+	}
+	return Target(qbittorrent.Config{URL: strings.TrimRight(origin, "/")})
+}
+
+// CurrentTarget reads torrent routing from the catalog without making any
+// client calls. It can be used in the transaction that authorizes an effect.
+func CurrentTarget(ctx context.Context, catalog *ent.Client) (string, error) {
+	row, err := ReadSettings(ctx, catalog)
+	if err != nil || !HasCredentials(row) {
+		return "", err
+	}
+	return Target(Config(row)), nil
 }
 
 func (settings *Clients) Connection(ctx context.Context, catalog *ent.Client, root string, owner model.BlackholeOwner) (*Connection, error) {

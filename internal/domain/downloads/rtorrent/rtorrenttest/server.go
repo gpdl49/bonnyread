@@ -354,6 +354,9 @@ func (s *Server) command(method string, params []xvalue) (string, bool) {
 	case "d.stop", "d.start":
 		torrent["d.state"], torrent["d.is_active"] = method == "d.start", method == "d.start"
 		return done, true
+	case "d.tracker_announce":
+		torrent["reannounced"] = true
+		return done, true
 	case "d.update_priorities":
 		n, _ := torrent[updatesKey].(int)
 		torrent[updatesKey] = n + 1

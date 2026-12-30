@@ -13,14 +13,17 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"sync"
 	"sync/atomic"
 	"time"
+
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/sources"
@@ -33,14 +36,12 @@ import (
 	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
@@ -148,25 +149,27 @@ type Config struct {
 }
 
 type App struct {
-	releaseParser   releaseparser.Engine
-	backups         *backupservice.Service
-	nodeID          string // Config.NodeID, or "local"
-	store           *store.Store
-	managed         *managed.Service
-	adoption        *libraryadoption.Library
+	releaseParser releaseparser.Engine
+	backups       *backupservice.Service
+	nodeID        string // Config.NodeID, or "local"
+	store         *store.Store
+	managed       *managed.Service
+
 	downloader      downloader
+	nzbfastTarget   string
 	keepCompleted   bool
 	keepFailed      bool
 	downloadJobs    *downloads.Jobs
+	networkHealth   *health.NetworkCheck
 	clientSnapshots downloads.ClientSnapshots // each download client's last listing size
 	torrent         torrenttransport.Clients
 	files           mediaRoots
 	downloadDir     string
 	blackholeOwner  model.BlackholeOwner
 	stateDir        string
-	rootMu          sync.RWMutex
+	rootMu          libraryroots.State
 	server          *ent.Server
-	settingsPreview map[gen.SettingsSource]*settingspreview.Client
+	settingsPreview settingspreview.Sources
 	observability   *observability
 	integrity       *store.Integrity
 	housekeeping    *housekeeping.Service
@@ -189,7 +192,7 @@ type App struct {
 	federation  *identity.Federation
 	localSignIn *identity.LocalSignIn
 
-	scans           *scanService // library scan and watch (scan.go)
+	scans           *scanning.Service
 	metadataSources *sources.Sources
 	tailer          *store.ChangeTailer
 	events          *httpapi.StoreEventLog
@@ -233,7 +236,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 		return nil, err
 	}
 	config.DownloadDir = downloads
-	if err := validateConfiguredAdoption(ctx, config); err != nil {
+	if err := libraryroots.ValidateConfiguredAdoption(ctx, rootBootstrapConfig(config)); err != nil {
 		return nil, err
 	}
 	backupConfig, err := prepareBackups(ctx, config)
@@ -264,7 +267,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	app.backups = backupservice.New(backupConfig, db, func() string { return app.stateDir }, func(ctx context.Context, path string) error {
 		app.rootMu.RLock()
 		defer app.rootMu.RUnlock()
-		return app.adoption.CheckWrite(ctx, path)
+		return app.rootMu.Adoption().CheckWrite(ctx, path)
 	})
 	app.pcdRepo = pcdstore.New(db, app.profileFormatFacts)
 	app.profiles = app.newProfileService(config.ProfileDatabaseDefaults)
@@ -522,7 +525,7 @@ func (app *App) Drain() { app.draining.Store(true) }
 func (app *App) Backup(ctx context.Context, path string) error {
 	app.rootMu.RLock()
 	defer app.rootMu.RUnlock()
-	if err := app.adoption.CheckWrite(ctx, path); err != nil {
+	if err := app.rootMu.Adoption().CheckWrite(ctx, path); err != nil {
 		return err
 	}
 	return app.store.State.Backup(ctx, path)

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
@@ -84,7 +86,7 @@ func TestTVImportPlacesAttachedTarget(t *testing.T) {
 		work := f.start(tvImportAction)
 		// The first target's placement succeeds; the extra target's is
 		// published and then interrupted.
-		roots.mediaRoots = &interruptEffect{mediaRoots: roots.mediaRoots, id: targetEffectID(row.ID, f.target(row, extra.ID).ID), err: interrupted}
+		roots.mediaRoots = &interruptEffect{mediaRoots: roots.mediaRoots, id: importing.TargetEffectID(row.ID, f.target(row, extra.ID).ID), err: interrupted}
 		if err := f.work(work); !errors.Is(err, interrupted) {
 			t.Fatalf("interrupted import: %v; extra target %+v", err, f.target(row, extra.ID))
 		}

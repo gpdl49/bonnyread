@@ -34,6 +34,7 @@ const ClientActionAttempts = 5
 type ClientActionArgs struct {
 	// Client is the download client's id (movieTorrentClientID).
 	Client   string `json:"client" river:"unique"`
+	Target   string `json:"target,omitempty" river:"unique"`
 	Download string `json:"download" river:"unique"`
 	Action   string `json:"action" river:"unique"`
 	Ref      string `json:"ref" river:"unique"`
@@ -58,7 +59,12 @@ func (ClientActionArgs) InsertOpts() river.InsertOpts {
 
 // EnqueueClientAction schedules a client action in the caller's transaction.
 func (jobs *Jobs) EnqueueClientAction(ctx context.Context, tx *store.Tx, args ClientActionArgs) error {
-	_, err := jobs.store.Queue.InsertTx(ctx, tx.SQL, args, nil)
+	row, err := tx.Catalog.Download.Get(ctx, args.Download)
+	if err != nil {
+		return err
+	}
+	args.Target = row.TorrentTarget
+	_, err = jobs.store.Queue.InsertTx(ctx, tx.SQL, args, nil)
 	return err
 }
 
@@ -74,6 +80,11 @@ func (w *clientActionWorker) Work(ctx context.Context, job *river.Job[ClientActi
 		// Clients accept hash actions on items they no longer hold, so a
 		// removed item needs no special case.
 		return nil
+	case errors.Is(err, ErrClientTargetChanged):
+		if err := w.jobs.recordClientActionBlocked(ctx, job); err != nil {
+			return err
+		}
+		return river.JobCancel(ErrClientTargetChanged)
 	case errors.Is(err, dlclient.ErrUnsupported), errors.Is(err, errClientGone):
 		// The client changed since the decision; nothing can apply it.
 		return river.JobCancel(err)
@@ -93,12 +104,26 @@ func (jobs *Jobs) runClientAction(ctx context.Context, args ClientActionArgs) er
 	if args.Client != torrenttransport.MovieClientID {
 		return errClientGone
 	}
+	row, err := jobs.store.Catalog.Download.Get(ctx, args.Download)
+	if ent.IsNotFound(err) {
+		return errClientGone
+	}
+	if err != nil {
+		return err
+	}
+	target := args.Target
+	if target == "" {
+		target = row.TorrentTarget
+	}
+	if target == "" || target != row.TorrentTarget {
+		return ErrClientTargetChanged
+	}
 	connection, err := jobs.connection(ctx)
 	if err != nil {
 		return err
 	}
-	if connection == nil {
-		return errClientGone
+	if connection == nil || connection.Target != target {
+		return ErrClientTargetChanged
 	}
 	adapter, ref := connection.Adapter, dlclient.ClientRef(args.Ref)
 	switch args.Action {
@@ -113,6 +138,33 @@ func (jobs *Jobs) runClientAction(ctx context.Context, args ClientActionArgs) er
 	default:
 		return river.JobCancel(errors.New("unknown client action " + args.Action))
 	}
+}
+
+func (jobs *Jobs) recordClientActionBlocked(ctx context.Context, job *river.Job[ClientActionArgs]) error {
+	args := job.Args
+	return jobs.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := jobs.store.CheckAttempt(ctx, tx, job.JobRow); err != nil {
+			return err
+		}
+		row, err := tx.Catalog.Download.Get(ctx, args.Download)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if args.Condition != "" {
+			update := tx.Catalog.Download.UpdateOneID(row.ID).
+				SetPolicyEpisodes(slices.DeleteFunc(slices.Clone(row.PolicyEpisodes), func(c string) bool { return c == args.Condition }))
+			if args.Action == ClientStop {
+				update.SetStoppedByPolicy(false)
+			}
+			if err := update.Exec(ctx); err != nil {
+				return err
+			}
+		}
+		return RecordClientTargetBlocked(ctx, tx, row.ID, args.Action)
+	})
 }
 
 // RecordClientActionFailed records a policy action the client kept

@@ -11,8 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
 // hostileSecrets are the synthetic credentials planted in radarr-hostile.json
@@ -53,7 +51,7 @@ func assertClean(t *testing.T, label, text string) {
 func TestHostilePayloadDoesNotLeak(t *testing.T) {
 	logs := captureLogs(t)
 	_, client := serve(t, loadFixture(t, "radarr-hostile.json"))
-	p, err := client.Preview(context.Background(), gen.Radarr)
+	p, err := client.Preview(context.Background(), Radarr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,32 +66,32 @@ func TestHostilePayloadDoesNotLeak(t *testing.T) {
 	}
 
 	// Values carrying a known secret are withheld and flagged.
-	expect(t, p, epRootFolder, "[2].path", gen.Manual, TargetMovieRoot, "<nil>")
-	expect(t, p, epNaming, "movieFolderFormat", gen.Manual, TargetMovieFolder, "<nil>")
+	expect(t, p, epRootFolder, "[2].path", Manual, TargetMovieRoot, "<nil>")
+	expect(t, p, epNaming, "movieFolderFormat", Manual, TargetMovieFolder, "<nil>")
 	// Values failing their type sanitizer are withheld without guessing.
-	expect(t, p, epRootFolder, "[1].path", gen.Manual, TargetMovieRoot, "<nil>")
-	expect(t, p, epRootFolder, "[3].path", gen.Manual, TargetMovieRoot, "<nil>")
-	expect(t, p, epNaming, "standardMovieFormat", gen.Manual, TargetMovieFile, "<nil>")
-	expect(t, p, epMedia, "extraFileExtensions", gen.Manual, TargetExtraExtensions, "<nil>")
-	expect(t, p, epQuality, "[1].name", gen.Manual, TargetQualityProfile, "<nil>")
-	expect(t, p, epQuality, "[1].items", gen.Manual, TargetQualityProfile, "Bluray-1080p")
-	expect(t, p, epQuality, "[1].cutoff", gen.Manual, TargetQualityProfile, "<nil>")
+	expect(t, p, epRootFolder, "[1].path", Manual, TargetMovieRoot, "<nil>")
+	expect(t, p, epRootFolder, "[3].path", Manual, TargetMovieRoot, "<nil>")
+	expect(t, p, epNaming, "standardMovieFormat", Manual, TargetMovieFile, "<nil>")
+	expect(t, p, epMedia, "extraFileExtensions", Manual, TargetExtraExtensions, "<nil>")
+	expect(t, p, epQuality, "[1].name", Manual, TargetQualityProfile, "<nil>")
+	expect(t, p, epQuality, "[1].items", Manual, TargetQualityProfile, "Bluray-1080p")
+	expect(t, p, epQuality, "[1].cutoff", Manual, TargetQualityProfile, "<nil>")
 	// Tag-scoped delay profiles have no equivalent.
-	expect(t, p, epDelay, "[1].preferredProtocol", gen.Unsupported, "<nil>", "<nil>")
-	expect(t, p, epDelay, "[1].tags", gen.Unsupported, "<nil>", "<nil>")
+	expect(t, p, epDelay, "[1].preferredProtocol", Unsupported, "<nil>", "<nil>")
+	expect(t, p, epDelay, "[1].tags", Unsupported, "<nil>", "<nil>")
 	// The only enabled Newznab maps, but a URL with credentials or a path is
 	// reduced to nothing or to its origin and needs review.
-	expect(t, p, epIndexer, "[1].implementation", gen.Mapped, TargetIndexer, "Newznab")
-	expect(t, p, epIndexer, "[1].fields.baseUrl", gen.Manual, TargetIndexerOrigin, "<nil>")
-	expect(t, p, epIndexer, "[1].fields.apiKey", gen.Manual, TargetIndexerKey, "<nil>")
-	expect(t, p, epIndexer, "[2].implementation", gen.Unsupported, "<nil>", "<nil>")
-	expect(t, p, epIndexer, "[3].implementation", gen.Manual, TargetIndexer, "Newznab")
-	expect(t, p, epIndexer, "[3].fields.baseUrl", gen.Manual, TargetIndexerOrigin, "https://second.example.invalid")
-	expect(t, p, epDownload, "[1].fields.host", gen.Manual, TargetDownloaderAddr, "<nil>")
-	expect(t, p, epDownload, "[1].fields.port", gen.Manual, TargetDownloaderAddr, "8080")
-	expect(t, p, epDownload, "[1].fields.useSsl", gen.Manual, TargetDownloaderAddr, "true")
-	expect(t, p, epDownload, "[1].fields.urlBase", gen.Manual, TargetDownloaderAddr, "<nil>")
-	expect(t, p, epDownload, "[2].implementation", gen.Unsupported, "<nil>", "<nil>")
+	expect(t, p, epIndexer, "[1].implementation", Mapped, TargetIndexer, "Newznab")
+	expect(t, p, epIndexer, "[1].fields.baseUrl", Manual, TargetIndexerOrigin, "<nil>")
+	expect(t, p, epIndexer, "[1].fields.apiKey", Manual, TargetIndexerKey, "<nil>")
+	expect(t, p, epIndexer, "[2].implementation", Unsupported, "<nil>", "<nil>")
+	expect(t, p, epIndexer, "[3].implementation", Manual, TargetIndexer, "Newznab")
+	expect(t, p, epIndexer, "[3].fields.baseUrl", Manual, TargetIndexerOrigin, "https://second.example.invalid")
+	expect(t, p, epDownload, "[1].fields.host", Manual, TargetDownloaderAddr, "<nil>")
+	expect(t, p, epDownload, "[1].fields.port", Manual, TargetDownloaderAddr, "8080")
+	expect(t, p, epDownload, "[1].fields.useSsl", Manual, TargetDownloaderAddr, "true")
+	expect(t, p, epDownload, "[1].fields.urlBase", Manual, TargetDownloaderAddr, "<nil>")
+	expect(t, p, epDownload, "[2].implementation", Unsupported, "<nil>", "<nil>")
 	var creds []string
 	for _, f := range p.Fields {
 		if f.RequiresCredential != nil && *f.RequiresCredential {
@@ -124,7 +122,7 @@ func TestErrorsDoNotLeak(t *testing.T) {
 		replies := loadFixture(t, "radarr-hostile.json")
 		replies[epStatus] = reply{status: status, body: `{"message":"bad key ` + testKey + ` IDXSECRET-91b2c3d4"}`}
 		_, client := serve(t, replies)
-		_, err := client.Preview(context.Background(), gen.Radarr)
+		_, err := client.Preview(context.Background(), Radarr)
 		if err == nil {
 			t.Fatalf("status %d accepted", status)
 		}

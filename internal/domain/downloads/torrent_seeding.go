@@ -18,6 +18,7 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -75,14 +76,20 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if connection == nil || connection.Target != row.TorrentTarget {
-		// The owning client is not configured now. Check again later.
-		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, poll) })
+	if connection == nil || connection.Target != row.TorrentTarget ||
+		(work.queuedTarget != "" && work.queuedTarget != row.TorrentTarget) {
+		return work.recordBlockedSeeding(ctx, row)
+	}
+	if verified, err := work.verifySeedTarget(ctx, row); !verified {
+		return err
 	}
 	polled := time.Now()
 	found, err := connection.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(row.ClientID), Marker: row.ID})
 	series.DownloadClientPolled(torrentClientLabel(settings), time.Since(polled), err)
-	if err != nil {
+	if err != nil || !found.OK || !found.Complete {
+		work.snapshots.mu.Lock()
+		work.snapshots.markUnusable(torrenttransport.MovieClientID, true, work.clock())
+		work.snapshots.mu.Unlock()
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(poll, time.Minute)) })
 	}
 	savePath := connection.Adapter.SavePath(row.ID)
@@ -112,7 +119,7 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 		obligation = *row.SeedObligation
 	}
 	observed := ObservationOf(*match)
-	now := time.Now().UTC()
+	now := work.clock().UTC()
 	caps := connection.Adapter.Caps()
 	private := MergePrivate(row.Private, match.Private)
 	rule, err := work.seedingRuleFor(ctx, row, private, settings)
@@ -126,9 +133,10 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	unlinked := links.unlinked(rule.UnlinkedMode)
 	// Unregistered time voids the obligation (DLD-101). No-seeders is never
 	// evaluated while seeding.
-	unregistered := seedUnregistered(row, *match, caps, now, poll)
+	subject := TorrentPolicySubject(connection.Adapter, "")
+	_, eligible := seedingUnregisteredTime(row, *match, caps, now, poll, policy.Health{})
 	state := seeding.State{Obligation: obligation, Private: private != nil && *private, Ratio: match.Ratio,
-		SeedingSeconds: int64(match.SeedingTime / time.Second), InactiveSeconds: -1, UnregisteredSeconds: unregistered,
+		SeedingSeconds: int64(match.SeedingTime / time.Second), InactiveSeconds: -1, UnregisteredSeconds: eligible,
 		Seeders: -1, Unlinked: unlinked}
 	if caps.LastActivity && !match.LastActivity.IsZero() {
 		state.InactiveSeconds = int64(max(now.Sub(match.LastActivity), 0) / time.Second)
@@ -136,7 +144,28 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	if caps.SwarmCounts {
 		state.Seeders = match.Seeders
 	}
+	demand := health.NetworkCached
+	if seeding.Evaluate(rule, state).Act {
+		demand = health.NetworkAction
+	} else if eligible > row.UnregisteredSeconds {
+		demand = health.NetworkClock
+	}
+	if verified, err := work.verifySeedTarget(ctx, row); !verified {
+		return err
+	}
+	healthState, _ := work.snapshots.policyHealth(ctx, now, row, subject, work.network, demand)
+	if demand == health.NetworkAction {
+		if verified, err := work.verifySeedTarget(ctx, row); !verified {
+			return err
+		}
+	}
+	unregistered, eligible := seedingUnregisteredTime(row, *match, caps, now, poll, healthState)
+	state.UnregisteredSeconds = eligible
 	verdict := seeding.Evaluate(rule, state)
+	if healthState.Degraded() {
+		verdict = seeding.Verdict{}
+		poll = min(poll, health.NetworkRefresh)
+	}
 	if verdict.Act && verdict.Action == seeding.ActionStop {
 		return work.stopSeeding(ctx, row, connection, verdict, observed, now)
 	}
@@ -168,6 +197,8 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 				removal = download.RemovalRemoveData
 			}
 			update.SetRemoval(removal).SetRetentionDetail(seedRetentionDetail(verdict.Reason))
+		} else if row.RetentionDetail == DetailClientTargetChanged {
+			update.SetRetentionDetail(RetentionSeeding)
 		}
 	}, next)
 }
@@ -241,6 +272,12 @@ func (l downloadLinks) unlinked(mode string) bool {
 // stopSeeding stops a torrent whose rule's action is stop. The manager no
 // longer owns it once stopped (retention stopped).
 func (work *SeedingAttempt) stopSeeding(ctx context.Context, row *ent.Download, connection *torrenttransport.Connection, verdict seeding.Verdict, observed *model.TorrentObservation, now time.Time) error {
+	if err := VerifyTorrentTarget(ctx, work.store.Catalog, row.TorrentTarget); err != nil {
+		if errors.Is(err, ErrClientTargetChanged) {
+			return work.recordBlockedSeeding(ctx, row)
+		}
+		return err
+	}
 	if err := connection.Adapter.Stop(ctx, dlclient.ClientRef(row.ClientID)); err != nil {
 		// An adapter without Stop, or a failed call: check again later.
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, time.Minute) })
@@ -254,21 +291,6 @@ func (work *SeedingAttempt) stopSeeding(ctx context.Context, row *ent.Download, 
 // seedUnregisteredAfter is the default rule.unregistered_after_seconds
 // (DLD-101).
 var SeedUnregisteredAfter int64 = 3600
-
-// seedUnregistered advances the unregistered clock of a seeding torrent:
-// the time its tracker has reported it unregistered, credited at most two
-// polls per evaluation so that outages never count. A client without tracker
-// status never runs it.
-func seedUnregistered(row *ent.Download, observed dlclient.Observation, caps dlclient.Caps, now time.Time, poll time.Duration) int64 {
-	if !caps.TrackerStatus || observed.Tracker != dlclient.TrackerUnregistered {
-		return 0
-	}
-	if row.ObservedAt == nil {
-		return row.UnregisteredSeconds
-	}
-	elapsed := min(max(now.Sub(*row.ObservedAt), 0), 2*poll)
-	return row.UnregisteredSeconds + int64(elapsed/time.Second)
-}
 
 // torrentClientLabel is the bounded client label of the DLD-123 poll
 // metrics: the configured torrent client mode (qBittorrent auth modes,
@@ -297,6 +319,33 @@ func (work *SeedingAttempt) updateSeeding(ctx context.Context, row *ent.Download
 		}
 		return work.enqueueSeed(ctx, tx, row, next)
 	})
+}
+
+func (work *SeedingAttempt) recordBlockedSeeding(ctx context.Context, row *ent.Download) error {
+	return work.complete(ctx, func(tx *store.Tx) error {
+		if row.RetentionDetail == DetailClientTargetChanged {
+			return nil
+		}
+		if err := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version)).
+			SetRetentionDetail(DetailClientTargetChanged).AddVersion(1).Exec(ctx); err != nil {
+			return err
+		}
+		if err := RecordClientTargetBlocked(ctx, tx, row.ID, "seeding"); err != nil {
+			return err
+		}
+		return work.publish(ctx, tx, row.ID, row.Version+1)
+	})
+}
+
+// verifySeedTarget records a routing mismatch before health checks or client
+// calls. A blocked attempt can complete successfully, so callers must check
+// the verdict even when err is nil.
+func (work *SeedingAttempt) verifySeedTarget(ctx context.Context, row *ent.Download) (bool, error) {
+	err := VerifyTorrentTarget(ctx, work.store.Catalog, row.TorrentTarget)
+	if errors.Is(err, ErrClientTargetChanged) {
+		return false, work.recordBlockedSeeding(ctx, row)
+	}
+	return err == nil, err
 }
 
 // recordSeedAbsence records that the client's listing lacked a seeding
@@ -337,6 +386,9 @@ func (work *SeedingAttempt) removeTorrent(ctx context.Context, row *ent.Download
 		if err != nil {
 			return err
 		}
+		if verified, err := work.verifySeedTarget(ctx, row); !verified {
+			return err
+		}
 		CrossSeeded, err := CrossSeeded(ctx, connection.Adapter, row.ClientID, content)
 		if err != nil {
 			// Without a complete listing the overlap is unknown: retry.
@@ -352,11 +404,43 @@ func (work *SeedingAttempt) removeTorrent(ctx context.Context, row *ent.Download
 			deleteData, detail = false, retentionKeptCrossSeed
 		}
 	}
+	if verified, err := work.verifySeedTarget(ctx, row); !verified {
+		return err
+	}
+	if removalNeedsNetworkHealth(row) {
+		subject := TorrentPolicySubject(connection.Adapter, "")
+		status, _ := work.snapshots.policyHealth(ctx, work.clock().UTC(), row, subject, work.network, health.NetworkAction)
+		if verified, err := work.verifySeedTarget(ctx, row); !verified {
+			return err
+		}
+		if status.Degraded() {
+			next := min(seedPoll(settings), health.NetworkRefresh)
+			if row.RetentionDetail == DetailClientTargetChanged {
+				return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
+					update.SetRetentionDetail(RetentionSeeding)
+				}, next)
+			}
+			return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, next) })
+		}
+	}
 	if err := connection.Adapter.Remove(ctx, dlclient.ClientRef(row.ClientID), deleteData); err != nil {
 		settingsPoll := seedPoll(settings)
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(settingsPoll, time.Minute)) })
 	}
 	return work.recordRemoval(ctx, row, deleteData, detail)
+}
+
+func removalNeedsNetworkHealth(row *ent.Download) bool {
+	switch row.RetentionDetail {
+	case retentionGoalMet, retentionUnregistered:
+		return true
+	case DetailClientTargetChanged, RetentionSeeding:
+		// A target change can replace the original policy detail. Keep
+		// checking a pending removal unless the user explicitly ordered it.
+		return row.Detail != DetailUserRemoved && row.Detail != DetailUserFailed
+	default:
+		return false
+	}
 }
 
 // crossSeeded reports whether another torrent in the client, listed with

@@ -55,6 +55,8 @@ const (
 	FieldRetention = "retention"
 	// FieldTorrentTarget holds the string denoting the torrent_target field in the database.
 	FieldTorrentTarget = "torrent_target"
+	// FieldUsenetTarget holds the string denoting the usenet_target field in the database.
+	FieldUsenetTarget = "usenet_target"
 	// FieldSeedObligation holds the string denoting the seed_obligation field in the database.
 	FieldSeedObligation = "seed_obligation"
 	// FieldPrivate holds the string denoting the private field in the database.
@@ -180,6 +182,7 @@ var Columns = []string{
 	FieldVersion,
 	FieldRetention,
 	FieldTorrentTarget,
+	FieldUsenetTarget,
 	FieldSeedObligation,
 	FieldPrivate,
 	FieldTorrentObservation,
@@ -494,6 +497,11 @@ func ByRetention(opts ...sql.OrderTermOption) OrderOption {
 // ByTorrentTarget orders the results by the torrent_target field.
 func ByTorrentTarget(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTorrentTarget, opts...).ToFunc()
+}
+
+// ByUsenetTarget orders the results by the usenet_target field.
+func ByUsenetTarget(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUsenetTarget, opts...).ToFunc()
 }
 
 // ByPrivate orders the results by the private field.

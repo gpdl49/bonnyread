@@ -5,6 +5,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
@@ -28,16 +29,16 @@ func (app *App) newDownloadWorkers() *downloads.Jobs {
 			_, unconfigured := app.downloader.(unconfiguredDownloader)
 			return !unconfigured
 		}, app.schedules, app.clock,
-		// R7b/R8 moves the kind-specific hold handling behind catalogue ports.
+		// R8b and R8c supply kind-specific hold handling through this callback.
 		app.resolveDownloadHolds,
 		func(ctx context.Context, tx *store.Tx, id string, version int64) error {
 			return publishChange(ctx, tx, "activity", "download", id, "updated", version)
 		})
 	if mapped, ok := app.downloader.(torrenttransport.MappedNZBFast); ok && mapped.Client != nil {
 		jobs.ConfigureOrphanClients(downloads.OrphanClients{
-			NZBFast: mapped.Client, KeepCompleted: app.keepCompleted, KeepFailed: app.keepFailed,
+			NZBFast: mapped.Client, NZBFastTarget: app.nzbfastTarget, KeepCompleted: app.keepCompleted, KeepFailed: app.keepFailed,
 			VerifyImport: func(ctx context.Context, row *ent.Download) error {
-				return (attempt{app: app}).checkImportedSource(ctx, row, false)
+				return importing.VerifyImportedSource(ctx, app.store, app.rootMu.RLocker(), row, (attempt{app: app}).verifyImportedPack)
 			},
 		})
 	}

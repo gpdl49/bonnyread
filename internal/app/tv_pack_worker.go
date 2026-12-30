@@ -110,6 +110,11 @@ func (worker *tvPackWorker) Work(ctx context.Context, job *river.Job[tvPackArgs]
 	if packSubmissionDone(row.Phase) {
 		return store.Complete(ctx, app.store, fence, job, func(*store.Tx) error { return nil })
 	}
+	if row.UsenetTarget != "" && row.UsenetTarget != app.nzbfastTarget {
+		return waitForClientTarget(ctx, app.store, fence, job, func(tx *store.Tx) error {
+			return recordBlockedSubmission(ctx, tx, row)
+		})
+	}
 	client, ok := app.downloader.(tvDownloader)
 	if !ok {
 		return errors.New("TV pack submission requires NZBFast")
@@ -217,6 +222,11 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client 
 		if err != nil {
 			return err
 		}
+		if claimed.UsenetTarget == "" {
+			if err := work.app.captureNZBFastTarget(ctx, tx, claimed); err != nil {
+				return err
+			}
+		}
 		claimed.Edges = current.Edges
 		return publishTVDownload(ctx, tx, claimed, "updated")
 	})
@@ -310,7 +320,11 @@ func (work tvPackAttempt) record(ctx context.Context, row *ent.Download, phase d
 	if phase != row.Phase && !downloadrow.DownloadPhaseAllowed(row.Phase, phase) {
 		phase = row.Phase
 	}
+	outage := work.app.usenetOutage(ctx, row, found.Detail)
 	update := func(tx *store.Tx) error {
+		if err := rememberUsenetOutage(ctx, tx, row, outage); err != nil {
+			return err
+		}
 		intent := row.AddIntent || consumeIntent
 		clientID, heldID := row.ClientID, row.HeldClientID
 		if found.ClientID != "" && found.ClientID != heldID {
@@ -319,12 +333,19 @@ func (work tvPackAttempt) record(ctx context.Context, row *ent.Download, phase d
 		if found.HeldID != "" {
 			heldID = found.HeldID
 		}
+		usenetTarget := row.UsenetTarget
+		if usenetTarget == "" && found.HasExactMarker() {
+			usenetTarget = work.app.nzbfastTarget
+		}
 		if phase == row.Phase && found.Detail == row.Detail && intent == row.AddIntent &&
-			clientID == row.ClientID && heldID == row.HeldClientID {
+			clientID == row.ClientID && heldID == row.HeldClientID && usenetTarget == row.UsenetTarget {
 			return nil
 		}
 		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, phase, func(update *ent.DownloadUpdateOne) {
 			update.SetDetail(found.Detail).SetAddIntent(intent).SetClientID(clientID).SetHeldClientID(heldID)
+			if usenetTarget != row.UsenetTarget {
+				update.SetUsenetTarget(usenetTarget)
+			}
 		})
 		if err != nil {
 			return err

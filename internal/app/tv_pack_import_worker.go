@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/google/uuid"
@@ -411,7 +413,7 @@ func packCatalogPaths(ctx context.Context, catalog *ent.Client, rootID string) (
 }
 
 func (work tvPackImportAttempt) checkDestination(ctx context.Context, snapshot *tvPackImportSnapshot, destination string, paths []string) error {
-	if err := work.app.adoption.CheckWrite(ctx, filepath.Join(snapshot.root.Path, filepath.FromSlash(destination))); err != nil {
+	if err := work.app.rootMu.Adoption().CheckWrite(ctx, filepath.Join(snapshot.root.Path, filepath.FromSlash(destination))); err != nil {
 		return placement.ErrConflict
 	}
 	for _, other := range paths {
@@ -474,5 +476,5 @@ func (work tvPackImportAttempt) record(ctx context.Context, tx *store.Tx, row *e
 	if err := tx.RecordTVPackPlacement(ctx, snapshot.root.ID, op, store.FileTransfer{Method: catalogfile.Transfer(attempt.prepared.Method())}); err != nil {
 		return err
 	}
-	return work.app.enqueueMetadata(ctx, tx, tvWriteMetadataAction, 0, row.ID, valueOf(row.Edges.TvPack.RequesterID), snapshot.root.ID)
+	return work.app.enqueueMetadata(ctx, tx, importing.TVWriteMetadataAction, 0, row.ID, valueOf(row.Edges.TvPack.RequesterID), snapshot.root.ID)
 }

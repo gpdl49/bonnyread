@@ -2,65 +2,15 @@ package nzbfast
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 )
-
-// EnableOrphanReceipts enables optional, positive provenance for acknowledged
-// adds. Configure it before serving. Older jobs and uncertain adds have no
-// receipt and can never be reclaimed by this path.
-func (client *Client) EnableOrphanReceipts(dir string) { client.orphanReceipts = dir }
-
-type orphanReceipt struct {
-	Target   string
-	Category string
-	ID       string
-}
-
-func (client *Client) orphanReceipt(category, id string) orphanReceipt {
-	// The target is scoped to the endpoint and the configured instance
-	// credential. Rotation conservatively releases no older candidates.
-	sum := sha256.Sum256([]byte(client.endpoint.String() + "\x00" + client.key))
-	return orphanReceipt{Target: fmt.Sprintf("%x", sum), Category: category, ID: id}
-}
-
-// recordOrphanReceipt never changes the result of an acknowledged add. Losing
-// the receipt (including in a crash) only keeps the payload.
-func (client *Client) recordOrphanReceipt(category, marker, id string) {
-	if client.orphanReceipts == "" {
-		return
-	}
-	err := os.MkdirAll(client.orphanReceipts, 0o700)
-	if err == nil {
-		var f *os.File
-		f, err = os.OpenFile(filepath.Join(client.orphanReceipts, marker), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if err == nil {
-			err = errors.Join(json.NewEncoder(f).Encode(client.orphanReceipt(category, id)), f.Sync(), f.Close())
-		}
-	}
-	if err != nil {
-		slog.Warn("Could not record NZBFast payload provenance")
-	}
-}
-
-func (client *Client) OwnsOrphan(category, marker, knownID string) bool {
-	if client.orphanReceipts == "" || !validMarker(marker) || !supportedCategory(category) || knownID == "" {
-		return false
-	}
-	data, err := os.ReadFile(filepath.Join(client.orphanReceipts, marker))
-	var receipt orphanReceipt
-	return err == nil && json.Unmarshal(data, &receipt) == nil && receipt == client.orphanReceipt(category, knownID)
-}
 
 // OrphanQueue supplies the unfiltered queue count for DLD-020. A qualified
 // transport is required even when this run has only torrent candidates.

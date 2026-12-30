@@ -3,6 +3,8 @@ package app
 import (
 	"testing"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/google/uuid"
@@ -34,7 +36,7 @@ func TestRootReferencedByJournaledDownload(t *testing.T) {
 		var inUse bool
 		if err := f.app.store.Transact(ctx, func(tx *store.Tx) error {
 			var err error
-			inUse, err = rootReferenced(ctx, tx, other)
+			inUse, err = libraryroots.RootReferenced(ctx, tx, other)
 			return err
 		}); err != nil {
 			t.Fatal(err)

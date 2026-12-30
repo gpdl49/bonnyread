@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"context"
@@ -56,7 +57,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	tvGroup := f.call(http.MethodPost, "/api/v1/library-groups",
 		fmt.Sprintf(`{"name":"TV","rootFolderIds":[%q]}`, tvMonitoringRootID), f.owner)
 	f.expect(tvGroup, http.StatusCreated, "")
-	otherRoot, err := defaultMovieRoot(ctx, catalog)
+	otherRoot, err := libraryroots.DefaultMovieRoot(ctx, catalog)
 	if err != nil {
 		t.Fatal(err)
 	}

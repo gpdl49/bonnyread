@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
@@ -280,7 +282,7 @@ func TestTransmissionDaemonLifecycle(t *testing.T) {
 		if found, err := client.List(ctx, qbittorrent.Category, hash); err != nil || len(found) != 0 {
 			t.Fatalf("torrent after removal = %+v, %v", found, err)
 		}
-		root, err := defaultMovieRoot(ctx, h.app.store.Catalog)
+		root, err := libraryroots.DefaultMovieRoot(ctx, h.app.store.Catalog)
 		if err != nil {
 			t.Fatal(err)
 		}

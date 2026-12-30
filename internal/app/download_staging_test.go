@@ -22,6 +22,7 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/extract"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -179,7 +180,7 @@ func TestTorrentArchiveIsExtractedIntoStagingAndImported(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertFile(t, filepath.Join(s.app.downloadDir, filepath.FromSlash(row.SourcePath)), true)
-		root, err := defaultMovieRoot(t.Context(), s.app.store.Catalog)
+		root, err := libraryroots.DefaultMovieRoot(t.Context(), s.app.store.Catalog)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -12,8 +12,8 @@ import (
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivermigrate"
 
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 func TestAutograbMigrationFromQualityProfiles(t *testing.T) {
@@ -135,13 +135,13 @@ func TestAutograbMigrationFromQualityProfiles(t *testing.T) {
 		t.Fatalf("fixture movie = %+v, %v", fixture, err)
 	}
 	if err := upgraded.Catalog.PendingGrab.Create().SetItemID(fixture.ID).SetSlot("1080p").SetReleaseKey("managed:x:y").SetIndexerID("x").
-		SetTitle("Synthetic release").SetRelease(acquisition.Release{Title: "Synthetic release"}).SetSource("rss").SetReason("delay").
+		SetTitle("Synthetic release").SetRelease(model.IndexerRelease{Title: "Synthetic release"}).SetSource("rss").SetReason("delay").
 		SetFirstSeenAt(now).SetWindowStart(now).SetDueAt(now.Add(time.Hour)).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	// One hold per (movie, slot, release) (EVL-077).
 	if err := upgraded.Catalog.PendingGrab.Create().SetItemID(fixture.ID).SetSlot("1080p").SetReleaseKey("managed:x:y").SetIndexerID("x").
-		SetTitle("Synthetic release").SetRelease(acquisition.Release{}).SetSource("rss").SetReason("delay").
+		SetTitle("Synthetic release").SetRelease(model.IndexerRelease{}).SetSource("rss").SetReason("delay").
 		SetFirstSeenAt(now).SetWindowStart(now).SetDueAt(now).Exec(ctx); err == nil {
 		t.Fatal("a duplicate hold was stored")
 	}

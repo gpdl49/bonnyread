@@ -38,6 +38,7 @@ type Server struct {
 	torrent          *qbittorrent.Torrent
 	private          *bool
 	failList         bool
+	connectionStatus string
 	// Optional capability state (DLD-017).
 	tracker *Tracker
 	stops   int
@@ -88,6 +89,12 @@ func (s *Server) Expire() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.expired = true
+}
+
+func (s *Server) SetConnectionStatus(status string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.connectionStatus = status
 }
 
 func (s *Server) SetState(state string, progress float64, remaining int64) {
@@ -238,6 +245,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "2.14.1")
 	case "/api/v2/app/preferences":
 		json.NewEncoder(w).Encode(map[string]string{"save_path": s.Root})
+	case "/api/v2/transfer/info":
+		status := s.connectionStatus
+		if status == "" {
+			status = "connected"
+		}
+		json.NewEncoder(w).Encode(map[string]string{"connection_status": status})
 	case "/api/v2/sync/maindata":
 		fmt.Fprint(w, `{"server_state":{"free_space_on_disk":987654321}}`)
 	case "/api/v2/torrents/categories":

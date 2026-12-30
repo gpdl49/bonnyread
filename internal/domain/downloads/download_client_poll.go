@@ -137,7 +137,7 @@ func (jobs *Jobs) recordClientReachable(ctx context.Context, id, label string, l
 		slog.DebugContext(ctx, "Download client poll failed", "client", id, "latency", latency, "error", err)
 	}
 	jobs.snapshots.mu.Lock()
-	jobs.snapshots.markUnusable(id, err != nil)
+	jobs.snapshots.markUnusable(id, err != nil, jobs.clock())
 	jobs.snapshots.mu.Unlock()
 }
 
@@ -234,7 +234,11 @@ type ClientSnapshots struct {
 	last map[string]int
 	// unusable marks a client whose last listing failed or was incomplete:
 	// its per-client degraded health of DLD-053.
-	unusable map[string]bool
+	unusable           map[string]bool
+	recovered          map[string]time.Time
+	connectivityMu     sync.Mutex
+	connectivityTarget string
+	connectivity       clientConnectivity
 }
 
 // degraded reports DLD-053 per-client degradation: the last client-wide
@@ -246,16 +250,28 @@ func (c *ClientSnapshots) Degraded(id string) bool {
 	return c.unusable[id]
 }
 
-func (c *ClientSnapshots) markUnusable(id string, unusable bool) {
+func (c *ClientSnapshots) clientResumeAt(id string) time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.recovered[id]
+}
+
+func (c *ClientSnapshots) markUnusable(id string, unusable bool, now time.Time) {
 	if c.unusable == nil {
 		c.unusable = map[string]bool{}
+	}
+	if c.unusable[id] && !unusable {
+		if c.recovered == nil {
+			c.recovered = make(map[string]time.Time)
+		}
+		c.recovered[id] = now.UTC()
 	}
 	c.unusable[id] = unusable
 }
 
 // observe returns whether snapshot is complete enough for absence decisions
 // and records its size.
-func (c *ClientSnapshots) observe(id string, snapshot dlclient.Snapshot) bool {
+func (c *ClientSnapshots) observe(id string, snapshot dlclient.Snapshot, now time.Time) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.last == nil {
@@ -263,7 +279,7 @@ func (c *ClientSnapshots) observe(id string, snapshot dlclient.Snapshot) bool {
 	}
 	previous, seen := c.last[id]
 	usable := snapshot.OK && snapshot.Complete && !dlclient.Collapsed(previous, len(snapshot.Items))
-	c.markUnusable(id, !usable)
+	c.markUnusable(id, !usable, now)
 	if usable {
 		c.last[id] = len(snapshot.Items)
 	}
@@ -276,11 +292,11 @@ func (jobs *Jobs) recordClientSnapshot(ctx context.Context, id string, snapshot 
 	if err != nil {
 		slog.DebugContext(ctx, "Download client poll failed", "client", id, "latency", latency, "error", err)
 		jobs.snapshots.mu.Lock()
-		jobs.snapshots.markUnusable(id, true)
+		jobs.snapshots.markUnusable(id, true, jobs.clock())
 		jobs.snapshots.mu.Unlock()
 		return false
 	}
-	return jobs.snapshots.observe(id, snapshot)
+	return jobs.snapshots.observe(id, snapshot, jobs.clock())
 }
 
 // SyncPollSchedules keeps the clients' poll schedules in step with

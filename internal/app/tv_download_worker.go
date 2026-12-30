@@ -81,8 +81,21 @@ func (work attempt) downloadTV(ctx context.Context) error {
 	if downloadrow.DownloadTerminal(row.Phase) || row.RootFolderID != nil {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
-	if work.job.Args.TorrentTarget != "" {
+	if row.TorrentTarget != "" || work.job.Args.TorrentTarget != "" {
+		row, err = work.restoreTorrentTarget(ctx, row)
+		if err != nil {
+			return err
+		}
+		if work.job.Args.TorrentTarget != "" && work.job.Args.TorrentTarget != row.TorrentTarget {
+			return work.blockClientSubmission(ctx, row)
+		}
+		// Jobs without a captured target use the one stored with the grab.
+		work.job.Args.TorrentTarget = row.TorrentTarget
 		return work.downloadTVTorrent(ctx, row)
+	}
+	if (row.UsenetTarget != "" && row.UsenetTarget != work.app.nzbfastTarget) ||
+		(work.job.Args.UsenetTarget != "" && row.UsenetTarget != work.job.Args.UsenetTarget) {
+		return work.blockClientSubmission(ctx, row)
 	}
 	client, ok := work.app.downloader.(tvDownloader)
 	if !ok {
@@ -190,6 +203,11 @@ func (work attempt) claimTVIntent(ctx context.Context, row *ent.Download) (*ent.
 		if updated, err = tx.ClaimTVAddIntent(ctx, row.ID, row.Version); err != nil {
 			return err
 		}
+		if row.TorrentTarget == "" && updated.UsenetTarget == "" {
+			if err := work.app.captureNZBFastTarget(ctx, tx, updated); err != nil {
+				return err
+			}
+		}
 		return publishTVDownload(ctx, tx, updated, "updated")
 	})
 	return updated, err
@@ -207,6 +225,10 @@ func (work attempt) observeTV(ctx context.Context, row *ent.Download, client tvO
 			phase = download.PhaseSubmissionUnknown
 		}
 		return work.recordTV(ctx, row, store.TVObservation{Phase: phase, Detail: "client_observation_unavailable"}, tvObserveAction, observationDelay)
+	}
+	row, err = work.rememberObservedUsenetTarget(ctx, row, found)
+	if err != nil {
+		return err
 	}
 	if row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked {
 		updated, failure, err := work.applyDownloadPolicy(ctx, row, downloads.NZBFastPolicySubject("tv"), nil)
@@ -285,7 +307,11 @@ func tvPlanRefusal(err error) string {
 }
 
 func (work attempt) recordTV(ctx context.Context, row *ent.Download, next store.TVObservation, action string, delay time.Duration) error {
+	outage := work.app.usenetOutage(ctx, row, next.Detail)
 	return work.complete(ctx, func(tx *store.Tx) error {
+		if err := rememberUsenetOutage(ctx, tx, row, outage); err != nil {
+			return err
+		}
 		return work.applyTV(ctx, tx, row, next, action, delay)
 	})
 }
@@ -348,7 +374,11 @@ func (app *App) tvGrabEnded(ctx context.Context, tx *store.Tx, after *ent.Downlo
 		if err != nil {
 			return err
 		}
-		if !fromPolicy {
+		block, err := blocklistNativeFailure(ctx, tx, after.ID, after.Detail)
+		if err != nil {
+			return err
+		}
+		if !fromPolicy && block {
 			if err := downloads.BlocklistDownload(ctx, tx, after, after.Detail, after.TorrentTarget != ""); err != nil {
 				return err
 			}

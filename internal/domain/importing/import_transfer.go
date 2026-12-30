@@ -1,0 +1,243 @@
+package importing
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	"github.com/gpdl49/bonnyread/internal/domain/importing/fileclass"
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
+	uuid "github.com/google/uuid"
+
+	"github.com/riverqueue/river"
+
+	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
+)
+
+// ImportMode picks the transfer order from the payload (IMP-049): a torrent
+// that is still seeding (client_seeding) keeps its source; a finished Usenet
+// download (client_done) gives it up.
+func ImportMode(seeding bool) placement.Mode {
+	if seeding {
+		return placement.ModeRetain
+	}
+	return placement.ModeRelease
+}
+
+func FileTransfer(transfer placement.Transfer) store.FileTransfer {
+	return store.FileTransfer{Method: catalogfile.Transfer(transfer.Method), SourceKey: transfer.SourceKey}
+}
+
+// TransferMethod is the method an import event reports (IMP-055, IMP-091).
+// Files recorded before the method was kept were verified copies.
+func TransferMethod(file *ent.CatalogFile) string {
+	if file.Transfer != nil {
+		return string(*file.Transfer)
+	}
+	return string(catalogfile.TransferCopy)
+}
+
+// releaseSource runs Clean for a recorded file. A library file that is gone or
+// differs from the journal keeps the source and ends the job: Clean must never
+// delete the only copy.
+func ReleaseSource(ctx context.Context, catalog *ent.Client, files SourceReleaser, complete Completion, rootID string, effect placement.Effect) error {
+	root, err := catalog.RootFolder.Get(ctx, rootID)
+	if ent.IsNotFound(err) {
+		return river.JobCancel(errors.New("the import's root folder no longer exists; the source is kept"))
+	}
+	if err != nil {
+		return err
+	}
+	effect.RootPath, effect.RootMarker = root.Path, root.Marker
+	err = files.ReleaseSource(effect)
+	switch {
+	case errors.Is(err, placement.ErrConflict):
+		return river.JobCancel(errors.Join(errors.New("the library file differs from the journal; the source is kept"), err))
+	case err != nil:
+		return err
+	}
+	return complete(ctx, func(*store.Tx) error { return nil })
+}
+
+type SourceReleaser interface {
+	ReleaseSource(placement.Effect) error
+}
+
+type Completion func(context.Context, func(*store.Tx) error) error
+
+type PayloadFiles interface {
+	DownloadDir(storage, category, marker string) (string, error)
+	DownloadFile(string) (string, error)
+	Inspect(context.Context, string) (placement.Fingerprint, error)
+}
+
+// inspectPayload fingerprints the one video of a finished Usenet download. The
+// storage path must be the download's own directory in the given category.
+func InspectPayload(ctx context.Context, files PayloadFiles, category, id, storage string) (placement.Effect, error) {
+	dir, err := files.DownloadDir(storage, category, id)
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	payload, err := files.DownloadFile(dir)
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	fingerprint, err := files.Inspect(ctx, payload)
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	return placement.Effect{ID: id, Source: payload, Fingerprint: fingerprint}, nil
+}
+
+func PlaceImport(ctx context.Context, db *store.Store, stateDir string, root *ent.RootFolder, effect placement.Effect,
+	checkWrite func(context.Context, string) error, holdRoot func(context.Context, string) (func(), error),
+	suppressWatch func(string, string), commit func(context.Context, placement.Effect) (placement.Transfer, error),
+) (placement.Transfer, error) {
+	if root.ReadOnly || placement.OverlappingRoots(root.Path, stateDir) {
+		return placement.Transfer{}, placement.ErrConflict
+	}
+	if err := checkWrite(ctx, filepath.Join(root.Path, effect.Destination)); err != nil {
+		return placement.Transfer{}, placement.ErrConflict
+	}
+	paths, err := db.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID)).Select(catalogfile.FieldPath).Strings(ctx)
+	if err != nil {
+		return placement.Transfer{}, err
+	}
+	key := placement.LibraryPathKey(effect.Destination)
+	for _, path := range paths {
+		other := placement.LibraryPathKey(path)
+		if other == key && effect.Replaces {
+			continue // the retire set's file, retired before the link
+		}
+		if other == key || strings.HasPrefix(other, key+"/") || strings.HasPrefix(key, other+"/") {
+			return placement.Transfer{}, placement.ErrConflict
+		}
+	}
+	effect.RootPath, effect.RootMarker = root.Path, root.Marker
+	effect.AttemptID = uuid.New()
+	release, err := holdRoot(ctx, root.ID)
+	if err != nil {
+		return placement.Transfer{}, err
+	}
+	defer release()
+	suppressWatch(root.ID, effect.Destination)
+	return commit(ctx, effect)
+}
+
+// ReleaseImportedSource runs the IMP-044 Clean step for an imported Usenet
+// Download. It is idempotent with the release_source job.
+func ReleaseImportedSource(ctx context.Context, db *store.Store, rootReadLock sync.Locker, files SourceReleaser, row *ent.Download, verifyPack func(context.Context, *ent.Download) error) error {
+	return checkImportedSource(ctx, db, rootReadLock, files, row, verifyPack)
+}
+
+// VerifyImportedSource checks the same journal evidence as ReleaseImportedSource
+// without modifying the source.
+func VerifyImportedSource(ctx context.Context, db *store.Store, rootReadLock sync.Locker, row *ent.Download, verifyPack func(context.Context, *ent.Download) error) error {
+	return checkImportedSource(ctx, db, rootReadLock, nil, row, verifyPack)
+}
+
+func checkImportedSource(ctx context.Context, db *store.Store, rootReadLock sync.Locker, files SourceReleaser, row *ent.Download, verifyPack func(context.Context, *ent.Download) error) error {
+	catalog := db.Catalog
+	if row.SourcePath == "" || row.LibraryPath == "" {
+		return verifyPack(ctx, row)
+	}
+	// The primary placement is on the Download, with any extra placements
+	// journaled on its targets. Verify those before releasing the source.
+	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID),
+		downloadtarget.OutcomeEQ(downloadtarget.OutcomeImported), downloadtarget.LibraryPathNotNil()).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, target := range targets {
+		if target.RootFolderID == nil || target.LibraryPath == nil {
+			return placement.ErrConflict
+		}
+		root, err := catalog.RootFolder.Get(ctx, *target.RootFolderID)
+		if ent.IsNotFound(err) {
+			return placement.ErrConflict
+		}
+		if err != nil {
+			return err
+		}
+		if err := verifyCleanupPlacement(root, *target.LibraryPath, row.SizeBytes); err != nil {
+			return err
+		}
+	}
+	var root *ent.RootFolder
+	if row.RootFolderID != nil {
+		root, err = db.Catalog.RootFolder.Get(ctx, *row.RootFolderID)
+	} else {
+		rootReadLock.Lock()
+		defer rootReadLock.Unlock()
+		root, err = libraryroots.DefaultMovieRoot(ctx, db.Catalog)
+	}
+	if ent.IsNotFound(err) {
+		return placement.ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	if files == nil {
+		return verifyCleanupPlacement(root, row.LibraryPath, row.SizeBytes)
+	}
+	return files.ReleaseSource(placement.Effect{ID: row.ID, Source: filepath.FromSlash(row.SourcePath),
+		Destination: filepath.FromSlash(row.LibraryPath), RootPath: root.Path, RootMarker: root.Marker,
+		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256}})
+}
+
+func verifyCleanupPlacement(root *ent.RootFolder, path string, size int64) error {
+	library, err := placement.OpenLibrary(root.Path)
+	if err != nil {
+		return err
+	}
+	defer library.Close()
+	if err := placement.VerifyMarker(library, root.Marker); err != nil {
+		return err
+	}
+	return placement.VerifyPublishedFile(library, filepath.FromSlash(path), size)
+}
+
+// Cleanup dispatch uses the shared workflow job until R8.
+// inspectStaged fingerprints the one supported video in a staging
+// directory. Extraction output may keep the archive's folders, so the video
+// may be in a subfolder; more than one video is ambiguous.
+func InspectStaged(ctx context.Context, files PayloadFiles, stagingDir, downloadDir, id, storage string) (placement.Effect, error) {
+	if filepath.Clean(storage) != stagingDir {
+		return placement.Effect{}, errors.New("staging path is not this download's directory")
+	}
+	var source string
+	err := filepath.WalkDir(storage, func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		ext := strings.ToLower(filepath.Ext(name))
+		if !entry.Type().IsRegular() || (ext != ".mkv" && ext != ".mp4") || fileclass.SampleName(filepath.Base(name)) {
+			return nil
+		}
+		if source != "" {
+			return errors.New("ambiguous video payload")
+		}
+		source = name
+		return nil
+	})
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	if source == "" {
+		return placement.Effect{}, errors.New("video payload not found")
+	}
+	rel, err := filepath.Rel(downloadDir, source)
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	fingerprint, err := files.Inspect(ctx, rel)
+	return placement.Effect{ID: id, Source: rel, Fingerprint: fingerprint}, err
+}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 
+	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -27,7 +29,7 @@ func movieRootFolders(ctx context.Context, client *ent.Client, m *store.Movie) (
 		roots = append(roots, file.RootFolderID)
 	}
 	if m.Monitored {
-		root, err := defaultMovieRoot(ctx, client)
+		root, err := libraryroots.DefaultMovieRoot(ctx, client)
 		if err != nil && !ent.IsNotFound(err) {
 			return nil, err
 		}
@@ -96,7 +98,7 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope access.Scop
 		ids = append(ids, file.ItemID)
 	}
 	filters := []predicate.Item{item.IDIn(ids...)}
-	root, err := defaultMovieRoot(ctx, client)
+	root, err := libraryroots.DefaultMovieRoot(ctx, client)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, false, err
 	}

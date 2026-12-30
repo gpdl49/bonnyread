@@ -282,6 +282,20 @@ func (_c *DownloadCreate) SetNillableTorrentTarget(v *string) *DownloadCreate {
 	return _c
 }
 
+// SetUsenetTarget sets the "usenet_target" field.
+func (_c *DownloadCreate) SetUsenetTarget(v string) *DownloadCreate {
+	_c.mutation.SetUsenetTarget(v)
+	return _c
+}
+
+// SetNillableUsenetTarget sets the "usenet_target" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableUsenetTarget(v *string) *DownloadCreate {
+	if v != nil {
+		_c.SetUsenetTarget(*v)
+	}
+	return _c
+}
+
 // SetSeedObligation sets the "seed_obligation" field.
 func (_c *DownloadCreate) SetSeedObligation(v *model.SeedObligation) *DownloadCreate {
 	_c.mutation.SetSeedObligation(v)
@@ -1145,6 +1159,10 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.TorrentTarget(); ok {
 		_spec.SetField(download.FieldTorrentTarget, field.TypeString, value)
 		_node.TorrentTarget = value
+	}
+	if value, ok := _c.mutation.UsenetTarget(); ok {
+		_spec.SetField(download.FieldUsenetTarget, field.TypeString, value)
+		_node.UsenetTarget = value
 	}
 	if value, ok := _c.mutation.SeedObligation(); ok {
 		_spec.SetField(download.FieldSeedObligation, field.TypeJSON, value)

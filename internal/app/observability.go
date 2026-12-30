@@ -5,6 +5,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
@@ -49,7 +51,12 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 		}
 		return out, nil
 	}
+	if app.networkHealth == nil {
+		app.networkHealth = health.NewNetworkCheck(app.clock)
+		app.networkHealth.ClientDisconnected = app.clientSnapshots.TorrentDisconnected
+	}
 	checks := []health.Check{
+		app.networkHealth,
 		health.StateCheck{Dir: config.StateDir, DB: app.store.State.DB},
 		health.RootsCheck{Roots: roots, List: listRoots},
 		health.JobsCheck{DB: app.store.State.DB, Timeout: timeout},
@@ -59,7 +66,7 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 		upstreamsCheck{app: app},
 		app.managed.DefinitionHealth(),
 		mappings.HealthCheck{Catalog: app.store.Catalog},
-		libraryScanCheck{app: app},
+		scanning.HealthCheck{Store: app.store},
 		sources.SourceCheck{Resolver: app.Credentials, Sources: app.metadataSources, Now: app.clock},
 		app.federation.OIDCHealthCheck(),
 		sources.TermsCheck{Repository: metadatarepo.New(app.store), Resolver: app.Credentials},

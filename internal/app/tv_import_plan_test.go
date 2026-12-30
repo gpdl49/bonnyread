@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
@@ -513,12 +515,12 @@ func TestTVImportPlanStoredSchemes(t *testing.T) {
 		}
 		listed, err := app.ListNamingSchemes(ctx, "tv")
 		f.must(err)
-		if len(listed.Schemes) != 2 || listed.Schemes[0].Id != builtinTVSchemeID || listed.Schemes[1].Id != rootScheme.Id {
+		if len(listed.Schemes) != 2 || listed.Schemes[0].Id != namingsvc.BuiltinTVSchemeID || listed.Schemes[1].Id != rootScheme.Id {
 			t.Errorf("TV schemes = %+v", listed.Schemes)
 		}
 		movies, err := app.ListNamingSchemes(ctx, "")
 		f.must(err)
-		if len(movies.Schemes) != 1 || movies.Schemes[0].Id != builtinMovieSchemeID {
+		if len(movies.Schemes) != 1 || movies.Schemes[0].Id != namingsvc.BuiltinMovieSchemeID {
 			t.Errorf("movie schemes = %+v", movies.Schemes)
 		}
 		if _, err := app.SetNamingAssignment(ctx, "", gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(rootScheme.Id)}); err == nil {

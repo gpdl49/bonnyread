@@ -291,6 +291,26 @@ func (_u *DownloadUpdate) ClearTorrentTarget() *DownloadUpdate {
 	return _u
 }
 
+// SetUsenetTarget sets the "usenet_target" field.
+func (_u *DownloadUpdate) SetUsenetTarget(v string) *DownloadUpdate {
+	_u.mutation.SetUsenetTarget(v)
+	return _u
+}
+
+// SetNillableUsenetTarget sets the "usenet_target" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableUsenetTarget(v *string) *DownloadUpdate {
+	if v != nil {
+		_u.SetUsenetTarget(*v)
+	}
+	return _u
+}
+
+// ClearUsenetTarget clears the value of the "usenet_target" field.
+func (_u *DownloadUpdate) ClearUsenetTarget() *DownloadUpdate {
+	_u.mutation.ClearUsenetTarget()
+	return _u
+}
+
 // SetSeedObligation sets the "seed_obligation" field.
 func (_u *DownloadUpdate) SetSeedObligation(v *model.SeedObligation) *DownloadUpdate {
 	_u.mutation.SetSeedObligation(v)
@@ -1242,6 +1262,12 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.TorrentTargetCleared() {
 		_spec.ClearField(download.FieldTorrentTarget, field.TypeString)
 	}
+	if value, ok := _u.mutation.UsenetTarget(); ok {
+		_spec.SetField(download.FieldUsenetTarget, field.TypeString, value)
+	}
+	if _u.mutation.UsenetTargetCleared() {
+		_spec.ClearField(download.FieldUsenetTarget, field.TypeString)
+	}
 	if value, ok := _u.mutation.SeedObligation(); ok {
 		_spec.SetField(download.FieldSeedObligation, field.TypeJSON, value)
 	}
@@ -1874,6 +1900,26 @@ func (_u *DownloadUpdateOne) SetNillableTorrentTarget(v *string) *DownloadUpdate
 // ClearTorrentTarget clears the value of the "torrent_target" field.
 func (_u *DownloadUpdateOne) ClearTorrentTarget() *DownloadUpdateOne {
 	_u.mutation.ClearTorrentTarget()
+	return _u
+}
+
+// SetUsenetTarget sets the "usenet_target" field.
+func (_u *DownloadUpdateOne) SetUsenetTarget(v string) *DownloadUpdateOne {
+	_u.mutation.SetUsenetTarget(v)
+	return _u
+}
+
+// SetNillableUsenetTarget sets the "usenet_target" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableUsenetTarget(v *string) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetUsenetTarget(*v)
+	}
+	return _u
+}
+
+// ClearUsenetTarget clears the value of the "usenet_target" field.
+func (_u *DownloadUpdateOne) ClearUsenetTarget() *DownloadUpdateOne {
+	_u.mutation.ClearUsenetTarget()
 	return _u
 }
 
@@ -2857,6 +2903,12 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	}
 	if _u.mutation.TorrentTargetCleared() {
 		_spec.ClearField(download.FieldTorrentTarget, field.TypeString)
+	}
+	if value, ok := _u.mutation.UsenetTarget(); ok {
+		_spec.SetField(download.FieldUsenetTarget, field.TypeString, value)
+	}
+	if _u.mutation.UsenetTargetCleared() {
+		_spec.ClearField(download.FieldUsenetTarget, field.TypeString)
 	}
 	if value, ok := _u.mutation.SeedObligation(); ok {
 		_spec.SetField(download.FieldSeedObligation, field.TypeJSON, value)

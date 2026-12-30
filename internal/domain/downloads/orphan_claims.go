@@ -19,13 +19,13 @@ import (
 )
 
 type OrphanNZBFast interface {
-	OwnsOrphan(category, marker, knownID string) bool
 	OrphanQueue(context.Context) (count int, uptime int64, err error)
 	OrphanAbsent(ctx context.Context, marker, knownID string) (bool, error)
 }
 
 type OrphanClients struct {
 	NZBFast                   OrphanNZBFast
+	NZBFastTarget             string
 	KeepCompleted, KeepFailed bool
 	VerifyImport              func(context.Context, *ent.Download) error
 }
@@ -82,26 +82,14 @@ func (checks orphanChecks) identify(ctx context.Context, path string) (dlhouseke
 	if err != nil {
 		return dlhousekeeping.Candidate{}, ent.MaskNotFound(err)
 	}
-	clients := checks.jobs.orphanClients
-	if row.TorrentTarget == "" {
-		if !row.AddIntent || !clients.NZBFast.OwnsOrphan(category, marker, row.ClientID) {
-			return dlhousekeeping.Candidate{}, nil
-		}
-	} else {
-		kind := item.KindMovie
-		if category == downloadCategories[1] {
-			kind = item.KindEpisode
-		}
-		matches, err := catalog.Download.Query().Where(download.IDEQ(marker), downloadrow.TargetsItemKind(kind)).Exist(ctx)
-		if err != nil || !matches {
-			return dlhousekeeping.Candidate{}, err
-		}
-		// Require a client item ID as evidence it was submitted.
-		if row.ClientID == "" {
-			return dlhousekeeping.Candidate{}, nil
-		}
+	matches, err := checks.matchesCategory(ctx, marker, category)
+	if err != nil || !matches {
+		return dlhousekeeping.Candidate{}, err
 	}
 	candidate := dlhousekeeping.Candidate{Identified: true}
+	if row.TorrentTarget == "" && !checks.ownsUsenet(row) {
+		return candidate, nil
+	}
 	if !checks.released(row) {
 		return candidate, nil
 	}
@@ -110,6 +98,19 @@ func (checks orphanChecks) identify(ctx context.Context, path string) (dlhouseke
 		return checks.recheck(ctx, path, row)
 	}
 	return candidate, nil
+}
+
+func (checks orphanChecks) matchesCategory(ctx context.Context, id, category string) (bool, error) {
+	kind := item.KindMovie
+	if category == downloadCategories[1] {
+		kind = item.KindEpisode
+	}
+	return checks.jobs.store.Catalog.Download.Query().Where(download.IDEQ(id), downloadrow.TargetsItemKind(kind)).Exist(ctx)
+}
+
+func (checks orphanChecks) ownsUsenet(row *ent.Download) bool {
+	return row.AddIntent && row.ClientID != "" && row.UsenetTarget != "" &&
+		row.UsenetTarget == checks.jobs.orphanClients.NZBFastTarget
 }
 
 func (checks orphanChecks) released(row *ent.Download) bool {
@@ -127,7 +128,7 @@ func (checks orphanChecks) released(row *ent.Download) bool {
 		return false
 	}
 	switch row.RetentionDetail {
-	case DetailUserIgnored, RetentionKeptFailure, RetentionKeptOutside, RetentionKeptUnverified, RetentionKeptLinked, retentionKeptCrossSeed, RetentionRemoved:
+	case DetailClientTargetChanged, DetailUserIgnored, RetentionKeptFailure, RetentionKeptOutside, RetentionKeptUnverified, RetentionKeptLinked, retentionKeptCrossSeed, RetentionRemoved:
 		return false
 	}
 	if row.TorrentTarget == "" {
@@ -209,8 +210,12 @@ func (checks orphanChecks) recheck(ctx context.Context, path string, captured *e
 		if err != nil {
 			return false, ent.MaskNotFound(err)
 		}
-		return checks.released(row) && row.Version == captured.Version && row.UpdatedAt.Equal(*captured.UpdatedAt) &&
-			row.ClientID == captured.ClientID && row.TorrentTarget == captured.TorrentTarget, nil
+		if !checks.released(row) || row.Version != captured.Version || !row.UpdatedAt.Equal(*captured.UpdatedAt) ||
+			row.ClientID != captured.ClientID || row.TorrentTarget != captured.TorrentTarget || row.UsenetTarget != captured.UsenetTarget ||
+			row.TorrentTarget == "" && !checks.ownsUsenet(row) {
+			return false, nil
+		}
+		return checks.matchesCategory(ctx, row.ID, filepath.Base(filepath.Dir(path)))
 	}
 	if ok, err := unchanged(); !ok || err != nil {
 		return false, err
@@ -219,9 +224,6 @@ func (checks orphanChecks) recheck(ctx context.Context, path string, captured *e
 	nativeID := ""
 	if captured.TorrentTarget == "" {
 		nativeID = captured.ClientID
-		if !native.OwnsOrphan(filepath.Base(filepath.Dir(path)), captured.ID, nativeID) {
-			return false, nil
-		}
 	} else if checks.torrent == nil || checks.torrent.Target != captured.TorrentTarget {
 		return false, nil
 	}

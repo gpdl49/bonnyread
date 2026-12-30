@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // triggerPoll is how often the health service reads new durable events.
@@ -48,10 +49,20 @@ func (service *Service) ReconcileSchedules(ctx context.Context, scheduler *sched
 	keep := make([]string, 0, len(checks))
 	for _, check := range checks {
 		key := "health:" + check.CheckID
-		keep = append(keep, key)
-		if err := scheduler.EnsureSystem(ctx, schedule.Def{Key: key, Kind: RunKind,
+		def := schedule.Def{Key: key, Kind: RunKind,
 			Args: RunArgs{CheckID: check.CheckID}, SpecKind: schedule.Interval, Spec: check.Interval.String(),
-			Overlap: schedule.Skip, RunOnStart: true}); err != nil {
+			Overlap: schedule.Skip, RunOnStart: true}
+		if _, ok := service.checks[check.CheckID].(*NetworkCheck); ok {
+			def.Key += ":" + service.nodeID
+			def.NodeID = scheduler.Node
+			def.Args = RunArgs{CheckID: check.CheckID, NodeID: service.nodeID}
+			if err := scheduler.Store.Transact(ctx, func(tx *store.Tx) error { return scheduler.Put(ctx, tx, def) }); err != nil {
+				return fmt.Errorf("network health schedule %s: %w", def.Key, err)
+			}
+			continue
+		}
+		keep = append(keep, key)
+		if err := scheduler.EnsureSystem(ctx, def); err != nil {
 			return fmt.Errorf("health schedule %s: %w", check.CheckID, err)
 		}
 	}

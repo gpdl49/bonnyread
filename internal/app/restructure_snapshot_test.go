@@ -220,6 +220,7 @@ func snapshotProcessMetrics(t *testing.T) []snapshotMetric {
 	series.RateDenied(fixture, series.DenialBudget)
 	series.PluginCall(fixture, fixture, series.PluginTrap, time.Second)
 	series.AcquisitionRequest(fixture, "rss", "", time.Second)
+	series.NetworkChecked(false, "healthy", "")
 	series.DownloadPolicyFired(fixture, fixture)
 	series.DownloadLeftPhase(fixture, time.Second)
 	series.DownloadExtracted(1, time.Second, false)

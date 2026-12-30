@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	namingengine "github.com/gpdl49/bonnyread/internal/domain/naming"
 )
 
@@ -27,7 +26,7 @@ type RadarrNaming struct {
 // withholding as Preview, with typed fields for the naming importer.
 func (client *Client) PreviewRadarrNaming(ctx context.Context) (RadarrNaming, error) {
 	var settings RadarrNaming
-	_, err := client.preview(ctx, gen.Radarr, &settings)
+	_, err := client.preview(ctx, Radarr, &settings)
 	return settings, err
 }
 

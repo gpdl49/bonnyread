@@ -74,8 +74,8 @@ func (app *App) setupUpstreams(config Config) error {
 	if err != nil {
 		return err
 	}
-	nzb.EnableOrphanReceipts(filepath.Join(config.StateDir, "nzbfast-orphan-receipts"))
 	// Remote path mappings apply to every NZBFast call (DLD-024).
+	app.nzbfastTarget = torrenttransport.NZBFastTarget(config.NZBFastOrigin)
 	app.downloader = torrenttransport.MappedNZBFast{Client: nzb, Catalog: app.store.Catalog}
 	return nil
 }

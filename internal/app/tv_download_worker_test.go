@@ -25,6 +25,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -38,11 +39,12 @@ const tvAbsent, tvQueued, tvFinished, tvHeld, tvAmbiguous = "absent", "queued", 
 // tvWorkerFixture has a synthetic NZBFast and a synthetic Newznab indexer.
 type tvWorkerFixture struct {
 	tvImportFixture
-	indexerID  string
-	row        *ent.Download
-	pack       *ent.Download
-	indexerURL string
-	workCtx    context.Context // River's context for a running worker
+	indexerID     string
+	row           *ent.Download
+	pack          *ent.Download
+	indexerURL    string
+	nzbfastOrigin string
+	workCtx       context.Context // River's context for a running worker
 
 	mu             sync.Mutex
 	requests       []string // every request that reached either service
@@ -63,7 +65,10 @@ func newTVWorkerFixture(t *testing.T, database store.DatabaseConfig) *tvWorkerFi
 	f.must(f.app.store.Transact(f.Context(), func(tx *store.Tx) error {
 		f.row, _, err = tx.ClaimTVGrab(f.Context(), f.slot.ID, model.Release{Protocol: model.ProtocolUsenet,
 			ID: managed.ManagedResultID(f.indexerID, strings.Repeat("a", 64)), Title: tvImportRelease, NZBURL: f.indexerURL + "/api?t=get&id=fixture"})
-		return err
+		if err != nil {
+			return err
+		}
+		return f.app.captureNZBFastTarget(f.Context(), tx, f.row)
 	}))
 	return f
 }
@@ -81,6 +86,8 @@ func newTVWorkerServices(fixture tvImportFixture, extraQueues ...string) *tvWork
 	downloader, err := nzbfast.New(client.URL, "fixture-key")
 	f.must(err)
 	f.app.downloader = downloader
+	f.nzbfastOrigin = client.URL
+	f.app.nzbfastTarget = torrenttransport.NZBFastTarget(client.URL)
 	configured, _, err := f.app.CreateIndexer(t.Context(), gen.IndexerCreate{Name: "Synthetic TV", Driver: gen.IndexerDriver("newznab"),
 		BaseUrl: indexer.URL, ApiKey: nullable.NewNullableWithValue(syntheticIndexerKey),
 		Limits: &gen.IndexerLimits{QueryWindow: "day", GrabWindow: "day", GrabLimit: 1}})

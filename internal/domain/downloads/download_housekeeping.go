@@ -160,7 +160,7 @@ func (jobs *Jobs) orphanTorrents(ctx context.Context, connection *torrenttranspo
 	}
 	// Compare only snapshots from the same captured target.
 	key := torrenttransport.MovieClientID + ":all:" + connection.Target
-	if !jobs.snapshots.observe(key, snapshot) {
+	if !jobs.snapshots.observe(key, snapshot, jobs.clock()) {
 		return orphanTorrents{}, incomplete("the torrent listing has no complete comparable predecessor", nil)
 	}
 	paths, err := dlhousekeeping.ClientPaths(snapshot)
@@ -182,6 +182,7 @@ func (jobs *Jobs) claimedDownloadPaths(ctx context.Context, listed []string) ([]
 	return jobs.orphanClaims(ctx, listed, jobs.store.Catalog.Download.Query().Where(download.Or(
 		download.PhaseNotIn(downloadrow.DownloadTerminalPhases...),
 		download.RetentionIn(download.RetentionActive, download.RetentionSeeding, download.RetentionStopped),
+		download.RetentionDetailEQ(DetailClientTargetChanged),
 	)), true)
 }
 

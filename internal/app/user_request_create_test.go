@@ -9,11 +9,12 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -265,7 +266,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	other := "films"
 	fails(errorOf(approve(mod, b.Id, "no", &gen.ApproveRequest{SlotId: &other})), "conflict")
 	// Rows without stored choices fail closed.
-	old := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("dave").SetEntityID(seasons[2]).SetTargetKey(library.EntityTargetKey(seasons[2])).SetSlotDefinitionID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
+	old := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("dave").SetEntityID(seasons[2]).SetTargetKey(model.EntityTargetKey(seasons[2])).SetSlotDefinitionID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
 	fails(errorOf(approve(mod, str(old.ID), "no", nil)), "conflict")
 	unfulfilled(str(old.ID))
 	// A conflicting Follow on the last season rolls back the earlier ones.
