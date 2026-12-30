@@ -26,8 +26,8 @@ func writeDiscovery(w http.ResponseWriter, issuer, tokenEndpoint string) {
 }
 
 func TestConfiguredEgress(t *testing.T) {
-	const target = "127.0.0.1:0"
-	const issuer = "http://" + target
+	target := testproxy.BlockedTarget(t)
+	issuer := "http://" + target
 	config := oidc.Config{Issuer: issuer, ClientID: "fixture"}
 	check := func(t *testing.T) error {
 		t.Helper()

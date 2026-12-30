@@ -17,7 +17,7 @@ import (
 )
 
 func TestConfiguredEgress(t *testing.T) {
-	const target = "127.0.0.1:0"
+	target := testproxy.BlockedTarget(t)
 	config := mediaserver.Config{Kind: mediaserver.Jellyfin, URL: "http://" + target}
 	check := func(t *testing.T) (mediaserver.Account, error) {
 		t.Helper()

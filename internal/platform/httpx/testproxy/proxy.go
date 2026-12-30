@@ -15,6 +15,32 @@ import (
 	"time"
 )
 
+// BlockedTarget reserves a valid loopback destination and drops direct
+// connections. The fixture proxy can map this destination to its upstream.
+func BlockedTarget(t testing.TB) string {
+	t.Helper()
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			_ = conn.Close()
+		}
+	}()
+	t.Cleanup(func() {
+		listener.Close()
+		<-done
+	})
+	return listener.Addr().String()
+}
+
 // New tunnels requests for target to upstream. They can differ so a test can
 // use an origin with no direct listener. Target must be an IPv4 host and port.
 func New(t testing.TB, kind, target, upstream string) string {

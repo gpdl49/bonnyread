@@ -21,7 +21,7 @@ import (
 )
 
 func TestEgressChange(t *testing.T) {
-	const target = "127.0.0.1:0"
+	target := testproxy.BlockedTarget(t)
 	const key = "NZBFAST-API-KEY-58274"
 	var proxy *httpx.Proxy
 	var revision string
