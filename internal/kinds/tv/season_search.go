@@ -200,6 +200,13 @@ func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer
 				return holder.Kind == evaluate.File
 			})
 		}
+		if season.DropUnavailable {
+			decision.Gain = slices.DeleteFunc(slices.Clone(decision.Gain), hasFile)
+			if len(decision.Gain) == 0 {
+				rejectTVSeasonCandidate(&decision, tvcatalog.TVPackCoveredGain, nil)
+				return decision
+			}
+		}
 		if tvcatalog.CheckTVPackGain(decision.Gain, hasFile) != nil {
 			rejectTVSeasonCandidate(&decision, tvcatalog.TVPackCoveredGain, nil)
 			return decision

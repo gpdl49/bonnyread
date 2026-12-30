@@ -209,6 +209,9 @@ type TVPackOffer struct {
 	QualityProfileID int64
 	FullSeason       bool
 	Targets          []TVPackTarget
+	// Some originally selected gains became unavailable at reservation.
+	// Revalidation still checks the footprint and every retained gain.
+	DroppedAtGrab bool `json:",omitempty"`
 
 	// Advertised facts used by the evaluator. Keep the rest of the provider payload out of the offer.
 	PublishedAt time.Time

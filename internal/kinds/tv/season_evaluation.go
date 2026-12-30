@@ -295,6 +295,7 @@ func (inc tvIncumbents) wasImported(release evaluate.Release) bool { return inc.
 func loadTVIncumbents(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, slotIDs []int64, own string) (tvIncumbents, error) {
 	out := tvIncumbents{bySlot: make(map[int64][]evaluate.Incumbent), shared: make(map[int64]bool), imported: make(map[string]bool)}
 	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDIn(slotIDs...),
+		downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded),
 		downloadtarget.HasDownloadWith(download.PhaseNotIn(download.PhaseFailed, download.PhaseAbandoned))).
 		WithDownload().Order(downloadtarget.ByDownloadID(), downloadtarget.ByItemSlotID()).All(ctx)
 	if err != nil {

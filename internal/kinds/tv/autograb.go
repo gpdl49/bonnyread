@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
@@ -279,7 +280,15 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 				}
 				if code != "" {
 					j.extra = append(j.extra, code)
-					refused = true
+					if code == "IncumbentChanged" {
+						if source != grabdecision.SourceResolve {
+							if err := s.ScheduleResolve(ctx, tx, titleSlotID, seasonID, now); err != nil {
+								return result, err
+							}
+						}
+					} else {
+						refused = true
+					}
 					continue
 				}
 				j.download, j.verdict, j.params = row, grabdecision.VerdictGrabbed, nil
@@ -525,6 +534,10 @@ func (s *Search) tvTargetAttached(ctx context.Context, tx *store.Tx, row *ent.Do
 // unexpected error is returned as is.
 func ClaimRefusal(err error, created bool) (string, error) {
 	switch {
+	case errors.Is(err, downloads.ErrIncumbentChanged):
+		return "IncumbentChanged", nil
+	case errors.Is(err, downloads.ErrPackPartialReplacement):
+		return "RunningPackPartialReplacement", nil
 	case errors.Is(err, store.ErrTVSlotBusy):
 		return TVSlotBusy, nil
 	case errors.Is(err, store.ErrTVReleaseUsed), errors.Is(err, store.ErrTVDownloadRestored):

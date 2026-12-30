@@ -32,7 +32,9 @@ func (TVPackDownload) Fields() []ent.Field {
 		field.Int64("season_id").Immutable(),
 		field.String("root_folder_id").NotEmpty().Immutable(),
 		field.String("placement_path").NotEmpty().Immutable(),
-		// release_id repeats the Download's, for the uniqueness indexes.
+		// release_id is the reservation key for the uniqueness indexes.
+		// The Download holds the canonical release ID, including on a
+		// regrab after supersession.
 		field.String("release_id").NotEmpty().Immutable(),
 		field.Bool("full_season").Immutable(),
 		field.JSON("offer_snapshot", &model.TVPackOffer{}).Optional().Immutable().Sensitive(),

@@ -301,9 +301,14 @@ func (work *DownloadAttempt) RecordAndFollow(ctx context.Context, row *ent.Downl
 					if block {
 						failed = downloads.BlocklistDownload(ctx, tx, row, observation.Detail)
 					}
-					if failed == nil && work.Job.Args.Requester == "" {
-						// Automatic grabs search again (DLD-089 step 4).
-						failed = work.ports.RedownloadTargets(ctx, tx, row.ID, time.Now().UTC())
+					if failed == nil {
+						retry := work.Job.Args.Requester == ""
+						if !retry {
+							retry, failed = downloads.IsReplacement(ctx, tx, row.ID)
+						}
+						if failed == nil && retry {
+							failed = work.ports.RedownloadTargets(ctx, tx, row.ID, time.Now().UTC())
+						}
 					}
 				}
 				if failed != nil {

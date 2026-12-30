@@ -42,11 +42,25 @@ func InFlightTargets(itemSlotIDs ...int64) predicate.DownloadTarget {
 		downloadtarget.HasDownloadWith(DownloadNonTerminal()))
 }
 
-// LockItemSlots bumps the version of each ItemSlot in id order. A grab
-// touches its slots' incumbents (EVL-060, EVL-093), and on PostgreSQL the
-// row locks serialize concurrent grabs of the same slot.
+// LockItemSlots bumps each ItemSlot version in slot-definition and item order.
+// The writes also take row locks on PostgreSQL (EVL-093).
 func LockItemSlots(ctx context.Context, catalog *ent.Client, ids ...int64) error {
-	for _, id := range slices.Compact(slices.Sorted(slices.Values(ids))) {
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
+	if len(ids) < 2 {
+		for _, id := range ids {
+			return catalog.ItemSlot.UpdateOneID(id).AddVersion(1).Exec(ctx)
+		}
+		return nil
+	}
+	ordered, err := catalog.ItemSlot.Query().Where(itemslot.IDIn(ids...)).
+		Order(itemslot.BySlotDefinitionID(), itemslot.ByItemID()).IDs(ctx)
+	if err != nil {
+		return err
+	}
+	if len(ordered) != len(ids) {
+		return &ent.NotFoundError{}
+	}
+	for _, id := range ordered {
 		if err := catalog.ItemSlot.UpdateOneID(id).AddVersion(1).Exec(ctx); err != nil {
 			return err
 		}
@@ -98,9 +112,10 @@ func DownloadItemSlotIDs(ctx context.Context, client *ent.Client, downloadID str
 }
 
 // DownloadItemSlot returns the ItemSlot of a Download's first target: the
-// slot it was grabbed for. Targets attached later (EVL-091) come after it.
+// first remaining slot. Targets attached later (EVL-091) come after it.
 func DownloadItemSlot(ctx context.Context, client *ent.Client, downloadID string) (int64, error) {
-	first, err := client.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(downloadID)).
+	first, err := client.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(downloadID),
+		downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded)).
 		Order(ent.Asc(downloadtarget.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {
 		return 0, ErrDownloadTargetsMissing
@@ -191,6 +206,8 @@ func AttachDownloadTargets(ctx context.Context, catalog *ent.Client, releaseID s
 	}
 	row, err := catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID), download.PhaseIn(DownloadAttachPhases...), NotTVPack(),
 		download.HasTargetsWith(downloadtarget.HasItemSlotWith(itemslot.HasTitleSlotWith(titleslot.TitleIDEQ(titles[0]))))).
+		Where(download.Not(download.HasTargetsWith(downloadtarget.ItemSlotIDIn(itemSlotIDs...),
+			downloadtarget.OutcomeEQ(downloadtarget.OutcomeSuperseded)))).
 		Order(ent.Asc(download.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil, nil

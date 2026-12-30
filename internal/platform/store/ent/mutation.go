@@ -30510,6 +30510,7 @@ type DownloadTargetMutation struct {
 	id                     *int64
 	outcome                *downloadtarget.Outcome
 	reason                 *string
+	replacement_title      *string
 	root_folder_id         *string
 	library_path           *string
 	retire                 *[]model.RetiredFile
@@ -30862,6 +30863,55 @@ func (m *DownloadTargetMutation) ReasonCleared() bool {
 func (m *DownloadTargetMutation) ResetReason() {
 	m.reason = nil
 	delete(m.clearedFields, downloadtarget.FieldReason)
+}
+
+// SetReplacementTitle sets the "replacement_title" field.
+func (m *DownloadTargetMutation) SetReplacementTitle(s string) {
+	m.replacement_title = &s
+}
+
+// ReplacementTitle returns the value of the "replacement_title" field in the mutation.
+func (m *DownloadTargetMutation) ReplacementTitle() (r string, exists bool) {
+	v := m.replacement_title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReplacementTitle returns the old "replacement_title" field's value of the DownloadTarget entity.
+// If the DownloadTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadTargetMutation) OldReplacementTitle(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReplacementTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReplacementTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReplacementTitle: %w", err)
+	}
+	return oldValue.ReplacementTitle, nil
+}
+
+// ClearReplacementTitle clears the value of the "replacement_title" field.
+func (m *DownloadTargetMutation) ClearReplacementTitle() {
+	m.replacement_title = nil
+	m.clearedFields[downloadtarget.FieldReplacementTitle] = struct{}{}
+}
+
+// ReplacementTitleCleared returns if the "replacement_title" field was cleared in this mutation.
+func (m *DownloadTargetMutation) ReplacementTitleCleared() bool {
+	_, ok := m.clearedFields[downloadtarget.FieldReplacementTitle]
+	return ok
+}
+
+// ResetReplacementTitle resets all changes to the "replacement_title" field.
+func (m *DownloadTargetMutation) ResetReplacementTitle() {
+	m.replacement_title = nil
+	delete(m.clearedFields, downloadtarget.FieldReplacementTitle)
 }
 
 // SetMediaFileID sets the "media_file_id" field.
@@ -31281,7 +31331,7 @@ func (m *DownloadTargetMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadTargetMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.download != nil {
 		fields = append(fields, downloadtarget.FieldDownloadID)
 	}
@@ -31299,6 +31349,9 @@ func (m *DownloadTargetMutation) Fields() []string {
 	}
 	if m.reason != nil {
 		fields = append(fields, downloadtarget.FieldReason)
+	}
+	if m.replacement_title != nil {
+		fields = append(fields, downloadtarget.FieldReplacementTitle)
 	}
 	if m.media_file != nil {
 		fields = append(fields, downloadtarget.FieldMediaFileID)
@@ -31335,6 +31388,8 @@ func (m *DownloadTargetMutation) Field(name string) (ent.Value, bool) {
 		return m.Outcome()
 	case downloadtarget.FieldReason:
 		return m.Reason()
+	case downloadtarget.FieldReplacementTitle:
+		return m.ReplacementTitle()
 	case downloadtarget.FieldMediaFileID:
 		return m.MediaFileID()
 	case downloadtarget.FieldRootFolderID:
@@ -31366,6 +31421,8 @@ func (m *DownloadTargetMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldOutcome(ctx)
 	case downloadtarget.FieldReason:
 		return m.OldReason(ctx)
+	case downloadtarget.FieldReplacementTitle:
+		return m.OldReplacementTitle(ctx)
 	case downloadtarget.FieldMediaFileID:
 		return m.OldMediaFileID(ctx)
 	case downloadtarget.FieldRootFolderID:
@@ -31426,6 +31483,13 @@ func (m *DownloadTargetMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetReason(v)
+		return nil
+	case downloadtarget.FieldReplacementTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReplacementTitle(v)
 		return nil
 	case downloadtarget.FieldMediaFileID:
 		v, ok := value.(int64)
@@ -31498,6 +31562,9 @@ func (m *DownloadTargetMutation) ClearedFields() []string {
 	if m.FieldCleared(downloadtarget.FieldReason) {
 		fields = append(fields, downloadtarget.FieldReason)
 	}
+	if m.FieldCleared(downloadtarget.FieldReplacementTitle) {
+		fields = append(fields, downloadtarget.FieldReplacementTitle)
+	}
 	if m.FieldCleared(downloadtarget.FieldMediaFileID) {
 		fields = append(fields, downloadtarget.FieldMediaFileID)
 	}
@@ -31526,6 +31593,9 @@ func (m *DownloadTargetMutation) ClearField(name string) error {
 	switch name {
 	case downloadtarget.FieldReason:
 		m.ClearReason()
+		return nil
+	case downloadtarget.FieldReplacementTitle:
+		m.ClearReplacementTitle()
 		return nil
 	case downloadtarget.FieldMediaFileID:
 		m.ClearMediaFileID()
@@ -31564,6 +31634,9 @@ func (m *DownloadTargetMutation) ResetField(name string) error {
 		return nil
 	case downloadtarget.FieldReason:
 		m.ResetReason()
+		return nil
+	case downloadtarget.FieldReplacementTitle:
+		m.ResetReplacementTitle()
 		return nil
 	case downloadtarget.FieldMediaFileID:
 		m.ResetMediaFileID()

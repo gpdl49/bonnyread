@@ -92,7 +92,10 @@ type packAttempt struct {
 
 func (worker *PackWorker) Work(ctx context.Context, job *river.Job[PackArgs]) error {
 	app := worker.service()
-	fence, err := app.store.Claim(ctx, "tv_pack:"+job.Args.GrabID, job.JobRow)
+	fence, err := app.store.ClaimIdle(ctx, workflow.PackSubmissionSubject(job.Args.GrabID), job.JobRow)
+	if errors.Is(err, store.ErrSubjectBusy) {
+		return river.JobSnooze(workflow.ObservationDelay)
+	}
 	if err != nil {
 		return err
 	}
@@ -416,12 +419,15 @@ func (work packAttempt) packEnded(ctx context.Context, tx *store.Tx, before, aft
 	if err := app.search.GrabEnded(ctx, tx, after); err != nil {
 		return err
 	}
-	if after.Detail == downloads.DetailReleaseUnavailable && after.Phase == download.PhaseFailed {
+	if after.Phase == download.PhaseFailed {
 		requester := valueOf(before.Edges.TvPack.RequesterID)
-		if err := NotifyObservation(ctx, tx, after, requester); err != nil {
-			return err
+		if after.Detail == downloads.DetailReleaseUnavailable {
+			if err := NotifyObservation(ctx, tx, after, requester); err != nil {
+				return err
+			}
+			return app.search.Redownload(ctx, tx, after, requester)
 		}
-		return app.search.Redownload(ctx, tx, after, requester)
+		return app.redownloadReplacement(ctx, tx, after, requester)
 	}
 	return nil
 }
@@ -437,7 +443,20 @@ func (app *Packs) failLockedTVPack(ctx context.Context, tx *store.Tx, row *ent.D
 	if err := NotifyObservation(ctx, tx, row, requester); err != nil {
 		return err
 	}
-	return app.search.GrabEnded(ctx, tx, row)
+	if err := app.search.GrabEnded(ctx, tx, row); err != nil {
+		return err
+	}
+	return app.redownloadReplacement(ctx, tx, row, requester)
+}
+
+// V10 owns redownloads for packs generally. Replacement packs already took
+// over pending slots, so re-enter the existing per-episode redownload lane.
+func (app *Packs) redownloadReplacement(ctx context.Context, tx *store.Tx, row *ent.Download, requester string) error {
+	replacement, err := downloads.IsReplacement(ctx, tx, row.ID)
+	if err != nil || !replacement {
+		return err
+	}
+	return app.search.Redownload(ctx, tx, row, requester)
 }
 
 // An observation retry can outlive the authorization and placement that

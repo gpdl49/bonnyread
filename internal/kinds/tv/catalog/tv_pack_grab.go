@@ -13,9 +13,12 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
@@ -32,7 +35,7 @@ import (
 // job, that job's creation time and the requester; an automatic grab
 // (EVL-093) passes none of them. The returned Download has its TVPack and
 // targets loaded.
-func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searchCreatedAt time.Time, requester string, release model.Release) (*ent.Download, error) {
+func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searchCreatedAt time.Time, requester string, release model.Release, replacing ...int64) (*ent.Download, error) {
 	indexerID, ok := downloadrow.TVReleaseIndexer(release)
 	offer := release.TVPack
 	automatic := searchJobID == 0 && searchCreatedAt.IsZero() && requester == ""
@@ -42,12 +45,15 @@ func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searc
 		return nil, store.ErrTVReleaseInvalid
 	}
 	prior, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.TitleSlotIDEQ(offer.TitleSlotID),
-		tvpackdownload.ReleaseIDEQ(release.ID)).Exist(ctx)
+		tvpackdownload.HasDownloadWith(download.ReleaseIDEQ(release.ID))).WithDownload().All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if prior {
-		return nil, store.ErrTVReleaseUsed
+	for _, pack := range prior {
+		old := pack.Edges.Download
+		if old.Phase != download.PhaseAbandoned || old.Detail != downloads.DetailSuperseded {
+			return nil, store.ErrTVReleaseUsed
+		}
 	}
 
 	slotIDs, err := tvPackTargetIDs(ctx, tx, offer)
@@ -72,7 +78,11 @@ func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searc
 	if err := CheckTVPackGain(gains, func(slotID int64) bool { return present[slotID] }); err != nil {
 		return nil, err
 	}
-	busy, err := tx.Catalog.DownloadTarget.Query().Where(downloadrow.InFlightTargets(gains...)).Exist(ctx)
+	query := tx.Catalog.DownloadTarget.Query().Where(downloadrow.InFlightTargets(gains...))
+	if len(replacing) != 0 {
+		query.Where(downloadtarget.IDNotIn(replacing...))
+	}
+	busy, err := query.Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -93,8 +103,12 @@ func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searc
 	if err != nil {
 		return nil, err
 	}
+	reservationKey := release.ID
+	if len(prior) > 0 {
+		reservationKey += "@" + row.ID
+	}
 	pack := tx.Catalog.TVPackDownload.Create().SetDownloadID(row.ID).SetTitleSlotID(offer.TitleSlotID).SetSeasonID(offer.SeasonID).
-		SetRootFolderID(offer.RootID).SetPlacementPath(offer.Path).SetReleaseID(release.ID).SetFullSeason(offer.FullSeason).
+		SetRootFolderID(offer.RootID).SetPlacementPath(offer.Path).SetReleaseID(reservationKey).SetFullSeason(offer.FullSeason).
 		SetOfferSnapshot(offer)
 	if interactive {
 		pack.SetSearchJobID(searchJobID).SetSearchCreatedAt(searchCreatedAt).SetRequesterID(requester)
@@ -144,7 +158,7 @@ func tvPackTargetIDs(ctx context.Context, tx *store.Tx, offer *model.TVPackOffer
 	hasGain := false
 	for _, target := range offer.Targets {
 		if target.ItemSlotID <= 0 || target.Episode <= 0 || bySlot[target.ItemSlotID] > 0 ||
-			episodeSeen[target.Episode] || !offer.FullSeason && !target.Gain {
+			episodeSeen[target.Episode] || !offer.FullSeason && !offer.DroppedAtGrab && !target.Gain {
 			return nil, store.ErrTVReleaseInvalid
 		}
 		bySlot[target.ItemSlotID] = target.Episode

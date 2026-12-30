@@ -132,7 +132,8 @@ func movieEvaluationIdentity(ctx context.Context, client *ent.Client, movie *cat
 func evaluationHolders(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *catalogrow.Movie,
 	target evaluate.Target, now time.Time) (evaluate.Target, error) {
 	// The movie's downloads are its ItemSlot's targets (D20, DLD-048).
-	targets, err := client.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDEQ(movie.ItemSlotID)).
+	targets, err := client.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDEQ(movie.ItemSlotID),
+		downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded)).
 		WithDownload().Order(downloadtarget.ByDownloadID()).All(ctx)
 	if err != nil {
 		return target, err

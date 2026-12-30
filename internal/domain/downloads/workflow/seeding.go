@@ -25,11 +25,11 @@ func EnqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay tim
 			return err
 		}
 	}
-	itemID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID)
+	items, err := downloadrow.DownloadItemIDs(ctx, tx.Catalog, row.ID)
 	if err != nil {
 		return err
 	}
-	_, err = enqueue(ctx, tx, Args{Action: "seed", ItemID: itemID, Target: row.ID,
+	_, err = enqueue(ctx, tx, Args{Action: "seed", ItemID: items[0], Target: row.ID,
 		Owner: owner(), TorrentTarget: row.TorrentTarget}, delay)
 	return err
 }

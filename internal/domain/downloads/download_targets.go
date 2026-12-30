@@ -50,7 +50,8 @@ func LoadTargetState(ctx context.Context, client *ent.Client, target *ent.Downlo
 		since = *ledger.RecurrenceAckAt
 	}
 	recent, err := client.Download.Query().Where(download.PhaseEQ(download.PhaseFailed), download.FailedAtGT(since),
-		download.HasTargetsWith(downloadtarget.ItemIDEQ(target.ItemID), downloadtarget.SlotDefinitionIDEQ(target.SlotDefinitionID))).Count(ctx)
+		download.HasTargetsWith(downloadtarget.ItemIDEQ(target.ItemID), downloadtarget.SlotDefinitionIDEQ(target.SlotDefinitionID),
+			downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded))).Count(ctx)
 	if err != nil {
 		return TargetState{}, err
 	}
@@ -98,4 +99,13 @@ func QueueRedownload(ctx context.Context, tx *store.Tx, target *ent.DownloadTarg
 		return false, err
 	}
 	return true, dispatch(ctx, tx)
+}
+
+// TargetDetail gives the per-slot replacement priority over the Download's
+// phase detail, which can still describe work for its other slots.
+func TargetDetail(row *ent.DownloadTarget) string {
+	if row.Outcome == downloadtarget.OutcomeSuperseded && row.ReplacementTitle != nil {
+		return "Replaced by " + *row.ReplacementTitle
+	}
+	return row.Edges.Download.Detail
 }
