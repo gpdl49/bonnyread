@@ -15,9 +15,10 @@ import (
 )
 
 var (
-	errProxyAuth   = errors.New("outbound proxy authentication rejected")
-	errProxyTarget = errors.New("outbound proxy CONNECT rejected")
-	errProxyTLS    = errors.New("outbound proxy TLS failed")
+	errProxyUnreachable = errors.New("outbound proxy could not reach target")
+	errProxyAuth        = errors.New("outbound proxy authentication rejected")
+	errProxyTarget      = errors.New("outbound proxy CONNECT rejected")
+	errProxyTLS         = errors.New("outbound proxy TLS failed")
 )
 
 type Proxy struct {
@@ -72,9 +73,6 @@ func connectProxy(ctx context.Context, dial dialFunc, network string, proxy *url
 		}
 	}
 	addr := net.JoinHostPort(proxy.Hostname(), port)
-	if proxy.Scheme == "socks5" {
-		addr = proxy.Host
-	}
 	conn, err := dial(ctx, network, addr)
 	if err != nil || proxy.Scheme != "https" {
 		return conn, err
@@ -126,10 +124,16 @@ func connectDialer(dial dialFunc, proxy *url.URL, roots *x509.CertPool) dialFunc
 		header := &connectHeaderReader{Conn: conn, remaining: 32 << 10}
 		reader := bufio.NewReader(header)
 		resp, err := http.ReadResponse(reader, req)
-		if err == nil && resp.StatusCode == http.StatusProxyAuthRequired {
-			return nil, errProxyAuth
+		if err != nil {
+			return nil, errProxyTarget
 		}
-		if err != nil || resp.StatusCode != http.StatusOK {
+		switch resp.StatusCode {
+		case http.StatusOK:
+		case http.StatusProxyAuthRequired:
+			return nil, errProxyAuth
+		case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			return nil, errProxyUnreachable
+		default:
 			return nil, errProxyTarget
 		}
 		header.tunneled = true

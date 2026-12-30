@@ -155,7 +155,7 @@ func (work attempt) stagingAttempt() *downloads.StagingAttempt {
 			return err
 		},
 		func(name, kind string) string { return string(fileclass.Of(name, fileclass.Kind(kind))) },
-		publishDownloadRow, stagingSubject, work.leaveHold, work.continueImport, work.app.downloadDegraded)
+		publishDownloadRow, stagingSubject, work.leaveHold, work.continueImport)
 }
 
 func (work attempt) settleCompletion(ctx context.Context, row *ent.Download, storage string) (bool, error) {

@@ -244,11 +244,6 @@ func (work *StagingAttempt) recordStaging(ctx context.Context, row *ent.Download
 // extractFailed applies the DLD-073 handling of a typed extraction error.
 func (work *StagingAttempt) extractFailed(ctx context.Context, row *ent.Download, failure error) error {
 	reason := extract.ReasonOf(failure)
-	if reason == extract.ReasonIO && work.degraded(ctx, row) {
-		return work.complete(ctx, func(tx *store.Tx) error {
-			return work.enqueue(ctx, tx, ExtractAction, nil, extract.RetryDelays[0])
-		})
-	}
 	if reason == extract.ReasonIO && int(row.ExtractAttempts) < len(extract.RetryDelays) {
 		delay := extract.RetryDelays[row.ExtractAttempts]
 		return work.complete(ctx, func(tx *store.Tx) error {

@@ -88,8 +88,8 @@ func TestDownloadNetworkOutageWithTorrentClient(t *testing.T) {
 					return func(string) string { return "" }, nil
 				}
 				var probes int
-				network := func(_ context.Context, _ *ent.Download, probe bool) health.NetworkStatus {
-					if probe {
+				network := func(_ context.Context, _ *ent.Download, demand health.ProbeDemand) health.NetworkStatus {
+					if demand != health.NetworkCached {
 						probes++
 					}
 					return health.NetworkStatus{State: "unknown", Reason: "insufficient_independent_hosts"}

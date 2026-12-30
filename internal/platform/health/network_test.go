@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/netip"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,6 +33,7 @@ func TestNetworkHealthIsLocalToTheRouteAndNode(t *testing.T) {
 	dnsFailure := false
 	useSameIP := false
 	var called []string
+	var calls sync.Mutex
 	fixture := func(context.Context) []httpx.ProbeTarget {
 		if onlyOne {
 			return targets[:2]
@@ -38,7 +41,9 @@ func TestNetworkHealthIsLocalToTheRouteAndNode(t *testing.T) {
 		return targets
 	}
 	probe := func(_ context.Context, target httpx.ProbeTarget) httpx.ProbeResult {
+		calls.Lock()
 		called = append(called, target.Host())
+		calls.Unlock()
 		switch target.Host() {
 		case "indexer.example":
 			if dnsFailure {
@@ -60,30 +65,30 @@ func TestNetworkHealthIsLocalToTheRouteAndNode(t *testing.T) {
 		return httpx.ProbeResult{Reason: httpx.ProbeConnect}
 	}
 	onlyOne = true
-	if got := check.observe(t.Context(), "direct", fixture, probe); got.State != "unknown" {
+	if got := check.observe(t.Context(), "direct", NetworkAction, fixture, probe); got.State != "unknown" {
 		t.Fatalf("one failed domain = %+v", got)
 	}
 	if !slices.Equal(called, []string{"indexer.example"}) {
 		t.Fatalf("probed %v", called)
 	}
 
-	now = now.Add(networkCache)
+	now = now.Add(NetworkRefresh)
 	onlyOne = false
-	if got := check.observe(t.Context(), "direct", fixture, probe); got.State != "healthy" {
+	if got := check.observe(t.Context(), "direct", NetworkAction, fixture, probe); got.State != "healthy" {
 		t.Fatalf("one failed host and one healthy host = %+v", got)
 	}
-	now = now.Add(networkCache)
+	now = now.Add(NetworkRefresh)
 	dnsFailure = true
-	if got := check.observe(t.Context(), "direct", fixture, probe); !got.Degraded() || got.Reason != "dns" {
+	if got := check.observe(t.Context(), "direct", NetworkAction, fixture, probe); !got.Degraded() || got.Reason != "dns" {
 		t.Fatalf("both previously independent domains failed at DNS = %+v", got)
 	}
-	now = now.Add(networkCache)
+	now = now.Add(NetworkRefresh)
 	dnsFailure, useSameIP = false, true
-	if got := check.observe(t.Context(), "direct", fixture, probe); got.State != "unknown" {
+	if got := check.observe(t.Context(), "direct", NetworkAction, fixture, probe); got.State != "unknown" {
 		t.Fatalf("two domains on the same IP = %+v", got)
 	}
 
-	if got := check.observe(t.Context(), "proxy", fixture, probe); !got.Degraded() {
+	if got := check.observe(t.Context(), "proxy", NetworkAction, fixture, probe); !got.Degraded() {
 		t.Fatalf("failed proxy route = %+v", got)
 	}
 	if got := check.Cached("direct"); got.Degraded() {
@@ -91,11 +96,110 @@ func TestNetworkHealthIsLocalToTheRouteAndNode(t *testing.T) {
 	}
 	recovered = true
 	other := NewNetworkCheck(clock)
-	if got := other.observe(t.Context(), "proxy", fixture, probe); got.State != "healthy" {
+	if got := other.observe(t.Context(), "proxy", NetworkAction, fixture, probe); got.State != "healthy" {
 		t.Fatalf("node inherited another node's outage: %+v", got)
 	}
-	now = now.Add(networkCache)
-	if got := check.observe(t.Context(), "proxy", fixture, probe); got.State != "healthy" || !got.Resumed.Equal(now) {
+	now = now.Add(NetworkRefresh)
+	if got := check.observe(t.Context(), "proxy", NetworkAction, fixture, probe); got.State != "healthy" || !got.Resumed.Equal(now) {
 		t.Fatalf("recovery = %+v, want new elapsed time starting at %v", got, now)
+	}
+}
+
+func TestNetworkProbeCadence(t *testing.T) {
+	now := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	check := NewNetworkCheck(func() time.Time { return now })
+	proxy := &httpx.Proxy{Kind: "http", URL: "http://proxy.example"}
+	targets := []httpx.ProbeTarget{}
+	for _, host := range []string{"tracker.example", "other-tracker.example"} {
+		target, ok := httpx.NewProbeTarget("https://"+host, httpx.Policy{Proxy: proxy}, "proxy")
+		if !ok {
+			t.Fatal("configured target excluded")
+		}
+		targets = append(targets, target)
+	}
+	var connections atomic.Int64
+	reason := httpx.ProbeOK
+	probe := func(context.Context, httpx.ProbeTarget) httpx.ProbeResult {
+		connections.Add(1)
+		return httpx.ProbeResult{Reason: reason}
+	}
+	sample := func(demand ProbeDemand) NetworkStatus {
+		return check.observe(t.Context(), "proxy", demand, func(context.Context) []httpx.ProbeTarget {
+			return targets
+		}, probe)
+	}
+	for range 180 {
+		now = now.Add(10 * time.Second)
+		_ = check.Cached("proxy")
+	}
+	if got := connections.Load(); got != 0 {
+		t.Fatalf("healthy progress opened %d connections", got)
+	}
+	_ = sample(NetworkClock)
+	for range 29 {
+		now = now.Add(10 * time.Second)
+		_ = sample(NetworkClock)
+	}
+	if got := connections.Load(); got != 2 {
+		t.Fatalf("a healthy verdict opened %d connections within five minutes, want 2", got)
+	}
+	reason = httpx.ProbeConnect
+	if status := sample(NetworkAction); !status.Degraded() || connections.Load() != 4 {
+		t.Fatalf("destructive action reused stale health: status %+v, connections %d", status, connections.Load())
+	}
+	now = now.Add(19 * time.Second)
+	_ = sample(NetworkClock)
+	if got := connections.Load(); got != 4 {
+		t.Fatalf("degraded sampling opened %d connections inside 20 seconds", got)
+	}
+	now = now.Add(time.Second)
+	reason = httpx.ProbeOK
+	if status := sample(NetworkClock); status.State != "healthy" || connections.Load() != 6 {
+		t.Fatalf("degraded route failed to recheck after 20 seconds: status %+v, connections %d", status, connections.Load())
+	}
+}
+
+func TestNetworkProbeRoundRunsAtMostFourHostsInParallel(t *testing.T) {
+	check := NewNetworkCheck(time.Now)
+	var targets []httpx.ProbeTarget
+	for _, host := range []string{"a.example", "b.example", "c.example", "d.example", "e.example"} {
+		target, ok := httpx.NewProbeTarget("https://"+host, httpx.Policy{}, "direct")
+		if !ok {
+			t.Fatal("configured target excluded")
+		}
+		targets = append(targets, target)
+	}
+	started := make(chan struct{}, len(targets))
+	release := make(chan struct{})
+	var count atomic.Int64
+	done := make(chan struct{})
+	defer func() {
+		close(release)
+		<-done
+		if got := count.Load(); got > networkHosts {
+			t.Errorf("opened %d connections in one round, want at most %d", got, networkHosts)
+		}
+	}()
+	go func() {
+		defer close(done)
+		check.observe(t.Context(), "direct", NetworkAction, func(context.Context) []httpx.ProbeTarget { return targets },
+			func(ctx context.Context, target httpx.ProbeTarget) httpx.ProbeResult {
+				count.Add(1)
+				started <- struct{}{}
+				<-release
+				return httpx.ProbeResult{Reason: httpx.ProbeOK}
+			})
+	}()
+	until := time.NewTimer(5 * time.Second)
+	defer until.Stop()
+	for range networkHosts {
+		select {
+		case <-started:
+		case <-until.C:
+			t.Fatal("four probes did not start before any had finished")
+		}
+	}
+	if got := count.Load(); got != networkHosts {
+		t.Fatalf("opened %d connections in one round, want %d", got, networkHosts)
 	}
 }

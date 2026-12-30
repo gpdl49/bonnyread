@@ -30,6 +30,9 @@ func TestProbeConnectProxyAuthenticationAndNoTargetData(t *testing.T) {
 		{"accepted", "200 Connection Established", ProbeOK},
 		{"wrong credentials", "407 Proxy Authentication Required", ProbeProxyAuth},
 		{"target refused", "403 Forbidden", ProbeProxyTarget},
+		{"gateway failure", "502 Bad Gateway", ProbeConnect},
+		{"gateway unavailable", "503 Service Unavailable", ProbeConnect},
+		{"gateway timeout", "504 Gateway Timeout", ProbeConnect},
 		{"unreachable", "", ProbeConnect},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -56,7 +59,7 @@ func TestProbeConnectProxyAuthenticationAndNoTargetData(t *testing.T) {
 						done <- err
 						return
 					}
-					if req.Method != http.MethodConnect || req.Host != "192.0.2.42:80" ||
+					if req.Method != http.MethodConnect || req.Host != "configured.example:80" ||
 						req.Header.Get("Proxy-Authorization") != "Basic dGVzdDpmaXh0dXJl" ||
 						req.Header.Get("Authorization") != "" || req.URL.RawQuery != "" {
 						done <- fmt.Errorf("unexpected proxy negotiation")
@@ -74,7 +77,7 @@ func TestProbeConnectProxyAuthenticationAndNoTargetData(t *testing.T) {
 				}()
 			}
 			proxy := &Proxy{Kind: "http", URL: "http://" + listener.Addr().String(), Username: "test", Password: "fixture"}
-			target, ok := NewProbeTarget("http://192.0.2.42/ignored?secret=ignored", Policy{Class: AdminConfigured, Proxy: proxy}, "fixture")
+			target, ok := NewProbeTarget("http://configured.example/ignored?secret=ignored", Policy{Class: AdminConfigured, Proxy: proxy}, "fixture")
 			if !ok {
 				t.Fatal("configured target excluded")
 			}
@@ -87,26 +90,6 @@ func TestProbeConnectProxyAuthenticationAndNoTargetData(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestProbeSkipsUnverifiedRemoteDNS(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer listener.Close()
-	proxy := &Proxy{Kind: "socks5", URL: "socks5://" + listener.Addr().String()}
-	target, ok := NewProbeTarget("https://configured.example", Policy{Class: AdminConfigured, Proxy: proxy}, "fixture")
-	if !ok {
-		t.Fatal("configured target excluded")
-	}
-	result := target.probe(t.Context(), func(_ context.Context, _, host string) ([]netip.Addr, error) {
-		t.Errorf("unexpected local lookup: %q", host)
-		return nil, fmt.Errorf("unexpected lookup")
-	})
-	if result.Reason != ProbeRemoteDNS {
-		t.Fatalf("probe = %+v, want remote DNS unverified", result)
 	}
 }
 
@@ -133,8 +116,22 @@ func TestProbeExcludesLocalTargets(t *testing.T) {
 }
 
 func TestProbeSOCKSAuthentication(t *testing.T) {
-	for _, reject := range []bool{false, true} {
-		t.Run(fmt.Sprint("reject=", reject), func(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		authRejected bool
+		reply        byte
+		want         ProbeReason
+	}{
+		{"accepted", false, 0, ProbeOK},
+		{"wrong credentials", true, 0, ProbeProxyAuth},
+		{"general failure", false, 1, ProbeConnect},
+		{"not allowed", false, 2, ProbeProxyTarget},
+		{"network unreachable", false, 3, ProbeConnect},
+		{"host unreachable", false, 4, ProbeConnect},
+		{"connection refused", false, 5, ProbeConnect},
+		{"TTL expired", false, 6, ProbeConnect},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			listener, err := net.Listen("tcp", "127.0.0.1:0")
 			if err != nil {
 				t.Fatal(err)
@@ -149,19 +146,15 @@ func TestProbeSOCKSAuthentication(t *testing.T) {
 				}
 				defer conn.Close()
 				_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
-				done <- socksProbeFixture(conn, reject)
+				done <- socksProbeFixture(conn, tc.authRejected, tc.reply)
 			}()
 			proxy := &Proxy{Kind: "socks5", URL: "socks5://" + listener.Addr().String(), Username: "test", Password: "fixture"}
 			target, ok := NewProbeTarget("http://192.0.2.42", Policy{Class: AdminConfigured, Proxy: proxy}, "fixture")
 			if !ok {
 				t.Fatal("configured target excluded")
 			}
-			want := ProbeOK
-			if reject {
-				want = ProbeProxyAuth
-			}
-			if got := target.Probe(t.Context()); got.Reason != want {
-				t.Errorf("probe = %+v, want %v", got, want)
+			if got := target.Probe(t.Context()); got.Reason != tc.want {
+				t.Errorf("probe = %+v, want %v", got, tc.want)
 			}
 			if err := <-done; err != nil {
 				t.Fatal(err)
@@ -170,7 +163,7 @@ func TestProbeSOCKSAuthentication(t *testing.T) {
 	}
 }
 
-func socksProbeFixture(conn net.Conn, reject bool) error {
+func socksProbeFixture(conn net.Conn, reject bool, reply byte) error {
 	var greeting [4]byte
 	if _, err := io.ReadFull(conn, greeting[:]); err != nil || greeting != [4]byte{5, 2, 0, 2} {
 		return fmt.Errorf("unexpected SOCKS greeting: %v", err)
@@ -193,7 +186,7 @@ func socksProbeFixture(conn net.Conn, reject bool) error {
 	if _, err := io.ReadFull(conn, request[:]); err != nil || request != [10]byte{5, 1, 0, 1, 192, 0, 2, 42, 0, 80} {
 		return fmt.Errorf("unexpected SOCKS target: %v", err)
 	}
-	if _, err := conn.Write([]byte{5, 0, 0, 1, 127, 0, 0, 1, 0, 0}); err != nil {
+	if _, err := conn.Write([]byte{5, reply, 0, 1, 127, 0, 0, 1, 0, 0}); err != nil {
 		return err
 	}
 	var data [1]byte

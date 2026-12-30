@@ -22,7 +22,6 @@ const (
 	ProbeProxyAuth   ProbeReason = "proxy_auth"
 	ProbeProxyTarget ProbeReason = "proxy_target"
 	ProbeExcluded    ProbeReason = "excluded"
-	ProbeRemoteDNS   ProbeReason = "remote_dns_unverified"
 )
 
 type ProbeResult struct {
@@ -93,7 +92,7 @@ func (t ProbeTarget) Probe(ctx context.Context) ProbeResult {
 }
 
 func (t ProbeTarget) probe(ctx context.Context, lookup func(context.Context, string, string) ([]netip.Addr, error)) ProbeResult {
-	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	client, err := New(t.policy)
 	if err != nil {
@@ -114,25 +113,9 @@ func (t ProbeTarget) probe(ctx context.Context, lookup func(context.Context, str
 	addresses := []string{host}
 	result := ProbeResult{Reason: ProbeConnect}
 	private := t.policy.allowsPrivate()
-	if t.policy.Proxy != nil && private {
-		// A remote-DNS proxy can map a hostname to a private address.
-		// No configured proxy advertises public-address enforcement, so
-		// leave hostname routes unknown without leaking a local lookup.
-		if _, err := netip.ParseAddr(host); err != nil {
-			// A failure reaching the configured proxy itself is useful
-			// evidence even though no target hostname is sent to it.
-			proxy, err := t.policy.Proxy.url()
-			if err != nil {
-				return ProbeResult{Reason: ProbeExcluded}
-			}
-			conn, err := connectProxy(ctx, (&net.Dialer{}).DialContext, "tcp", proxy, t.policy.RootCAs)
-			if err != nil {
-				return ProbeResult{Reason: probeDialReason(err, t.policy.Proxy)}
-			}
-			_ = conn.Close()
-			return ProbeResult{Reason: ProbeRemoteDNS}
-		}
-	}
+	// Admin-configured proxy routes resolve names inside the proxy, as
+	// normal requests do. An apparently public name can resolve privately
+	// there, which can make the route appear healthy.
 	if t.policy.Proxy == nil || !private {
 		ips, err := lookup(ctx, "ip", host)
 		if err != nil {
@@ -176,6 +159,8 @@ func probeDialReason(err error, proxy *Proxy) ProbeReason {
 	switch {
 	case errors.Is(err, errProxyAuth):
 		return ProbeProxyAuth
+	case errors.Is(err, errProxyUnreachable):
+		return ProbeConnect
 	case errors.Is(err, errProxyTarget):
 		return ProbeProxyTarget
 	case errors.Is(err, errProxyTLS):
@@ -192,6 +177,9 @@ func probeDialReason(err error, proxy *Proxy) ProbeReason {
 			switch op.Err.Error() {
 			case "no acceptable authentication methods", "username/password authentication failed":
 				return ProbeProxyAuth
+			case "unknown error general SOCKS server failure", "unknown error network unreachable",
+				"unknown error host unreachable", "unknown error connection refused", "unknown error TTL expired":
+				return ProbeConnect
 			}
 			var dial *net.OpError
 			if !errors.As(op.Err, &dial) {

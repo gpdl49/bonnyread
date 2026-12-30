@@ -13,8 +13,18 @@ import (
 )
 
 const (
-	networkCache = 20 * time.Second
-	networkHosts = 4
+	NetworkRefresh = 20 * time.Second
+	healthyCache   = 5 * time.Minute
+	networkHosts   = 4
+)
+
+// ProbeDemand sets how recent a route observation needs to be.
+type ProbeDemand int
+
+const (
+	NetworkCached ProbeDemand = iota
+	NetworkClock
+	NetworkAction
 )
 
 type NetworkStatus struct {
@@ -51,7 +61,7 @@ func NewNetworkCheck(now func() time.Time) *NetworkCheck {
 
 func (*NetworkCheck) ID() string              { return "network" }
 func (*NetworkCheck) Scope() Scope            { return ScopeNode }
-func (*NetworkCheck) Interval() time.Duration { return networkCache }
+func (*NetworkCheck) Interval() time.Duration { return NetworkRefresh }
 func (*NetworkCheck) Triggers() []string      { return nil }
 
 func (c *NetworkCheck) route(id string) (*routeStatus, time.Time) {
@@ -71,19 +81,23 @@ func (c *NetworkCheck) route(id string) (*routeStatus, time.Time) {
 
 // Observe checks only the relevant route and coalesces concurrent observers
 // on that route. Candidates must come from enabled outbound configurations.
-func (c *NetworkCheck) Observe(ctx context.Context, route string, targets func(context.Context) []httpx.ProbeTarget) NetworkStatus {
-	return c.observe(ctx, route, targets, func(ctx context.Context, target httpx.ProbeTarget) httpx.ProbeResult {
+func (c *NetworkCheck) Observe(ctx context.Context, route string, demand ProbeDemand, targets func(context.Context) []httpx.ProbeTarget) NetworkStatus {
+	return c.observe(ctx, route, demand, targets, func(ctx context.Context, target httpx.ProbeTarget) httpx.ProbeResult {
 		return target.Probe(ctx)
 	})
 }
 
-func (c *NetworkCheck) observe(ctx context.Context, route string, targets func(context.Context) []httpx.ProbeTarget,
+func (c *NetworkCheck) observe(ctx context.Context, route string, demand ProbeDemand, targets func(context.Context) []httpx.ProbeTarget,
 	probe func(context.Context, httpx.ProbeTarget) httpx.ProbeResult) NetworkStatus {
 	entry, started := c.route(route)
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
 	now := c.Now()
-	if !entry.checked.IsZero() && now.Sub(entry.checked) < networkCache {
+	maxAge := NetworkRefresh
+	if entry.State == "healthy" && demand == NetworkClock {
+		maxAge = healthyCache
+	}
+	if !entry.checked.IsZero() && now.Sub(entry.checked) < maxAge {
 		return entry.NetworkStatus
 	}
 	status := NetworkStatus{State: "unknown", Reason: "insufficient_independent_hosts", Resumed: entry.Resumed}
@@ -100,8 +114,8 @@ func (c *NetworkCheck) observe(ctx context.Context, route string, targets func(c
 	domains := make(map[string]bool)
 	var failures []failure
 	eligible := 0
-	var resolved [][]netip.Addr
-	independent, independentAddresses := false, false
+	independent := false
+	var candidates []httpx.ProbeTarget
 	for _, target := range targets(ctx) {
 		if target.Route() != route {
 			continue
@@ -111,18 +125,24 @@ func (c *NetworkCheck) observe(ctx context.Context, route string, targets func(c
 			continue
 		}
 		domains[domain] = true
-		result := probe(ctx, target)
+		candidates = append(candidates, target)
+		if len(candidates) == networkHosts {
+			break
+		}
+	}
+	results := make([]httpx.ProbeResult, len(candidates))
+	var probes sync.WaitGroup
+	for i, target := range candidates {
+		probes.Go(func() { results[i] = probe(ctx, target) })
+	}
+	probes.Wait()
+	for i, result := range results {
+		target := candidates[i]
 		if result.Reason != httpx.ProbeExcluded {
 			eligible++
 		}
 		addresses := result.Addresses
 		if len(addresses) != 0 {
-			for _, prev := range resolved {
-				if disjointAddresses(prev, addresses) {
-					independentAddresses = true
-				}
-			}
-			resolved = append(resolved, addresses)
 			entry.addresses[target.Host()] = addresses
 		} else if result.Reason == httpx.ProbeDNS {
 			addresses = entry.addresses[target.Host()]
@@ -132,7 +152,7 @@ func (c *NetworkCheck) observe(ctx context.Context, route string, targets func(c
 			status.State, status.Reason = "healthy", ""
 		case httpx.ProbeProxyAuth:
 			status.Reason = string(result.Reason)
-		case httpx.ProbeProxyTarget, httpx.ProbeRemoteDNS:
+		case httpx.ProbeProxyTarget:
 			if status.Reason != string(httpx.ProbeProxyAuth) {
 				status.Reason = string(result.Reason)
 			}
@@ -144,14 +164,13 @@ func (c *NetworkCheck) observe(ctx context.Context, route string, targets func(c
 			}
 			failures = append(failures, failure{ips: addresses, reason: result.Reason})
 		}
-		// Keep two direct address sets when available, even when the first
-		// target answered. They are evidence if the next round loses DNS.
-		if len(domains) >= networkHosts || (status.State == "healthy" && (route != "direct" || independentAddresses)) {
-			break
-		}
+
 	}
 	if ctx.Err() != nil && status.State != "healthy" {
 		return entry.NetworkStatus
+	}
+	if status.State == "healthy" {
+		status.Reason = ""
 	}
 	if independent && len(failures) == eligible && status.State != "healthy" {
 		status.State, status.Reason = "degraded", "connect"
@@ -195,7 +214,7 @@ func (c *NetworkCheck) Run(context.Context) ([]Issue, error) {
 		entry.mu.Lock()
 		status, checked := entry.NetworkStatus, entry.checked
 		entry.mu.Unlock()
-		if status.State == "" || c.Now().Sub(checked) > 2*networkCache || status.State == "healthy" {
+		if status.State == "" || c.Now().Sub(checked) > 2*NetworkRefresh || status.State == "healthy" {
 			continue
 		}
 		code, severity := "network_unknown", SeverityInfo
@@ -210,11 +229,12 @@ func (c *NetworkCheck) Run(context.Context) ([]Issue, error) {
 
 // Cached returns the recent observation without creating any network traffic.
 func (c *NetworkCheck) Cached(route string) NetworkStatus {
-	entry, _ := c.route(route)
+	entry, started := c.route(route)
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
-	if c.Now().Sub(entry.checked) >= networkCache {
-		return NetworkStatus{}
+	status := entry.NetworkStatus
+	if status.Resumed.IsZero() {
+		status.Resumed = started
 	}
-	return entry.NetworkStatus
+	return status
 }

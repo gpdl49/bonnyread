@@ -14,7 +14,7 @@ import (
 
 const NetworkDegradedEvent = "download_network_degraded"
 
-type NetworkHealth func(context.Context, *ent.Download, bool) health.NetworkStatus
+type NetworkHealth func(context.Context, *ent.Download, health.ProbeDemand) health.NetworkStatus
 
 type clientConnectivity struct {
 	status  health.NetworkStatus
@@ -24,16 +24,22 @@ type clientConnectivity struct {
 // policyHealth uses the client's own outbound status when available, and
 // otherwise combines the listing health with this worker's actual route.
 func (c *ClientSnapshots) policyHealth(ctx context.Context, now time.Time, row *ent.Download,
-	subject PolicySubject, check NetworkHealth, probe bool) (policy.Health, health.NetworkStatus) {
+	subject PolicySubject, check NetworkHealth, demand health.ProbeDemand) (policy.Health, health.NetworkStatus) {
 	healthState := policy.Health{ClientDegraded: c.Degraded(subject.PollID)}
 	var connectivity health.NetworkStatus
-	if probe && subject.connectivity != nil {
+	if subject.connectivity != nil && (demand != health.NetworkCached || c.TorrentDisconnected()) {
 		connectivity = c.clientConnectivity(ctx, row.TorrentTarget, now, subject.connectivity)
 		healthState.ClientDegraded = healthState.ClientDegraded || connectivity.Degraded()
 	}
 	var network health.NetworkStatus
 	if check != nil {
-		network = check(ctx, row, probe && !healthState.ClientDegraded)
+		if healthState.ClientDegraded {
+			demand = health.NetworkCached
+		}
+		network = check(ctx, row, demand)
+		if demand == health.NetworkCached && network.Degraded() && !healthState.ClientDegraded {
+			network = check(ctx, row, health.NetworkClock)
+		}
 		healthState.NetworkDegraded = network.Degraded()
 	}
 	healthState.ResumeAt = network.Resumed

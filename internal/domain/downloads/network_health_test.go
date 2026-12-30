@@ -2,17 +2,16 @@ package downloads
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/domain/downloads/extract"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
@@ -125,24 +124,37 @@ func TestBlackholeMaximumAgeWaitsForRecovery(t *testing.T) {
 	}
 }
 
-func TestExtractionIORetryKeepsItsRemainingAttemptsDuringOutage(t *testing.T) {
-	queued := false
-	work := &StagingAttempt{
-		degraded: func(context.Context, *ent.Download) bool { return true },
-		complete: func(_ context.Context, change func(*store.Tx) error) error { return change(nil) },
-		enqueue: func(_ context.Context, _ *store.Tx, action string, _ *string, delay time.Duration) error {
-			if action != ExtractAction || delay != extract.RetryDelays[0] {
-				t.Fatalf("outage retry %s after %s", action, delay)
-			}
-			queued = true
-			return nil
-		},
+func TestNetworkDemandSkipsProgressingDownloadAndChecksAStall(t *testing.T) {
+	now := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	row := &ent.Download{ObservedAt: &now, Phase: download.PhaseDownloading,
+		TorrentObservation: &model.TorrentObservation{}}
+	worker := &PolicyAttempt{pollDelay: 2 * time.Second}
+	subject := PolicySubject{Caps: dlclient.Caps{Progress: true}}
+	selected := policy.Selection{policy.NoProgress: policy.Policy{Condition: policy.NoProgress,
+		AfterSeconds: 3600, Action: policy.Fail, Params: policy.Params{MinProgressBytes: 50 << 20}}}
+	obs := &dlclient.Observation{State: dlclient.StateDownloading}
+	reasonClass := func(string) string { return "" }
+	plan := func() policyPlan {
+		return worker.plan(row, selected, subject, obs, now, policy.Health{}, reasonClass, false)
 	}
-	row := &ent.Download{ExtractAttempts: int64(len(extract.RetryDelays))}
-	if err := work.extractFailed(t.Context(), row, errors.New("fixture disk I/O failure")); err != nil {
-		t.Fatal(err)
+	for range 180 {
+		now = now.Add(10 * time.Second)
+		obs.Downloaded += 1 << 20
+		projected := plan()
+		if demand := policyNetworkDemand(row, selected, obs, projected); demand != health.NetworkCached {
+			t.Fatalf("progressing download requested a probe: %v", demand)
+		}
+		observedAt := now
+		row.ObservedAt = &observedAt
+		row.NoProgressSeconds, row.ProgressMarkBytes = projected.clocks.NoProgress, projected.clocks.ProgressMark
+		row.TorrentObservation.Downloaded = obs.Downloaded
 	}
-	if !queued {
-		t.Fatal("degraded extraction consumed its retry budget")
+	now = now.Add(10 * time.Second)
+	if demand := policyNetworkDemand(row, selected, obs, plan()); demand != health.NetworkClock {
+		t.Fatalf("stall demand = %v, want clock probe", demand)
+	}
+	row.NoProgressSeconds = 3599
+	if demand := policyNetworkDemand(row, selected, obs, plan()); demand != health.NetworkAction {
+		t.Fatalf("due stall failure demand = %v, want fresh action probe", demand)
 	}
 }

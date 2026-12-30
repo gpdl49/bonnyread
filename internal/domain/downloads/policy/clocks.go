@@ -219,19 +219,15 @@ func (w SpeedWindow) Mean() int64 {
 	return bytes / seconds
 }
 
-// ObservationElapsed starts no earlier than recovery. A gap longer than two
-// polls cannot be attributed to a continuous observation, even on the first
-// observation after waking up or moving to another worker.
+// ObservationElapsed starts no earlier than recovery and caps the gap at
+// two poll intervals (DLD-051).
 func (h Health) ObservationElapsed(now time.Time, observed *time.Time, poll time.Duration) time.Duration {
 	if h.Degraded() || observed == nil {
-		return 0
-	}
-	if now.Sub(*observed) > 2*poll {
 		return 0
 	}
 	start := *observed
 	if h.ResumeAt.After(start) {
 		start = h.ResumeAt
 	}
-	return max(now.Sub(start), 0)
+	return min(max(now.Sub(start), 0), 2*poll)
 }

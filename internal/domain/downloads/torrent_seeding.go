@@ -18,6 +18,7 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -108,6 +109,13 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 		return work.recordSeedAbsence(ctx, row, min(poll, time.Minute))
 	}
 	if row.Removal != nil {
+		if row.RetentionDetail == retentionGoalMet || row.RetentionDetail == retentionUnregistered {
+			subject := TorrentPolicySubject(connection.Adapter, "")
+			status, _ := work.snapshots.policyHealth(ctx, work.clock().UTC(), row, subject, work.network, health.NetworkAction)
+			if status.Degraded() {
+				return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(poll, health.NetworkRefresh)) })
+			}
+		}
 		return work.removeTorrent(ctx, row, connection, settings, *match)
 	}
 	obligation := CaptureSeedObligation(nil, settings)
@@ -130,10 +138,7 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	// Unregistered time voids the obligation (DLD-101). No-seeders is never
 	// evaluated while seeding.
 	subject := TorrentPolicySubject(connection.Adapter, "")
-	probe := caps.TrackerStatus && (match.Tracker == dlclient.TrackerUnregistered || row.UnregisteredSeconds > 0)
-	healthState, _ := work.snapshots.policyHealth(ctx, now, row, subject, work.network, probe)
-	now = work.clock().UTC()
-	unregistered, eligible := seedingUnregisteredTime(row, *match, caps, now, poll, healthState)
+	_, eligible := seedingUnregisteredTime(row, *match, caps, now, poll, policy.Health{})
 	state := seeding.State{Obligation: obligation, Private: private != nil && *private, Ratio: match.Ratio,
 		SeedingSeconds: int64(match.SeedingTime / time.Second), InactiveSeconds: -1, UnregisteredSeconds: eligible,
 		Seeders: -1, Unlinked: unlinked}
@@ -143,7 +148,20 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	if caps.SwarmCounts {
 		state.Seeders = match.Seeders
 	}
+	demand := health.NetworkCached
+	if seeding.Evaluate(rule, state).Act {
+		demand = health.NetworkAction
+	} else if eligible > row.UnregisteredSeconds {
+		demand = health.NetworkClock
+	}
+	healthState, _ := work.snapshots.policyHealth(ctx, now, row, subject, work.network, demand)
+	unregistered, eligible := seedingUnregisteredTime(row, *match, caps, now, poll, healthState)
+	state.UnregisteredSeconds = eligible
 	verdict := seeding.Evaluate(rule, state)
+	if healthState.Degraded() {
+		verdict = seeding.Verdict{}
+		poll = min(poll, health.NetworkRefresh)
+	}
 	if verdict.Act && verdict.Action == seeding.ActionStop {
 		return work.stopSeeding(ctx, row, connection, verdict, observed, now)
 	}

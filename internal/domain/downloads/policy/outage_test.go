@@ -79,15 +79,33 @@ func TestMaximumAgeKeepsWallTimeWhileFailureWaitsForRecovery(t *testing.T) {
 	}
 }
 
-func TestObservationElapsedDoesNotCreditSleep(t *testing.T) {
+func TestObservationElapsedClampsLongGaps(t *testing.T) {
 	now := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
 	previous := now.Add(-time.Hour)
 	poll := 2 * time.Second
 	health := Health{}
-	if got := health.ObservationElapsed(now, &previous, poll); got != 0 {
-		t.Fatalf("waking from sleep credited %s", got)
+	if got := health.ObservationElapsed(now, &previous, poll); got != 2*poll {
+		t.Fatalf("long gap credited %s, want %s", got, 2*poll)
 	}
 	if got := health.ObservationElapsed(now.Add(poll), &now, poll); got != poll {
 		t.Fatalf("normal interval after waking credited %s, want %s", got, poll)
+	}
+}
+
+func TestStallClocksAdvanceWhenEveryPollIsLate(t *testing.T) {
+	now := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	poll := 2 * time.Second
+	sel := Selection{NoProgress: Policy{Condition: NoProgress, Action: Fail, AfterSeconds: 12}}
+	var clocks Clocks
+	for i := 1; i <= 3; i++ {
+		prev := now
+		now = now.Add(10 * time.Second)
+		elapsed := (Health{}).ObservationElapsed(now, &prev, poll)
+		clocks = Advance(clocks, Step{Obs: dlclient.Observation{State: dlclient.StateDownloading}, Caps: torrentCaps,
+			Elapsed: elapsed, Poll: poll}, sel)
+		_, failed := Evaluate(sel, clocks, Timing{Now: now, Downloading: true}, nil, false, false).Fail()
+		if clocks.NoProgress != int64(4*i) || failed != (i == 3) {
+			t.Fatalf("late poll %d: clock %d, failed %t", i, clocks.NoProgress, failed)
+		}
 	}
 }

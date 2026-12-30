@@ -34,7 +34,7 @@ func (app *App) indexerProbeTarget(ctx context.Context, row *ent.Indexer) (httpx
 	return target, route, ok
 }
 
-func (app *App) downloadNetwork(ctx context.Context, row *ent.Download, probe bool) health.NetworkStatus {
+func (app *App) downloadNetwork(ctx context.Context, row *ent.Download, demand health.ProbeDemand) health.NetworkStatus {
 	if app.networkHealth == nil {
 		return health.NetworkStatus{}
 	}
@@ -56,8 +56,8 @@ func (app *App) downloadNetwork(ctx context.Context, row *ent.Download, probe bo
 	if route == "" {
 		return health.NetworkStatus{}
 	}
-	if probe {
-		return app.networkHealth.Observe(ctx, route, app.networkProbeTargets)
+	if demand != health.NetworkCached {
+		return app.networkHealth.Observe(ctx, route, demand, app.networkProbeTargets)
 	}
 	return app.networkHealth.Cached(route)
 }
@@ -146,7 +146,14 @@ func (app *App) usenetOutage(ctx context.Context, row *ent.Download, detail stri
 	if row.TorrentTarget != "" {
 		return health.NetworkStatus{}
 	}
-	return app.downloadNetwork(ctx, row, detail == "native_retry_pending" || detail == "native_failed")
+	demand := health.NetworkCached
+	switch detail {
+	case "native_retry_pending":
+		demand = health.NetworkClock
+	case "native_failed":
+		demand = health.NetworkAction
+	}
+	return app.downloadNetwork(ctx, row, demand)
 }
 
 func rememberUsenetOutage(ctx context.Context, tx *store.Tx, row *ent.Download, status health.NetworkStatus) error {
@@ -169,5 +176,5 @@ func (app *App) downloadDegraded(ctx context.Context, row *ent.Download) bool {
 	if row.TorrentTarget != "" {
 		client = torrenttransport.MovieClientID
 	}
-	return app.clientSnapshots.Degraded(client) || app.downloadNetwork(ctx, row, true).Degraded()
+	return app.clientSnapshots.Degraded(client) || app.downloadNetwork(ctx, row, health.NetworkAction).Degraded()
 }
