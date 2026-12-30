@@ -1,4 +1,4 @@
-package tvassemble
+package catalog
 
 import (
 	"errors"
