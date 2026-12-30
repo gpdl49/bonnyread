@@ -49,6 +49,28 @@ func FileHolders(ctx context.Context, engine releaseparser.Engine, client *ent.C
 	return out, nil
 }
 
+// CutoffFileHolders uses the same file evidence as FileHolders. A profile
+// without a scored format only needs TV source, resolution and quality.
+func CutoffFileHolders(ctx context.Context, engine releaseparser.Engine, client *ent.Client, files []*ent.CatalogFile, kind string, scores bool) (map[int64]evaluate.Incumbent, error) {
+	if kind == "tv" && !scores {
+		if parser, ok := engine.(interface {
+			ParseTVCutoffFacts(string) (releaseparser.TVReleaseFacts, error)
+		}); ok {
+			engine = cutoffEngine{Engine: engine, parse: parser.ParseTVCutoffFacts}
+		}
+	}
+	return FileHolders(ctx, engine, client, files, kind)
+}
+
+type cutoffEngine struct {
+	releaseparser.Engine
+	parse func(string) (releaseparser.TVReleaseFacts, error)
+}
+
+func (e cutoffEngine) ParseTVRelease(name string) (releaseparser.TVReleaseFacts, error) {
+	return e.parse(name)
+}
+
 func makeFileHolder(engine releaseparser.Engine, file *ent.CatalogFile, kind, name string, info *libraryscan.MediaInfo) evaluate.Incumbent {
 	if name == "" {
 		name = path.Base(filepath.ToSlash(file.Path))

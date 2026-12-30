@@ -19,7 +19,7 @@ import (
 // profile (EVL-065), compiling each profile once per list.
 func NewCutoffBatch(client *ent.Client,
 	compile func(context.Context, *ent.QualityProfile, string) (*evaluate.Compiled, error),
-	fileHolders func(context.Context, []*ent.CatalogFile, string) (map[int64]evaluate.Incumbent, error),
+	fileHolders func(context.Context, []*ent.CatalogFile, string, bool) (map[int64]evaluate.Incumbent, error),
 ) CutoffBatch {
 	type key struct {
 		profile int64
@@ -51,9 +51,19 @@ func NewCutoffBatch(client *ent.Client,
 		}
 		ids := make([]int64, 0, len(rows))
 		bySlot := make(map[int64]Row, len(rows))
+		profiles := make(map[int64]*evaluate.Compiled, len(rows))
+		withScores := make(map[string]bool)
 		for _, row := range rows {
-			ids = append(ids, row.ItemSlotID)
-			bySlot[row.ItemSlotID] = row
+			c, err := compileFor(ctx, key{row.QualityProfileID, row.MediaKind})
+			if err != nil {
+				return nil, err
+			}
+			if c != nil {
+				ids = append(ids, row.ItemSlotID)
+				bySlot[row.ItemSlotID] = row
+				profiles[row.ItemSlotID] = c
+				withScores[row.MediaKind] = withScores[row.MediaKind] || len(c.Scores) != 0
+			}
 		}
 		links, err := client.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(ids...),
 			catalogfilelink.HasFileWith(catalogfile.StateEQ(catalogfile.StatePresent))).WithFile().All(ctx)
@@ -74,20 +84,14 @@ func NewCutoffBatch(client *ent.Client,
 			for _, f := range files {
 				batch = append(batch, f)
 			}
-			holders[kind], err = fileHolders(ctx, batch, kind)
+			holders[kind], err = fileHolders(ctx, batch, kind, withScores[kind])
 			if err != nil {
 				return nil, err
 			}
 		}
 		for _, link := range links {
 			row := bySlot[link.ItemSlotID]
-			c, err := compileFor(ctx, key{row.QualityProfileID, row.MediaKind})
-			if err != nil {
-				return nil, err
-			}
-			if c == nil {
-				continue
-			}
+			c := profiles[row.ItemSlotID]
 			quality, format, score := c.HolderCutoff(ctx, holders[row.MediaKind][link.FileID])
 			state := out[row.ItemSlotID]
 			state.Quality = state.Quality || quality

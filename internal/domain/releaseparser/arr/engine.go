@@ -51,6 +51,14 @@ func (engine Engine) ParseTVRelease(title string) (releaseparser.TVReleaseFacts,
 	return releaseparser.TVFactsFromStructure(engine, title, structure)
 }
 
+// ParseTVCutoffFacts reads quality for a profile with no scored formats.
+func (Engine) ParseTVCutoffFacts(title string) (releaseparser.TVReleaseFacts, error) {
+	quality, named, err := tv.ParseCutoffQuality(title)
+	return releaseparser.TVReleaseFacts{NamedSource: named, Attributes: releaseparser.MovieAttributes{
+		Source: quality.Source, Resolution: quality.Resolution, Modifier: quality.Modifier,
+	}}, err
+}
+
 func (Engine) MatchTVSingleEpisode(release, seriesTitle string, season, episode int) bool {
 	return tv.MatchesSingleEpisode(release, seriesTitle, season, episode)
 }

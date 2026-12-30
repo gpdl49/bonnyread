@@ -31,7 +31,7 @@ type ImportListFollowPolicy struct {
 // journaled before any file is touched, so a crash between Retire and Record
 // can roll forward or restore the file.
 type RetiredFile struct {
-	// FileID is the replaced MediaFile, or zero for one of its extras.
+	// FileID is the replaced MediaFile.
 	FileID int64 `json:"fileId"`
 	// RootID and RelPath locate the file before it was retired.
 	RootID  string `json:"rootId"`

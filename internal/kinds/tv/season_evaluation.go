@@ -238,15 +238,15 @@ func (snapshot *SeasonEvaluation) loadEpisodes(ctx context.Context, catalog *ent
 	if knownRuntimes > 0 {
 		snapshot.Target.RuntimeMinutes = totalRuntime / knownRuntimes
 	}
-	return snapshot.loadIncumbents(ctx, catalog, placement, slotEpisodes, ownGrabID)
+	return snapshot.loadIncumbents(ctx, catalog, slotEpisodes, ownGrabID)
 }
 
-func (snapshot *SeasonEvaluation) loadIncumbents(ctx context.Context, catalog *ent.Client, placement *ent.TitleSlot, slotEpisodes map[int64]int, ownGrabID string) error {
+func (snapshot *SeasonEvaluation) loadIncumbents(ctx context.Context, catalog *ent.Client, slotEpisodes map[int64]int, ownGrabID string) error {
 	slotIDs := make([]int64, 0, len(slotEpisodes))
 	for id := range slotEpisodes {
 		slotIDs = append(slotIDs, id)
 	}
-	incumbents, err := loadTVIncumbents(ctx, snapshot.engine, catalog, placement, slotIDs, ownGrabID)
+	incumbents, err := loadTVIncumbents(ctx, snapshot.engine, catalog, slotIDs, ownGrabID)
 	if err != nil {
 		return err
 	}
@@ -269,7 +269,7 @@ func (inc tvIncumbents) wasImported(release evaluate.Release) bool { return inc.
 // loadTVIncumbents takes the same snapshot for an individual episode and
 // season-based selection. Ignore a pack revalidating itself, or a manual
 // replay of the same in-flight release. Imported releases still deduplicate.
-func loadTVIncumbents(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, placement *ent.TitleSlot, slotIDs []int64, own string) (tvIncumbents, error) {
+func loadTVIncumbents(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, slotIDs []int64, own string) (tvIncumbents, error) {
 	out := tvIncumbents{bySlot: make(map[int64][]evaluate.Incumbent), shared: make(map[int64]bool), imported: make(map[string]bool)}
 	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDIn(slotIDs...),
 		downloadtarget.HasDownloadWith(download.PhaseNotIn(download.PhaseFailed, download.PhaseAbandoned))).
@@ -288,8 +288,7 @@ func loadTVIncumbents(ctx context.Context, engine releaseparser.Engine, catalog 
 	}
 
 	links, err := catalog.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(slotIDs...),
-		catalogfilelink.HasFileWith(catalogfile.TitleSlotIDEQ(placement.ID), catalogfile.RootFolderIDEQ(placement.RootFolderID),
-			catalogfile.StateEQ(catalogfile.StatePresent))).
+		catalogfilelink.HasFileWith(catalogfile.StateEQ(catalogfile.StatePresent))).
 		WithFile(func(q *ent.CatalogFileQuery) {
 			q.WithLinks(func(q *ent.CatalogFileLinkQuery) { q.Select(catalogfilelink.FieldItemSlotID) })
 		}).Order(catalogfilelink.ByID()).All(ctx)

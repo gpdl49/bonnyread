@@ -66,7 +66,7 @@ func (s *Search) episodeSearchWanted(ctx context.Context, catalog *ent.Client, s
 	if slot.Coverage != itemslot.CoverageComplete {
 		return true, nil
 	}
-	incumbents, err := loadTVIncumbents(ctx, s.engine, catalog, slot.Edges.TitleSlot, []int64{slot.ID}, "")
+	incumbents, err := loadTVIncumbents(ctx, s.engine, catalog, []int64{slot.ID}, "")
 	if err != nil {
 		return false, err
 	}
@@ -144,9 +144,13 @@ func (s *Search) ReadEpisodeSearchResults(ctx context.Context, search *ent.TVSea
 			return nil, problem(http.StatusNotFound, "not_found", "Indexer not found.")
 		}
 	}
+	torrentConfigured, err := tvTorrentConfigured(ctx, catalog)
+	if err != nil {
+		return nil, err
+	}
 	// These rows use UTC timestamps. SQLite compares its timestamp strings
 	// lexically, so the query must use the same time basis as the write.
-	releases, err := managed.ManagedSearchResultsAt(ctx, catalog, search.ID, indexerID, time.Now().UTC())
+	releases, err := managed.ManagedSearchResultsAt(ctx, catalog, search.ID, indexerID, time.Now().UTC(), torrentConfigured)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +206,7 @@ func (work searchAttempt) episode(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if eval.sharedFile || !eval.compiled.Wanted(ctx, eval.target) {
+	if eval.target.PartialFileCoverage || !eval.compiled.Wanted(ctx, eval.target) {
 		return work.failTVSearch(ctx, search.ID, nil)
 	}
 	if _, criteria.Aliases, err = SceneTitles(ctx, catalog, series.Edges.Entity.ID, criteria.Season); err != nil {
@@ -402,22 +406,27 @@ func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, cat
 	if err != nil {
 		return nil, err
 	}
-	incumbents, err := loadTVIncumbents(ctx, engine, catalog, slot.Edges.TitleSlot, []int64{slot.ID}, ownRelease)
+	incumbents, err := loadTVIncumbents(ctx, engine, catalog, []int64{slot.ID}, ownRelease)
 	if err != nil {
 		return nil, err
 	}
 	target.Incumbents = incumbents.bySlot[slot.ID]
+	target.PartialFileCoverage = incumbents.shared[slot.ID]
 	target.Imported = incumbents.wasImported
 	options, err := EpisodeEvaluationOptions(ctx, catalog, slot.Edges.TitleSlot, now)
 	if err != nil {
 		return nil, err
 	}
-	settings, err := torrenttransport.ReadSettings(ctx, catalog)
+	torrentConfigured, err := tvTorrentConfigured(ctx, catalog)
 	if err != nil {
 		return nil, err
 	}
-	torrentConfigured := torrenttransport.HasCredentials(settings) && settings.Mode != torrentclient.Mode(torrenttransport.BlackholeMode)
-	return &episodeEvaluation{engine: engine, torrentConfigured: torrentConfigured, compiled: compiled, sharedFile: incumbents.shared[slot.ID], profile: profile, target: target, profileGen: profile.Version, options: options}, nil
+	return &episodeEvaluation{engine: engine, torrentConfigured: torrentConfigured, compiled: compiled, profile: profile, target: target, profileGen: profile.Version, options: options}, nil
+}
+
+func tvTorrentConfigured(ctx context.Context, catalog *ent.Client) (bool, error) {
+	settings, err := torrenttransport.ReadSettings(ctx, catalog)
+	return torrenttransport.HasCredentials(settings) && settings.Mode != torrentclient.Mode(torrenttransport.BlackholeMode), err
 }
 
 // EpisodeEvaluationOptions resolves the per-placement evaluation options of a

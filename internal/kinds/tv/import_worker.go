@@ -81,19 +81,16 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 	case sample.Detail != "":
 		return work.BlockImport(ctx, row, sample.Detail)
 	}
-	// An upgrade replaces the episode's file (IMP-032, IMP-044).
-	var upgrade *importing.UpgradePlan
-	if slot.Coverage == itemslot.CoverageComplete {
-		var code importpipeline.Code
-		upgrade, code, err = work.planUpgrade(ctx, row, slotID, row.ID)
-		switch {
-		case err != nil:
-			return err
-		case code != "":
-			return work.BlockImport(ctx, row, string(code))
-		case upgrade == nil:
-			return work.BlockImport(ctx, row, tvImportRefusal(tvcatalog.ErrTVImportSlotCovered))
-		}
+	// A restart-time scan can mark a retired file missing. Reopen the
+	// retire journal even when that scan changed the slot's coverage.
+	upgrade, code, err := work.planUpgrade(ctx, row, slotID, row.ID)
+	switch {
+	case err != nil:
+		return err
+	case code != "":
+		return work.BlockImport(ctx, row, string(code))
+	case upgrade == nil && slot.Coverage == itemslot.CoverageComplete:
+		return work.BlockImport(ctx, row, tvImportRefusal(tvcatalog.ErrTVImportSlotCovered))
 	}
 
 	// The importing phase guarantees a complete journal.

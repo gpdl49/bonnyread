@@ -6,12 +6,15 @@
 package tv
 
 import (
-	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
+	"errors"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/dlclark/regexp2"
+
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 )
 
 type Quality = releaseparser.TVQuality
@@ -170,11 +173,7 @@ func ParseAttributes(title string) (Attributes, error) {
 		return Attributes{}, ErrInvalidTitle
 	}
 	m := &matcher{}
-	name := strings.TrimSpace(title)
-	q, revision, namedSource := m.parseQualityName(name)
-	if q == qUnknown && !strings.ContainsAny(name, "\"<>|\x00") {
-		q = extensionQuality(filepath.Ext(name))
-	}
+	q, revision, namedSource := m.qualityAttributes(title, true)
 	group := m.releaseGroup(title)
 	if m.err != nil {
 		return Attributes{}, m.err
@@ -182,9 +181,41 @@ func ParseAttributes(title string) (Attributes, error) {
 	return Attributes{Quality: q.project(), Revision: revision, Group: group, NamedSource: namedSource}, nil
 }
 
-func (m *matcher) parseQualityName(name string) (quality, Revision, bool) {
+// ParseCutoffQuality reads the quality evidence that file cutoff checks need.
+// Reversed titles still go through the full normalization used by Parse.
+func ParseCutoffQuality(title string) (Quality, bool, error) {
+	if len(title) > maxTitleBytes || !utf8.ValidString(title) {
+		return Quality{}, false, ErrInvalidTitle
+	}
+	m := &matcher{}
+	if m.find(reversedTitle, title) != nil {
+		parsed, err := Parse(title)
+		if err != nil && !errors.Is(err, ErrNotParsed) {
+			return Quality{}, false, err
+		}
+		if parsed.Name != "" {
+			title = parsed.Name
+		}
+	}
+	q, _, named := m.qualityAttributes(title, false)
+	return q.project(), named, m.err
+}
+
+func (m *matcher) qualityAttributes(title string, withRevision bool) (quality, Revision, bool) {
+	name := strings.TrimSpace(title)
+	q, revision, named := m.parseQualityName(name, withRevision)
+	if q == qUnknown && !strings.ContainsAny(name, "\"<>|\x00") {
+		q = extensionQuality(filepath.Ext(name))
+	}
+	return q, revision, named
+}
+
+func (m *matcher) parseQualityName(name string, withRevision bool) (quality, Revision, bool) {
 	normalized := strings.TrimSpace(strings.ReplaceAll(name, "_", " "))
-	revision := m.revision(name, normalized)
+	var revision Revision
+	if withRevision {
+		revision = m.revision(name, normalized)
+	}
 	if m.find(rawHD, normalized) != nil {
 		return qRawHD, revision, true
 	}

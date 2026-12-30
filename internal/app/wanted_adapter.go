@@ -39,8 +39,8 @@ func (app *App) newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 func (app *App) newCutoffBatch(client *ent.Client) wanted.CutoffBatch {
 	return wanted.NewCutoffBatch(client, func(ctx context.Context, profile *ent.QualityProfile, kind string) (*evaluate.Compiled, error) {
 		return evaluation.CompileProfileForDomain(ctx, app.releaseParser, client, profile, kind)
-	}, func(ctx context.Context, files []*ent.CatalogFile, kind string) (map[int64]evaluate.Incumbent, error) {
-		return importing.FileHolders(ctx, app.releaseParser, client, files, kind)
+	}, func(ctx context.Context, files []*ent.CatalogFile, kind string, scores bool) (map[int64]evaluate.Incumbent, error) {
+		return importing.CutoffFileHolders(ctx, app.releaseParser, client, files, kind, scores)
 	})
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -24,6 +23,7 @@ import (
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/recycle"
+	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
@@ -172,10 +172,6 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 		}
 		if shared {
 			return nil, importpipeline.AlreadyImported, nil
-		}
-		set, err = retirementExtras(ctx, catalog, set)
-		if err != nil {
-			return nil, "", err
 		}
 		err = db.Transact(ctx, func(tx *store.Tx) error {
 			if err := checkFence(ctx, tx); err != nil {
@@ -361,27 +357,31 @@ func RecordRetired(ctx context.Context, tx *store.Tx, plan *UpgradePlan, now tim
 		return nil, nil, ErrSharedRetirement
 	}
 	for i, f := range journal {
-		var row *ent.CatalogFile
-		if f.FileID != 0 {
-			row, err = tx.Catalog.CatalogFile.Get(ctx, f.FileID)
-			if ent.IsNotFound(err) {
-				continue
-			}
-			if err != nil {
-				return nil, nil, err
-			}
-			notice, err := fileDeletedNotice(ctx, tx, row)
-			if err != nil {
-				return nil, nil, err
-			}
-			if err := tx.Catalog.CatalogFile.DeleteOne(row).Exec(ctx); err != nil {
-				return nil, nil, err
-			}
-			if err := notice(); err != nil {
-				return nil, nil, err
-			}
-			slots = append(slots, plan.target.ItemSlotID)
+		row, err := tx.Catalog.CatalogFile.Get(ctx, f.FileID)
+		if ent.IsNotFound(err) {
+			continue
 		}
+		if err != nil {
+			return nil, nil, err
+		}
+		links, err := tx.Catalog.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(row.ID)).All(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, link := range links {
+			slots = append(slots, link.ItemSlotID)
+		}
+		notice, err := fileDeletedNotice(ctx, tx, row)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := tx.Catalog.CatalogFile.DeleteOne(row).Exec(ctx); err != nil {
+			return nil, nil, err
+		}
+		if err := notice(); err != nil {
+			return nil, nil, err
+		}
+		record := RetiredRecord{file: row}
 		root := plan.roots[f.RootID]
 		bin := binFor(roots, global, f.RootID)
 		if root != nil && bin.path != "" && f.BinPath == "" {
@@ -399,9 +399,8 @@ func RecordRetired(ctx context.Context, tx *store.Tx, plan *UpgradePlan, now tim
 				journal[i].Bin, journal[i].BinPath = bin.path, target
 			}
 		}
-		if row != nil {
-			out = append(out, RetiredRecord{file: row, binPath: journal[i].BinPath})
-		}
+		record.binPath = journal[i].BinPath
+		out = append(out, record)
 	}
 	if err := tx.Catalog.DownloadTarget.UpdateOneID(plan.target.ID).SetRetire(journal).Exec(ctx); err != nil {
 		return nil, nil, err

@@ -45,7 +45,7 @@ type library struct {
 
 func at(d time.Duration) *time.Time { t := now.Add(d); return &t }
 
-func seed(t *testing.T, ctx context.Context, c *ent.Client) *library {
+func seed(t testing.TB, ctx context.Context, c *ent.Client) *library {
 	t.Helper()
 	c.RootFolder.Create().SetID("tv").SetPath("/library/tv").SetMediaKind(rootfolder.MediaKindTv).SetMarker(uuid.New()).ExecX(ctx)
 	c.RootFolder.Create().SetID("movies").SetPath("/library/movies").SetMediaKind(rootfolder.MediaKindMovie).SetMarker(uuid.New()).ExecX(ctx)

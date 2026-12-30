@@ -318,6 +318,9 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 	case evaluation.HasFailedFinding(checked, evaluate.FreeSpace):
 		return problem(http.StatusUnprocessableEntity, "minimum_free_space", "There is insufficient free space for this release.")
 	default:
+		if slices.ContainsFunc(eval.target.Incumbents, func(holder evaluate.Incumbent) bool { return holder.Kind == evaluate.InFlight }) {
+			return GrabClaimProblem(store.ErrTVSlotBusy)
+		}
 		return problem(http.StatusUnprocessableEntity, "release_rejected", "The current TV episode and profile rejected this release.")
 	}
 }
