@@ -9,6 +9,7 @@ import (
 
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,6 +24,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv/importplan"
 	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
@@ -251,12 +253,14 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 	}
 	var journal []*ent.TVPackPlacement
 	var plan tvimportplan.Plan
+	var sampleInputs map[int64]packSampleInput
 	err = work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
 		journal, err = ReadPackJournal(ctx, tx.Catalog, row.ID)
 		if err != nil || len(journal) != 0 {
 			return err
 		}
 		plan, err = tvimportplan.Build(work.app.runtime.Parser, snapshot.auth, snapshot.current, payload)
+		sampleInputs = snapshot.samples
 		return err
 	})
 	if err != nil || len(journal) != 0 {
@@ -264,6 +268,7 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 	}
 
 	fingerprints := make(map[string]placement.Fingerprint, len(plan.Placements))
+	var overrides []importpipeline.Code
 	for _, op := range plan.Placements {
 		source := filepath.Join(directory, filepath.FromSlash(op.Source))
 		fingerprint, err := work.app.runtime.Files.Inspect(ctx, source)
@@ -271,6 +276,11 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 			return nil, err
 		}
 		fingerprints[op.Source] = fingerprint
+		accepted, err := work.checkPackSamples(ctx, row, source, op.Episodes, sampleInputs)
+		if err != nil {
+			return nil, err
+		}
+		overrides = append(overrides, accepted...)
 	}
 
 	err = work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
@@ -283,16 +293,23 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 			return err
 		}
 		defer root.Close()
-		plan, err := tvimportplan.Build(work.app.runtime.Parser, snapshot.auth, snapshot.current, payload)
+		fresh, err := tvimportplan.Build(work.app.runtime.Parser, snapshot.auth, snapshot.current, payload)
 		if err != nil {
 			return err
+		}
+		if !maps.Equal(sampleInputs, snapshot.samples) || len(fresh.Placements) != len(plan.Placements) {
+			return ErrPackStale
 		}
 		paths, err := packCatalogPaths(ctx, tx.Catalog, snapshot.root.ID)
 		if err != nil {
 			return err
 		}
-		creates := make([]*ent.TVPackPlacementCreate, 0, len(plan.Placements))
-		for i, op := range plan.Placements {
+		creates := make([]*ent.TVPackPlacementCreate, 0, len(fresh.Placements))
+		for i, op := range fresh.Placements {
+			checked := plan.Placements[i]
+			if checked.Source != op.Source || !slices.Equal(checked.Episodes, op.Episodes) {
+				return ErrPackStale
+			}
 			ids := make([]int64, 0, len(op.Episodes))
 			for _, episode := range op.Episodes {
 				ids = append(ids, snapshot.gains[episode.ItemID].ID)
@@ -316,7 +333,10 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 				SetSha256(fingerprint.SHA256).SetSizeBytes(fingerprint.Size).SetItemSlotIds(ids))
 		}
 		journal, err = tx.Catalog.TVPackPlacement.CreateBulk(creates...).Save(ctx)
-		return err
+		if err != nil {
+			return err
+		}
+		return recordPackOverrides(ctx, tx, row.ID, overrides)
 	})
 	return journal, err
 }

@@ -13,7 +13,8 @@ func (app *App) tvPacks() *tv.Packs {
 		NodeID: app.nodeID, DownloadDir: app.downloadDir, StateDir: app.stateDir, UsenetTarget: app.nzbfastTarget,
 		Roots: &app.rootMu, RootWait: rootSlotWait, Files: app.files, Downloader: app.downloader, Parser: app.releaseParser,
 	}, tv.PackPorts{
-		Clock: app.clock, DownloadSpace: app.downloadSpace, FetchIndexerPayload: app.managed.FetchIndexerPayload,
+		ProbeSource: app.probeSource,
+		Clock:       app.clock, DownloadSpace: app.downloadSpace, FetchIndexerPayload: app.managed.FetchIndexerPayload,
 		IndexerProblem: httpapi.ManagedProblem,
 		ValidationRefused: func(err error) bool {
 			var refusal *httpapi.Problem
