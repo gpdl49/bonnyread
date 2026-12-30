@@ -61,9 +61,7 @@ type PolicySubject struct {
 func TorrentPolicySubject(adapter dlclient.TorrentAdapter, MediaKind string) PolicySubject {
 	subject := PolicySubject{Caps: adapter.Caps(), ClientID: PolicyClientTorrent, PollID: torrenttransport.MovieClientID,
 		MediaKind: MediaKind, Blackhole: adapter.Kind == dlclient.Blackhole}
-	if status, ok := adapter.Transport.(interface {
-		TorrentDisconnected(context.Context) (bool, error)
-	}); ok {
+	if status, ok := adapter.Connectivity(); ok {
 		subject.connectivity = status.TorrentDisconnected
 	}
 	// The adapter implements every optional interface; Caps says which ones

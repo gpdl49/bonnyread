@@ -53,6 +53,10 @@ type (
 	TorrentReannouncer interface {
 		Reannounce(ctx context.Context, hash string) error
 	}
+	// TorrentConnectivity reports the torrent daemon's outbound connection state.
+	TorrentConnectivity interface {
+		TorrentDisconnected(context.Context) (bool, error)
+	}
 	// TorrentFileSelector lists one torrent's files and skips file indexes.
 	// Files of a magnet still fetching metadata is an empty list.
 	TorrentFileSelector interface {
@@ -105,6 +109,12 @@ func (a TorrentAdapter) capabilitySource() TorrentTransport {
 		return source.TorrentCapabilities()
 	}
 	return a.Transport
+}
+
+// Connectivity returns the optional daemon connectivity reporter.
+func (a TorrentAdapter) Connectivity() (TorrentConnectivity, bool) {
+	status, ok := a.capabilitySource().(TorrentConnectivity)
+	return status, ok
 }
 
 func (a TorrentAdapter) Caps() Caps {

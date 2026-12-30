@@ -32,12 +32,20 @@ func TestDownloadNetworkOutageWithTorrentClient(t *testing.T) {
 		config := rootFolderTestConfig(t, false)
 		config.Database = database
 		app := openTestApp(t, config)
-		fake := qbtest.New(app.downloadDir, qbittorrent.Cookie)
+		const remoteDownloads = "/client/downloads"
+		fake := qbtest.New(remoteDownloads, qbittorrent.Cookie)
 		t.Cleanup(fake.Close)
 		configureFakeTorrent(t, app, fake)
+		if err := app.store.Catalog.DownloadPathMapping.Create().SetID("torrent-0").SetClient(torrenttransport.PathClientTorrent).
+			SetPosition(0).SetRemotePrefix(remoteDownloads).SetLocalPrefix(app.downloadDir).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
 		connection, err := app.torrentClient(ctx)
 		if err != nil || connection == nil {
 			t.Fatalf("fake torrent connection: %v", err)
+		}
+		if _, ok := connection.Adapter.Transport.(dlclient.TorrentCapabilitySource); !ok {
+			t.Fatal("torrent client path mapping was not applied")
 		}
 		for _, condition := range []policy.Condition{policy.NoProgress, policy.Metadata, policy.SlowSpeed,
 			policy.SlowETA, policy.Unregistered, policy.NoSeeders} {
