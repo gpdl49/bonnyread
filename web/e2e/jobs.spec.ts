@@ -38,11 +38,12 @@ test('the jobs page filters and requests cancellation', async ({ page, stack }) 
   await signIn(page, stack);
   await page.getByRole('link', { name: 'Jobs', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Jobs', exact: true })).toBeVisible();
-  await expect(page.getByText('Run health check', { exact: true })).toBeVisible();
-  await expect(page.getByText('Housekeeping', { exact: true })).toBeVisible();
+  const records = page.getByRole('region', { name: 'Job history' }).getByRole('listitem');
+  await expect(records.getByText('Run health check', { exact: true })).toBeVisible();
+  await expect(records.getByText('Housekeeping', { exact: true })).toBeVisible();
   await page.getByLabel('State', { exact: true }).selectOption('scheduled');
   await page.getByRole('button', { name: 'Apply filters' }).click();
-  await expect(page.getByText('Run health check', { exact: true })).toHaveCount(0);
+  await expect(records.getByText('Run health check', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /Cancel job 94001/ }).click();
   await expect(page.getByRole('button', { name: 'Keep job' })).toBeFocused();
   await expect(page.getByText('Skip this run. Future runs keep their schedule.')).toBeVisible();
@@ -51,5 +52,5 @@ test('the jobs page filters and requests cancellation', async ({ page, stack }) 
   await expect(page.getByText('No jobs match these filters.')).toBeVisible();
   await page.getByLabel('State', { exact: true }).selectOption('cancelled');
   await page.getByRole('button', { name: 'Apply filters' }).click();
-  await expect(page.getByText('Cancelled', { exact: true }).last()).toBeVisible();
+  await expect(records.getByText('Cancelled', { exact: true })).toBeVisible();
 });

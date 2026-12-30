@@ -165,15 +165,6 @@ func (app *App) cancelJob(ctx context.Context, call httpapi.Call) (httpapi.Reply
 				Action: "job.cancel", OperationID: call.Operation, TargetType: "job", TargetID: jobID, Outcome: auditevent.OutcomeDenied,
 			})
 		}
-		// Lock before deciding readiness. Work that won the same lock can
-		// finish first, and cancellation then returns a conflict.
-		err := jobs.Lock(ctx, tx, id)
-		if errors.Is(err, rivertype.ErrNotFound) {
-			return refuse("", missingJob())
-		}
-		if err != nil {
-			return err
-		}
 		job, err := app.visibleJob(ctx, tx, p, id)
 		var requestErr *httpapi.Problem
 		if errors.As(err, &requestErr) && requestErr.Status == http.StatusNotFound {
@@ -198,6 +189,17 @@ func (app *App) cancelJob(ctx context.Context, call httpapi.Call) (httpapi.Reply
 				return err
 			}
 		case !ent.IsNotFound(err):
+			return err
+		}
+		// Check visibility first, then serialize with River completion.
+		// Re-read the state under the row lock before deciding the outcome.
+		if err := jobs.Lock(ctx, tx, id); errors.Is(err, rivertype.ErrNotFound) {
+			return refuse("", missingJob())
+		} else if err != nil {
+			return err
+		}
+		job.JobRow, err = app.store.Queue.JobGetTx(ctx, tx.SQL, id)
+		if err != nil {
 			return err
 		}
 		_, reason, err := app.jobCancellation(ctx, tx, job)

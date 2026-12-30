@@ -239,3 +239,81 @@ func TestJobsCancelRacesWithCompletion(t *testing.T) {
 		}
 	})
 }
+
+func TestJobsCancelTVPackKeepsAddIntent(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		for _, state := range []string{"queued", "running", "client-accepted"} {
+			t.Run(state, func(t *testing.T) {
+				f, ctx := newTVPackWorkerFixture(t, database)
+				web := f.http()
+				id := f.queuePack(ctx)
+				var job *river.Job[tvPackArgs]
+				if state != "queued" {
+					job = f.startPack(id)
+				}
+				accepted := state == "client-accepted"
+				if accepted {
+					f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
+						_, err := tx.ClaimTVAddIntent(ctx, f.pack.ID, f.pack.Version)
+						return err
+					}))
+					_, err := f.app.downloader.(tvDownloader).AddForCategory(ctx, f.category, f.pack.ID, []byte(tvFlowNZB))
+					f.must(err)
+				}
+				web.expect(web.call(http.MethodPost, fmt.Sprintf("/api/v1/jobs/%d/cancel", id), "", web.owner), http.StatusOK, "")
+				if accepted {
+					f.wantPack(download.PhaseSubmissionUnknown, "add_response_unknown", true)
+				} else {
+					f.wantPack(download.PhaseAbandoned, "grab_cancelled", false)
+				}
+				if job != nil {
+					if _, err := f.app.store.Claim(ctx, "tv_pack:"+f.pack.ID, job.JobRow); !errors.Is(err, store.ErrStaleClaim) {
+						t.Fatalf("cancelled pack job could still claim: %v", err)
+					}
+				}
+				if accepted && f.count("addfile") != 1 || !accepted && f.count("addfile") != 0 {
+					t.Fatalf("cancel issued an add: %d", f.count("addfile"))
+				}
+			})
+		}
+	})
+}
+
+func TestJobsCancelTVSearchTerminatesSearch(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		for _, state := range []string{"queued", "running"} {
+			t.Run(state, func(t *testing.T) {
+				f := newTVWorkerFixture(t, database)
+				ctx := t.Context()
+				web := f.http()
+				id := uuid.NewString()
+				db := f.app.store
+				f.must(db.Catalog.TVSearch.Create().SetID(id).SetItemSlotID(f.slot.ID).Exec(ctx))
+				inserted, err := db.Queue.Insert(ctx, workArgs{Action: tvSearchAction, Target: id}, nil)
+				f.must(err)
+				jobID := inserted.Job.ID
+				var fence store.Fence
+				var job *rivertype.JobRow
+				if state == "running" {
+					_, err := db.State.DB.ExecContext(ctx, store.Bind(db.IsPostgres(),
+						"UPDATE river_job SET state='running', attempt=1, attempted_at=CURRENT_TIMESTAMP WHERE id=?"), jobID)
+					f.must(err)
+					job, err = db.Queue.JobGet(ctx, jobID)
+					f.must(err)
+					fence, err = db.Claim(ctx, "tv_search:"+id, job)
+					f.must(err)
+				}
+				web.expect(web.call(http.MethodPost, fmt.Sprintf("/api/v1/jobs/%d/cancel", jobID), "", web.owner), http.StatusOK, "")
+				if got := db.Catalog.TVSearch.GetX(ctx, id).State; got != tvsearch.StateFailed {
+					t.Fatalf("search left waiting: %s", got)
+				}
+				if job != nil {
+					err := db.Transact(ctx, func(tx *store.Tx) error { return db.CheckFence(ctx, tx, fence, job) })
+					if !errors.Is(err, store.ErrStaleClaim) {
+						t.Fatalf("cancelled search could still commit: %v", err)
+					}
+				}
+			})
+		}
+	})
+}
