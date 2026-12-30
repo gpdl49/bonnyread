@@ -144,7 +144,7 @@ func (op *importOperation) transferJournal(ctx context.Context, effect *placemen
 		if err := op.advance(ctx, importop.StateStaged, importop.StateTransformed); err != nil {
 			return err
 		}
-		if op.row.State != importop.StateCommitted && retire != nil {
+		if retire != nil {
 			if err := op.db.Transact(ctx, func(tx *store.Tx) error { return op.fence(ctx, tx) }); err != nil {
 				return err
 			}

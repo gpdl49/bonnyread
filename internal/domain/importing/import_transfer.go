@@ -167,7 +167,7 @@ func PlaceImport(ctx context.Context, db *store.Store, stateDir, owner string, f
 	}
 	suppressWatch(root.ID, effect.Destination)
 	transfer, placeErr := commit(ctx, effect)
-	if placeErr != nil && upgrade != nil && op.row.State != importop.StateCommitted && !errors.Is(placeErr, store.ErrStaleClaim) {
+	if placeErr != nil && upgrade != nil && !errors.Is(placeErr, store.ErrStaleClaim) {
 		if err := db.Transact(ctx, func(tx *store.Tx) error { return fence(ctx, tx) }); err != nil {
 			return placement.Transfer{}, errors.Join(placeErr, err)
 		}
