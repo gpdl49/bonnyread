@@ -126,7 +126,7 @@ func TestTVPackDownloadsMigration(t *testing.T) {
 		wantPhase := []download.Phase{download.PhaseSubmitting, download.PhaseImporting, download.PhaseImported, download.PhaseImportBlocked, download.PhaseFailed}
 		wantTargets := [][]int64{{420}, {422, 423}, {424, 425}, {426}, {427}}
 		for i, g := range grabs {
-			row, err := ReadTVPack(ctx, c, g.id)
+			row, err := downloadrow.ReadTVPack(ctx, c, g.id)
 			if err != nil {
 				t.Fatalf("pack %s: %v", g.id, err)
 			}
@@ -181,7 +181,7 @@ func TestTVPackDownloadsMigration(t *testing.T) {
 			}
 		}
 		// Migrated rows move only through the compare-and-swap (DLD-043).
-		blocked, err := ReadTVPack(ctx, c, grabs[3].id)
+		blocked, err := downloadrow.ReadTVPack(ctx, c, grabs[3].id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -200,7 +200,7 @@ func TestTVPackDownloadsMigration(t *testing.T) {
 		if c.DownloadTarget.Query().Where(downloadrow.InFlightTargets(426)).ExistX(ctx) {
 			t.Error("failed pack still in flight")
 		}
-		if _, err := ReadTVPack(ctx, c, "missing"); !ent.IsNotFound(err) {
+		if _, err := downloadrow.ReadTVPack(ctx, c, "missing"); !ent.IsNotFound(err) {
 			t.Errorf("missing pack = %v", err)
 		}
 	})

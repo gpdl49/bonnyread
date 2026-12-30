@@ -1,6 +1,11 @@
 package tv
 
 import (
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	"context"
@@ -90,6 +95,41 @@ func (s *Search) CreateSeasonSearch(ctx context.Context, tx *store.Tx, args work
 	job, err := s.enqueue(ctx, tx, args, 0)
 	if err != nil {
 		return nil, err
+	}
+	return job, nil
+}
+
+func ScopeSeasonReplay(key, hash string, args workflow.Args) (string, string) {
+	if key != "" {
+		// Operation keys are stored in a shared table. Scope the key to the
+		// requester and bind replay to the resolved placement and root.
+		key = "tv-season:" + args.Requester + ":" + key
+		hash += ":" + args.TVSeasonPlacement + ":" + args.TVSeasonRoot
+	}
+	return key, hash
+}
+
+func (s *Search) ReadSeasonSearchJob(ctx context.Context, jobID, requester string) (*rivertype.JobRow, error) {
+	id, err := ParseCatalogID(jobID)
+	if err != nil {
+		return nil, err
+	}
+	job, err := s.db.Queue.JobGet(ctx, id)
+	if errors.Is(err, rivertype.ErrNotFound) {
+		return nil, SeasonSearchNotFound()
+	}
+	if err != nil {
+		return nil, err
+	}
+	var args workflow.Args
+	if job.Kind != args.Kind() || json.Unmarshal(job.EncodedArgs, &args) != nil || args.Action != workflow.TVSeasonSearchAction {
+		return nil, SeasonSearchNotFound()
+	}
+	if err := s.AuthorizeSeasonSearchJob(ctx, s.db.Catalog, args, requester); err != nil {
+		return nil, err
+	}
+	if time.Since(job.CreatedAt) > managed.IndexerSearchTTL {
+		return nil, problem(http.StatusUnprocessableEntity, "search_expired", "Season search results have expired.")
 	}
 	return job, nil
 }

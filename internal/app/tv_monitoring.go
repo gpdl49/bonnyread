@@ -120,18 +120,6 @@ func tvEpisodeReply(row tv.Episode) gen.TVEpisode {
 	return result
 }
 
-// R8d composes the catalogue's remaining wire adapters.
-func tvSeriesRecord(ctx context.Context, catalog *ent.Client, seriesID int64) (*ent.ExternalID, error) {
-	row, err := tv.SeriesRecord(ctx, catalog, seriesID)
-	return row, tvProblem(err)
-}
-
-var (
-	configuredTVPlacement = tv.ConfiguredPlacement
-	configuredTVProfile   = tv.ConfiguredProfile
-	withTVTitle           = tv.WithTitle
-)
-
 // listTVWanted lists missing episodes of the TV monitoring slot. It keeps
 // its contract and reads the shared missing query (DOM-088).
 func (app *App) listTVWanted(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {

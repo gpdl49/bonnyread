@@ -55,9 +55,9 @@ func testTVMonitoring(t *testing.T, db *store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := store.TVMonitoringInput{SeriesID: series.ID, EpisodeID: first.ID, QualityProfileID: profile.ID,
+	input := model.TVMonitoringInput{SeriesID: series.ID, EpisodeID: first.ID, QualityProfileID: profile.ID,
 		RootFolderID: rootID, SlotDefinitionID: slotID, Path: "The Paper Lighthouse"}
-	set := func(input store.TVMonitoringInput) (row *ent.ItemSlot, changed bool, err error) {
+	set := func(input model.TVMonitoringInput) (row *ent.ItemSlot, changed bool, err error) {
 		err = db.Transact(ctx, func(tx *store.Tx) error {
 			row, changed, err = SetTVEpisodeMonitoring(ctx, tx, input)
 			return err
@@ -69,14 +69,14 @@ func testTVMonitoring(t *testing.T, db *store.Store) {
 	}
 	input.Monitored = true
 	for _, tc := range []struct {
-		mutate func(*store.TVMonitoringInput)
+		mutate func(*model.TVMonitoringInput)
 		want   error
 	}{
-		{func(in *store.TVMonitoringInput) { in.SeriesID++ }, store.ErrTVEpisodeNotInSeries},
-		{func(in *store.TVMonitoringInput) { in.Path = "../Outside" }, store.ErrTVMonitoringPathInvalid},
-		{func(in *store.TVMonitoringInput) { in.RootFolderID = "unknown" }, store.ErrTVMonitoringRootUnavailable},
-		{func(in *store.TVMonitoringInput) { in.QualityProfileID++ }, store.ErrTVMonitoringProfileUnavailable},
-		{func(in *store.TVMonitoringInput) { in.SlotDefinitionID = "wrong" }, store.ErrTVRootSlotMismatch},
+		{func(in *model.TVMonitoringInput) { in.SeriesID++ }, model.ErrTVEpisodeNotInSeries},
+		{func(in *model.TVMonitoringInput) { in.Path = "../Outside" }, model.ErrTVMonitoringPathInvalid},
+		{func(in *model.TVMonitoringInput) { in.RootFolderID = "unknown" }, model.ErrTVMonitoringRootUnavailable},
+		{func(in *model.TVMonitoringInput) { in.QualityProfileID++ }, model.ErrTVMonitoringProfileUnavailable},
+		{func(in *model.TVMonitoringInput) { in.SlotDefinitionID = "wrong" }, store.ErrTVRootSlotMismatch},
 	} {
 		invalid := input
 		tc.mutate(&invalid)
@@ -124,7 +124,7 @@ func testTVMonitoring(t *testing.T, db *store.Store) {
 		t.Fatalf("unmonitoring: %v, changed %t, %v", off, changed, err)
 	}
 	input.Monitored = true
-	if _, _, err := set(input); !errors.Is(err, store.ErrTVMonitoringRootUnavailable) {
+	if _, _, err := set(input); !errors.Is(err, model.ErrTVMonitoringRootUnavailable) {
 		t.Fatalf("allowed monitoring with read-only placement: %v", err)
 	}
 	setReadOnly(false)

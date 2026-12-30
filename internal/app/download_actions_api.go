@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvkind "github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
@@ -83,7 +84,7 @@ func (app *App) importRunning(ctx context.Context, tx *store.Tx, id string) (boo
 		return true, nil
 	}
 	// A season pack places its files in its own import job (D30).
-	jobs, err = app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(tvPackImportArgs{}.Kind()).First(1).
+	jobs, err = app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(tv.PackImportArgs{}.Kind()).First(1).
 		States("running").Where(`args ->> 'grabId' = @target`, river.NamedArgs{"target": id}))
 	if err != nil {
 		return false, err

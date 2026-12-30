@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
@@ -118,7 +119,7 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 			}
 			t.Fatalf("automatic pack result %+v", result)
 		}
-		row, err := store.ReadTVPack(ctx, db, result.Grabbed[0].ID)
+		row, err := downloadrow.ReadTVPack(ctx, db, result.Grabbed[0].ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,7 +137,7 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 		if decision.Verdict != grabdecision.VerdictGrabbed || decision.DownloadID == nil || *decision.DownloadID != row.ID {
 			t.Fatalf("pack decision %+v", decision)
 		}
-		jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackArgs{}).Kind()))
+		jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.PackArgs{}).Kind()))
 		if err != nil || len(jobs.Jobs) != 1 {
 			t.Fatalf("automatic pack queued %v submission jobs (%v)", jobs, err)
 		}
@@ -144,7 +145,7 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 		// The submission worker revalidates under the server's authority:
 		// no principal at all, as when the job runs.
 		if err := app.store.Transact(t.Context(), func(tx *store.Tx) error {
-			return tvPackAttempt{app: app}.validate(t.Context(), tx, row, indexerRow)
+			return app.tvPacks().ValidateSubmission(t.Context(), tx, row, indexerRow)
 		}); err != nil {
 			t.Fatalf("automatic pack failed revalidation: %v", err)
 		}

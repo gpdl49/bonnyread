@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
+
 	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
@@ -88,7 +90,7 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 		}
 
 		// These steps stop long before the migration that adds these columns.
-		addLaterItemSlotColumns(t, db)
+		storetest.AddLaterItemSlotColumns(t, db)
 		fixture := seedTVAcquisition(t, old)
 		insertLegacyTVActive(t, db, engine == dialect.Postgres, fixture.second.ID, "pre-pack-active")
 		before := dumpTestTable(t, db, "tv_downloads")

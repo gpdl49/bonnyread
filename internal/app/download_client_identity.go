@@ -5,8 +5,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
-	"github.com/riverqueue/river"
-
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -50,7 +48,7 @@ func (work attempt) blockClientSubmission(ctx context.Context, row *ent.Download
 // the routing change before calling Add. If this write cannot commit, the
 // original intent remains observation-only.
 func (work attempt) deferClientSubmission(ctx context.Context, row *ent.Download, unsent bool) error {
-	return waitForClientTarget(ctx, work.app.store, work.fence, work.job, func(tx *store.Tx) error {
+	return workflow.WaitForClientTarget(ctx, work.app.store, work.fence, work.job, func(tx *store.Tx) error {
 		if err := work.checkKeys(ctx, tx); err != nil {
 			return err
 		}
@@ -63,11 +61,6 @@ func (work attempt) deferClientSubmission(ctx context.Context, row *ent.Download
 		}
 		return recordBlockedSubmission(ctx, tx, row)
 	})
-}
-
-// R8c switches the pack worker to workflow.WaitForClientTarget.
-func waitForClientTarget[T river.JobArgs](ctx context.Context, db *store.Store, fence store.Fence, job *river.Job[T], record func(*store.Tx) error) error {
-	return workflow.WaitForClientTarget(ctx, db, fence, job, record)
 }
 
 // Reconcile old job arguments with the Download. Some torrent jobs already

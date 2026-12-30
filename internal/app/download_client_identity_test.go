@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +12,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
@@ -496,7 +498,7 @@ func TestNZBFastPackResumesAfterClientRestore(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
 		f, ctx := newTVPackWorkerFixture(t, db)
 		jobID := f.queuePack(ctx)
-		worker := &tvPackWorker{app: f.app}
+		worker := tv.NewPackWorker(f.app.tvPacks)
 		requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
 		f.wantPack(download.PhaseDownloading, "add_acknowledged", true)
 		target := f.app.nzbfastTarget
@@ -520,7 +522,7 @@ func TestNZBFastPackResumesAfterClientRestore(t *testing.T) {
 		f.must(worker.Work(f.workCtx, f.startPack(jobID)))
 		f.wantPack(download.PhaseImporting, "history_settled", true)
 		importID := queueImportPack(t, f.app, ctx, f.pack.ID)
-		importer := &tvPackImportWorker{app: f.app}
+		importer := tv.NewPackImportWorker(f.app.tvPacks)
 		f.must(importer.Work(f.workCtx, startPackImport(t, f.app.store, importID, f.pack.ID)))
 		if imported := f.app.store.Catalog.Download.GetX(ctx, f.pack.ID); imported.Phase != download.PhaseImported {
 			t.Fatalf("recovered pack phase = %s (%s)", imported.Phase, imported.Detail)

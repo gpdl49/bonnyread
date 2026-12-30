@@ -96,9 +96,9 @@ func tvImportRetryProblem(err error) error {
 		return problem(http.StatusConflict, "conflict", "This TV download was restored from a sanitized backup and cannot resume.")
 	case errors.Is(err, store.ErrTVTransitionForbidden), errors.Is(err, store.ErrTVJournalRequired):
 		return problem(http.StatusConflict, "conflict", "This TV download has no planned import to retry.")
-	case errors.Is(err, store.ErrTVImportTargetInvalid):
+	case errors.Is(err, tvcatalog.ErrTVImportTargetInvalid):
 		return problem(http.StatusConflict, "conflict", "The TV episode is no longer in the catalog.")
-	case errors.Is(err, store.ErrTVImportSlotCovered):
+	case errors.Is(err, tvcatalog.ErrTVImportSlotCovered):
 		return problem(http.StatusConflict, "conflict", "The TV episode already has a file.")
 	default:
 		return err

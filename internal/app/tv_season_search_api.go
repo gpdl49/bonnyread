@@ -3,15 +3,12 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
@@ -28,13 +25,9 @@ const (
 	tvSeasonSearchQueue = workflow.TVSeasonSearchQueue
 )
 
-func scopeTVSeasonReplay(call httpapi.Call, args workArgs) httpapi.Call {
-	if call.IdempotencyKey != "" {
-		// Operation keys are stored in a shared table. Scope the key to the
-		// requester and bind replay to the resolved placement and root.
-		call.IdempotencyKey = "tv-season:" + args.Requester + ":" + call.IdempotencyKey
-		call.RequestHash += ":" + args.TVSeasonPlacement + ":" + args.TVSeasonRoot
-	}
+// R8d binds scoped season replay keys to the HTTP call.
+func scopeTVSeasonReplay(call httpapi.Call, args workflow.Args) httpapi.Call {
+	call.IdempotencyKey, call.RequestHash = tv.ScopeSeasonReplay(call.IdempotencyKey, call.RequestHash, args)
 	return call
 }
 
@@ -57,26 +50,9 @@ func tvSeasonSearchJobBody(job *rivertype.JobRow) gen.TVSeasonSearchJob {
 }
 
 func (app *App) getTVSeasonSearch(ctx context.Context, jobID string) (httpapi.Reply, error) {
-	id, err := tvCatalogID(jobID)
+	job, err := app.tvSearch().ReadSeasonSearchJob(ctx, jobID, requestPrincipal(ctx).UserID)
 	if err != nil {
-		return httpapi.Reply{}, err
-	}
-	job, err := app.store.Queue.JobGet(ctx, id)
-	if errors.Is(err, rivertype.ErrNotFound) {
-		return httpapi.Reply{}, tv.SeasonSearchNotFound()
-	}
-	if err != nil {
-		return httpapi.Reply{}, err
-	}
-	var args workArgs
-	if job.Kind != args.Kind() || json.Unmarshal(job.EncodedArgs, &args) != nil || args.Action != tvSeasonSearchAction {
-		return httpapi.Reply{}, tv.SeasonSearchNotFound()
-	}
-	if err := app.tvSearch().AuthorizeSeasonSearchJob(ctx, app.store.Catalog, args, requestPrincipal(ctx).UserID); err != nil {
-		return httpapi.Reply{}, err
-	}
-	if time.Since(job.CreatedAt) > managed.IndexerSearchTTL {
-		return httpapi.Reply{}, problem(http.StatusUnprocessableEntity, "search_expired", "Season search results have expired.")
+		return httpapi.Reply{}, tvProblem(err)
 	}
 	body := tvSeasonSearchJobBody(job)
 	if job.State == rivertype.JobStateCompleted {

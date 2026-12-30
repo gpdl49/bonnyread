@@ -25,9 +25,11 @@ func (work *DownloadAttempt) CleanupClient(ctx context.Context) error {
 			remover, ok := work.downloader.(downloads.UsenetRemover)
 			return remover, ok
 		},
-		// TV pack verification stays on the R8c callback.
+		// Pack evidence is checked before releasing its imported source.
 		func(ctx context.Context, row *ent.Download) error {
-			err := importing.ReleaseImportedSource(ctx, work.search.db, work.roots.RLocker(), work.files, row, work.ports.VerifyPack)
+			err := importing.ReleaseImportedSource(ctx, work.search.db, work.roots.RLocker(), work.files, row, func(ctx context.Context, row *ent.Download) error {
+				return VerifyImportedPack(ctx, work.search.db.Catalog, row)
+			})
 			if errors.Is(err, placement.ErrConflict) {
 				return downloads.ErrUnverifiedImport
 			}

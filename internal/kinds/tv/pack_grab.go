@@ -2,6 +2,8 @@ package tv
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -70,7 +72,7 @@ func (s *Search) PreparePackGrabTx(ctx context.Context, tx *store.Tx, ref PackRe
 		if _, err := s.AuthorizePackGrab(ctx, tx.Catalog, prior.TitleSlotID, prior.RootFolderID, requester); err != nil {
 			return nil, false, err
 		}
-		row, err := store.ReadTVPack(ctx, tx.Catalog, prior.DownloadID)
+		row, err := downloadrow.ReadTVPack(ctx, tx.Catalog, prior.DownloadID)
 		if err != nil {
 			return nil, false, err
 		}
@@ -126,7 +128,7 @@ func (s *Search) PreparePackGrabTx(ctx context.Context, tx *store.Tx, ref PackRe
 	if err := s.RevalidatePackOffer(ctx, tx, placement, season, source.Edges.Indexer, release, ""); err != nil {
 		return nil, false, err
 	}
-	row, err := tx.ClaimTVPackGrab(ctx, jobID, job.CreatedAt, requester, release)
+	row, err := tvcatalog.ClaimTVPackGrab(ctx, tx, jobID, job.CreatedAt, requester, release)
 	if err != nil {
 		return nil, false, err
 	}
@@ -212,7 +214,7 @@ func (s *Search) RevalidatePackOffer(ctx context.Context, tx *store.Tx, placemen
 		return err
 	}
 	offer := snapshot.Offer
-	if err := tx.ValidateTVMonitoringBindings(ctx, store.TVMonitoringInput{RootFolderID: offer.RootID,
+	if err := tvcatalog.ValidateTVMonitoringBindings(ctx, tx, model.TVMonitoringInput{RootFolderID: offer.RootID,
 		SlotDefinitionID: offer.SlotDefinitionID, QualityProfileID: offer.QualityProfileID, Path: offer.Path}); err != nil {
 		return err
 	}

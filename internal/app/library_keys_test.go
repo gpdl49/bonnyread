@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -135,7 +137,7 @@ func TestLibraryActionsUseIOQueue(t *testing.T) {
 			t.Errorf("%s runs in %q, want %q", action, got, ioQueue)
 		}
 	}
-	if got := (tvPackImportArgs{}).InsertOpts().Queue; got != ioQueue {
+	if got := (tv.PackImportArgs{}).InsertOpts().Queue; got != ioQueue {
 		t.Errorf("tv_pack_import runs in %q, want %q", got, ioQueue)
 	}
 	for _, action := range []string{tvSubmitAction, tvObserveAction} {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -80,7 +81,7 @@ func newTVPackFixtureEpisodes(t *testing.T, database store.DatabaseConfig, count
 		})
 	}
 	f.must(app.store.Transact(ctx, func(tx *store.Tx) error {
-		f.pack, err = tx.ClaimTVPackGrab(ctx, 42, time.Now(), owner.ID, model.Release{
+		f.pack, err = tvcatalog.ClaimTVPackGrab(ctx, tx, 42, time.Now(), owner.ID, model.Release{
 			ID: managed.ManagedResultID(f.indexerID, strings.Repeat("a", 64)), Title: "Harbor.Signal.S01.1080p.WEB-DL.H264-Test",
 			SizeBytes: 1000000, Protocol: model.ProtocolUsenet, NZBURL: f.indexerURL + "/api?t=get&id=fixture", TVPack: &offer,
 		})
@@ -92,7 +93,7 @@ func newTVPackFixtureEpisodes(t *testing.T, database store.DatabaseConfig, count
 	return f, ctx
 }
 
-func (f *tvWorkerFixture) startPack(jobID int64) *river.Job[tvPackArgs] {
+func (f *tvWorkerFixture) startPack(jobID int64) *river.Job[tv.PackArgs] {
 	f.Helper()
 	ctx, s := f.Context(), f.app.store
 	_, err := s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(),
@@ -100,16 +101,16 @@ func (f *tvWorkerFixture) startPack(jobID int64) *river.Job[tvPackArgs] {
 	f.must(err)
 	row, err := s.Queue.JobGet(ctx, jobID)
 	f.must(err)
-	return &river.Job[tvPackArgs]{JobRow: row, Args: tvPackArgs{GrabID: f.pack.ID}}
+	return &river.Job[tv.PackArgs]{JobRow: row, Args: tv.PackArgs{GrabID: f.pack.ID}}
 }
 
 func (f *tvWorkerFixture) queuePack(ctx context.Context) int64 {
 	f.Helper()
 	f.must(f.app.enqueueTVPackSubmission(ctx, f.pack.ID))
 	f.must(f.app.enqueueTVPackSubmission(ctx, f.pack.ID))
-	jobs, err := f.app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackArgs{}).Kind()))
+	jobs, err := f.app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.PackArgs{}).Kind()))
 	f.must(err)
-	if len(jobs.Jobs) != 1 || jobs.Jobs[0].Queue != tvPackQueue {
+	if len(jobs.Jobs) != 1 || jobs.Jobs[0].Queue != (tv.PackArgs{}).InsertOpts().Queue {
 		f.Fatalf("expected one private pack job, got %d", len(jobs.Jobs))
 	}
 	return jobs.Jobs[0].ID
@@ -118,7 +119,7 @@ func (f *tvWorkerFixture) queuePack(ctx context.Context) int64 {
 func (f *tvWorkerFixture) wantPack(phase download.Phase, detail string, intent bool) *ent.Download {
 	f.Helper()
 	ctx, db := f.Context(), f.app.store.Catalog
-	row, err := store.ReadTVPack(ctx, db, f.pack.ID)
+	row, err := downloadrow.ReadTVPack(ctx, db, f.pack.ID)
 	f.must(err)
 	if row.Phase != phase || row.Detail != detail || row.AddIntent != intent {
 		f.Fatalf("pack is %s/%s/intent=%t, want %s/%s/intent=%t", row.Phase, row.Detail, row.AddIntent, phase, detail, intent)
@@ -149,7 +150,7 @@ func TestTVPackWorkerRecovery(t *testing.T) {
 		if body.Type != "tv_pack_submission" || body.Target.Id != f.pack.ID {
 			t.Fatalf("unexpected pack job: %+v", body)
 		}
-		worker := &tvPackWorker{app: f.app}
+		worker := tv.NewPackWorker(f.app.tvPacks)
 		f.mu.Lock()
 		f.loseReply = true
 		f.mu.Unlock()
@@ -177,7 +178,7 @@ func TestTVPackWorkerRecovery(t *testing.T) {
 			t.Fatalf("job state %s, requests %v", job.State, f.requests)
 		}
 		// Recording the settled payload queued the pack import (D30 handoff).
-		imports, err := f.app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackImportArgs{}).Kind()))
+		imports, err := f.app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.PackImportArgs{}).Kind()))
 		f.must(err)
 		if len(imports.Jobs) != 1 || imports.Jobs[0].Queue != ioQueue {
 			t.Fatalf("settled payload queued %d import jobs", len(imports.Jobs))
@@ -259,7 +260,7 @@ func TestTVPackWorkerRevalidatesBeforeAdd(t *testing.T) {
 				f.mu.Lock()
 				f.onFetch = onFetch
 				f.mu.Unlock()
-				err := (&tvPackWorker{app: f.app}).Work(f.workCtx, f.startPack(id))
+				err := (tv.NewPackWorker(f.app.tvPacks)).Work(f.workCtx, f.startPack(id))
 				switch {
 				case wantErr != nil:
 					if !errors.Is(err, wantErr) {
@@ -308,11 +309,11 @@ func TestTVPackWorkerPriorMarkerAndSpentIntent(t *testing.T) {
 				_, err := s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(),
 					"UPDATE downloads SET created_at = ? WHERE id = ?"), time.Now().AddDate(-10, 0, 0), f.pack.ID)
 				f.must(err)
-				worker := &tvPackWorker{app: f.app}
+				worker := tv.NewPackWorker(f.app.tvPacks)
 				for range 3 {
 					requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(id)))
 					f.wantPack(phase, detail, true)
-					if err := f.app.enqueueTVPackImport(ctx, f.pack.ID); !errors.Is(err, errTVPackPayload) {
+					if err := f.app.enqueueTVPackImport(ctx, f.pack.ID); !errors.Is(err, tv.ErrPackPayload) {
 						t.Fatalf("uncertain pack became importable: %v", err)
 					}
 				}
@@ -321,7 +322,7 @@ func TestTVPackWorkerPriorMarkerAndSpentIntent(t *testing.T) {
 				f.must(err)
 				f.wantPack(phase, detail, true)
 				f.must(f.app.enqueueTVPackSubmission(ctx, f.pack.ID))
-				jobs, err := s.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackArgs{}).Kind()).States(rivertype.JobStateAvailable))
+				jobs, err := s.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.PackArgs{}).Kind()).States(rivertype.JobStateAvailable))
 				f.must(err)
 				if len(jobs.Jobs) != 1 {
 					t.Fatalf("expected a new observation job, got %d", len(jobs.Jobs))
@@ -341,7 +342,7 @@ func TestTVPackWorkerPriorMarkerAndSpentIntent(t *testing.T) {
 
 func TestTVPackWorkerRiverScheduling(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
-		f, ctx := newTVPackWorkerFixture(t, database, tvPackQueue)
+		f, ctx := newTVPackWorkerFixture(t, database, (tv.PackArgs{}).InsertOpts().Queue)
 		id := f.queuePack(ctx)
 		wait := func(description string, ready func(*rivertype.JobRow) bool) {
 			t.Helper()
@@ -408,7 +409,7 @@ func TestUserActionsOnTVPackDownload(t *testing.T) {
 				}
 
 				// A running pack import refuses the action.
-				inserted, err := s.Queue.Insert(ctx, tvPackImportArgs{GrabID: f.pack.ID}, nil)
+				inserted, err := s.Queue.Insert(ctx, tv.PackImportArgs{GrabID: f.pack.ID}, nil)
 				f.must(err)
 				startPackImport(t, s, inserted.Job.ID, f.pack.ID)
 				f.must(s.Transact(ctx, func(tx *store.Tx) error {
@@ -434,4 +435,12 @@ func TestUserActionsOnTVPackDownload(t *testing.T) {
 			})
 		})
 	}
+}
+
+func (app *App) enqueueTVPackSubmission(ctx context.Context, id string) error {
+	return app.tvPacks().EnqueueSubmission(ctx, id, requestPrincipal(ctx))
+}
+
+func (app *App) enqueueTVPackImport(ctx context.Context, id string) error {
+	return app.tvPacks().EnqueueImport(ctx, id, requestPrincipal(ctx))
 }

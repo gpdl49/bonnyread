@@ -32,7 +32,7 @@ func (db tvAcquisitionFixture) mustImporting(t *testing.T) *ent.Download {
 
 func (db tvAcquisitionFixture) completeImport(ctx context.Context, id string, version int64) (row *ent.Download, file *ent.CatalogFile, err error) {
 	err = db.Transact(ctx, func(tx *store.Tx) error {
-		row, file, err = tx.CompleteTVImport(ctx, id, version, store.FileTransfer{})
+		row, file, err = CompleteTVImport(ctx, tx, id, version, store.FileTransfer{})
 		return err
 	})
 	return row, file, err
@@ -126,7 +126,7 @@ func TestCompleteTVImportRefusals(t *testing.T) {
 			// Commit after the refusal: it must not have written anything.
 			var got error
 			if err := db.Transact(ctx, func(tx *store.Tx) error {
-				_, _, got = tx.CompleteTVImport(ctx, row.ID, row.Version, store.FileTransfer{})
+				_, _, got = CompleteTVImport(ctx, tx, row.ID, row.Version, store.FileTransfer{})
 				return nil
 			}); err != nil {
 				t.Fatal(err)
@@ -154,16 +154,16 @@ func TestCompleteTVImportRefusals(t *testing.T) {
 		setURL(url)
 
 		db.Catalog.ItemSlot.UpdateOneID(db.first.ID).SetCoverage(itemslot.CoverageComplete).ExecX(ctx)
-		refuse("covered slot", store.ErrTVImportSlotCovered)
+		refuse("covered slot", ErrTVImportSlotCovered)
 		db.Catalog.ItemSlot.UpdateOneID(db.first.ID).SetCoverage(itemslot.CoverageNone).ExecX(ctx)
 		db.Catalog.Item.UpdateOneID(db.first.ItemID).SetCatalogState(item.CatalogStateTombstoned).ExecX(ctx)
-		refuse("removed episode", store.ErrTVImportTargetInvalid)
+		refuse("removed episode", ErrTVImportTargetInvalid)
 		db.Catalog.Item.UpdateOneID(db.first.ItemID).SetCatalogState(item.CatalogStateComplete).ExecX(ctx)
 
 		// A failure later in the caller's store.Tx undoes the whole completion.
 		rollback := errors.New("reject transaction")
 		if err := db.Transact(ctx, func(tx *store.Tx) error {
-			_, _, err := tx.CompleteTVImport(ctx, row.ID, row.Version, store.FileTransfer{})
+			_, _, err := CompleteTVImport(ctx, tx, row.ID, row.Version, store.FileTransfer{})
 			return errors.Join(err, rollback)
 		}); !errors.Is(err, rollback) {
 			t.Fatal(err)
@@ -177,7 +177,7 @@ func TestCompleteTVImportRefusals(t *testing.T) {
 		// import, and the caller can record that in the same store.Tx.
 		db.Catalog.CatalogFile.Create().SetRootFolderID(tvAcquisitionRoot).SetPath(tvTestJournal.LibraryPath).SetSizeBytes(1).ExecX(ctx)
 		if err := db.Transact(ctx, func(tx *store.Tx) error {
-			if _, _, err := tx.CompleteTVImport(ctx, row.ID, row.Version, store.FileTransfer{}); !errors.Is(err, store.ErrTVImportPathTaken) {
+			if _, _, err := CompleteTVImport(ctx, tx, row.ID, row.Version, store.FileTransfer{}); !errors.Is(err, ErrTVImportPathTaken) {
 				t.Errorf("taken path: %v", err)
 			}
 			_, _, err := RecordTVObservation(ctx, tx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseImportBlocked, Detail: "library_path_conflict"})

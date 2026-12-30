@@ -1386,6 +1386,7 @@
   TestAttachDownloadTargets
   TestAttachTVGrab
   TestBackfill
+  TestCatalogFilesUpgradeKeepsRowsAndPendingImport
   TestClaimRespectsBudgetAndPriority
   TestClaimTVAddIntentOnce
   TestClaimTVGrab
@@ -1428,7 +1429,9 @@
   TestSuggestTVSeriesType
   TestTVAcquisitionEligibility
   TestTVAddPathsRecordIntents
+  TestTVFileLinksSeveralEpisodes
   TestTVImportJournalIsWrittenOnce
+  TestTVLibraryAndScopedTitles
   TestTVObservationSharesFenceAndQueue
   TestTVPackGrabExclusionAndRollback
   TestTVPackGrabLogicalBackup
@@ -2092,7 +2095,6 @@
   TestBlackholeUpgradeOldDownload
   TestCatalogFileConstraints
   TestCatalogFilesMigrationIsExpandOnly
-  TestCatalogFilesUpgradeKeepsRowsAndPendingImport
   TestCatalogSubtitleUpgrade
   TestChangeCursorRoundTrip
   TestChangeLogSQLiteOrderAuditAndBounds
@@ -2160,9 +2162,7 @@
   TestTVDownloadReferences
   TestTVDownloadsUnifiedMigration
   TestTVEpisodeCatalog
-  TestTVFileLinksSeveralEpisodes
   TestTVFollowMigration
-  TestTVLibraryAndScopedTitles
   TestTVPackDownloadsMigration
   TestTVPackGrabMigrationUpgrade
   TestTVUpgradeFromD8D47D0

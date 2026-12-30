@@ -11,7 +11,6 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
@@ -35,10 +34,6 @@ func (app *App) tvSearch() *tv.Search {
 		InspectRoot:          inspectTVRoot,
 		JobMetadata:          workflowJobMetadata,
 		CaptureNZBFastTarget: app.captureNZBFastTarget,
-		EnqueuePack: func(ctx context.Context, tx *store.Tx, id string) error {
-			_, err := app.store.Queue.InsertTx(ctx, tx.SQL, tvPackArgs{GrabID: id}, nil)
-			return err
-		},
 	}, tv.SearchRefusals{
 		TorrentNotConfigured: errTorrentNotConfigured,
 		ReleaseBlocked:       errReleaseBlocked,

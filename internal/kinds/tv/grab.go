@@ -285,9 +285,9 @@ func GrabClaimProblem(err error) error {
 		return problem(http.StatusConflict, "conflict", "Another download is active for this TV episode.")
 	case errors.Is(err, store.ErrTVReleaseUsed), errors.Is(err, store.ErrTVDownloadRestored):
 		return problem(http.StatusConflict, "conflict", "This release is already tracked by a TV download.")
-	case errors.Is(err, store.ErrTVSlotNotEligible), errors.Is(err, store.ErrTVMonitoringRootUnavailable),
-		errors.Is(err, store.ErrTVMonitoringSlotUnavailable), errors.Is(err, store.ErrTVMonitoringProfileUnavailable),
-		errors.Is(err, store.ErrTVMonitoringPathInvalid), errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch):
+	case errors.Is(err, store.ErrTVSlotNotEligible), errors.Is(err, model.ErrTVMonitoringRootUnavailable),
+		errors.Is(err, model.ErrTVMonitoringSlotUnavailable), errors.Is(err, model.ErrTVMonitoringProfileUnavailable),
+		errors.Is(err, model.ErrTVMonitoringPathInvalid), errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch):
 		return problem(http.StatusConflict, "conflict", "This TV episode has no eligible acquisition slot.")
 	case errors.Is(err, store.ErrTVReleaseInvalid):
 		return problem(http.StatusUnprocessableEntity, "release_rejected", "The stored release is unavailable for TV acquisition.")

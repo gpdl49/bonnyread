@@ -64,7 +64,7 @@ func TestNewTVTitleNeedsExplicitType(t *testing.T) {
 	db := openTVTestStore(t)
 	for i, choice := range []*title.SeriesType{nil, new(title.SeriesTypeDaily), new(title.SeriesTypeAnime), new(title.SeriesTypeStandard)} {
 		series := createTVTestSeries(t, db, int64(700+i)) // Suggested daily.
-		show, err := db.CreateTVTitle(ctx, store.TVTitleInput{SeriesID: series.ID, SeriesType: choice})
+		show, err := CreateTVTitle(ctx, db, TVTitleInput{SeriesID: series.ID, SeriesType: choice})
 		if err != nil {
 			t.Fatal(err)
 		}

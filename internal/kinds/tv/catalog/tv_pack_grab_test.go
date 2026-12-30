@@ -40,7 +40,7 @@ func (db tvAcquisitionFixture) claimPack(ctx context.Context, release model.Rele
 	var row *ent.Download
 	err := db.Transact(ctx, func(tx *store.Tx) error {
 		var err error
-		row, err = tx.ClaimTVPackGrab(ctx, 42, time.Now().UTC(), "synthetic", release)
+		row, err = ClaimTVPackGrab(ctx, tx, 42, time.Now().UTC(), "synthetic", release)
 		return err
 	})
 	return row, err
@@ -63,7 +63,7 @@ func TestTVPackGrabExclusionAndRollback(t *testing.T) {
 		sentinel := errors.New("abort after reservation")
 		pack := db.packRelease(t, "pack-a")
 		abort := db.Transact(ctx, func(tx *store.Tx) error {
-			row, err := tx.ClaimTVPackGrab(ctx, 42, time.Now().UTC(), "synthetic", pack)
+			row, err := ClaimTVPackGrab(ctx, tx, 42, time.Now().UTC(), "synthetic", pack)
 			if err != nil {
 				return err
 			}
@@ -225,7 +225,7 @@ func TestTVPackGrabLogicalBackup(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := store.ReadTVPack(ctx, target.Catalog, row.ID)
+			got, err := downloadrow.ReadTVPack(ctx, target.Catalog, row.ID)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -2,7 +2,8 @@ package app
 
 import (
 	"context"
-	"path/filepath"
+
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 
@@ -11,7 +12,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
-	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
@@ -47,53 +47,11 @@ func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Downl
 	return err
 }
 
-// R8c owns the TV pack evidence check; the standard import journal is owned by importing.
+// R8d binds the pack evidence check to the shared import journal cleanup.
 func (work attempt) releaseImportedSource(ctx context.Context, row *ent.Download) error {
-	return importing.ReleaseImportedSource(ctx, work.app.store, work.app.rootMu.RLocker(), work.app.files, row, work.verifyImportedPack)
-}
-
-func (work attempt) verifyImportedPack(ctx context.Context, row *ent.Download) error {
-	// Season packs journal each placement separately. Check their files
-	// again at cleanup, since a file can disappear after import commits.
-	pack, err := row.QueryTvPack().Only(ctx)
-	if ent.IsNotFound(err) {
-		return placement.ErrConflict
-	}
-	if err != nil {
-		return err
-	}
-	catalog := work.app.store.Catalog
-	journal, err := readPackJournal(ctx, catalog, row.ID)
-	if err != nil {
-		return err
-	}
-	if len(journal) == 0 {
-		return placement.ErrConflict
-	}
-	root, err := catalog.RootFolder.Get(ctx, pack.RootFolderID)
-	if ent.IsNotFound(err) {
-		return placement.ErrConflict
-	}
-	if err != nil {
-		return err
-	}
-	library, err := placement.OpenLibrary(root.Path)
-	if err != nil {
-		return err
-	}
-	defer library.Close()
-	if err := placement.VerifyMarker(library, root.Marker); err != nil {
-		return err
-	}
-	for _, op := range journal {
-		if !op.Cleaned || op.FileID == nil || op.RootMarker != root.Marker {
-			return placement.ErrConflict
-		}
-		if err := placement.VerifyPublishedFile(library, filepath.FromSlash(op.LibraryPath), op.SizeBytes); err != nil {
-			return err
-		}
-	}
-	return nil
+	return importing.ReleaseImportedSource(ctx, work.app.store, work.app.rootMu.RLocker(), work.app.files, row, func(ctx context.Context, row *ent.Download) error {
+		return tv.VerifyImportedPack(ctx, work.app.store.Catalog, row)
+	})
 }
 
 func (app *App) downloadCleanup() *downloads.Cleanup {
@@ -118,4 +76,9 @@ func (work attempt) cleanupClient(ctx context.Context) error {
 		return work.movieAttempt().CleanupClient(ctx)
 	}
 	return work.tvAttempt().CleanupClient(ctx)
+}
+
+// R8d supplies the kind evidence reader to shared source cleanup.
+func (work attempt) verifyImportedPack(ctx context.Context, row *ent.Download) error {
+	return tv.VerifyImportedPack(ctx, work.app.store.Catalog, row)
 }

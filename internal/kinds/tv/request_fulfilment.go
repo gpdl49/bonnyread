@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
@@ -138,12 +140,12 @@ func fulfilRequestedEpisode(ctx context.Context, tx *store.Tx, row *ent.Intent, 
 	if err != nil {
 		return err
 	}
-	input := store.TVMonitoringInput{EpisodeID: episode.ID, SeriesID: *season.ParentID, Monitored: true, SlotDefinitionID: row.SlotDefinitionID,
+	input := model.TVMonitoringInput{EpisodeID: episode.ID, SeriesID: *season.ParentID, Monitored: true, SlotDefinitionID: row.SlotDefinitionID,
 		RootFolderID: placement.RootFolderID, QualityProfileID: placement.QualityProfileID, Path: placement.Path}
 	if issue, _ := inspect(placement.Edges.RootFolder); issue != "" {
 		return request.Problem(409, "conflict", "The series root is unavailable.")
 	}
-	if err := tx.ValidateTVMonitoringBindings(ctx, input); err != nil {
+	if err := tvcatalog.ValidateTVMonitoringBindings(ctx, tx, input); err != nil {
 		return err
 	}
 	_, err = monitorRequestedEpisode(ctx, tx, input, placement.ID)
@@ -151,7 +153,7 @@ func fulfilRequestedEpisode(ctx context.Context, tx *store.Tx, row *ent.Intent, 
 }
 
 // monitorRequestedEpisode uses a placement validated in the same transaction.
-func monitorRequestedEpisode(ctx context.Context, tx *store.Tx, input store.TVMonitoringInput, placementID int64) (*ent.ItemSlot, error) {
+func monitorRequestedEpisode(ctx context.Context, tx *store.Tx, input model.TVMonitoringInput, placementID int64) (*ent.ItemSlot, error) {
 	slot, changed, err := tvcatalog.SetTVEpisodeMonitoring(ctx, tx, input)
 	if err != nil {
 		return nil, err

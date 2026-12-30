@@ -11,6 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -35,14 +39,14 @@ func (f *tvWorkerFixture) retryPack(web *scopeFixture, version int64, cookie *ht
 func (f *tvWorkerFixture) packRecoveryJobs() []*rivertype.JobRow {
 	f.Helper()
 	jobs, err := f.app.store.Queue.JobList(f.Context(), river.NewJobListParams().
-		Kinds(tvPackArgs{}.Kind(), tvPackImportArgs{}.Kind()).OrderBy(river.JobListOrderByID, river.SortOrderDesc))
+		Kinds(tv.PackArgs{}.Kind(), tv.PackImportArgs{}.Kind()).OrderBy(river.JobListOrderByID, river.SortOrderDesc))
 	f.must(err)
 	return jobs.Jobs
 }
 
 func (f *tvWorkerFixture) currentPack() *ent.Download {
 	f.Helper()
-	row, err := store.ReadTVPack(f.Context(), f.app.store.Catalog, f.pack.ID)
+	row, err := downloadrow.ReadTVPack(f.Context(), f.app.store.Catalog, f.pack.ID)
 	f.must(err)
 	return row
 }
@@ -52,7 +56,7 @@ func TestTVPackRetryObservationHTTP(t *testing.T) {
 		f, ctx := newTVPackWorkerFixture(t, database)
 		web := f.http()
 		original := f.queuePack(ctx)
-		worker := &tvPackWorker{app: f.app}
+		worker := tv.NewPackWorker(f.app.tvPacks)
 		f.mu.Lock()
 		f.loseReply = true
 		f.mu.Unlock()
@@ -81,10 +85,10 @@ func TestTVPackRetryObservationHTTP(t *testing.T) {
 		web.expect(f.retryPack(web, accepted.Version, web.owner, "Idempotency-Key", key), http.StatusUnprocessableEntity, "idempotency_key_reused")
 		web.expect(f.retryPack(web, accepted.Version, web.owner), http.StatusConflict, "conflict")
 		jobs := f.packRecoveryJobs()
-		if len(jobs) != 2 || jobs[0].ID == original || jobs[0].Kind != (tvPackArgs{}).Kind() {
+		if len(jobs) != 2 || jobs[0].ID == original || jobs[0].Kind != (tv.PackArgs{}).Kind() {
 			t.Fatalf("expected one observation retry, got %v", jobs)
 		}
-		var args tvPackArgs
+		var args tv.PackArgs
 		f.must(json.Unmarshal(jobs[0].EncodedArgs, &args))
 		if !args.ObserveOnly || args.GrabID != before.ID {
 			t.Fatalf("unsafe retry args %+v", args)
@@ -118,7 +122,7 @@ func TestTVPackRetryImportCompetingHTTP(t *testing.T) {
 		f.setJob(oldJob, rivertype.JobStateDiscarded)
 
 		// A live job in the opposite lane still blocks the import retry.
-		active, err := f.app.store.Queue.Insert(ctx, tvPackArgs{GrabID: f.pack.ID}, nil)
+		active, err := f.app.store.Queue.Insert(ctx, tv.PackArgs{GrabID: f.pack.ID}, nil)
 		f.must(err)
 		web := f.http()
 		before := f.currentPack()
@@ -150,16 +154,16 @@ func TestTVPackRetryImportCompetingHTTP(t *testing.T) {
 		}
 		jobs := f.packRecoveryJobs()
 		row := f.currentPack()
-		if len(jobs) != 3 || jobs[0].Kind != (tvPackImportArgs{}).Kind() || row.Version != before.Version+1 ||
+		if len(jobs) != 3 || jobs[0].Kind != (tv.PackImportArgs{}).Kind() || row.Version != before.Version+1 ||
 			len(row.Edges.Targets) != len(before.Edges.Targets) || len(f.web.audit("tv_pack.retry")) != 1 {
 			t.Fatalf("competing retries changed the reservation or created extra jobs: %+v, %v", row, jobs)
 		}
 
 		queueReads, historyReads := f.count("queue"), f.count("history")
 		job := startPackImport(t, f.app.store, jobs[0].ID, row.ID)
-		f.must((&tvPackImportWorker{app: f.app}).Work(f.workCtx, job))
+		f.must((tv.NewPackImportWorker(f.app.tvPacks)).Work(f.workCtx, job))
 		imported := f.currentPack()
-		after, err := readPackJournal(ctx, f.app.store.Catalog, row.ID)
+		after, err := tv.ReadPackJournal(ctx, f.app.store.Catalog, row.ID)
 		f.must(err)
 		// The gain target is imported rather than deleted (D30).
 		if imported.Phase != download.PhaseImported || len(imported.Edges.Targets) != 1 ||
@@ -245,7 +249,7 @@ func TestTVPackRetryRefusalsHTTP(t *testing.T) {
 		job := f.startPack(jobs[0].ID)
 		f.must(json.Unmarshal(jobs[0].EncodedArgs, &job.Args))
 		var cancelled *river.JobCancelError
-		if err := (&tvPackWorker{app: f.app}).Work(f.workCtx, job); !errors.As(err, &cancelled) {
+		if err := (tv.NewPackWorker(f.app.tvPacks)).Work(f.workCtx, job); !errors.As(err, &cancelled) {
 			t.Fatalf("a retry queued before a move must cancel, got %v", err)
 		}
 		if f.count("queue") != 0 || f.count("history") != 0 || f.count("nzb") != 0 || f.count("addfile") != 0 {

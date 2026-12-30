@@ -46,9 +46,9 @@ func RetryTVImport(ctx context.Context, tx *store.Tx, id string, version int64) 
 	}
 	switch {
 	case slot.Edges.Item.CatalogState == item.CatalogStateTombstoned:
-		return nil, store.ErrTVImportTargetInvalid
+		return nil, ErrTVImportTargetInvalid
 	case slot.Coverage == itemslot.CoverageComplete:
-		return nil, store.ErrTVImportSlotCovered
+		return nil, ErrTVImportSlotCovered
 	}
 	updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, id, version, row.Phase, download.PhaseImporting, func(update *ent.DownloadUpdateOne) {
 		update.Where(download.NzbURLNEQ("")).SetDetail("operator_retry")

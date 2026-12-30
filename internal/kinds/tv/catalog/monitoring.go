@@ -20,7 +20,7 @@ import (
 // SetTVEpisodeMonitoring changes only the ItemSlot's monitoring and version
 // once its TitleSlot exists. An unmonitored episode without an ItemSlot does
 // not acquire library rows. Callers can publish the change in this same Tx.
-func SetTVEpisodeMonitoring(ctx context.Context, tx *store.Tx, input store.TVMonitoringInput) (*ent.ItemSlot, bool, error) {
+func SetTVEpisodeMonitoring(ctx context.Context, tx *store.Tx, input model.TVMonitoringInput) (*ent.ItemSlot, bool, error) {
 	catalog := tx.Catalog
 	inSeries, err := catalog.Item.Query().Where(item.IDEQ(input.EpisodeID), item.KindEQ(item.KindEpisode), item.HasEpisodeInfo(),
 		item.HasContainerWith(entity.KindEQ(entity.KindSeason),
@@ -29,7 +29,7 @@ func SetTVEpisodeMonitoring(ctx context.Context, tx *store.Tx, input store.TVMon
 		return nil, false, err
 	}
 	if !inSeries {
-		return nil, false, store.ErrTVEpisodeNotInSeries
+		return nil, false, model.ErrTVEpisodeNotInSeries
 	}
 	prior, err := catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(input.EpisodeID),
 		itemslot.SlotDefinitionIDEQ(input.SlotDefinitionID)).Only(ctx)
@@ -59,7 +59,7 @@ func SetTVEpisodeMonitoring(ctx context.Context, tx *store.Tx, input store.TVMon
 }
 
 // EnsureTVMonitoringTitleSlot reuses the series placement or creates it from validated bindings.
-func EnsureTVMonitoringTitleSlot(ctx context.Context, tx *store.Tx, input store.TVMonitoringInput) (*ent.TitleSlot, error) {
+func EnsureTVMonitoringTitleSlot(ctx context.Context, tx *store.Tx, input model.TVMonitoringInput) (*ent.TitleSlot, error) {
 	catalog := tx.Catalog
 	placement, err := catalog.TitleSlot.Query().Where(titleslot.SlotDefinitionIDEQ(input.SlotDefinitionID),
 		titleslot.HasTitleWith(title.EntityIDEQ(input.SeriesID), title.MediaKindEQ(title.MediaKindTv))).Only(ctx)
@@ -69,7 +69,7 @@ func EnsureTVMonitoringTitleSlot(ctx context.Context, tx *store.Tx, input store.
 	if placement != nil {
 		input.RootFolderID, input.QualityProfileID, input.Path = placement.RootFolderID, placement.QualityProfileID, placement.Path
 	}
-	if err := tx.ValidateTVMonitoringBindings(ctx, input); err != nil {
+	if err := ValidateTVMonitoringBindings(ctx, tx, input); err != nil {
 		return nil, err
 	}
 	if placement != nil {

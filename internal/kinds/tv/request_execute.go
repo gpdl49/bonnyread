@@ -5,6 +5,8 @@ import (
 	"errors"
 	"reflect"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
@@ -96,8 +98,8 @@ func ensurePlannedFollow(ctx context.Context, tx *store.Tx, id int64, plan *Requ
 	return err
 }
 
-func resolveRequestPlacement(ctx context.Context, tx *store.Tx, plan *RequestPlan, authorizedRoot string, inspect RootInspection) (store.TVMonitoringInput, error) {
-	input := store.TVMonitoringInput{SeriesID: plan.SeriesID, SlotDefinitionID: plan.SlotID, Monitored: true}
+func resolveRequestPlacement(ctx context.Context, tx *store.Tx, plan *RequestPlan, authorizedRoot string, inspect RootInspection) (model.TVMonitoringInput, error) {
+	input := model.TVMonitoringInput{SeriesID: plan.SeriesID, SlotDefinitionID: plan.SlotID, Monitored: true}
 	current, err := tx.Catalog.TitleSlot.Query().Where(titleslot.SlotDefinitionIDEQ(plan.SlotID), titleslot.HasTitleWith(title.EntityIDEQ(plan.SeriesID))).Only(ctx)
 	switch {
 	case err == nil:
@@ -122,7 +124,7 @@ func resolveRequestPlacement(ctx context.Context, tx *store.Tx, plan *RequestPla
 		}
 		profile, err := ConfiguredProfile(ctx, tx.Catalog)
 		if ent.IsNotFound(err) {
-			return input, store.ErrTVMonitoringProfileUnavailable
+			return input, model.ErrTVMonitoringProfileUnavailable
 		}
 		if err != nil {
 			return input, err
@@ -132,7 +134,7 @@ func resolveRequestPlacement(ctx context.Context, tx *store.Tx, plan *RequestPla
 	default:
 		return input, err
 	}
-	if err := tx.ValidateTVMonitoringBindings(ctx, input); err != nil {
+	if err := tvcatalog.ValidateTVMonitoringBindings(ctx, tx, input); err != nil {
 		return input, err
 	}
 	root, err := tx.Catalog.RootFolder.Get(ctx, input.RootFolderID)

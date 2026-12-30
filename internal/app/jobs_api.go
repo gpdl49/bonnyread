@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"time"
 
-	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
-
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
@@ -25,9 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/search"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
 	"github.com/riverqueue/river/rivertype"
 )
 
@@ -282,7 +278,7 @@ func (app *App) jobCancellation(ctx context.Context, tx *store.Tx, job jobs.Row)
 		case "submit", tvSubmitAction:
 			return "Stop this grab. If the add may have reached the client, the download remains held for observation.", "", nil
 		case tvImportAction:
-			return app.jobTVImportCancellation(ctx, tx, job.TargetID)
+			return tv.ImportCancellation(ctx, tx, job.TargetID)
 		case "import":
 			return "", "Movie imports cannot be retried from their saved journal.", nil
 		default:
@@ -325,51 +321,16 @@ func (app *App) jobCancellation(ctx context.Context, tx *store.Tx, job jobs.Row)
 	}
 }
 
-func (app *App) jobTVImportCancellation(ctx context.Context, tx *store.Tx, id string) (string, string, error) {
-	row, err := tx.Catalog.Download.Get(ctx, id)
-	if ent.IsNotFound(err) {
-		return "", "The download no longer exists.", nil
-	}
-	if err != nil {
-		return "", "", err
-	}
-	if row.Phase != download.PhaseImporting || row.RootFolderID == nil || row.SourcePath == "" || row.LibraryPath == "" || row.Sha256 == "" ||
-		store.CheckTVDownloadResumable(row) != nil {
-		return "", "This import has no retryable file journal.", nil
-	}
-	targets, err := tx.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(id)).
-		WithItemSlot(func(q *ent.ItemSlotQuery) { q.WithItem() }).All(ctx)
-	if err != nil {
-		return "", "", err
-	}
-	if len(targets) != 1 || len(targets[0].Retire) != 0 || targets[0].Edges.ItemSlot == nil ||
-		targets[0].Edges.ItemSlot.Coverage == itemslot.CoverageComplete ||
-		targets[0].Edges.ItemSlot.Edges.Item == nil || string(targets[0].Edges.ItemSlot.Edges.Item.CatalogState) == "tombstoned" {
-		return "", "This import may be replacing an existing file or has multiple targets.", nil
-	}
-	return "Stop this import and keep its files and journal. You can retry it from Downloads.", "", nil
-}
-
 func (app *App) cancelJobDomain(ctx context.Context, tx *store.Tx, job jobs.Row) error {
 	switch job.Type {
 	case "search":
 		return tx.Catalog.Search.Update().Where(search.IDEQ(job.TargetID), search.StateEQ(search.StateQueued)).SetState(search.StateFailed).Exec(ctx)
 	case workflow.TVSearchAction:
-		return tx.Catalog.TVSearch.Update().Where(tvsearch.IDEQ(job.TargetID), tvsearch.StateEQ(tvsearch.StateQueued)).SetState(tvsearch.StateFailed).Exec(ctx)
+		return tv.CancelEpisodeSearch(ctx, tx, job.TargetID)
 	case "submit", tvSubmitAction, "tv_pack_submission":
 		return app.cancelJobGrab(ctx, tx, job)
 	case tvImportAction:
-		row, err := tx.Catalog.Download.Get(ctx, job.TargetID)
-		if err != nil {
-			return err
-		}
-		updated, _, err := tvcatalog.RecordTVObservation(ctx, tx, row.ID, row.Version, store.TVObservation{
-			Phase: download.PhaseImportBlocked, Detail: "import_cancelled",
-		})
-		if err != nil {
-			return err
-		}
-		return tv.PublishDownload(ctx, tx, updated, "updated")
+		return tv.CancelImport(ctx, tx, job.TargetID)
 	default:
 		return nil
 	}

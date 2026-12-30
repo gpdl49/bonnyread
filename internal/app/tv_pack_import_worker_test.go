@@ -2,6 +2,8 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
 	"encoding/json"
@@ -59,14 +61,14 @@ func queueImportPack(t *testing.T, app *App, ctx context.Context, id string) int
 			t.Fatal(err)
 		}
 	}
-	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackImportArgs{}).Kind()))
+	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.PackImportArgs{}).Kind()))
 	if err != nil || len(jobs.Jobs) != 1 || jobs.Jobs[0].Queue != ioQueue {
 		t.Fatalf("expected one private import job: %v, %v", jobs, err)
 	}
 	return jobs.Jobs[0].ID
 }
 
-func startPackImport(t *testing.T, s *store.Store, jobID int64, grabID string) *river.Job[tvPackImportArgs] {
+func startPackImport(t *testing.T, s *store.Store, jobID int64, grabID string) *river.Job[tv.PackImportArgs] {
 	t.Helper()
 	ctx := t.Context()
 	_, err := s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(),
@@ -78,7 +80,7 @@ func startPackImport(t *testing.T, s *store.Store, jobID int64, grabID string) *
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &river.Job[tvPackImportArgs]{JobRow: row, Args: tvPackImportArgs{GrabID: grabID}}
+	return &river.Job[tv.PackImportArgs]{JobRow: row, Args: tv.PackImportArgs{GrabID: grabID}}
 }
 
 // pendingPackClaims counts the pending DownloadTargets: a pack's held claims,
@@ -87,16 +89,16 @@ func pendingPackClaims(ctx context.Context, db *ent.Client) int {
 	return db.DownloadTarget.Query().Where(downloadtarget.OutcomeEQ(downloadtarget.OutcomePending)).CountX(ctx)
 }
 
-func (f *tvWorkerFixture) planPackImport(jobID int64) (tvPackImportAttempt, []*ent.TVPackPlacement) {
+func (f *tvWorkerFixture) planPackImport(jobID int64) (tv.PackImportAttempt, []*ent.TVPackPlacement) {
 	f.Helper()
 	s := f.app.store
 	job := startPackImport(f.T, s, jobID, f.pack.ID)
 	fence, err := s.Claim(f.Context(), "tv_pack_import:"+f.pack.ID, job.JobRow)
 	f.must(err)
-	row, err := store.ReadTVPack(f.Context(), s.Catalog, f.pack.ID)
+	row, err := downloadrow.ReadTVPack(f.Context(), s.Catalog, f.pack.ID)
 	f.must(err)
-	work := tvPackImportAttempt{app: f.app, job: job, fence: fence, version: row.Version}
-	journal, err := work.plan(f.workCtx, row)
+	work := f.app.tvPacks().ImportAttempt(job, fence, row.Version)
+	journal, err := work.Plan(f.workCtx, row)
 	f.must(err)
 	return work, journal
 }
@@ -127,25 +129,25 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 		}
 		// Commit one shared placement. Fail the second after publication and
 		// after all its catalog writes, before the surrounding Tx commits.
-		f.must(work.apply(f.workCtx, journal[0].ID, false))
-		f.must(work.apply(f.workCtx, journal[0].ID, true))
+		f.must(work.Apply(f.workCtx, journal[0].ID, false))
+		f.must(work.Apply(f.workCtx, journal[0].ID, true))
 		last := journal[1]
 		rolledBack := errors.New("synthetic rollback")
-		attempt, err := work.preparePlacement(ctx, last.ID)
+		attempt, err := work.PreparePlacement(ctx, last.ID)
 		f.must(err)
-		err = work.transaction(ctx, func(tx *store.Tx, row *ent.Download, snapshot *tvPackImportSnapshot) error {
-			if err := work.record(ctx, tx, row, snapshot, attempt); err != nil {
+		err = work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *tv.PackImportSnapshot) error {
+			if err := work.Record(ctx, tx, row, snapshot, attempt); err != nil {
 				return err
 			}
 			return rolledBack
 		})
-		f.must(attempt.close())
+		f.must(attempt.Close())
 		if !errors.Is(err, rolledBack) || db.CatalogFile.Query().CountX(ctx) != 2 ||
 			db.TVPackPlacement.GetX(ctx, last.ID).FileID != nil ||
 			db.ItemSlot.GetX(ctx, last.ItemSlotIds[0]).Coverage != itemslot.CoverageNone {
 			t.Fatalf("second placement did not roll back: %v", err)
 		}
-		if err := work.complete(f.workCtx); !errors.Is(err, errTVPackOwnership) ||
+		if err := work.Complete(f.workCtx); !errors.Is(err, tv.ErrPackOwnership) ||
 			pendingPackClaims(ctx, db) != 3 {
 			t.Fatalf("partially recorded pack released its claims: %v", err)
 		}
@@ -161,9 +163,9 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 		f.must(os.Remove(filepath.Join(f.storage(), packLast)))
 		f.setPackClientState(tvAbsent)
 		staleJob := startPackImport(t, s, jobID, f.pack.ID)
-		_, err = s.Claim(ctx, work.fence.Subject, staleJob.JobRow)
+		_, err = s.Claim(ctx, work.Fence.Subject, staleJob.JobRow)
 		f.must(err)
-		if err := work.apply(f.workCtx, last.ID, false); !errors.Is(err, store.ErrStaleClaim) {
+		if err := work.Apply(f.workCtx, last.ID, false); !errors.Is(err, store.ErrStaleClaim) {
 			t.Fatalf("old attempt could replay: %v", err)
 		}
 
@@ -187,7 +189,7 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 				workers := river.NewWorkers()
 				gate := &tvGateWorker{running: make(chan context.Context, 1), release: make(chan struct{})}
 				river.AddWorker(workers, gate)
-				river.AddWorker(workers, &tvPackImportWorker{app: replay})
+				river.AddWorker(workers, tv.NewPackImportWorker(replay.tvPacks))
 				f.must(target.ConfigureQueue(workers))
 				_, err := target.Queue.Insert(ctx, tvGateArgs{}, nil)
 				f.must(err)
@@ -205,16 +207,16 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 					t.Fatal(gateCtx.Err())
 				}
 				id := queueImportPack(t, replay, ctx, f.pack.ID)
-				worker := &tvPackImportWorker{app: replay}
+				worker := tv.NewPackImportWorker(replay.tvPacks)
 				f.must(worker.Work(workerCtx, startPackImport(t, target, id, f.pack.ID)))
 				// The handoff stops enqueuing after terminal completion.
 				f.must(replay.enqueueTVPackImport(ctx, f.pack.ID))
-				jobs, err := target.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackImportArgs{}).Kind()))
+				jobs, err := target.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.PackImportArgs{}).Kind()))
 				f.must(err)
 				if len(jobs.Jobs) != 1 {
 					t.Fatal("completed import was enqueued again")
 				}
-				imports, err := readPackJournal(ctx, target.Catalog, f.pack.ID)
+				imports, err := tv.ReadPackJournal(ctx, target.Catalog, f.pack.ID)
 				f.must(err)
 				if len(imports) != 2 || target.Catalog.CatalogFile.Query().CountX(ctx) != 3 ||
 					pendingPackClaims(ctx, target.Catalog) != 0 ||
@@ -314,7 +316,7 @@ func TestTVPackImportRefusals(t *testing.T) {
 		// blocked or snoozed is the detail the reason policy records.
 		blocked, snoozed importpipeline.Code
 	}{
-		{"wrong client marker", errTVPackPayload, "", ""},
+		{"wrong client marker", tv.ErrPackPayload, "", ""},
 		{"wrong history storage", nil, "", ""},
 		{"symlink source", nil, importpipeline.SourceNotAccessible, ""},
 		{"partial payload", nil, importpipeline.PartialSeason, ""},
@@ -369,8 +371,8 @@ func TestTVPackImportRefusals(t *testing.T) {
 						f.must(os.WriteFile(existing, []byte(tvImportContent), 0600))
 					}
 				}
-				err := (&tvPackImportWorker{app: f.app}).Work(f.workCtx, startPackImport(t, s, id, f.pack.ID))
-				after, readErr := store.ReadTVPack(ctx, s.Catalog, f.pack.ID)
+				err := (tv.NewPackImportWorker(f.app.tvPacks)).Work(f.workCtx, startPackImport(t, s, id, f.pack.ID))
+				after, readErr := downloadrow.ReadTVPack(ctx, s.Catalog, f.pack.ID)
 				f.must(readErr)
 				switch {
 				case test.blocked != "":
@@ -385,7 +387,7 @@ func TestTVPackImportRefusals(t *testing.T) {
 				case err == nil || test.want != nil && !errors.Is(err, test.want):
 					t.Fatalf("expected refusal %v, got %v", test.want, err)
 				}
-				journal, err := readPackJournal(ctx, s.Catalog, f.pack.ID)
+				journal, err := tv.ReadPackJournal(ctx, s.Catalog, f.pack.ID)
 				f.must(err)
 				if len(journal) != 0 && (!planned || len(journal) != 1 || journal[0].FileID != nil) ||
 					s.Catalog.CatalogFile.Query().CountX(ctx) != 1 || pendingPackClaims(ctx, s.Catalog) != 1 {
@@ -418,7 +420,7 @@ func TestTVPackCompletionFencesAndRollback(t *testing.T) {
 		op := journal[0]
 		checkHeld := func(want error) {
 			t.Helper()
-			if err := work.complete(f.workCtx); !errors.Is(err, want) {
+			if err := work.Complete(f.workCtx); !errors.Is(err, want) {
 				t.Fatalf("completion returned %v, want %v", err, want)
 			}
 			job, err := s.Queue.JobGet(ctx, jobID)
@@ -428,30 +430,30 @@ func TestTVPackCompletionFencesAndRollback(t *testing.T) {
 				t.Fatal("refused completion changed the job or released claims")
 			}
 		}
-		checkHeld(errTVPackOwnership) // An unrecorded placement proves nothing.
-		f.must(work.apply(f.workCtx, op.ID, false))
-		checkHeld(errTVPackOwnership) // The journal still requires cleanup.
-		f.must(work.apply(f.workCtx, op.ID, true))
+		checkHeld(tv.ErrPackOwnership) // An unrecorded placement proves nothing.
+		f.must(work.Apply(f.workCtx, op.ID, false))
+		checkHeld(tv.ErrPackOwnership) // The journal still requires cleanup.
+		f.must(work.Apply(f.workCtx, op.ID, true))
 		fileID := *db.TVPackPlacement.GetX(ctx, op.ID).FileID
 		db.CatalogFile.UpdateOneID(fileID).SetSizeBytes(op.SizeBytes + 1).ExecX(ctx)
-		checkHeld(errTVPackOwnership)
+		checkHeld(tv.ErrPackOwnership)
 		db.CatalogFile.UpdateOneID(fileID).SetSizeBytes(op.SizeBytes).ExecX(ctx)
 		gain := op.ItemSlotIds[0]
 		_, err := db.CatalogFileLink.Delete().Where(catalogfilelink.FileIDEQ(fileID)).Exec(ctx)
 		f.must(err)
-		checkHeld(errTVPackOwnership) // Coverage alone cannot prove ownership.
+		checkHeld(tv.ErrPackOwnership) // Coverage alone cannot prove ownership.
 		db.CatalogFileLink.Create().SetFileID(fileID).SetItemSlotID(gain).ExecX(ctx)
 		db.ItemSlot.UpdateOneID(gain).SetCoverage(itemslot.CoverageNone).ExecX(ctx)
-		checkHeld(errTVPackOwnership)
+		checkHeld(tv.ErrPackOwnership)
 		db.ItemSlot.UpdateOneID(gain).SetCoverage(itemslot.CoverageComplete).ExecX(ctx)
 
-		newFence, err := s.Claim(ctx, work.fence.Subject, work.job.JobRow)
+		newFence, err := s.Claim(ctx, work.Fence.Subject, work.Job.JobRow)
 		f.must(err)
 		checkHeld(store.ErrStaleClaim)
-		work.fence = newFence
+		work.Fence = newFence
 		db.Download.UpdateOneID(f.pack.ID).AddVersion(1).ExecX(ctx)
 		checkHeld(store.ErrStaleClaim)
-		work.version++
+		work.Version++
 
 		// Only the gain episodes are targets, so only their slots are released
 		// and invalidated (D30).
@@ -460,13 +462,13 @@ func TestTVPackCompletionFencesAndRollback(t *testing.T) {
 			versions[target.ItemSlotID] = db.ItemSlot.GetX(ctx, target.ItemSlotID).Version
 		}
 		crash := errors.New("synthetic interruption before completion commit")
-		err = store.Complete(f.workCtx, s, work.fence, work.job, func(tx *store.Tx) error {
-			if err := work.finish(ctx, tx); err != nil {
+		err = store.Complete(f.workCtx, s, work.Fence, work.Job, func(tx *store.Tx) error {
+			if err := work.Finish(ctx, tx); err != nil {
 				return err
 			}
 			return crash
 		})
-		if !errors.Is(err, crash) || db.Download.GetX(ctx, f.pack.ID).Version != work.version ||
+		if !errors.Is(err, crash) || db.Download.GetX(ctx, f.pack.ID).Version != work.Version ||
 			pendingPackClaims(ctx, db) != 1 {
 			t.Fatalf("completion rollback lost claims or pack version: %v", err)
 		}
@@ -480,16 +482,16 @@ func TestTVPackCompletionFencesAndRollback(t *testing.T) {
 		f.must(f.app.enqueueTVPackImport(ctx, f.pack.ID))
 		f.setPackClientState(tvAbsent)
 		queueReads, historyReads := f.count("queue"), f.count("history")
-		worker := &tvPackImportWorker{app: f.app}
+		worker := tv.NewPackImportWorker(f.app.tvPacks)
 		f.must(worker.Work(f.workCtx, startPackImport(t, s, jobID, f.pack.ID)))
-		done, err := store.ReadTVPack(ctx, db, f.pack.ID)
+		done, err := downloadrow.ReadTVPack(ctx, db, f.pack.ID)
 		f.must(err)
 		job, err := s.Queue.JobGet(ctx, jobID)
 		f.must(err)
 		// Completion imports each target with its file instead of deleting
 		// the claims (D30, DLD-047).
 		if done.Phase != download.PhaseImported || done.Detail != "library_files_recorded" ||
-			done.Version != work.version+1 || len(done.Edges.Targets) != 1 || len(done.Edges.TvPack.OfferSnapshot.Targets) != 2 ||
+			done.Version != work.Version+1 || len(done.Edges.Targets) != 1 || len(done.Edges.TvPack.OfferSnapshot.Targets) != 2 ||
 			done.Edges.Targets[0].Outcome != downloadtarget.OutcomeImported || valueOf(done.Edges.Targets[0].MediaFileID) != fileID ||
 			job.State != rivertype.JobStateCompleted {
 			t.Fatal("import completion did not commit with the job and release")
@@ -505,18 +507,18 @@ func TestTVPackCompletionFencesAndRollback(t *testing.T) {
 		}
 		// Both the gaining and non-gaining slots can be reserved again.
 		f.must(s.Transact(ctx, func(tx *store.Tx) error {
-			_, err := tx.ClaimTVPackGrab(ctx, 43, time.Now(), *done.Edges.TvPack.RequesterID, model.Release{
+			_, err := tvcatalog.ClaimTVPackGrab(ctx, tx, 43, time.Now(), *done.Edges.TvPack.RequesterID, model.Release{
 				ID: managed.ManagedResultID(f.indexerID, strings.Repeat("b", 64)), Title: done.ReleaseTitle,
 				Protocol: model.ProtocolUsenet, NZBURL: done.NzbURL, TVPack: done.Edges.TvPack.OfferSnapshot,
 			})
 			return err
 		}))
-		replay, err := s.Queue.Insert(ctx, tvPackImportArgs{GrabID: f.pack.ID}, nil)
+		replay, err := s.Queue.Insert(ctx, tv.PackImportArgs{GrabID: f.pack.ID}, nil)
 		f.must(err)
 		f.must(worker.Work(f.workCtx, startPackImport(t, s, replay.Job.ID, f.pack.ID)))
 		f.must(f.app.enqueueTVPackImport(ctx, f.pack.ID))
 		f.must(f.app.enqueueTVPackSubmission(ctx, f.pack.ID))
-		jobs, err := s.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackImportArgs{}).Kind(), (tvPackArgs{}).Kind()))
+		jobs, err := s.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.PackImportArgs{}).Kind(), (tv.PackArgs{}).Kind()))
 		f.must(err)
 		// Only the new pack's gain claim is pending.
 		if len(jobs.Jobs) != 2 || pendingPackClaims(ctx, db) != 1 ||
@@ -538,8 +540,8 @@ func TestTVPackImportRefusalFails(t *testing.T) {
 			SetAction(importreasonpolicy.ActionFail).ExecX(ctx)
 		id := queueImportPack(t, f.app, ctx, f.pack.ID)
 		// Episode 2 is missing from the payload: PartialSeason.
-		f.must((&tvPackImportWorker{app: f.app}).Work(f.workCtx, startPackImport(t, s, id, f.pack.ID)))
-		row, err := store.ReadTVPack(ctx, s.Catalog, f.pack.ID)
+		f.must((tv.NewPackImportWorker(f.app.tvPacks)).Work(f.workCtx, startPackImport(t, s, id, f.pack.ID)))
+		row, err := downloadrow.ReadTVPack(ctx, s.Catalog, f.pack.ID)
 		f.must(err)
 		if row.Phase != download.PhaseFailed || row.Detail != string(importpipeline.PartialSeason) {
 			t.Fatalf("pack is %s(%s)", row.Phase, row.Detail)

@@ -17,7 +17,7 @@ import (
 
 // enqueueMetadata schedules the metadata writers in the Record transaction.
 // Nothing is scheduled while every writer is disabled.
-// R8c supplies the TV pack file lookup.
+// For packs the writer reads the files linked to every gain episode.
 func (work *DownloadAttempt) ImportedFiles(ctx context.Context) ([]int64, error) {
 	args := work.Job.Args
 	var packFiles func(context.Context, *ent.Client, string) ([]int64, error)

@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
@@ -270,7 +272,7 @@ func TestJobsCancelTVPackKeepsAddIntent(t *testing.T) {
 				f, ctx := newTVPackWorkerFixture(t, database)
 				web := f.http()
 				id := f.queuePack(ctx)
-				var job *river.Job[tvPackArgs]
+				var job *river.Job[tv.PackArgs]
 				if state != "queued" {
 					job = f.startPack(id)
 				}

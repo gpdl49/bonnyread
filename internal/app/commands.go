@@ -30,7 +30,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-// R8c switches the remaining TV callers to workflow.Args.
+// R8d removes this shared argument alias at composition.
 type workArgs = workflow.Args
 
 // Execute runs a workflow operation. Operations on movies check the
@@ -266,7 +266,7 @@ func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error
 	return acceptedJob(job)
 }
 
-// R8d removes this enqueue bridge after R8c moves the remaining TV callers.
+// R8d composes this enqueue bridge with the shared dispatcher.
 func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay time.Duration) (*rivertype.JobRow, error) {
 	return workflow.Enqueue(ctx, app.store, tx, args, delay, func(args workflow.Args) []byte {
 		return workflowJobMetadata(ctx, args)

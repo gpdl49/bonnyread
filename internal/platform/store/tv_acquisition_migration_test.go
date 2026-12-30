@@ -1,7 +1,6 @@
 package store
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -17,9 +16,6 @@ import (
 
 	"entgo.io/ent/dialect"
 	"github.com/google/uuid"
-	"github.com/riverqueue/river/riverdriver/riverdatabasesql"
-	"github.com/riverqueue/river/riverdriver/riversqlite"
-	"github.com/riverqueue/river/rivermigrate"
 
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -208,38 +204,6 @@ func testTVAcquisitionUpgrade(t *testing.T, config DatabaseConfig) {
 	}
 }
 
-func migrateTestRiver(ctx context.Context, db *sql.DB, postgres bool) error {
-	if postgres {
-		migrator, err := rivermigrate.New(riverdatabasesql.New(db), nil)
-		if err == nil {
-			_, err = migrator.Migrate(ctx, rivermigrate.DirectionUp, nil)
-		}
-		return err
-	}
-	migrator, err := rivermigrate.New(riversqlite.New(db), nil)
-	if err == nil {
-		_, err = migrator.Migrate(ctx, rivermigrate.DirectionUp, nil)
-	}
-	return err
-}
-
-// dumpTestTable returns the column names followed by every row.
-func dumpTestTable(t *testing.T, db *sql.DB, table string) []string {
-	t.Helper()
-	return dumpTestSelect(t, db, "SELECT * FROM "+table+" ORDER BY id")
-}
-
-// dumpTestColumns dumps only the columns of an earlier dump's header, so a
-// later expand-only migration that adds a column does not count as a change.
-func dumpTestColumns(t *testing.T, db *sql.DB, table, header string) []string {
-	t.Helper()
-	columns := strings.Split(header, ",")
-	for i, column := range columns {
-		columns[i] = `"` + column + `"`
-	}
-	return dumpTestSelect(t, db, "SELECT "+strings.Join(columns, ", ")+" FROM "+table+" ORDER BY id")
-}
-
 // dumpMovieRefsAsAnchor dumps an earlier dump's columns after the movie item
 // ids migration, showing item_id as the legacy movie id it replaced.
 func dumpMovieRefsAsAnchor(t *testing.T, db *sql.DB, table, header string, itemID, movieID int64) []string {
@@ -259,34 +223,6 @@ func dumpMovieRefsAsAnchor(t *testing.T, db *sql.DB, table, header string, itemI
 		}
 	}
 	return dumpTestSelect(t, db, "SELECT "+strings.Join(columns, ", ")+" FROM "+table+" ORDER BY id")
-}
-
-func dumpTestSelect(t *testing.T, db *sql.DB, query string) []string {
-	t.Helper()
-	rows, err := db.QueryContext(t.Context(), query)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	columns, err := rows.Columns()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dump := []string{strings.Join(columns, ",")}
-	for rows.Next() {
-		values, targets := make([]any, len(columns)), make([]any, len(columns))
-		for i := range values {
-			targets[i] = &values[i]
-		}
-		if err := rows.Scan(targets...); err != nil {
-			t.Fatal(err)
-		}
-		dump = append(dump, fmt.Sprintf("%#v", values))
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return dump
 }
 
 const (
@@ -421,3 +357,10 @@ func TestTVDownloadReferences(t *testing.T) {
 		}
 	})
 }
+
+var (
+	migrateTestRiver = storetest.MigrateRiver
+	dumpTestTable    = storetest.DumpTable
+	dumpTestColumns  = storetest.DumpColumns
+	dumpTestSelect   = storetest.DumpSelect
+)

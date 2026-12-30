@@ -201,6 +201,6 @@ func checkTVSlotAcquirable(ctx context.Context, tx *store.Tx, id int64) error {
 		slot.Coverage == itemslot.CoverageComplete || (info.SeasonNumber == 0 && !series.IncludeSpecials) {
 		return store.ErrTVSlotNotEligible
 	}
-	return tx.ValidateTVMonitoringBindings(ctx, store.TVMonitoringInput{RootFolderID: placement.RootFolderID,
+	return ValidateTVMonitoringBindings(ctx, tx, model.TVMonitoringInput{RootFolderID: placement.RootFolderID,
 		SlotDefinitionID: slot.SlotDefinitionID, QualityProfileID: placement.QualityProfileID, Path: placement.Path})
 }

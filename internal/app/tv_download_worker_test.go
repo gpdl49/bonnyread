@@ -143,8 +143,8 @@ func (f *tvWorkerFixture) holdQueue(extraQueues ...string) {
 	river.AddWorker(workers, &tvSearchDispatchStub{})
 	river.AddWorker(workers, &worker{app: f.app})
 	river.AddWorker(workers, tv.NewImportRecoveryWorker(f.app.store))
-	river.AddWorker(workers, &tvPackWorker{app: f.app})
-	river.AddWorker(workers, &tvPackImportWorker{app: f.app})
+	river.AddWorker(workers, tv.NewPackWorker(f.app.tvPacks))
+	river.AddWorker(workers, tv.NewPackImportWorker(f.app.tvPacks))
 	f.app.addIndexerWorkers(workers)
 	f.app.notifications.RegisterWorkers(workers)
 	// Route jobs stay queued, so tests can inspect them without invoking a sink.

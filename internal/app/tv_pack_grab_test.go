@@ -21,7 +21,6 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
@@ -99,7 +98,7 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	if err := json.Unmarshal(reply.Body.Bytes(), &reserved); err != nil {
 		t.Fatal(err)
 	}
-	row, err := store.ReadTVPack(ctx, db, reserved.Id.String())
+	row, err := downloadrow.ReadTVPack(ctx, db, reserved.Id.String())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +156,7 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	if err := app.store.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM river_job WHERE args ->> 'action' = '"+tvSubmitAction+"'").Scan(&submits); err != nil || submits != 0 {
 		t.Fatalf("unexpected submit jobs: %d (%v)", submits, err)
 	}
-	packJobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackArgs{}).Kind()))
+	packJobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.PackArgs{}).Kind()))
 	if err != nil || len(packJobs.Jobs) != 1 {
 		t.Fatalf("the pack grab queued %v submission jobs (%v)", packJobs, err)
 	}

@@ -5,11 +5,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
-	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
-
-	"github.com/riverqueue/river/rivertype"
-
-	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
@@ -23,18 +18,4 @@ func (work attempt) checkKeys(ctx context.Context, tx *store.Tx) error {
 
 func (work attempt) holdRoot(ctx context.Context, rootID string) (func(), error) {
 	return work.shared().HoldRoot(ctx, rootID, rootSlotWait)
-}
-
-// holdPackTitle takes the title key of a TV pack import's series or snoozes
-// the job.
-func (app *App) holdPackTitle(ctx context.Context, job *rivertype.JobRow, titleSlotID int64) (*jobkey.Ring, context.Context, error) {
-	slot, err := app.store.Catalog.TitleSlot.Get(ctx, titleSlotID)
-	if err != nil {
-		return nil, ctx, err
-	}
-	return workflow.HoldKey(ctx, app.store, app.nodeID, job, jobkey.Title(slot.TitleID), libraryroots.KeyBusySnooze)
-}
-
-func holdRootSlot(ctx context.Context, ring *jobkey.Ring, rootID string) (func(), error) {
-	return libraryroots.HoldRootSlot(ctx, ring, rootID, rootSlotWait)
 }
