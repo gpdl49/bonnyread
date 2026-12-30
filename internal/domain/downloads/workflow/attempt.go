@@ -62,7 +62,19 @@ func (work *Attempt) HoldLibraryKey(ctx context.Context, db *store.Store, nodeID
 }
 
 func (work *Attempt) HoldTitle(ctx context.Context, db *store.Store, nodeID string, titleID int64) (context.Context, error) {
-	return work.holdKey(ctx, db, nodeID, jobkey.Title(titleID), libraryroots.KeyBusySnooze)
+	ctx, err := work.holdKey(ctx, db, nodeID, jobkey.Title(titleID), libraryroots.KeyBusySnooze)
+	if err != nil {
+		return ctx, err
+	}
+	pending, err := importing.HasPendingAutomaticRename(ctx, db.Catalog, titleID)
+	if err == nil && pending {
+		err = libraryroots.KeyBusySnooze()
+	}
+	if err != nil {
+		work.ReleaseKeys(ctx)
+		work.Keys = nil
+	}
+	return ctx, err
 }
 
 // holdKey takes one slot of key for the attempt or snoozes the job.

@@ -126,6 +126,10 @@
   TestAutograbResolveJobReleasesHoldThroughRiver
   TestAutograbSkipsWhenCutoffMet
   TestAutograbUpgradesWhenCutoffNotMet
+  TestAutomaticMetadataRename
+  TestAutomaticRenameIgnores5000UnchangedTitles
+  TestAutomaticRenameRefreshRollbackAndConflict
+  TestAutomaticRenameWaitsForSeedingAndHonorsRenameOff
   TestBacklogRulesAPI
   TestBacklogSchedulerQueuesDispatchesAndCompletes
   TestBackupImportOversizedUpload
@@ -135,6 +139,7 @@
   TestBlackholeMagnetFileAndMaxAgeNotify
   TestBlackholeRejectsMagnetsAndFailsAtMaxAge
   TestBlackholeSettings
+  TestBlackholeUnavailableRelease
   TestBlocklistExpiryAndDecisionPruning
   TestBlocklistIdentityAndExpiry
   TestBootstrapOwnerPasswordIsCheckedOffline
@@ -181,6 +186,8 @@
   TestDraftRequestQuotaRead
   TestDraftRequestRoleMatrix
   TestDraftRequestSlotScopeBeforeReplay
+  TestEpisodeAndPackJournalProcessReplay
+  TestEpisodeReplacementJournalProcessReplay
   TestEventStreamHidesOutOfScopeItems
   TestExecuteTVRequestPlan
   TestExternalBackupAcknowledgement
@@ -196,19 +203,28 @@
   TestForwardAuthNeedsTrustedProxies
   TestFreshInstallStartsWithoutUpstreams
   TestGrabSpaceAndDecisionHistory
+  TestHardRestartAfterCleaningMovieImport
   TestHardRestartAfterImportPublication
+  TestHardRestartAfterMovieRetirementCheckpoint
+  TestHardRestartAfterMovieTransformCheckpoint
+  TestHardRestartAfterRecordingMovieImport
+  TestHardRestartAfterSelectingMovieStage
   TestHardRestartAfterTVImportPublication
   TestHardRestartAfterTVSubmission
   TestHardRestartBeforeImportPublication
   TestHardRestartKeepsForeignTVFile
+  TestHardRestartMovieUpgradeAfterRetirement
   TestHardRestartOnLastTVImportAttempt
   TestHealthAndMetricsEndToEnd
   TestHousekeepingRecoversUnacknowledgedTorrentOnRestoredClient
   TestIRCIndexerSettingsAndInject
   TestIRCNetworkLifecycle
+  TestImportCheckpointProcess
+  TestImportJournalCheckpointMatrix
   TestImportListAPI
   TestImportListSync
   TestImportReasonPoliciesRoundTripAndValidate
+  TestImportRestoresUpgradeAfterStageDamageOnReplay
   TestImportRunningReturnsJobListError
   TestImportSpaceRefusalAndPublishedReplay
   TestImportSuppressesWatcherForItsWrites
@@ -253,6 +269,7 @@
   TestLoginTimingParity
   TestLogoutRevokesOnlyItsSession
   TestLoopbackOnly
+  TestManualUnavailableReleaseDoesNotRedownload
   TestMappingDatasetsAPIAndHealth
   TestMaterialisedProfileBindsTVSlot
   TestMaterialisedProfileIsEvaluated
@@ -281,6 +298,7 @@
   TestMovieGrabBudgetHoldResolvesFromStoredCandidate
   TestMovieImportNamingAndConflicts
   TestMovieImportRejectsSample
+  TestMovieImportRetryQueuesRecordedCleanup
   TestMovieRequestsOverHTTP
   TestMovieResumesAfterClientRestore
   TestMyRequestSlotsOverHTTP
@@ -492,6 +510,7 @@
   TestTVHeldDuplicate
   TestTVImportChecksTargetBeforePlacement
   TestTVImportConflictKeepsExistingFile
+  TestTVImportKeepCompletedPreservesSource
   TestTVImportKeepsFileThatAppearsDuringCopy
   TestTVImportKeepsRetryableFailures
   TestTVImportLastAttemptInRiver
@@ -534,10 +553,13 @@
   TestTVNamingSchemesHTTP
   TestTVOpenAPIExposureMatchesLiveRoutes
   TestTVPackCompletionFencesAndRollback
+  TestTVPackContentChecks
+  TestTVPackImportAdoptsLegacyPublishedStage
   TestTVPackImportLeavesCatalogWritable
   TestTVPackImportPartialRestoreReplay
   TestTVPackImportRefusalFails
   TestTVPackImportRefusals
+  TestTVPackRechecksContentBeforeResumingSavedPlan
   TestTVPackReservationStatusHTTP
   TestTVPackRetryImportCompetingHTTP
   TestTVPackRetryObservationHTTP
@@ -554,6 +576,7 @@
   TestTVRequestPlan
   TestTVRequestSlotBackfill
   TestTVRestartProcess
+  TestTVRetireCleanKeepsOnlyCopyWhenPublicationDisappears
   TestTVRootMarkerHealth
   TestTVRootStartsDegraded
   TestTVRootStartupRefusals
@@ -594,6 +617,7 @@
   TestTorrentTargetChangeAfterIntentBeforeAdd
   TestTorrentTargetKeepsClientsApart
   TestTorrentTargetsSeparateNewModes
+  TestTrackerEgress
   TestTransmissionDaemonAdapter
   TestTransmissionDaemonLifecycle
   TestTransmissionLifecycle
@@ -602,6 +626,7 @@
   TestTransmissionRestartAfterLostAddResponse
   TestTransmissionSettingsRoundTrip
   TestUnavailableFeedHoldsExpireFromFirstSeen
+  TestUnavailableReleaseRedownload
   TestUncleanShutdownMarker
   TestUpgradeFromAB28FB1WithoutRootFoldersIsRefused
   TestUpstreamNeedsURLAndKey
@@ -812,6 +837,7 @@
   TestSourceValidate
   TestValidate
 [internal/domain/acquisition/egress]
+  TestTrackerHTTPUsesEgress
 [internal/domain/acquisition/feedmatch]
 [internal/domain/acquisition/irc]
   TestBaselineDefinitionsValidate
@@ -1250,6 +1276,15 @@
   TestJWKSRefresh
 [internal/domain/identity/oidc/oidctest]
 [internal/domain/importing]
+  TestCaseOnlyFolderRenameReplaysEachCheckpoint
+  TestImportJournalDoesNotLockRootWhileCopying
+  TestImportJournalKeepsPolicyAfterRootMove
+  TestLibraryMutationCompensatesPermanentFailure
+  TestLibraryMutationResumesAfterRootReturns
+  TestLibraryMutationRetainsFilesBeforeRecord
+  TestPruneFinishedImportOpsPreservesDownloadEvidence
+  TestRenameCheckpointChild
+  TestRenameReplaysEachCheckpoint
 [internal/domain/importing/fileclass]
   TestOf
 [internal/domain/importing/metadatawriter]
@@ -1274,6 +1309,8 @@
   TestCommitRejectsLibraryAliases
   TestCopyFallbackIsCounted
   TestExplicitMethodsOverrideMode
+  TestJournalReadsOnlyNewPayloadAndChangedPublication
+  TestLibraryRenameReadsNoContent
   TestMutatingPlacementNeverLinks
   TestPackPrivateFileMethods
   TestPackPublishRechecksPreparedPlacement
@@ -1281,11 +1318,15 @@
   TestReleaseKeepsNonEmptySourceDirectory
   TestReleaseRenamesAndCleansSource
   TestRenameNoReplace
+  TestRenameSourceUsesOwnedStageAfterIdentityChanges
   TestReplayAfterInterruptedAndCompletedCopy
   TestRetainPrefersReflink
   TestRetireStepsReplay
   TestScanAndPathBoundaries
   TestTorrentPlacementRetainsSource
+  TestUndoCaseOnlyRenameAfterPublication
+  TestUndoRenameKeepsLastCopiesAndReportsUnverifiedPublication
+  TestWitnessReadsContentOnlyToRevalidateChangedIdentity
 [internal/domain/importing/recycle]
   TestPlanAndMoveToReplay
   TestRetireCopiesAcrossFilesystems
@@ -1474,6 +1515,7 @@
   TestValueEdgesKeepDashAndUnderscore
   TestWrappers
 [internal/domain/naming/service]
+  TestAutomaticRenamePathIndex
 [internal/domain/notifications]
 [internal/domain/profiles]
 [internal/domain/profiles/merge]
@@ -2145,6 +2187,7 @@
   TestEvaluationUpgradeFrom6a2d30e
   TestExpandOnlyMigration
   TestIdentitySettingsMigrationFromPreviousSchema
+  TestImportOpMigrationPreservesInFlightLegacyEvidence
   TestIndexerMigrationFromSharedBase
   TestIndexerNextSlotDropUpgrade
   TestIndexerTablesDropIsPrereleaseException
@@ -2266,6 +2309,7 @@
 [internal/platform/store/ent/identity]
 [internal/platform/store/ent/identitysettings]
 [internal/platform/store/ent/importlist]
+[internal/platform/store/ent/importop]
 [internal/platform/store/ent/importreasonpolicy]
 [internal/platform/store/ent/indexer]
 [internal/platform/store/ent/indexerdiscoveredrelease]
@@ -2403,6 +2447,7 @@
 {"section":"river.kind","value":"indexer_dispatch"}
 {"section":"river.kind","value":"indexer_evaluate_rss"}
 {"section":"river.kind","value":"indexer_rss"}
+{"section":"river.kind","value":"library.rename_metadata"}
 {"section":"river.kind","value":"library_scan"}
 {"section":"river.kind","value":"login_throttle_prune"}
 {"section":"river.kind","value":"mapping_dataset_update"}
