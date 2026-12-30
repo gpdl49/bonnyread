@@ -17,11 +17,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 )
 
-func tvCatalogID(value string) (int64, error) {
-	id, err := tv.ParseCatalogID(value)
-	return id, tvProblem(err)
-}
-
 func (app *App) setTVEpisodeMonitoring(ctx context.Context, series, episode string, monitored bool) (httpapi.Reply, error) {
 	return app.tvAPI().SetEpisodeMonitoring(ctx, series, episode, monitored)
 }

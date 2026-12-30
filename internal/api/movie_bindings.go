@@ -104,6 +104,9 @@ func (api *MovieAPI) itemBody(ctx context.Context, catalog *ent.Client, item *ca
 	if item.Monitored {
 		for index, file := range files {
 			paths[index]["rootId"] = file.RootFolderID
+			if file.Transfer != nil {
+				paths[index]["transfer"] = *file.Transfer
+			}
 		}
 		return body, nil
 	}

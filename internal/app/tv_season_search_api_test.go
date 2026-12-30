@@ -138,7 +138,7 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig, fullSe
 	request("POST", seriesPath+"/seasons/001/searches", "malformed", member, 400, "validation_failed")
 	for _, e := range seasons[0].Episodes {
 		f.expect(f.call("PUT", seriesPath+"/episodes/"+e.Id+"/monitoring", `{"monitored":true}`, f.owner), 200, "")
-		id, err := tvCatalogID(e.Id)
+		id, err := tv.ParseCatalogID(e.Id)
 		if err != nil {
 			t.Fatal(err)
 		}

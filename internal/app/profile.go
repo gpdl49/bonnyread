@@ -125,10 +125,6 @@ func invalidProfile(detail string) error {
 	return problem(http.StatusUnprocessableEntity, "invalid_profile", detail)
 }
 
-func invalidFormat(detail string) error {
-	return problem(http.StatusUnprocessableEntity, "invalid_custom_format", detail)
-}
-
 func (app *App) CreateQualityProfile(ctx context.Context, input gen.QualityProfileInput) (gen.QualityProfile, error) {
 	view, err := app.profileService().CreateQualityProfile(ctx, httpapi.QualityProfileInput(input))
 	if view.Row == nil {
