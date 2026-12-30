@@ -96,9 +96,9 @@ func TestJobsListScopeAndPagination(t *testing.T) {
 }
 
 func TestJobsCancelTVGrabKeepsAddIntent(t *testing.T) {
-	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
-		for _, state := range []string{"queued", "running", "add-intent", "client-accepted"} {
-			t.Run(state, func(t *testing.T) {
+	for _, state := range []string{"queued", "running", "add-intent", "client-accepted"} {
+		t.Run(state, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 				f := newTVWorkerFixture(t, database)
 				ctx := t.Context()
 				web := f.http()
@@ -156,14 +156,14 @@ func TestJobsCancelTVGrabKeepsAddIntent(t *testing.T) {
 					t.Fatal("observation added the download again")
 				}
 			})
-		}
-	})
+		})
+	}
 }
 
 func TestJobsCancelTVImportRetainsJournal(t *testing.T) {
-	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
-		for _, state := range []string{"queued", "running", "published"} {
-			t.Run(state, func(t *testing.T) {
+	for _, state := range []string{"queued", "running", "published"} {
+		t.Run(state, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 				f, roots, row := journaledTVFixture(t, database)
 				f.app.keepCompleted = true
 				web := f.http()
@@ -214,8 +214,8 @@ func TestJobsCancelTVImportRetainsJournal(t *testing.T) {
 					}
 				}
 			})
-		}
-	})
+		})
+	}
 }
 
 func TestJobsCancelRacesWithCompletion(t *testing.T) {
@@ -250,9 +250,9 @@ func TestJobsCancelRacesWithCompletion(t *testing.T) {
 }
 
 func TestJobsCancelTVPackKeepsAddIntent(t *testing.T) {
-	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
-		for _, state := range []string{"queued", "running", "client-accepted"} {
-			t.Run(state, func(t *testing.T) {
+	for _, state := range []string{"queued", "running", "client-accepted"} {
+		t.Run(state, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 				f, ctx := newTVPackWorkerFixture(t, database)
 				web := f.http()
 				id := f.queuePack(ctx)
@@ -284,14 +284,14 @@ func TestJobsCancelTVPackKeepsAddIntent(t *testing.T) {
 					t.Fatalf("cancel issued an add: %d", f.count("addfile"))
 				}
 			})
-		}
-	})
+		})
+	}
 }
 
 func TestJobsCancelTVSearchTerminatesSearch(t *testing.T) {
-	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
-		for _, state := range []string{"queued", "running"} {
-			t.Run(state, func(t *testing.T) {
+	for _, state := range []string{"queued", "running"} {
+		t.Run(state, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 				f := newTVWorkerFixture(t, database)
 				ctx := t.Context()
 				web := f.http()
@@ -323,14 +323,14 @@ func TestJobsCancelTVSearchTerminatesSearch(t *testing.T) {
 					}
 				}
 			})
-		}
-	})
+		})
+	}
 }
 
 func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
-	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
-		for _, state := range []string{"queued", "running", "add-intent", "client-accepted"} {
-			t.Run(state, func(t *testing.T) {
+	for _, state := range []string{"queued", "running", "add-intent", "client-accepted"} {
+		t.Run(state, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 				f := newTVWorkerFixture(t, database)
 				daemon := &conformanceDownloader{}
 				f.app.downloader = daemon
@@ -419,6 +419,6 @@ func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
 					t.Fatal("observation repeated the movie client's add")
 				}
 			})
-		}
-	})
+		})
+	}
 }

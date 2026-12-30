@@ -269,7 +269,13 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	for _, denied := range []*http.Cookie{wrongGroup, wrongKind} {
 		_, err := grab(principal(denied), searchID, valid.ID, "same-request")
 		wantProblem(err, 404, "not_found")
-		f.expect(f.call(http.MethodGet, jobPath, "", denied), http.StatusNotFound, "not_found")
+		// The scoped Manager can read the job with system:read:jobs.
+		// The scope restriction on the initiating grab still applies.
+		status := f.call(http.MethodGet, jobPath, "", denied)
+		f.expect(status, http.StatusOK, "")
+		if job := decode[gen.Job](t, status); job.Id != accepted.Id || job.CanCancel == nil || *job.CanCancel {
+			t.Fatalf("system jobs reader received unexpected access: %+v", job)
+		}
 	}
 	_, err = grab(principal(readOnly), searchID, valid.ID, "same-request")
 	wantProblem(err, 403, "forbidden")
