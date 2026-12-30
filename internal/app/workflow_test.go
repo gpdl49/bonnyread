@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -273,14 +275,14 @@ func TestNZBFastPackCleanupVerifiesPlacements(t *testing.T) {
 				f.must(os.Remove(filepath.Join(f.library, filepath.FromSlash(journal[0].LibraryPath))))
 				deleteData = 0
 			}
-			f.run(clientCleanupAction)
+			f.run(downloads.ClientCleanupAction)
 			f.wantDeletes(fmt.Sprintf("delete:history:NZB-tv:%d", deleteData))
 			row := s.Catalog.Download.GetX(ctx, f.pack.ID)
 			if row.Retention != download.RetentionRemoved || row.DataDeleted != !missing {
 				t.Fatalf("retention %s, data deleted %t", row.Retention, row.DataDeleted)
 			}
-			if missing && row.RetentionDetail != retentionKeptUnverified {
-				t.Fatalf("retention detail %q, want %q", row.RetentionDetail, retentionKeptUnverified)
+			if missing && row.RetentionDetail != downloads.RetentionKeptUnverified {
+				t.Fatalf("retention detail %q, want %q", row.RetentionDetail, downloads.RetentionKeptUnverified)
 			}
 		})
 	}
@@ -291,7 +293,7 @@ func TestNZBFastCleanupKeepsSourceIfExtraPlacementMissing(t *testing.T) {
 	extra := f.attachTVSlot(row, "shows/tvdb-101 UHD")
 
 	// A premature cleanup job has no authority to remove the source.
-	f.run(clientCleanupAction)
+	f.run(downloads.ClientCleanupAction)
 	f.wantDeletes()
 	f.run(tvImportAction)
 	f.want(download.PhaseImported, "library_file_recorded")
@@ -302,7 +304,7 @@ func TestNZBFastCleanupKeepsSourceIfExtraPlacementMissing(t *testing.T) {
 	}
 	f.must(os.Remove(filepath.Join(f.library, filepath.FromSlash(*placement.LibraryPath))))
 
-	f.run(clientCleanupAction)
+	f.run(downloads.ClientCleanupAction)
 	f.wantDeletes("delete:history:NZB-tv:0")
 	if _, err := os.Stat(filepath.Join(f.app.downloadDir, filepath.FromSlash(row.SourcePath))); err != nil {
 		t.Fatalf("source of the missing placement: %v", err)

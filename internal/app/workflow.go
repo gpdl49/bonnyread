@@ -114,7 +114,7 @@ func workSubject(args workArgs) string {
 		return "tv_season_search:" + args.Requester + ":" + args.TVSeasonPlacement + ":" + args.Target + ":" + args.TVSeasonRoot
 	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
 		return tvDownloadSubject(args.Target)
-	case extractAction, processingResumeAction, processingTimeoutAction, clientCleanupAction, retireCleanAction:
+	case extractAction, processingResumeAction, processingTimeoutAction, downloads.ClientCleanupAction, retireCleanAction:
 		if args.ItemID == 0 {
 			return tvDownloadSubject(args.Target)
 		}
@@ -148,7 +148,7 @@ func (work attempt) run(ctx context.Context) error {
 		return work.releaseMovieSource(ctx)
 	case tvReleaseSourceAction:
 		return work.releaseTVSource(ctx)
-	case clientCleanupAction:
+	case downloads.ClientCleanupAction:
 		return work.cleanupClient(ctx)
 	case retireCleanAction:
 		return work.cleanRetired(ctx)

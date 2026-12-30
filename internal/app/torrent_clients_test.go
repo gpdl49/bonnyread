@@ -237,7 +237,7 @@ func TestTorrentClientLifecycle(t *testing.T) {
 		}
 		// The policy asks to remove data, but the library shares it.
 		h.fake.setRatio(1.5)
-		if detail := h.waitRetention(download.RetentionRemoved); detail != retentionKeptLinked {
+		if detail := h.waitRetention(download.RetentionRemoved); detail != downloads.RetentionKeptLinked {
 			t.Fatalf("retention detail = %q", detail)
 		}
 		assertFile(t, payload, true)

@@ -1,4 +1,4 @@
-package app
+package downloads
 
 import (
 	"context"
@@ -6,8 +6,6 @@ import (
 	"log/slog"
 	"path/filepath"
 	"time"
-
-	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
@@ -18,12 +16,10 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 )
 
 // The client_cleanup job removes an NZBFast item after an import, a failure or
@@ -31,12 +27,12 @@ import (
 // in flight when a user ended its Download. The pending removal is the
 // Download's removal column, so a lost job is re-enqueued by housekeeping.
 
-const clientCleanupAction = "client_cleanup"
+const ClientCleanupAction = "client_cleanup"
 
 const (
-	// retentionKeptUnverified keeps NZBFast data whose library copy no longer
+	// RetentionKeptUnverified keeps NZBFast data whose library copy no longer
 	// matches the import journal.
-	retentionKeptUnverified = "data_kept_library_file_changed"
+	RetentionKeptUnverified = "data_kept_library_file_changed"
 	cleanupRetry            = time.Minute
 )
 
@@ -44,35 +40,17 @@ const (
 // looked for before it is taken as never added.
 var cleanupAbsentGrace = 2 * time.Minute
 
-// usenetRemover is the part of the NZBFast client that removes items.
-type usenetRemover interface {
+// UsenetRemover is the part of the NZBFast client that removes items.
+type UsenetRemover interface {
 	Remove(ctx context.Context, marker, knownID string, deleteData bool) (bool, error)
 }
 
-var _ usenetRemover = torrenttransport.MappedNZBFast{}
-
-func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Download) error {
-	// A TV job runs under the download's own fence and carries no item; a
-	// season pack targets several items (D30).
-	movie, err := tx.Catalog.Download.Query().Where(download.IDEQ(row.ID), downloadrow.NotTVDownload()).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	var itemID int64
-	if movie {
-		if itemID, err = downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID); err != nil {
-			return err
-		}
-	}
-	_, err = app.enqueue(ctx, tx, workArgs{Action: clientCleanupAction, ItemID: itemID, Target: row.ID,
-		Owner: app.server.OwnerName, TorrentTarget: row.TorrentTarget}, 0)
-	return err
-}
+var _ UsenetRemover = torrenttransport.MappedNZBFast{}
 
 // planUsenetCleanup records that a finished Download's NZBFast item is to be
 // removed and schedules it. It does nothing for a torrent, or for a Download
 // that never sent an add.
-func (app *App) planUsenetCleanup(ctx context.Context, tx *store.Tx, id string, removal download.Removal) error {
+func (cleanup *Cleanup) PlanUsenetCleanup(ctx context.Context, tx *store.Tx, id string, removal download.Removal) error {
 	row, err := tx.Catalog.Download.Get(ctx, id)
 	if err != nil {
 		return err
@@ -87,24 +65,24 @@ func (app *App) planUsenetCleanup(ctx context.Context, tx *store.Tx, id string, 
 	if err != nil {
 		return err
 	}
-	return app.enqueueCleanup(ctx, tx, updated)
+	return cleanup.enqueue(ctx, tx, updated)
 }
 
 // planImportedUsenetCleanup applies remove_completed (DLD-104).
-func (app *App) planImportedUsenetCleanup(ctx context.Context, tx *store.Tx, id string) error {
-	if app.keepCompleted {
+func (cleanup *Cleanup) PlanImportedUsenetCleanup(ctx context.Context, tx *store.Tx, id string) error {
+	if cleanup.keepCompleted {
 		return nil
 	}
-	return app.planUsenetCleanup(ctx, tx, id, download.RemovalRemoveData)
+	return cleanup.PlanUsenetCleanup(ctx, tx, id, download.RemovalRemoveData)
 }
 
 // planFailedUsenetCleanup applies remove_failed and the failing policy's
 // client disposition (DLD-058, DLD-104).
-func (app *App) planFailedUsenetCleanup(ctx context.Context, tx *store.Tx, id, reason string) error {
-	if app.keepFailed {
+func (cleanup *Cleanup) PlanFailedUsenetCleanup(ctx context.Context, tx *store.Tx, id, reason string) error {
+	if cleanup.keepFailed {
 		return nil
 	}
-	options, fromPolicy, err := downloads.PolicyFailOptions(ctx, tx, id, reason)
+	options, fromPolicy, err := PolicyFailOptions(ctx, tx, id, reason)
 	if err != nil {
 		return err
 	}
@@ -117,11 +95,11 @@ func (app *App) planFailedUsenetCleanup(ctx context.Context, tx *store.Tx, id, r
 			removal = download.RemovalRemove
 		}
 	}
-	return app.planUsenetCleanup(ctx, tx, id, removal)
+	return cleanup.PlanUsenetCleanup(ctx, tx, id, removal)
 }
 
-func (work attempt) cleanupClient(ctx context.Context) error {
-	row, err := work.app.store.Catalog.Download.Get(ctx, work.job.Args.Target)
+func (work *CleanupAttempt) Run(ctx context.Context) error {
+	row, err := work.store.Catalog.Download.Get(ctx, work.target)
 	done := func() error { return work.complete(ctx, func(*store.Tx) error { return nil }) }
 	if ent.IsNotFound(err) {
 		return done()
@@ -138,18 +116,18 @@ func (work attempt) cleanupClient(ctx context.Context) error {
 	if row.Removal == nil {
 		return done()
 	}
-	remover, ok := work.app.downloader.(usenetRemover)
+	remover, ok := work.remover()
 	if !ok {
 		return river.JobSnooze(cleanupRetry)
 	}
 	deleteData := *row.Removal == download.RemovalRemoveData
-	detail := removalDetail(deleteData)
+	detail := RemovalDetail(deleteData)
 	if deleteData && row.Phase == download.PhaseImported {
 		// DLD-104: data goes only after the importer has placed it. Releasing
 		// the source verifies the library file against the journal.
-		switch err := work.releaseImportedSource(ctx, row); {
-		case errors.Is(err, placement.ErrConflict):
-			deleteData, detail = false, retentionKeptUnverified
+		switch err := work.releaseSource(ctx, row); {
+		case errors.Is(err, ErrUnverifiedImport):
+			deleteData, detail = false, RetentionKeptUnverified
 		case err != nil:
 			slog.WarnContext(ctx, "Could not verify an import before removing it from NZBFast", "download", row.ID, "error", err)
 			return river.JobSnooze(cleanupRetry)
@@ -157,8 +135,8 @@ func (work attempt) cleanupClient(ctx context.Context) error {
 	}
 	if deleteData {
 		for _, category := range []string{nzbfast.MovieCategory, nzbfast.TVCategory} {
-			if work.overlapsLibrary(ctx, filepath.Join(work.app.downloadDir, category, row.ID)) {
-				deleteData, detail = false, retentionKeptOutside
+			if work.overlapsLibrary(ctx, filepath.Join(work.downloadDir, category, row.ID)) {
+				deleteData, detail = false, RetentionKeptOutside
 			}
 		}
 	}
@@ -174,8 +152,8 @@ func (work attempt) cleanupClient(ctx context.Context) error {
 	// An acknowledged item that is already gone counts as removed. One that
 	// was never acknowledged may still be on its way.
 	if !found && known == "" {
-		if time.Since(work.job.CreatedAt) < cleanupAbsentGrace {
-			return river.JobSnooze(observationDelay * 5)
+		if time.Since(work.createdAt) < cleanupAbsentGrace {
+			return river.JobSnooze(work.pollDelay * 5)
 		}
 		return work.recordCleanup(ctx, row, func(update *ent.DownloadUpdateOne) {
 			update.ClearRemoval().SetRetention(download.RetentionNone)
@@ -188,132 +166,28 @@ func (work attempt) cleanupClient(ctx context.Context) error {
 
 // recordCleanup writes the outcome of a removal and publishes it on the
 // Download's own resource.
-func (work attempt) recordCleanup(ctx context.Context, row *ent.Download, change func(*ent.DownloadUpdateOne)) error {
+func (work *CleanupAttempt) recordCleanup(ctx context.Context, row *ent.Download, change func(*ent.DownloadUpdateOne)) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
 		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, change)
 		if err != nil {
 			return err
 		}
-		if work.job.Args.ItemID == 0 {
-			return publishTVDownload(ctx, tx, updated, "updated")
+		if work.tv {
+			return work.publishTV(ctx, tx, updated)
 		}
-		return publishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version)
+		return work.publishActivity(ctx, tx, row.ID, updated.Version)
 	})
-}
-
-// releaseImportedSource runs the IMP-044 Clean step for an imported Usenet
-// Download. It is idempotent with the release_source job.
-func (work attempt) releaseImportedSource(ctx context.Context, row *ent.Download) error {
-	catalog := work.app.store.Catalog
-	if row.SourcePath == "" || row.LibraryPath == "" {
-		return work.verifyImportedPack(ctx, row)
-	}
-	// The primary placement is on the Download, with any extra placements
-	// journaled on its targets. Verify those before releasing the source.
-	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID),
-		downloadtarget.OutcomeEQ(downloadtarget.OutcomeImported), downloadtarget.LibraryPathNotNil()).All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, target := range targets {
-		if target.RootFolderID == nil || target.LibraryPath == nil {
-			return placement.ErrConflict
-		}
-		root, err := catalog.RootFolder.Get(ctx, *target.RootFolderID)
-		if ent.IsNotFound(err) {
-			return placement.ErrConflict
-		}
-		if err != nil {
-			return err
-		}
-		if err := verifyCleanupPlacement(root, *target.LibraryPath, row.SizeBytes); err != nil {
-			return err
-		}
-	}
-	var root *ent.RootFolder
-	if row.RootFolderID != nil {
-		root, err = work.app.store.Catalog.RootFolder.Get(ctx, *row.RootFolderID)
-	} else {
-		work.app.rootMu.RLock()
-		defer work.app.rootMu.RUnlock()
-		root, err = defaultMovieRoot(ctx, work.app.store.Catalog)
-	}
-	if ent.IsNotFound(err) {
-		return placement.ErrConflict
-	}
-	if err != nil {
-		return err
-	}
-	return work.app.files.ReleaseSource(placement.Effect{ID: row.ID, Source: filepath.FromSlash(row.SourcePath),
-		Destination: filepath.FromSlash(row.LibraryPath), RootPath: root.Path, RootMarker: root.Marker,
-		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256}})
-}
-
-func (work attempt) verifyImportedPack(ctx context.Context, row *ent.Download) error {
-	// Season packs journal each placement separately. Check their files
-	// again at cleanup, since a file can disappear after import commits.
-	pack, err := row.QueryTvPack().Only(ctx)
-	if ent.IsNotFound(err) {
-		return placement.ErrConflict
-	}
-	if err != nil {
-		return err
-	}
-	catalog := work.app.store.Catalog
-	journal, err := readPackJournal(ctx, catalog, row.ID)
-	if err != nil {
-		return err
-	}
-	if len(journal) == 0 {
-		return placement.ErrConflict
-	}
-	root, err := catalog.RootFolder.Get(ctx, pack.RootFolderID)
-	if ent.IsNotFound(err) {
-		return placement.ErrConflict
-	}
-	if err != nil {
-		return err
-	}
-	library, err := placement.OpenLibrary(root.Path)
-	if err != nil {
-		return err
-	}
-	defer library.Close()
-	if err := placement.VerifyMarker(library, root.Marker); err != nil {
-		return err
-	}
-	for _, op := range journal {
-		if !op.Cleaned || op.FileID == nil || op.RootMarker != root.Marker {
-			return placement.ErrConflict
-		}
-		if err := placement.VerifyPublishedFile(library, filepath.FromSlash(op.LibraryPath), op.SizeBytes); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func verifyCleanupPlacement(root *ent.RootFolder, path string, size int64) error {
-	library, err := placement.OpenLibrary(root.Path)
-	if err != nil {
-		return err
-	}
-	defer library.Close()
-	if err := placement.VerifyMarker(library, root.Marker); err != nil {
-		return err
-	}
-	return placement.VerifyPublishedFile(library, filepath.FromSlash(path), size)
 }
 
 // findUnacknowledgedTorrent looks by marker for a torrent whose add was not
 // acknowledged before a user ended its Download, and hands it to the seeding
 // manager.
-func (work attempt) findUnacknowledgedTorrent(ctx context.Context, row *ent.Download) error {
+func (work *CleanupAttempt) findUnacknowledgedTorrent(ctx context.Context, row *ent.Download) error {
 	done := func() error { return work.complete(ctx, func(*store.Tx) error { return nil }) }
 	if row.ClientID != "" {
 		return done()
 	}
-	connection, err := work.app.torrentClient(ctx)
+	connection, err := work.connection(ctx)
 	if err != nil {
 		return err
 	}
@@ -329,29 +203,29 @@ func (work attempt) findUnacknowledgedTorrent(ctx context.Context, row *ent.Down
 	}
 	match, ambiguous := found.Match("", row.ID)
 	if match == nil || ambiguous {
-		if time.Since(work.job.CreatedAt) < cleanupAbsentGrace {
-			return river.JobSnooze(observationDelay * 5)
+		if time.Since(work.createdAt) < cleanupAbsentGrace {
+			return river.JobSnooze(work.pollDelay * 5)
 		}
 		return done()
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
 		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
-			update.SetClientID(string(match.Ref)).SetRetention(download.RetentionSeeding).SetRetentionDetail(retentionSeeding)
+			update.SetClientID(string(match.Ref)).SetRetention(download.RetentionSeeding).SetRetentionDetail(RetentionSeeding)
 		})
 		if err != nil {
 			return err
 		}
-		if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version); err != nil {
+		if err := work.publishActivity(ctx, tx, row.ID, updated.Version); err != nil {
 			return err
 		}
-		return work.enqueueSeed(ctx, tx, updated, 0)
+		return work.enqueueSeed(ctx, tx, updated)
 	})
 }
 
 // registerClientCleanup re-enqueues NZBFast removals whose job was lost.
-func (app *App) registerClientCleanup(register func(string, time.Duration, func(context.Context) (housekeeping.Result, error)) error) error {
+func (cleanup *Cleanup) Register(register func(string, time.Duration, func(context.Context) (housekeeping.Result, error)) error) error {
 	return register("downloads.client_cleanup", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
-		err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		err := cleanup.store.Transact(ctx, func(tx *store.Tx) error {
 			rows, err := tx.Catalog.Download.Query().Where(download.RetentionEQ(download.RetentionActive), download.RemovalNotNil(),
 				download.Or(download.TorrentTargetIsNil(), download.TorrentTargetEQ("")),
 				download.PhaseIn(downloadrow.DownloadTerminalPhases...)).All(ctx)
@@ -359,7 +233,7 @@ func (app *App) registerClientCleanup(register func(string, time.Duration, func(
 				return err
 			}
 			for _, row := range rows {
-				if err := app.enqueueCleanup(ctx, tx, row); err != nil {
+				if err := cleanup.enqueue(ctx, tx, row); err != nil {
 					return err
 				}
 			}

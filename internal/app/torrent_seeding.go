@@ -50,16 +50,12 @@ const (
 
 // Retention detail codes (DLD-004).
 const (
-	retentionSeeding        = "seeding_obligation"
 	retentionGoalMet        = "seed_goal_met"
 	retentionFailureRemoval = "failure_disposition"
-	retentionRemoved        = "removed"
-	retentionRemovedData    = "removed_with_data"
-	retentionKeptLinked     = "data_kept_library_hardlink"
-	retentionKeptOutside    = "data_kept_outside_download_root"
-	retentionKeptFailure    = "kept_private_failure"
-	retentionUnregistered   = "tracker_unregistered"
-	retentionKeptCrossSeed  = "data_kept_cross_seed"
+
+	retentionKeptFailure   = "kept_private_failure"
+	retentionUnregistered  = "tracker_unregistered"
+	retentionKeptCrossSeed = "data_kept_cross_seed"
 )
 
 func seedDefaults(settings *ent.TorrentClient) seeding.Defaults {
@@ -241,7 +237,7 @@ func (work attempt) startSeeding(ctx context.Context, tx *store.Tx, row *ent.Dow
 		// stays none and nothing is ever removed (DLD-030).
 		return nil
 	}
-	update := tx.Catalog.Download.UpdateOneID(row.ID).SetRetention(download.RetentionSeeding).SetRetentionDetail(retentionSeeding)
+	update := tx.Catalog.Download.UpdateOneID(row.ID).SetRetention(download.RetentionSeeding).SetRetentionDetail(downloads.RetentionSeeding)
 	if row.TorrentTarget == "" {
 		update.SetTorrentTarget(work.job.Args.TorrentTarget)
 	}
@@ -297,7 +293,7 @@ func (work attempt) seed(ctx context.Context) error {
 			}
 			_, statErr := os.Stat(payload)
 			deleted := *row.Removal == download.RemovalRemoveData && errors.Is(statErr, os.ErrNotExist)
-			return work.recordRemoval(ctx, row, deleted, removalDetail(deleted))
+			return work.recordRemoval(ctx, row, deleted, downloads.RemovalDetail(deleted))
 		}
 		// One missing listing is not a vanish: the item may be moving or the
 		// client restarting. The absence counts toward DLD-039 and the next
@@ -525,7 +521,7 @@ func (work attempt) recordSeedAbsence(ctx context.Context, row *ent.Download, ne
 // overlapping content path (cross-seed).
 func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connection *torrenttransport.Connection, settings *ent.TorrentClient, observed dlclient.Observation) error {
 	deleteData := *row.Removal == download.RemovalRemoveData
-	detail := removalDetail(deleteData)
+	detail := downloads.RemovalDetail(deleteData)
 	if deleteData {
 		savePath := connection.Adapter.SavePath(row.ID)
 		content := filepath.Clean(observed.OutputPath)
@@ -545,9 +541,9 @@ func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connec
 		}
 		switch {
 		case !filepath.IsAbs(content) || !pathWithin(savePath, content) || work.overlapsLibrary(ctx, savePath):
-			deleteData, detail = false, retentionKeptOutside
+			deleteData, detail = false, downloads.RetentionKeptOutside
 		case (linked || links.hardlink > 0) && (settings == nil || !settings.RemoveLinkedData):
-			deleteData, detail = false, retentionKeptLinked
+			deleteData, detail = false, downloads.RetentionKeptLinked
 		case crossSeeded:
 			deleteData, detail = false, retentionKeptCrossSeed
 		}
@@ -579,13 +575,6 @@ func crossSeeded(ctx context.Context, adapter dlclient.TorrentAdapter, own, cont
 		}
 	}
 	return false, nil
-}
-
-func removalDetail(deleteData bool) string {
-	if deleteData {
-		return retentionRemovedData
-	}
-	return retentionRemoved
 }
 
 func (work attempt) recordRemoval(ctx context.Context, row *ent.Download, deleteData bool, detail string) error {

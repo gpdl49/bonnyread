@@ -273,7 +273,7 @@ func (app *App) disposeForUser(ctx context.Context, tx *store.Tx, row *ent.Downl
 		}
 		return app.enqueueCleanup(ctx, tx, updated)
 	}
-	update.SetRetention(download.RetentionSeeding).SetRetentionDetail(retentionSeeding)
+	update.SetRetention(download.RetentionSeeding).SetRetentionDetail(downloads.RetentionSeeding)
 	updated, err := update.Save(ctx)
 	if err != nil {
 		return err

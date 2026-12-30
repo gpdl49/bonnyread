@@ -584,23 +584,23 @@ const (
 
 // The first-live River kind dispatches several logical job kinds by action.
 var workDedupePolicies = map[string]dedupePolicy{
-	"search":              whilePendingOrRunning,
-	tvSearchAction:        whilePendingOrRunning,
-	tvSeasonSearchAction:  whilePendingOrRunning,
-	tvSubmitAction:        whilePending,
-	tvObserveAction:       whilePending,
-	tvImportAction:        whilePendingOrRunning,
-	"submit":              whilePending,
-	"observe":             whilePending,
-	"import":              whilePendingOrRunning,
-	"reindex":             whilePendingOrRunning,
-	"seed":                whilePending,
-	releaseSourceAction:   whilePending,
-	tvReleaseSourceAction: whilePending,
-	writeMetadataAction:   whilePending,
-	clientCleanupAction:   whilePending,
-	retireCleanAction:     whilePending,
-	tvWriteMetadataAction: whilePending,
+	"search":                      whilePendingOrRunning,
+	tvSearchAction:                whilePendingOrRunning,
+	tvSeasonSearchAction:          whilePendingOrRunning,
+	tvSubmitAction:                whilePending,
+	tvObserveAction:               whilePending,
+	tvImportAction:                whilePendingOrRunning,
+	"submit":                      whilePending,
+	"observe":                     whilePending,
+	"import":                      whilePendingOrRunning,
+	"reindex":                     whilePendingOrRunning,
+	"seed":                        whilePending,
+	releaseSourceAction:           whilePending,
+	tvReleaseSourceAction:         whilePending,
+	writeMetadataAction:           whilePending,
+	downloads.ClientCleanupAction: whilePending,
+	retireCleanAction:             whilePending,
+	tvWriteMetadataAction:         whilePending,
 	// Extraction and the processing hold (05-downloads §10, §11).
 	extractAction:           whilePending,
 	processingResumeAction:  whilePending,
@@ -618,7 +618,7 @@ func workQueue(args workArgs) string {
 		return ioQueue
 	}
 	// A client_cleanup job of a TV download carries no item.
-	if args.Action == clientCleanupAction && args.ItemID == 0 {
+	if args.Action == downloads.ClientCleanupAction && args.ItemID == 0 {
 		return tvQueue
 	}
 	switch args.Action {
@@ -739,7 +739,7 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 	_ = json.Unmarshal(job.EncodedArgs, &args)
 	kind := "download"
 	switch args.Action {
-	case clientCleanupAction, retireCleanAction:
+	case downloads.ClientCleanupAction, retireCleanAction:
 		// A TV cleanup job carries no item.
 		if args.ItemID == 0 {
 			kind = "tv_download"
