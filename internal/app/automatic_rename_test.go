@@ -109,13 +109,117 @@ func runRenameJob(t *testing.T, db *store.Store, id int64, expected rivertype.Jo
 }
 
 func TestAutomaticMetadataRename(t *testing.T) {
-	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
-		for _, kind := range []string{"movie", "tv"} {
-			t.Run(kind, func(t *testing.T) {
+	for _, kind := range []string{"movie", "tv"} {
+		t.Run(kind, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 				testAutomaticMetadataRename(t, database, kind)
 			})
-		}
+		})
+	}
+	t.Run("wake seeding snooze", func(t *testing.T) {
+		checkPlatformEngines(t, testAutomaticRenameWakesSeedingSnooze)
 	})
+}
+
+func testAutomaticRenameWakesSeedingSnooze(t *testing.T, database store.DatabaseConfig) {
+	t.Helper()
+	ctx := t.Context()
+	f := newTVImportFixture(t, database, model.TVCatalogEpisode{TVDBID: 303, Number: 3})
+	db := f.app.store
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Keep the title folder stable so the seeding and non-seeding videos
+	// can move independently.
+	const folder = "shows/Harbor Signal"
+	db.Catalog.TitleSlot.UpdateOneID(f.place.ID).SetPath(folder).ExecX(ctx)
+	const (
+		seedingPath = folder + "/Season 1/" + tvImportName
+		otherPath   = folder + "/Season 1/Harbor Signal - S01E03 - TBA.mkv"
+		renamed     = folder + "/Season 1/Harbor Signal - S01E03 - The Return.mkv"
+	)
+	writeLibraryFiles(t, f.library, seedingPath, otherPath)
+	otherEpisode, err := db.TVEpisodeByTVDBID(ctx, 303)
+	must(err)
+
+	db.Catalog.Download.Create().SetID("wake-seeding").SetReleaseTitle("Fixture").SetReleaseID("fixture").
+		SetNzbURL("https://fixture.invalid/download").SetPhase(download.PhaseImported).SetRetention(download.RetentionSeeding).
+		SetSeedObligation(&model.SeedObligation{Mode: model.SeedTimeOnly, MinSeconds: 48 * 3600}).
+		SetTorrentObservation(&model.TorrentObservation{SeedingSeconds: 3600}).ExecX(ctx)
+	must(db.Transact(ctx, func(tx *store.Tx) error {
+		file, err := tvcatalog.RecordTVFileInPlace(ctx, tx, tvcatalog.TVFileInput{RootID: tv.MonitoringRootID,
+			Path: seedingPath, SizeBytes: int64(len(seedingPath)), Source: catalogfile.SourceRescan, Transfer: catalogfile.TransferInPlace,
+			TitleSlotID: f.place.ID, EpisodeIDs: []int64{f.slot.ItemID}})
+		if err != nil {
+			return err
+		}
+		if err := tx.Catalog.CatalogFile.UpdateOneID(file.ID).SetDownloadID("wake-seeding").Exec(ctx); err != nil {
+			return err
+		}
+		_, err = tvcatalog.RecordTVFileInPlace(ctx, tx, tvcatalog.TVFileInput{RootID: tv.MonitoringRootID,
+			Path: otherPath, SizeBytes: int64(len(otherPath)), Source: catalogfile.SourceRescan,
+			TitleSlotID: f.place.ID, EpisodeIDs: []int64{otherEpisode.ID}})
+		return err
+	}))
+
+	refresh := func(seedingTitle, otherTitle string) {
+		t.Helper()
+		aired := "2021-01-10"
+		_, err := tvcatalog.RefreshTVSeries(ctx, db, model.TVCatalogSeries{TVDBID: 101, Title: "Harbor Signal", FetchStartedAt: time.Now(),
+			Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
+			Seasons: []model.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: []model.TVCatalogEpisode{
+				{TVDBID: 302, Number: 2, Title: seedingTitle, AirDate: &aired},
+				{TVDBID: 303, Number: 3, Title: otherTitle},
+			}}}})
+		must(err)
+	}
+	refresh("Ready for rename", "")
+	queued := renameJobs(t, db)
+	if len(queued) != 1 {
+		t.Fatalf("initial rename jobs = %d, want 1", len(queued))
+	}
+	id := queued[0].ID
+	// Another change during the debounce preserves the existing deadline.
+	refresh("Still ready for rename", "")
+	pending := renameJobs(t, db)
+	if len(pending) != 1 || pending[0].ID != id || !pending[0].ScheduledAt.Equal(queued[0].ScheduledAt) {
+		t.Fatal("a refresh during the debounce changed the job or its deadline")
+	}
+
+	startRenameQueue(t, db)
+	runRenameJob(t, db, id, rivertype.JobStateScheduled)
+	firstSnooze, err := db.Queue.JobGet(ctx, id)
+	must(err)
+	if time.Until(firstSnooze.ScheduledAt) < 46*time.Hour {
+		t.Fatalf("seeding job was not deferred: %s", firstSnooze.ScheduledAt)
+	}
+	_, err = db.State.DB.ExecContext(ctx, store.Bind(db.IsPostgres(),
+		"UPDATE river_job SET attempt = max_attempts WHERE id = ?"), id)
+	must(err)
+
+	// The refresh must wake this row without a manual retry. An exhausted
+	// fixture exercises River's extension by one permitted attempt.
+	refresh("Still ready for rename", "The Return")
+	awaitRenameFixture(t, func() bool {
+		job, err := db.Queue.JobGet(ctx, id)
+		must(err)
+		if len(job.Errors) != 0 {
+			t.Fatalf("automatic rename job errors: %+v", job.Errors)
+		}
+		return exists(f.library, renamed) && job.State == rivertype.JobStateScheduled && job.ScheduledAt.After(firstSnooze.ScheduledAt)
+	})
+	jobs := renameJobs(t, db)
+	if len(jobs) != 1 || jobs[0].ID != id || jobs[0].Attempt != firstSnooze.MaxAttempts ||
+		jobs[0].MaxAttempts != firstSnooze.MaxAttempts+1 || time.Until(jobs[0].ScheduledAt) < 46*time.Hour {
+		t.Fatalf("want the same job snoozed after a run at its attempt limit, got %+v", jobs)
+	}
+	if !exists(f.library, seedingPath) || exists(f.library, otherPath) {
+		t.Fatal("refresh moved the seeding file or left the other file at its old path")
+	}
 }
 
 func testAutomaticMetadataRename(t *testing.T, database store.DatabaseConfig, kind string) {

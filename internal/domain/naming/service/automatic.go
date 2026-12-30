@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -99,14 +100,31 @@ func (svc *Service) OnPublish(ctx context.Context, tx *store.Tx, row *ent.Event)
 	if err != nil {
 		return err
 	}
+	debounceUntil := time.Now().UTC().Add(renameDebounce)
+	var snoozedID int64
 	for _, job := range jobs.Jobs {
-		if job.State != rivertype.JobStateRunning {
+		switch {
+		case job.State == rivertype.JobStateRunning:
+			continue
+		case job.State == rivertype.JobStateScheduled && job.ScheduledAt.After(debounceUntil):
+			if snoozedID == 0 {
+				snoozedID = job.ID
+			}
+		default:
 			return nil
 		}
 	}
 	plan, err := svc.automaticEntries(ctx, tx, owner)
 	if err != nil {
 		return err
+	}
+	if snoozedID != 0 {
+		for _, entry := range plan.Entries {
+			if entry.Status == Rename {
+				return svc.wakeSnoozedRename(ctx, tx, snoozedID, debounceUntil)
+			}
+		}
+		return nil
 	}
 	// An in-flight plan may be about to change the current path back out of
 	// date. Give it one successor, even if this refresh restores its source.
@@ -120,6 +138,25 @@ func (svc *Service) OnPublish(ctx context.Context, tx *store.Tx, row *ent.Event)
 	opts := automaticRenameArgs{}.InsertOpts()
 	opts.ScheduledAt = time.Now().UTC().Add(renameDebounce)
 	_, err = svc.store.Queue.InsertTx(ctx, tx.SQL, automaticRenameArgs{TitleID: owner.ID}, &opts)
+	return err
+}
+
+func (svc *Service) wakeSnoozedRename(ctx context.Context, tx *store.Tx, id int64, debounceUntil time.Time) error {
+	if tx.IsPostgres() {
+		// River can change this row independently of the catalog writer.
+		// Keep a concurrent claim, cancellation or retry intact.
+		err := tx.SQL.QueryRowContext(ctx, `SELECT id FROM river_job
+			WHERE id = $1 AND state = 'scheduled' AND scheduled_at > $2 FOR UPDATE`, id, debounceUntil).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+	// JobRetryTx leaves Attempt alone. At the limit it adds one permitted
+	// attempt so the resumed job can be claimed.
+	_, err := svc.store.Queue.JobRetryTx(ctx, tx.SQL, id)
 	return err
 }
 
