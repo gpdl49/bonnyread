@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/google/uuid"
@@ -15,12 +17,10 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
@@ -28,42 +28,6 @@ import (
 // Applying a preset copies its values into this server's settings once
 // (07-profiles PRF-110). Nothing links the settings back to the preset, so a
 // later pull changes only the preset. The audit event records the source.
-
-type presetSource struct {
-	database, name string
-	entity         int64
-	commit         string
-}
-
-func loadPresetSource(ctx context.Context, catalog *ent.Client, name string, entityID int64) (presetSource, error) {
-	source := presetSource{name: name, entity: entityID}
-	entity, err := catalog.PcdEntity.Get(ctx, entityID)
-	if err != nil {
-		return source, err
-	}
-	database, err := catalog.PcdDatabase.Get(ctx, entity.DatabaseID)
-	if err != nil {
-		return source, err
-	}
-	source.database = database.ShortName
-	source.commit = valueOf(database.PinnedCommit)
-	return source, nil
-}
-
-func (s presetSource) diff() map[string]any {
-	diff := map[string]any{"database": s.database, "preset": s.name, "entityId": s.entity}
-	if s.commit != "" {
-		diff["commit"] = s.commit
-	}
-	return diff
-}
-
-func presetNotFound(err error) error {
-	if ent.IsNotFound(err) {
-		return problem(http.StatusNotFound, "not_found", "Preset not found.")
-	}
-	return err
-}
 
 func skippedField(field, reason string) gen.PresetSkippedField {
 	return gen.PresetSkippedField{Field: field, Reason: reason}
@@ -160,7 +124,7 @@ func checkPresetNaming(kind namingscheme.Kind, templates model.NamingTemplates, 
 // the same content, and otherwise creates one under the first free name. A
 // scheme is never overwritten.
 func schemeForPreset(ctx context.Context, tx *store.Tx, kind namingscheme.Kind, templates model.NamingTemplates,
-	options model.NamingOptions, source presetSource, preset string) (*ent.NamingScheme, bool, error) {
+	options model.NamingOptions, source profiles.PresetSource, preset string) (*ent.NamingScheme, bool, error) {
 	const maxName = 64
 	for n := 1; ; n++ {
 		suffix := ""
@@ -186,7 +150,7 @@ func schemeForPreset(ctx context.Context, tx *store.Tx, kind namingscheme.Kind, 
 			SetTemplates(templates).SetOptions(options).SetCreatedAt(now).SetUpdatedAt(now).
 			SetSourcePreset(&model.NamingPresetSource{
 				Source: string(gen.ProfileDatabasePreset), CapturedAt: now.Format(time.RFC3339Nano),
-				Database: source.database, PresetName: source.name, EntityID: source.entity, Commit: source.commit,
+				Database: source.Database, PresetName: source.Name, EntityID: source.Entity, Commit: source.Commit,
 			}).Save(ctx)
 		if err != nil {
 			return nil, false, namingWriteError(err)
@@ -199,25 +163,16 @@ func schemeForPreset(ctx context.Context, tx *store.Tx, kind namingscheme.Kind, 
 // it for the library root of its kind.
 func (app *App) ApplyNamingPreset(ctx context.Context, id int64) (gen.NamingPresetApplyResult, error) {
 	var body gen.NamingPresetApplyResult
-	found, err := app.store.Catalog.NamingPreset.Get(ctx, id)
-	if err != nil {
-		return body, presetNotFound(err)
-	}
-	if namingscheme.Kind(found.Kind) == namingscheme.KindTv {
-		// The TV root is reserved; its row is guarded by rootMu like root edits.
+	err := app.profileService().ApplyNamingPreset(ctx, id, func() func() {
+		// R7 moves the shared root lock with the library service.
 		app.rootMu.Lock()
-		defer app.rootMu.Unlock()
-	}
-	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		preset, err := tx.Catalog.NamingPreset.Get(ctx, id)
-		if err != nil {
-			return presetNotFound(err)
-		}
+		return app.rootMu.Unlock
+	}, func(tx *store.Tx, audit *identity.AuditSink, preset *ent.NamingPreset) error {
 		kind, templates, options, skipped := namingFromPreset(preset)
 		if err := checkPresetNaming(kind, templates, options); err != nil {
 			return err
 		}
-		source, err := loadPresetSource(ctx, tx.Catalog, preset.Name, preset.PcdEntityID)
+		source, err := profiles.LoadPresetSource(ctx, tx.Catalog, preset.Name, preset.PcdEntityID)
 		if err != nil {
 			return err
 		}
@@ -261,102 +216,39 @@ func (app *App) ApplyNamingPreset(ctx context.Context, id int64) (gen.NamingPres
 		body = gen.NamingPresetApplyResult{Scheme: scheme, Assigned: assigned, Skipped: skipped}
 		return audit.Record(identity.AuditRecord{Action: "naming.preset_applied", TargetType: "naming_scheme", TargetID: row.ID,
 			TargetName: row.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{
-				"source": source.diff(),
+				"source": source.Diff(),
 				"before": map[string]any{"schemeId": previous},
 				"after":  map[string]any{"templates": templates, "options": options, "assigned": assigned},
 			}})
 	})
-	return body, err
+	return body, httpapi.ProfileProblem(err)
 }
 
-// storedPropers is the stored setting of an EVL-068 policy.
-func storedPropers(policy evaluate.Propers) (mediasettings.PropersRepacks, bool) {
-	for stored, p := range propersByStored {
-		if p == policy {
-			return stored, true
-		}
-	}
-	return "", false
-}
-
-// ApplyMediaSettingsPreset copies the propers and repacks policy of a preset
-// into the media settings of its kind.
 func (app *App) ApplyMediaSettingsPreset(ctx context.Context, id int64) (gen.MediaSettingsPresetApplyResult, error) {
-	var body gen.MediaSettingsPresetApplyResult
-	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		preset, err := tx.Catalog.MediaSettingsPreset.Get(ctx, id)
-		if err != nil {
-			return presetNotFound(err)
-		}
-		source, err := loadPresetSource(ctx, tx.Catalog, preset.Name, preset.PcdEntityID)
-		if err != nil {
-			return err
-		}
-		kind := mediasettings.MediaKind(preset.Kind)
-		current, err := tx.Catalog.MediaSettings.Query().Where(mediasettings.MediaKindEQ(kind)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return err
-		}
-		before := mediaSettingsBody(kind, current)
-		skipped := []gen.PresetSkippedField{skippedField("enableMediaInfo", "This server has no media info setting.")}
-		settings, after := before, map[string]any{}
-		propers, known := storedPropers(evaluate.Propers(preset.PropersRepacks))
-		if !known {
-			skipped = append(skipped, skippedField("propersRepacks", "The preset has no known value."))
-		} else {
-			row, err := app.saveMediaSettings(ctx, tx, kind, propers)
-			if err != nil {
-				return err
-			}
-			settings = mediaSettingsBody(kind, row)
-			after["propersRepacks"] = string(settings.PropersRepacks)
-		}
-		body = gen.MediaSettingsPresetApplyResult{Settings: settings, Skipped: skipped}
-		return audit.Record(identity.AuditRecord{Action: "media_settings.preset_applied", TargetType: "media_settings", TargetID: string(kind),
-			TargetName: string(kind), Outcome: auditevent.OutcomeOk, Diff: map[string]any{
-				"source": source.diff(),
-				"before": map[string]any{"propersRepacks": string(before.PropersRepacks)}, "after": after,
-			}})
-	})
-	return body, err
+	result, err := app.profileService().ApplyMediaSettingsPreset(ctx, id)
+	if result.Skipped == nil {
+		return gen.MediaSettingsPresetApplyResult{}, httpapi.ProfileProblem(err)
+	}
+	return gen.MediaSettingsPresetApplyResult{Settings: httpapi.MediaSettingsBody(result.Kind, result.Settings),
+		Skipped: presetSkips(result.Skipped)}, httpapi.ProfileProblem(err)
 }
 
-// ApplyQualitySizePreset copies a preset's sizes into the quality sizes. Both
-// media kinds evaluate video with this one set. Preset and setting are both in
-// MB per minute; a preset maximum of 0 is unlimited.
 func (app *App) ApplyQualitySizePreset(ctx context.Context, id int64) (gen.QualitySizePresetApplyResult, error) {
-	var body gen.QualitySizePresetApplyResult
-	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		preset, err := tx.Catalog.QualitySizePreset.Get(ctx, id)
-		if err != nil {
-			return presetNotFound(err)
-		}
-		source, err := loadPresetSource(ctx, tx.Catalog, preset.Name, preset.PcdEntityID)
-		if err != nil {
-			return err
-		}
-		body = gen.QualitySizePresetApplyResult{Items: []gen.QualitySize{}, Skipped: []gen.PresetSkippedField{}}
-		for _, row := range preset.Rows {
-			if _, ok := quality.Lookup(row.Quality); !ok {
-				body.Skipped = append(body.Skipped, skippedField(row.Quality, "This server has no such video quality."))
-				continue
-			}
-			def := evaluate.SizeDefinition{Min: row.Min, Preferred: row.Preferred}
-			if row.Max != 0 {
-				def.Max = &row.Max
-			}
-			if reason := invalidQualitySize(def); reason != "" {
-				body.Skipped = append(body.Skipped, skippedField(row.Quality, reason))
-				continue
-			}
-			if err := saveQualitySize(ctx, tx, row.Quality, def); err != nil {
-				return err
-			}
-			body.Items = append(body.Items, qualitySizeBody(row.Quality, def))
-		}
-		return audit.Record(identity.AuditRecord{Action: "quality_size.preset_applied", TargetType: "quality_size_preset",
-			TargetID: fmt.Sprint(preset.ID), TargetName: preset.Name, Outcome: auditevent.OutcomeOk,
-			Diff: map[string]any{"source": source.diff(), "after": body.Items}})
-	})
-	return body, err
+	result, err := app.profileService().ApplyQualitySizePreset(ctx, id)
+	if result.Items == nil {
+		return gen.QualitySizePresetApplyResult{}, httpapi.ProfileProblem(err)
+	}
+	body := gen.QualitySizePresetApplyResult{Items: make([]gen.QualitySize, 0, len(result.Items)), Skipped: presetSkips(result.Skipped)}
+	for _, item := range result.Items {
+		body.Items = append(body.Items, httpapi.QualitySizeBody(item.QualityID, evaluate.SizeDefinition{Min: item.Min, Preferred: item.Preferred, Max: item.Max}))
+	}
+	return body, httpapi.ProfileProblem(err)
+}
+
+func presetSkips(skipped []profiles.PresetSkip) []gen.PresetSkippedField {
+	body := make([]gen.PresetSkippedField, 0, len(skipped))
+	for _, field := range skipped {
+		body = append(body, skippedField(field.Field, field.Reason))
+	}
+	return body
 }

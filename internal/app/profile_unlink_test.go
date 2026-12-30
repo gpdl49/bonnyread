@@ -28,7 +28,7 @@ func TestProfileDatabaseUnlinkOverHTTP(t *testing.T) {
 	w := h.send("POST", "/api/v1/profile-databases", fmt.Sprintf(`{"name":"Synthetic","shortName":"syn","repoUrl":%q}`, repo.URL()), owner)
 	h.expect(w, 201, "")
 	db := decode[gen.ProfileDatabase](t, w).Id
-	if _, err := h.core.pullProfileDatabase(ctx, db, pcdpull.TriggerLink, ""); err != nil {
+	if _, err := h.core.profileService().PullProfileDatabase(ctx, db, pcdpull.TriggerLink, ""); err != nil {
 		t.Fatal(err)
 	}
 	entity := h.core.store.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(db), pcdentity.Name("1080p")).OnlyIDX(ctx)

@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -59,7 +61,7 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 	if source.Subject.Kind == access.KindTV {
 		return tvNotificationAudience(ctx, catalog, principal, kind, source)
 	}
-	if source.Subject.Kind == profileDatabaseSubject {
+	if source.Subject.Kind == profiles.ProfileDatabaseTarget {
 		// Profile permissions are not scoped to libraries or owners.
 		return principal.Can(kind.Permission), nil
 	}

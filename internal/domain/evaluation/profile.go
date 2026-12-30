@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
+
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
@@ -197,4 +199,28 @@ func NormalInfoHash(value string) string {
 		return ""
 	}
 	return value
+}
+
+// NewRelease starts the stored record with the effective protocol and generations.
+func NewRelease(id string, release acquisition.Release, libraryGen, profileGen int64) model.Release {
+	result := model.Release{ID: id, Title: release.Title, Protocol: release.Protocol, Reasons: []string{},
+		SizeBytes: release.Size, LibraryGeneration: libraryGen, ProfileGeneration: profileGen}
+	if result.Protocol == "" {
+		result.Protocol = model.ProtocolUsenet
+	}
+	return result
+}
+
+// ApplyVerdict copies the evaluation outcome into the durable release record.
+func ApplyVerdict(result *model.Release, profile *ent.QualityProfile, decision evaluate.Decision) {
+	result.Matched = decision.Matched
+	result.Accepted = decision.Verdict == evaluate.Accept
+	result.Reasons = decision.Reasons()
+	result.Evaluation = Record(profile, decision)
+}
+
+func ObserveUnmatched(result model.Release) {
+	if !result.Matched && len(result.Reasons) > 0 {
+		metrics.Default.ObserveUnmatchedRelease(result.Reasons[0])
+	}
 }

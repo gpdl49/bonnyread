@@ -30,7 +30,7 @@ func TestProfileDatabaseExtensionDependency(t *testing.T) {
 	if !db.ProfilarrCompatible || !db.ExtensionVersion.IsNull() {
 		t.Fatalf("before the first pull = %+v", db)
 	}
-	if result, err := h.core.pullProfileDatabase(ctx, db.Id, pcdpull.TriggerLink, ""); err != nil || result.Status != pcdpull.StatusApplied {
+	if result, err := h.core.profileService().PullProfileDatabase(ctx, db.Id, pcdpull.TriggerLink, ""); err != nil || result.Status != pcdpull.StatusApplied {
 		t.Fatalf("pull = %+v, %v", result, err)
 	}
 	w = h.send("GET", fmt.Sprintf("/api/v1/profile-databases/%d", db.Id), "", cookieCredential(owner))
@@ -44,7 +44,7 @@ func TestProfileDatabaseExtensionDependency(t *testing.T) {
 	}
 
 	repo.Commit("v2", map[string]string{"pcd.json": pcdtest.Manifest(schema, "1.1.0"), "ops/0.base.sql": pcdAppOps})
-	if result, err := h.core.pullProfileDatabase(ctx, db.Id, pcdpull.TriggerManual, ""); err != nil || result.Status != pcdpull.StatusApplied {
+	if result, err := h.core.profileService().PullProfileDatabase(ctx, db.Id, pcdpull.TriggerManual, ""); err != nil || result.Status != pcdpull.StatusApplied {
 		t.Fatalf("second pull = %+v, %v", result, err)
 	}
 	if row := h.core.store.Catalog.PcdDatabase.GetX(ctx, db.Id); row.ExtensionVersion != nil {

@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"context"
 	"errors"
@@ -421,7 +422,7 @@ func loadTVSearchEvaluation(ctx context.Context, engine releaseparser.Engine, ca
 			Daily: episode.Daily, AirDate: episode.AirDate},
 		Monitored: slot.Monitored, RuntimeMinutes: valueOf(slot.Edges.Item.RuntimeMin),
 	}
-	target.SizeDefinitions, err = movieSizeDefinitions(ctx, catalog) // Both slots use the video quality family.
+	target.SizeDefinitions, err = profiles.MovieSizeDefinitions(ctx, catalog) // Both slots use the video quality family.
 	if err != nil {
 		return nil, err
 	}
@@ -450,7 +451,7 @@ func loadTVSearchEvaluation(ctx context.Context, engine releaseparser.Engine, ca
 func tvEvaluationOptions(ctx context.Context, catalog *ent.Client, placement *ent.TitleSlot, now time.Time) (evaluate.Options, error) {
 	options := evaluate.Options{Mode: evaluate.Interactive, Explain: true, Now: now}
 	var err error
-	if options.Propers, err = loadPropers(ctx, catalog, mediasettings.MediaKindTv); err != nil {
+	if options.Propers, err = profiles.LoadPropers(ctx, catalog, mediasettings.MediaKindTv); err != nil {
 		return options, err
 	}
 	if libraryTitle := placement.Edges.Title; libraryTitle != nil {

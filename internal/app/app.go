@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
 
 	"github.com/google/uuid"
@@ -168,9 +170,7 @@ type App struct {
 	notifications   *notify.Service
 	plugins         *pluginservice.Service
 	outbound        *settings.Service
-	// profileDefaults enables the first-boot profile database seed
-	// (Config.ProfileDatabaseDefaults).
-	profileDefaults bool
+	profiles        *profiles.Service
 	pcdRepo         *pcdstore.Repository
 	// Identity settings (auth*.go, audit.go).
 	loopbackOnly       bool
@@ -270,6 +270,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 		return app.adoption.CheckWrite(ctx, path)
 	})
 	app.pcdRepo = pcdstore.New(db, app.profileFormatFacts)
+	app.profiles = app.newProfileService(config.ProfileDatabaseDefaults)
 	var quickCheck func(context.Context) error
 	if !db.IsPostgres() {
 		quickCheck = func(ctx context.Context) error { return backup.QuickCheck(ctx, db.State.DB) }
@@ -417,7 +418,6 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	app.tailer = store.NewChangeTailer(app.store, metrics.ObserveEventLogLag, app.plugins.OnChanges)
 	app.events = httpapi.NewStoreEventLog(app.store, app.tailer.Changed)
-	app.profileDefaults = config.ProfileDatabaseDefaults
 	return app.setupSchedules(ctx)
 }
 

@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"context"
 	"time"
@@ -29,7 +30,7 @@ func (app *App) setupSearchQueue() {
 			return backlog.Candidates(ctx, app.releaseParser, catalog, app.wantedQueries(catalog), rule, now)
 		},
 		func(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, id int64, name, action string) error {
-			return profileChanged(ctx, tx, audit, "backlog_rule", id, name, action)
+			return profiles.ProfileChanged(ctx, tx, audit, "backlog_rule", id, name, action)
 		},
 		func(it *ent.Item, lane searchintent.Lane) managed.DispatchRoute {
 			if it.Kind == item.KindEpisode {
