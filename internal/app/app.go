@@ -457,13 +457,21 @@ func (app *App) Stop(ctx context.Context) error {
 	app.stopScans()
 	app.stopIRC()
 	app.scheduler.Stop(ctx, true)
-	defer app.node.Stop()
 	app.plugins.Stop()
-	if !app.isWorker() {
-		return nil
+	var queueErr error
+	if app.isWorker() {
+		queueErr = app.store.Queue.StopAndCancel(ctx)
 	}
-	return app.store.Queue.StopAndCancel(ctx)
+	if err := errors.Join(queueErr, app.node.StopContext(ctx)); err != nil {
+		return err
+	}
+	if err := app.store.CheckpointShutdown(ctx); err != nil {
+		return err
+	}
+	app.integrity.MarkStopped()
+	return nil
 }
+
 func (app *App) Close() error {
 	app.stopSetupURL()
 	app.stopScans()
@@ -481,8 +489,6 @@ func (app *App) Close() error {
 	if app.files != nil {
 		err = app.files.Close()
 	}
-	// Still under the state-directory lock, which store.Close releases.
-	app.integrity.MarkStopped()
 	return errors.Join(err, app.store.Close())
 }
 

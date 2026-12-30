@@ -1,4 +1,5 @@
 {{- include "bonnyread.validate" . }}
+{{- include "bonnyread.validateShutdown" . }}
 {{- $postgres := eq .Values.database.driver "postgres" }}
 apiVersion: apps/v1
 kind: Deployment
@@ -73,10 +74,10 @@ spec:
               value: "true"
             {{- end }}
             {{- end }}
-            {{- with .Values.readinessDrain }}
             - name: BONNYREAD_READINESS_DRAIN
-              value: {{ . | quote }}
-            {{- end }}
+              value: {{ default "0s" .Values.readinessDrain | quote }}
+            - name: BONNYREAD_SHUTDOWN_GRACE
+              value: {{ include "bonnyread.shutdownGrace" . | quote }}
             {{- if include "bonnyread.migrateOff" . }}
             - name: BONNYREAD_MIGRATE
               value: "off"
@@ -150,10 +151,12 @@ spec:
               port: http
             periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
             failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          {{- if gt (int .Values.preStopSleepSeconds) 0 }}
           lifecycle:
             preStop:
               sleep:
                 seconds: {{ .Values.preStopSleepSeconds }}
+          {{- end }}
           volumeMounts:
             - name: data
               mountPath: /data
