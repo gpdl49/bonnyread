@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -122,14 +124,14 @@ func TestRenamePlanApplyTV(t *testing.T) {
 		plan, err := f.app.GetRenamePlan(ctx)
 		f.must(err)
 		const target = "shows/tvdb-101/Season 1/" + tvImportName
-		var entry *renamePlanEntry
+		var entry *gen.RenamePlanEntry
 		for i := range plan.Entries {
 			if plan.Entries[i].MediaFileId == int(file.ID) {
 				entry = &plan.Entries[i]
 			}
 		}
 		if entry == nil || entry.Status != gen.Rename || entry.ProposedPath != target || entry.Kind != gen.RenamePlanEntryTV ||
-			valueOf(entry.SchemeId) != builtinTVSchemeID || entry.EpisodeIds == nil || len(*entry.EpisodeIds) != 1 {
+			valueOf(entry.SchemeId) != namingsvc.BuiltinTVSchemeID || entry.EpisodeIds == nil || len(*entry.EpisodeIds) != 1 {
 			t.Fatalf("TV plan entry = %+v", entry)
 		}
 		result, err := f.app.ApplyRenamePlan(ctx, gen.RenamePlanApplyRequest{})

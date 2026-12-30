@@ -1,4 +1,4 @@
-package app
+package service
 
 import (
 	"context"
@@ -7,57 +7,54 @@ import (
 	"slices"
 	"time"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/domain/settingspreview"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-func (app *App) CreateNamingSchemeFromSettingsPreview(ctx context.Context, request gen.NamingSchemeFromPreview) (gen.NamingSchemeImport, error) {
-	ctx, cancel := callContext(ctx)
-	defer cancel()
-	client := app.settingsPreview[gen.Radarr]
-	if client == nil {
-		return gen.NamingSchemeImport{}, problem(http.StatusServiceUnavailable, "source_unavailable", "The Radarr settings source is not configured.")
+func (svc *Service) CreateNamingSchemeFromSettingsPreview(ctx context.Context, request NamingSchemeFromPreview,
+	load func(context.Context) (settingspreview.RadarrNaming, error),
+) (NamingSchemeImport, error) {
+	if load == nil {
+		return NamingSchemeImport{}, problem(http.StatusServiceUnavailable, "source_unavailable", "The Radarr settings source is not configured.")
 	}
-	settings, err := client.PreviewRadarrNaming(ctx)
+	settings, err := load(ctx)
 	switch {
 	case errors.Is(err, settingspreview.ErrAuth):
-		return gen.NamingSchemeImport{}, problem(http.StatusBadGateway, "upstream_auth_failed", "The upstream rejected its configured credential.")
+		return NamingSchemeImport{}, problem(http.StatusBadGateway, "upstream_auth_failed", "The upstream rejected its configured credential.")
 	case errors.Is(err, settingspreview.ErrUnsupportedVersion):
-		return gen.NamingSchemeImport{}, problem(http.StatusUnprocessableEntity, "unsupported_version", "This upstream version is outside the settings preview fixture versions.")
+		return NamingSchemeImport{}, problem(http.StatusUnprocessableEntity, "unsupported_version", "This upstream version is outside the settings preview fixture versions.")
 	case err != nil:
-		return gen.NamingSchemeImport{}, problem(http.StatusBadGateway, "source_unavailable", "The upstream settings service did not return a usable status.")
+		return NamingSchemeImport{}, problem(http.StatusBadGateway, "source_unavailable", "The upstream settings service did not return a usable status.")
 	}
 
 	input, fields := mapRadarrNaming(request, settings)
-	if slices.ContainsFunc(fields, func(field gen.NamingFieldOutcome) bool { return field.Status == gen.NamingFieldManual }) {
-		return gen.NamingSchemeImport{}, &httpapi.Problem{
+	if slices.ContainsFunc(fields, func(field NamingFieldOutcome) bool { return field.Status == NamingFieldManual }) {
+		return NamingSchemeImport{}, &Problem{
 			Status: http.StatusUnprocessableEntity, Code: "naming_fields_manual",
 			Detail: "Some Radarr settings need manual input or accepted defaults.", Fields: fields,
 		}
 	}
-	scheme, err := app.createNamingScheme(ctx, input, &model.NamingPresetSource{
-		Source: string(gen.RadarrSettingsPreview), OriginHost: settings.OriginHost, AppVersion: settings.AppVersion,
+	scheme, err := svc.CreateScheme(ctx, input, &model.NamingPresetSource{
+		Source: string(RadarrSettingsPreview), OriginHost: settings.OriginHost, AppVersion: settings.AppVersion,
 		CapturedAt: time.Now().UTC().Format(time.RFC3339Nano),
 	})
-	return gen.NamingSchemeImport{Scheme: scheme, Fields: fields}, err
+	return NamingSchemeImport{Scheme: scheme, Fields: fields}, err
 }
 
-func mapRadarrNaming(request gen.NamingSchemeFromPreview, settings settingspreview.RadarrNaming) (gen.NamingSchemeInput, []gen.NamingFieldOutcome) {
-	defaults := builtinMovieScheme()
-	input := gen.NamingSchemeInput{Name: request.Name, Templates: defaults.Templates, Options: defaults.Options}
-	fields := make([]gen.NamingFieldOutcome, 0, 5)
+func mapRadarrNaming(request NamingSchemeFromPreview, settings settingspreview.RadarrNaming) (NamingSchemeInput, []NamingFieldOutcome) {
+	defaults := BuiltinMovieScheme()
+	input := NamingSchemeInput{Name: request.Name, Templates: defaults.Templates, Options: defaults.Options}
+	fields := make([]NamingFieldOutcome, 0, 5)
 	report := func(target string, mapped bool) {
-		status := gen.NamingFieldMapped
+		status := NamingFieldMapped
 		if !mapped {
-			status = gen.NamingFieldManual
+			status = NamingFieldManual
 			if request.AcceptDefaults != nil && *request.AcceptDefaults {
-				status = gen.NamingFieldDefaulted
+				status = NamingFieldDefaulted
 			}
 		}
-		fields = append(fields, gen.NamingFieldOutcome{Target: target, Status: status})
+		fields = append(fields, NamingFieldOutcome{Target: target, Status: status})
 	}
 	for _, field := range []struct {
 		target string
@@ -79,11 +76,11 @@ func mapRadarrNaming(request gen.NamingSchemeFromPreview, settings settingsprevi
 	}
 	report(settingspreview.TargetRenameMovies, settings.RenameMovies != nil)
 	if settings.ReplaceIllegal != nil && !*settings.ReplaceIllegal {
-		input.Options.IllegalMode = gen.NamingOptionsIllegalModeDelete
+		input.Options.IllegalMode = NamingOptionsIllegalModeDelete
 	}
 	report(settingspreview.TargetReplaceIllegal, settings.ReplaceIllegal != nil)
 	if settings.Colon != "" {
-		input.Options.ColonMode = gen.NamingOptionsColonMode(settings.Colon)
+		input.Options.ColonMode = NamingOptionsColonMode(settings.Colon)
 	}
 	report(settingspreview.TargetColonReplacement, settings.Colon != "")
 	return input, fields

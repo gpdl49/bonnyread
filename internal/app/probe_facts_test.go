@@ -29,7 +29,7 @@ var testProbe = libraryscan.MediaInfo{
 }
 
 func TestNamingMediaInfo(t *testing.T) {
-	got := namingMediaInfo(testProbe)
+	got := naming.MediaInfoFromProbe(testProbe)
 	want := naming.MediaInfo{VideoCodec: "h265", VideoBitDepth: 10, VideoDynamicRange: "HDR", VideoDynamicRangeType: "DV HDR10",
 		AudioCodec: "TrueHD", AudioChannels: "7.1", AudioLanguages: []string{"de", "en", ""}, SubtitleLanguages: []string{"fr"}}
 	if got.VideoCodec != want.VideoCodec || got.VideoBitDepth != want.VideoBitDepth || got.VideoDynamicRange != want.VideoDynamicRange ||
@@ -43,7 +43,7 @@ func TestNamingMediaInfo(t *testing.T) {
 	if rendered != "h265 DV HDR10 TrueHD 7.1[DE+EN]" {
 		t.Fatalf("rendered = %q", rendered)
 	}
-	sdr := namingMediaInfo(libraryscan.MediaInfo{Codec: "h264", AudioStreams: []libraryscan.AudioStream{{Codec: "pcm_s16le", Channels: 2}}})
+	sdr := naming.MediaInfoFromProbe(libraryscan.MediaInfo{Codec: "h264", AudioStreams: []libraryscan.AudioStream{{Codec: "pcm_s16le", Channels: 2}}})
 	if sdr.VideoDynamicRange != "" || sdr.AudioCodec != "PCM" || sdr.AudioChannels != "2.0" || sdr.VideoCodec != "h264" {
 		t.Fatalf("sdr = %+v", *sdr)
 	}
@@ -95,7 +95,7 @@ func TestCachedProbeFeedsIncumbentsAndNaming(t *testing.T) {
 		f.BitDepth.Value != "10" || f.Container.Value != "mkv" || f.Codec.Value != "h265" {
 		t.Fatalf("incumbent facts = %+v", f)
 	}
-	if info := fileMediaInfo(ctx, s.Catalog, file); info == nil || info.AudioCodec != "TrueHD" {
+	if info := naming.FileMediaInfo(ctx, s.Catalog, file); info == nil || info.AudioCodec != "TrueHD" {
 		t.Fatalf("naming media info = %+v", info)
 	}
 

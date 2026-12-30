@@ -5,6 +5,8 @@ import (
 	"errors"
 	"path/filepath"
 
+	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
+
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -105,11 +107,11 @@ func planMovieSlot(ctx context.Context, engine releaseparser.Engine, catalog *en
 	if root == nil || root.MediaKind != rootfolder.MediaKindMovie || root.ReadOnly {
 		return "", "", errMovieTargetRoot
 	}
-	scheme, err := movieRootScheme(ctx, catalog, root)
+	scheme, err := namingsvc.MovieRootScheme(ctx, catalog, root)
 	if err != nil {
 		return "", "", err
 	}
-	destination, _ := renderMovieScheme(scheme, namingMovie(engine, movie, releaseTitle), filepath.Base(source))
+	destination, _ := namingsvc.RenderMovieScheme(scheme, namingMovie(engine, movie, releaseTitle), filepath.Base(source))
 	if destination == "" {
 		return "", "", errUnsafeImportName
 	}

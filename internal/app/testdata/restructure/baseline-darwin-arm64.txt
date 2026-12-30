@@ -1318,6 +1318,7 @@
   TestValidateTVSlots
   TestValueEdgesKeepDashAndUnderscore
   TestWrappers
+[internal/domain/naming/service]
 [internal/domain/downloads/nzbfast]
   TestAddLostReplyThenObserve
   TestDownloadClientCheck

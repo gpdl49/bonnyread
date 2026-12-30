@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 
+	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/oapi-codegen/nullable"
@@ -112,7 +114,7 @@ func namingBody[T any](t *testing.T, response *httptest.ResponseRecorder) T {
 }
 
 func namingInput(name string) gen.NamingSchemeInput {
-	def := builtinMovieScheme()
+	def := httpapi.NamingSchemeToWire(namingsvc.BuiltinMovieScheme())
 	return gen.NamingSchemeInput{Name: name, Templates: def.Templates, Options: def.Options}
 }
 
@@ -132,10 +134,10 @@ func TestNamingSchemesHTTP(t *testing.T) {
 	const assignment = "naming/assignment"
 
 	initial := namingBody[gen.NamingAssignment](t, send("GET", assignment, nil, "", 200))
-	if !initial.SchemeId.IsNull() || initial.EffectiveSchemeId != builtinMovieSchemeID {
+	if !initial.SchemeId.IsNull() || initial.EffectiveSchemeId != namingsvc.BuiltinMovieSchemeID {
 		t.Fatalf("initial assignment = %+v", initial)
 	}
-	builtin := send("GET", schemes+"/"+builtinMovieSchemeID, nil, "", 200)
+	builtin := send("GET", schemes+"/"+namingsvc.BuiltinMovieSchemeID, nil, "", 200)
 	if !namingBody[gen.NamingScheme](t, builtin).Builtin || builtin.Header().Get("ETag") != `"1"` {
 		t.Fatalf("built-in = %s %v", builtin.Body, builtin.Header())
 	}
@@ -175,8 +177,8 @@ func TestNamingSchemesHTTP(t *testing.T) {
 	checkNamingProblem(t, send("PUT", resource, bad, `"1"`, 422), "invalid_naming_scheme")
 	checkNamingProblem(t, send("PUT", resource, input, `W/"1"`, 412), "precondition_failed")
 	checkNamingProblem(t, send("PUT", resource, input, "", 400), "validation_failed")
-	checkNamingProblem(t, send("PUT", schemes+"/"+builtinMovieSchemeID, input, `"1"`, 405), "method_not_allowed")
-	checkNamingProblem(t, send("DELETE", schemes+"/"+builtinMovieSchemeID, nil, "", 405), "method_not_allowed")
+	checkNamingProblem(t, send("PUT", schemes+"/"+namingsvc.BuiltinMovieSchemeID, input, `"1"`, 405), "method_not_allowed")
+	checkNamingProblem(t, send("DELETE", schemes+"/"+namingsvc.BuiltinMovieSchemeID, nil, "", 405), "method_not_allowed")
 	checkNamingProblem(t, send("GET", schemes+"/unknown", nil, "", 404), "not_found")
 	checkNamingProblem(t, send("PUT", schemes+"/unknown", input, `"1"`, 404), "not_found")
 	checkNamingProblem(t, send("DELETE", schemes+"/unknown", nil, "", 404), "not_found")
@@ -199,7 +201,7 @@ func TestNamingSchemesHTTP(t *testing.T) {
 		t.Fatalf("new rename plan = %+v", plan)
 	}
 	reset := namingBody[gen.NamingAssignment](t, send("PUT", assignment, map[string]any{"schemeId": nil}, "", 200))
-	if !reset.SchemeId.IsNull() || reset.EffectiveSchemeId != builtinMovieSchemeID {
+	if !reset.SchemeId.IsNull() || reset.EffectiveSchemeId != namingsvc.BuiltinMovieSchemeID {
 		t.Fatalf("reset = %+v", reset)
 	}
 	if deleted := send("DELETE", resource, nil, "", 204); deleted.Body.Len() != 0 {
@@ -212,7 +214,7 @@ func TestNamingSchemesHTTP(t *testing.T) {
 		{Type: gen.SchemeCreated, SchemeId: other.Id, Version: 1},
 		{Type: gen.SchemeUpdated, SchemeId: scheme.Id, Version: 2},
 		{Type: gen.AssignmentUpdated, SchemeId: scheme.Id, Version: 2},
-		{Type: gen.AssignmentUpdated, SchemeId: builtinMovieSchemeID, Version: 1},
+		{Type: gen.AssignmentUpdated, SchemeId: namingsvc.BuiltinMovieSchemeID, Version: 1},
 		{Type: gen.SchemeDeleted, SchemeId: scheme.Id, Version: 2},
 	}
 	rows, err := core.EventsAfter(t.Context(), 0, 100)
@@ -427,11 +429,11 @@ func TestTVNamingSchemesHTTP(t *testing.T) {
 	core, config := openNamingTestApp(t, SettingsPreviewSource{}, false)
 	send := namingRequest(t, core, config)
 	listed := namingBody[gen.NamingSchemes](t, send("GET", "naming/schemes?kind=tv", nil, "", 200))
-	if len(listed.Schemes) != 1 || listed.Schemes[0].Id != builtinTVSchemeID || listed.Schemes[0].Kind != gen.NamingSchemeKindTV {
+	if len(listed.Schemes) != 1 || listed.Schemes[0].Id != namingsvc.BuiltinTVSchemeID || listed.Schemes[0].Kind != gen.NamingSchemeKindTV {
 		t.Fatalf("TV schemes = %+v", listed)
 	}
-	builtin := namingBody[gen.NamingScheme](t, send("GET", "naming/schemes/"+builtinTVSchemeID, nil, "", 200))
-	send("DELETE", "naming/schemes/"+builtinTVSchemeID, nil, "", 405)
+	builtin := namingBody[gen.NamingScheme](t, send("GET", "naming/schemes/"+namingsvc.BuiltinTVSchemeID, nil, "", 200))
+	send("DELETE", "naming/schemes/"+namingsvc.BuiltinTVSchemeID, nil, "", 405)
 
 	tv := gen.NamingPreviewTV
 	preview := namingBody[gen.NamingPreview](t, send("POST", "naming/preview",
@@ -454,7 +456,7 @@ func TestTVNamingSchemesHTTP(t *testing.T) {
 	movieTemplates := namingInput("x").Templates
 	invalid := namingBody[gen.NamingPreview](t, send("POST", "naming/preview",
 		gen.NamingPreviewRequest{Kind: &tv, Templates: movieTemplates, Options: builtin.Options}, "", 200))
-	if !hasNamingErrors(invalid.Issues) {
+	if !slices.ContainsFunc(invalid.Issues, func(issue gen.NamingIssue) bool { return issue.Severity == gen.Error }) {
 		t.Errorf("movie templates validated as TV: %+v", invalid.Issues)
 	}
 
@@ -473,7 +475,7 @@ func TestTVNamingSchemesHTTP(t *testing.T) {
 	}
 	// The TV root is not configured in this fixture.
 	send("PUT", "naming/assignment?kind=tv", map[string]any{"schemeId": created.Id}, "", 404)
-	if got := namingBody[gen.NamingAssignment](t, send("GET", "naming/assignment?kind=tv", nil, "", 200)); got.EffectiveSchemeId != builtinTVSchemeID {
+	if got := namingBody[gen.NamingAssignment](t, send("GET", "naming/assignment?kind=tv", nil, "", 200)); got.EffectiveSchemeId != namingsvc.BuiltinTVSchemeID {
 		t.Errorf("TV assignment = %+v", got)
 	}
 	send("PUT", "naming/assignment", map[string]any{"schemeId": created.Id}, "", 422)
