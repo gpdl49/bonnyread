@@ -79,8 +79,8 @@ func clearTitleAcquisition(ctx context.Context, tx *store.Tx, title *ent.Title, 
 	if err != nil {
 		return err
 	}
-	if opts.CancelSearches != nil {
-		if err := opts.CancelSearches(ctx, tx, append(movieSearches, tvSearches...), placements); err != nil {
+	if opts.CancelJobs != nil {
+		if err := opts.CancelJobs(ctx, tx, append(movieSearches, tvSearches...), title.ItemID, placements); err != nil {
 			return err
 		}
 	}

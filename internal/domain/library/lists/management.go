@@ -278,8 +278,8 @@ func (service *Management) RemoveLibraryTitle(ctx context.Context, id int64, opt
 		}
 		opts.FilesRetired = true
 	}
-	opts.CancelSearches = func(ctx context.Context, tx *store.Tx, searches []string, placements []int64) error {
-		return workflow.CancelTitleSearches(ctx, service.store, tx, searches, placements)
+	opts.CancelJobs = func(ctx context.Context, tx *store.Tx, searches []string, movieID *int64, placements []int64) error {
+		return workflow.CancelTitleJobs(ctx, service.store, tx, searches, movieID, placements)
 	}
 	return service.transact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.Title.Get(ctx, id)

@@ -99,15 +99,25 @@ func TestRemovePopulatedTitle(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				jobs := []int64{job.Job.ID}
+				if kind == "movie" {
+					reindex, err := f.store.Queue.Insert(ctx, workflow.Args{Action: "reindex", ItemID: row.ID}, nil)
+					if err != nil {
+						t.Fatal(err)
+					}
+					jobs = append(jobs, reindex.Job.ID)
+				}
 				f.tx(t, func(tx *store.Tx) error {
 					return RemoveTitle(ctx, tx, owner.ID, RemoveTitleOptions{KeepFiles: true, Actor: "alice", Now: now,
-						CancelSearches: func(ctx context.Context, tx *store.Tx, searches []string, placements []int64) error {
-							return workflow.CancelTitleSearches(ctx, f.store, tx, searches, placements)
+						CancelJobs: func(ctx context.Context, tx *store.Tx, searches []string, movieID *int64, placements []int64) error {
+							return workflow.CancelTitleJobs(ctx, f.store, tx, searches, movieID, placements)
 						}})
 				})
-				cancelled, err := f.store.Queue.JobGet(ctx, job.Job.ID)
-				if err != nil || cancelled.State != rivertype.JobStateCancelled {
-					t.Fatalf("search job survived removal: %+v, %v", cancelled, err)
+				for _, id := range jobs {
+					cancelled, err := f.store.Queue.JobGet(ctx, id)
+					if err != nil || cancelled.State != rivertype.JobStateCancelled {
+						t.Fatalf("job survived removal: %+v, %v", cancelled, err)
+					}
 				}
 				if c.Title.Query().ExistX(ctx) || c.TitleSlot.Query().ExistX(ctx) || c.ItemSlot.Query().ExistX(ctx) || c.Follow.Query().ExistX(ctx) ||
 					c.Intent.Query().Where(intent.OriginNEQ(intent.OriginUserRequest)).ExistX(ctx) ||

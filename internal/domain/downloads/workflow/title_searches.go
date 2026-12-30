@@ -12,19 +12,28 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
 )
 
-// CancelTitleSearches cancels queued and running searches before their
-// catalogue targets disappear and retires any cached season offers.
-func CancelTitleSearches(ctx context.Context, db *store.Store, tx *store.Tx, searches []string, placements []int64) error {
+// CancelTitleJobs fences queued and running searches and reindexes before
+// their catalogue targets disappear. It also retires cached season offers.
+func CancelTitleJobs(ctx context.Context, db *store.Store, tx *store.Tx, searches []string, movieID *int64, placements []int64) error {
 	active := []rivertype.JobState{rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
 		rivertype.JobStateRetryable, rivertype.JobStateScheduled}
+	cancel := func(job *rivertype.JobRow) error {
+		_, err := db.Queue.JobCancelTx(ctx, tx.SQL, job.ID)
+		return err
+	}
+	if movieID != nil {
+		params := river.NewJobListParams().Kinds(Args{}.Kind()).States(active...).
+			Where("args ->> 'action' = 'reindex' AND CAST(args ->> 'itemId' AS TEXT) = @item",
+				river.NamedArgs{"item": strconv.FormatInt(*movieID, 10)})
+		if err := visitRemovedTitleJobs(ctx, db, tx, params, cancel); err != nil {
+			return err
+		}
+	}
 	for _, search := range searches {
 		params := river.NewJobListParams().Kinds(Args{}.Kind()).States(active...).
 			Where("args ->> 'target' = @target AND (args ->> 'action' = 'search' OR args ->> 'action' = @tv)",
 				river.NamedArgs{"target": search, "tv": TVSearchAction})
-		if err := visitRemovedTitleJobs(ctx, db, tx, params, func(job *rivertype.JobRow) error {
-			_, err := db.Queue.JobCancelTx(ctx, tx.SQL, job.ID)
-			return err
-		}); err != nil {
+		if err := visitRemovedTitleJobs(ctx, db, tx, params, cancel); err != nil {
 			return err
 		}
 	}

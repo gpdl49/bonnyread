@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"context"
-	"errors"
 
 	"github.com/riverqueue/river"
 
@@ -23,12 +22,17 @@ import (
 )
 
 func (work searchAttempt) search(ctx context.Context) error {
-	if _, err := work.service.store.Catalog.Search.Get(ctx, work.job.Args.Target); ent.IsNotFound(err) {
-		return river.JobCancel(errors.New("movie search no longer exists"))
-	} else if err != nil {
+	search, err := work.service.store.Catalog.Search.Get(ctx, work.job.Args.Target)
+	if ent.IsNotFound(err) {
+		return river.JobCancel(err)
+	}
+	if err != nil {
 		return err
 	}
-	movie, err := catalogrow.MovieByID(ctx, work.service.store.Catalog, work.job.Args.ItemID)
+	movie, err := catalogrow.MovieByID(ctx, work.service.store.Catalog, search.ItemID)
+	if ent.IsNotFound(err) {
+		return river.JobSnooze(time.Second)
+	}
 	if err != nil {
 		return err
 	}

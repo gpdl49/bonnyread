@@ -196,7 +196,7 @@ type RemoveTitleOptions struct {
 	// FilesRetired certifies that the journal has retired all present files.
 	FilesRetired    bool
 	DisposeDownload func(context.Context, *store.Tx, *ent.Download) error
-	CancelSearches  func(context.Context, *store.Tx, []string, []int64) error
+	CancelJobs      func(context.Context, *store.Tx, []string, *int64, []int64) error
 	// Exclude adds Exclusion(reason=removed_with_exclusion) on the Title's
 	// node with AppliesTo (default both), or widens an existing one.
 	Exclude   bool
