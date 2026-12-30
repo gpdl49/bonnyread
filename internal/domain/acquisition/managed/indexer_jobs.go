@@ -5,6 +5,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"net/url"
+	"slices"
 
 	"context"
 	"errors"
@@ -83,7 +84,7 @@ func (w *indexerRSSWorker) Work(ctx context.Context, job *river.Job[IndexerRSSAr
 	if ent.IsNotFound(err) {
 		return nil
 	}
-	if err != nil || !row.EnableRss || len(row.MovieCategories) == 0 {
+	if err != nil || !row.EnableRss {
 		return err
 	}
 	state := row.Edges.State
@@ -123,7 +124,7 @@ func (app *Service) PollIndexerRSS(ctx context.Context, row *ent.Indexer) ([]acq
 		return nil, false, err
 	}
 	defer client.CloseIdleConnections()
-	categories := acquisition.ExpandCategories(row.MovieCategories, caps)
+	categories := acquisition.ExpandCategories(append(slices.Clone(row.MovieCategories), acquisition.TVCategory), caps)
 	state := row.Edges.State
 	reached, capped := false, false
 	cutoff := time.Now().Add(-24 * time.Hour)
@@ -201,7 +202,7 @@ func (app *Service) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.
 type indexerEvaluateWorker struct {
 	river.WorkerDefaults[IndexerEvaluateArgs]
 	app     *Service
-	prepare PrepareDiscovered
+	prepare []PrepareDiscovered
 }
 
 func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[IndexerEvaluateArgs]) error {
@@ -209,12 +210,22 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[Indexer
 	if err != nil {
 		return err
 	}
-	ctx, evaluate := w.prepare(ctx)
+	evaluators := make([]EvaluateDiscovered, 0, len(w.prepare))
+	for _, prepare := range w.prepare {
+		var evaluate EvaluateDiscovered
+		ctx, evaluate = prepare(ctx)
+		evaluators = append(evaluators, evaluate)
+	}
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
 		load := func() ([]*ent.IndexerDiscoveredRelease, error) {
 			return tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IDIn(job.Args.IDs...)).WithIndexer().All(ctx)
 		}
-		return evaluate(ctx, tx, load, job.Args.Links)
+		for _, evaluate := range evaluators {
+			if err := evaluate(ctx, tx, load, job.Args.Links); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
@@ -296,7 +307,7 @@ func (app *Service) RSSWorker() river.Worker[IndexerRSSArgs] {
 	return &indexerRSSWorker{app: app}
 }
 
-func (app *Service) EvaluateWorker(prepare PrepareDiscovered) river.Worker[IndexerEvaluateArgs] {
+func (app *Service) EvaluateWorker(prepare ...PrepareDiscovered) river.Worker[IndexerEvaluateArgs] {
 	return &indexerEvaluateWorker{app: app, prepare: prepare}
 }
 
@@ -304,13 +315,13 @@ func (*Service) AutomaticWorker() river.Worker[IndexerAutomaticArgs] {
 	return &indexerAutomaticWorker{}
 }
 
-func (app *Service) RegisterIndexerJobs(r *registry.Registrar, prepare PrepareDiscovered) error {
+func (app *Service) RegisterIndexerJobs(r *registry.Registrar, prepare ...PrepareDiscovered) error {
 	dispatch, rss, automatic := IndexerDispatchKind(), IndexerRSSKind(), IndexerAutomaticKind()
 	return errors.Join(
 		registry.Job(r, app.DispatchWorker(), registry.JobOptions{Schedule: &dispatch}),
 		registry.Job(r, app.RSSWorker(), registry.JobOptions{Schedule: &rss}),
 		app.RegisterCaps(r),
-		registry.Job(r, app.EvaluateWorker(prepare), registry.JobOptions{}),
+		registry.Job(r, app.EvaluateWorker(prepare...), registry.JobOptions{}),
 		registry.Job(r, app.AutomaticWorker(), registry.JobOptions{Schedule: &automatic}),
 	)
 }

@@ -1,6 +1,7 @@
 package movie
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
@@ -46,6 +47,10 @@ func (s *Search) PrepareFeed(ctx context.Context) (context.Context, managed.Eval
 		var candidates []Candidate
 		for _, row := range rows {
 			release := row.Release
+			if row.Edges.Indexer == nil || len(row.Edges.Indexer.MovieCategories) == 0 ||
+				!acquisition.MatchesCategory(release.Categories, row.Edges.Indexer.MovieCategories) {
+				continue
+			}
 			if release.Protocol == "" {
 				release.Protocol = managed.IndexerProtocol(row.Edges.Indexer)
 			}

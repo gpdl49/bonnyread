@@ -174,6 +174,9 @@ func setCategories(query url.Values, categories []int) {
 	}
 }
 
+// TVCategory is the Newznab and Torznab parent category for TV.
+const TVCategory = 5000
+
 func ExpandCategories(categories []int, caps Caps) []int {
 	out := slices.Clone(categories)
 	for _, parent := range caps.Categories {

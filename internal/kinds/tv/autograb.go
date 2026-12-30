@@ -374,7 +374,7 @@ func tvIndexers(ctx context.Context, client *ent.Client, pool []*Candidate) (map
 	for _, c := range pool {
 		ids = append(ids, c.IndexerID)
 	}
-	rows, err := client.Indexer.Query().Where(indexer.IDIn(ids...), indexer.DriverEQ(indexer.DriverNewznab)).All(ctx)
+	rows, err := client.Indexer.Query().Where(indexer.IDIn(ids...)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
