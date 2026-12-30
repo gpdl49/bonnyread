@@ -24,6 +24,7 @@ require (
 	github.com/klauspost/compress v1.20.5
 	github.com/lib/pq v1.12.3
 	github.com/libp2p/zeroconf/v2 v2.2.0
+	github.com/mattn/go-isatty v0.0.24
 	github.com/netresearch/go-cron v0.20.0
 	github.com/nwaples/rardecode/v2 v2.4.6
 	github.com/oapi-codegen/nullable v1.2.0
@@ -102,7 +103,6 @@ require (
 	github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99 // indirect
 	github.com/kevinburke/ssh_config v1.2.0 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
-	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mattn/go-runewidth v0.0.19 // indirect
 	github.com/mewkiz/flac v1.0.14 // indirect
 	github.com/mewkiz/pkg v0.0.0-20260703220044-4fb89b18cc87 // indirect

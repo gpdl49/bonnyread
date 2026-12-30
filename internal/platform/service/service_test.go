@@ -37,7 +37,7 @@ func TestNewPlanDefaults(t *testing.T) {
 				t.Fatalf("data %q account %q (config %q); want %q, %q", plan.DataDir, plan.Account, plan.Config.UserName, tc.data, tc.account)
 			}
 			env := plan.Config.EnvVars
-			if env["BONNYREAD_DATA_DIR"] != tc.data || env["LOCAL_ENDPOINT"] != tc.endpoint {
+			if env["BONNYREAD_DATA_DIR"] != tc.data || env["BONNYREAD_LOCAL_ENDPOINT"] != tc.endpoint {
 				t.Fatalf("env %v", env)
 			}
 			if state := env["BONNYREAD_STATE_DIR"]; !strings.HasPrefix(state, tc.data) || !strings.HasSuffix(state, "state") {
@@ -105,13 +105,13 @@ func TestSystemdUnitHardening(t *testing.T) {
 func TestNewPlanOptions(t *testing.T) {
 	plan, err := NewPlan(linux, Options{
 		Account: "media", GrantPairing: []string{"ada", "grace"}, Executable: "/usr/bin/bonnyread",
-		Env: []string{"BONNYREAD_LISTEN=0.0.0.0:7979", "BONNYREAD_INDEXER_KEY_FILE=/etc/bonnyread/indexer"},
+		Env: []string{"BONNYREAD_HTTP_ADDR=0.0.0.0:7979", "BONNYREAD_INDEXER_KEY_FILE=/etc/bonnyread/indexer"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	env := plan.Config.EnvVars
-	if plan.Account != "media" || env["LOCAL_PAIRING_PRINCIPALS"] != "ada,grace" || env["BONNYREAD_LISTEN"] != "0.0.0.0:7979" ||
+	if plan.Account != "media" || env["BONNYREAD_LOCAL_PAIRING_PRINCIPALS"] != "ada,grace" || env["BONNYREAD_HTTP_ADDR"] != "0.0.0.0:7979" ||
 		env["BONNYREAD_INDEXER_KEY_FILE"] != "/etc/bonnyread/indexer" {
 		t.Fatalf("plan %+v env %v", plan, env)
 	}
@@ -181,7 +181,7 @@ func TestWindowsGrantPairing(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := plan.Config.EnvVars
-	if env["LOCAL_ENDPOINT"] != WindowsLocalEndpoint || env["LOCAL_PAIRING_PRINCIPALS"] != "S-1-5-21-1-2-3-1001" {
+	if env["BONNYREAD_LOCAL_ENDPOINT"] != WindowsLocalEndpoint || env["BONNYREAD_LOCAL_PAIRING_PRINCIPALS"] != "S-1-5-21-1-2-3-1001" {
 		t.Fatalf("env %v", env)
 	}
 }

@@ -15,7 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 
-// PendingMigrations reports why a MIGRATE=off node cannot open the database
+// PendingMigrations reports why a BONNYREAD_MIGRATE=off node cannot open the database
 // yet (DEP-092): a non-empty reason while migrations this binary needs are
 // missing. It never migrates. On SQLite it briefly takes the state-directory
 // writer lock. An error means the schema cannot be checked or is unusable by
@@ -33,7 +33,7 @@ func (config DatabaseConfig) PendingMigrations(ctx context.Context, stateDir str
 		defer state.Close()
 		return sqlitePending(ctx, state.DB)
 	}
-	pool, db, err := openPostgres(ctx, config.dsn)
+	pool, db, err := config.openPostgres(ctx)
 	if err != nil {
 		return "", err
 	}

@@ -42,7 +42,7 @@ const (
 	forwardAuthLoginAudit = 24 * time.Hour
 )
 
-// forwardAuthState holds TRUSTED_PROXIES and the cached forward-auth
+// forwardAuthState holds BONNYREAD_TRUSTED_PROXIES and the cached forward-auth
 // settings (IAM-045–IAM-049).
 type forwardAuthState struct {
 	proxies    []netip.Prefix
@@ -62,7 +62,7 @@ type forwardResolution struct {
 	expires time.Time
 }
 
-// ParseTrustedProxies parses TRUSTED_PROXIES: CIDRs or addresses separated
+// ParseTrustedProxies parses BONNYREAD_TRUSTED_PROXIES: CIDRs or addresses separated
 // by commas or spaces (DEP-061).
 func ParseTrustedProxies(value string) ([]netip.Prefix, error) {
 	var out []netip.Prefix
@@ -73,7 +73,7 @@ func ParseTrustedProxies(value string) ([]netip.Prefix, error) {
 		}
 		addr, err := netip.ParseAddr(field)
 		if err != nil {
-			return nil, fmt.Errorf("TRUSTED_PROXIES: %q is not a CIDR or IP address", field)
+			return nil, fmt.Errorf("BONNYREAD_TRUSTED_PROXIES: %q is not a CIDR or IP address", field)
 		}
 		out = append(out, netip.PrefixFrom(addr.Unmap(), addr.Unmap().BitLen()))
 	}
@@ -398,7 +398,7 @@ func (app *Federation) ReplaceForwardAuthSettings(ctx context.Context, input For
 		return ForwardAuthSettings{}, invalid("Name the user header.")
 	}
 	if input.Enabled && len(app.forward.proxies) == 0 {
-		return ForwardAuthSettings{}, invalid("Set TRUSTED_PROXIES to the reverse proxy's address before enabling forward-auth.")
+		return ForwardAuthSettings{}, invalid("Set BONNYREAD_TRUSTED_PROXIES to the reverse proxy's address before enabling forward-auth.")
 	}
 	var result ForwardAuthSettings
 	err := app.oidcChange(ctx, func(tx *store.Tx, log *AuditSink, actor *ent.User) error {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -35,7 +36,7 @@ type Store struct {
 	PcdFormatFacts func(domain, title string) (cond.Facts, error)
 	State          *State
 	postgres       *pgxpool.Pool
-	// listener serves LISTEN sessions (DB_LISTEN_DSN, DEP-018); it is
+	// listener serves LISTEN sessions (BONNYREAD_DB_LISTEN_DSN, DEP-018); it is
 	// postgres unless a separate DSN is configured.
 	listener *pgxpool.Pool
 	Catalog  *ent.Client
@@ -74,7 +75,7 @@ func (state *State) Backup(ctx context.Context, path string) error {
 
 func (store *Store) IsPostgres() bool { return store.postgres != nil }
 
-// listenPool is the pool for LISTEN sessions (DB_LISTEN_DSN, DEP-018).
+// listenPool is the pool for LISTEN sessions (BONNYREAD_DB_LISTEN_DSN, DEP-018).
 func (store *Store) listenPool() *pgxpool.Pool {
 	if store.listener != nil {
 		return store.listener
@@ -141,6 +142,7 @@ func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string
 	}
 	var err error
 	store.Queue, err = river.NewClient(driver, &river.Config{
+		Logger:                      slog.Default(),
 		Workers:                     workers,
 		Queues:                      queues,
 		Middleware:                  append(telemetry.RiverMiddleware(), river.WorkerMiddlewareFunc(store.drainWorker)),

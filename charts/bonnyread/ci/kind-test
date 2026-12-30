@@ -23,9 +23,16 @@ cleanup() {
 trap cleanup EXIT
 
 kind create cluster --name "$cluster" --kubeconfig "$KUBECONFIG" --wait 120s
+root="$chart/../.."
+head_image=bonnyread-chart-test
+head_tag=local
+docker build --tag "$head_image:$head_tag" "$root"
+kind load docker-image --name "$cluster" "$head_image:$head_tag"
+head_values="$work/head-image.yaml"
+printf 'image:\n  repository: %s\n  tag: %s\n' "$head_image" "$head_tag" >"$head_values"
+
 fixture_image=ghcr.io/gpdl49/bonnyread:sha-$baseline
 if [[ $suite == operations ]]; then
-  root="$chart/../.."
   python3 "$root/scripts/qualify-nzbfast.py" --prepare-fixture "$work/feature-fixture"
   (cd "$root" && CGO_ENABLED=0 go build -overlay "$work/feature-fixture/overlay.json" \
     -o "$work/feature-fixture/fixture" ./cmd/fixture)
@@ -148,9 +155,13 @@ if [[ $suite == operations ]]; then
   # shellcheck source=operations-rehearsal
   source "$chart/ci/operations-rehearsal"
   check_guide_commands
-  release=bonnyread values_file=$bundled_values guide install
+  cat "$bundled_values" >"$work/bundled-head.yaml"
+  # Replace the installation image while keeping the guide command intact.
+  sed -i '/^image:$/,+1d' "$work/bundled-head.yaml"
+  cat "$head_values" >>"$work/bundled-head.yaml"
+  release=bonnyread values_file="$work/bundled-head.yaml" guide install
 else
-  helm install bonnyread "$chart" -f "$bundled_values" --wait=legacy --timeout=5m
+  helm install bonnyread "$chart" -f "$bundled_values" -f "$head_values" --wait=legacy --timeout=5m
 fi
 kubectl rollout status deployment/bonnyread --timeout=120s
 kubectl rollout status deployment/bonnyread-nzbfast --timeout=120s
@@ -252,7 +263,7 @@ if [[ $suite == operations ]]; then
   exit
 fi
 postgres -d bonnyread -c "CREATE TABLE chart_probe (message text); INSERT INTO chart_probe VALUES ('retained');"
-helm upgrade bonnyread "$chart" -f "$bundled_values" --wait=legacy --timeout=5m \
+helm upgrade bonnyread "$chart" -f "$bundled_values" -f "$head_values" --wait=legacy --timeout=5m \
   --set podAnnotations.chart-ci-revision=second --set nzbfast.bundled.resources.requests.cpu=10m
 kubectl rollout status deployment/bonnyread --timeout=120s
 kubectl rollout status deployment/bonnyread-nzbfast --timeout=120s
@@ -294,7 +305,7 @@ media:
       mountPath: /media
 YAML
 helm install external "$work/legacy/charts/bonnyread" -f "$work/external.yaml" --wait=legacy --timeout=5m
-helm upgrade external "$chart" --reuse-values --wait=legacy --timeout=5m
+helm upgrade external "$chart" -f "$head_values" --reuse-values --wait=legacy --timeout=5m
 kubectl rollout status deployment/external-bonnyread --timeout=120s
 check_client_pod external >/dev/null
 test "$(postgres -d external_bonnyread -Atc 'SELECT 1')" = 1
@@ -331,7 +342,7 @@ expect_upgrade_failure 'This release uses SQLite' -f "$work/external.yaml"
 expect_upgrade_failure 'SQLite is for tests only' --reuse-values
 legacy_claim_uid=$(kubectl get pvc legacy-bonnyread-data -o jsonpath='{.metadata.uid}')
 helm upgrade legacy "$chart" -f "$bundled_values" -f "$legacy_values" \
-  --set database.driver=sqlite --set database.sqliteForTests=true --wait=legacy --timeout=5m
+  -f "$head_values" --set database.driver=sqlite --set database.sqliteForTests=true --wait=legacy --timeout=5m
 kubectl rollout status deployment/legacy-bonnyread --timeout=120s
 test "$(kubectl get pvc legacy-bonnyread-data -o jsonpath='{.metadata.uid}')" = "$legacy_claim_uid"
 echo 'Legacy upgrade rejected the driver change and retained the SQLite test PVC on explicit opt-in'

@@ -146,7 +146,11 @@ func runLegacyRawBackup(ctx context.Context, state *storage.SQLite, destination 
 }
 
 func nodeID() string {
-	if value := os.Getenv("BONNYREAD_NODE_ID"); value != "" {
+	return resolveNodeID(plainBootstrap("BONNYREAD_NODE_ID"))
+}
+
+func resolveNodeID(value string) string {
+	if value != "" {
 		return value
 	}
 	hostname, err := os.Hostname()

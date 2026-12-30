@@ -288,7 +288,7 @@ func (m *Manager) loadLocked(ctx context.Context, pluginID string) (*version, er
 		delete(m.enabled, pluginID)
 		return nil, fmt.Errorf("%w: %s", ErrNotEnabled, pluginID)
 	}
-	// PLUGINS_ALLOW is a runtime ceiling too (PLT-145): none runs only
+	// BONNYREAD_PLUGINS_ALLOW is a runtime ceiling too (PLT-145): none runs only
 	// first-party plug-ins, and an install accepted unverified runs only
 	// while the policy is any.
 	if row.Source != "builtin" {

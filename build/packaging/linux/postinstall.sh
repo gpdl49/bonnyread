@@ -48,12 +48,12 @@ fi
 
 if [ ! -d /run/systemd/system ]; then
 	echo "bonnyread: systemd is not running, so no service was registered."
-	echo "bonnyread: on a systemd host, run: bonnyread service install --data $data --user bonnyread --env SETUP_URL_LOG=true"
+	echo "bonnyread: on a systemd host, run: bonnyread service install --data $data --user bonnyread --env BONNYREAD_SETUP_URL_LOG=true"
 	exit 0
 fi
 
 if [ ! -e "$unit" ]; then
-	set -- --data "$data" --user bonnyread --env SETUP_URL_LOG=true
+	set -- --data "$data" --user bonnyread --env BONNYREAD_SETUP_URL_LOG=true
 	if [ -n "$installing_user" ]; then
 		set -- "$@" --grant-pairing "$installing_user"
 	fi
@@ -75,9 +75,9 @@ while IFS= read -r line; do
 	case $line in
 	User=*) set -- "$@" --user "${line#User=}" ;;
 	Environment=BONNYREAD_DATA_DIR=*) set -- "$@" --data "${line#Environment=BONNYREAD_DATA_DIR=}" ;;
-	Environment=LOCAL_PAIRING_PRINCIPALS=*) set -- "$@" --grant-pairing "${line#Environment=LOCAL_PAIRING_PRINCIPALS=}" ;;
+	Environment=BONNYREAD_LOCAL_PAIRING_PRINCIPALS=*) set -- "$@" --grant-pairing "${line#Environment=BONNYREAD_LOCAL_PAIRING_PRINCIPALS=}" ;;
 	# Set by `service install` itself.
-	Environment=BONNYREAD_STATE_DIR=* | Environment=LOCAL_ENDPOINT=*) ;;
+	Environment=BONNYREAD_STATE_DIR=* | Environment=BONNYREAD_LOCAL_ENDPOINT=*) ;;
 	Environment=*) set -- "$@" --env "${line#Environment=}" ;;
 	esac
 done <"$unit"

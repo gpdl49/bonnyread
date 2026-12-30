@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/totpsecret"
@@ -43,10 +42,6 @@ const (
 	ArgonKeyLen  = 32
 )
 
-func HashPassword(password string, salt []byte) []byte {
-	return argon2.IDKey([]byte(password), salt, ArgonTime, ArgonMemory, ArgonThreads, ArgonKeyLen)
-}
-
 func EncodePHC(salt, key []byte, memory uint32, iterations uint32, threads uint8) string {
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, memory, iterations, threads,
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key))
@@ -55,17 +50,14 @@ func EncodePHC(salt, key []byte, memory uint32, iterations uint32, threads uint8
 // hashSlots bounds concurrent argon2id work to GOMAXPROCS (IAM-021).
 var hashSlots = make(chan struct{}, runtime.GOMAXPROCS(0))
 
+// NewPasswordHash generates a hash with the built-in parameters.
 func NewPasswordHash(password string) (string, error) {
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
-		return "", err
-	}
-	return EncodePHC(salt, HashPassword(password, salt), ArgonMemory, ArgonTime, ArgonThreads), nil
+	return defaultPasswordHasher.newHash(password)
 }
 
-// verifyPassword checks password against an argon2id PHC string. rehash
-// reports stored parameters weaker than the defaults (IAM-020).
-func VerifyPassword(ctx context.Context, phc, password string) (ok, rehash bool, err error) {
+// verify checks the password against the stored PHC string and reports
+// whether its parameters are weaker than the configured ones (IAM-020).
+func (h passwordHasher) verify(ctx context.Context, phc, password string) (ok, rehash bool, err error) {
 	var version int
 	var memory, iterations uint32
 	var threads uint8
@@ -95,18 +87,8 @@ func VerifyPassword(ctx context.Context, phc, password string) (ok, rehash bool,
 	}
 	actual := argon2.IDKey([]byte(password), salt, iterations, memory, threads, uint32(len(key)))
 	ok = subtle.ConstantTimeCompare(actual, key) == 1
-	return ok, memory < ArgonMemory || iterations < ArgonTime || threads < ArgonThreads, nil
+	return ok, memory < h.MemoryKiB || iterations < h.Iterations || threads < h.Parallelism, nil
 }
-
-// dummyHash is verified for unknown users so their timing matches a wrong
-// password (IAM-059).
-var DummyHash = sync.OnceValue(func() string {
-	phc, err := NewPasswordHash(rand.Text())
-	if err != nil {
-		panic(err)
-	}
-	return phc
-})
 
 func TokenHash(token string) string {
 	hash := sha256.Sum256([]byte(token))
@@ -142,11 +124,13 @@ func (app *Service) Login(ctx context.Context, name, password string) (LoginSess
 	if err != nil && !ent.IsNotFound(err) {
 		return LoginSession{}, err
 	}
-	phc := DummyHash()
+	var phc string
 	if candidate != nil && candidate.PasswordHash != "" {
 		phc = candidate.PasswordHash
+	} else {
+		phc = app.passwordHash.dummy()
 	}
-	ok, rehash, err := VerifyPassword(ctx, phc, password)
+	ok, rehash, err := app.passwordHash.verify(ctx, phc, password)
 	if err != nil {
 		return LoginSession{}, err
 	}
@@ -164,7 +148,7 @@ func (app *Service) Login(ctx context.Context, name, password string) (LoginSess
 			return err
 		}
 		if rehash {
-			replacement, err := NewPasswordHash(password)
+			replacement, err := app.passwordHash.newHash(password)
 			if err != nil {
 				return err
 			}
@@ -451,14 +435,14 @@ func (app *Service) totpRequired(u *ent.User) bool {
 	return !app.loopbackOnly() && u.Kind == user.KindHuman && (u.Role == user.RoleOwner || u.Role == user.RoleAdmin)
 }
 
-// NewBoundPasswordHash uses the shared Argon2 work limit for interactive setup.
-func NewBoundPasswordHash(ctx context.Context, password string) (string, error) {
+// newBoundHash uses the shared Argon2 work limit for interactive setup.
+func (h passwordHasher) newBoundHash(ctx context.Context, password string) (string, error) {
 	select {
 	case hashSlots <- struct{}{}:
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
-	phc, err := NewPasswordHash(password)
+	phc, err := h.newHash(password)
 	<-hashSlots
 	return phc, err
 }

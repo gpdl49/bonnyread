@@ -11,6 +11,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/tracker"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/transmission"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 )
 
 // transmissionMode is the stored torrent client mode that selects the
@@ -21,6 +22,9 @@ const transmissionMode qbittorrent.AuthMode = "transmission"
 // newTorrentDownloader opens the transport that the stored mode selects.
 // root is the local download root.
 func newTorrentDownloader(config qbittorrent.Config, root string) (torrentDownloader, error) {
+	if config.Mode != blackholeMode {
+		metrics.Secrets.Add(config.Secret)
+	}
 	switch config.Mode {
 	case delugeMode:
 		return newDelugeDownloader(config)

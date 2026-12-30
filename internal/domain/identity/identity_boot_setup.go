@@ -24,8 +24,8 @@ func pendingLocalServer(server *ent.Server) bool {
 	return server.OwnerName == localBootstrapName && len(server.OwnerSalt) == 1 && len(server.OwnerHash) == ArgonKeyLen
 }
 
-// setupOwner creates the first Owner from BOOTSTRAP_OWNER_USERNAME and
-// BOOTSTRAP_OWNER_PASSWORD_FILE, or, when neither is set, leaves Owner setup
+// setupOwner creates the first Owner from BONNYREAD_BOOTSTRAP_OWNER_USERNAME and
+// BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE, or, when neither is set, leaves Owner setup
 // to the local endpoint (API-096) and the setup URL (API-100). No other path
 // creates the first Owner (IAM-002).
 func (app *LocalSignIn) SetupOwner(ctx context.Context, name, passwordFile string) error {
@@ -64,7 +64,7 @@ func (app *LocalSignIn) SetupOwner(ctx context.Context, name, passwordFile strin
 			return nil
 		}
 		if name == "" || passwordFile == "" {
-			return errors.New("initial Owner requires BOOTSTRAP_OWNER_USERNAME and BOOTSTRAP_OWNER_PASSWORD_FILE")
+			return errors.New("initial Owner requires BONNYREAD_BOOTSTRAP_OWNER_USERNAME and BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE")
 		}
 		data, err := os.ReadFile(passwordFile)
 		if err != nil {
@@ -81,7 +81,7 @@ func (app *LocalSignIn) SetupOwner(ctx context.Context, name, passwordFile strin
 		if _, err := rand.Read(salt); err != nil {
 			return err
 		}
-		hash := HashPassword(password, salt)
+		hash, phc := app.credentials.passwordHash.hash(password, salt)
 		if server == nil {
 			server, err := createServer(ctx, tx, name, salt, hash)
 			app.setServer(server)
@@ -94,7 +94,7 @@ func (app *LocalSignIn) SetupOwner(ctx context.Context, name, passwordFile strin
 		if hasUsers {
 			return nil
 		}
-		_, err = createBootstrapOwner(ctx, tx, log, name, EncodePHC(salt, hash, ArgonMemory, ArgonTime, ArgonThreads))
+		_, err = createBootstrapOwner(ctx, tx, log, name, phc)
 		return err
 	})
 }

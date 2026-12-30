@@ -12,6 +12,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 )
 
 func decodeOIDCSecret(secret nullable.Nullable[string]) identity.SecretChange {
@@ -29,30 +30,31 @@ func OIDCCallbackFromWire(params gen.CompleteOidcSignInParams) identity.OIDCCall
 	return identity.OIDCCallback{Code: params.Code, State: params.State, Error: params.Error}
 }
 
-// ParseOIDCSeed parses the OIDC_SEED JSON array and reads secret files.
+// ParseOIDCSeed parses the BONNYREAD_OIDC_SEED JSON array and reads secret files.
 func ParseOIDCSeed(value string, readFile func(string) ([]byte, error)) ([]identity.OIDCSeed, error) {
 	var settings []struct {
 		gen.OidcProviderInput
 		ClientSecretFile string `json:"clientSecretFile,omitempty"`
 	}
-	if err := json.Unmarshal([]byte(value), &settings); err != nil {
-		return nil, errors.New("OIDC_SEED must be a JSON array of providers")
-	}
-	if settings == nil {
-		return nil, nil
+	if err := json.Unmarshal([]byte(value), &settings); err != nil || settings == nil {
+		return nil, errors.New("BONNYREAD_OIDC_SEED must be a JSON array of providers")
 	}
 	seeds := make([]identity.OIDCSeed, 0, len(settings))
 	for _, provider := range settings {
 		if provider.ClientSecret.IsSpecified() {
-			return nil, fmt.Errorf("OIDC_SEED provider %q: put the client secret in clientSecretFile", provider.Slug)
+			return nil, errors.New("BONNYREAD_OIDC_SEED: put client secrets in clientSecretFile")
 		}
 		secret := ""
 		if provider.ClientSecretFile != "" {
 			data, err := readFile(provider.ClientSecretFile)
 			if err != nil {
-				return nil, fmt.Errorf("OIDC_SEED provider %q: could not read clientSecretFile", provider.Slug)
+				return nil, fmt.Errorf("cannot read BONNYREAD_OIDC_SEED clientSecretFile at %q", provider.ClientSecretFile)
 			}
 			secret = strings.TrimRight(string(data), "\r\n")
+			if secret == "" {
+				return nil, fmt.Errorf("BONNYREAD_OIDC_SEED clientSecretFile at %q is empty", provider.ClientSecretFile)
+			}
+			metrics.Secrets.Add(secret)
 		}
 		seeds = append(seeds, identity.NewOIDCSeed(OIDCProviderInputFromWire(provider.OidcProviderInput), secret))
 	}

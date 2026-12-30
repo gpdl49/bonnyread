@@ -38,7 +38,7 @@ func TestSetupURLCommand(t *testing.T) {
 	})}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
-	t.Setenv("LOCAL_ENDPOINT", path)
+	t.Setenv("BONNYREAD_LOCAL_ENDPOINT", path)
 
 	var out bytes.Buffer
 	if err := runSetupURL(t.Context(), nil, &out); err != nil || out.String() != "https://media.example/setup#t=fixture\n" {

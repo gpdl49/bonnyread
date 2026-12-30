@@ -9,7 +9,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
 	"path/filepath"
 	"runtime"
 	"time"
@@ -25,7 +24,7 @@ func runSetupURL(ctx context.Context, args []string, out io.Writer) error {
 	if runtime.GOOS == "windows" {
 		return errors.New("setup-url is not yet supported on Windows; use the desktop app's local pairing")
 	}
-	path := os.Getenv("LOCAL_ENDPOINT")
+	path := plainBootstrap("BONNYREAD_LOCAL_ENDPOINT")
 	if path == "" || path == "default" {
 		state, err := filepath.EvalSymlinks(stateDirectory())
 		if err != nil {
@@ -38,7 +37,7 @@ func runSetupURL(ctx context.Context, args []string, out io.Writer) error {
 	var dialer net.Dialer
 	conn, err := dialer.DialContext(ctx, "unix", path)
 	if err != nil {
-		return fmt.Errorf("connect to the local endpoint %s (is the server running with LOCAL_ENDPOINT set?): %w", path, err)
+		return fmt.Errorf("connect to the local endpoint %s (is the server running with BONNYREAD_LOCAL_ENDPOINT set?): %w", path, err)
 	}
 	defer conn.Close()
 	if deadline, ok := ctx.Deadline(); ok {

@@ -17,7 +17,7 @@ const (
 	supportsPrincipalGrants = false
 )
 
-var errPrincipalGrants = errors.New("LOCAL_PAIRING_PRINCIPALS is not supported on macOS; add the user to the local pairing group")
+var errPrincipalGrants = errors.New("BONNYREAD_LOCAL_PAIRING_PRINCIPALS is not supported on macOS; add the user to the local pairing group")
 
 // macOS exposes no stable machine identity without IOKit, so each
 // installation keeps the public namespace file beside the socket.

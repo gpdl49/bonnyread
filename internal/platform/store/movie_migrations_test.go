@@ -90,7 +90,7 @@ func openBeforeLegacyDrop(t *testing.T, config DatabaseConfig, state string) (*s
 	var closeDB func() error
 	if config.IsPostgres() {
 		engine = dialect.Postgres
-		pool, pg, err := openPostgres(ctx, config.dsn)
+		pool, pg, err := config.openPostgres(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -333,7 +333,7 @@ func TestLegacyMovieDropRefusesUnprojectableMovies(t *testing.T) {
 func reopenTestDB(t *testing.T, config DatabaseConfig, state string) (*sql.DB, func() error) {
 	t.Helper()
 	if config.IsPostgres() {
-		pool, pg, err := openPostgres(t.Context(), config.dsn)
+		pool, pg, err := config.openPostgres(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
