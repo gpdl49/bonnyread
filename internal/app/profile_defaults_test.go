@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/bundled"
@@ -31,7 +33,7 @@ func queuedPcdSyncs(t *testing.T, h *identityHarness, id int64) int {
 	}
 	n := 0
 	for _, job := range jobs.Jobs {
-		var args pcdSyncArgs
+		var args profiles.SyncArgs
 		if job.Kind == "pcd_sync" && json.Unmarshal(job.EncodedArgs, &args) == nil && args.DatabaseID == id {
 			n++
 		}
@@ -62,7 +64,7 @@ func TestProfileDefaultsSeedBundledThenGit(t *testing.T) {
 	h := openIdentityApp(t, nil)
 	owner := h.login()
 	ctx := t.Context()
-	if err := h.core.seedProfileDefaults(ctx); err != nil {
+	if err := h.core.profileService().SeedProfileDefaults(ctx); err != nil {
 		t.Fatal(err)
 	}
 	rows := h.core.store.Catalog.PcdDatabase.Query().Order(pcddatabase.ByID()).AllX(ctx)
@@ -84,7 +86,7 @@ func TestProfileDefaultsSeedBundledThenGit(t *testing.T) {
 	}
 
 	// Seeding again does nothing.
-	if err := h.core.seedProfileDefaults(ctx); err != nil {
+	if err := h.core.profileService().SeedProfileDefaults(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if n := h.core.store.Catalog.PcdDatabase.Query().CountX(ctx); n != 2 {
@@ -92,7 +94,7 @@ func TestProfileDefaultsSeedBundledThenGit(t *testing.T) {
 	}
 
 	// The link pull finds the bundled commit and converts the database.
-	result, err := h.core.pullProfileDatabase(ctx, db.ID, pcdpull.TriggerLink, "")
+	result, err := h.core.profileService().PullProfileDatabase(ctx, db.ID, pcdpull.TriggerLink, "")
 	if err != nil || result.Status != pcdpull.StatusNoChange {
 		t.Fatalf("pull = %+v, %v", result, err)
 	}
@@ -113,11 +115,11 @@ func TestProfileDefaultsSeedWithoutSnapshot(t *testing.T) {
 
 	h := openIdentityApp(t, nil)
 	ctx := t.Context()
-	if err := h.core.seedProfileDefaults(ctx); err != nil {
+	if err := h.core.profileService().SeedProfileDefaults(ctx); err != nil {
 		t.Fatal(err)
 	}
 	db := h.core.store.Catalog.PcdDatabase.Query().Where(pcddatabase.ShortName("dictionarry")).OnlyX(ctx)
-	if db.Kind != pcddatabase.KindGit || db.RepoURL == nil || *db.RepoURL != defaultProfileDatabase.RepoURL ||
+	if db.Kind != pcddatabase.KindGit || db.RepoURL == nil || *db.RepoURL != "https://github.com/Dictionarry-Hub/database" ||
 		db.PinnedCommit != nil || db.ConflictStrategy != pcddatabase.ConflictStrategyOverride {
 		t.Fatalf("default = %+v", db)
 	}

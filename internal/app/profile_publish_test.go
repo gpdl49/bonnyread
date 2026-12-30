@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/pcdtest"
@@ -59,7 +61,7 @@ func TestProfileDatabasePublish(t *testing.T) {
 	w := h.send("POST", "/api/v1/profile-databases", fmt.Sprintf(`{"name":"Synthetic","shortName":"syn","repoUrl":%q,"accessToken":%q}`, srv.URL, publishToken), owner)
 	h.expect(w, 201, "")
 	db := decode[gen.ProfileDatabase](t, w).Id
-	if _, err := h.core.pullProfileDatabase(ctx, db, pcdpull.TriggerLink, ""); err != nil {
+	if _, err := h.core.profileService().PullProfileDatabase(ctx, db, pcdpull.TriggerLink, ""); err != nil {
 		t.Fatal(err)
 	}
 	base := "/api/v1/profile-databases/" + fmt.Sprint(db)
@@ -99,7 +101,7 @@ func TestProfileDatabasePublish(t *testing.T) {
 	}
 
 	h.expect(h.send("POST", base+"/publish", fmt.Sprintf(`{"message":"Add AV1","patchIds":[%d]}`, scoreDraft), owner), 202, "")
-	out, err := h.core.publishProfileDatabase(ctx, pcdPublishArgs{DatabaseID: db, PatchIDs: []int64{scoreDraft}, Message: "Add AV1"})
+	out, err := h.core.profileService().PublishProfileDatabase(ctx, profiles.PublishArgs{DatabaseID: db, PatchIDs: []int64{scoreDraft}, Message: "Add AV1"})
 	if err != nil || out.Outcome != pcd.PushPublished || out.Path != "ops/1.add-av1.sql" || srv.Tip("main") != out.Commit {
 		t.Fatalf("publish = %+v, %v", out, err)
 	}
@@ -134,7 +136,7 @@ func TestProfileDatabasePublish(t *testing.T) {
 	}
 	edit(false)
 	srv.DropPushResponse.Store(true)
-	out, err = h.core.publishProfileDatabase(ctx, pcdPublishArgs{DatabaseID: db, Message: "Rename off"})
+	out, err = h.core.profileService().PublishProfileDatabase(ctx, profiles.PublishArgs{DatabaseID: db, Message: "Rename off"})
 	srv.DropPushResponse.Store(false)
 	if err != nil || out.Outcome != pcd.PushReconciled || srv.Tip("main") != out.Commit {
 		t.Fatalf("lost response publish = %+v, %v", out, err)
@@ -144,7 +146,7 @@ func TestProfileDatabasePublish(t *testing.T) {
 	edit(true)
 	tip := srv.Tip("main")
 	srv.FailPushNoWrite.Store(true)
-	out, err = h.core.publishProfileDatabase(ctx, pcdPublishArgs{DatabaseID: db, Message: "Rename on"})
+	out, err = h.core.profileService().PublishProfileDatabase(ctx, profiles.PublishArgs{DatabaseID: db, Message: "Rename on"})
 	srv.FailPushNoWrite.Store(false)
 	if err != nil || out.Outcome != pcd.PushUnknown || srv.Tip("main") != tip {
 		t.Fatalf("unknown publish = %+v, %v", out, err)

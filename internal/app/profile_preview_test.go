@@ -32,7 +32,7 @@ func TestProfileDatabaseUpdatePreview(t *testing.T) {
 	w := h.send("POST", "/api/v1/profile-databases", body, cookieCredential(owner))
 	h.expect(w, 201, "")
 	db := decode[gen.ProfileDatabase](t, w)
-	if _, err := h.core.pullProfileDatabase(ctx, db.Id, pcdpull.TriggerLink, ""); err != nil {
+	if _, err := h.core.profileService().PullProfileDatabase(ctx, db.Id, pcdpull.TriggerLink, ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -60,7 +60,7 @@ INSERT INTO quality_profile_qualities (quality_profile_name, quality_name, posit
 INSERT INTO custom_formats (name, include_in_rename) VALUES ('Synthetic New', 0);
 `})
 	formats := c.CustomFormat.Query().CountX(ctx)
-	if err := h.core.checkProfileDatabase(ctx, db.Id); err != nil {
+	if err := h.core.profileService().CheckProfileDatabase(ctx, db.Id); err != nil {
 		t.Fatal(err)
 	}
 	row := c.PcdDatabase.GetX(ctx, db.Id)

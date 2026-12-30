@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"context"
 	"time"
@@ -50,8 +51,8 @@ func scheduledJobKinds() []schedule.Kind {
 		schedule.KindOf(scanArgs{}),
 		identity.AuditScheduleKind(),
 		identity.LoginThrottleScheduleKind(),
-		{Name: pcdScheduleArgs{}.Kind(), UniqueOpts: pcdSyncUnique()},
-		{Name: pcdDefaultsArgs{}.Kind(), UniqueOpts: pcdSyncUnique()},
+		profiles.DueKind(),
+		profiles.DefaultsKind(),
 		managed.DefinitionUpdateKind(),
 		schedule.KindOf(importListSyncArgs{}),
 		managed.DefinitionFollowKind(),
@@ -85,7 +86,7 @@ func (app *App) systemSchedules() []schedule.Def {
 	if app.registrar != nil {
 		return app.registrar.Schedules()
 	}
-	return app.systemScheduleDefaults(app.profileDefaults)
+	return app.systemScheduleDefaults(app.profileService().SeedDefaultsEnabled())
 }
 
 func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
@@ -103,7 +104,7 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 			scanArgs{Mode: scanModeSchedule, Trigger: scanTriggerSchedule}, scanScheduleInterval, false),
 		identity.AuditSchedule(),
 		identity.LoginThrottleSchedule(),
-		interval("system:pcd.schedule", pcdScheduleArgs{}.Kind(), nil, time.Minute, true),
+		profiles.DueSchedule(),
 		managed.SearchQueueDispatchSchedule(),
 		interval("system:import_lists.sync", importListSyncArgs{}.Kind(), nil, importListSyncInterval, false),
 		managed.IRCFeedSchedule(),
@@ -114,9 +115,7 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 	}
 	// Seeding the default profile databases is idempotent; the daily run
 	// only matters when a first boot's seed failed (PRF-014).
-	seed := interval("system:pcd.defaults", pcdDefaultsArgs{}.Kind(), nil, 24*time.Hour, true)
-	seed.Disabled = !profileDefaults
-	defs = append(defs, seed)
+	defs = append(defs, profiles.DefaultsSchedule(profileDefaults))
 	if app.backups != nil {
 		// PostgreSQL physical backups are operator-managed.
 		def := app.backups.Schedule()

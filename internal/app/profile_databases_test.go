@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/pcdtest"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -54,7 +56,7 @@ func TestProfileDatabaseLinkAndPullOverHTTP(t *testing.T) {
 	h.expect(h.send("POST", "/api/v1/profile-databases", body, cookieCredential(member)), 403, "")
 
 	// Run the queued link job's pull inline.
-	result, err := h.core.pullProfileDatabase(ctx, db.Id, pcdpull.TriggerLink, "")
+	result, err := h.core.profileService().PullProfileDatabase(ctx, db.Id, pcdpull.TriggerLink, "")
 	if err != nil || result.Status != pcdpull.StatusApplied || result.Stats.Added != 3 {
 		t.Fatalf("pull = %+v, %v", result, err)
 	}
@@ -67,7 +69,7 @@ func TestProfileDatabaseLinkAndPullOverHTTP(t *testing.T) {
 
 	// A broken op blocks the next pull and keeps the pin.
 	c2 := repo.Commit("v2", map[string]string{"pcd.json": pcdtest.Manifest(schema, "1.1.0"), "ops/0.base.sql": pcdAppOps, "ops/1.bad.sql": "UPDATE nope SET x = 1;"})
-	if _, err := h.core.pullProfileDatabase(ctx, db.Id, pcdpull.TriggerManual, c2); err != nil {
+	if _, err := h.core.profileService().PullProfileDatabase(ctx, db.Id, pcdpull.TriggerManual, c2); err != nil {
 		t.Fatal(err)
 	}
 	row := h.core.store.Catalog.PcdDatabase.GetX(ctx, db.Id)
@@ -101,7 +103,7 @@ func TestProfileDatabaseLinkAndPullOverHTTP(t *testing.T) {
 	queued := 0
 	for _, job := range jobs.Jobs {
 		if job.Kind == "pcd_sync" {
-			var args pcdSyncArgs
+			var args profiles.SyncArgs
 			_ = json.Unmarshal(job.EncodedArgs, &args)
 			if args.DatabaseID == db.Id {
 				queued++
@@ -127,7 +129,7 @@ func TestProfileDatabaseLinkAndPullOverHTTP(t *testing.T) {
 	if err != nil || len(due) != 1 {
 		t.Fatalf("due = %v, %v", due, err)
 	}
-	if err := h.core.checkProfileDatabase(ctx, db.Id); err != nil {
+	if err := h.core.profileService().CheckProfileDatabase(ctx, db.Id); err != nil {
 		t.Fatal(err)
 	}
 	if row := h.core.store.Catalog.PcdDatabase.GetX(ctx, db.Id); *row.RemoteHead != c2 || *row.PinnedCommit != c1 {

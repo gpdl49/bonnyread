@@ -41,7 +41,7 @@ func TestProfileDatabasePrivateRepository(t *testing.T) {
 	if !db.HasAccessToken || db.GitAuthorName.MustGet() != "Bonnyread" || db.GitAuthorEmail.MustGet() != "bot@example.test" {
 		t.Fatalf("linked = %+v", db)
 	}
-	result, err := h.core.pullProfileDatabase(ctx, db.Id, pcdpull.TriggerLink, "")
+	result, err := h.core.profileService().PullProfileDatabase(ctx, db.Id, pcdpull.TriggerLink, "")
 	if err != nil || result.Status != pcdpull.StatusApplied || result.Stats.Added != 3 {
 		t.Fatalf("pull = %+v, %v", result, err)
 	}
@@ -52,7 +52,7 @@ func TestProfileDatabasePrivateRepository(t *testing.T) {
 	if decode[gen.ProfileDatabase](t, w).HasAccessToken {
 		t.Fatal("the token was not removed")
 	}
-	if _, err := h.core.pullProfileDatabase(ctx, db.Id, pcdpull.TriggerManual, ""); err != nil {
+	if _, err := h.core.profileService().PullProfileDatabase(ctx, db.Id, pcdpull.TriggerManual, ""); err != nil {
 		t.Fatal(err)
 	}
 

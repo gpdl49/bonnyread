@@ -46,7 +46,7 @@ func TestPcdAnnounceConditionsEvaluate(t *testing.T) {
 	ctx := t.Context()
 	w := h.send("POST", "/api/v1/profile-databases", fmt.Sprintf(`{"name":"Synthetic","shortName":"syn","repoUrl":%q}`, repo.URL()), cookieCredential(owner))
 	h.expect(w, 201, "")
-	result, err := h.core.pullProfileDatabase(ctx, decode[gen.ProfileDatabase](t, w).Id, pcdpull.TriggerLink, "")
+	result, err := h.core.profileService().PullProfileDatabase(ctx, decode[gen.ProfileDatabase](t, w).Id, pcdpull.TriggerLink, "")
 	if err != nil || result.Status != pcdpull.StatusApplied {
 		t.Fatalf("pull = %+v, %v", result, err)
 	}

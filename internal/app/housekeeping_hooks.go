@@ -48,10 +48,7 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 			}); err != nil {
 				return err
 			}
-			if err := register("profiles.pcd_objects", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
-				result, err := app.pcdRepository().CollectPcdGarbage(ctx)
-				return housekeeping.Result{Deleted: result.TreeFiles + result.Blobs}, err
-			}); err != nil {
+			if err := app.profileService().RegisterGarbageCollection(register); err != nil {
 				return err
 			}
 			if err := register("platform.rate_limit_usage", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/pcdtest"
@@ -39,7 +41,7 @@ func TestProfileDatabaseAddExtension(t *testing.T) {
 	w := h.send("POST", "/api/v1/profile-databases", fmt.Sprintf(`{"name":"Synthetic","shortName":"syn","repoUrl":%q}`, srv.URL), owner)
 	h.expect(w, 201, "")
 	db := decode[gen.ProfileDatabase](t, w).Id
-	if _, err := h.core.pullProfileDatabase(ctx, db, pcdpull.TriggerLink, ""); err != nil {
+	if _, err := h.core.profileService().PullProfileDatabase(ctx, db, pcdpull.TriggerLink, ""); err != nil {
 		t.Fatal(err)
 	}
 	base := "/api/v1/profile-databases/" + fmt.Sprint(db)
@@ -70,7 +72,7 @@ func TestProfileDatabaseAddExtension(t *testing.T) {
 	h.expect(h.send("POST", route, `{"acknowledge":true,"version":"^0.2.0"}`, owner), 422, "extension_unavailable")
 	failed := func(version, stage string) {
 		t.Helper()
-		out, err := h.core.addProfileExtension(ctx, pcdExtensionArgs{DatabaseID: db, Version: version})
+		out, err := h.core.profileService().AddProfileExtension(ctx, profiles.ExtensionArgs{DatabaseID: db, Version: version})
 		if err != nil || out.Outcome != pcd.PushFailed || srv.Tip("main") != tip {
 			t.Fatalf("add %s = %+v, %v", version, out, err)
 		}
@@ -93,7 +95,7 @@ func TestProfileDatabaseAddExtension(t *testing.T) {
 	if len(queued) != 1 {
 		t.Fatalf("queued audit = %v", queued)
 	}
-	out, err := h.core.addProfileExtension(ctx, pcdExtensionArgs{DatabaseID: db, Version: "^0.1.0", ActorID: queued[0].ActorUserID})
+	out, err := h.core.profileService().AddProfileExtension(ctx, profiles.ExtensionArgs{DatabaseID: db, Version: "^0.1.0", ActorID: queued[0].ActorUserID})
 	if err != nil || out.Outcome != pcd.PushPublished || srv.Tip("main") != out.Commit || out.Commit == tip {
 		t.Fatalf("add = %+v, %v", out, err)
 	}

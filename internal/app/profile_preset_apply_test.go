@@ -70,7 +70,7 @@ func checkApplyProfilePresets(t *testing.T, postgres bool) {
 	database := decode[gen.ProfileDatabase](t, w).Id
 	pull := func() {
 		t.Helper()
-		result, err := h.core.pullProfileDatabase(ctx, database, pcdpull.TriggerManual, "")
+		result, err := h.core.profileService().PullProfileDatabase(ctx, database, pcdpull.TriggerManual, "")
 		if err != nil || result.Status != pcdpull.StatusApplied {
 			t.Fatalf("pull = %+v, %v", result, err)
 		}

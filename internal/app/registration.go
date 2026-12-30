@@ -78,16 +78,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 				registry.Job(r, &metadataRefreshWorker{app: app}, unscheduled),
 			)
 		}},
-		appModule{"profiles", func(r *registry.Registrar) error {
-			return errors.Join(
-				registry.Job(r, &pcdSyncWorker{app: app}, unscheduled),
-				registry.Job(r, &pcdPreviewWorker{app: app}, unscheduled),
-				registry.Job(r, &pcdScheduleWorker{app: app}, scheduledJob(pcdScheduleArgs{})),
-				registry.Job(r, &pcdDefaultsWorker{app: app}, scheduledJob(pcdDefaultsArgs{})),
-				registry.Job(r, &pcdPublishWorker{app: app}, unscheduled),
-				registry.Job(r, &pcdExtensionWorker{app: app}, unscheduled),
-			)
-		}},
+		app.profileService(),
 		app.backups,
 		appModule{"library", func(r *registry.Registrar) error {
 			return errors.Join(

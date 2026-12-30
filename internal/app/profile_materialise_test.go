@@ -32,7 +32,7 @@ func TestMaterialisedProfileIsEvaluated(t *testing.T) {
 	w := h.send("POST", "/api/v1/profile-databases", fmt.Sprintf(`{"name":"Synthetic","shortName":"syn","repoUrl":%q,"branch":"v2"}`, repo.URL()), cookieCredential(owner))
 	h.expect(w, 201, "")
 	db := decode[gen.ProfileDatabase](t, w)
-	if _, err := h.core.pullProfileDatabase(ctx, db.Id, pcdpull.TriggerLink, ""); err != nil {
+	if _, err := h.core.profileService().PullProfileDatabase(ctx, db.Id, pcdpull.TriggerLink, ""); err != nil {
 		t.Fatal(err)
 	}
 	if row := h.core.store.Catalog.PcdDatabase.GetX(ctx, db.Id); row.Health != pcddatabase.HealthOk {

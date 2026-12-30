@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles"
+
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -31,7 +33,7 @@ func profileNotifications(t *testing.T, h *identityHarness, kind string) []gen.N
 		if err := json.Unmarshal(source.Data, &data); err != nil {
 			t.Fatal(err)
 		}
-		if source.Subject.Kind != profileDatabaseSubject || source.Subject.ID != data.DatabaseId || data.DatabaseName != "Synthetic" {
+		if source.Subject.Kind != profiles.ProfileDatabaseTarget || source.Subject.ID != data.DatabaseId || data.DatabaseName != "Synthetic" {
 			t.Fatalf("source = %+v, data = %+v", source, data)
 		}
 		out = append(out, data)
@@ -62,7 +64,7 @@ func TestProfilePullNotifications(t *testing.T) {
 	db := decode[gen.ProfileDatabase](t, w).Id
 	pull := func(commit string) {
 		t.Helper()
-		if _, err := h.core.pullProfileDatabase(ctx, db, pcdpull.TriggerManual, commit); err != nil {
+		if _, err := h.core.profileService().PullProfileDatabase(ctx, db, pcdpull.TriggerManual, commit); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -72,7 +74,7 @@ func TestProfilePullNotifications(t *testing.T) {
 	pull(bad)
 	pull(bad)
 	// A fetch failure in between does not end the blocked spell.
-	if err := h.core.recordPullFailure(ctx, "syn", pcdstore.PcdPullFailure{DatabaseID: db, Trigger: pcdpull.TriggerSchedule, Error: "offline"}, h.clock); err != nil {
+	if err := h.core.profileService().RecordPullFailure(ctx, "syn", pcdstore.PcdPullFailure{DatabaseID: db, Trigger: pcdpull.TriggerSchedule, Error: "offline"}, h.clock); err != nil {
 		t.Fatal(err)
 	}
 	pull(bad)
@@ -132,7 +134,7 @@ func TestProfilePullNotifications(t *testing.T) {
 				t.Fatalf("%s is not in the catalog", kind)
 			}
 			got, err := h.core.notificationAudience(ctx, h.core.store.Catalog, u.ID, eventType,
-				contract.Source{Subject: contract.Subject{Kind: profileDatabaseSubject, ID: fmt.Sprint(db)}})
+				contract.Source{Subject: contract.Subject{Kind: profiles.ProfileDatabaseTarget, ID: fmt.Sprint(db)}})
 			if err != nil || got != want {
 				t.Fatalf("%s audience of %s = %v, %v", role, kind, got, err)
 			}
