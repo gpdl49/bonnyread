@@ -69,8 +69,11 @@ func (work *DownloadAttempt) downloadTVTorrent(ctx context.Context, row *ent.Dow
 			if fetchCtx.Err() != nil {
 				return err
 			}
-			if PermanentFetchFailure(err) != "" {
-				return work.RecordObservation(ctx, row, store.TVObservation{Phase: download.PhaseFailed, Detail: "torrent_fetch_unavailable"}, "", 0)
+			if detail := PermanentFetchFailure(err); detail != "" {
+				if detail != downloads.DetailReleaseUnavailable {
+					detail = "torrent_fetch_unavailable"
+				}
+				return work.RecordObservation(ctx, row, store.TVObservation{Phase: download.PhaseFailed, Detail: detail}, "", 0)
 			}
 			delay := workflow.ObservationDelay
 			var upstream *acquisition.RequestError
