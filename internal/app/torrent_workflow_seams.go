@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"time"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -165,7 +167,7 @@ func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int
 	if err != nil || !movie.Monitored {
 		return err
 	}
-	wanted, err := automaticWanted(ctx, app.releaseParser, tx.Catalog, movie)
+	wanted, err := moviework.AutomaticWanted(ctx, app.releaseParser, tx.Catalog, movie)
 	if err != nil || !wanted {
 		return err
 	}

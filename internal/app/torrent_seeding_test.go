@@ -75,9 +75,9 @@ func newSeedingHarnessOn(t *testing.T, db store.DatabaseConfig, attributes map[s
 		t.Fatal(err)
 	}
 	release := h.candidate(webAlpha, h.now)
-	release.release.Protocol = model.ProtocolTorrent
-	release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
-	release.release.Attributes = attributes
+	release.Release.Protocol = model.ProtocolTorrent
+	release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+	release.Release.Attributes = attributes
 	result := h.run(grabdecision.SourceRss, h.now, release)
 	if result.Grabbed == nil {
 		t.Fatal("torrent release was not grabbed")
@@ -169,9 +169,9 @@ func TestTorrentSeedObligationCapturedAtGrab(t *testing.T) {
 	grab := func(title string, attributes map[string]string) *ent.Download {
 		t.Helper()
 		release := h.candidate(title, h.now)
-		release.release.Protocol = model.ProtocolTorrent
-		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
-		release.release.Attributes = attributes
+		release.Release.Protocol = model.ProtocolTorrent
+		release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+		release.Release.Attributes = attributes
 		result := h.run(grabdecision.SourceRss, h.now, release)
 		if result.Grabbed == nil {
 			t.Fatalf("%s was not grabbed", title)

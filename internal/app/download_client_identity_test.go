@@ -293,8 +293,8 @@ func TestQueuedTorrentAddAndRemovalRequireCapturedClient(t *testing.T) {
 					defer fake.Close()
 					configureFakeTorrent(t, app, fake)
 					release := h.candidate(webAlpha, h.now)
-					release.release.Protocol = model.ProtocolTorrent
-					release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+					release.Release.Protocol = model.ProtocolTorrent
+					release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
 					row := h.run(grabdecision.SourceRss, h.now, release).Grabbed
 					if row == nil {
 						t.Fatal("no reserved Download")
@@ -562,8 +562,8 @@ func TestHousekeepingRecoversUnacknowledgedTorrentOnRestoredClient(t *testing.T)
 		defer fake.Close()
 		configureFakeTorrent(t, app, fake)
 		release := h.candidate(webAlpha, h.now)
-		release.release.Protocol = model.ProtocolTorrent
-		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+		release.Release.Protocol = model.ProtocolTorrent
+		release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
 		row := h.run(grabdecision.SourceRss, h.now, release).Grabbed
 		if row == nil {
 			t.Fatal("no reserved Download")
@@ -638,7 +638,7 @@ func TestMovieResumesAfterClientRestore(t *testing.T) {
 					}
 					h.indexer = settings.Id.String()
 					release := h.candidate(webAlpha, h.now)
-					release.release.Download = indexer.URL + "/api?t=get&id=fixture"
+					release.Release.Download = indexer.URL + "/api?t=get&id=fixture"
 					runMovieIdentityRecovery(t, app, h, release, protocol)
 					return
 				}
@@ -733,8 +733,8 @@ func TestTorrentTargetChangeAfterIntentBeforeAdd(t *testing.T) {
 		defer fake.Close()
 		configureFakeTorrent(t, app, fake)
 		release := h.candidate(webAlpha, h.now)
-		release.release.Protocol = model.ProtocolTorrent
-		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+		release.Release.Protocol = model.ProtocolTorrent
+		release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
 		row := h.run(grabdecision.SourceRss, h.now, release).Grabbed
 		if row == nil {
 			t.Fatal("no reserved Download")

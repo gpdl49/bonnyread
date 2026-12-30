@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
@@ -52,7 +54,7 @@ func TestCachedProbeFeedsIncumbentsAndNaming(t *testing.T) {
 	s.Catalog.ProbeResult.Create().SetContentKey(key).SetSchemaVersion(libraryscan.ProbeSchemaVersion).SetResult(data).
 		SetProbedAt(time.Now()).ExecX(ctx)
 
-	target, err := movieEvalTarget(ctx, arr.Engine{}, s.Catalog, testMovie(t, s.Catalog, m.ID), true, time.Now())
+	target, err := moviework.EvaluationTarget(ctx, arr.Engine{}, s.Catalog, testMovie(t, s.Catalog, m.ID), true, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

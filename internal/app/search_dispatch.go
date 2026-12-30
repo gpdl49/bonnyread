@@ -9,8 +9,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
-	"github.com/google/uuid"
-
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/backlog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -22,8 +20,8 @@ import (
 // setupSearchQueue supplies kind routes from app until R8 moves their
 // eligibility checks and workflow enqueue calls to kinds/movie and kinds/tv.
 func (app *App) setupSearchQueue() {
-	automatic := managed.DispatchRoute{ID: "movie:automatic", BudgetClass: "automatic", Start: app.startMovieSearch(false)}
-	backlogRoute := managed.DispatchRoute{ID: "movie:backlog", BudgetClass: "backlog", Start: app.startMovieSearch(true)}
+	automatic := managed.DispatchRoute{ID: "movie:automatic", BudgetClass: "automatic", Start: app.movieSearch().Dispatch(false)}
+	backlogRoute := managed.DispatchRoute{ID: "movie:backlog", BudgetClass: "backlog", Start: app.movieSearch().Dispatch(true)}
 	interactive := managed.DispatchRoute{ID: "tv:interactive", BudgetClass: "interactive", Interactive: true, Start: app.startQueuedTVSearch}
 	app.managed.ConfigureSearchQueue(
 		func(ctx context.Context, catalog *ent.Client, rule backlog.Rule, now time.Time) (backlog.Set, error) {
@@ -62,20 +60,4 @@ func (app *App) startQueuedTVSearch(ctx context.Context, tx *store.Tx, _ *ent.Se
 	// Queue-dispatched TV searches grab on their own (EVL-093).
 	_, err = app.enqueue(ctx, tx, workArgs{Action: tvSearchAction, Target: search.ID, Owner: app.server.OwnerName, Automatic: true}, 0)
 	return search.ID, "", err
-}
-
-func (app *App) startMovieSearch(backlog bool) func(context.Context, *store.Tx, *ent.SearchIntent, *ent.ItemSlot, time.Time) (string, string, error) {
-	return func(ctx context.Context, tx *store.Tx, intent *ent.SearchIntent, _ *ent.ItemSlot, _ time.Time) (string, string, error) {
-		id, err := uuid.NewV7()
-		if err != nil {
-			return "", "", err
-		}
-		searchID := id.String()
-		if err := tx.Catalog.Search.Create().SetID(searchID).SetItemID(intent.ItemID).Exec(ctx); err != nil {
-			return "", "", err
-		}
-		_, err = app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: intent.ItemID, Target: searchID,
-			Owner: app.server.OwnerName, Automatic: true, Backlog: backlog}, 0)
-		return searchID, "", err
-	}
 }

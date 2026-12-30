@@ -44,7 +44,7 @@ func (app *App) resolveMovieHolds(ctx context.Context, tx *store.Tx, query *ent.
 	}
 	now := time.Now()
 	for _, hold := range holds {
-		if err := app.scheduleResolve(ctx, tx, hold.ItemID, hold.Slot, now); err != nil {
+		if err := app.movieSearch().ScheduleResolve(ctx, tx, hold.ItemID, hold.Slot, now); err != nil {
 			return err
 		}
 	}

@@ -37,7 +37,7 @@ func (app *App) workflowWorker() *workflow.Worker {
 	}
 	return workflow.NewWorker(app.store, app.nodeID, reindexTitle, workflow.Actions{
 		// R8b replaces the movie actions and the movie side of shared actions.
-		SearchMovie:        bind(attempt.search),
+		SearchMovie:        app.movieSearch().Work,
 		DownloadMovie:      bind(attempt.download),
 		ImportMovie:        bind(attempt.importFile),
 		Reindex:            bind(attempt.reindex),

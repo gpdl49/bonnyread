@@ -6,6 +6,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcdstore"
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"context"
@@ -207,7 +208,7 @@ func (app *App) simulationReleases(ctx context.Context, domain string, source *s
 	if movie == nil {
 		return nil, nil, problem(http.StatusNotFound, "not_found", "Movie or slot not found")
 	}
-	target, err := movieEvalTarget(ctx, app.releaseParser, client, movie, true, time.Now())
+	target, err := moviework.EvaluationTarget(ctx, app.releaseParser, client, movie, true, time.Now())
 	if err != nil {
 		return nil, nil, err
 	}

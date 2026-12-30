@@ -130,7 +130,7 @@ func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *identit
 			if err != nil {
 				return err
 			}
-			return app.promoteFallback(ctx, tx, movieID, app.clock())
+			return app.movieSearch().PromoteFallback(ctx, tx, movieID, app.clock())
 		},
 	})
 	switch {

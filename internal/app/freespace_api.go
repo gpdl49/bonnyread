@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
-
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -26,22 +24,6 @@ import (
 
 func (app *App) downloadSpace(ctx context.Context) evaluate.Space {
 	return downloads.DownloadSpace(ctx, app.downloader)
-}
-
-func movieSpaceSnapshot(ctx context.Context, catalog *ent.Client, download evaluate.Space) ([]evaluate.Space, int64, error) {
-	reserve, err := downloads.MinimumFreeBytes(ctx, catalog)
-	if err != nil {
-		return nil, 0, err
-	}
-	library := evaluate.Space{Location: "library"}
-	root, err := libraryroots.DefaultMovieRoot(ctx, catalog)
-	switch {
-	case err == nil:
-		_, library.Available = inspectRoot(root)
-	case !ent.IsNotFound(err):
-		return nil, 0, err
-	}
-	return []evaluate.Space{download, library}, reserve, nil
 }
 
 func (app *App) GetFreeSpaceSettings(ctx context.Context) (gen.FreeSpaceSettings, error) {

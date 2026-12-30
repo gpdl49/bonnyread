@@ -84,8 +84,8 @@ func TestBlackholeLifecycle(t *testing.T) {
 		}
 		h.indexer = source.Id.String()
 		release := h.candidate(webAlpha, h.now)
-		release.release.Protocol = model.ProtocolTorrent
-		release.release.Download = provider.URL + "/api?t=get&id=synthetic"
+		release.Release.Protocol = model.ProtocolTorrent
+		release.Release.Download = provider.URL + "/api?t=get&id=synthetic"
 		result := h.run(grabdecision.SourceRss, h.now, release)
 		if result.Grabbed == nil {
 			t.Fatal("torrent release was not grabbed")
@@ -279,8 +279,8 @@ func blackholeHarness(t *testing.T, db store.DatabaseConfig, download string, co
 		t.Fatal(err)
 	}
 	release := h.candidate(webAlpha, h.now)
-	release.release.Protocol = model.ProtocolTorrent
-	release.release.Download = download
+	release.Release.Protocol = model.ProtocolTorrent
+	release.Release.Download = download
 	result := h.run(grabdecision.SourceRss, h.now, release)
 	if result.Grabbed == nil {
 		t.Fatal("torrent release was not grabbed")
