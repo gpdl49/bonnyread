@@ -256,6 +256,16 @@ func loadTVRefresh(ctx context.Context, tx *Tx, series *ent.Entity) (*tvRefresh,
 	return refresh, nil
 }
 
+// TVRefreshEpisodes loads verified episode identities from the caller's snapshot.
+// R8 moves this catalogue read with the TV refresh repository.
+func (tx *Tx) TVRefreshEpisodes(ctx context.Context, series *ent.Entity) (map[int64]*ent.Item, error) {
+	refresh, err := loadTVRefresh(ctx, tx, series)
+	if err != nil {
+		return nil, err
+	}
+	return refresh.episodeByID, nil
+}
+
 // checkIdentities marks the listed rows and refuses to add an ID that the
 // catalog already uses in another series or has retired.
 func (refresh *tvRefresh) checkIdentities(ctx context.Context, seasons []resolvedTVSeason) error {

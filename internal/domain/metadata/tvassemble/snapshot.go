@@ -11,8 +11,9 @@ import (
 	"context"
 	"errors"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // StructureAuthority decides a series' identity, seasons, episodes and numbering
@@ -74,7 +75,7 @@ type Series struct {
 	// release instant. Pass it with Episode.AirDate in store.TVEpisodeInput.
 	// The store rejects a dated episode whose country or local time it cannot
 	// resolve. Airing is nil when the authority is not TVDB.
-	Airing *store.TVDBAiring
+	Airing *metadatarepo.TVDBAiring
 }
 
 // Text is a value in one language. Language is empty when it was not supplied.

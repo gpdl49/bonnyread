@@ -1,4 +1,4 @@
-package store
+package repo
 
 import (
 	"errors"
@@ -19,7 +19,7 @@ type TVDBAiring struct {
 	StreamingZone   string
 }
 
-func (airing TVDBAiring) releaseAt(aired *string) (*time.Time, error) {
+func (airing TVDBAiring) ReleaseAt(aired *string) (*time.Time, error) {
 	if aired == nil {
 		return nil, nil
 	}

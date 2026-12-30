@@ -1,4 +1,4 @@
-package store
+package repo
 
 // tvdbCountryZones maps ISO 3166-1 alpha-2 codes to IANA zones. It uses
 // zone identifiers from public-domain IANA tzdb 2026f zone.tab:

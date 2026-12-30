@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
 
@@ -109,7 +111,7 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig, fullSe
 		return store.TVCatalogEpisode{TVDBID: id, Title: "Episode", Number: number, AirDate: &aired}
 	}
 	series, _, err := app.store.IngestTVSeries(ctx, store.TVCatalogSeries{
-		TVDBID: 101, Title: "Quiet Harbor", Airing: store.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
+		TVDBID: 101, Title: "Quiet Harbor", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
 		Seasons: []store.TVCatalogSeason{
 			{TVDBID: 201, Number: 1, Episodes: []store.TVCatalogEpisode{episode(301, 1), episode(302, 2)}},
 			{TVDBID: 202, Number: 2, Episodes: []store.TVCatalogEpisode{episode(303, 1)}},

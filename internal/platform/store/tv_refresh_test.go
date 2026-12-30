@@ -88,7 +88,7 @@ func TestRefreshTVSeriesUpdatesAndAdds(t *testing.T) {
 		first := tvEpisode(t, db, 930)
 		fog := tvSeasonRow(t, db, "911")
 		input := ingestFixture()
-		input.Title, input.Year, input.OriginalLanguage, input.Airing.AirsTime = "Paper Lighthouse", nil, "fra", "20:00"
+		input.Title, input.Year, input.OriginalLanguage, input.Airing.(*testEpisodeAiring).AirsTime = "Paper Lighthouse", nil, "fra", "20:00"
 		input.Seasons[0].Episodes[0].AiredBeforeSeason, input.Seasons[0].Episodes[0].AiredBeforeEpisode = nil, nil
 		input.Seasons[1].Title = "Mist"
 		input.Seasons[1].Episodes[0].Title = "Lamp One"
@@ -403,7 +403,7 @@ func TestRefreshTVSeriesRejects(t *testing.T) {
 		{"placement outside specials", "episode 940", invalid, func(s *TVCatalogSeries) { last(s).AiredAfterSeason = new(1) }},
 		{"negative placement", "episode 920", invalid, func(s *TVCatalogSeries) { s.Seasons[0].Episodes[0].AiredBeforeSeason = new(-1) }},
 		{"invalid date", "episode 940", invalid, func(s *TVCatalogSeries) { last(s).AirDate = new("2024-02-30") }},
-		{"unknown country", "episode 930", invalid, func(s *TVCatalogSeries) { s.Airing.OriginalCountry = "zzz" }},
+		{"unknown country", "episode 930", invalid, func(s *TVCatalogSeries) { s.Airing.(*testEpisodeAiring).OriginalCountry = "zzz" }},
 	}
 	eachTVEngine(t, func(t *testing.T, db *Store) {
 		ctx := t.Context()

@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/platform/credentials"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
@@ -27,7 +29,7 @@ func (metadataTermsCheck) Interval() time.Duration { return time.Hour }
 func (metadataTermsCheck) Triggers() []string      { return nil }
 
 func (check metadataTermsCheck) Run(ctx context.Context) ([]health.Issue, error) {
-	count, err := check.app.store.CountPurgedMetadataDocs(ctx, string(tmdb.SourceID))
+	count, err := metadatarepo.New(check.app.store).CountPurgedMetadataDocs(ctx, string(tmdb.SourceID))
 	if err != nil || count == 0 {
 		return nil, err
 	}

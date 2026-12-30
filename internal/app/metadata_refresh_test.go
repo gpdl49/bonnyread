@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -92,7 +94,7 @@ func TestMetadataRefreshPlannerAndWorker(t *testing.T) {
 	if err != nil || result.Err != nil {
 		t.Fatalf("refresh = %+v, %v", result, err)
 	}
-	doc, err := db.MetadataDoc(ctx, "tmdb", "series", "51")
+	doc, err := metadatarepo.New(db).MetadataDoc(ctx, "tmdb", "series", "51")
 	if err != nil || doc.Etag == nil || *doc.Etag != `"invented"` || doc.HardExpiresAt == nil {
 		t.Fatalf("TMDb document = %+v, %v", doc, err)
 	}

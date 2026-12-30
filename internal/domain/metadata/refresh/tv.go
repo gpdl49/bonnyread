@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
@@ -136,19 +138,19 @@ func (t *TV) Track(ctx context.Context, seriesID int64, snapshot tvassemble.Snap
 	var errs []error
 	doc, hash, err := SnapshotDoc(snapshot)
 	if err == nil {
-		err = t.Store.PutMetadataDoc(ctx, store.MetadataDocInput{Source: string(tvdb.SourceID), Kind: "series",
+		err = metadatarepo.New(t.Store).PutMetadataDoc(ctx, metadatarepo.MetadataDocInput{Source: string(tvdb.SourceID), Kind: "series",
 			SourceID: snapshot.Series.Ref.ID, Doc: doc, Hash: hash, FetchedAt: now})
 	}
 	errs = append(errs, err)
 	if tmdbID > 0 {
-		_, err = t.Store.LinkExternalID(ctx, seriesID, string(tmdb.SourceID), TMDbNamespace, strconv.FormatInt(tmdbID, 10))
+		_, err = metadatarepo.New(t.Store).LinkExternalID(ctx, seriesID, string(tmdb.SourceID), TMDbNamespace, strconv.FormatInt(tmdbID, 10))
 		errs = append(errs, err)
 	} else if _, err := t.tmdbID(ctx, seriesID, tvdbID); err != nil {
 		errs = append(errs, err)
 	}
 	errs = append(errs, t.animeIDs(ctx, seriesID, tvdbID))
 	facts := Facts(snapshot, now)
-	_, err = t.Store.EnsureRefreshRoot(ctx, store.RefreshRootInput{Source: string(tvdb.SourceID), Kind: "series",
+	_, err = metadatarepo.New(t.Store).EnsureRefreshRoot(ctx, metadatarepo.RefreshRootInput{Source: string(tvdb.SourceID), Kind: "series",
 		ID: snapshot.Series.Ref.ID, EntityID: seriesID, Policy: string(TVPolicy(facts)),
 		NextDueAt: NextDue(TVInterval(facts, now), now, nil, t.random)})
 	errs = append(errs, err)
@@ -178,21 +180,21 @@ func (t *TV) Refresh(ctx context.Context, root *ent.MetadataRefresh) (Result, er
 	if err != nil {
 		return t.failed(ctx, root, started, err)
 	}
-	stored, err := t.Store.MetadataDoc(ctx, string(tvdb.SourceID), "series", root.RootID)
+	stored, err := metadatarepo.New(t.Store).MetadataDoc(ctx, string(tvdb.SourceID), "series", root.RootID)
 	if err != nil && !ent.IsNotFound(err) {
 		return t.failed(ctx, root, started, err)
 	}
 	if stored != nil && stored.PurgedAt == nil && bytes.Equal(stored.DocHash, hash) {
 		// Equal hash: no library writes, only fetched_at (MET-075).
 		result.Outcome = OutcomeUnchanged
-		err = t.Store.TouchMetadataDoc(ctx, string(tvdb.SourceID), "series", root.RootID, started, 0, true)
+		err = metadatarepo.New(t.Store).TouchMetadataDoc(ctx, string(tvdb.SourceID), "series", root.RootID, started, 0, true)
 	} else {
 		_, err = tvassemble.Refresh(ctx, t.Store, snapshot, started)
 		switch {
 		case errors.Is(err, store.ErrTVRefreshStale):
 			result.Outcome, err = OutcomeStale, nil
 		case err == nil:
-			err = t.Store.PutMetadataDoc(ctx, store.MetadataDocInput{Source: string(tvdb.SourceID), Kind: "series",
+			err = metadatarepo.New(t.Store).PutMetadataDoc(ctx, metadatarepo.MetadataDocInput{Source: string(tvdb.SourceID), Kind: "series",
 				SourceID: root.RootID, Doc: doc, Hash: hash, FetchedAt: started})
 		}
 	}
@@ -204,7 +206,7 @@ func (t *TV) Refresh(ctx context.Context, root *ent.MetadataRefresh) (Result, er
 		slog.WarnContext(ctx, "could not copy anime ids onto a series", "series", seriesID, "error", err)
 	}
 	facts := Facts(snapshot, started)
-	result.Root, err = t.Store.FinishRefresh(ctx, root.ID, store.RefreshOutcome{At: started, Success: true,
+	result.Root, err = metadatarepo.New(t.Store).FinishRefresh(ctx, root.ID, metadatarepo.RefreshOutcome{At: started, Success: true,
 		Policy: string(TVPolicy(facts)), NextDueAt: NextDue(TVInterval(facts, started), started, root.TermsDeadline, t.random)})
 	return result, err
 }
@@ -225,7 +227,7 @@ func (t *TV) failed(ctx context.Context, root *ent.MetadataRefresh, at time.Time
 		wait = day
 	}
 	var err error
-	result.Root, err = t.Store.FinishRefresh(ctx, root.ID, store.RefreshOutcome{At: at, NextDueAt: at.Add(wait)})
+	result.Root, err = metadatarepo.New(t.Store).FinishRefresh(ctx, root.ID, metadatarepo.RefreshOutcome{At: at, NextDueAt: at.Add(wait)})
 	return result, err
 }
 
@@ -250,7 +252,7 @@ func Classify(err error) Outcome {
 // when the series has none (the backfill of series added before ingest
 // stored it). Zero means TMDb knows no single series for the TVDB id.
 func (t *TV) tmdbID(ctx context.Context, seriesID, tvdbID int64) (int64, error) {
-	value, err := t.Store.SeriesExternalID(ctx, seriesID, string(tmdb.SourceID), TMDbNamespace)
+	value, err := metadatarepo.New(t.Store).SeriesExternalID(ctx, seriesID, string(tmdb.SourceID), TMDbNamespace)
 	if err != nil || value != "" {
 		id, _ := strconv.ParseInt(value, 10, 64)
 		return id, err
@@ -271,7 +273,7 @@ func (t *TV) tmdbID(ctx context.Context, seriesID, tvdbID int64) (int64, error) 
 	if len(found) != 1 {
 		return 0, nil
 	}
-	linked, err := t.Store.LinkExternalID(ctx, seriesID, string(tmdb.SourceID), TMDbNamespace, found[0])
+	linked, err := metadatarepo.New(t.Store).LinkExternalID(ctx, seriesID, string(tmdb.SourceID), TMDbNamespace, found[0])
 	if err != nil || !linked {
 		return 0, err
 	}
@@ -299,7 +301,7 @@ func (t *TV) syncTMDbDoc(ctx context.Context, seriesID, tvdbID int64) (Outcome, 
 		return OutcomeNotFound, err
 	}
 	key := strconv.FormatInt(id, 10)
-	stored, err := t.Store.MetadataDoc(ctx, string(tmdb.SourceID), "series", key)
+	stored, err := metadatarepo.New(t.Store).MetadataDoc(ctx, string(tmdb.SourceID), "series", key)
 	if err != nil && !ent.IsNotFound(err) {
 		return "", err
 	}
@@ -318,7 +320,7 @@ func (t *TV) syncTMDbDoc(ctx context.Context, seriesID, tvdbID int64) (Outcome, 
 	}
 	if result.NotModified {
 		// TMDb itself answered the conditional request (MET-068).
-		return OutcomeUnchanged, t.Store.TouchMetadataDoc(ctx, string(tmdb.SourceID), "series", key, fetchedAt, tmdb.HardMaxAge, true)
+		return OutcomeUnchanged, metadatarepo.New(t.Store).TouchMetadataDoc(ctx, string(tmdb.SourceID), "series", key, fetchedAt, tmdb.HardMaxAge, true)
 	}
 	record, ok := result.Record.(*tmdb.TV)
 	if !ok || record == nil {
@@ -330,9 +332,9 @@ func (t *TV) syncTMDbDoc(ctx context.Context, seriesID, tvdbID int64) (Outcome, 
 	}
 	sum := sha256.Sum256(body)
 	if stored != nil && stored.PurgedAt == nil && bytes.Equal(stored.DocHash, sum[:]) {
-		return OutcomeUnchanged, t.Store.TouchMetadataDoc(ctx, string(tmdb.SourceID), "series", key, fetchedAt, tmdb.HardMaxAge, true)
+		return OutcomeUnchanged, metadatarepo.New(t.Store).TouchMetadataDoc(ctx, string(tmdb.SourceID), "series", key, fetchedAt, tmdb.HardMaxAge, true)
 	}
-	return OutcomeApplied, t.Store.PutMetadataDoc(ctx, store.MetadataDocInput{Source: string(tmdb.SourceID), Kind: "series",
+	return OutcomeApplied, metadatarepo.New(t.Store).PutMetadataDoc(ctx, metadatarepo.MetadataDocInput{Source: string(tmdb.SourceID), Kind: "series",
 		SourceID: key, Doc: body, Hash: sum[:], FetchedAt: fetchedAt, HardMaxAge: tmdb.HardMaxAge,
 		ETag: result.ETag, LastModified: result.LastModified})
 }
@@ -368,8 +370,8 @@ func (t *TV) animeIDs(ctx context.Context, seriesID, tvdbID int64) error {
 }
 
 func replaceAnimeIDs(ctx context.Context, db *store.Store, seriesID int64, seasonEntity map[int]int64, rows []*ent.AnimeIDMap) error {
-	var ids []store.AnimeExternalID
-	for _, provider := range store.AnimeProviders {
+	var ids []metadatarepo.AnimeExternalID
+	for _, provider := range metadatarepo.AnimeProviders {
 		value := func(row *ent.AnimeIDMap) *int64 {
 			switch provider {
 			case "anidb":
@@ -394,7 +396,7 @@ func replaceAnimeIDs(ctx context.Context, db *store.Store, seriesID int64, seaso
 			}
 		}
 		if len(all) == 1 {
-			ids = append(ids, store.AnimeExternalID{EntityID: seriesID, Provider: provider, Namespace: "series",
+			ids = append(ids, metadatarepo.AnimeExternalID{EntityID: seriesID, Provider: provider, Namespace: "series",
 				Value: strconv.FormatInt(all[0], 10)})
 			continue
 		}
@@ -416,10 +418,10 @@ func replaceAnimeIDs(ctx context.Context, db *store.Store, seriesID int64, seaso
 			if !ok || len(values) != 1 || used[values[0]] != 1 {
 				continue
 			}
-			ids = append(ids, store.AnimeExternalID{EntityID: entityID, Provider: provider, Namespace: "season",
+			ids = append(ids, metadatarepo.AnimeExternalID{EntityID: entityID, Provider: provider, Namespace: "season",
 				Value: strconv.FormatInt(values[0], 10)})
 		}
 	}
-	_, _, err := db.ReplaceAnimeIDs(ctx, seriesID, ids)
+	_, _, err := metadatarepo.New(db).ReplaceAnimeIDs(ctx, seriesID, ids)
 	return err
 }

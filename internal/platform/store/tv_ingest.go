@@ -28,7 +28,7 @@ type TVCatalogSeries struct {
 	Title            string
 	Year             *int
 	OriginalLanguage string
-	Airing           TVDBAiring // Applies to every dated episode.
+	Airing           EpisodeAiring // Applies to every dated episode.
 	Seasons          []TVCatalogSeason
 
 	// FetchStartedAt is when the caller began to fetch this snapshot. Only
@@ -138,7 +138,7 @@ func (input TVCatalogSeries) resolve() ([]resolvedTVSeason, error) {
 			}
 		}
 		for _, episode := range season.Episodes {
-			releaseAt, err := input.Airing.releaseAt(episode.AirDate)
+			releaseAt, err := resolveEpisodeAiring(input.Airing, episode.AirDate)
 			if err != nil {
 				return nil, fmt.Errorf("TVDB episode %d: %w", episode.TVDBID, err)
 			}
@@ -252,4 +252,14 @@ func equalPtr[T comparable](a, b *T) bool {
 
 func sameInstant(a, b *time.Time) bool {
 	return a == b || a != nil && b != nil && a.Equal(*b)
+}
+
+func resolveEpisodeAiring(airing EpisodeAiring, date *string) (*time.Time, error) {
+	if airing != nil {
+		return airing.ReleaseAt(date)
+	}
+	if date == nil {
+		return nil, nil
+	}
+	return nil, errors.New("no TVDB air time zone for the original country")
 }

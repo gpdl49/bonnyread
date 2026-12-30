@@ -1,11 +1,14 @@
-package store
+package repo
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"maps"
+	"strconv"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/xem"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -44,19 +47,19 @@ type sceneSnapshot struct {
 	episodes  map[episodePosition]sceneTarget
 }
 
-func readSceneSnapshot(ctx context.Context, tx *Tx, tvdbID int64) (sceneSnapshot, error) {
+func readSceneSnapshot(ctx context.Context, tx *store.Tx, tvdbID int64) (sceneSnapshot, error) {
 	var result sceneSnapshot
-	series, err := tx.Catalog.ExternalID.Query().Where(tvdbIdentity("series", tvdbID), externalid.StateEQ(externalid.StateActive)).
+	series, err := tx.Catalog.ExternalID.Query().Where(externalid.And(externalid.ProviderEQ("tvdb"), externalid.NamespaceEQ("series"), externalid.ValueEQ(strconv.FormatInt(tvdbID, 10))), externalid.StateEQ(externalid.StateActive)).
 		QueryEntity().Where(entity.KindEQ(entity.KindSeries), entity.CatalogStateEQ(entity.CatalogStateComplete)).Only(ctx)
 	if err != nil {
 		return result, err
 	}
-	catalog, err := loadTVRefresh(ctx, tx, series)
+	episodes, err := tx.TVRefreshEpisodes(ctx, series)
 	if err != nil {
 		return result, err
 	}
-	result = sceneSnapshot{series.ID, series.RefreshedAt, make(map[episodePosition]sceneTarget, len(catalog.episodeByID))}
-	for id, node := range catalog.episodeByID {
+	result = sceneSnapshot{series.ID, series.RefreshedAt, make(map[episodePosition]sceneTarget, len(episodes))}
+	for id, node := range episodes {
 		info := node.Edges.EpisodeInfo
 		target := sceneTarget{
 			itemID: info.ID, tvdbID: id,
@@ -80,9 +83,9 @@ func readSceneSnapshot(ctx context.Context, tx *Tx, tvdbID int64) (sceneSnapshot
 // A concurrent scene update also invalidates the lookup.
 // Ambiguous links are returned in provider order for a future multi-link model.
 // Unlisted episodes keep their scene fields, including extrapolated values.
-func (store *Store) ApplyXEMMappings(ctx context.Context, tvdbID int64, source SceneMappingSource) (xem.Mappings, error) {
+func (repo *Repository) ApplyXEMMappings(ctx context.Context, tvdbID int64, source SceneMappingSource) (xem.Mappings, error) {
 	var before sceneSnapshot
-	if err := store.Transact(ctx, func(tx *Tx) (err error) {
+	if err := repo.db.Transact(ctx, func(tx *store.Tx) (err error) {
 		before, err = readSceneSnapshot(ctx, tx, tvdbID)
 		return err
 	}); err != nil {
@@ -100,7 +103,7 @@ func (store *Store) ApplyXEMMappings(ctx context.Context, tvdbID int64, source S
 	if err != nil {
 		return nil, err
 	}
-	err = store.Transact(ctx, func(tx *Tx) error {
+	err = repo.db.Transact(ctx, func(tx *store.Tx) error {
 		current, err := readSceneSnapshot(ctx, tx, tvdbID)
 		if ent.IsNotFound(err) {
 			return ErrStaleSceneMapping
@@ -178,4 +181,12 @@ func (snapshot sceneSnapshot) classify(links xem.Mappings) (accepted, ambiguous 
 		accepted = append(accepted, link)
 	}
 	return accepted, ambiguous, nil
+}
+
+func sameInstant(a, b *time.Time) bool {
+	return a == b || a != nil && b != nil && a.Equal(*b)
+}
+
+func equalPtr[T comparable](a, b *T) bool {
+	return a == b || a != nil && b != nil && *a == *b
 }

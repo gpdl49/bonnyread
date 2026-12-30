@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -123,7 +125,7 @@ func TestAssembleTVDB(t *testing.T) {
 			Aliases:   []Text{{"eng", "Lantern Maps"}, {"", "LC"}},
 			Names:     []Text{{"fra", "Cartes de lanternes"}},
 			Overviews: []Text{{"eng", "Invented mapmakers chart a coast."}},
-			Airing:    &store.TVDBAiring{OriginalCountry: "usa", AirsTime: "23:30"},
+			Airing:    &metadatarepo.TVDBAiring{OriginalCountry: "usa", AirsTime: "23:30"},
 		},
 		Seasons: []Season{
 			{Ref: tvdbRef(metadata.Season, 210), Number: 0, Name: "Specials", Episodes: []Episode{

@@ -1,8 +1,10 @@
-package store
+package repo
 
 import (
 	"testing"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 )
@@ -22,7 +24,7 @@ func TestTVDBAiringReleaseAt(t *testing.T) {
 		{"European repeated wall time uses first occurrence", "2024-10-27", "2024-10-27T00:30:00Z", TVDBAiring{OriginalCountry: "DEU", AirsTime: "02:30"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := test.airing.releaseAt(&test.date)
+			got, err := test.airing.ReleaseAt(&test.date)
 			if err != nil || got == nil || got.Location() != time.UTC || got.Format(time.RFC3339) != test.want {
 				t.Fatalf("releaseAt = %v, %v, want %s", got, err, test.want)
 			}
@@ -42,12 +44,12 @@ func TestTVDBAiringReleaseAt(t *testing.T) {
 		{"invalid time", "2024-02-29", TVDBAiring{OriginalCountry: "GBR", AirsTime: "24:00"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got, err := test.airing.releaseAt(&test.date); err == nil || got != nil {
+			if got, err := test.airing.ReleaseAt(&test.date); err == nil || got != nil {
 				t.Fatalf("releaseAt = %v, %v, want no instant and an error", got, err)
 			}
 		})
 	}
-	if got, err := (TVDBAiring{}).releaseAt(nil); got != nil || err != nil {
+	if got, err := (TVDBAiring{}).ReleaseAt(nil); got != nil || err != nil {
 		t.Fatalf("null date = %v, %v, want null without an error", got, err)
 	}
 }
@@ -64,7 +66,7 @@ func TestCreateTVEpisodeFromAirSchedule(t *testing.T) {
 	db := openTVTestStore(t)
 	series := createTVTestSeries(t, db, 500)
 	season := createTVTestSeason(t, db, series.ID, 501, 1)
-	input := TVEpisodeInput{
+	input := store.TVEpisodeInput{
 		SeasonID: season.ID, TVDBID: 502, Title: "Evening dispatch", EpisodeNumber: 1,
 		TVDBAiring: &TVDBAiring{OriginalCountry: "USA", AirsTime: "23:30"},
 	}

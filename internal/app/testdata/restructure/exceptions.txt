@@ -8,5 +8,3 @@ internal/platform/store internal/domain/downloads/blackhole test
 internal/platform/store internal/domain/downloads/policy test
 internal/platform/store internal/domain/library production
 internal/platform/store internal/domain/library test
-internal/platform/store internal/domain/metadata/xem production
-internal/platform/store internal/domain/metadata/xem test

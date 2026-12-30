@@ -3,6 +3,8 @@ package repo
 import (
 	"testing"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
@@ -11,7 +13,7 @@ import (
 func ingestFixture() store.TVCatalogSeries {
 	return store.TVCatalogSeries{
 		TVDBID: 900, Title: "The Paper Lighthouse", Year: new(2024), OriginalLanguage: "eng",
-		Airing: store.TVDBAiring{OriginalCountry: "usa", AirsTime: "23:30"},
+		Airing: metadatarepo.TVDBAiring{OriginalCountry: "usa", AirsTime: "23:30"},
 		Seasons: []store.TVCatalogSeason{
 			{TVDBID: 910, Number: 0, Episodes: []store.TVCatalogEpisode{
 				{TVDBID: 920, Title: "Keeper's Log", Number: 1, AiredBeforeSeason: new(1), AiredBeforeEpisode: new(2)},

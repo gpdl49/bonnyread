@@ -1170,6 +1170,15 @@
   TestPlannerChangeFeeds
   TestTVIntervals
   TestTrackAndRefresh
+[internal/domain/metadata/repo]
+  TestApplyXEMMappings
+  TestCreateTVEpisodeFromAirSchedule
+  TestTMDbTermsDeadlineAndPurge
+  TestTVDBAiringReleaseAt
+  TestTVDBCountryZonesLoad
+  TestXEMPreservesPriorMappings
+  TestXEMRejectsMappingAcrossRenumber
+  TestXEMRejectsMappingAcrossSceneUpdate
 [internal/domain/metadata/tmdb]
   TestChangeCursorBoundaries
   TestChangesDiscardPartialBatch
@@ -2004,7 +2013,6 @@
 [internal/platform/store/storetest]
 [internal/platform/store]
   TestApplyImportListEntries
-  TestApplyXEMMappings
   TestAttachDownloadTargets
   TestAttachTVGrab
   TestAutograbMigrationFromQualityProfiles
@@ -2027,7 +2035,6 @@
   TestCopyUpgradesAnOlderSQLiteSnapshot
   TestCreateMovie
   TestCreateMovieWithoutRoot
-  TestCreateTVEpisodeFromAirSchedule
   TestCredentialUpgradeFromPreviousSchema
   TestDatabaseConfigHidesCredentials
   TestDownloadPhaseTable
@@ -2123,14 +2130,11 @@
   TestSettleDownloadTargetsAndFinishNotWanted
   TestStartupPreMigrationSnapshotRiverOnly
   TestSuggestTVSeriesType
-  TestTMDbTermsDeadlineAndPurge
   TestTVAcquisitionEligibility
   TestTVAcquisitionMigrationIsExpandOnly
   TestTVAcquisitionUpgradeKeepsMovieRowsAndJobs
   TestTVAddPathsRecordIntents
   TestTVConstraints
-  TestTVDBAiringReleaseAt
-  TestTVDBCountryZonesLoad
   TestTVDownloadReferences
   TestTVDownloadsUnifiedMigration
   TestTVEpisodeCatalog
@@ -2156,9 +2160,6 @@
   TestUserRequestMigration
   TestUserRequestUpgradeKeepsRows
   TestWatcherNodesMigrationUpgrade
-  TestXEMPreservesPriorMappings
-  TestXEMRejectsMappingAcrossRenumber
-  TestXEMRejectsMappingAcrossSceneUpdate
 [internal/tvimportplan]
   TestBuildDestinationConflicts
   TestBuildDestinationUnicodeAlias

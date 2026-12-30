@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
@@ -84,7 +86,7 @@ func (p *Planner) Poll(ctx context.Context) []PollResult {
 
 func (p *Planner) poll(ctx context.Context, feed Feed) PollResult {
 	source := string(feed.Source)
-	state, err := p.Store.ChangeFeed(ctx, source)
+	state, err := metadatarepo.New(p.Store).ChangeFeed(ctx, source)
 	if err != nil {
 		return PollResult{Outcome: "unavailable", Err: err}
 	}
@@ -124,11 +126,11 @@ func (p *Planner) poll(ctx context.Context, feed Feed) PollResult {
 	for id := range ids {
 		values = append(values, id)
 	}
-	marked, err := p.Store.MarkRefreshDue(ctx, source, feed.Namespaces, values, start, Floors())
+	marked, err := metadatarepo.New(p.Store).MarkRefreshDue(ctx, source, feed.Namespaces, values, start, Floors())
 	if err != nil {
 		return PollResult{Outcome: "unavailable", Changes: changes, Err: err}
 	}
-	if err := p.Store.SetChangeFeed(ctx, source, &start, start); err != nil {
+	if err := metadatarepo.New(p.Store).SetChangeFeed(ctx, source, &start, start); err != nil {
 		return PollResult{Outcome: "unavailable", Changes: changes, Marked: marked, Err: err}
 	}
 	return PollResult{Outcome: "ok", Changes: changes, Marked: marked}
@@ -137,18 +139,18 @@ func (p *Planner) poll(ctx context.Context, feed Feed) PollResult {
 // restart starts the cursor afresh. A feed that cannot be read back that far
 // either spreads its dependent roots over a day (TMDb, MET-071) or leaves
 // them to their age-based policies.
-func (p *Planner) restart(ctx context.Context, feed Feed, state store.ChangeFeedState, start time.Time) PollResult {
+func (p *Planner) restart(ctx context.Context, feed Feed, state metadatarepo.ChangeFeedState, start time.Time) PollResult {
 	result := PollResult{Outcome: "reset"}
 	// A first poll has nothing to catch up on: every root got a schedule
 	// when it was created.
 	if feed.Spread && state.Cursor != nil {
-		marked, err := p.Store.SpreadRefreshDue(ctx, string(feed.Source), start, SpreadWindow)
+		marked, err := metadatarepo.New(p.Store).SpreadRefreshDue(ctx, string(feed.Source), start, SpreadWindow)
 		if err != nil {
 			return PollResult{Outcome: "unavailable", Err: err}
 		}
 		result = PollResult{Outcome: "spread", Marked: marked}
 	}
-	if err := p.Store.SetChangeFeed(ctx, string(feed.Source), &start, start); err != nil {
+	if err := metadatarepo.New(p.Store).SetChangeFeed(ctx, string(feed.Source), &start, start); err != nil {
 		return PollResult{Outcome: "unavailable", Err: fmt.Errorf("restart %s change feed: %w", feed.Source, err)}
 	}
 	return result
