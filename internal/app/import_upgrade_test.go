@@ -181,11 +181,11 @@ func TestTVImportUpgradeRetiresOldFile(t *testing.T) {
 				if err := f.work(work); !errors.Is(err, interrupted) {
 					t.Fatalf("interrupted import: %v", err)
 				}
-				// The failed attempt restored the old file; the replay retires
-				// it again before Record.
+				// The new file is published, so recovery rolls forward: the old
+				// file keeps its content under its retired name until Clean.
 				retired := filepath.Join(f.library, placement.RetiredName(filepath.FromSlash(old.Path), row.ID))
-				if content, err := os.ReadFile(oldPath); err != nil || string(content) != upgradeOldContent {
-					t.Fatalf("old file after the failed attempt = %q, %v", content, err)
+				if content, err := os.ReadFile(retired); err != nil || string(content) != upgradeOldContent {
+					t.Fatalf("retired file after the interrupted attempt = %q, %v", content, err)
 				}
 				if _, err := os.Stat(f.destination(row)); err != nil {
 					t.Fatalf("new file not published: %v", err)

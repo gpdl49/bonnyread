@@ -1,6 +1,7 @@
 <script lang="ts">
   import { minimumAvailabilityLabels, movieAvailabilityText } from '$lib/movie-availability';
   import { base } from '$app/paths';
+  import { holdAnchor } from '$lib/hold-anchor';
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
   import { connectivity } from '$lib/connectivity.svelte';
@@ -137,13 +138,15 @@
   // The naming page is a hash view, so it loads nothing until it is opened and
   // the dashboard anchors keep working. Moving between views focuses the heading
   // or scrolls to the anchor once the target view has rendered.
+  let releaseAnchor = () => {};
   async function syncView() {
     const before = view;
+    releaseAnchor();
     hash = location.hash;
     if (before === view) return;
     await tick();
     const target = hash && view === 'dashboard' ? document.getElementById(hash.slice(1)) : undefined;
-    if (target) target.scrollIntoView();
+    if (target) releaseAnchor = holdAnchor(target);
     else heading?.focus();
   }
 
@@ -160,6 +163,7 @@
     window.addEventListener('hashchange', syncView);
     return () => {
       window.removeEventListener('hashchange', syncView);
+      releaseAnchor();
       dashboard.dispose();
     };
   });
