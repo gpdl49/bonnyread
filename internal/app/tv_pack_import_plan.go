@@ -83,7 +83,7 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 	root := slot.Edges.RootFolder
 	if root.Marker == uuid.Nil ||
 		placement.OverlappingRoots(root.Path, work.app.stateDir) || placement.OverlappingRoots(root.Path, work.app.downloadDir) {
-		return nil, errTVImportRoot
+		return nil, tv.ErrImportRoot
 	}
 	series, err := catalog.Entity.Get(ctx, valueOf(slot.Edges.Title.EntityID))
 	if err != nil {
@@ -99,7 +99,7 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 		return nil, err
 	}
 	if namingsvc.HasNamingErrors(namingsvc.NamingIssues(namingscheme.KindTv, scheme.Templates, scheme.Options)) {
-		return nil, errTVImportName
+		return nil, tv.ErrImportName
 	}
 	seriesType := naming.SeriesStandard
 	if kind := slot.Edges.Title.SeriesType; kind != nil {

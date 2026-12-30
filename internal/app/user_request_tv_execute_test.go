@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
@@ -32,17 +34,17 @@ func testExecuteTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts := tvRequestExecutionOptions{Preset: "all", SearchOnFulfil: true, SearchOnAddForNewFollows: false, AuthorizedRootID: tvMonitoringRootID}
-	build := func(actor string, target int64) (request.Intent, *tvRequestPlan) {
+	opts := tv.RequestExecutionOptions{Preset: "all", SearchOnFulfil: true, SearchOnAddForNewFollows: false, AuthorizedRootID: tvMonitoringRootID}
+	build := func(actor string, target int64) (request.Intent, *tv.RequestPlan) {
 		t.Helper()
 		intent, err := request.New(actor, request.Scope{EntityID: target, Kind: "tv", SlotID: tvMonitoringSlotID, IncludeSpecials: true})
 		if err != nil {
 			t.Fatal(err)
 		}
-		var plan *tvRequestPlan
+		var plan *tv.RequestPlan
 		err = db.Transact(ctx, func(tx *store.Tx) error {
 			var err error
-			plan, err = planTVRequest(ctx, tx, intent, opts.Preset, opts.SearchOnFulfil)
+			plan, err = tv.PlanRequest(ctx, tx, intent, opts.Preset, opts.SearchOnFulfil)
 			return err
 		})
 		if err != nil {
@@ -51,11 +53,11 @@ func testExecuteTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 		return intent, plan
 	}
 	intent, plan := build("alice", series.ID)
-	execute := func(i request.Intent, p *tvRequestPlan, o tvRequestExecutionOptions) ([]tvRequestSearchTarget, error) {
-		var targets []tvRequestSearchTarget
+	execute := func(i request.Intent, p *tv.RequestPlan, o tv.RequestExecutionOptions) ([]tv.RequestSearchTarget, error) {
+		var targets []tv.RequestSearchTarget
 		err := db.Transact(ctx, func(tx *store.Tx) error {
 			var err error
-			targets, err = executeTVRequestPlan(ctx, tx, i, p, o)
+			targets, err = tv.ExecuteRequestPlan(ctx, tx, i, p, o, inspectTVRoot)
 			return err
 		})
 		return targets, err
@@ -68,7 +70,7 @@ func testExecuteTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 			t.Fatal("failed plan left library effects")
 		}
 	}
-	reject := func(i request.Intent, p *tvRequestPlan, o tvRequestExecutionOptions) {
+	reject := func(i request.Intent, p *tv.RequestPlan, o tv.RequestExecutionOptions) {
 		t.Helper()
 		if targets, err := execute(i, p, o); err == nil || len(targets) > 0 {
 			t.Fatalf("accepted invalid plan: %+v %v", targets, err)
@@ -76,9 +78,9 @@ func testExecuteTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 		expectOriginal(0)
 	}
 	forged := *plan
-	forged.Seasons = []tvSeasonPlan{plan.Seasons[1], plan.Seasons[0]}
+	forged.Seasons = []tv.SeasonPlan{plan.Seasons[1], plan.Seasons[0]}
 	reject(intent, &forged, opts)
-	forged.Seasons = []tvSeasonPlan{plan.Seasons[0], {SeasonID: plan.Seasons[1].SeasonID, EpisodeIDs: []int64{f.info.ID}}}
+	forged.Seasons = []tv.SeasonPlan{plan.Seasons[0], {SeasonID: plan.Seasons[1].SeasonID, EpisodeIDs: []int64{f.info.ID}}}
 	reject(intent, &forged, opts)
 	wrongRoot := opts
 	wrongRoot.AuthorizedRootID = "another-library"

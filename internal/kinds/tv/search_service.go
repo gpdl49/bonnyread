@@ -26,8 +26,6 @@ type SearchRuntime struct {
 	JobMetadata          func(context.Context, workflow.Args) []byte
 	CaptureNZBFastTarget func(context.Context, *store.Tx, *ent.Download) error
 	EnqueuePack          func(context.Context, *store.Tx, string) error
-	PublishDownload      func(context.Context, *store.Tx, *ent.Download, string) error
-	NotifyDownload       func(context.Context, *store.Tx, string, *ent.Download, *ent.ItemSlot, string, *ent.CatalogFile) error
 }
 
 type SearchRefusals struct {
@@ -49,8 +47,6 @@ type Search struct {
 	jobMetadata          func(context.Context, workflow.Args) []byte
 	captureNZBFastTarget func(context.Context, *store.Tx, *ent.Download) error
 	enqueuePack          func(context.Context, *store.Tx, string) error
-	publishDownload      func(context.Context, *store.Tx, *ent.Download, string) error
-	notifyDownload       func(context.Context, *store.Tx, string, *ent.Download, *ent.ItemSlot, string, *ent.CatalogFile) error
 	refusals             SearchRefusals
 }
 
@@ -59,7 +55,7 @@ func NewSearch(db *store.Store, engine releaseparser.Engine, indexers *managed.S
 		withPrincipal: runtime.WithPrincipal, db: db, engine: engine, managed: indexers, owner: runtime.Owner, clock: runtime.Clock,
 		authorize: runtime.Authorize, bindRequester: runtime.BindRequester, recordSeasonOutput: runtime.RecordSeasonOutput,
 		inspectRoot: runtime.InspectRoot, jobMetadata: runtime.JobMetadata, captureNZBFastTarget: runtime.CaptureNZBFastTarget,
-		enqueuePack: runtime.EnqueuePack, publishDownload: runtime.PublishDownload, notifyDownload: runtime.NotifyDownload, refusals: refusals,
+		enqueuePack: runtime.EnqueuePack, refusals: refusals,
 	}
 }
 

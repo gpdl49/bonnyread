@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -205,7 +207,7 @@ func TestTVImportRefusesUnreservedRoot(t *testing.T) {
 	_, err = f.app.store.State.DB.ExecContext(t.Context(), "UPDATE downloads SET root_folder_id = 'other-tv' WHERE id = ?", row.ID)
 	f.must(err)
 	f.run(tvImportAction)
-	f.want(download.PhaseImportBlocked, tvPlanRefusal(errTVImportRoot))
+	f.want(download.PhaseImportBlocked, tv.PlanRefusal(tv.ErrImportRoot))
 	if entries, err := os.ReadDir(other); err != nil || len(entries) != 1 || roots.commits != 0 {
 		t.Errorf("the refused root holds %v after %d placements, %v", entries, roots.commits, err)
 	}

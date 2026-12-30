@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/riverqueue/river"
@@ -51,15 +53,15 @@ func TestTVImportPayloadFailureBlocks(t *testing.T) {
 		detail  string
 		prepare func(*tvWorkerFixture, string)
 	}{
-		"file removed":   {tvPayloadMissing, func(f *tvWorkerFixture, path string) { f.must(os.Remove(path)) }},
-		"folder removed": {tvPayloadMissing, func(f *tvWorkerFixture, path string) { f.must(os.RemoveAll(filepath.Dir(path))) }},
-		"same size, other content": {tvPayloadChanged, func(f *tvWorkerFixture, path string) {
+		"file removed":   {tv.PayloadMissing, func(f *tvWorkerFixture, path string) { f.must(os.Remove(path)) }},
+		"folder removed": {tv.PayloadMissing, func(f *tvWorkerFixture, path string) { f.must(os.RemoveAll(filepath.Dir(path))) }},
+		"same size, other content": {tv.PayloadChanged, func(f *tvWorkerFixture, path string) {
 			content := []byte(tvImportContent)
 			content[0] ^= 1
 			f.must(os.WriteFile(path, content, 0600))
 		}},
-		"other size": {tvPayloadChanged, func(f *tvWorkerFixture, path string) { f.must(os.WriteFile(path, []byte("x"), 0600)) }},
-		"not a regular file": {tvPayloadChanged, func(f *tvWorkerFixture, path string) {
+		"other size": {tv.PayloadChanged, func(f *tvWorkerFixture, path string) { f.must(os.WriteFile(path, []byte("x"), 0600)) }},
+		"not a regular file": {tv.PayloadChanged, func(f *tvWorkerFixture, path string) {
 			f.must(os.Remove(path))
 			f.must(os.Mkdir(path, 0700))
 		}},
@@ -134,14 +136,14 @@ func (roots failingCommit) Commit(context.Context, placement.Effect) (placement.
 func (f *tvWorkerFixture) recoverImports() error {
 	f.Helper()
 	// A later schedule keeps a running queue from taking the job first.
-	inserted, err := f.app.store.Queue.Insert(f.Context(), tvImportRecoveryArgs{}, &river.InsertOpts{ScheduledAt: time.Now().Add(time.Hour)})
+	inserted, err := f.app.store.Queue.Insert(f.Context(), tv.ImportRecoveryArgs{}, &river.InsertOpts{ScheduledAt: time.Now().Add(time.Hour)})
 	f.must(err)
 	_, err = f.app.store.State.DB.ExecContext(f.Context(), fmt.Sprintf(
 		"UPDATE river_job SET state = 'running', attempt = attempt + 1, attempted_at = CURRENT_TIMESTAMP WHERE id = %d", inserted.Job.ID))
 	f.must(err)
 	running, err := f.app.store.Queue.JobGet(f.Context(), inserted.Job.ID)
 	f.must(err)
-	err = (&tvImportRecoveryWorker{app: f.app}).Work(f.Context(), &river.Job[tvImportRecoveryArgs]{JobRow: running})
+	err = (tv.NewImportRecoveryWorker(f.app.store)).Work(f.Context(), &river.Job[tv.ImportRecoveryArgs]{JobRow: running})
 	_, updateErr := f.app.store.State.DB.ExecContext(f.Context(), fmt.Sprintf(
 		"UPDATE river_job SET state = 'completed', finalized_at = CURRENT_TIMESTAMP WHERE id = %d", inserted.Job.ID))
 	f.must(updateErr)
@@ -200,7 +202,7 @@ func TestTVImportRecoveryBlocksDiscardedImport(t *testing.T) {
 		f.wantUnchanged(row)
 		wantTVNotifications(t, f.app, row.NzbURL)
 		f.must(f.recoverImports())
-		blocked := f.want(download.PhaseImportBlocked, tvRetriesExhausted)
+		blocked := f.want(download.PhaseImportBlocked, tv.ImportRetriesExhausted)
 		wantFrozen(t, row, blocked)
 		if blocked.Version != row.Version+1 || len(f.requests) != requests || roots.commits != 0 {
 			t.Errorf("version %d after %d, %d placements, requests %v", blocked.Version, row.Version, roots.commits, f.requests)
@@ -212,12 +214,12 @@ func TestTVImportRecoveryBlocksDiscardedImport(t *testing.T) {
 
 		// Neither a second run nor the late worker changes the row again.
 		f.must(f.recoverImports())
-		if err := late.blockTVImport(f.workCtx, row, "late"); !errors.Is(err, store.ErrStaleClaim) {
+		if err := late.tvAttempt().BlockImport(f.workCtx, row, "late"); !errors.Is(err, store.ErrStaleClaim) {
 			t.Errorf("late import worker: %v, want a stale claim", err)
 		}
 		f.wantUnchanged(blocked)
 		notified := wantTVNotifications(t, f.app, row.NzbURL, contract.ManualInteraction)[contract.ManualInteraction]
-		if notified.Data.Reason != tvRetriesExhausted || notified.Source.Severity != "warning" || notified.Source.OwnerID != requester {
+		if notified.Data.Reason != tv.ImportRetriesExhausted || notified.Source.Severity != "warning" || notified.Source.OwnerID != requester {
 			t.Errorf("recovery notification = %+v from %+v", notified.Data, notified.Source)
 		}
 		f.wantLibraryUntouched()
@@ -284,13 +286,13 @@ func TestTVImportLastAttemptInRiver(t *testing.T) {
 			f.must(f.app.store.Queue.Queues().Add(ioQueue, river.QueueConfig{MaxWorkers: 1}))
 			waitUntil(t, ctx, func() bool { return state(ctx, f, id).State == rivertype.JobStateDiscarded })
 			f.wantUnchanged(row)
-			_, err := f.app.store.Queue.Insert(ctx, tvImportRecoveryArgs{}, nil)
+			_, err := f.app.store.Queue.Insert(ctx, tv.ImportRecoveryArgs{}, nil)
 			f.must(err)
 			f.must(f.app.store.Queue.Queues().Add(tvQueue, river.QueueConfig{MaxWorkers: 1})) // recovery
 			waitUntil(t, ctx, func() bool {
 				return f.app.store.Catalog.Download.GetX(ctx, row.ID).Phase == download.PhaseImportBlocked
 			})
-			wantFrozen(t, row, f.want(download.PhaseImportBlocked, tvRetriesExhausted))
+			wantFrozen(t, row, f.want(download.PhaseImportBlocked, tv.ImportRetriesExhausted))
 		})
 	})
 	for name, test := range map[string]struct {

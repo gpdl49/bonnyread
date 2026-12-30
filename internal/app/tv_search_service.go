@@ -32,18 +32,13 @@ func (app *App) tvSearch() *tv.Search {
 		RecordSeasonOutput: func(ctx context.Context, result tv.SeasonSearchResult) error {
 			return river.RecordOutput(ctx, tvSeasonRecommendations(result))
 		},
-		InspectRoot: func(row *ent.RootFolder) (string, *int64) {
-			issue, available := inspectRoot(row)
-			return string(issue), available
-		},
+		InspectRoot:          inspectTVRoot,
 		JobMetadata:          workflowJobMetadata,
 		CaptureNZBFastTarget: app.captureNZBFastTarget,
 		EnqueuePack: func(ctx context.Context, tx *store.Tx, id string) error {
 			_, err := app.store.Queue.InsertTx(ctx, tx.SQL, tvPackArgs{GrabID: id}, nil)
 			return err
 		},
-		PublishDownload: publishTVDownload,
-		NotifyDownload:  notifyTVDownload,
 	}, tv.SearchRefusals{
 		TorrentNotConfigured: errTorrentNotConfigured,
 		ReleaseBlocked:       errReleaseBlocked,
@@ -56,4 +51,9 @@ func authorizeTVSearch(ctx context.Context, permission string, target access.Tar
 		return &tv.Problem{Status: problem.Status, Code: problem.Code, Detail: problem.Detail}
 	}
 	return err
+}
+
+func inspectTVRoot(row *ent.RootFolder) (string, *int64) {
+	issue, available := inspectRoot(row)
+	return string(issue), available
 }

@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
@@ -118,33 +117,5 @@ func (work attempt) cleanupClient(ctx context.Context) error {
 	if work.job.Args.ItemID != 0 {
 		return work.movieAttempt().CleanupClient(ctx)
 	}
-	cleanup := downloads.NewCleanupAttempt(work.app.store, work.app.downloadDir, work.job.Args.Target,
-		work.job.Args.ItemID == 0, work.job.CreatedAt, observationDelay, work.complete, work.app.torrentClient,
-		work.job.Args.TorrentTarget, work.job.Args.UsenetTarget, work.app.nzbfastTarget,
-		func(ctx context.Context, tx *store.Tx) error {
-			return work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow)
-		},
-		func() (downloads.UsenetRemover, bool) {
-			remover, ok := work.app.downloader.(downloads.UsenetRemover)
-			return remover, ok
-		},
-		// TV pack verification stays on the R8c callback.
-		func(ctx context.Context, row *ent.Download) error {
-			err := work.releaseImportedSource(ctx, row)
-			if errors.Is(err, placement.ErrConflict) {
-				return downloads.ErrUnverifiedImport
-			}
-			return err
-		},
-		work.overlapsLibrary,
-		func(ctx context.Context, tx *store.Tx, row *ent.Download) error {
-			return publishTVDownload(ctx, tx, row, "updated")
-		},
-		func(ctx context.Context, tx *store.Tx, id string, version int64) error {
-			return publishChange(ctx, tx, "activity", "download", id, "updated", version)
-		},
-		func(ctx context.Context, tx *store.Tx, row *ent.Download) error {
-			return work.enqueueSeed(ctx, tx, row, 0)
-		})
-	return cleanup.Run(ctx)
+	return work.tvAttempt().CleanupClient(ctx)
 }

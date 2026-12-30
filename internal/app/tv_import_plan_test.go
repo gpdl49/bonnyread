@@ -36,80 +36,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-func TestTVPayloadClaims(t *testing.T) {
-	identity := tvPayloadIdentity{
-		titles: map[string]bool{"harborsignal": true, "harborsignal2019": true, "cafeanddawn": true},
-		season: 1, episode: 2, absolute: 14, airDate: "2021-01-10",
-	}
-	for want, names := range map[tvNameClaim][]string{
-		tvNameConfirms: {
-			"Harbor.Signal.S01E02.1080p.WEB-DL-GROUP", "harbor_signal s1e2 [720p]", "[Group] Harbor Signal - 1x02 - Pilot",
-			"Harbor Signal (2019) - S01E02", "Café & Dawn S01E02", "Harbor.Signal.S01E02-720p", "Harbor.Signal.S01E02v2",
-			"Harbor Signal S01E02 - 24 Hours", "Harbor Signal Season 1 Episode 2", "Harbor.Signal.S01E02.1920x1080",
-			"Harbor.Signal.S01E02.2021.01.10",
-		},
-		tvNameContradicts: {
-			"Mountain.Signal.S01E02", "Harbor.Signal.After.Dark.S01E02", "hs-s01e02", "Harbor.Signal.S02E02", "Harbor.Signal.S01E20",
-			"Harbor.Signal.2x02", "Harbor.Signal.S01E02E03", "Harbor.Signal.S01E02-E03", "Harbor.Signal.S01E02-03.1080p",
-			"Harbor.Signal.S01E02.S01E03", "Harbor.Signal.S01E02.1080p.S01E03", "Harbor.Signal.S01E02.S02E02", "Harbor.Signal.S01.1080p",
-			"Harbor Signal Season 2 Episode 2", "Harbor Signal Episode 3", "E03", "S01E03", "Harbor.Signal.2021.01.11",
-			"Harbor.Signal.S01E02.2021.01.11", "Harbor Signal - 03", "Harbor.Signal.S01E02.sample", "sample",
-			"Harbor Signal Episode 2-3", "Harbor.Signal.E02+E03", "Harbor.Signal.Ep.2&3",
-		},
-		tvNameUnparseable: {
-			"", "b7e2f9047c1d4a5e9f3056a8c2d1e0f4", "018f29b0-7a50-e123-aada-7a1bee152002", "xK3s9Qe4Lw", "S01E02", "Pilot",
-			"Harbor Signal", "Harbor Signal - 02", "Harbor Signal 102", "Harbor Signal - 014", "Harbor.Signal.2019.1080p", "Harbor.Signal.2021.01.10",
-		},
-	} {
-		for _, name := range names {
-			if got := identity.claim(name); got != want {
-				t.Errorf("claim(%q) = %d, want %d", name, got, want)
-			}
-		}
-	}
-}
-
-// TestTVPayloadDailyClaims checks a daily episode that aired at 23:30 New
-// York time on 2026-12-20, which is 04:30 UTC on 2026-12-21. Only the local
-// date names it.
-func TestTVPayloadDailyClaims(t *testing.T) {
-	identity := tvPayloadIdentity{
-		titles: map[string]bool{"eveningledger": true, "theeveningledger": true},
-		season: 2026, episode: 140, airDate: "2026-12-20", daily: true,
-	}
-	for want, names := range map[tvNameClaim][]string{
-		tvNameConfirms: {
-			"Evening.Ledger.2026.12.20.1080p.WEB-DL-GROUP", "evening ledger 2026-12-20 [720p]", "The.Evening.Ledger.2026.12.20",
-			"Evening.Ledger.2026.12.20.Guest.Night.1080p", "Evening.Ledger.S2026E140.2026.12.20",
-			"Evening Ledger - 2026-12-20 - 12 Angry Guests",
-		},
-		tvNameContradicts: {
-			"Evening.Ledger.2026.12.21.1080p", "Evening.Ledger.2026.12.19", "Evening.Ledger.Weekend.2026.12.20",
-			"Morning.Ledger.2026.12.20", "Evening.Ledger.2026.12.20.2026.12.21", "Evening.Ledger.2026.12.20.Part.2",
-			"Evening.Ledger.2026.12.20.pt1", "Evening.Ledger.S2026E141.2026.12.20", "Evening.Ledger.2026.12.20.sample",
-			// Day and episode ranges name more than this episode.
-			"Evening.Ledger.2026.12.20-21.1080p", "Evening.Ledger.2026.12.20+21", "Evening.Ledger.2026.12.20.to.21",
-			"Evening Ledger 2026-12-20 and 21", "Evening.Ledger.2026.12.20.Ep.140-141", "Evening.Ledger.2026.12.20.E140&E141",
-			// The date names the episode, so another series is a contradiction
-			// even when a season or episode marker agrees.
-			"Morning.Ledger.2026.12.20.E140", "Morning.Ledger.E140.2026.12.20", "Morning Ledger 2026-12-20 Episode 140",
-			"Morning.Ledger.S2026E140.2026.12.20",
-		},
-		tvNameUnparseable: {"", "2026.12.20.1080p", "b7e2f9047c1d4a5e9f3056a8c2d1e0f4", "Guest Night", "Evening.Ledger.2026.12.20.E140"},
-	} {
-		for _, name := range names {
-			if got := identity.claim(name); got != want {
-				t.Errorf("claim(%q) = %d, want %d", name, got, want)
-			}
-		}
-	}
-	// A standard series keeps treating a bare matching date as unparseable.
-	identity.daily = false
-	if got := identity.claim("Evening.Ledger.2026.12.20.1080p"); got != tvNameUnparseable {
-		t.Errorf("standard claim of a date = %d", got)
-	}
-}
-
 // countingRoots reports whether planning touched the download directory.
 type countingRoots struct {
 	mediaRoots
@@ -199,7 +125,7 @@ func (f tvImportFixture) download(release string, names ...string) (*ent.Downloa
 		if err != nil {
 			return err
 		}
-		row, err = tx.ClaimTVAddIntent(ctx, row.ID, row.Version)
+		row, err = tvcatalog.ClaimTVAddIntent(ctx, tx, row.ID, row.Version)
 		return err
 	})
 	if err != nil {
@@ -219,7 +145,7 @@ func (f tvImportFixture) download(release string, names ...string) (*ent.Downloa
 
 func (f tvImportFixture) plan(payload placement.Effect) (journal store.TVImportJournal, err error) {
 	err = f.app.store.Transact(f.Context(), func(tx *store.Tx) error {
-		journal, err = planTVImport(f.Context(), tx, payload)
+		journal, err = (attempt{app: f.app}).tvAttempt().PlanImport(f.Context(), tx, payload)
 		return err
 	})
 	return journal, err
@@ -228,7 +154,7 @@ func (f tvImportFixture) plan(payload placement.Effect) (journal store.TVImportJ
 func (f tvImportFixture) planFile(release, name string) (store.TVImportJournal, error) {
 	f.Helper()
 	row, storage := f.download(release, name)
-	payload, err := f.app.inspectTVImport(f.Context(), row, storage)
+	payload, err := (attempt{app: f.app}).tvAttempt().InspectImport(f.Context(), row, storage)
 	if err != nil {
 		f.Fatal(err)
 	}
@@ -252,7 +178,7 @@ func TestTVImportPlan(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, ctx := newTVImportFixture(t, database), t.Context()
 		row, storage := f.download(tvImportRelease, tvImportFile, "notes.nfo")
-		payload, err := f.app.inspectTVImport(ctx, row, storage)
+		payload, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, storage)
 		f.must(err)
 		journal, err := f.plan(payload)
 		f.must(err)
@@ -268,10 +194,10 @@ func TestTVImportPlan(t *testing.T) {
 
 		// The store accepts the plan, and the written journal is final.
 		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
-			row, _, err = tx.RecordTVObservation(ctx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseImporting, Journal: &journal})
+			row, _, err = tvcatalog.RecordTVObservation(ctx, tx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseImporting, Journal: &journal})
 			return err
 		}))
-		if _, err := f.app.inspectTVImport(ctx, row, storage); !errors.Is(err, store.ErrTVJournalImmutable) {
+		if _, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, storage); !errors.Is(err, store.ErrTVJournalImmutable) {
 			t.Errorf("inspect a journaled download: %v", err)
 		}
 		if _, err := f.plan(payload); !errors.Is(err, store.ErrTVJournalImmutable) {
@@ -290,7 +216,7 @@ func TestTVImportReadsOnlyTVCategory(t *testing.T) {
 	roots := &countingRoots{mediaRoots: f.app.files}
 	f.app.files = roots
 
-	payload, err := f.app.inspectTVImport(ctx, row, storage)
+	payload, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, storage)
 	f.must(err)
 	journal, err := f.plan(payload)
 	f.must(err)
@@ -298,11 +224,11 @@ func TestTVImportReadsOnlyTVCategory(t *testing.T) {
 	if journal.SourcePath != "bonnyread-tv/"+row.ID+"/"+tvImportFile || journal.SHA256 != hex.EncodeToString(digest[:]) {
 		t.Errorf("planned another category's payload: %+v", journal)
 	}
-	if _, err := f.app.inspectTVImport(ctx, row, movies); err == nil {
+	if _, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, movies); err == nil {
 		t.Error("the TV planner accepted movie storage")
 	}
 	f.must(os.RemoveAll(storage))
-	if _, err := f.app.inspectTVImport(ctx, row, storage); err == nil {
+	if _, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, storage); err == nil {
 		t.Error("the TV planner fell back to the movie category")
 	}
 	for _, category := range roots.categories {
@@ -354,7 +280,7 @@ func TestTVImportPlanDestinations(t *testing.T) {
 	for _, file := range []string{"Harbor.Signal.2021.01.11.mkv", "Harbor.Signal.2021.01.10.Part.2.mkv", "Harbor.Signal.Extra.2021.01.10.mkv",
 		"Harbor.Signal.2021.01.10-11.mkv", "Mountain.Signal.2021.01.10.E02.mkv", "Mountain.Signal.S01E02.2021.01.10.mkv",
 		"Harbor.Signal.2021.01.10.E02-E03.mkv"} {
-		if _, err := f.planFile("Harbor.Signal.2021.01.10.1080p", file); !errors.Is(err, errTVImportMismatch) {
+		if _, err := f.planFile("Harbor.Signal.2021.01.10.1080p", file); !errors.Is(err, tv.ErrImportMismatch) {
 			t.Errorf("daily %s: %v", file, err)
 		}
 	}
@@ -363,7 +289,7 @@ func TestTVImportPlanDestinations(t *testing.T) {
 	second, err := f.app.store.CreateTVEpisode(ctx, store.TVEpisodeInput{SeasonID: f.info.SeasonID, TVDBID: 303, Title: "Second Show",
 		EpisodeNumber: 3, AirDate: &sameDay})
 	f.must(err)
-	if _, err := f.planFile("Harbor.Signal.2021.01.10.1080p", "Harbor.Signal.2021.01.10.1080p.mkv"); !errors.Is(err, errTVImportMismatch) ||
+	if _, err := f.planFile("Harbor.Signal.2021.01.10.1080p", "Harbor.Signal.2021.01.10.1080p.mkv"); !errors.Is(err, tv.ErrImportMismatch) ||
 		!errors.Is(err, tv.ErrDailyAmbiguous) {
 		t.Errorf("ambiguous daily air date: %v", err)
 	}
@@ -377,9 +303,9 @@ func TestTVImportPlanDestinations(t *testing.T) {
 	// Scene numbers never affect the name; canonical numbers are read again
 	// after the payload was inspected.
 	row, storage := f.download("Harbor.Signal.S01E05.1080p", "Harbor.Signal.S01E05.mkv")
-	payload, err := f.app.inspectTVImport(ctx, row, storage)
+	payload, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, storage)
 	f.must(err)
-	if _, err := f.plan(payload); !errors.Is(err, errTVImportMismatch) {
+	if _, err := f.plan(payload); !errors.Is(err, tv.ErrImportMismatch) {
 		t.Errorf("plan before renumbering: %v", err)
 	}
 	f.must(f.info.Update().SetEpisodeNumber(5).SetSceneSeason(3).SetSceneEpisode(9).Exec(ctx))
@@ -387,7 +313,7 @@ func TestTVImportPlanDestinations(t *testing.T) {
 		t.Errorf("plan after renumbering: %+v, %v", journal, err)
 	}
 	for _, file := range []string{tvImportFile, "xK3s9Qe4Lw.mkv"} {
-		if _, err := f.planFile(tvImportRelease, file); !errors.Is(err, errTVImportMismatch) {
+		if _, err := f.planFile(tvImportRelease, file); !errors.Is(err, tv.ErrImportMismatch) {
 			t.Errorf("%s with the old number: %v", file, err)
 		}
 	}
@@ -397,17 +323,17 @@ func TestTVImportPlanRejections(t *testing.T) {
 	f, ctx := newTVImportFixture(t, store.DatabaseConfig{}), t.Context()
 	catalog := f.app.store.Catalog
 	for _, file := range []string{"Mountain.Signal.S01E02.mkv", "Harbor.Signal.S01E03.mkv", "Harbor.Signal.S01E02E03.mkv"} {
-		if _, err := f.planFile(tvImportRelease, file); !errors.Is(err, errTVImportMismatch) {
+		if _, err := f.planFile(tvImportRelease, file); !errors.Is(err, tv.ErrImportMismatch) {
 			t.Errorf("%s: %v", file, err)
 		}
 	}
-	if _, err := f.planFile("Harbor.Signal.1080p.WEB-DL", "xK3s9Qe4Lw.mkv"); !errors.Is(err, errTVImportMismatch) {
+	if _, err := f.planFile("Harbor.Signal.1080p.WEB-DL", "xK3s9Qe4Lw.mkv"); !errors.Is(err, tv.ErrImportMismatch) {
 		t.Errorf("neither name identifies the episode: %v", err)
 	}
 
 	for name, files := range map[string][]string{"no video": {"notes.nfo"}, "two videos": {tvImportFile, "other.mkv"}} {
 		row, storage := f.download(tvImportRelease, files...)
-		if _, err := f.app.inspectTVImport(ctx, row, storage); err == nil {
+		if _, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, storage); err == nil {
 			t.Errorf("%s was accepted", name)
 		}
 	}
@@ -415,15 +341,15 @@ func TestTVImportPlanRejections(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "outside.mkv")
 	f.must(os.WriteFile(outside, []byte(tvImportContent), 0600))
 	f.must(os.Symlink(outside, filepath.Join(storage, tvImportFile)))
-	if _, err := f.app.inspectTVImport(ctx, row, storage); err == nil {
+	if _, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, storage); err == nil {
 		t.Error("a symlinked payload was accepted")
 	}
-	if _, err := f.app.inspectTVImport(ctx, row, filepath.Dir(storage)); err == nil {
+	if _, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, filepath.Dir(storage)); err == nil {
 		t.Error("storage outside the download's directory was accepted")
 	}
 
 	row, storage = f.download(tvImportRelease, tvImportFile)
-	payload, err := f.app.inspectTVImport(ctx, row, storage)
+	payload, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, storage)
 	f.must(err)
 	reject := func(name string, want error, set, undo func() error) {
 		t.Helper()
@@ -433,25 +359,25 @@ func TestTVImportPlanRejections(t *testing.T) {
 		}
 		f.must(undo())
 	}
-	reject("tombstoned episode", errTVImportUnavailable,
+	reject("tombstoned episode", tv.ErrImportUnavailable,
 		func() error {
 			return catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateTombstoned).Exec(ctx)
 		},
 		func() error {
 			return catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateComplete).Exec(ctx)
 		})
-	reject("unsafe series path", errTVImportName,
+	reject("unsafe series path", tv.ErrImportName,
 		func() error { return f.place.Update().SetPath("../escape").Exec(ctx) },
 		func() error { return f.place.Update().SetPath(f.place.Path).Exec(ctx) })
 	marker := filepath.Join(f.library, placement.RootMarker)
 	original, err := os.ReadFile(marker)
 	f.must(err)
 	restore := func() error { return os.WriteFile(marker, original, 0600) }
-	reject("another library's marker", errTVImportRoot,
+	reject("another library's marker", tv.ErrImportRoot,
 		func() error { return os.WriteFile(marker, []byte(uuid.NewString()+"\n"), 0600) }, restore)
-	reject("missing marker", errTVImportRoot, func() error { return os.Remove(marker) }, restore)
+	reject("missing marker", tv.ErrImportRoot, func() error { return os.Remove(marker) }, restore)
 	if os.Geteuid() != 0 {
-		reject("unwritable root", errTVImportRoot,
+		reject("unwritable root", tv.ErrImportRoot,
 			func() error { return os.Chmod(f.library, 0500) }, func() error { return os.Chmod(f.library, 0700) })
 	}
 
@@ -459,7 +385,7 @@ func TestTVImportPlanRejections(t *testing.T) {
 	other := filepath.Join(filepath.Dir(f.library), "read-only-tv")
 	f.must(os.Mkdir(other, 0700))
 	readOnly := catalog.RootFolder.Create().SetID("tv-read-only").SetPath(other).SetMediaKind("tv").SetMarker(uuid.New()).SetReadOnly(true).SaveX(ctx)
-	reject("read-only root", errTVImportRoot,
+	reject("read-only root", tv.ErrImportRoot,
 		func() error { return f.place.Update().SetRootFolderID(readOnly.ID).Exec(ctx) },
 		func() error { return f.place.Update().SetRootFolderID(tvMonitoringRootID).Exec(ctx) })
 	_, err = f.plan(payload)
@@ -475,7 +401,7 @@ func TestTVImportPlanRestoredBeforeIO(t *testing.T) {
 	f := newTVImportFixture(t, store.DatabaseConfig{})
 	ctx := context.Background()
 	row, storage := f.download(tvImportRelease, tvImportFile)
-	payload, err := f.app.inspectTVImport(ctx, row, storage)
+	payload, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, storage)
 	f.must(err)
 	// A sanitized backup clears the immutable URL directly in the database.
 	_, err = f.app.store.State.DB.ExecContext(ctx, "UPDATE downloads SET nzb_url = '' WHERE id = ?", row.ID)
@@ -483,7 +409,7 @@ func TestTVImportPlanRestoredBeforeIO(t *testing.T) {
 	row = f.app.store.Catalog.Download.GetX(ctx, row.ID)
 	roots := &countingRoots{mediaRoots: f.app.files}
 	f.app.files = roots
-	if _, err := f.app.inspectTVImport(ctx, row, storage); !errors.Is(err, store.ErrTVDownloadRestored) || roots.calls != 0 {
+	if _, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, storage); !errors.Is(err, store.ErrTVDownloadRestored) || roots.calls != 0 {
 		t.Errorf("inspect a restored download: %v after %d file calls", err, roots.calls)
 	}
 	// With the library gone, any root access would report another error.

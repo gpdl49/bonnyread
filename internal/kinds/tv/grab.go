@@ -89,7 +89,7 @@ func (s *Search) GrabRelease(ctx context.Context, tx *store.Tx, search *ent.TVSe
 			return nil, err
 		}
 	}
-	if err := s.publishDownload(ctx, tx, row, "created"); err != nil {
+	if err := PublishDownload(ctx, tx, row, "created"); err != nil {
 		return nil, err
 	}
 	job, err := s.enqueue(ctx, tx, workflow.Args{Action: workflow.TVSubmitAction, Target: row.ID, Owner: s.owner(), Requester: owner,
@@ -97,7 +97,7 @@ func (s *Search) GrabRelease(ctx context.Context, tx *store.Tx, search *ent.TVSe
 	if err != nil {
 		return nil, err
 	}
-	if err := s.notifyDownload(ctx, tx, contract.Grabbed, row, slot, owner, nil); err != nil {
+	if err := NotifyDownload(ctx, tx, contract.Grabbed, row, slot, owner, nil); err != nil {
 		return nil, err
 	}
 	return job, nil

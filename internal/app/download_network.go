@@ -169,14 +169,6 @@ func rememberUsenetOutage(ctx context.Context, tx *store.Tx, row *ent.Download, 
 	return downloads.RememberNetworkOutage(ctx, tx, row.ID, status.Reason)
 }
 
-func blocklistNativeFailure(ctx context.Context, tx *store.Tx, id, detail string) (bool, error) {
-	if detail != "native_failed" {
-		return true, nil
-	}
-	degraded, err := downloads.HadNetworkOutage(ctx, tx.Catalog, id)
-	return !degraded, err
-}
-
 func (app *App) downloadDegraded(ctx context.Context, row *ent.Download) bool {
 	client := torrenttransport.NZBFastClientID
 	if row.TorrentTarget != "" {

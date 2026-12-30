@@ -1,4 +1,4 @@
-package app
+package tv
 
 import (
 	"context"
@@ -18,10 +18,10 @@ import (
 
 // placeTVTargets plans and places every pending extra target of a TV
 // Download whose first file is placed.
-func (work attempt) placeTVTargets(ctx context.Context, row *ent.Download, adoption *libraryadoption.Library, reserve int64) ([]importing.TargetPlacement, error) {
+func (work *DownloadAttempt) placeTVTargets(ctx context.Context, row *ent.Download, adoption *libraryadoption.Library, reserve int64) ([]importing.TargetPlacement, error) {
 	claims := importing.DestinationClaims{}
 	claims.Take(*row.RootFolderID, row.LibraryPath)
-	catalog := work.app.store.Catalog
+	catalog := work.search.db.Catalog
 	targets, err := importing.ExtraImportTargets(ctx, catalog, row.ID)
 	if err != nil {
 		return nil, err
@@ -37,10 +37,10 @@ func (work attempt) placeTVTargets(ctx context.Context, row *ent.Download, adopt
 			continue
 		}
 		journaled, err := work.planExtraTarget(ctx, target, func() (string, string, error) {
-			journal, err := planTVSlot(ctx, catalog, row, target.ItemSlotID, payload)
+			journal, err := work.planSlot(ctx, catalog, row, target.ItemSlotID, payload)
 			return journal.RootFolderID, journal.LibraryPath, err
 		})
-		if detail := tvPlanRefusal(err); detail != "" {
+		if detail := PlanRefusal(err); detail != "" {
 			code, _ := importpipeline.DetailCode(detail)
 			out = append(out, importing.TargetPlacement{Target: target, Code: code})
 			continue
@@ -59,7 +59,7 @@ func (work attempt) placeTVTargets(ctx context.Context, row *ent.Download, adopt
 
 // recordTVTargets is the Record step of the extra targets, in the first
 // target's Record Tx.
-func (work attempt) recordTVTargets(ctx context.Context, tx *store.Tx, row, updated *ent.Download, placed []importing.TargetPlacement) error {
+func (work *DownloadAttempt) recordTVTargets(ctx context.Context, tx *store.Tx, row, updated *ent.Download, placed []importing.TargetPlacement) error {
 	refused := map[int64]importpipeline.Code{}
 	for _, p := range placed {
 		if p.Code != "" {
@@ -79,7 +79,7 @@ func (work attempt) recordTVTargets(ctx context.Context, tx *store.Tx, row, upda
 		if err != nil {
 			return err
 		}
-		if err := notifyTVDownload(ctx, tx, contract.FileImported, updated, slot, work.job.Args.Requester, file); err != nil {
+		if err := NotifyDownload(ctx, tx, contract.FileImported, updated, slot, work.Job.Args.Requester, file); err != nil {
 			return err
 		}
 	}
@@ -90,15 +90,15 @@ func (work attempt) recordTVTargets(ctx context.Context, tx *store.Tx, row, upda
 // rejected(code), per the reason policy's action for its code (DLD-086
 // step 3). Settling frees the slot, so a later grab can fill it.
 // R8c moves the remaining TV destination plan binding.
-func (work attempt) planExtraTarget(ctx context.Context, target *ent.DownloadTarget, plan func() (string, string, error)) (*ent.DownloadTarget, error) {
-	return importing.PlanExtraTarget(ctx, work.app.store, func(ctx context.Context, tx *store.Tx) error {
-		return work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow)
+func (work *DownloadAttempt) planExtraTarget(ctx context.Context, target *ent.DownloadTarget, plan func() (string, string, error)) (*ent.DownloadTarget, error) {
+	return importing.PlanExtraTarget(ctx, work.search.db, func(ctx context.Context, tx *store.Tx) error {
+		return work.search.db.CheckFence(ctx, tx, work.Fence, work.Job.JobRow)
 	}, target, plan)
 }
 
-func (work attempt) placeExtraTarget(ctx context.Context, row *ent.Download, target *ent.DownloadTarget, adoption *libraryadoption.Library, reserve int64, claims importing.DestinationClaims) (importing.TargetPlacement, error) {
-	return importing.PlaceExtraTarget(ctx, work.app.store.Catalog,
+func (work *DownloadAttempt) placeExtraTarget(ctx context.Context, row *ent.Download, target *ent.DownloadTarget, adoption *libraryadoption.Library, reserve int64, claims importing.DestinationClaims) (importing.TargetPlacement, error) {
+	return importing.PlaceExtraTarget(ctx, work.search.db.Catalog,
 		func(ctx context.Context, root *ent.RootFolder, effect placement.Effect) (placement.Transfer, error) {
-			return work.placeImport(ctx, root, adoption, effect)
-		}, downloads.ImportSpaceCheck(availableDirectoryBytes, row.SizeBytes, reserve), row, target, claims)
+			return work.PlaceImport(ctx, root, adoption, effect)
+		}, downloads.ImportSpaceCheck(work.ports.AvailableBytes, row.SizeBytes, reserve), row, target, claims)
 }

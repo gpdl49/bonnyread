@@ -155,3 +155,6 @@ func WaitForClientTarget[T river.JobArgs](ctx context.Context, db *store.Store, 
 	}
 	return river.JobSnooze(clientTargetRetry)
 }
+
+// ObservationDelay spaces consecutive observations of a download.
+const ObservationDelay = 2 * time.Second

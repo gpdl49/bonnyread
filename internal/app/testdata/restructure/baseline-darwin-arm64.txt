@@ -729,8 +729,6 @@
   TestTVPackWorkerRecovery
   TestTVPackWorkerRevalidatesBeforeAdd
   TestTVPackWorkerRiverScheduling
-  TestTVPayloadClaims
-  TestTVPayloadDailyClaims
   TestTVProviderRequestsOverHTTP
   TestTVQueueSearchAutograbs
   TestTVRequestPlan
@@ -1376,6 +1374,8 @@
   TestUpgradeOldCatalogForAdoption
 [internal/kinds/movie]
 [internal/kinds/tv]
+  TestTVPayloadClaims
+  TestTVPayloadDailyClaims
 [internal/kinds/tv/catalog]
   TestApplyXEMMappings
   TestAssembleErrors

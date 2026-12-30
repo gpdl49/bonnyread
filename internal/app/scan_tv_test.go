@@ -1,6 +1,7 @@
 package app
 
 import (
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
 	"encoding/json"
@@ -51,7 +52,7 @@ func TestTVLibraryScanReconciles(t *testing.T) {
 			other:     "another series",
 		})
 		f.must(core.store.Transact(ctx, func(tx *store.Tx) error {
-			_, err := tx.RecordTVFileInPlace(ctx, store.TVFileInput{RootID: tvMonitoringRootID, Path: existing, SizeBytes: 11,
+			_, err := tvcatalog.RecordTVFileInPlace(ctx, tx, tvcatalog.TVFileInput{RootID: tvMonitoringRootID, Path: existing, SizeBytes: 11,
 				Source: catalogfile.SourceImport, TitleSlotID: f.place.ID, EpisodeIDs: []int64{f.info.ID}})
 			return err
 		}))

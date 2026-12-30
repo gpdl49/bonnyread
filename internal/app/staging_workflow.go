@@ -3,22 +3,17 @@ package app
 import (
 	"context"
 	"strconv"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
-
-	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/extract"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/fileclass"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 )
@@ -56,26 +51,6 @@ func downloadMediaKind(ctx context.Context, catalog *ent.Client, id string) (str
 	return extract.KindMovie, nil
 }
 
-// leaveHold moves an extracting or processing download to failed or
-// import_blocked through the movie or TV observation path, which notifies,
-// blocklists (unless the detail is release-neutral) and resolves holds.
-func (work attempt) leaveHold(ctx context.Context, row *ent.Download, phase download.Phase, detail, next string, delay time.Duration) error {
-	if jobKind(work.job.Args) == extract.KindTV {
-		return work.recordTV(ctx, row, store.TVObservation{Phase: phase, Detail: detail, ClientID: row.ClientID, HeldClientID: row.HeldClientID}, next, delay)
-	}
-	return work.movieAttempt().LeaveHold(ctx, row, phase, detail, next, delay)
-}
-
-// continueImport enters the existing movie or TV import hand-off with
-// storage as the payload.
-func (work attempt) continueImport(ctx context.Context, row *ent.Download, storage, detail string) error {
-	if jobKind(work.job.Args) == extract.KindTV {
-		return work.recordTVPayload(ctx, row, store.TVObservation{Phase: download.PhaseImporting, Detail: detail,
-			ClientID: row.ClientID, HeldClientID: row.HeldClientID}, storage)
-	}
-	return work.movieAttempt().ContinueImport(ctx, row, storage, detail)
-}
-
 func (app *App) inspectStaged(ctx context.Context, id, storage string) (placement.Effect, error) {
 	return importing.InspectStaged(ctx, app.files, app.staging().Dir(id), app.downloadDir, id, storage)
 }
@@ -105,25 +80,7 @@ func (work attempt) stagingAttempt() *downloads.StagingAttempt {
 	if work.job != nil && jobKind(work.job.Args) == extract.KindMovie {
 		return work.movieAttempt().Staging()
 	}
-	var row *rivertype.JobRow
-	var args workArgs
-	if work.job != nil {
-		row, args = work.job.JobRow, work.job.Args
-	}
-	return downloads.NewStagingAttempt(work.app.downloadStaging(), work.fence, row,
-		args.Target, args.TorrentTarget, args.Action, args.Requester, jobKind(args),
-		work.complete,
-		func(ctx context.Context, tx *store.Tx, action string, target *string, delay time.Duration) error {
-			args := work.job.Args
-			args.Action = action
-			if target != nil {
-				args.TorrentTarget = *target
-			}
-			_, err := work.app.enqueue(ctx, tx, args, delay)
-			return err
-		},
-		fileclass.Classify,
-		publishDownloadRow, stagingSubject, work.leaveHold, work.continueImport)
+	return work.tvAttempt().Staging()
 }
 
 func (work attempt) settleCompletion(ctx context.Context, row *ent.Download, storage string) (bool, error) {

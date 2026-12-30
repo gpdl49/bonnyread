@@ -2,7 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
-	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	tvkind "github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
 	"encoding/json"
@@ -72,7 +72,7 @@ func jobLibraryScope(scope access.Scope, kind, roots string) jobs.Predicate {
 
 func (app *App) jobAccess(ctx context.Context, catalog *ent.Client, p access.Principal) (visible, cancel jobs.Predicate, err error) {
 	origin := []jobs.Predicate{jobWhere("1=0")}
-	for _, permission := range []string{"library:create", tv.SearchPermission, tv.GrabPermission, tvImportPermission} {
+	for _, permission := range []string{"library:create", tvkind.SearchPermission, tvkind.GrabPermission, tvkind.ImportPermission} {
 		if !p.Can(permission) {
 			continue
 		}
@@ -103,7 +103,7 @@ func (app *App) jobAccess(ctx context.Context, catalog *ent.Client, p access.Pri
 			jobAnd(jobWhere("job_type='tv_season_search'"), jobLibraryScope(scope, access.KindTV, jobSeasonRoot)),
 		)
 		origin = append(origin, jobAnd(jobWhere("permission=? AND creator<>'' AND kind IN ('first_live','tv_pack_submission')", permission), jobOr(movie, tv)))
-		if permission == tvImportPermission {
+		if permission == tvkind.ImportPermission {
 			origin = append(origin, jobAnd(jobWhere("permission=? AND creator<>'' AND kind='library_scan'", permission),
 				jobOr(
 					jobLibraryScope(scope, access.KindMovie, "SELECT id FROM root_folders WHERE id=jobs.target_id AND media_kind='movie'"),
@@ -152,7 +152,7 @@ func workflowJobMetadata(ctx context.Context, args workArgs) []byte {
 	switch operation {
 	case "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch":
 		if args.Action == "search" || args.Action == workflow.TVSearchAction || args.Action == tvSeasonSearchAction {
-			permission = tv.SearchPermission
+			permission = tvkind.SearchPermission
 		}
 	case "monitorMovie":
 		if args.Action == "search" {
@@ -160,11 +160,11 @@ func workflowJobMetadata(ctx context.Context, args workArgs) []byte {
 		}
 	case "grabRelease", "grabTVRelease":
 		if args.Action == "submit" || args.Action == tvSubmitAction {
-			permission = tv.GrabPermission
+			permission = tvkind.GrabPermission
 		}
 	case "reindexLibrary", "retryTVImport":
 		if args.Action == "reindex" || args.Action == tvImportAction {
-			permission = tvImportPermission
+			permission = tvkind.ImportPermission
 		}
 	}
 	return jobOriginMetadata(ctx, permission, "")

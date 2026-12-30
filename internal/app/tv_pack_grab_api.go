@@ -62,7 +62,7 @@ func (app *App) grabTVSeasonPack(ctx context.Context, tx *store.Tx, job *riverty
 		return httpapi.Reply{}, tvProblem(tvPackGrabProblem(err))
 	}
 	if created {
-		if err := publishTVDownload(ctx, tx, row, "created"); err != nil {
+		if err := tv.PublishDownload(ctx, tx, row, "created"); err != nil {
 			return httpapi.Reply{}, err
 		}
 	}

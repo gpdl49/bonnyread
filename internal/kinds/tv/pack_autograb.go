@@ -44,7 +44,7 @@ func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *S
 	if err := s.captureNZBFastTarget(ctx, tx, pack); err != nil {
 		return nil, "", err
 	}
-	if err := s.publishDownload(ctx, tx, pack, "created"); err != nil {
+	if err := PublishDownload(ctx, tx, pack, "created"); err != nil {
 		return nil, "", err
 	}
 	if err := s.enqueuePack(ctx, tx, pack.ID); err != nil {

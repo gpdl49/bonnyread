@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
@@ -62,7 +64,7 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 		return principal.Can(kind.Permission) && principal.Can("notification:manage"), nil
 	}
 	if source.Subject.Kind == access.KindTV {
-		return tvNotificationAudience(ctx, catalog, principal, kind, source)
+		return tv.NotificationAudience(ctx, catalog, principal, kind, source)
 	}
 	if source.Subject.Kind == profiles.ProfileDatabaseTarget {
 		// Profile permissions are not scoped to libraries or owners.

@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -118,7 +120,7 @@ func TestHardRestartOnLastTVImportAttempt(t *testing.T) {
 	h.shutdown()
 	h.inspect(func(catalog *ent.Client) {
 		blocked := catalog.Download.Query().OnlyX(h.ctx)
-		if blocked.Detail != tvRetriesExhausted {
+		if blocked.Detail != tv.ImportRetriesExhausted {
 			t.Errorf("blocked import detail = %q", blocked.Detail)
 		}
 		wantFrozen(t, row, blocked)

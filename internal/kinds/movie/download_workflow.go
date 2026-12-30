@@ -36,7 +36,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 )
 
-const ObservationDelay = 2 * time.Second
+const ObservationDelay = workflow.ObservationDelay
 
 var errUnsafeImportName = errors.New("movie naming produced no usable library path")
 

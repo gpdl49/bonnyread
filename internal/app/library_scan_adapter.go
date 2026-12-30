@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 	"log/slog"
 
@@ -37,9 +39,11 @@ func (app *App) newScanService() *scanning.Service {
 		Parser: func() releaseparser.Engine { return app.releaseParser },
 		MovieCatalog: func(ctx context.Context, root *ent.RootFolder, input *libraryscan.Input) error {
 			return moviework.ScanCatalog(ctx, app.store.Catalog, root, input)
-		}, TVCatalog: app.tvScanCatalog, Subtitles: app.subtitleObserver,
+		}, TVCatalog: func(ctx context.Context, root *ent.RootFolder, input *libraryscan.Input) error {
+			return tv.ScanCatalog(ctx, app.store.Catalog, root, input)
+		}, Subtitles: app.subtitleObserver,
 		EvidenceName: scanEvidenceName, ProbeFile: app.probeFile, FileQuality: fileQuality, FollowSlotPath: moviework.FollowSlotPath, FileDeletedNotice: fileDeletedNotice,
-		LinkTV: app.linkTVFile, LinkMovie: moviework.LinkScannedFile, PublishTVCoverage: publishTVCoverage, PublishFiles: moviework.PublishFiles,
+		LinkTV: tv.LinkScannedFile, LinkMovie: moviework.LinkScannedFile, PublishTVCoverage: tv.PublishCoverage, PublishFiles: moviework.PublishFiles,
 		ExtraDeleted: func(ctx context.Context, tx *store.Tx, row *ent.CatalogFileExtra, rootID string) error {
 			return importing.NotifyExtra(ctx, tx, contract.ExtraDeleted, "library_scan", row, rootID)
 		},

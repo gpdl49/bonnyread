@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 
 	"github.com/gpdl49/bonnyread/internal/kinds/movie"
@@ -23,7 +25,7 @@ func (app *App) namingService() *namingsvc.Service {
 		MovieEntries: func(ctx context.Context, tx *store.Tx, plan *namingsvc.RenamePlan) (string, error) {
 			return movie.RenameEntries(ctx, app.releaseParser, tx, plan)
 		},
-		TVEntries: tvRenameEntries, RenameScope: renameScope,
+		TVEntries: tv.RenameEntries, RenameScope: renameScope,
 		SuppressWatch: app.SuppressWatch, PublishFiles: movie.PublishFiles,
 		MoviePreviews: namingsvc.MoviePreviews{Movies: catalogrow.AllMovies, Inputs: func(ctx context.Context, client *ent.Client, rows []*catalogrow.Movie) ([]namingsvc.MoviePreviewInput, error) {
 			return movie.MoviePreviewInputs(ctx, app.releaseParser, client, rows)

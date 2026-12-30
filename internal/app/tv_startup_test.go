@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 
 	"github.com/google/uuid"
@@ -151,12 +153,12 @@ func queueTVImport(f tvImportFixture) string {
 	f.Helper()
 	ctx := f.Context()
 	row, storage := f.download(tvImportRelease, tvImportFile)
-	payload, err := f.app.inspectTVImport(ctx, row, storage)
+	payload, err := (attempt{app: f.app}).tvAttempt().InspectImport(ctx, row, storage)
 	f.must(err)
 	journal, err := f.plan(payload)
 	f.must(err)
 	f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
-		if _, _, err := tx.RecordTVObservation(ctx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseImporting, Journal: &journal}); err != nil {
+		if _, _, err := tvcatalog.RecordTVObservation(ctx, tx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseImporting, Journal: &journal}); err != nil {
 			return err
 		}
 		_, err := f.app.enqueue(ctx, tx, workArgs{Action: tvImportAction, Target: row.ID, Owner: "fixture-owner"}, 0)

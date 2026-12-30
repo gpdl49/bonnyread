@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/kinds/movie"
 )
 
@@ -35,7 +36,7 @@ func (work attempt) movieAttempt() *movie.DownloadAttempt {
 		RememberUsenetOutage: rememberUsenetOutage,
 
 		PolicyFailed:           work.policyFailed,
-		BlocklistNativeFailure: blocklistNativeFailure,
+		BlocklistNativeFailure: downloads.BlocklistNativeFailure,
 		RedownloadTargets:      app.requestTargetRedownloads,
 		PlanFailedCleanup:      app.planFailedUsenetCleanup,
 		PlanImportedCleanup:    app.planImportedUsenetCleanup,

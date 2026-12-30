@@ -1,4 +1,4 @@
-package app
+package tv
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
 
@@ -30,12 +32,12 @@ import (
 // series (IMP-079 item 3) and sends file.imported. A refusal (the episodes
 // gained a file or left the series since the walk) skips the file: the next
 // scan lists it as unmapped.
-func (app *App) linkTVFile(ctx context.Context, tx *store.Tx, rootID string, link libraryscan.Link, key string) (bool, error) {
+func LinkScannedFile(ctx context.Context, tx *store.Tx, rootID string, link libraryscan.Link, key string) (bool, error) {
 	episodes := make([]int64, 0, len(link.Episodes))
 	for _, episode := range link.Episodes {
 		episodes = append(episodes, episode.ItemID)
 	}
-	file, err := tx.RecordTVFileInPlace(ctx, store.TVFileInput{RootID: rootID, Path: link.Path, SizeBytes: link.Size,
+	file, err := tvcatalog.RecordTVFileInPlace(ctx, tx, tvcatalog.TVFileInput{RootID: rootID, Path: link.Path, SizeBytes: link.Size,
 		MtimeNs: link.MtimeNs, FileKey: key, Source: catalogfile.SourceRescan, Transfer: catalogfile.TransferInPlace,
 		TitleSlotID: link.ItemID, EpisodeIDs: episodes})
 	switch {
@@ -87,16 +89,16 @@ func notifyTVInPlaceImport(ctx context.Context, tx *store.Tx, file *ent.CatalogF
 	})
 }
 
-// publishTVCoverage re-derives the coverage of TV ItemSlots whose files a
+// PublishCoverage re-derives the coverage of TV ItemSlots whose files a
 // scan changed and publishes each change. Monitoring is never changed
 // (IMP-080): a missing episode file makes a monitored episode wanted again.
-func publishTVCoverage(ctx context.Context, tx *store.Tx, affected map[int64]bool) error {
+func PublishCoverage(ctx context.Context, tx *store.Tx, affected map[int64]bool) error {
 	ids := make([]int64, 0, len(affected))
 	for id := range affected {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	changed, err := tx.RefreshTVCoverage(ctx, ids...)
+	changed, err := tvcatalog.RefreshTVCoverage(ctx, tx, ids...)
 	if err != nil {
 		return err
 	}
@@ -113,8 +115,8 @@ func publishTVCoverage(ctx context.Context, tx *store.Tx, affected map[int64]boo
 
 // missingTVFiles lists the missing TV episode files in roots with their
 // series and episode numbers (DOM-064).
-func (app *App) missingTVFiles(ctx context.Context, roots []string) ([]scanning.MissingFile, error) {
-	files, err := libraryrepo.TVFiles(ctx, app.store.Catalog, catalogfile.RootFolderIDIn(roots...), catalogfile.StateEQ(catalogfile.StateMissing))
+func MissingFiles(ctx context.Context, catalog *ent.Client, roots []string) ([]scanning.MissingFile, error) {
+	files, err := libraryrepo.TVFiles(ctx, catalog, catalogfile.RootFolderIDIn(roots...), catalogfile.StateEQ(catalogfile.StateMissing))
 	if err != nil || len(files) == 0 {
 		return nil, err
 	}
@@ -123,11 +125,11 @@ func (app *App) missingTVFiles(ctx context.Context, roots []string) ([]scanning.
 	for _, file := range files {
 		since := file.MissingSince.UTC()
 		row := scanning.MissingFile{Id: strconv.FormatInt(file.ID, 10), RootId: file.RootFolderID, Path: file.Path,
-			SizeBytes: file.SizeBytes, MissingSince: since, DeleteAfter: since.Add(scanGrace), MediaKind: &kind}
+			SizeBytes: file.SizeBytes, MissingSince: since, DeleteAfter: since.Add(libraryscan.DefaultGrace), MediaKind: &kind}
 		if len(file.EpisodeIDs) != 0 {
 			row.ItemId = strconv.FormatInt(file.EpisodeIDs[0], 10)
 		}
-		infos, err := app.store.Catalog.EpisodeInfo.Query().Where(episodeinfo.HasItemWith(item.IDIn(file.EpisodeIDs...))).
+		infos, err := catalog.EpisodeInfo.Query().Where(episodeinfo.HasItemWith(item.IDIn(file.EpisodeIDs...))).
 			WithSeason(func(q *ent.EntityQuery) { q.WithParent() }).All(ctx)
 		if err != nil {
 			return nil, err

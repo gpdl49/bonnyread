@@ -35,16 +35,16 @@ func (app *App) authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id strin
 	}
 	operator, err := app.tvSearch().ReloadPackPrincipal(ctx, tx.Catalog, requestPrincipal(ctx).UserID)
 	if errors.Is(err, tv.ErrPackUnavailable) {
-		return nil, &access.ScopeDenied{Permission: tvImportPermission, Detail: "TV pack recovery requires an active operator."}
+		return nil, &access.ScopeDenied{Permission: tv.ImportPermission, Detail: "TV pack recovery requires an active operator."}
 	}
 	if err != nil {
 		return nil, err
 	}
 	check := func(target access.Target) error {
-		if err := authorizeTarget(ctx, tvImportPermission, target); err != nil {
+		if err := authorizeTarget(ctx, tv.ImportPermission, target); err != nil {
 			return err
 		}
-		return authorizeTarget(operator, tvImportPermission, target)
+		return authorizeTarget(operator, tv.ImportPermission, target)
 	}
 	if err := check(target); err != nil {
 		return nil, err

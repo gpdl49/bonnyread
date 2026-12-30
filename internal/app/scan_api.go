@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -106,7 +108,9 @@ func (app *App) ListMissingFiles(ctx context.Context, rootID string) (gen.Missin
 	defer cancel()
 	values, err := app.scanService().ListMissingFiles(ctx, rootID, app.scanRootVisibility(ctx), func(ctx context.Context, roots []string) ([]scanning.MissingFile, error) {
 		return movie.MissingFiles(ctx, app.store.Catalog, roots, scanGrace)
-	}, app.missingTVFiles)
+	}, func(ctx context.Context, roots []string) ([]scanning.MissingFile, error) {
+		return tv.MissingFiles(ctx, app.store.Catalog, roots)
+	})
 	return httpapi.MissingFilesToWire(values), err
 }
 

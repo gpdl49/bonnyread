@@ -1,4 +1,4 @@
-package app
+package tv
 
 import (
 	"context"
@@ -17,29 +17,29 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
-type tvRequestExecutionOptions struct {
+type RequestExecutionOptions struct {
 	Preset                   string
 	SearchOnFulfil           bool
 	SearchOnAddForNewFollows bool
 	AuthorizedRootID         string
 }
 
-// tvRequestSearchTarget identifies a candidate for the caller's transactional
+// RequestSearchTarget identifies a candidate for the caller's transactional
 // acquisition and replay handling. The executor does not queue a search.
-type tvRequestSearchTarget struct{ ItemSlotID int64 }
+type RequestSearchTarget struct{ ItemSlotID int64 }
 
-// executeTVRequestPlan applies library effects in the caller's authorized
+// ExecuteRequestPlan applies library effects in the caller's authorized
 // transaction. It returns a deferred error only before its first write. The caller must return any error to roll back and complete
 // any requested searches before recording fulfilment or a successful receipt.
-func executeTVRequestPlan(ctx context.Context, tx *store.Tx, intent request.Intent, plan *tvRequestPlan, opts tvRequestExecutionOptions) ([]tvRequestSearchTarget, error) {
-	current, err := planTVRequest(ctx, tx, intent, opts.Preset, opts.SearchOnFulfil)
+func ExecuteRequestPlan(ctx context.Context, tx *store.Tx, intent request.Intent, plan *RequestPlan, opts RequestExecutionOptions, inspect RootInspection) ([]RequestSearchTarget, error) {
+	current, err := PlanRequest(ctx, tx, intent, opts.Preset, opts.SearchOnFulfil)
 	if err != nil {
 		return nil, err
 	}
 	if !reflect.DeepEqual(current, plan) {
 		return nil, errors.New("TV request plan differs from the current catalog scope")
 	}
-	input, err := resolveRequestTVPlacement(ctx, tx, current, opts.AuthorizedRootID)
+	input, err := resolveRequestPlacement(ctx, tx, current, opts.AuthorizedRootID, inspect)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func executeTVRequestPlan(ctx context.Context, tx *store.Tx, intent request.Inte
 			return nil, err
 		}
 	}
-	var searches []tvRequestSearchTarget
+	var searches []RequestSearchTarget
 	for _, season := range current.Seasons {
 		if err := ensurePlannedFollow(ctx, tx, season.SeasonID, current, opts.SearchOnAddForNewFollows); err != nil {
 			return nil, err
@@ -71,7 +71,7 @@ func executeTVRequestPlan(ctx context.Context, tx *store.Tx, intent request.Inte
 				return nil, err
 			}
 			if current.SearchOnFulfil {
-				searches = append(searches, tvRequestSearchTarget{ItemSlotID: slot.ID})
+				searches = append(searches, RequestSearchTarget{ItemSlotID: slot.ID})
 			}
 		}
 	}
@@ -80,7 +80,7 @@ func executeTVRequestPlan(ctx context.Context, tx *store.Tx, intent request.Inte
 
 // An existing Follow owns its search-on-add setting. The all preset requires
 // its admission and monitoring policies to admit and monitor new members.
-func ensurePlannedFollow(ctx context.Context, tx *store.Tx, id int64, plan *tvRequestPlan, searchOnAdd bool) error {
+func ensurePlannedFollow(ctx context.Context, tx *store.Tx, id int64, plan *RequestPlan, searchOnAdd bool) error {
 	policy := tvcatalog.TVFollowPolicy{Admission: follow.AdmissionAll, Monitor: follow.MonitorAll, SearchOnAdd: searchOnAdd}
 	_, _, err := tvcatalog.EnsureTVFollow(ctx, tx, id, plan.SlotID, policy, plan.IncludeSpecials)
 	if !errors.Is(err, catalogrow.ErrTVFollowConflict) {
@@ -96,7 +96,7 @@ func ensurePlannedFollow(ctx context.Context, tx *store.Tx, id int64, plan *tvRe
 	return err
 }
 
-func resolveRequestTVPlacement(ctx context.Context, tx *store.Tx, plan *tvRequestPlan, authorizedRoot string) (store.TVMonitoringInput, error) {
+func resolveRequestPlacement(ctx context.Context, tx *store.Tx, plan *RequestPlan, authorizedRoot string, inspect RootInspection) (store.TVMonitoringInput, error) {
 	input := store.TVMonitoringInput{SeriesID: plan.SeriesID, SlotDefinitionID: plan.SlotID, Monitored: true}
 	current, err := tx.Catalog.TitleSlot.Query().Where(titleslot.SlotDefinitionIDEQ(plan.SlotID), titleslot.HasTitleWith(title.EntityIDEQ(plan.SeriesID))).Only(ctx)
 	switch {
@@ -109,25 +109,25 @@ func resolveRequestTVPlacement(ctx context.Context, tx *store.Tx, plan *tvReques
 		}
 		input.RootFolderID, input.QualityProfileID, input.Path = current.RootFolderID, current.QualityProfileID, current.Path
 	case ent.IsNotFound(err):
-		if authorizedRoot != tvMonitoringRootID {
+		if authorizedRoot != MonitoringRootID {
 			return input, &request.BlockedFulfilment{Denial: request.Problem(404, "not_found", "Not found."), Reason: request.RequestFulfilmentReasonPlacementChanged}
 		}
 		// Reuse the configured P1 monitoring policy for a new placement.
-		if plan.SlotID != tvMonitoringSlotID {
+		if plan.SlotID != MonitoringSlotID {
 			return input, request.BlockFulfilment(request.RequestFulfilmentReasonPlacementInvalid, "The series has no placement in this slot, and the slot has no placement defaults.")
 		}
-		record, err := tvSeriesRecord(ctx, tx.Catalog, plan.SeriesID)
+		record, err := SeriesRecord(ctx, tx.Catalog, plan.SeriesID)
 		if err != nil {
 			return input, err
 		}
-		profile, err := configuredTVProfile(ctx, tx.Catalog)
+		profile, err := ConfiguredProfile(ctx, tx.Catalog)
 		if ent.IsNotFound(err) {
 			return input, store.ErrTVMonitoringProfileUnavailable
 		}
 		if err != nil {
 			return input, err
 		}
-		input = configuredTVPlacement(plan.SeriesID, record.Value)
+		input = ConfiguredPlacement(plan.SeriesID, record.Value)
 		input.QualityProfileID, input.Monitored = profile.ID, true
 	default:
 		return input, err
@@ -139,7 +139,7 @@ func resolveRequestTVPlacement(ctx context.Context, tx *store.Tx, plan *tvReques
 	if err != nil {
 		return input, err
 	}
-	if issue, _ := inspectRoot(root); issue != "" {
+	if issue, _ := inspect(root); issue != "" {
 		return input, request.DeferFulfilment(request.RequestFulfilmentReasonStorageUnavailable, "The series root is unavailable.")
 	}
 	return input, nil

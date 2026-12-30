@@ -180,7 +180,7 @@ func TestCompleteTVImportRefusals(t *testing.T) {
 			if _, _, err := tx.CompleteTVImport(ctx, row.ID, row.Version, store.FileTransfer{}); !errors.Is(err, store.ErrTVImportPathTaken) {
 				t.Errorf("taken path: %v", err)
 			}
-			_, _, err := tx.RecordTVObservation(ctx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseImportBlocked, Detail: "library_path_conflict"})
+			_, _, err := RecordTVObservation(ctx, tx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseImportBlocked, Detail: "library_path_conflict"})
 			return err
 		}); err != nil {
 			t.Fatal(err)

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -77,7 +79,7 @@ func seedShutdownNode(ctx context.Context, core *App) error {
 		return errors.New("could not acquire fixture lease")
 	}
 	return core.scheduler.EnsureSystem(ctx, schedule.Def{
-		Key: shutdownFixtureKey, Kind: tvImportRecoveryArgs{}.Kind(), SpecKind: schedule.Interval,
+		Key: shutdownFixtureKey, Kind: tv.ImportRecoveryArgs{}.Kind(), SpecKind: schedule.Interval,
 		Spec: "1h", NodeID: core.nodeID,
 	})
 }

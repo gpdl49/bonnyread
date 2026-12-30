@@ -3,8 +3,9 @@ package app
 import (
 	"context"
 	"path/filepath"
-	"sync/atomic"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/extract"
@@ -86,8 +87,8 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 		sources.SourceCheck{Resolver: app.Credentials, Sources: app.metadataSources, Now: app.clock},
 		app.federation.OIDCHealthCheck(),
 		sources.TermsCheck{Repository: metadatarepo.New(app.store), Resolver: app.Credentials},
-		tvRootCheck{app: app, logged: new(atomic.Value)},
-		tvClientCheck{app: app},
+		tv.NewRootHealthCheck(app.store, inspectTVRoot),
+		tv.NewClientHealthCheck(app.store, func() tv.UsenetObserver { return app.downloader }, func() string { return app.downloadDir }),
 		health.EventLogLagCheck{Read: app.store.ChangeLogLag},
 		node.MixedVersionsCheck{DB: app.store.State.DB},
 		node.ToolMissingCheck{DB: app.store.State.DB, Extra: app.probeWaitingImports},
