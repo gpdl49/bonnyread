@@ -69,10 +69,10 @@ func (app *Service) ConfigureIRC(nodeID, holderNode string) {
 }
 
 func (app *Service) StartIRC(ctx context.Context) {
-	service := app.irc
-	if service == nil {
+	if app == nil || app.irc == nil {
 		return
 	}
+	service := app.irc
 	service.mu.Lock()
 	defer service.mu.Unlock()
 	if service.cancel != nil {
