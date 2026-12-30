@@ -109,11 +109,16 @@ func (app *Service) ApproveUserRequest(ctx context.Context, p access.Principal, 
 // series or season request whose root is unavailable, is approved without a
 // stamp. Its job commits with it.
 func (app *Service) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent.Intent, actor, permission string) (*ent.Intent, error) {
-	scope, err := app.kinds.ResolveApproval(ctx, tx, row)
+	kind := app.kindForIntent(row)
+	scope := request.FulfilmentScope{Intent: row}
+	var err error
+	if repo.IsMovie(row) || row.EntityID != nil {
+		scope, err = kind.ResolveApproval(ctx, tx, row)
+	}
 	if err != nil {
 		return nil, err
 	}
-	err = app.kinds.ApplyPending(ctx, tx, scope)
+	err = kind.ApplyPending(ctx, tx, scope)
 	var waiting *request.DeferredFulfilment
 	if errors.As(err, &waiting) {
 		err = nil

@@ -245,21 +245,28 @@ func (s *Search) movieTargetAttached(ctx context.Context, tx *store.Tx, row *ent
 	return row, jobs.Jobs[0], nil
 }
 
-func (s *Search) Dispatch(backlog bool) func(context.Context, *store.Tx, *ent.SearchIntent, *ent.ItemSlot, time.Time) (string, string, error) {
-	return func(ctx context.Context, tx *store.Tx, intent *ent.SearchIntent, _ *ent.ItemSlot, _ time.Time) (string, string, error) {
-		id, err := uuid.NewV7()
-		if err != nil {
-			return "", "", err
-		}
-		searchID := id.String()
-		if err := tx.Catalog.Search.Create().SetID(searchID).SetItemID(intent.ItemID).Exec(ctx); err != nil {
-			return "", "", err
-		}
-		_, err = s.enqueue(ctx, tx, workflow.Args{Action: "search", ItemID: intent.ItemID, Target: searchID,
-			Owner: s.owner(), Automatic: true, Backlog: backlog}, 0)
-		return searchID, "", err
-	}
+func (s *Search) StartAutomaticSearch(ctx context.Context, tx *store.Tx, intent *ent.SearchIntent, _ *ent.ItemSlot, _ time.Time) (string, string, error) {
+	return s.dispatch(ctx, tx, intent, false)
 }
+
+func (s *Search) StartBacklogSearch(ctx context.Context, tx *store.Tx, intent *ent.SearchIntent, _ *ent.ItemSlot, _ time.Time) (string, string, error) {
+	return s.dispatch(ctx, tx, intent, true)
+}
+
+func (s *Search) dispatch(ctx context.Context, tx *store.Tx, intent *ent.SearchIntent, backlog bool) (string, string, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return "", "", err
+	}
+	searchID := id.String()
+	if err := tx.Catalog.Search.Create().SetID(searchID).SetItemID(intent.ItemID).Exec(ctx); err != nil {
+		return "", "", err
+	}
+	_, err = s.enqueue(ctx, tx, workflow.Args{Action: "search", ItemID: intent.ItemID, Target: searchID,
+		Owner: s.owner(), Automatic: true, Backlog: backlog}, 0)
+	return searchID, "", err
+}
+
 func notFound(err error, detail string) error {
 	if ent.IsNotFound(err) {
 		return problem(404, "not_found", detail)

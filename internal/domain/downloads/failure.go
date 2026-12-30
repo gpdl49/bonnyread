@@ -19,13 +19,20 @@ type FailureClient struct {
 	TorrentTarget string
 }
 
-// failDownload applies the DLD-089 options to a Download that the caller has
+type Failures struct {
+	db          *store.Store
+	enqueueSeed func(context.Context, *store.Tx, *ent.Download, time.Duration) error
+}
+
+func NewFailures(db *store.Store, enqueueSeed func(context.Context, *store.Tx, *ent.Download, time.Duration) error) *Failures {
+	return &Failures{db: db, enqueueSeed: enqueueSeed}
+}
+
+// FailDownload applies the DLD-089 options to a Download that the caller has
 // moved to failed, in the same transaction: the blocklist entry, the torrent
 // client disposition and the redownload. NZBFast removal is planned by
 // planFailedUsenetCleanup (DLD-104).
-func FailDownload(ctx context.Context, tx *store.Tx, row *ent.Download, client FailureClient, reason string, options policy.ActionParams,
-	enqueueSeed func(context.Context, *store.Tx, *ent.Download, time.Duration) error,
-	requestSearch func(context.Context, *store.Tx, string, time.Time) error) error {
+func (f *Failures) FailDownload(ctx context.Context, tx *store.Tx, row *ent.Download, client FailureClient, reason string, options policy.ActionParams) error {
 	if !client.Torrent && reason == nzbfast.DetailEncrypted {
 		if err := tx.Catalog.DownloadEvent.Create().SetDownloadID(row.ID).SetType("failed").SetReason(reason).Exec(ctx); err != nil {
 			return err
@@ -62,12 +69,16 @@ func FailDownload(ctx context.Context, tx *store.Tx, row *ent.Download, client F
 		return err
 	}
 	if seed {
-		if err := enqueueSeed(ctx, tx, updated, 0); err != nil {
+		if err := f.enqueueSeed(ctx, tx, updated, 0); err != nil {
 			return err
 		}
 	}
 	if options.Search {
-		return requestSearch(ctx, tx, row.ID, now)
+		return f.RedownloadTargets(ctx, tx, row.ID, now)
 	}
 	return nil
+}
+
+func (f *Failures) RedownloadTargets(ctx context.Context, tx *store.Tx, id string, now time.Time) error {
+	return RequestTargetRedownloads(ctx, f.db, tx, id, now)
 }

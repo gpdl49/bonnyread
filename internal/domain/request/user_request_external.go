@@ -14,7 +14,18 @@ func (app *Service) lookupExternal(ctx context.Context, principal access.Princip
 	if err := AuthorizeRequestHandoff(principal, target.MediaKind); err != nil {
 		return nil, err
 	}
-	return app.kinds.LookupExternal(ctx, target, app.refuseExcludedRef)
+	// TMDb ids use TMDb's type names; TVDB series use "series".
+	namespace, kind := "series", app.tv
+	switch {
+	case target.MediaKind == access.KindMovie:
+		namespace, kind = "movie", app.movie
+	case target.Provider == "tmdb":
+		namespace = "tv"
+	}
+	if err := app.refuseExcludedRef(ctx, target.Provider, namespace, target.ID); err != nil {
+		return nil, err
+	}
+	return kind.LookupExternal(ctx, target, app.refuseExcludedRef)
 }
 
 func (app *Service) refuseExcludedRef(ctx context.Context, provider, namespace, value string) error {

@@ -7,7 +7,6 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"context"
-	"time"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
@@ -21,20 +20,14 @@ import (
 func (app *App) policyFailed(work workflow.Attempt, ctx context.Context, tx *store.Tx, row *ent.Download, subject downloads.PolicySubject, reason string, options policy.ActionParams) error {
 	// Automatic grabs search again if the policy asks for it.
 	options.Search = options.Search && work.Job.Args.Requester == ""
-	return app.failDownload(ctx, tx, row, downloads.FailureClient{
+	return app.downloadFailures().FailDownload(ctx, tx, row, downloads.FailureClient{
 		Torrent: subject.Caps.Protocol == dlclient.Torrent, Blackhole: subject.Blackhole,
 		TorrentTarget: work.Job.Args.TorrentTarget,
 	}, reason, options)
 }
 
-// R8d composes queue dispatch and the shared failure operation.
-func (app *App) failDownload(ctx context.Context, tx *store.Tx, row *ent.Download, client downloads.FailureClient, reason string, options policy.ActionParams) error {
-	return downloads.FailDownload(ctx, tx, row, client, reason, options, app.enqueueSeed, app.requestTargetRedownloads)
-}
-
-// R8d composes the shared redownload operation.
-func (app *App) requestTargetRedownloads(ctx context.Context, tx *store.Tx, id string, now time.Time) error {
-	return downloads.RequestTargetRedownloads(ctx, app.store, tx, id, now)
+func (app *App) downloadFailures() *downloads.Failures {
+	return downloads.NewFailures(app.store, app.enqueueSeed)
 }
 
 // runningPolicyClocks lists a download's running clocks with the threshold

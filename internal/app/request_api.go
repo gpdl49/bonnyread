@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"github.com/gpdl49/bonnyread/internal/kinds/movie"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
@@ -100,15 +102,9 @@ func (app *App) setupRequests() {
 		func(ctx context.Context, permission string, work func(*store.Tx, *identity.AuditSink, *ent.User) error) error {
 			return app.credentials.UserChange(ctx, permission, work)
 		}, app.clock,
-		requestpolicy.KindActions{
-			LookupExternal:  app.resolveRequestTarget,
-			CheckSupport:    checkRequestSupport,
-			ResolveApproval: resolveRequestApproval,
-			ApplyPending:    app.applyPendingRequest,
-			CheckRetry:      checkRequestRetry,
-			ApplyApproved:   app.applyApprovedRequest,
-			InspectRoot:     requestRootIssue,
-		}, requestpolicy.DiscoverySources{Search: app.searchRequestMetadata, Resolve: app.resolveRequestMetadata}, requestapi.WireFormat(),
+		movie.NewRequests(app.movieSearch, app.movieCatalogue, availableDirectoryBytes, movieProblem),
+		tv.NewRequests(app.tvSearch, app.tvCatalogue, inspectTVRoot, tvProblem), requestRootIssue,
+		requestpolicy.DiscoverySources{Search: app.searchRequestMetadata, Resolve: app.resolveRequestMetadata}, requestapi.WireFormat(),
 	)
 	app.store.AvailabilityObserver = app.requests.BeforeAvailabilityChange
 	app.requestBackend = requestapi.NewServiceBackend(app.requests, app.AuditDenied)

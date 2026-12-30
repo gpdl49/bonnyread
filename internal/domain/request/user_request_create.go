@@ -261,7 +261,11 @@ func (app *Service) CheckSupport(ctx context.Context, tx *store.Tx, requester st
 	if excluded {
 		return problem(409, "request_excluded", "This title is excluded from requests.")
 	}
-	return app.kinds.CheckSupport(ctx, tx, requester, scope, request.AdmissionChoices{
+	kind := app.tv
+	if scope.Kind == slotdefinition.MediaKindMovie && scope.ItemID != 0 {
+		kind = app.movie
+	}
+	return kind.CheckSupport(ctx, tx, requester, scope, request.AdmissionChoices{
 		Preset: body.Preset, SearchOnFulfil: body.SearchOnFulfil, IncludeSpecials: body.IncludeSpecials,
 	})
 }
