@@ -582,3 +582,7 @@ func TestTorrentClientPollAndUnmanaged(t *testing.T) {
 		}
 	})
 }
+
+func defaultSeedingSettings() gen.TorrentSeedingSettings {
+	return seedSettingsResponse(torrenttransport.DefaultSeedSettings())
+}

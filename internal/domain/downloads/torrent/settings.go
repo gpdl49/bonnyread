@@ -38,7 +38,7 @@ func SaveSettings(ctx context.Context, tx *store.Tx, config qbittorrent.Config, 
 	if hole != nil {
 		storedUser, storedSecret = "", ""
 	}
-	saved := defaultSeedingSettings()
+	saved := DefaultSeedSettings()
 	if current, err := ReadSettings(ctx, tx.Catalog); err != nil {
 		return SeedSettings{}, err
 	} else if current != nil {
@@ -88,8 +88,8 @@ func DeleteSettings(ctx context.Context, tx *store.Tx) (int, error) {
 	return tx.Catalog.TorrentClient.Delete().Where(torrentclient.IDEQ(MovieClientID)).Exec(ctx)
 }
 
-// defaultSeedingSettings are the schema defaults for a new client.
-func defaultSeedingSettings() SeedSettings {
+// DefaultSeedSettings are the schema defaults for a new client.
+func DefaultSeedSettings() SeedSettings {
 	return SeedSettings{Removal: "remove", SeedMode: "ratio_or_time",
 		SeedRatio: 1, SeedSeconds: 259200, StallPublicSeconds: 21600, StallPrivateSeconds: 86400, SeedPollSeconds: 300}
 }
