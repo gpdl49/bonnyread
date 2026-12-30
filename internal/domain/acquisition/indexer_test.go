@@ -86,6 +86,17 @@ func TestIndexerClassifiesErrorsWithoutCredentials(t *testing.T) {
 		{200, `<error code="500" description="synthetic-private-key"/>`, "rate_limited"},
 		{200, `<error code="900" description="temporary synthetic-private-key"/>`, "transient"},
 		{200, "<html>bad synthetic-private-key</html>", "definition"},
+		{200, `<error description="synthetic-private-key"/>`, "transient"},
+		{200, `<error code="invalid" description="invalid API key"/>`, "transient"},
+		{200, `<error code="200"/>`, "transient"},
+		{200, `<error code="201"/>`, "transient"},
+		{200, `<error code="202"/>`, "transient"},
+		{200, `<error code="203"/>`, "transient"},
+		{400, "", "transient"},
+		{401, "", "auth"},
+		{403, "", "auth"},
+		{404, "", "transient"},
+		{410, "", "transient"},
 		{429, "", "rate_limited"},
 		{503, "", "transient"},
 	} {
@@ -156,6 +167,10 @@ func TestZnabPayloadErrorsAndChallenge(t *testing.T) {
 				switch r.URL.Query().Get("id") {
 				case "deleted":
 					fmt.Fprint(w, `<error code="300" description="synthetic-passkey"/>`)
+				case "not-found":
+					w.WriteHeader(http.StatusNotFound)
+				case "gone":
+					w.WriteHeader(http.StatusGone)
 				case "challenge":
 					w.Header().Set("Server", "cloudflare")
 					w.WriteHeader(http.StatusForbidden)
@@ -189,6 +204,8 @@ func TestZnabPayloadErrorsAndChallenge(t *testing.T) {
 				class string
 			}{
 				{"deleted", &unavailable, "release_unavailable"},
+				{"not-found", &unavailable, "release_unavailable"},
+				{"gone", &unavailable, "release_unavailable"},
 				{"invalid", &invalid, "definition"},
 				{"auth", &auth, "auth"},
 				{"challenge", &backoff, "transient"},

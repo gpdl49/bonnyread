@@ -146,7 +146,10 @@ func (c *IndexerClient) get(ctx context.Context, target *url.URL, payload bool) 
 		Description string `xml:"description,attr"`
 	}
 	if xml.Unmarshal(data, &envelope) == nil && envelope.XMLName.Local == "error" {
-		code, _ := strconv.Atoi(envelope.Code)
+		code, err := strconv.Atoi(envelope.Code)
+		if err != nil || (code >= 200 && code <= 203) {
+			return nil, nil, &RequestError{Class: "transient"}
+		}
 		return nil, nil, classifyNewznab(code, envelope.Description, resp.Header.Get("Retry-After"), payload)
 	}
 	return data, httpx.Redactor(c.key, clearance), nil
@@ -171,18 +174,15 @@ func classifyIndexerHTTP(resp *http.Response, payload bool) error {
 		if payload {
 			return &RequestError{Class: "release_unavailable"}
 		}
-		return &RequestError{Class: "definition"}
-	default:
-		if resp.StatusCode >= 400 && resp.StatusCode < 500 && resp.StatusCode != http.StatusRequestTimeout {
-			return &RequestError{Class: "definition"}
-		}
-		return &RequestError{Class: "transient"}
 	}
+	return &RequestError{Class: "transient"}
 }
 
 func classifyNewznab(code int, description, retry string, payload bool) error {
 	message := strings.ToLower(description)
 	switch {
+	case code == 300 && payload:
+		return &RequestError{Class: "release_unavailable"}
 	case code >= 100 && code <= 104,
 		strings.Contains(message, "invalid api key"), strings.Contains(message, "invalid apikey"),
 		strings.Contains(message, "authentication failed"), strings.Contains(message, "login failed"):
@@ -190,10 +190,6 @@ func classifyNewznab(code int, description, retry string, payload bool) error {
 	case code == 500, strings.Contains(message, "limit reached"),
 		strings.Contains(message, "rate limit exceeded"), strings.Contains(message, "too many requests"):
 		return &RequestError{Class: "rate_limited", RetryAt: retryAfter(retry)}
-	case code == 300 && payload:
-		return &RequestError{Class: "release_unavailable"}
-	case code == 0 || (code >= 200 && code <= 203):
-		return &RequestError{Class: "definition"}
 	default:
 		return &RequestError{Class: "transient"}
 	}

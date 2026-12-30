@@ -67,3 +67,5 @@ func (e *RequestError) As(target any) bool {
 }
 
 func (*ErrPayloadInvalid) Unwrap() error { return &RequestError{Class: "definition"} }
+
+func (*ErrNeedsUser) Unwrap() error { return &RequestError{Class: "needs_user"} }

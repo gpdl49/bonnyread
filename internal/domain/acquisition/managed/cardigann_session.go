@@ -6,11 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/platform/claim"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -28,9 +28,6 @@ const (
 	// without logging in again; it matches the engine's login.test window.
 	cardigannSessionFresh = 30 * time.Minute
 )
-
-// errCaptchaPending stops logins while a stored captcha waits for the user.
-var errCaptchaPending = fmt.Errorf("cardigann: captcha pending: %w", engine.ErrNeedsUser)
 
 // cardigannSession binds one engine client to the indexer's shared
 // IndexerSession row (ACQ-118, ACQ-120, ACQ-122).
@@ -106,7 +103,7 @@ func (s *cardigannSession) gate(client *engine.Client) func(context.Context, fun
 				return false, err
 			}
 			if row.Captcha != nil {
-				return false, errCaptchaPending
+				return false, &acquisition.ErrNeedsUser{ChallengeID: row.Revision}
 			}
 			fresh := row.ObtainedAtMs > 0 && time.Since(time.UnixMilli(row.ObtainedAtMs)) < cardigannSessionFresh
 			if row.Revision != "" && row.Revision != s.revision && fresh {
@@ -122,7 +119,7 @@ func (s *cardigannSession) gate(client *engine.Client) func(context.Context, fun
 				if storeErr := s.storeCaptcha(ctx, held, client, captcha.Captcha); storeErr != nil {
 					return storeErr
 				}
-				return err
+				return &acquisition.ErrNeedsUser{ChallengeID: held.Holder}
 			case err != nil:
 				return err
 			}
