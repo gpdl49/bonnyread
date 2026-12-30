@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/irc"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
@@ -32,7 +33,7 @@ func (s *Search) evaluateFeed(ctx context.Context, tx *store.Tx, load managed.Lo
 		indexer := row.Edges.Indexer
 		release := row.Release
 		release.Download = links[strconv.Itoa(row.ID)]
-		if indexer == nil || !indexer.EnableRss || release.Download == "" ||
+		if indexer == nil || !indexer.EnableRss || release.Download == "" || release.Attributes[irc.AttrOrigin] == irc.OriginIRC ||
 			!acquisition.MatchesCategory(release.Categories, []int{acquisition.TVCategory}) {
 			continue
 		}
