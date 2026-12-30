@@ -25,6 +25,8 @@ const (
 	FieldSeasonNumber = "season_number"
 	// FieldEpisodeNumber holds the string denoting the episode_number field in the database.
 	FieldEpisodeNumber = "episode_number"
+	// FieldProviderDeleted holds the string denoting the provider_deleted field in the database.
+	FieldProviderDeleted = "provider_deleted"
 	// FieldAbsoluteNumber holds the string denoting the absolute_number field in the database.
 	FieldAbsoluteNumber = "absolute_number"
 	// FieldSceneSeason holds the string denoting the scene_season field in the database.
@@ -75,6 +77,7 @@ var Columns = []string{
 	FieldSeasonID,
 	FieldSeasonNumber,
 	FieldEpisodeNumber,
+	FieldProviderDeleted,
 	FieldAbsoluteNumber,
 	FieldSceneSeason,
 	FieldSceneEpisode,
@@ -108,6 +111,8 @@ var (
 	SeasonNumberValidator func(int) error
 	// EpisodeNumberValidator is a validator for the "episode_number" field. It is called by the builders before save.
 	EpisodeNumberValidator func(int) error
+	// DefaultProviderDeleted holds the default value on creation for the "provider_deleted" field.
+	DefaultProviderDeleted bool
 	// AbsoluteNumberValidator is a validator for the "absolute_number" field. It is called by the builders before save.
 	AbsoluteNumberValidator func(int) error
 	// SceneSeasonValidator is a validator for the "scene_season" field. It is called by the builders before save.
@@ -183,6 +188,11 @@ func BySeasonNumber(opts ...sql.OrderTermOption) OrderOption {
 // ByEpisodeNumber orders the results by the episode_number field.
 func ByEpisodeNumber(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEpisodeNumber, opts...).ToFunc()
+}
+
+// ByProviderDeleted orders the results by the provider_deleted field.
+func ByProviderDeleted(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProviderDeleted, opts...).ToFunc()
 }
 
 // ByAbsoluteNumber orders the results by the absolute_number field.

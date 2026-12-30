@@ -175,7 +175,8 @@ const TVTorrentPackUnsupported = "TorrentPackUnsupported"
 func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer, release acquisition.Release) evaluate.Decision {
 	id := managed.ManagedResultID(row.ID, release.Key)
 	if rawID := release.Attributes["tvdbid"]; rawID != "" {
-		if providerID, err := strconv.ParseInt(rawID, 10, 64); err != nil || providerID != snapshot.tvdbID {
+		value, err := strconv.ParseInt(rawID, 10, 64)
+		if err != nil || !slices.Contains(snapshot.providerIDs, strconv.FormatInt(value, 10)) {
 			return evaluate.Decision{ReleaseID: id, Verdict: evaluate.Reject, Findings: []evaluate.Finding{{
 				Stage: evaluate.StageMatch, Code: evaluate.SearchMismatch, Outcome: evaluate.Fail,
 				Params: map[string]any{"reason": "series_tvdb_id"},

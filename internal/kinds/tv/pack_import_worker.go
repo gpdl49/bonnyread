@@ -75,7 +75,27 @@ func (app *Packs) EnqueueImport(ctx context.Context, id string, principal access
 		if pack.RequesterID != nil && *pack.RequesterID != principal.UserID || principal.TOTPEnrolmentRequired {
 			return ErrPackUnavailable
 		}
-		if _, err := app.search.AuthorizePackGrab(ctx, tx.Catalog, pack.TitleSlotID, pack.RootFolderID, principal.UserID); err != nil {
+		placementRoot := pack.RootFolderID
+		if foldedPackPlacement(pack) {
+			slot, err := tx.Catalog.TitleSlot.Get(ctx, pack.TitleSlotID)
+			if err != nil {
+				return err
+			}
+			placementRoot = slot.RootFolderID
+			if placementRoot != pack.RootFolderID {
+				pinned, err := PackRootTarget(ctx, tx.Catalog, pack.RootFolderID)
+				if err != nil {
+					return err
+				}
+				if err := app.search.authorize(ctx, GrabPermission, pinned); err != nil {
+					return err
+				}
+				if _, err := app.search.currentPackPrincipal(ctx, tx.Catalog, principal.UserID, pinned); err != nil {
+					return err
+				}
+			}
+		}
+		if _, err := app.search.AuthorizePackGrab(ctx, tx.Catalog, pack.TitleSlotID, placementRoot, principal.UserID); err != nil {
 			return err
 		}
 		if row.Phase == download.PhaseImported {
@@ -133,7 +153,11 @@ func (worker *PackImportWorker) Work(ctx context.Context, job *river.Job[PackImp
 		return err
 	}
 	pack := row.Edges.TvPack
+	version := row.Version
 	keys, ctx, err := app.holdPackTitle(ctx, job.JobRow, pack.TitleSlotID)
+	if ent.IsNotFound(err) {
+		return libraryroots.KeyBusySnooze()
+	}
 	if err != nil {
 		return err
 	}
@@ -145,6 +169,9 @@ func (worker *PackImportWorker) Work(ctx context.Context, job *river.Job[PackImp
 	// The claim ended any earlier attempt; read the version it left.
 	if row, err = downloadrow.ReadTVPack(ctx, app.store.Catalog, job.Args.GrabID); err != nil {
 		return err
+	}
+	if row.Version != version {
+		return libraryroots.KeyBusySnooze()
 	}
 	work := PackImportAttempt{app: app, Job: job, Fence: fence, Version: row.Version, keys: keys, rootID: pack.RootFolderID}
 	if row.Phase == download.PhaseImported {
@@ -174,7 +201,7 @@ func (worker *PackImportWorker) Work(ctx context.Context, job *river.Job[PackImp
 	if errors.Is(err, errTVPackEncrypted) {
 		return store.Complete(ctx, app.store, fence, job, func(tx *store.Tx) error {
 			return work.changePack(ctx, tx, download.PhaseFailed, nzbfast.DetailEncrypted, func(tx *store.Tx, updated *ent.Download) error {
-				return app.failLockedTVPack(ctx, tx, updated, valueOf(pack.RequesterID))
+				return app.failLockedTVPack(ctx, tx, updated)
 			})
 		})
 	}

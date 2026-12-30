@@ -1044,16 +1044,23 @@ func (repo *Repository) delayBound(ctx context.Context, tx *store.Tx, entityID i
 	if err != nil || len(rows) == 0 {
 		return false, err
 	}
+	overridden, err := tx.Catalog.TitleSlot.Query().Where(titleslot.DelayProfileOverrideIDIn(rows...)).Exist(ctx)
+	if err != nil || overridden {
+		return overridden, err
+	}
 	users, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.DelayProfileIDIn(rows...)).All(ctx)
 	if err != nil {
 		return false, err
 	}
 	for _, user := range users {
+		if user.PcdEntityID == nil {
+			return true, nil
+		}
 		bound, err := profileBound(ctx, tx, user.ID)
 		if err != nil {
 			return false, err
 		}
-		if !bound || user.PcdEntityID == nil {
+		if !bound {
 			continue
 		}
 		state, err := repo.LoadPcdEntity(ctx, tx, *user.PcdEntityID)
@@ -1072,8 +1079,8 @@ func (repo *Repository) delayBound(ctx context.Context, tx *store.Tx, entityID i
 }
 
 // pcdReferenced reports whether an entity's materialised rows are in use
-// outside the database: a slot binds its profile or delay profile, a bound
-// profile uses its delay profile, or a local profile scores its custom format (PRF-046, PRF-047).
+// through slot bindings, title overrides, profile delays or local format
+// scores (PRF-046, PRF-047).
 func (repo *Repository) pcdReferenced(ctx context.Context, tx *store.Tx, row *ent.PcdEntity) (bool, error) {
 	switch row.Kind {
 	case pcdentity.KindQualityProfile:

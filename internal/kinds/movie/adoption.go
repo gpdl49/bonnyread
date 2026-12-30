@@ -155,7 +155,11 @@ func repeatedAdoption(ctx context.Context, tx *store.Tx, file catalogrow.MovieFi
 	if err != nil {
 		return err
 	}
-	matchesID := item.MetadataID == metadataID || slices.Contains(item.ExternalIds, strings.TrimPrefix(metadataID, "library:"))
+	known, err := moviecatalog.MovieByExternalID(ctx, tx.Catalog, metadataID)
+	if err != nil {
+		return err
+	}
+	matchesID := known != nil && known.ID == item.ID || known == nil && item.MetadataID == metadataID
 	if !matchesID || item.Title != title || item.Year != input.Year || item.Slot != input.Slot || adoptionField(file.CandidateID) != candidate.ID {
 		return problem(409, "conflict", "This file already has a different placement")
 	}

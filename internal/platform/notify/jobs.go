@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -79,6 +80,9 @@ func (w *routeWorker) Work(ctx context.Context, job *river.Job[routeArgs]) error
 
 func (s *Service) matches(ctx context.Context, catalog *ent.Client, target *ent.NotificationTarget, args routeArgs) (bool, error) {
 	if !target.Enabled || target.ID == args.Source.SuppressTarget {
+		return false, nil
+	}
+	if args.Source.RefreshOnly && !IsRefreshDriver(target.Impl) {
 		return false, nil
 	}
 	if args.Event.Type == contract.RequestAvailable && (target.OwnerUserID == "" || target.OwnerUserID != args.Source.OwnerID) {
@@ -182,6 +186,34 @@ func (w *deliverWorker) Work(ctx context.Context, job *river.Job[deliverArgs]) e
 	if err != nil {
 		return err
 	}
+	var keys *jobkey.Ring
+	if IsRefreshDriver(target.Impl) && s.db.IsPostgres() {
+		keys, ctx = jobkey.NewRing(ctx, s.db.State.DB, jobkey.Holder(s.NodeID, job.ID, job.Attempt))
+		defer keys.Close(ctx)
+		acquired, err := keys.TryAcquire(ctx, "notify:refresh:"+target.ID, 1)
+		if err != nil {
+			return err
+		}
+		if !acquired {
+			return river.JobSnooze(time.Second)
+		}
+		target, err = getTarget(ctx, s.db.Catalog, row.TargetID)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+	// A sibling job may have finished this row in its batch while this job
+	// was waiting for the target lock.
+	row, err = s.db.Catalog.NotificationDelivery.Get(ctx, job.Args.ID)
+	if ent.IsNotFound(err) || (err == nil && row.FinishedAt != nil) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
 	now := s.now().UTC()
 	deadline := job.Args.Route.Event.Time.Add(maxAge)
 	allowed := target.Enabled
@@ -226,6 +258,9 @@ func (w *deliverWorker) Work(ctx context.Context, job *river.Job[deliverArgs]) e
 			if err := s.db.CheckAttempt(ctx, tx, job.JobRow); err != nil {
 				return err
 			}
+			if err := keys.Check(ctx, tx.SQL); err != nil {
+				return err
+			}
 			return s.record(ctx, tx, target, row, result, issue, now, &until)
 		})
 		if err != nil {
@@ -234,6 +269,9 @@ func (w *deliverWorker) Work(ctx context.Context, job *river.Job[deliverArgs]) e
 		return river.JobSnooze(snooze)
 	}
 	return complete(ctx, s, job, func(tx *store.Tx) error {
+		if err := keys.Check(ctx, tx.SQL); err != nil {
+			return err
+		}
 		if err := s.record(ctx, tx, target, row, result, issue, now, nil); err != nil {
 			return err
 		}

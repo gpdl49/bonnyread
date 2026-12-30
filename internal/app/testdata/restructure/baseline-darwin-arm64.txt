@@ -145,6 +145,8 @@
   TestCardigannIndexerSearchRSSAndGrab
   TestCardigannSharedSessionSingleFlight
   TestCatalogSubtitleRescan
+  TestCatalogueFoldQueuedMovieJobs
+  TestCatalogueFoldQueuedTVJobs
   TestClientActionFinalFailure
   TestClientActionFinalFailureDuringObservation
   TestConcurrentOwnerRemovalsKeepAnOwner
@@ -493,6 +495,7 @@
   TestTVDailyAdoptAndScan
   TestTVDailyAutomaticIndexerImport
   TestTVDailyEpisodeWorkflow
+  TestTVDailyReservedDownloadSurvivesRenumberingAndTombstone
   TestTVDailySeasonScale
   TestTVDelaySlotsAndEvaluationOptions
   TestTVDownloadCategoryHealth
@@ -503,6 +506,7 @@
   TestTVEpisodeUpgradePreservesSharedFile
   TestTVEpisodeUpgradePropers
   TestTVEpisodeUpgradeRefusesLateEqualAndWorse
+  TestTVEpisodeUpgradeReservedAcrossFold
   TestTVEpisodeUpgradeRevalidatesHoldsAndRaces
   TestTVEpisodeWorkflow
   TestTVFailedGrabPromotesFallback
@@ -510,6 +514,7 @@
   TestTVFileHolderQualityEvidence
   TestTVFileWorkGetsLongDeadline
   TestTVFinishedPayloadCanBeBlocked
+  TestTVFoldWakesLanguageHold
   TestTVGrabAndDownloads
   TestTVGrabHoldsSurviveRestart
   TestTVHealthUnconfigured
@@ -558,6 +563,8 @@
   TestTVMonitoringRootRejectsOverlap
   TestTVNamingSchemesHTTP
   TestTVOpenAPIExposureMatchesLiveRoutes
+  TestTVPackBlockNotificationRetry
+  TestTVPackBlockedRetryAcrossFold
   TestTVPackCompletionFencesAndRollback
   TestTVPackContentChecks
   TestTVPackImportAdoptsLegacyPublishedStage
@@ -566,11 +573,14 @@
   TestTVPackImportRefusalFails
   TestTVPackImportRefusals
   TestTVPackImportStartupRecovery
+  TestTVPackJournalDefersFold
   TestTVPackRechecksContentBeforeResumingSavedPlan
+  TestTVPackRefreshesRecordedEpisodes
   TestTVPackReservationStatusHTTP
   TestTVPackRetryImportCompetingHTTP
   TestTVPackRetryObservationHTTP
   TestTVPackRetryRefusalsHTTP
+  TestTVPackSubmissionAcrossFoldUsesEvidence
   TestTVPackWorkerPriorMarkerAndSpentIntent
   TestTVPackWorkerRecovery
   TestTVPackWorkerRevalidatesBeforeAdd
@@ -1430,6 +1440,7 @@
   TestTVIntervals
 [internal/domain/metadata/repo]
   TestCreateTVEpisodeFromAirSchedule
+  TestFoldCatalogueReferences
   TestTMDbTermsDeadlineAndPurge
   TestTVDBAiringReleaseAt
   TestTVDBCountryZonesLoad
@@ -1451,6 +1462,7 @@
   TestLiveTMDb
   TestLiveValidateTMDb
   TestMalformedResponse
+  TestMovieReplacementIsReportedWithoutFollowing
   TestMovieSearchExcludesAdult
   TestPurgeDocumentDropsTVContentRatings
   TestPurgeDocumentKeepsIdentityAndDropsDescriptions
@@ -1628,6 +1640,7 @@
   TestPcdResetAfterUpstreamRefresh
   TestPcdResetValidationAndRollback
   TestPcdUnlink
+  TestPcdUnlinkRepointsDelays
 [internal/domain/profiles/validate]
   TestCheckEditMatchesMergeEdit
   TestCheckEditPassesThroughPathErrors
@@ -1788,6 +1801,7 @@
   TestUnsupportedFieldsCarryNoValueOrTarget
 [internal/kinds/movie]
   TestMovieChangePlannerWith5000Movies
+  TestMovieIdentityFoldAndRelink
   TestMovieMetadataNotFoundAnd200DayOutage
   TestMovieRefreshFollowsAdoptionTitleAndYearOnceTheyMatchTMDb
 [internal/kinds/movie/catalog]
@@ -1852,6 +1866,10 @@
   TestTVAcquisitionEligibility
   TestTVAddPathsRecordIntents
   TestTVFileLinksSeveralEpisodes
+  TestTVIdentityChildRedirectPublishesSeriesRekey
+  TestTVIdentityDeletionAndRekey
+  TestTVIdentityFold
+  TestTVIdentityFold1000EpisodesSQLite
   TestTVImportJournalIsWrittenOnce
   TestTVLibraryAndScopedTitles
   TestTVObservationSharesFenceAndQueue
@@ -2069,6 +2087,7 @@
   TestNotificationScriptReceivesEnvelopeAndRestrictedEnvironment
   TestNotificationUsesAssignedProxyOverDefault
   TestNotificationWebhookRetryAndRestart
+  TestPackRefreshRetriesAfterRestart
   TestRefreshBatchedThroughRoute
   TestRefreshDrivers
   TestStagedRequestTemplateRendering
@@ -2188,6 +2207,7 @@
   TestBlackholeUpgradeOldDownload
   TestCatalogFileConstraints
   TestCatalogFilesMigrationIsExpandOnly
+  TestCatalogIdentityPopulatedUpgrade
   TestCatalogSubtitleUpgrade
   TestChangeCursorRoundTrip
   TestChangeLogSQLiteOrderAuditAndBounds

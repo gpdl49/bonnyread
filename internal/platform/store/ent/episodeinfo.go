@@ -29,6 +29,8 @@ type EpisodeInfo struct {
 	SeasonNumber int `json:"season_number,omitempty"`
 	// EpisodeNumber holds the value of the "episode_number" field.
 	EpisodeNumber int `json:"episode_number,omitempty"`
+	// ProviderDeleted holds the value of the "provider_deleted" field.
+	ProviderDeleted bool `json:"provider_deleted,omitempty"`
 	// AbsoluteNumber holds the value of the "absolute_number" field.
 	AbsoluteNumber *int `json:"absolute_number,omitempty"`
 	// SceneSeason holds the value of the "scene_season" field.
@@ -93,7 +95,7 @@ func (*EpisodeInfo) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case episodeinfo.FieldUnverifiedScene:
+		case episodeinfo.FieldProviderDeleted, episodeinfo.FieldUnverifiedScene:
 			values[i] = new(sql.NullBool)
 		case episodeinfo.FieldID, episodeinfo.FieldSeasonID, episodeinfo.FieldSeasonNumber, episodeinfo.FieldEpisodeNumber, episodeinfo.FieldAbsoluteNumber, episodeinfo.FieldSceneSeason, episodeinfo.FieldSceneEpisode, episodeinfo.FieldSceneAbsolute, episodeinfo.FieldAiredBeforeSeason, episodeinfo.FieldAiredBeforeEpisode, episodeinfo.FieldAiredAfterSeason:
 			values[i] = new(sql.NullInt64)
@@ -151,6 +153,12 @@ func (_m *EpisodeInfo) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field episode_number", values[i])
 			} else if value.Valid {
 				_m.EpisodeNumber = int(value.Int64)
+			}
+		case episodeinfo.FieldProviderDeleted:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field provider_deleted", values[i])
+			} else if value.Valid {
+				_m.ProviderDeleted = value.Bool
 			}
 		case episodeinfo.FieldAbsoluteNumber:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -281,6 +289,9 @@ func (_m *EpisodeInfo) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("episode_number=")
 	builder.WriteString(fmt.Sprintf("%v", _m.EpisodeNumber))
+	builder.WriteString(", ")
+	builder.WriteString("provider_deleted=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ProviderDeleted))
 	builder.WriteString(", ")
 	if v := _m.AbsoluteNumber; v != nil {
 		builder.WriteString("absolute_number=")

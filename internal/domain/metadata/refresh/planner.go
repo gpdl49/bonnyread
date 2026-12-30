@@ -110,6 +110,7 @@ func (p *Planner) poll(ctx context.Context, feed Feed) PollResult {
 	since := state.Cursor.Add(-Overlap)
 	ids := map[string]bool{}
 	changes := 0
+	mergeHints := map[string]string{}
 	for _, kind := range feed.Kinds {
 		batch, err := feed.Feed.Changes(ctx, kind, since)
 		if feed.WindowError != nil && errors.Is(err, feed.WindowError) {
@@ -129,6 +130,9 @@ func (p *Planner) poll(ctx context.Context, feed Feed) PollResult {
 			}
 			if change.MergedInto != nil && change.MergedInto.Kind == metadata.Series {
 				ids[change.MergedInto.ID] = true
+				if change.Ref.Source == "tvdb" && change.Ref.Kind == metadata.Series && change.Ref.ID != change.MergedInto.ID {
+					mergeHints[change.Ref.ID] = change.MergedInto.ID
+				}
 			}
 		}
 	}
@@ -144,6 +148,9 @@ func (p *Planner) poll(ctx context.Context, feed Feed) PollResult {
 	}
 	if err != nil {
 		return PollResult{Outcome: "unavailable", Changes: changes, Err: err}
+	}
+	if err := metadatarepo.New(p.Store).RecordTVMergeHints(ctx, mergeHints); err != nil {
+		return PollResult{Outcome: "unavailable", Changes: changes, Marked: marked, Err: err}
 	}
 	if err := metadatarepo.New(p.Store).SetChangeFeed(ctx, source, &start, start); err != nil {
 		return PollResult{Outcome: "unavailable", Changes: changes, Marked: marked, Err: err}

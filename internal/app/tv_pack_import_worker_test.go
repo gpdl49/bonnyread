@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -47,9 +48,9 @@ const (
 	packLast   = "Harbor.Signal.S01E04.mkv"
 )
 
-func readyPackFixture(t *testing.T, database store.DatabaseConfig, count int) (*tvWorkerFixture, context.Context) {
+func readyPackFixture(t *testing.T, database store.DatabaseConfig, count int, queues ...string) (*tvWorkerFixture, context.Context) {
 	t.Helper()
-	f, ctx := newTVPackFixtureEpisodes(t, database, count)
+	f, ctx := newTVPackFixtureEpisodes(t, database, count, queues...)
 	// Seed the reached #127 state. Its submission tests drive real Observe
 	// transitions against the same loopback NZBFast fixture.
 	f.app.store.Catalog.Download.UpdateOneID(f.pack.ID).SetPhase(download.PhaseImporting).
@@ -615,6 +616,16 @@ func TestTVPackImportRefusalFails(t *testing.T) {
 				f.must(err)
 				if row.Phase != download.PhaseFailed || row.Detail != string(code) {
 					t.Fatalf("pack is %s(%s)", row.Phase, row.Detail)
+				}
+				if partial {
+					wantDownloadNotice(t, s.Catalog, row.ID, contract.DownloadFailed, "Episode 2: Imported",
+						"Episode 3: Imported", "Episode 4: Not imported. The destination is already occupied.")
+					notices := downloadNotices(t, s.Catalog, row.ID, contract.FileImported)
+					if len(notices) != 1 || !notices[0].RefreshOnly {
+						t.Fatal("a failure with recorded files must queue one refresh without a second message")
+					}
+				} else {
+					wantDownloadNotice(t, s.Catalog, row.ID, contract.DownloadFailed, "Episode 2: Not imported")
 				}
 				for _, target := range row.Edges.Targets {
 					search := s.Catalog.SearchIntent.Query().Where(searchintent.ItemIDEQ(target.ItemID),

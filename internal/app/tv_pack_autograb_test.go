@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
@@ -132,6 +133,10 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 			meta.RequesterID != nil || meta.SearchJobID != nil || meta.SearchCreatedAt != nil ||
 			meta.TitleSlotID != placement.ID || !slices.Equal(targets, slots) {
 			t.Fatalf("automatic pack Download %+v, provenance %+v, targets %v", row, meta, targets)
+		}
+		source := wantDownloadNotice(t, db, row.ID, contract.Grabbed, "Quiet Harbor", "Season 1", "Episode 3: Grabbed")
+		if source.Actor.Type != "system" || source.OwnerID != "" {
+			t.Fatal("automatic pack grab has a requester")
 		}
 		decision := db.GrabDecision.Query().Where(grabdecision.ReleaseKeyEQ(pack.Key)).Order(ent.Desc(grabdecision.FieldID)).FirstX(ctx)
 		if decision.Verdict != grabdecision.VerdictGrabbed || decision.DownloadID == nil || *decision.DownloadID != row.ID {

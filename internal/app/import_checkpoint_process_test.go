@@ -411,6 +411,7 @@ func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, method pla
 		if got := db.CatalogFile.Query().CountX(ctx); got != 4 {
 			t.Fatalf("recorded files = %d, want three pack files and the incumbent", got)
 		}
+		wantPackRefreshPath(t, db, f.pack.ID, filepath.Join(f.library, f.pack.Edges.TvPack.PlacementPath))
 		for episode := 2; episode <= 4; episode++ {
 			source := filepath.Join(f.storage(), fmt.Sprintf("Harbor.Signal.S01E%02d.mkv", episode))
 			if content, err := os.ReadFile(source); err != nil || string(content) != tvImportContent {

@@ -67,6 +67,8 @@ func (EpisodeInfo) Fields() []ent.Field {
 		field.Int64("season_id"),
 		field.Int("season_number").NonNegative(),
 		field.Int("episode_number").NonNegative(),
+		// A retained upstream deletion keeps its number for display without occupying it.
+		field.Bool("provider_deleted").Default(false),
 		field.Int("absolute_number").NonNegative().Optional().Nillable(),
 		field.Int("scene_season").NonNegative().Optional().Nillable(),
 		field.Int("scene_episode").NonNegative().Optional().Nillable(),
@@ -94,7 +96,7 @@ func (EpisodeInfo) Edges() []ent.Edge {
 
 func (EpisodeInfo) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("season_id", "episode_number").Unique(),
+		index.Fields("season_id", "episode_number").Unique().Annotations(entsql.IndexWhere("NOT provider_deleted")),
 		index.Fields("season_number", "episode_number"),
 		index.Fields("absolute_number"),
 		index.Fields("scene_season", "scene_episode"),

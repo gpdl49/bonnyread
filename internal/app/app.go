@@ -416,6 +416,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		if err := app.profiles.OnPublish(ctx, tx, row); err != nil {
 			return err
 		}
+		if err := app.wakeIdentityWork(ctx, tx, row); err != nil {
+			return err
+		}
 		if _, ok := reg.LookupEvent(row.Type); !ok {
 			return nil
 		}

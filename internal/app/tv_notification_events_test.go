@@ -21,6 +21,9 @@ type tvNotificationRoute struct {
 		DownloadID     string
 		ReleaseTitle   string
 		Reason         string
+		ReasonCode     string
+		ReasonText     string
+		Actions        []string
 		Source         string
 		SourcePath     string
 		TransferMethod string

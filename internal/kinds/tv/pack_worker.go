@@ -358,6 +358,11 @@ func (work packAttempt) record(ctx context.Context, row *ent.Download, phase dow
 		if err := PublishDownload(ctx, tx, updated, "updated"); err != nil {
 			return err
 		}
+		if (updated.Phase == download.PhaseImportBlocked && row.Detail != updated.Detail) || row.Phase != updated.Phase {
+			if err := NotifyObservation(ctx, tx, updated, ""); err != nil {
+				return err
+			}
+		}
 		return work.packEnded(ctx, tx, row, updated)
 	}
 	if delay == 0 || PackSubmissionDone(phase) {
@@ -404,7 +409,7 @@ func (work packAttempt) packEnded(ctx context.Context, tx *store.Tx, before, aft
 	app := work.app
 	if after.Phase == download.PhaseFailed {
 		if after.Detail == nzbfast.DetailEncrypted {
-			return app.failLockedTVPack(ctx, tx, after, valueOf(before.Edges.TvPack.RequesterID))
+			return app.failLockedTVPack(ctx, tx, after)
 		}
 		if err := app.ports.PlanFailedUsenetCleanup(ctx, tx, after.ID, after.Detail); err != nil {
 			return err
@@ -418,23 +423,17 @@ func (work packAttempt) packEnded(ctx context.Context, tx *store.Tx, before, aft
 	}
 	if after.Detail == downloads.DetailReleaseUnavailable && after.Phase == download.PhaseFailed {
 		requester := valueOf(before.Edges.TvPack.RequesterID)
-		if err := NotifyObservation(ctx, tx, after, requester); err != nil {
-			return err
-		}
 		return app.search.Redownload(ctx, tx, after, requester)
 	}
 	return nil
 }
 
 // Packs re-evaluate existing holds on failure. V10 adds fresh pack searches.
-func (app *Packs) failLockedTVPack(ctx context.Context, tx *store.Tx, row *ent.Download, requester string) error {
+func (app *Packs) failLockedTVPack(ctx context.Context, tx *store.Tx, row *ent.Download) error {
 	if err := app.ports.FailDownload(ctx, tx, row, downloads.FailureClient{}, row.Detail, policy.ActionParams{Blocklist: true}); err != nil {
 		return err
 	}
 	if err := app.ports.PlanFailedUsenetCleanup(ctx, tx, row.ID, row.Detail); err != nil {
-		return err
-	}
-	if err := NotifyObservation(ctx, tx, row, requester); err != nil {
 		return err
 	}
 	return app.search.GrabEnded(ctx, tx, row)
@@ -459,7 +458,7 @@ func (work packAttempt) checkRecoveryObservation(ctx context.Context, row *ent.D
 		if err != nil {
 			return err
 		}
-		if slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath {
+		if !foldedPackPlacement(pack) && (slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath) {
 			return river.JobCancel(ErrPackStale)
 		}
 		target, err := PackRootTarget(ctx, tx.Catalog, pack.RootFolderID)

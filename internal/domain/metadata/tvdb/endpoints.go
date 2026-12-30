@@ -12,14 +12,34 @@ import (
 
 func (c *Client) Fetch(ctx context.Context, ref metadata.Ref, _ metadata.FetchOpts) (metadata.Doc, error) {
 	id, err := strconv.ParseInt(ref.ID, 10, 64)
-	if ref.Source != SourceID || ref.Kind != metadata.Series || err != nil || id <= 0 {
-		return nil, errors.New("TVDB fetch requires a TVDB series reference")
+	if ref.Source != SourceID || err != nil || id <= 0 {
+		return nil, errors.New("TVDB fetch requires a TVDB reference with a positive ID")
 	}
-	series, err := c.SeriesExtended(ctx, id)
+	switch ref.Kind {
+	case metadata.Series:
+		return c.SeriesExtended(ctx, id)
+	case metadata.Season:
+		return lookupChild[Season](ctx, c, ref.Kind, id, func(row Season) int64 { return row.ID })
+	case metadata.Episode:
+		return lookupChild[Episode](ctx, c, ref.Kind, id, func(row Episode) int64 { return row.ID })
+	default:
+		return nil, errors.New("unsupported TVDB fetch kind")
+	}
+}
+
+func lookupChild[T any](ctx context.Context, c *Client, kind metadata.EntityKind, id int64, recordID func(T) int64) (T, error) {
+	data, _, err := get[T](ctx, c, "/"+string(kind)+"s/"+strconv.FormatInt(id, 10)+"/extended", nil)
 	if err != nil {
-		return nil, err
+		return data, err
 	}
-	return series, nil
+	actual := recordID(data)
+	if actual <= 0 {
+		return data, errors.New("TVDB child response contained no ID")
+	}
+	if actual != id {
+		return data, &metadata.RedirectedError{To: ref(kind, actual)}
+	}
+	return data, nil
 }
 
 func (c *Client) SeriesExtended(ctx context.Context, id int64) (Series, error) {
@@ -29,7 +49,10 @@ func (c *Client) SeriesExtended(ctx context.Context, id int64) (Series, error) {
 	path := "/series/" + strconv.FormatInt(id, 10) + "/extended"
 	series, _, err := get[Series](ctx, c, path, url.Values{"meta": {"translations"}, "short": {"true"}})
 	if err == nil && series.ID != id {
-		err = errors.New("TVDB response did not contain the requested series")
+		if series.ID <= 0 {
+			return Series{}, errors.New("TVDB response contained no series ID")
+		}
+		return Series{}, &metadata.RedirectedError{To: ref(metadata.Series, series.ID)}
 	}
 	return series, err
 }

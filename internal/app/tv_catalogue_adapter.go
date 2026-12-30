@@ -14,7 +14,7 @@ import (
 // constructed Apps as well as those assembled by Open.
 func (app *App) tvCatalogue() *tv.Catalogue {
 	sources := app.metadataSources
-	return tv.NewCatalogue(app.store, sources.TMDb(), sources.TVDB(), sources.Assembler(), app.clock)
+	return tv.NewCatalogue(app.store, sources.TMDb(), sources.TVDB(), sources.Assembler(), app.clock, app.tvSearch().WakeFold)
 }
 func (app *App) tvAPI() *httpapi.TVAPI {
 	return httpapi.NewTVAPI(func() httpapi.TVCatalogue { return app.tvCatalogue() }, func() httpapi.TVSearch { return app.tvSearch() }, tvProblem,
