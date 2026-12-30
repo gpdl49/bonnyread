@@ -51,6 +51,12 @@ func TestNZBFastAdapter(t *testing.T) {
 	if got == nil || !got.Done || got.OutputPath != "/dl/x" || got.Settlement.Detail != "history_settled" {
 		t.Fatalf("settled = %+v", got)
 	}
+	f.observed = nzbfast.Observation{Phase: "failed", Detail: nzbfast.DetailEncrypted, ClientID: "nzo1"}
+	snap, err = a.List(ctx, ListScope{Marker: "m"})
+	got, _ = snap.Match("nzo1", "m")
+	if err != nil || got == nil || got.State != StateFailed || got.FailReason != FailEncrypted || got.Done {
+		t.Fatalf("locked observation = %+v, %v", got, err)
+	}
 	if snap, _ := a.List(ctx, ListScope{Kind: ScopeAll}); snap.Complete {
 		t.Fatal("an unscoped NZBFast listing must not be complete")
 	}

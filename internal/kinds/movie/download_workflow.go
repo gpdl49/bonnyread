@@ -186,7 +186,7 @@ func (work *DownloadAttempt) observe(ctx context.Context, row *ent.Download, cli
 	if err != nil {
 		return err
 	}
-	if row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked {
+	if observation.Detail != nzbfast.DetailEncrypted && (row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked) {
 		updated, failure, err := work.ports.ApplyDownloadPolicy(ctx, row, downloads.NZBFastPolicySubject("movie"), nil)
 		if err != nil {
 			return err

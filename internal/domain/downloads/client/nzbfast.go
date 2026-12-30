@@ -83,6 +83,9 @@ func (a NZBFastAdapter) List(ctx context.Context, scope ListScope) (Snapshot, er
 		item.State, item.Done = StateCompleted, true
 	case "failed":
 		item.State, item.FailReason = StateFailed, FailOther
+		if observed.Detail == nzbfast.DetailEncrypted {
+			item.FailReason = FailEncrypted
+		}
 	case "import_blocked", "submission_unknown", "duplicate_held":
 		item.State = StateWarning
 	default:
