@@ -396,7 +396,8 @@ func (q *Queries) Availability(ctx context.Context, t Target) (Availability, err
 				return Availability{}, err
 			}
 		}
-		seasons := []predicate.Entity{entity.ParentIDEQ(t.EntityID), entity.KindEQ(entity.KindSeason)}
+		seasons := []predicate.Entity{entity.ParentIDEQ(t.EntityID), entity.KindEQ(entity.KindSeason),
+			entity.CatalogStateNEQ(entity.CatalogStateTombstoned)}
 		if len(t.Scope) > 0 {
 			seasons = append(seasons, entity.IDIn(t.Scope...))
 		}

@@ -219,12 +219,12 @@ func TestStagedNotificationIsNotListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, item := range list.Items {
-		if string(item.Id) == kind.ID {
+		if string(item.Id) == kind.ID || string(item.Id) == contract.RequestAvailable {
 			t.Fatal("the event catalog lists a staged type")
 		}
 	}
 	for _, item := range templates.Items {
-		if item.EventType == kind.ID {
+		if item.EventType == kind.ID || item.EventType == contract.RequestAvailable {
 			t.Fatal("the template catalog lists a staged type")
 		}
 	}
@@ -238,12 +238,19 @@ func TestStagedNotificationIsNotListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The request and issue types follow the published ones (DOM-115, DOM-117).
-	if len(stagedList.Items) != len(list.Items)+9 || string(stagedList.Items[len(list.Items)].Id) != kind.ID ||
+	if len(stagedList.Items) != len(list.Items)+10 || string(stagedList.Items[len(list.Items)].Id) != kind.ID ||
 		stagedList.Items[len(list.Items)].Audience != "media" {
 		t.Fatalf("staged event catalog: %+v", stagedList.Items)
 	}
-	if len(stagedTemplates.Items) != len(templates.Items)+9 || stagedTemplates.Items[len(templates.Items)].EventType != kind.ID {
+	if len(stagedTemplates.Items) != len(templates.Items)+10 || stagedTemplates.Items[len(templates.Items)].EventType != kind.ID {
 		t.Fatalf("staged template catalog: %+v", stagedTemplates.Items)
+	}
+	if !slices.ContainsFunc(stagedList.Items, func(item gen.NotificationEventType) bool {
+		return string(item.Id) == contract.RequestAvailable && item.DataSchema == "#/components/schemas/NotificationRequestAvailabilityData"
+	}) || !slices.ContainsFunc(stagedTemplates.Items, func(item gen.NotificationTemplateDefault) bool {
+		return item.EventType == contract.RequestAvailable
+	}) {
+		t.Fatal("the staged catalogs must include the availability event and its default template")
 	}
 	template := notify.DefaultTemplate(kind.ID)
 	if errs := notify.ValidateTemplate(template); len(errs) == 0 {

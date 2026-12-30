@@ -162,7 +162,10 @@ func (w *FulfilWorker) fulfil(ctx context.Context, job *river.Job[FulfilArgs], r
 		if err := w.service.kinds.ApplyApproved(ctx, tx, model.FulfilmentScope{Intent: row, Root: *row.FulfilmentRootID}); err != nil {
 			return model.FulfilmentProblem(err)
 		}
-		return RecordFulfilment(ctx, tx, row.ID)
+		if err := RecordFulfilment(ctx, tx, row.ID); err != nil {
+			return err
+		}
+		return checkAvailability(ctx, tx, row.ID, w.service.clock(), nil)
 	})
 }
 

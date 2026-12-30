@@ -107,6 +107,9 @@ func (app *Service) Audience(ctx context.Context, catalog *ent.Client, principal
 	if err != nil {
 		return false, err
 	}
+	if kind == contract.RequestAvailable && repo.RequesterOf(row) != principal.UserID {
+		return false, nil
+	}
 	target, err := TargetForRow(ctx, catalog, app.store.IsPostgres(), row)
 	if err != nil {
 		return false, err

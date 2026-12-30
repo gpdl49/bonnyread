@@ -12,7 +12,7 @@ Audited commit `0b02dcd05c363bfc82e22f13fa90b09ac58e2735`, the starting head of 
 |---|---:|---:|---:|---:|---:|---:|---:|
 | [00-overview.md](../spec/00-overview.md) | 3 | 6 | 5 | 0 | 5 | 3 | 0 |
 | [01-architecture.md](../spec/01-architecture.md) | 32 | 10 | 7 | 0 | 8 | 17 | 0 |
-| [02-domain-model.md](../spec/02-domain-model.md) | 67 | 6 | 20 | 0 | 6 | 8 | 9 |
+| [02-domain-model.md](../spec/02-domain-model.md) | 67 | 6 | 21 | 0 | 5 | 8 | 9 |
 | [03-acquisition.md](../spec/03-acquisition.md) | 87 | 13 | 29 | 4 | 7 | 4 | 11 |
 | [04-evaluation.md](../spec/04-evaluation.md) | 71 | 2 | 19 | 5 | 7 | 5 | 2 |
 | [05-downloads.md](../spec/05-downloads.md) | 89 | 1 | 16 | 2 | 5 | 1 | 6 |
@@ -20,12 +20,12 @@ Audited commit `0b02dcd05c363bfc82e22f13fa90b09ac58e2735`, the starting head of 
 | [07-profiles.md](../spec/07-profiles.md) | 83 | 6 | 10 | 1 | 1 | 2 | 5 |
 | [08-metadata.md](../spec/08-metadata.md) | 35 | 6 | 18 | 6 | 8 | 10 | 21 |
 | [09-subtitles.md](../spec/09-subtitles.md) | 3 | 0 | 1 | 0 | 0 | 0 | 65 |
-| [10-identity-and-access.md](../spec/10-identity-and-access.md) | 58 | 1 | 7 | 1 | 4 | 6 | 0 |
+| [10-identity-and-access.md](../spec/10-identity-and-access.md) | 60 | 1 | 7 | 1 | 2 | 6 | 0 |
 | [11-api-and-clients.md](../spec/11-api-and-clients.md) | 34 | 3 | 11 | 1 | 3 | 23 | 0 |
-| [12-platform.md](../spec/12-platform.md) | 111 | 5 | 13 | 4 | 7 | 12 | 2 |
-| [13-deployment.md](../spec/13-deployment.md) | 18 | 13 | 4 | 0 | 9 | 19 | 0 |
+| [12-platform.md](../spec/12-platform.md) | 118 | 5 | 10 | 4 | 3 | 12 | 2 |
+| [13-deployment.md](../spec/13-deployment.md) | 19 | 13 | 4 | 0 | 8 | 19 | 0 |
 | [14-roadmap.md](../spec/14-roadmap.md) | 4 | 6 | 4 | 0 | 2 | 4 | 6 |
-| **Total** | 768 | 78 | 174 | 25 | 76 | 116 | 137 |
+| **Total** | 778 | 78 | 172 | 25 | 68 | 116 | 137 |
 
 **Evidence.** **C** means implementation read, including workflow and chart definitions. **T** means a test and its assertions were read. **I** means inferred user impact or a proposal. A named evidence entry supplies its code and test paths. No test inspection is a report of a passing run. **Decision record** identifies an approved scope or historical gate. Planned rows identify the scope covered by a task in the audited delivery plan. The “could join” column proposes task scope changes.
 
@@ -202,7 +202,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [OVR-014](../spec/00-overview.md#L260) | Built, untested | C · Metadata, Cardigann and OIDC implementations use direct configured origins. See EGRESS and PLT-117 for the shared transport boundary. |
 | [OVR-015](../spec/00-overview.md#L262) | Built | CARD / DATASET · Definition and mapping inputs are fetched by pin at test/runtime, with validation before use. |
 | [OVR-016](../spec/00-overview.md#L266) | Built | SEC · HTTP denies unauthenticated access even for local peers and ignores forwarded headers by default. |
-| [OVR-017](../spec/00-overview.md#L268) | Partial | C/T · SEC covers headers/cookies, local rejection and origin checks. The configured deployments and transports lack some trust and secret controls tracked under IAM-004 and PLT-117. I · Settings and egress controls vary by integration. |
+| [OVR-017](../spec/00-overview.md#L268) | Partial | C/T · SEC covers headers/cookies, local rejection and origin checks. Transports are shared [#448](https://github.com/gpdl49/bonnyread/pull/448). Some trust and secret controls are tracked under IAM-004. |
 | [OVR-018](../spec/00-overview.md#L270) | Planned | P1 · Build centralized log redaction. Write-only fields and secret storage form the existing baseline. |
 | [OVR-019](../spec/00-overview.md#L274) | Moved or withdrawn | D42 · The legal/licence compatibility gate is before first public release. |
 | [OVR-020](../spec/00-overview.md#L276) | Moved or withdrawn | D42 · Licence scan and legal review move to the first public-release gate. |
@@ -272,7 +272,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [ARC-065](../spec/01-architecture.md#L305) | Built | SEC · Auth is fail closed, query credentials are rejected, and forward-auth checks trusted peers. |
 | [ARC-066](../spec/01-architecture.md#L307) | Built | PASS / BACKUP · API key fixtures assert shown-once and hashing, and sanitised fixtures check absence of stored credentials. Log redaction remains P1 (task). |
 | [ARC-067](../spec/01-architecture.md#L309) | Built | BACKUP · D35 removes physical SQLite backup from P1. Logical encryption and sanitisation are covered by fixture archive tests. |
-| [ARC-068](../spec/01-architecture.md#L311) | Partial | C/T · PLT-117 and IAM-004 cover custom transports and missing pin support. I · Some TLS trust options are inconsistent across integrations. |
+| [ARC-068](../spec/01-architecture.md#L311) | Partial | C/T · Transports are shared [#448](https://github.com/gpdl49/bonnyread/pull/448). IAM-004 covers missing pin support. I · Some TLS trust options are inconsistent across integrations. |
 | [ARC-069](../spec/01-architecture.md#L313) | Planned | P9 · Wire project keys into official release builds only. |
 | [ARC-070](../spec/01-architecture.md#L315), [ARC-071](../spec/01-architecture.md#L317) | Built | WASM · Host sandbox and SSRF tests exercise plugin isolation and permitted hosts. |
 | [ARC-072](../spec/01-architecture.md#L319) | Built | SINK · Disabled script target creation and execution are covered by app and driver fixtures. |
@@ -353,7 +353,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [DOM-087](../spec/02-domain-model.md#L337), [DOM-088](../spec/02-domain-model.md#L339) | Built | WANT · Missing, monitored/cutoff and availability predicates have query-level fixtures. |
 | [DOM-089](../spec/02-domain-model.md#L353) | Planned | M2 · Add release dates and per-slot minimum availability. Collections move after P1 under D41. |
 | [DOM-090](../spec/02-domain-model.md#L355) | Built | WANT · Missing, monitored/cutoff and availability predicates have query-level fixtures. |
-| [DOM-091](../spec/02-domain-model.md#L357) | Planned | P5 · Send one requester-scoped availability notification after coverage changes. |
+| [DOM-091](../spec/02-domain-model.md#L357) | Partial | P5 · One notice per request, only to its requester [#456](https://github.com/gpdl49/bonnyread/pull/456). The `caught_up` option has no setting. |
 | [DOM-092](../spec/02-domain-model.md#L359) | Built, untested | C · internal/domain/library/wanted/wanted.go computes from local catalog coverage and release metadata without requesting an external server presence signal. |
 | [DOM-093](../spec/02-domain-model.md#L361) | Outside P1 | Original phase or condition excludes this requirement. |
 | [DOM-094](../spec/02-domain-model.md#L365), [DOM-095](../spec/02-domain-model.md#L377) | Built | LIST · Import list and retraction fixtures exercise enabled-list barriers, approval and exclusions. |
@@ -942,7 +942,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [IAM-074](../spec/10-identity-and-access.md#L274) | Built | SCOPE · Scope and request-role matrix tests exercise default roles and service-account grants. |
 | [IAM-075](../spec/10-identity-and-access.md#L276) | Moved or withdrawn | D41 · Device/session revocation and custom roles leave P1. API-key revocation remains. |
 | [IAM-076](../spec/10-identity-and-access.md#L278) | Built | OBS · TestNotificationScriptRequiresUnscopedOwner covers privileged target mutations. |
-| [IAM-080](../spec/10-identity-and-access.md#L282), [IAM-081](../spec/10-identity-and-access.md#L284) | Planned | P4 · Make limits default off while preserving explicit global and per-user settings. |
+| [IAM-080](../spec/10-identity-and-access.md#L282), [IAM-081](../spec/10-identity-and-access.md#L284) | Built | P4 · Limits are off by default; existing explicit limits are kept [#455](https://github.com/gpdl49/bonnyread/pull/455). |
 | [IAM-082](../spec/10-identity-and-access.md#L286), [IAM-083](../spec/10-identity-and-access.md#L288), [IAM-084](../spec/10-identity-and-access.md#L290) | Built | INTENT · Creation/read fixtures verify quota counting, bypass and returned usage. P4 changes default limits. |
 | [IAM-090](../spec/10-identity-and-access.md#L294) | Built | AUDIT · Writes and audit rows commit/rollback together, and the exposed audit API is read-only. |
 | [IAM-091](../spec/10-identity-and-access.md#L296) | Partial | C/T · AUDIT has tests for sign-in and selected writes. Denials and sensitive lifecycle operations across every entry point are not universally recorded. I · The operator may miss evidence of an attempt to change protected state. |
@@ -1025,14 +1025,14 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [PLT-012](../spec/12-platform.md#L70) | Moved or withdrawn | D35 · SQLite production tuning, pre-migration backup, automatic backups and db copy leave P1. |
 | [PLT-013](../spec/12-platform.md#L72) | Built | MIG / QUEUE · Migration CI and coordination fixtures check database-time claims and primary-only relational state. |
 | [PLT-014](../spec/12-platform.md#L78) | Moved or withdrawn | D41 · Environment-only configuration replaces flags, config file and runtime pinning. |
-| [PLT-015](../spec/12-platform.md#L80), [PLT-016](../spec/12-platform.md#L82) | Planned | P8 · Unify and validate environment variable names and chart wiring. |
+| [PLT-015](../spec/12-platform.md#L80), [PLT-016](../spec/12-platform.md#L82) | Built | P8 · One naming scheme, validated at startup and used by the chart [#435](https://github.com/gpdl49/bonnyread/pull/435). |
 | [PLT-017](../spec/12-platform.md#L109) | Built, untested | C · Pure-Go modernc driver remains for development. Bootstrap keys and area-state DB tables implement D35/D41 scope. |
 | [PLT-018](../spec/12-platform.md#L111), [PLT-019](../spec/12-platform.md#L113), [PLT-020](../spec/12-platform.md#L115) | Missing | C · Settings are stored on area-specific entities and rows. R1 implements the Registrar, but R1/R4 do not describe typed settings namespaces, versioned rows and atomic snapshots. I · Operators have uneven configuration and invalidation behavior across features. |
 | [PLT-021](../spec/12-platform.md#L117) | Moved or withdrawn | D41 · Environment-only configuration replaces flags, config file and runtime pinning. |
 | [PLT-022](../spec/12-platform.md#L119) | Built | BACKUP / PASS · Secret exports and credential responses are exercised by sanitisation and write-only tests. |
 | [PLT-023](../spec/12-platform.md#L123) | Planned | T07, R1 · Specify and implement the registrar. |
 | [PLT-024](../spec/12-platform.md#L138), [PLT-025](../spec/12-platform.md#L150) | Built | MIG / CHANGE / QUEUE · Startup gates migration and listener health before serving. TestPostgresMultiProcessCluster records independent node rows. |
-| [PLT-026](../spec/12-platform.md#L152) | Partial | C · The process handles termination, but no system shutdown API and no evidence of the specified drain window for running jobs were found. I · A normal rollout can interrupt an active import and depend on its restart path. |
+| [PLT-026](../spec/12-platform.md#L152) | Built | G5 · Running jobs get a drain window on shutdown [#438](https://github.com/gpdl49/bonnyread/pull/438). There is no system shutdown API. |
 | [PLT-027](../spec/12-platform.md#L164), [PLT-028](../spec/12-platform.md#L166), [PLT-029](../spec/12-platform.md#L168), [PLT-030](../spec/12-platform.md#L170) | Built | QUEUE · River jobs and transactional inserts are exercised for dedupe, restart/rescue and terminal outcomes. |
 | [PLT-031](../spec/12-platform.md#L172) | Built | QUEUE / SCHED · Retryable, terminal and snoozed attempts have fixture coverage and workers set explicit timeouts. |
 | [PLT-032](../spec/12-platform.md#L174) | Moved or withdrawn | D36 · Configurable worker pools and cross-node lease balancing follow HA. |
@@ -1075,7 +1075,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [PLT-096](../spec/12-platform.md#L360) | Built | OBS · Metrics fixtures check caller permission and bounded/redacted label shape. |
 | [PLT-097](../spec/12-platform.md#L362) | Built | OBS · Health end-to-end uses the separate cluster metrics path. |
 | [PLT-098](../spec/12-platform.md#L364), [PLT-099](../spec/12-platform.md#L366) | Built | OBS · Metrics fixtures check caller permission and bounded/redacted label shape. |
-| [PLT-100](../spec/12-platform.md#L370), [PLT-101](../spec/12-platform.md#L372) | Planned | P1 · Implement structured logging and remove secret values, including client error strings. |
+| [PLT-100](../spec/12-platform.md#L370), [PLT-101](../spec/12-platform.md#L372) | Built | P1 · Structured logs with secret values removed [#437](https://github.com/gpdl49/bonnyread/pull/437). |
 | [PLT-102](../spec/12-platform.md#L374) | Moved or withdrawn | D41 · The application log viewer moves after P1. |
 | [PLT-103](../spec/12-platform.md#L376), [PLT-104](../spec/12-platform.md#L380) | Built, untested | C · cmd/bonnyread uses slog output, initializes tracing from configuration and leaves Prometheus to the metrics server. |
 | [PLT-105](../spec/12-platform.md#L382) | Built | TRACE · River trace test asserts a linked, asynchronously queued job span. |
@@ -1087,10 +1087,10 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [PLT-113](../spec/12-platform.md#L402) | Planned | P12 · Document and rehearse operator backup/restore on throwaway PostgreSQL. The core does not take physical PostgreSQL backups. |
 | [PLT-114](../spec/12-platform.md#L404), [PLT-115](../spec/12-platform.md#L406) | Built | BACKUP · Logical package tests exercise export/import, encryption and sanitised fields using fixtures. D35 moves physical PostgreSQL backup to operators. |
 | [PLT-116](../spec/12-platform.md#L408) | Moved or withdrawn | D35 · SQLite production tuning, pre-migration backup, automatic backups and db copy leave P1. |
-| [PLT-117](../spec/12-platform.md#L412) | Partial | C · internal/app/outbound_http.go constructs shared HTTP policy, but NZBFast, OIDC and media-server sign-in have separate transports. V5 only covers tracker traffic. I · Proxy, trust and egress policy can differ across integrations. |
+| [PLT-117](../spec/12-platform.md#L412) | Built | G6 · All clients use `httpx`, and a test refuses new ones [#448](https://github.com/gpdl49/bonnyread/pull/448). Choosing which requests use the default proxy is G9. |
 | [PLT-118](../spec/12-platform.md#L414) | Built | EGRESS · Client construction accepts explicit egress, TLS, retry and metadata policy. |
-| [PLT-119](../spec/12-platform.md#L416) | Built | EGRESS · Transport tests check TLS verification. Wider integration coverage is tracked under PLT-117. |
-| [PLT-120](../spec/12-platform.md#L418) | Partial | C · internal/app/outbound_http.go constructs shared HTTP policy, but NZBFast, OIDC and media-server sign-in have separate transports. V5 only covers tracker traffic. I · Proxy, trust and egress policy can differ across integrations. |
+| [PLT-119](../spec/12-platform.md#L416) | Built | EGRESS · Transport tests check TLS verification for every client [#448](https://github.com/gpdl49/bonnyread/pull/448). NZBFast has no custom CA setting. |
+| [PLT-120](../spec/12-platform.md#L418) | Built | G6 · NZBFast, OIDC and media-server sign-in use the `admin_configured` class [#448](https://github.com/gpdl49/bonnyread/pull/448). |
 | [PLT-121](../spec/12-platform.md#L428) | Built | EGRESS · Proxy selection and solver use fixture transports. |
 | [PLT-122](../spec/12-platform.md#L430) | Built | EGRESS · Client construction accepts explicit egress, TLS, retry and metadata policy. |
 | [PLT-123](../spec/12-platform.md#L432) | Built | EGRESS · Proxy selection and solver use fixture transports. |
@@ -1143,7 +1143,7 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [DEP-058](../spec/13-deployment.md#L133) | Built | CHANGE / LIMIT · Replay and budgets survive reopen on the DB. CHART uses no sticky-session annotation. |
 | [DEP-059](../spec/13-deployment.md#L135) | Built | CHART · Helm templates wire migration hooks, probes and SSE ingress defaults. Render assertions cover the hooks and their container settings. |
 | [DEP-060](../spec/13-deployment.md#L137) | Planned | T04 · Provide the one-replica PostgreSQL default and bundle optional NZBFast with shared-file permissions. External services remain supported. |
-| [DEP-061](../spec/13-deployment.md#L145) | Planned | P8 · Apply the single environment naming scheme. D41 removes file and flag precedence. |
+| [DEP-061](../spec/13-deployment.md#L145) | Built | P8 · One environment naming scheme [#435](https://github.com/gpdl49/bonnyread/pull/435). |
 | [DEP-062](../spec/13-deployment.md#L181) | Built, untested | C · Core boot configuration and area settings define the relevant state boundary after D41, with external references to runtime credentials. |
 | [DEP-063](../spec/13-deployment.md#L183) | Moved or withdrawn | D35, D41 · Desktop, package installs, SQLite operations and configuration file generation leave P1. |
 | [DEP-064](../spec/13-deployment.md#L185) | Partial | C/T · BOOT covers existing Owner protection. Equivalent tests for every chart/OIDC seeded setting and upgrade transition were not identified. I · A changed Helm value can be mistaken for a setting update. |

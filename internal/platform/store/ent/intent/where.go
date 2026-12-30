@@ -135,6 +135,11 @@ func FulfilledAt(v time.Time) predicate.Intent {
 	return predicate.Intent(sql.FieldEQ(FieldFulfilledAt, v))
 }
 
+// AvailabilityNotified applies equality check predicate on the "availability_notified" field. It's identical to AvailabilityNotifiedEQ.
+func AvailabilityNotified(v bool) predicate.Intent {
+	return predicate.Intent(sql.FieldEQ(FieldAvailabilityNotified, v))
+}
+
 // TitleID applies equality check predicate on the "title_id" field. It's identical to TitleIDEQ.
 func TitleID(v int64) predicate.Intent {
 	return predicate.Intent(sql.FieldEQ(FieldTitleID, v))
@@ -898,6 +903,26 @@ func FulfilledAtIsNil() predicate.Intent {
 // FulfilledAtNotNil applies the NotNil predicate on the "fulfilled_at" field.
 func FulfilledAtNotNil() predicate.Intent {
 	return predicate.Intent(sql.FieldNotNull(FieldFulfilledAt))
+}
+
+// AvailabilityNotifiedEQ applies the EQ predicate on the "availability_notified" field.
+func AvailabilityNotifiedEQ(v bool) predicate.Intent {
+	return predicate.Intent(sql.FieldEQ(FieldAvailabilityNotified, v))
+}
+
+// AvailabilityNotifiedNEQ applies the NEQ predicate on the "availability_notified" field.
+func AvailabilityNotifiedNEQ(v bool) predicate.Intent {
+	return predicate.Intent(sql.FieldNEQ(FieldAvailabilityNotified, v))
+}
+
+// AvailabilityNotifiedIsNil applies the IsNil predicate on the "availability_notified" field.
+func AvailabilityNotifiedIsNil() predicate.Intent {
+	return predicate.Intent(sql.FieldIsNull(FieldAvailabilityNotified))
+}
+
+// AvailabilityNotifiedNotNil applies the NotNil predicate on the "availability_notified" field.
+func AvailabilityNotifiedNotNil() predicate.Intent {
+	return predicate.Intent(sql.FieldNotNull(FieldAvailabilityNotified))
 }
 
 // TitleIDEQ applies the EQ predicate on the "title_id" field.

@@ -55,6 +55,8 @@ const (
 	FieldWithdrawnAt = "withdrawn_at"
 	// FieldFulfilledAt holds the string denoting the fulfilled_at field in the database.
 	FieldFulfilledAt = "fulfilled_at"
+	// FieldAvailabilityNotified holds the string denoting the availability_notified field in the database.
+	FieldAvailabilityNotified = "availability_notified"
 	// FieldTitleID holds the string denoting the title_id field in the database.
 	FieldTitleID = "title_id"
 	// FieldRequestedBy holds the string denoting the requested_by field in the database.
@@ -186,6 +188,7 @@ var Columns = []string{
 	FieldDecidedAt,
 	FieldWithdrawnAt,
 	FieldFulfilledAt,
+	FieldAvailabilityNotified,
 	FieldTitleID,
 	FieldRequestedBy,
 	FieldDecidedBy,
@@ -412,6 +415,11 @@ func ByWithdrawnAt(opts ...sql.OrderTermOption) OrderOption {
 // ByFulfilledAt orders the results by the fulfilled_at field.
 func ByFulfilledAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFulfilledAt, opts...).ToFunc()
+}
+
+// ByAvailabilityNotified orders the results by the availability_notified field.
+func ByAvailabilityNotified(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAvailabilityNotified, opts...).ToFunc()
 }
 
 // ByTitleID orders the results by the title_id field.
