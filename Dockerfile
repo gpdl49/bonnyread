@@ -88,10 +88,10 @@ COPY --from=go /out/fixture /fixture
 # DEP-043. The state directory defaults to $BONNYREAD_DATA_DIR/state.
 ENV PATH=/usr/bin \
     BONNYREAD_DATA_DIR=/data \
-    BONNYREAD_LISTEN=0.0.0.0:7979
+    BONNYREAD_HTTP_ADDR=0.0.0.0:7979
 USER 65532:65532
 # Print the first-Owner setup URL while no Owner exists (API-100).
-ENV SETUP_URL_LOG=true
+ENV BONNYREAD_SETUP_URL_LOG=true
 EXPOSE 7979 9979
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 CMD ["/bonnyread", "healthcheck"]
 ENTRYPOINT ["/bonnyread"]

@@ -7,7 +7,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
-// MIGRATE=off never migrates and refuses a database that lacks this binary's
+// BONNYREAD_MIGRATE=off never migrates and refuses a database that lacks this binary's
 // migrations; once another process migrates, it opens (DEP-053, DEP-092).
 func TestMigrationsOff(t *testing.T) {
 	for _, engine := range []string{"sqlite", "postgres"} {
@@ -30,11 +30,11 @@ func TestMigrationsOff(t *testing.T) {
 				if db != nil {
 					db.Close()
 				}
-				t.Fatalf("MIGRATE=off opened an unmigrated database: %v", err)
+				t.Fatalf("BONNYREAD_MIGRATE=off opened an unmigrated database: %v", err)
 			}
 			// The fresh database is still unmigrated.
 			if reason, err := off.PendingMigrations(ctx, dir); err != nil || reason == "" {
-				t.Fatalf("MIGRATE=off migrated: %q, %v", reason, err)
+				t.Fatalf("BONNYREAD_MIGRATE=off migrated: %q, %v", reason, err)
 			}
 
 			migrated, err := OpenConfigured(ctx, dir, config, BackupOptions{})
@@ -49,22 +49,22 @@ func TestMigrationsOff(t *testing.T) {
 			}
 			db, err := OpenConfigured(ctx, dir, off, BackupOptions{})
 			if err != nil {
-				t.Fatalf("MIGRATE=off on a migrated database: %v", err)
+				t.Fatalf("BONNYREAD_MIGRATE=off on a migrated database: %v", err)
 			}
 			db.Close()
 		})
 	}
 }
 
-// DB_LISTEN_DSN gives LISTEN sessions their own pool (DEP-018).
+// BONNYREAD_DB_LISTEN_DSN gives LISTEN sessions their own pool (DEP-018).
 func TestListenDSN(t *testing.T) {
 	if _, err := (DatabaseConfig{}).WithListenDSN("postgres://localhost/x"); err == nil {
-		t.Fatal("accepted DB_LISTEN_DSN with SQLite")
+		t.Fatal("accepted BONNYREAD_DB_LISTEN_DSN with SQLite")
 	}
 	dsn := storetest.PostgresDSN(t)
 	config := PostgreSQL(dsn)
 	if _, err := config.WithListenDSN("mysql://x"); err == nil {
-		t.Fatal("accepted a non-PostgreSQL DB_LISTEN_DSN")
+		t.Fatal("accepted a non-PostgreSQL BONNYREAD_DB_LISTEN_DSN")
 	}
 	config, err := config.WithListenDSN(dsn)
 	if err != nil {
@@ -76,7 +76,7 @@ func TestListenDSN(t *testing.T) {
 	}
 	defer db.Close()
 	if db.listenPool() == db.postgres || db.listenPool() == nil {
-		t.Fatal("LISTEN sessions do not use the DB_LISTEN_DSN pool")
+		t.Fatal("LISTEN sessions do not use the BONNYREAD_DB_LISTEN_DSN pool")
 	}
 	if err := db.listenPool().Ping(t.Context()); err != nil {
 		t.Fatal(err)

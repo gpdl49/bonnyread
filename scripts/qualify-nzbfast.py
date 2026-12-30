@@ -238,8 +238,8 @@ def run(args, root):
                 BONNYREAD_NZBFAST_KEY_FILE=str(root / "nzb-key"),
                 # This test checks retained history after restarting NZBFast.
                 BONNYREAD_NZBFAST_REMOVE_COMPLETED="false",
-                BOOTSTRAP_OWNER_USERNAME="owner", BOOTSTRAP_OWNER_PASSWORD_FILE=str(root / "owner-password"),
-                BONNYREAD_PUBLIC_ORIGIN=origin, BONNYREAD_LISTEN=f"127.0.0.1:{br_port}")
+                BONNYREAD_BOOTSTRAP_OWNER_USERNAME="owner", BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE=str(root / "owner-password"),
+                BONNYREAD_BASE_URL=origin, BONNYREAD_HTTP_ADDR=f"127.0.0.1:{br_port}")
         app = launch(stack, [args.bonnyread], benv, root / "bonnyread.log")
         session = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         def endpoint(suffix, *, data=None, key=None, method=None, status=200):

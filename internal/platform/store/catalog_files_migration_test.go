@@ -71,7 +71,7 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 
 		old := &Store{}
 		if config.IsPostgres() {
-			pool, db, err := openPostgres(ctx, config.dsn)
+			pool, db, err := config.openPostgres(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}

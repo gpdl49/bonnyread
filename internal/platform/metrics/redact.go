@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -28,13 +29,20 @@ type Redactor struct {
 var Secrets = &Redactor{}
 
 // Add registers secret values. Values shorter than four bytes are ignored
-// because replacing them would mangle ordinary text.
+// because replacing them would mangle ordinary text. URL-escaped forms
+// are registered with their original value.
 func (r *Redactor) Add(values ...string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, value := range values {
-		if len(value) >= 4 && !slices.Contains(r.secrets, value) {
-			r.secrets = append(r.secrets, value)
+		if len(value) < 4 || slices.Contains(r.secrets, value) {
+			continue
+		}
+		query := url.QueryEscape(value)
+		for _, form := range [...]string{value, query, url.PathEscape(value), strings.ReplaceAll(query, "+", "%20")} {
+			if !slices.Contains(r.secrets, form) {
+				r.secrets = append(r.secrets, form)
+			}
 		}
 	}
 	// Longest first so a secret containing another is replaced whole.

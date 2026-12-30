@@ -1,5 +1,5 @@
 // Package trust verifies plug-in package signatures against admin-managed
-// minisign (ed25519) trust keys and applies the PLUGINS_ALLOW policy
+// minisign (ed25519) trust keys and applies the BONNYREAD_PLUGINS_ALLOW policy
 // (PLT-145, OPN-066).
 //
 // A package signature is a minisign signature over the payload of
@@ -28,7 +28,7 @@ import (
 	"golang.org/x/crypto/blake2b"
 )
 
-// Policy is the PLUGINS_ALLOW ceiling for third-party plug-ins.
+// Policy is the BONNYREAD_PLUGINS_ALLOW ceiling for third-party plug-ins.
 type Policy string
 
 const (
@@ -37,7 +37,7 @@ const (
 	AllowAny    Policy = "any"
 )
 
-// ParsePolicy validates a PLUGINS_ALLOW value; empty means signed.
+// ParsePolicy validates a BONNYREAD_PLUGINS_ALLOW value; empty means signed.
 func ParsePolicy(value string) (Policy, error) {
 	switch Policy(value) {
 	case "":
@@ -45,15 +45,15 @@ func ParsePolicy(value string) (Policy, error) {
 	case AllowNone, AllowSigned, AllowAny:
 		return Policy(value), nil
 	}
-	return "", fmt.Errorf("PLUGINS_ALLOW must be none, signed or any, not %q", value)
+	return "", fmt.Errorf("BONNYREAD_PLUGINS_ALLOW must be none, signed or any, not %q", value)
 }
 
 var (
 	ErrUnsigned      = errors.New("plug-in package is unsigned")
 	ErrUntrusted     = errors.New("plug-in signature key is not trusted")
 	ErrBadSignature  = errors.New("plug-in signature does not verify")
-	ErrPolicyNone    = errors.New("PLUGINS_ALLOW=none permits only first-party plug-ins")
-	ErrUnsignedNeeds = errors.New("unsigned or untrusted plug-ins need PLUGINS_ALLOW=any and allow unsigned for this install")
+	ErrPolicyNone    = errors.New("BONNYREAD_PLUGINS_ALLOW=none permits only first-party plug-ins")
+	ErrUnsignedNeeds = errors.New("unsigned or untrusted plug-ins need BONNYREAD_PLUGINS_ALLOW=any and allow unsigned for this install")
 )
 
 // PublicKey is a minisign ed25519 public key.

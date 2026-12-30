@@ -16,8 +16,8 @@ func TestFirstOwnerRequiresBootstrapConfiguration(t *testing.T) {
 	ctx := t.Context()
 	config := identityConfig(t)
 	for _, tc := range []struct{ name, username, file, want string }{
-		{"username only", config.OwnerName, "", "initial Owner requires BOOTSTRAP_OWNER_USERNAME and BOOTSTRAP_OWNER_PASSWORD_FILE"},
-		{"password file only", "", config.OwnerPasswordFile, "initial Owner requires BOOTSTRAP_OWNER_USERNAME and BOOTSTRAP_OWNER_PASSWORD_FILE"},
+		{"username only", config.OwnerName, "", "initial Owner requires BONNYREAD_BOOTSTRAP_OWNER_USERNAME and BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE"},
+		{"password file only", "", config.OwnerPasswordFile, "initial Owner requires BONNYREAD_BOOTSTRAP_OWNER_USERNAME and BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE"},
 		{"missing file", config.OwnerName, config.OwnerPasswordFile + ".missing", "could not read initial Owner password file"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

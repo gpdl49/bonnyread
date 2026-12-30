@@ -40,7 +40,7 @@ func proxyHeaders(name, groups string) map[string]string {
 }
 
 // TestForwardAuth covers IAM-045–IAM-049: off by default, honoured only from
-// TRUSTED_PROXIES, group rules with source forward_auth_group, never an
+// BONNYREAD_TRUSTED_PROXIES, group rules with source forward_auth_group, never an
 // Owner, ambiguous credentials, one audited login per day, and the client IP
 // taken from X-Forwarded-For only behind a trusted proxy.
 func TestForwardAuth(t *testing.T) {
@@ -177,7 +177,7 @@ func testForwardAuth(t *testing.T, database store.DatabaseConfig) {
 }
 
 // TestForwardAuthNeedsTrustedProxies: enabling forward-auth without
-// TRUSTED_PROXIES is refused (IAM-046), and JIT is off by default.
+// BONNYREAD_TRUSTED_PROXIES is refused (IAM-046), and JIT is off by default.
 func TestForwardAuthNeedsTrustedProxies(t *testing.T) {
 	h := openIdentityApp(t, nil)
 	owner := h.login()

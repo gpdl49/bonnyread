@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"github.com/gpdl49/bonnyread/internal/platform/logging"
 	"net/http"
 )
 
@@ -13,7 +14,7 @@ import (
 func RequirePermission(backend Backend, operation, permission string, next http.Handler) http.Handler {
 	s := &server{backend: backend}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), requestIDKey, rand.Text())
+		ctx := logging.WithRequestID(r.Context(), rand.Text())
 		ctx = context.WithValue(ctx, requestInfoKey, requestInfo{operation: operation, peer: peerIP(r.RemoteAddr), userAgent: r.UserAgent()})
 		r = r.WithContext(ctx)
 		w.Header().Set("Cache-Control", "no-store")

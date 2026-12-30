@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/app"
@@ -23,35 +22,8 @@ import (
 const dbBackupUsage = "usage: bonnyread db export [--directory DIR] [--sanitised] | bonnyread db import --archive PATH [--confirm-sanitised] | db copy --from sqlite:<path> --to postgres:<dsn>"
 
 func backupPassphrase() (string, error) {
-	const variable = "BONNYREAD_BACKUP_PASSPHRASE_FILE"
-	if os.Getenv(variable) == "" {
-		return "", nil
-	}
-	passphrase, err := readSecret(variable)
-	if err == nil && passphrase == "" {
-		return "", errors.New("BONNYREAD_BACKUP_PASSPHRASE_FILE must contain a passphrase")
-	}
-	return passphrase, err
-}
-
-func configureBackups(config *app.Config) error {
-	var err error
-	config.BackupInterval, err = optionalDuration("BONNYREAD_BACKUP_INTERVAL")
-	if err != nil {
-		return err
-	}
-	config.BackupPassphrase, err = backupPassphrase()
-	if err != nil {
-		return err
-	}
-	if raw := os.Getenv("BONNYREAD_BACKUP_IMPORT_MAX_BYTES"); raw != "" {
-		const largestUpload = 1 << 40
-		config.BackupUploadMaxBytes, err = strconv.ParseInt(raw, 10, 64)
-		if err != nil || config.BackupUploadMaxBytes <= 0 || config.BackupUploadMaxBytes > largestUpload {
-			return errors.New("BONNYREAD_BACKUP_IMPORT_MAX_BYTES must be a positive byte count up to 1 TiB")
-		}
-	}
-	return nil
+	setting, err := readBootstrap("BONNYREAD_BACKUP_PASSPHRASE", os.LookupEnv)
+	return setting.value, err
 }
 
 func runDatabaseCommand(ctx context.Context, args, adoptionRoots []string, out io.Writer) error {
@@ -80,7 +52,11 @@ func runDatabaseCommand(ctx context.Context, args, adoptionRoots []string, out i
 	flags := flag.NewFlagSet("bonnyread db "+args[0], flag.ContinueOnError)
 	flags.SetOutput(out)
 	if args[0] == "export" {
-		directory := flags.String("directory", environment("BONNYREAD_BACKUP_DIR", backup.BackupsDir(stateDir)), "directory for the logical archive")
+		defaultDirectory := plainBootstrap("BONNYREAD_BACKUP_DIR")
+		if defaultDirectory == "" {
+			defaultDirectory = backup.BackupsDir(stateDir)
+		}
+		directory := flags.String("directory", defaultDirectory, "directory for the logical archive")
 		sanitised := flags.Bool("sanitised", false, "remove credentials from the logical export")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
@@ -155,7 +131,7 @@ func runDatabaseCommand(ctx context.Context, args, adoptionRoots []string, out i
 	}
 	fmt.Fprintln(out, "Logical import staged. Start Bonnyread to apply it.")
 	if manifest.Sanitised {
-		fmt.Fprintln(out, "Set BOOTSTRAP_OWNER_USERNAME to an existing enabled Owner and BOOTSTRAP_OWNER_PASSWORD_FILE to the new password file before starting.")
+		fmt.Fprintln(out, "Set BONNYREAD_BOOTSTRAP_OWNER_USERNAME to an existing enabled Owner and BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE to the new password file before starting.")
 	}
 	return json.NewEncoder(out).Encode(counts)
 }

@@ -250,10 +250,10 @@ export class Stack {
       // Test-only overrides for the metadata providers.
       BONNYREAD_TVDB_ORIGIN: this.tvdb.origin,
       BONNYREAD_TMDB_ORIGIN: this.tmdb.origin,
-      BOOTSTRAP_OWNER_USERNAME: this.username,
-      BOOTSTRAP_OWNER_PASSWORD_FILE: await secretFile('owner-password', this.secrets.owner),
-      BONNYREAD_PUBLIC_ORIGIN: this.origin,
-      BONNYREAD_LISTEN: `127.0.0.1:${appPort}`
+      BONNYREAD_BOOTSTRAP_OWNER_USERNAME: this.username,
+      BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE: await secretFile('owner-password', this.secrets.owner),
+      BONNYREAD_BASE_URL: this.origin,
+      BONNYREAD_HTTP_ADDR: `127.0.0.1:${appPort}`
     };
   }
 

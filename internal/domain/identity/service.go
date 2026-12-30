@@ -9,6 +9,7 @@ import (
 
 // Service manages credentials, sessions, users and scope assignments.
 type Service struct {
+	passwordHash      passwordHasher
 	store             *store.Store
 	auditTransact     AuditTransaction
 	metadata          func(context.Context) AuditMeta
@@ -21,6 +22,7 @@ type Service struct {
 
 // ServiceInputs supply request and listener facts and the effects of a committed change.
 type ServiceInputs struct {
+	PasswordHash  PasswordHashConfig
 	Metadata      func(context.Context) AuditMeta
 	Now           func() time.Time
 	LoopbackOnly  func() bool
@@ -29,7 +31,8 @@ type ServiceInputs struct {
 
 func NewService(db *store.Store, transact AuditTransaction, inputs ServiceInputs) *Service {
 	return &Service{
-		store: db, auditTransact: transact, metadata: inputs.Metadata, now: inputs.Now,
+		passwordHash: newPasswordHasher(inputs.PasswordHash),
+		store:        db, auditTransact: transact, metadata: inputs.Metadata, now: inputs.Now,
 		loopbackOnly: inputs.LoopbackOnly, closeSessions: inputs.CloseSessions,
 	}
 }

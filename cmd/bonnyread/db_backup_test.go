@@ -19,7 +19,12 @@ func TestDatabaseExportImportCommand(t *testing.T) {
 	source, target, directory := t.TempDir(), t.TempDir(), t.TempDir()
 	t.Setenv("BONNYREAD_STATE_DIR", source)
 	t.Setenv("BONNYREAD_ADOPTION_ROOTS", "")
-	t.Setenv("BONNYREAD_BACKUP_PASSPHRASE_FILE", "")
+	for _, name := range []string{"BONNYREAD_BACKUP_PASSPHRASE", "BONNYREAD_BACKUP_PASSPHRASE_FILE"} {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	catalog, err := store.Open(ctx, source)
 	if err != nil {
 		t.Fatal(err)

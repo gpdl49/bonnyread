@@ -56,7 +56,6 @@ func TestDatabaseCopyPostgres(t *testing.T) {
 	ctx := t.Context()
 	dsn := storetest.PostgresDSN(t)
 	t.Setenv("BONNYREAD_DB_DSN", dsn)
-	t.Setenv("BONNYREAD_DB_DSN_FILE", "")
 	dir := t.TempDir()
 	catalog, err := store.Open(ctx, dir)
 	if err != nil {
