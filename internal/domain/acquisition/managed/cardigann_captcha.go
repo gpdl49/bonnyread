@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/platform/claim"
@@ -16,15 +15,15 @@ import (
 )
 
 // cardigannClient opens the Cardigann driver of a stored indexer.
-func (app *App) cardigannClient(ctx context.Context, id string) (*ent.Indexer, *cardigannIndexer, error) {
-	row, err := readIndexer(ctx, app.store.Catalog, id)
+func (app *Service) cardigannClient(ctx context.Context, id string) (*ent.Indexer, *cardigannIndexer, error) {
+	row, err := ReadIndexer(ctx, app.store.Catalog, id)
 	if err != nil {
 		return nil, nil, err
 	}
 	if row.Driver != indexer.DriverCardigann {
 		return nil, nil, problem(404, "not_found", "No captcha is pending for this indexer.")
 	}
-	driver, err := app.outboundIndexer(ctx, row, "interactive")
+	driver, err := app.OutboundIndexer(ctx, row, "interactive")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -33,14 +32,14 @@ func (app *App) cardigannClient(ctx context.Context, id string) (*ent.Indexer, *
 
 // testCardigannLogin logs in for TestIndexer and records the outcome on the
 // interactive facet, so a captcha becomes visible to the user (ACQ-122).
-func (app *App) testCardigannLogin(ctx context.Context, row *ent.Indexer) error {
-	driver, err := app.outboundIndexer(ctx, row, "interactive")
+func (app *Service) testCardigannLogin(ctx context.Context, row *ent.Indexer) error {
+	driver, err := app.OutboundIndexer(ctx, row, "interactive")
 	if err != nil {
 		return err
 	}
 	defer driver.CloseIdleConnections()
 	c := driver.(*cardigannIndexer)
-	loginErr := app.indexerRequest(ctx, row, "interactive", func() error {
+	loginErr := app.IndexerRequest(ctx, row, "interactive", func() error {
 		err := c.client.EnsureLogin(ctx)
 		c.save(ctx)
 		return cardigannError(err)
@@ -49,7 +48,7 @@ func (app *App) testCardigannLogin(ctx context.Context, row *ent.Indexer) error 
 		if row.Edges.State == nil {
 			return nil
 		}
-		return app.recordIndexerOutcome(ctx, tx, row.Edges.State.ID, "interactive", loginErr)
+		return app.RecordIndexerOutcome(ctx, tx, row.Edges.State.ID, "interactive", loginErr)
 	}); err != nil {
 		return err
 	}
@@ -75,7 +74,7 @@ func cardigannLoginProblem(err error) error {
 	}
 }
 
-func (app *App) pendingCaptcha(ctx context.Context, c *cardigannIndexer) (*ent.IndexerSession, engine.Captcha, error) {
+func (app *Service) pendingCaptcha(ctx context.Context, c *cardigannIndexer) (*ent.IndexerSession, engine.Captcha, error) {
 	var challenge engine.Captcha
 	row, err := c.session.read(ctx)
 	if err != nil {
@@ -90,32 +89,32 @@ func (app *App) pendingCaptcha(ctx context.Context, c *cardigannIndexer) (*ent.I
 	return row, challenge, nil
 }
 
-func (app *App) GetIndexerCaptcha(ctx context.Context, id string) (gen.IndexerCaptcha, error) {
+func (app *Service) GetIndexerCaptcha(ctx context.Context, id string) (Captcha, error) {
 	_, c, err := app.cardigannClient(ctx, id)
 	if err != nil {
-		return gen.IndexerCaptcha{}, err
+		return Captcha{}, err
 	}
 	defer c.CloseIdleConnections()
 	row, challenge, err := app.pendingCaptcha(ctx, c)
 	if err != nil {
-		return gen.IndexerCaptcha{}, err
+		return Captcha{}, err
 	}
-	return gen.IndexerCaptcha{Image: challenge.Image, ContentType: challenge.ContentType,
+	return Captcha{Image: challenge.Image, ContentType: challenge.ContentType,
 		CreatedAt: time.UnixMilli(row.CaptchaAtMs).UTC()}, nil
 }
 
 // SolveIndexerCaptcha resumes the stored login with the user's answer under
 // the session claim. A rejected answer fetches a fresh captcha.
-func (app *App) SolveIndexerCaptcha(ctx context.Context, id, answer string) (gen.Indexer, string, error) {
+func (app *Service) SolveIndexerCaptcha(ctx context.Context, id, answer string) (*ent.Indexer, error) {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	row, c, err := app.cardigannClient(ctx, id)
 	if err != nil {
-		return indexerResponse(nil, err)
+		return nil, err
 	}
 	defer c.CloseIdleConnections()
 	if _, _, err := app.pendingCaptcha(ctx, c); err != nil {
-		return indexerResponse(nil, err)
+		return nil, err
 	}
 	session := c.session
 	var outcome error
@@ -140,22 +139,22 @@ func (app *App) SolveIndexerCaptcha(ctx context.Context, id, answer string) (gen
 		return nil
 	})
 	if err != nil {
-		return indexerResponse(nil, err)
+		return nil, err
 	}
 	if outcome != nil {
 		if errors.Is(outcome, engine.ErrAuthFailed) {
-			return indexerResponse(nil, problem(422, "captcha_rejected", "The site rejected the answer. Try the new captcha."))
+			return nil, problem(422, "captcha_rejected", "The site rejected the answer. Try the new captcha.")
 		}
-		return indexerResponse(nil, cardigannLoginProblem(cardigannError(outcome)))
+		return nil, cardigannLoginProblem(cardigannError(outcome))
 	}
 	if err := app.clearNeedsUser(ctx, row); err != nil {
-		return indexerResponse(nil, err)
+		return nil, err
 	}
 	return app.GetIndexer(ctx, id)
 }
 
 // clearNeedsUser marks the indexer's needs_user facets healthy again.
-func (app *App) clearNeedsUser(ctx context.Context, row *ent.Indexer) error {
+func (app *Service) clearNeedsUser(ctx context.Context, row *ent.Indexer) error {
 	if row.Edges.State == nil {
 		return nil
 	}
@@ -166,11 +165,17 @@ func (app *App) clearNeedsUser(ctx context.Context, row *ent.Indexer) error {
 		}
 		for facet, value := range state.Facets {
 			if value.State == "needs_user" {
-				if err := app.recordIndexerOutcome(ctx, tx, state.ID, facet, nil); err != nil {
+				if err := app.RecordIndexerOutcome(ctx, tx, state.ID, facet, nil); err != nil {
 					return err
 				}
 			}
 		}
 		return nil
 	})
+}
+
+type Captcha struct {
+	Image       []byte
+	ContentType string
+	CreatedAt   time.Time
 }

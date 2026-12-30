@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"cmp"
 	"context"
 	"errors"
@@ -87,12 +89,12 @@ func (app *App) searchTVSeason(ctx context.Context, titleSlotID, seasonID int64,
 func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, snapshot *tvSeasonEvaluation) tvSeasonIndexerResult {
 	const purpose = "interactive"
 	result := tvSeasonIndexerResult{IndexerID: row.ID}
-	if state := row.Edges.State; state != nil && indexerFacetBlocked(state.Facets["search"], time.Now()) {
+	if state := row.Edges.State; state != nil && managed.IndexerFacetBlocked(state.Facets["search"], time.Now()) {
 		facet := state.Facets["search"]
 		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_unavailable", Class: facet.Class, RetryAt: facet.Until}
 		return result
 	}
-	caps, err := app.indexerCaps(ctx, row, purpose, false)
+	caps, err := app.managed.IndexerCaps(ctx, row, purpose, false)
 	if err != nil {
 		result.Outcome = indexerOutcome(err, 0)
 		return result
@@ -103,7 +105,7 @@ func (app *App) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sna
 		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "unsupported_tv_search"}
 		return result
 	}
-	client, err := app.outboundIndexer(ctx, row, purpose)
+	client, err := app.managed.OutboundIndexer(ctx, row, purpose)
 	if err != nil {
 		result.Outcome = indexerOutcome(err, 0)
 		return result

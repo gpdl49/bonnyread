@@ -4,6 +4,8 @@ package app
 // project-authored fixtures, never recorded from a real account.
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"bytes"
 	"errors"
 	"fmt"
@@ -78,18 +80,18 @@ func TestNativeIndexerSearchRSSAndGrab(t *testing.T) {
 		t.Fatalf("test connection = %+v, %v", tested.Capabilities, err)
 	}
 
-	row, err := readIndexer(ctx, app.store.Catalog, created.Id.String())
+	row, err := managed.ReadIndexer(ctx, app.store.Catalog, created.Id.String())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config := indexerRateConfig(row); config.Interval < 2e9 {
+	if config := managed.IndexerRateConfig(row); config.Interval < 2e9 {
 		t.Fatalf("native spacing = %v", config.Interval)
 	}
-	caps, err := app.indexerCaps(ctx, row, "interactive", false)
+	caps, err := app.managed.IndexerCaps(ctx, row, "interactive", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := app.outboundIndexer(ctx, row, "interactive")
+	client, err := app.managed.OutboundIndexer(ctx, row, "interactive")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,12 +171,12 @@ func testNativeIndexerSessionToken(t *testing.T, app *App) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row, err := readIndexer(ctx, app.store.Catalog, created.Id.String())
+	row, err := managed.ReadIndexer(ctx, app.store.Catalog, created.Id.String())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
-		client, err := app.outboundIndexer(ctx, row, "interactive")
+		client, err := app.managed.OutboundIndexer(ctx, row, "interactive")
 		if err != nil {
 			t.Fatal(err)
 		}

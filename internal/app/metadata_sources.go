@@ -58,7 +58,7 @@ func (app *App) setupMetadata(ctx context.Context, config Config) error {
 	resolver := app.Credentials()
 	app.metadataGates = map[metadata.SourceID]*cooldown.Gate{}
 	for _, source := range []metadata.SourceID{tvdb.SourceID, tmdb.SourceID} {
-		app.metadataGates[source] = &cooldown.Gate{Limiter: app.rateLimiter, Source: source, Now: app.clock,
+		app.metadataGates[source] = &cooldown.Gate{Limiter: app.managed.RateLimiter, Source: source, Now: app.clock,
 			OnCooldown: func(source metadata.SourceID, _ time.Duration) { metrics.ObserveMetadataCooldown(string(source)) }}
 		if err := app.metadataGates[source].Register(ctx); err != nil {
 			return err

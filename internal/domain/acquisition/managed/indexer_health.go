@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 var indexerBackoff = []time.Duration{0, time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute,
 	time.Hour, 3 * time.Hour, 6 * time.Hour, 12 * time.Hour, 24 * time.Hour}
 
-func (app *App) recordIndexerOutcome(ctx context.Context, tx *store.Tx, stateID int, facet string, outcome error) error {
+func (app *Service) RecordIndexerOutcome(ctx context.Context, tx *store.Tx, stateID int, facet string, outcome error) error {
 	state, err := tx.Catalog.IndexerState.Get(ctx, stateID)
 	if err != nil {
 		return err
@@ -77,12 +77,12 @@ func (app *App) recordIndexerOutcome(ctx context.Context, tx *store.Tx, stateID 
 	})
 }
 
-func indexerFacetBlocked(state acquisition.FacetState, now time.Time) bool {
+func IndexerFacetBlocked(state acquisition.FacetState, now time.Time) bool {
 	return state.State == "auth_failed" || state.State == "definition_error" || state.State == "needs_user" ||
 		(state.Class != "budget_denied" && state.Until.After(now))
 }
 
-type indexerHealthCheck struct{ app *App }
+type indexerHealthCheck struct{ app *Service }
 
 func (indexerHealthCheck) ID() string              { return "indexer" }
 func (indexerHealthCheck) Scope() health.Scope     { return health.ScopeCluster }
@@ -121,3 +121,5 @@ func (check indexerHealthCheck) Run(ctx context.Context) ([]health.Issue, error)
 	}
 	return issues, nil
 }
+
+func (app *Service) IndexerHealth() health.Check { return indexerHealthCheck{app: app} }

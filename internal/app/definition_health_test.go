@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"errors"
 	"slices"
@@ -71,11 +73,11 @@ func TestDefinitionPinNoticesAndHealth(t *testing.T) {
 	}
 
 	use := func(id string) string {
-		row, err := readIndexer(ctx, app.store.Catalog, id)
+		row, err := managed.ReadIndexer(ctx, app.store.Catalog, id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		client, err := app.outboundIndexer(ctx, row, "interactive")
+		client, err := app.managed.OutboundIndexer(ctx, row, "interactive")
 		if err != nil {
 			t.Fatal(err)
 		}

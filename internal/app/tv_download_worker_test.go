@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -503,9 +505,9 @@ func TestRestoredTVDownloadHasNoEffects(t *testing.T) {
 func TestTVFetchPolicy(t *testing.T) {
 	t.Run("grab limit", func(t *testing.T) {
 		f := newTVWorkerFixture(t, store.DatabaseConfig{})
-		row, err := readIndexer(t.Context(), f.app.store.Catalog, f.indexerID)
+		row, err := managed.ReadIndexer(t.Context(), f.app.store.Catalog, f.indexerID)
 		f.must(err)
-		_, err = f.app.reserveIndexerRequest(t.Context(), row, "grab")
+		_, err = f.app.managed.ReserveIndexerRequest(t.Context(), row, "grab")
 		f.must(err)
 		f.run(tvSubmitAction)
 		if row := f.want(download.PhaseSubmitting, "nzb_fetch_unavailable"); row.AddIntent {

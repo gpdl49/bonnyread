@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"errors"
 	"testing"
 	"time"
@@ -21,6 +23,7 @@ func TestIndexerRateBudgetsKeepUsageAndPrune(t *testing.T) {
 		ctx := t.Context()
 		db := openPlatformStore(t, ctx, t.TempDir(), database)
 		app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, httpapi.AuditMetadata)}
+		app.setupManagedIndexers()
 		row, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "Budget fixture", Driver: "newznab",
 			BaseUrl: "http://127.0.0.1:1", Limits: &gen.IndexerLimits{QueryWindow: "day", GrabWindow: "day"}})
 		if err != nil {
@@ -29,7 +32,7 @@ func TestIndexerRateBudgetsKeepUsageAndPrune(t *testing.T) {
 		indexer := app.store.Catalog.Indexer.GetX(ctx, row.Id.String())
 		reserve := func(purpose string, allowed bool) {
 			t.Helper()
-			_, err := app.reserveIndexerRequest(ctx, indexer, purpose)
+			_, err := app.managed.ReserveIndexerRequest(ctx, indexer, purpose)
 			var denied *acquisition.RequestError
 			switch {
 			case allowed && err != nil:
@@ -65,7 +68,7 @@ func TestIndexerRateBudgetsKeepUsageAndPrune(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The platform.rate_limit_usage housekeeper.
-		if _, err := app.rateLimiter().Prune(ctx, time.Time{}); err != nil {
+		if _, err := app.managed.RateLimiter().Prune(ctx, time.Time{}); err != nil {
 			t.Fatal(err)
 		}
 		if kept == 0 || rows() != 0 {
@@ -83,6 +86,7 @@ func TestIndexerBudgetClasses(t *testing.T) {
 		ctx := t.Context()
 		db := openPlatformStore(t, ctx, t.TempDir(), database)
 		app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, httpapi.AuditMetadata)}
+		app.setupManagedIndexers()
 		row, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "Classes fixture", Driver: "newznab",
 			BaseUrl: "http://127.0.0.1:1", Limits: &gen.IndexerLimits{QueryLimit: 8, QueryWindow: "hour", GrabLimit: 2, GrabWindow: "day"}})
 		if err != nil {
@@ -92,7 +96,7 @@ func TestIndexerBudgetClasses(t *testing.T) {
 		indexer := app.store.Catalog.Indexer.GetX(ctx, id)
 		available := func(class string) int {
 			t.Helper()
-			n, _, err := app.IndexerBudget(ctx, id, class)
+			n, _, err := app.managed.IndexerBudget(ctx, id, class)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -104,20 +108,20 @@ func TestIndexerBudgetClasses(t *testing.T) {
 			}
 		}
 		for range 3 {
-			if _, err := app.reserveIndexerRequest(ctx, indexer, "backlog"); err != nil {
+			if _, err := app.managed.ReserveIndexerRequest(ctx, indexer, "backlog"); err != nil {
 				t.Fatal(err)
 			}
 		}
-		_, err = app.reserveIndexerRequest(ctx, indexer, "backlog")
+		_, err = app.managed.ReserveIndexerRequest(ctx, indexer, "backlog")
 		var denied *acquisition.RequestError
 		if !errors.As(err, &denied) || denied.Class != "budget_denied" || denied.RetryAt.IsZero() {
 			t.Fatalf("backlog beyond its share = %v", err)
 		}
-		if n, reset, _ := app.IndexerBudget(ctx, id, "backlog"); n != 0 || reset.IsZero() {
+		if n, reset, _ := app.managed.IndexerBudget(ctx, id, "backlog"); n != 0 || reset.IsZero() {
 			t.Fatalf("backlog budget %d, reset %v", n, reset)
 		}
 		// bonnyread_acquisition_budget_remaining reads the same classes (ACQ-070).
-		budgets, err := app.indexerBudgets(ctx)
+		budgets, err := app.managed.IndexerBudgets(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -126,7 +130,7 @@ func TestIndexerBudgetClasses(t *testing.T) {
 			t.Fatalf("cluster budgets = %v", budgets)
 		}
 		for range 3 {
-			if _, err := app.reserveIndexerRequest(ctx, indexer, "automatic"); err != nil {
+			if _, err := app.managed.ReserveIndexerRequest(ctx, indexer, "automatic"); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -139,18 +143,18 @@ func TestIndexerBudgetClasses(t *testing.T) {
 		}
 		// Grabs ignore the query reserves.
 		for range 2 {
-			if _, err := app.reserveIndexerRequest(ctx, indexer, "grab"); err != nil {
+			if _, err := app.managed.ReserveIndexerRequest(ctx, indexer, "grab"); err != nil {
 				t.Fatal(err)
 			}
 		}
 
-		if err := app.DeleteIndexer(ctx, id, indexerETag(app.store.Catalog.Indexer.GetX(ctx, id))); err != nil {
+		if err := app.DeleteIndexer(ctx, id, managed.IndexerETag(app.store.Catalog.Indexer.GetX(ctx, id))); err != nil {
 			t.Fatal(err)
 		}
 		for _, table := range []string{"rate_limit_key", "rate_limit_usage"} {
 			var n int
 			if err := app.store.State.DB.QueryRowContext(ctx, store.Bind(app.store.IsPostgres(),
-				"SELECT count(*) FROM "+table+" WHERE key = ?"), indexerRateKey(id)).Scan(&n); err != nil {
+				"SELECT count(*) FROM "+table+" WHERE key = ?"), managed.IndexerRateKey(id)).Scan(&n); err != nil {
 				t.Fatal(err)
 			}
 			if n != 0 {
@@ -178,10 +182,10 @@ func TestIndexerIRCStretchesRSS(t *testing.T) {
 		id := row.Id.String()
 		spec := func() string {
 			t.Helper()
-			return app.store.Catalog.Schedule.GetX(ctx, rssScheduleKey(id)).Spec
+			return app.store.Catalog.Schedule.GetX(ctx, managed.RSSScheduleKey(id)).Spec
 		}
 		base := spec()
-		if err := app.SetIndexerIRCHealth(ctx, id, true); err != nil {
+		if err := app.managed.SetIndexerIRCHealth(ctx, id, true); err != nil {
 			t.Fatal(err)
 		}
 		stretched := spec()
@@ -195,7 +199,7 @@ func TestIndexerIRCStretchesRSS(t *testing.T) {
 		if spec() != stretched {
 			t.Fatalf("boot reset the stretched interval to %s", spec())
 		}
-		if err := app.SetIndexerIRCHealth(ctx, id, false); err != nil {
+		if err := app.managed.SetIndexerIRCHealth(ctx, id, false); err != nil {
 			t.Fatal(err)
 		}
 		if spec() != base {
@@ -203,7 +207,7 @@ func TestIndexerIRCStretchesRSS(t *testing.T) {
 		}
 		var priority int
 		if err := app.store.State.DB.QueryRowContext(ctx, store.Bind(app.store.IsPostgres(),
-			"SELECT priority FROM river_job WHERE kind = ? ORDER BY id DESC LIMIT 1"), indexerRSSArgs{}.Kind()).Scan(&priority); err != nil {
+			"SELECT priority FROM river_job WHERE kind = ? ORDER BY id DESC LIMIT 1"), managed.IndexerRSSArgs{}.Kind()).Scan(&priority); err != nil {
 			t.Fatalf("no catch-up poll: %v", err)
 		}
 		if priority != 2 {
@@ -218,9 +222,9 @@ func TestIndexerRequestMetric(t *testing.T) {
 	labels := func(facet, class, outcome string) map[string]string {
 		return map[string]string{"indexer": "metric-idx", "facet": facet, "class": class, "outcome": outcome}
 	}
-	observeIndexerRequest("metric-idx", "rss", nil, time.Second)
-	observeIndexerRequest("metric-idx", "racing", &acquisition.RequestError{Class: "auth"}, time.Second)
-	observeIndexerRequest("metric-idx", "interactive", errors.New("connection reset"), time.Second)
+	managed.ObserveIndexerRequest("metric-idx", "rss", nil, time.Second)
+	managed.ObserveIndexerRequest("metric-idx", "racing", &acquisition.RequestError{Class: "auth"}, time.Second)
+	managed.ObserveIndexerRequest("metric-idx", "interactive", errors.New("connection reset"), time.Second)
 	for _, want := range []map[string]string{
 		labels("rss", "none", "ok"), labels("grab", "auth", "failed"), labels("search", "transient", "failed"),
 	} {

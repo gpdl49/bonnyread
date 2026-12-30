@@ -420,7 +420,7 @@ func (app *App) ircStatus(ctx context.Context, n irc.Network, held lease.Lease, 
 				continue
 			}
 			seen[b.IndexerID] = true
-			if err := app.CatchUpIndexerRSS(ctx, b.IndexerID); err != nil && ctx.Err() == nil {
+			if err := app.managed.CatchUpIndexerRSS(ctx, b.IndexerID); err != nil && ctx.Err() == nil {
 				slog.Warn("irc: queueing the RSS catch-up failed", "indexer", b.IndexerID, "error", err)
 			}
 		}
@@ -467,7 +467,7 @@ func (app *App) setIRCFacet(ctx context.Context, tx *store.Tx, indexerID, state 
 	}
 	row.Edges.State.Facets = facets
 	if (before.State == "ok") != (state == "ok") {
-		if err := app.syncIndexerSchedule(ctx, tx, row); err != nil {
+		if err := app.managed.SyncIndexerSchedule(ctx, tx, row); err != nil {
 			return false, err
 		}
 	}

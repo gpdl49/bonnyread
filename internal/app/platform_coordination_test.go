@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -110,7 +112,9 @@ func indexerCoordinationApp(db *store.Store) *App {
 	transact := identity.NewAuditTransaction(db, func(ctx context.Context) identity.AuditMeta {
 		return identity.AuditMeta(httpapi.RequestMetaFrom(ctx))
 	})
-	return &App{store: db, auditTransact: transact}
+	app := &App{store: db, auditTransact: transact}
+	app.setupManagedIndexers()
+	return app
 }
 
 // TestPlatformIndexerScheduleHandover checks that indexer RSS polls run from
@@ -132,7 +136,7 @@ func TestPlatformIndexerScheduleHandover(t *testing.T) {
 		for i, node := range nodes {
 			workers := river.NewWorkers()
 			river.AddWorker(workers, &indexerRSSWorker{app: node})
-			river.AddWorker(workers, &indexerCapsWorker{app: node})
+			river.AddWorker(workers, node.managed.CapsWorker())
 			if err := node.store.ConfigureQueue(workers); err != nil {
 				t.Fatal(err)
 			}
@@ -145,7 +149,7 @@ func TestPlatformIndexerScheduleHandover(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		key := rssScheduleKey(row.Id.String())
+		key := managed.RSSScheduleKey(row.Id.String())
 		nextRun := func(node *App) time.Time {
 			t.Helper()
 			got, err := node.store.Catalog.Schedule.Get(ctx, key)
@@ -168,11 +172,11 @@ func TestPlatformIndexerScheduleHandover(t *testing.T) {
 		}
 		rssJob := func(node *App) int64 {
 			t.Helper()
-			jobs, err := node.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(indexerRSSArgs{}.Kind()))
+			jobs, err := node.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(managed.IndexerRSSArgs{}.Kind()))
 			if err != nil || len(jobs.Jobs) != 1 {
 				t.Fatalf("overdue schedule must coalesce to one RSS job: %+v, %v", jobs, err)
 			}
-			var args indexerRSSArgs
+			var args managed.IndexerRSSArgs
 			if err := json.Unmarshal(jobs.Jobs[0].EncodedArgs, &args); err != nil || args.ID != row.Id.String() {
 				t.Fatalf("RSS job args = %s, %v", jobs.Jobs[0].EncodedArgs, err)
 			}
@@ -218,7 +222,7 @@ func TestPlatformIndexerCooldownAndReservedQuota(t *testing.T) {
 		defer cancel()
 		dir := t.TempDir()
 		one := indexerCoordinationApp(openPlatformStore(t, ctx, dir, config))
-		two := &App{store: openPlatformPeer(t, ctx, dir, config)}
+		two := indexerCoordinationApp(openPlatformPeer(t, ctx, dir, config))
 		enabled, interval := true, 60
 		row, _, err := one.CreateIndexer(ctx, gen.IndexerCreate{
 			Name: "Rate fixture", Driver: "newznab", BaseUrl: "http://127.0.0.1:1",
@@ -234,7 +238,7 @@ func TestPlatformIndexerCooldownAndReservedQuota(t *testing.T) {
 		}
 		assertDenied := func(node *App, purpose, class string, earliest, latest time.Time) {
 			t.Helper()
-			_, err := node.reserveIndexerRequest(ctx, indexer, purpose)
+			_, err := node.managed.ReserveIndexerRequest(ctx, indexer, purpose)
 			var denied *acquisition.RequestError
 			if !errors.As(err, &denied) || denied.Class != class ||
 				denied.RetryAt.Before(earliest) || denied.RetryAt.After(latest) {
@@ -243,7 +247,7 @@ func TestPlatformIndexerCooldownAndReservedQuota(t *testing.T) {
 		}
 		start := time.Now()
 		window := func() (time.Time, time.Time) { return start.Add(59 * time.Minute), start.Add(62 * time.Minute) }
-		if _, err := one.reserveIndexerRequest(ctx, indexer, "interactive"); err != nil {
+		if _, err := one.managed.ReserveIndexerRequest(ctx, indexer, "interactive"); err != nil {
 			t.Fatal(err)
 		}
 		earliest, latest := window()
@@ -251,15 +255,15 @@ func TestPlatformIndexerCooldownAndReservedQuota(t *testing.T) {
 
 		until := time.Now().Add(5 * time.Second)
 		limited := &acquisition.RequestError{Class: "rate_limited", RetryAt: until}
-		if err := one.indexerRequest(ctx, indexer, "grab", func() error { return limited }); !errors.Is(err, limited) {
+		if err := one.managed.IndexerRequest(ctx, indexer, "grab", func() error { return limited }); !errors.Is(err, limited) {
 			t.Fatalf("rate limited request = %v", err)
 		}
 		if err := one.store.Transact(ctx, func(tx *store.Tx) error {
-			state, err := indexerState(ctx, tx.Catalog, indexer.ID)
+			state, err := managed.IndexerState(ctx, tx.Catalog, indexer.ID)
 			if err != nil {
 				return err
 			}
-			return one.recordIndexerOutcome(ctx, tx, state.ID, "search", limited)
+			return one.managed.RecordIndexerOutcome(ctx, tx, state.ID, "search", limited)
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -267,7 +271,7 @@ func TestPlatformIndexerCooldownAndReservedQuota(t *testing.T) {
 			assertDenied(two, purpose, "rate_limited", until.Add(-time.Second), until.Add(time.Second))
 		}
 		time.Sleep(time.Until(until.Add(100 * time.Millisecond)))
-		if _, err := two.reserveIndexerRequest(ctx, indexer, "rss"); err != nil {
+		if _, err := two.managed.ReserveIndexerRequest(ctx, indexer, "rss"); err != nil {
 			t.Fatalf("reserved RSS slot after cooldown: %v", err)
 		}
 		assertDenied(one, "rss", "budget_denied", earliest, latest)
