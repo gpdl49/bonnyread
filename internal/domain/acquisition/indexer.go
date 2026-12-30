@@ -181,10 +181,14 @@ func classifyIndexerHTTP(resp *http.Response, payload bool) error {
 }
 
 func classifyNewznab(code int, description, retry string, payload bool) error {
+	message := strings.ToLower(description)
 	switch {
-	case code >= 100 && code <= 104:
+	case code >= 100 && code <= 104,
+		strings.Contains(message, "invalid api key"), strings.Contains(message, "invalid apikey"),
+		strings.Contains(message, "authentication failed"), strings.Contains(message, "login failed"):
 		return &RequestError{Class: "auth"}
-	case code == 500 || strings.Contains(strings.ToLower(description), "limit reached"):
+	case code == 500, strings.Contains(message, "limit reached"),
+		strings.Contains(message, "rate limit exceeded"), strings.Contains(message, "too many requests"):
 		return &RequestError{Class: "rate_limited", RetryAt: retryAfter(retry)}
 	case code == 300 && payload:
 		return &RequestError{Class: "release_unavailable"}
@@ -216,7 +220,8 @@ func (c *IndexerClient) Capabilities(ctx context.Context) (Caps, error) {
 	var response struct {
 		XMLName xml.Name `xml:"caps"`
 		Limits  struct {
-			Max int `xml:"max,attr"`
+			Max     int `xml:"max,attr"`
+			Default int `xml:"default,attr"`
 		} `xml:"limits"`
 		Categories []Category `xml:"categories>category"`
 		// An any field accepts new search modes without treating them as errors.
@@ -233,7 +238,10 @@ func (c *IndexerClient) Capabilities(ctx context.Context) (Caps, error) {
 	}
 	result := Caps{Modes: map[string][]string{}, Categories: response.Categories, MaxPage: response.Limits.Max}
 	if result.MaxPage <= 0 {
-		result.MaxPage = DefaultIndexerPageSize
+		result.MaxPage = response.Limits.Default
+		if result.MaxPage <= 0 {
+			result.MaxPage = DefaultIndexerPageSize
+		}
 	}
 	for _, mode := range response.Searching.Entries {
 		if mode.Available != "yes" {
@@ -370,7 +378,7 @@ func (c *IndexerClient) Query(ctx context.Context, values url.Values, offset, li
 				}
 			case "seeders", "peers", "infohash", "downloadvolumefactor", "uploadvolumefactor",
 				"minimumratio", "minimumseedtime", "imdb", "imdbid", "tmdbid", "tvdbid",
-				"tvmazeid", "poster", "group", "usenetdate", "magneturl":
+				"tvmazeid", "traktid", "doubanid", "mbid", "isbn", "poster", "group", "usenetdate", "magneturl":
 				r.Attributes[name] = redact(attr.Value)
 			}
 		}
