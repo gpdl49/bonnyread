@@ -832,4 +832,4 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - The other kinds are options and are off by default: download clients (NZBFast), metadata, sign-in, notifications and feeds. A kind that is off connects directly.
 - A proxy selected on an indexer, IRC network or notification target always applies to it.
 - An existing default proxy becomes trackers-only on upgrade.
-- Task G9 builds this. The kinds other than trackers do not block anything else.
+- Built by task G9 ([#462](https://github.com/gpdl49/bonnyread/pull/462)). Torrent clients are not a kind: their requests never use the default proxy.

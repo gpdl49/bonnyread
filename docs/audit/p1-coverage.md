@@ -1087,11 +1087,11 @@ Each link points to the normative statement at the audited revision. Adjacent ID
 | [PLT-113](../spec/12-platform.md#L402) | Planned | P12 · Document and rehearse operator backup/restore on throwaway PostgreSQL. The core does not take physical PostgreSQL backups. |
 | [PLT-114](../spec/12-platform.md#L404), [PLT-115](../spec/12-platform.md#L406) | Built | BACKUP · Logical package tests exercise export/import, encryption and sanitised fields using fixtures. D35 moves physical PostgreSQL backup to operators. |
 | [PLT-116](../spec/12-platform.md#L408) | Moved or withdrawn | D35 · SQLite production tuning, pre-migration backup, automatic backups and db copy leave P1. |
-| [PLT-117](../spec/12-platform.md#L412) | Built | G6 · All clients use `httpx`, and a test refuses new ones [#448](https://github.com/gpdl49/bonnyread/pull/448). Choosing which requests use the default proxy is G9. |
+| [PLT-117](../spec/12-platform.md#L412) | Built | G6 · All clients use `httpx`, and a test refuses new ones [#448](https://github.com/gpdl49/bonnyread/pull/448). |
 | [PLT-118](../spec/12-platform.md#L414) | Built | EGRESS · Client construction accepts explicit egress, TLS, retry and metadata policy. |
 | [PLT-119](../spec/12-platform.md#L416) | Built | EGRESS · Transport tests check TLS verification for every client [#448](https://github.com/gpdl49/bonnyread/pull/448). NZBFast has no custom CA setting. |
 | [PLT-120](../spec/12-platform.md#L418) | Built | G6 · NZBFast, OIDC and media-server sign-in use the `admin_configured` class [#448](https://github.com/gpdl49/bonnyread/pull/448). |
-| [PLT-121](../spec/12-platform.md#L428) | Built | EGRESS · Proxy selection and solver use fixture transports. |
+| [PLT-121](../spec/12-platform.md#L428) | Built | EGRESS, G9 · The default proxy applies only to selected kinds of request, trackers by default [#462](https://github.com/gpdl49/bonnyread/pull/462). Torrent clients never use it. |
 | [PLT-122](../spec/12-platform.md#L430) | Built | EGRESS · Client construction accepts explicit egress, TLS, retry and metadata policy. |
 | [PLT-123](../spec/12-platform.md#L432) | Built | EGRESS · Proxy selection and solver use fixture transports. |
 | [PLT-124](../spec/12-platform.md#L434), [PLT-125](../spec/12-platform.md#L436) | Built | EGRESS · Transport tests verify bounded retries, reserved rate attempts, diagnostic redaction and tracing. |
