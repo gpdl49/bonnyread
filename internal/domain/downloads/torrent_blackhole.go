@@ -164,7 +164,7 @@ func (work *Submission) blackholeRetry(ctx context.Context, row *ent.Download, d
 }
 
 const DefaultBlackholeMaxAge = 7 * 24 * 60 * 60
-const maxBlackholeMaxAge = 365 * 24 * 60 * 60
+const MaxBlackholeMaxAge = 365 * 24 * 60 * 60
 
 type BlackholeInput struct {
 	WatchDir, CompletedDir       string
@@ -203,7 +203,7 @@ func ValidateBlackhole(owner model.BlackholeOwner, root string, input BlackholeI
 	if input.MaxAgeSeconds != nil {
 		maxAge = *input.MaxAgeSeconds
 	}
-	if maxAge < 0 || maxAge > maxBlackholeMaxAge {
+	if maxAge < 0 || maxAge > MaxBlackholeMaxAge {
 		return nil, invalid("Enter a maximum age from 0 (off) to 31536000 seconds.")
 	}
 	action := "notify"

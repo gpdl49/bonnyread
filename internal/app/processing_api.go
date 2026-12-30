@@ -258,7 +258,7 @@ func processingCallbackFromGen(input gen.ProcessingCallback) (processing.Callbac
 func (app *App) processingJobArgs(ctx context.Context, tx *store.Tx, row *ent.Download) (workArgs, error) {
 	params := river.NewJobListParams().Kinds(workArgs{}.Kind()).First(1).
 		Where(`args ->> 'action' = @action AND args ->> 'target' = @target`,
-			river.NamedArgs{"action": processingTimeoutAction, "target": row.ID}).
+			river.NamedArgs{"action": downloads.ProcessingTimeoutAction, "target": row.ID}).
 		States(rivertype.JobStateScheduled, rivertype.JobStateAvailable, rivertype.JobStateRetryable, rivertype.JobStatePending)
 	jobs, err := app.store.Queue.JobListTx(ctx, tx.SQL, params)
 	if err != nil {

@@ -24,17 +24,17 @@ func TestImportSpaceRefusalAndPublishedReplay(t *testing.T) {
 	ctx := t.Context()
 	base := t.TempDir()
 	downloads, library := filepath.Join(base, "downloads"), filepath.Join(base, "library")
-	for _, dir := range []string{downloads, library} {
+	for _, dir := range []string{downloadDir, library} {
 		if err := os.Mkdir(dir, 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	const source = "source.mkv"
 	const destination = "Movie (2024).mkv"
-	if err := os.WriteFile(filepath.Join(downloads, source), []byte("synthetic payload"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(downloadDir, source), []byte("synthetic payload"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	roots, err := placement.Open(downloads, library)
+	roots, err := placement.Open(downloadDir, library)
 	if err != nil {
 		t.Fatal(err)
 	}

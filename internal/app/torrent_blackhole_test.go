@@ -169,7 +169,7 @@ func TestBlackholeSettings(t *testing.T) {
 			}(),
 			"max age over a year": func() gen.TorrentClientInput {
 				i := blackholeInput(watch, completed, 60)
-				i.Blackhole.MaxAgeSeconds = ptr(int64(maxBlackholeMaxAge + 1))
+				i.Blackhole.MaxAgeSeconds = ptr(int64(downloads.MaxBlackholeMaxAge + 1))
 				return i
 			}(),
 			"unknown max age action": func() gen.TorrentClientInput {
