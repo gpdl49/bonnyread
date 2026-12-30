@@ -81,6 +81,16 @@ func (d *Definition) loginBlocker(base *url.URL) string {
 			return "uses an unsupported sign-in captcha"
 		}
 	}
+	if method != "form" {
+		for _, key := range []string{"form", "selectorinputs", "getselectorinputs", "submitpath"} {
+			if field(d.login, key) != nil {
+				return "uses sign-in form fields with a method that cannot submit them"
+			}
+		}
+		if strings.EqualFold(scalarString(field(d.login, "selectors")), "true") {
+			return "uses sign-in form selectors with a method that cannot read them"
+		}
+	}
 	if method == "form" {
 		if selector := stringValue(field(d.login, "form")); selector != "" {
 			if _, ok := compileCSS(selector); !ok {
