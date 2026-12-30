@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
@@ -25,7 +27,7 @@ type CoverEvictor interface {
 // no TMDb-derived copies yet (MET-069), so documents and cached images are the
 // whole scope.
 func TMDbTermsSweep(ctx context.Context, db *store.Store, covers CoverEvictor, now time.Time) (housekeeping.Result, error) {
-	purged, err := db.PurgeExpiredMetadataDocs(ctx, string(SourceID), now, PurgeDocument)
+	purged, err := metadatarepo.New(db).PurgeExpiredMetadataDocs(ctx, string(SourceID), now, PurgeDocument)
 	if covers != nil {
 		for _, doc := range purged {
 			if len(doc.Images) == 0 {

@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
@@ -103,7 +105,7 @@ func TestIngestIMDbLinkAlreadyOwned(t *testing.T) {
 	db := openStore(t)
 	snapshot := Snapshot{Series: Series{
 		Ref: tvdbRef(metadata.Series, 111), Name: "Indigo Crossing",
-		IMDbID: "tt0000111", Airing: &store.TVDBAiring{},
+		IMDbID: "tt0000111", Airing: &metadatarepo.TVDBAiring{},
 	}}
 	first, created, err := Ingest(ctx, db, snapshot)
 	if err != nil || !created {

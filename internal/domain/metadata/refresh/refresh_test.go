@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
@@ -57,7 +59,7 @@ func snapshot(id int64, status string) tvassemble.Snapshot {
 	}
 	return tvassemble.Snapshot{
 		Series: tvassemble.Series{Ref: ref(metadata.Series, id), Name: "Invented Series " + strconv.FormatInt(id, 10),
-			Status: status, OriginalLanguage: "eng", Airing: &store.TVDBAiring{OriginalCountry: "usa", AirsTime: "21:00"}},
+			Status: status, OriginalLanguage: "eng", Airing: &metadatarepo.TVDBAiring{OriginalCountry: "usa", AirsTime: "21:00"}},
 		Seasons: []tvassemble.Season{
 			{Ref: ref(metadata.Season, base+1), Number: 1, Episodes: []tvassemble.Episode{
 				episode(11, 1, 1, "Pilot", date(-400)), episode(12, 1, 2, "Second Light", date(-393))}},
@@ -176,7 +178,7 @@ func TestTrackAndRefresh(t *testing.T) {
 		if got := externalIDs(t, db, "anidb"); len(got) != 2 {
 			t.Fatalf("AniDB ids = %v, want one per season", got)
 		}
-		root, err := db.RefreshRoot(ctx, "tvdb", "series", "101")
+		root, err := metadatarepo.New(db).RefreshRoot(ctx, "tvdb", "series", "101")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -199,7 +201,7 @@ func TestTrackAndRefresh(t *testing.T) {
 		if !equalTimes(before.RefreshedAt, after.RefreshedAt) {
 			t.Fatal("an unchanged document wrote to the catalog")
 		}
-		doc, err := db.MetadataDoc(ctx, "tmdb", "series", "51")
+		doc, err := metadatarepo.New(db).MetadataDoc(ctx, "tmdb", "series", "51")
 		if err != nil || doc.HardExpiresAt == nil || !doc.HardExpiresAt.Equal(clock.Add(tmdb.HardMaxAge)) {
 			t.Fatalf("TMDb doc = %+v, %v", doc, err)
 		}
@@ -226,7 +228,7 @@ func TestTrackAndRefresh(t *testing.T) {
 		if result.Root.Policy != metadatarefresh.PolicyTvEnded {
 			t.Fatalf("policy = %s, want tv_ended", result.Root.Policy)
 		}
-		doc, _ = db.MetadataDoc(ctx, "tmdb", "series", "51")
+		doc, _ = metadatarepo.New(db).MetadataDoc(ctx, "tmdb", "series", "51")
 		if !doc.FetchedAt.Equal(clock) || !doc.HardExpiresAt.Equal(clock.Add(tmdb.HardMaxAge)) {
 			t.Fatalf("304 did not move the TMDb clock: %+v", doc)
 		}
@@ -263,11 +265,11 @@ func TestBackfill(t *testing.T) {
 		for _, id := range []int64{201, 202, 203} {
 			ids = append(ids, ingest(t, db, snapshot(id, "Continuing")))
 		}
-		created, err := db.EnsureTVRefreshRoots(ctx, now, day)
+		created, err := metadatarepo.New(db).EnsureTVRefreshRoots(ctx, now, day)
 		if err != nil || created != 3 {
 			t.Fatalf("created %d roots, %v", created, err)
 		}
-		if again, err := db.EnsureTVRefreshRoots(ctx, now, day); err != nil || again != 0 {
+		if again, err := metadatarepo.New(db).EnsureTVRefreshRoots(ctx, now, day); err != nil || again != 0 {
 			t.Fatalf("second backfill created %d, %v", again, err)
 		}
 		roots := db.Catalog.MetadataRefresh.Query().Order(ent.Asc(metadatarefresh.FieldID)).AllX(ctx)
@@ -315,18 +317,18 @@ func TestPlannerChangeFeeds(t *testing.T) {
 		later := now.Add(30 * day)
 		for _, id := range []int64{301, 302, 303} {
 			seriesID := ingest(t, db, snapshot(id, "Continuing"))
-			if _, err := db.EnsureRefreshRoot(ctx, store.RefreshRootInput{Source: "tvdb", Kind: "series",
+			if _, err := metadatarepo.New(db).EnsureRefreshRoot(ctx, metadatarepo.RefreshRootInput{Source: "tvdb", Kind: "series",
 				ID: strconv.FormatInt(id, 10), EntityID: seriesID, Policy: "tv_continuing", NextDueAt: later}); err != nil {
 				t.Fatal(err)
 			}
 			if id != 303 {
-				if _, err := db.LinkExternalID(ctx, seriesID, "tmdb", TMDbNamespace, strconv.FormatInt(id+1000, 10)); err != nil {
+				if _, err := metadatarepo.New(db).LinkExternalID(ctx, seriesID, "tmdb", TMDbNamespace, strconv.FormatInt(id+1000, 10)); err != nil {
 					t.Fatal(err)
 				}
 			}
 		}
 		// 302 succeeded an hour ago: the 6-hour floor holds its change.
-		root302, _ := db.RefreshRoot(ctx, "tvdb", "series", "302")
+		root302, _ := metadatarepo.New(db).RefreshRoot(ctx, "tvdb", "series", "302")
 		db.Catalog.MetadataRefresh.UpdateOne(root302).SetLastSuccessAt(now.Add(-time.Hour)).ExecX(ctx)
 
 		episode := ref(metadata.Series, 301)
@@ -360,7 +362,7 @@ func TestPlannerChangeFeeds(t *testing.T) {
 			t.Fatalf("poll started at %v, want cursor − 1 h = %v", tvdbFeed.since[0], want)
 		}
 		due := func(id string) *ent.MetadataRefresh {
-			root, err := db.RefreshRoot(ctx, "tvdb", "series", id)
+			root, err := metadatarepo.New(db).RefreshRoot(ctx, "tvdb", "series", id)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -375,7 +377,7 @@ func TestPlannerChangeFeeds(t *testing.T) {
 		if r := due("303"); r.Priority != metadatarefresh.PriorityDue || !r.NextDueAt.Equal(later) {
 			t.Fatalf("root 303 changed: %+v", r)
 		}
-		state, _ := db.ChangeFeed(ctx, "tvdb")
+		state, _ := metadatarepo.New(db).ChangeFeed(ctx, "tvdb")
 		if !state.Cursor.Equal(clock) {
 			t.Fatalf("TVDB cursor = %v", state.Cursor)
 		}
@@ -386,7 +388,7 @@ func TestPlannerChangeFeeds(t *testing.T) {
 		if results := planner.Poll(ctx); results[0].Outcome != "unavailable" {
 			t.Fatalf("failing poll = %+v", results[0])
 		}
-		if state, _ := db.ChangeFeed(ctx, "tvdb"); !state.Cursor.Equal(now.Add(20 * time.Minute)) {
+		if state, _ := metadatarepo.New(db).ChangeFeed(ctx, "tvdb"); !state.Cursor.Equal(now.Add(20 * time.Minute)) {
 			t.Fatalf("cursor moved on failure: %v", state.Cursor)
 		}
 
@@ -420,7 +422,7 @@ func TestClaimRespectsBudgetAndPriority(t *testing.T) {
 			if id == 404 {
 				priority = "change"
 			}
-			if _, err := db.EnsureRefreshRoot(ctx, store.RefreshRootInput{Source: "tvdb", Kind: "series",
+			if _, err := metadatarepo.New(db).EnsureRefreshRoot(ctx, metadatarepo.RefreshRootInput{Source: "tvdb", Kind: "series",
 				ID: strconv.FormatInt(id, 10), EntityID: seriesID, Policy: "tv_continuing",
 				NextDueAt: now.Add(-time.Duration(4-i) * time.Minute), Priority: priority}); err != nil {
 				t.Fatal(err)
@@ -432,24 +434,24 @@ func TestClaimRespectsBudgetAndPriority(t *testing.T) {
 			enqueued = append(enqueued, root.RootID)
 			return nil
 		}
-		claimed, err := db.ClaimRefreshRoots(ctx, "tvdb", priorities, now, 2, 30*time.Minute, enqueue)
+		claimed, err := metadatarepo.New(db).ClaimRefreshRoots(ctx, "tvdb", priorities, now, 2, 30*time.Minute, enqueue)
 		if err != nil || len(claimed) != 2 || enqueued[0] != "404" || enqueued[1] != "401" {
 			t.Fatalf("claimed %v, %v", enqueued, err)
 		}
-		if again, _ := db.ClaimRefreshRoots(ctx, "tvdb", priorities, now, 2, 30*time.Minute, enqueue); len(again) != 0 {
+		if again, _ := metadatarepo.New(db).ClaimRefreshRoots(ctx, "tvdb", priorities, now, 2, 30*time.Minute, enqueue); len(again) != 0 {
 			t.Fatalf("claimed %d past the budget", len(again))
 		}
-		if _, err := db.FinishRefresh(ctx, claimed[0].ID, store.RefreshOutcome{At: now, Success: true,
+		if _, err := metadatarepo.New(db).FinishRefresh(ctx, claimed[0].ID, metadatarepo.RefreshOutcome{At: now, Success: true,
 			NextDueAt: now.Add(day)}); err != nil {
 			t.Fatal(err)
 		}
-		if next, _ := db.ClaimRefreshRoots(ctx, "tvdb", priorities, now, 2, 30*time.Minute, enqueue); len(next) != 1 ||
+		if next, _ := metadatarepo.New(db).ClaimRefreshRoots(ctx, "tvdb", priorities, now, 2, 30*time.Minute, enqueue); len(next) != 1 ||
 			next[0].RootID != "402" {
 			t.Fatalf("claim after a finish = %v", next)
 		}
 		// A lost job frees its root after the lease.
 		late := now.Add(31 * time.Minute)
-		if lost, _ := db.ClaimRefreshRoots(ctx, "tvdb", priorities, late, 10, 30*time.Minute, enqueue); len(lost) != 3 {
+		if lost, _ := metadatarepo.New(db).ClaimRefreshRoots(ctx, "tvdb", priorities, late, 10, 30*time.Minute, enqueue); len(lost) != 3 {
 			t.Fatalf("claim after the lease = %d roots, want 3", len(lost))
 		}
 	})

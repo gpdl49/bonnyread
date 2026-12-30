@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"context"
 	"encoding/json"
@@ -91,7 +92,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 
 	aired := "2020-02-01"
 	series, _, err := app.store.IngestTVSeries(ctx, store.TVCatalogSeries{
-		TVDBID: 101, Title: "Quiet Harbor", Airing: store.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
+		TVDBID: 101, Title: "Quiet Harbor", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
 		Seasons: []store.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: []store.TVCatalogEpisode{
 			{TVDBID: 301, Title: "Pilot", Number: 1, AirDate: &aired},
 			{TVDBID: 302, Title: "Second", Number: 2, AirDate: &aired},

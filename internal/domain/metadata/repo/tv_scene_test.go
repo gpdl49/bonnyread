@@ -1,4 +1,4 @@
-package store
+package repo
 
 import (
 	"context"
@@ -53,7 +53,7 @@ func TestApplyXEMMappings(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.CloseIdleConnections()
-	ambiguous, err := db.ApplyXEMMappings(ctx, 900, client)
+	ambiguous, err := New(db).ApplyXEMMappings(ctx, 900, client)
 	if err != nil || len(ambiguous) != 2 || ambiguous[0].Scene.Episode != 1 || ambiguous[1].Scene.Episode != 2 {
 		t.Fatalf("ambiguous links = %+v (%v)", ambiguous, err)
 	}
@@ -100,7 +100,7 @@ func TestXEMPreservesPriorMappings(t *testing.T) {
 		{name: "shared absolute", links: xem.Mappings{a, c}, ambiguous: xem.Mappings{a, c}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := db.ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) { return tc.links, tc.err }))
+			got, err := New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) { return tc.links, tc.err }))
 			if !errors.Is(err, tc.want) || !reflect.DeepEqual(got, tc.ambiguous) {
 				t.Fatalf("links %v (%v)", got, err)
 			}
@@ -117,7 +117,7 @@ func TestXEMRejectsMappingAcrossRenumber(t *testing.T) {
 	input := ingestFixture()
 	mustIngest(t, db, input, true)
 	link := xem.Mapping{Canonical: xem.Numbering{Season: 1, Episode: 1}, Scene: xem.Numbering{Season: 3, Episode: 7}}
-	_, err := db.ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
+	_, err := New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
 		input.FetchStartedAt = time.Now()
 		input.Seasons[1].Episodes[0].Number = 2
 		input.Seasons[1].Episodes[1].Number = 1
@@ -134,7 +134,7 @@ func TestXEMRejectsMappingAcrossRenumber(t *testing.T) {
 			t.Fatalf("stale link applied to %d", id)
 		}
 	}
-	_, err = db.ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) { return xem.Mappings{link}, nil }))
+	_, err = New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) { return xem.Mappings{link}, nil }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,8 +151,8 @@ func TestXEMRejectsMappingAcrossSceneUpdate(t *testing.T) {
 	old := xem.Mapping{Canonical: xem.Numbering{Season: 1, Episode: 1}, Scene: xem.Numbering{Season: 3, Episode: 7}}
 	newer := old
 	newer.Scene.Episode = 8
-	_, err := db.ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
-		_, err := db.ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
+	_, err := New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
+		_, err := New(db).ApplyXEMMappings(ctx, 900, sceneSource(func(context.Context, int64) (xem.Mappings, error) {
 			return xem.Mappings{newer}, nil
 		}))
 		if err != nil {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"context"
 	"fmt"
@@ -89,7 +90,7 @@ func checkTVEpisodeSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 
 	aired, future := "2021-01-03", "2099-02-06"
 	series, _, err := h.core.store.IngestTVSeries(ctx, store.TVCatalogSeries{
-		TVDBID: 101, Title: "Quiet Harbor", Airing: store.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
+		TVDBID: 101, Title: "Quiet Harbor", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
 		Seasons: []store.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: []store.TVCatalogEpisode{
 			{TVDBID: 301, Title: "Pilot", Number: 1, AirDate: &aired},
 			{TVDBID: 302, Title: "Future", Number: 2, AirDate: &future},

@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -148,7 +150,7 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	// an air date, so neither can be identified by a daily name.
 	local, utcDate, shared, runtime := "2021-03-04", "2021-03-05", "2021-03-08", 42
 	series, _, err := h.core.store.IngestTVSeries(ctx, store.TVCatalogSeries{
-		TVDBID: 909, Title: "Evening Ledger", Airing: store.TVDBAiring{OriginalCountry: "US", AirsTime: "23:30"},
+		TVDBID: 909, Title: "Evening Ledger", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "23:30"},
 		Seasons: []store.TVCatalogSeason{{TVDBID: 919, Number: 2021, Episodes: []store.TVCatalogEpisode{
 			{TVDBID: 9101, Title: "Late Ballots", Number: 1, AirDate: &local, RuntimeMin: &runtime},
 			{TVDBID: 9102, Title: "Morning After", Number: 2, AirDate: &utcDate, RuntimeMin: &runtime},

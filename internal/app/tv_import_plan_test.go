@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
@@ -140,7 +142,7 @@ func newTVImportFixture(t *testing.T, database store.DatabaseConfig, extraEpisod
 	ctx, app := t.Context(), h.core
 	aired := "2021-01-10"
 	series, _, err := app.store.IngestTVSeries(ctx, store.TVCatalogSeries{
-		TVDBID: 101, Title: "Harbor Signal", Airing: store.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
+		TVDBID: 101, Title: "Harbor Signal", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
 		Seasons: []store.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: append([]store.TVCatalogEpisode{
 			{TVDBID: 302, Title: "Low: Tide?", Number: 2, AirDate: &aired},
 		}, extraEpisodes...)}},

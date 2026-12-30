@@ -19,7 +19,7 @@ import (
 func ingestFixture() TVCatalogSeries {
 	return TVCatalogSeries{
 		TVDBID: 900, Title: "The Paper Lighthouse", Year: new(2024), OriginalLanguage: "eng",
-		Airing: TVDBAiring{OriginalCountry: "usa", AirsTime: "23:30"},
+		Airing: &testEpisodeAiring{OriginalCountry: "usa", AirsTime: "23:30"},
 		Seasons: []TVCatalogSeason{
 			{TVDBID: 910, Number: 0, Episodes: []TVCatalogEpisode{
 				{TVDBID: 920, Title: "Keeper's Log", Number: 1, AiredBeforeSeason: new(1), AiredBeforeEpisode: new(2)},
@@ -178,7 +178,7 @@ func TestIngestTVSeriesRefusesChanges(t *testing.T) {
 		{"series title", func(s *TVCatalogSeries) { s.Title = "Renamed" }},
 		{"year", func(s *TVCatalogSeries) { s.Year = nil }},
 		{"language", func(s *TVCatalogSeries) { s.OriginalLanguage = "fra" }},
-		{"schedule", func(s *TVCatalogSeries) { s.Airing.AirsTime = "22:00" }},
+		{"schedule", func(s *TVCatalogSeries) { s.Airing.(*testEpisodeAiring).AirsTime = "22:00" }},
 		{"season title", func(s *TVCatalogSeries) { fog(s).Title = "Mist" }},
 		{"season number", func(s *TVCatalogSeries) { s.Seasons[2].Number = 3 }},
 		{"season identity", func(s *TVCatalogSeries) { fog(s).TVDBID = 999 }},
@@ -236,10 +236,10 @@ func TestIngestTVSeriesIsAtomic(t *testing.T) {
 	}{
 		{"invalid date", "episode 940", func(s *TVCatalogSeries) { last(s).AirDate = new("2024-02-30") }},
 		{"nonexistent local time", "episode 940", func(s *TVCatalogSeries) {
-			s.Airing.AirsTime = "02:30"
+			s.Airing.(*testEpisodeAiring).AirsTime = "02:30"
 			last(s).AirDate = new("2024-03-10")
 		}},
-		{"unknown country", "episode 930", func(s *TVCatalogSeries) { s.Airing.OriginalCountry = "zzz" }},
+		{"unknown country", "episode 930", func(s *TVCatalogSeries) { s.Airing.(*testEpisodeAiring).OriginalCountry = "zzz" }},
 		{"negative number", "episode 940", func(s *TVCatalogSeries) { last(s).Number = -1 }},
 		{"placement outside specials", "episode 940", func(s *TVCatalogSeries) { last(s).AiredAfterSeason = new(1) }},
 		{"missing episode ID", "episode 0", func(s *TVCatalogSeries) { last(s).TVDBID = 0 }},
@@ -303,4 +303,27 @@ func TestIngestTVSeriesConcurrently(t *testing.T) {
 	if created != 1 || len(ids) != 1 {
 		t.Fatalf("%d calls created %d series with IDs %v", callers, created, ids)
 	}
+}
+
+type testEpisodeAiring struct {
+	OriginalCountry, AirsTime string
+}
+
+func (airing *testEpisodeAiring) ReleaseAt(date *string) (*time.Time, error) {
+	if date == nil {
+		return nil, nil
+	}
+	if airing.OriginalCountry != "usa" {
+		return nil, errors.New("unknown fixture country")
+	}
+	zone, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		return nil, err
+	}
+	stamp := *date + " " + airing.AirsTime
+	at, err := time.ParseInLocation("2006-01-02 15:04", stamp, zone)
+	if err != nil || at.Format("2006-01-02 15:04") != stamp {
+		return nil, errors.New("invalid fixture air time")
+	}
+	return new(at.UTC()), nil
 }

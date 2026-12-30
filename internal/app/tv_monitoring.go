@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/oapi-codegen/nullable"
@@ -127,15 +129,15 @@ func (app *App) refreshTVSeries(ctx context.Context, value string) (httpapi.Repl
 	}
 	// Manual refresh runs the planner's refresh in the interactive lane
 	// (MET-077) and reschedules the root.
-	root, err := app.store.RefreshRoot(ctx, string(tvdb.SourceID), string(metadata.Series), record.Value)
+	root, err := metadatarepo.New(app.store).RefreshRoot(ctx, string(tvdb.SourceID), string(metadata.Series), record.Value)
 	if ent.IsNotFound(err) {
 		now := app.clock()
-		if _, err := app.store.EnsureRefreshRoot(ctx, store.RefreshRootInput{Source: string(tvdb.SourceID),
+		if _, err := metadatarepo.New(app.store).EnsureRefreshRoot(ctx, metadatarepo.RefreshRootInput{Source: string(tvdb.SourceID),
 			Kind: string(metadata.Series), ID: record.Value, EntityID: seriesID, Policy: string(refresh.TVContinuing),
 			NextDueAt: now}); err != nil {
 			return httpapi.Reply{}, err
 		}
-		root, err = app.store.RefreshRoot(ctx, string(tvdb.SourceID), string(metadata.Series), record.Value)
+		root, err = metadatarepo.New(app.store).RefreshRoot(ctx, string(tvdb.SourceID), string(metadata.Series), record.Value)
 	}
 	if err != nil {
 		return httpapi.Reply{}, err

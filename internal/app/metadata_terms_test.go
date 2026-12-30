@@ -5,9 +5,10 @@ import (
 	"testing"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/platform/credentials"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // A purge raises one issue with the count and cause; a full refresh resolves it (MET-066, MET-098).
@@ -20,10 +21,10 @@ func TestMetadataTermsCheckReportsPurges(t *testing.T) {
 		t.Fatalf("issues before a purge = %+v, %v", issues, err)
 	}
 	now := time.Now().UTC()
-	input := store.MetadataDocInput{Source: "tmdb", Kind: "movie", SourceID: "1",
+	input := metadatarepo.MetadataDocInput{Source: "tmdb", Kind: "movie", SourceID: "1",
 		Doc: json.RawMessage(`{"id":1,"title":"Invented","overview":"Invented"}`), FetchedAt: now.Add(-tmdb.HardMaxAge - time.Hour),
 		HardMaxAge: tmdb.HardMaxAge}
-	if err := db.PutMetadataDoc(ctx, input); err != nil {
+	if err := metadatarepo.New(db).PutMetadataDoc(ctx, input); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tmdb.TMDbTermsSweep(ctx, db, nil, now); err != nil {
@@ -35,7 +36,7 @@ func TestMetadataTermsCheckReportsPurges(t *testing.T) {
 		t.Fatalf("issues = %+v, %v", issues, err)
 	}
 	input.FetchedAt = now
-	if err := db.PutMetadataDoc(ctx, input); err != nil {
+	if err := metadatarepo.New(db).PutMetadataDoc(ctx, input); err != nil {
 		t.Fatal(err)
 	}
 	if issues, err := check.Run(ctx); err != nil || len(issues) != 0 {

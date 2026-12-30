@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"context"
 	"fmt"
@@ -98,7 +99,7 @@ func (w *metadataRefreshPlanWorker) Work(ctx context.Context, _ *river.Job[metad
 
 func (app *App) planMetadataRefresh(ctx context.Context) error {
 	now := app.clock().UTC()
-	if created, err := app.store.EnsureTVRefreshRoots(ctx, now, refreshBackfillSpread); err != nil {
+	if created, err := metadatarepo.New(app.store).EnsureTVRefreshRoots(ctx, now, refreshBackfillSpread); err != nil {
 		return err
 	} else if created > 0 {
 		slog.InfoContext(ctx, "created metadata refresh roots", "count", created)
@@ -123,7 +124,7 @@ func (app *App) planMetadataRefresh(ctx context.Context) error {
 				continue
 			}
 		}
-		_, err := app.store.ClaimRefreshRoots(ctx, string(source), priorities, now, budget, refreshLease,
+		_, err := metadatarepo.New(app.store).ClaimRefreshRoots(ctx, string(source), priorities, now, budget, refreshLease,
 			func(tx *store.Tx, root *ent.MetadataRefresh) error {
 				_, err := app.store.Queue.InsertTx(ctx, tx.SQL, metadataRefreshArgs{Key: refreshKey(root), Root: root.ID},
 					&river.InsertOpts{UniqueOpts: managed.IndexerPendingUnique()})

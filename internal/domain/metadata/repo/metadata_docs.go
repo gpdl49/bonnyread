@@ -1,4 +1,4 @@
-package store
+package repo
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
@@ -46,13 +48,13 @@ func optionalString(value string) *string {
 
 // PutMetadataDoc stores or replaces a fetched document. A full fetch clears a
 // previous terms purge.
-func (store *Store) PutMetadataDoc(ctx context.Context, in MetadataDocInput) error {
+func (repo *Repository) PutMetadataDoc(ctx context.Context, in MetadataDocInput) error {
 	if !json.Valid(in.Doc) {
 		return errors.New("metadata document is not valid JSON")
 	}
 	fetched := in.FetchedAt.UTC()
 	expires := hardExpiry(fetched, in.HardMaxAge)
-	return store.Transact(ctx, func(tx *Tx) error {
+	return repo.db.Transact(ctx, func(tx *store.Tx) error {
 		update := tx.Catalog.MetadataDoc.Update().Where(docRef(in.Source, in.Kind, in.SourceID)).
 			SetDoc(in.Doc).SetDocHash(in.Hash).SetFetchedAt(fetched).
 			SetStatus(metadatadoc.StatusOk).ClearPurgedAt().ClearRedirectSource().ClearRedirectKind().ClearRedirectID()
@@ -87,10 +89,10 @@ func (store *Store) PutMetadataDoc(ctx context.Context, in MetadataDocInput) err
 // (MET-068). fetched_at always moves; the terms clock moves only when the
 // source itself answered, not an intermediate cache. A purged document has no
 // validators, so it is never revalidated into place.
-func (store *Store) TouchMetadataDoc(ctx context.Context, source, kind, sourceID string, at time.Time,
+func (repo *Repository) TouchMetadataDoc(ctx context.Context, source, kind, sourceID string, at time.Time,
 	hardMaxAge time.Duration, sourceAnswered bool) error {
 	at = at.UTC()
-	update := store.Catalog.MetadataDoc.Update().Where(
+	update := repo.db.Catalog.MetadataDoc.Update().Where(
 		metadatadoc.SourceEQ(metadatadoc.Source(source)), metadatadoc.KindEQ(metadatadoc.Kind(kind)),
 		metadatadoc.SourceIDEQ(sourceID), metadatadoc.PurgedAtIsNil()).SetFetchedAt(at)
 	if sourceAnswered {
@@ -104,8 +106,8 @@ func (store *Store) TouchMetadataDoc(ctx context.Context, source, kind, sourceID
 }
 
 // MetadataDoc returns one cached document.
-func (store *Store) MetadataDoc(ctx context.Context, source, kind, sourceID string) (*ent.MetadataDoc, error) {
-	return store.Catalog.MetadataDoc.Query().Where(metadatadoc.SourceEQ(metadatadoc.Source(source)),
+func (repo *Repository) MetadataDoc(ctx context.Context, source, kind, sourceID string) (*ent.MetadataDoc, error) {
+	return repo.db.Catalog.MetadataDoc.Query().Where(metadatadoc.SourceEQ(metadatadoc.Source(source)),
 		metadatadoc.KindEQ(metadatadoc.Kind(kind)), metadatadoc.SourceIDEQ(sourceID)).Only(ctx)
 }
 
@@ -121,8 +123,8 @@ func docKind(provider, namespace string) string {
 // hard expiry of the documents it depends on: its own document and the
 // documents of its owner's active external IDs. next_due_at is pulled in to
 // terms_deadline − 7 days when it is later (MET-065, MET-073).
-func (store *Store) RefreshTermsDeadline(ctx context.Context, refreshID int64) (*ent.MetadataRefresh, error) {
-	root, err := store.Catalog.MetadataRefresh.Get(ctx, refreshID)
+func (repo *Repository) RefreshTermsDeadline(ctx context.Context, refreshID int64) (*ent.MetadataRefresh, error) {
+	root, err := repo.db.Catalog.MetadataRefresh.Get(ctx, refreshID)
 	if err != nil {
 		return nil, err
 	}
@@ -133,14 +135,14 @@ func (store *Store) RefreshTermsDeadline(ctx context.Context, refreshID int64) (
 	} else if root.ItemID != nil {
 		owner = externalid.And(owner, externalid.ItemIDEQ(*root.ItemID))
 	}
-	ids, err := store.Catalog.ExternalID.Query().Where(owner).All(ctx)
+	ids, err := repo.db.Catalog.ExternalID.Query().Where(owner).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range ids {
 		deps = append(deps, docRef(id.Provider, docKind(id.Provider, id.Namespace), id.Value))
 	}
-	first, err := store.Catalog.MetadataDoc.Query().
+	first, err := repo.db.Catalog.MetadataDoc.Query().
 		Where(metadatadoc.Or(deps...), metadatadoc.HardExpiresAtNotNil()).
 		Order(ent.Asc(metadatadoc.FieldHardExpiresAt)).First(ctx)
 	update := root.Update()
@@ -185,10 +187,10 @@ type MetadataPurgeFunc func(doc json.RawMessage) (kept json.RawMessage, images [
 // so the next refresh fetches in full and re-applies the restored fields, and
 // so related refresh roots become due now. Each document is purged in its own
 // transaction; a failure stops the sweep and returns what it has purged.
-func (store *Store) PurgeExpiredMetadataDocs(ctx context.Context, source string, now time.Time,
+func (repo *Repository) PurgeExpiredMetadataDocs(ctx context.Context, source string, now time.Time,
 	purge MetadataPurgeFunc) ([]PurgedMetadataDoc, error) {
 	now = now.UTC()
-	expired, err := store.Catalog.MetadataDoc.Query().Where(metadatadoc.SourceEQ(metadatadoc.Source(source)),
+	expired, err := repo.db.Catalog.MetadataDoc.Query().Where(metadatadoc.SourceEQ(metadatadoc.Source(source)),
 		metadatadoc.HardExpiresAtLT(now), metadatadoc.PurgedAtIsNil()).
 		Order(ent.Asc(metadatadoc.FieldHardExpiresAt), ent.Asc(metadatadoc.FieldID)).All(ctx)
 	if err != nil {
@@ -200,7 +202,7 @@ func (store *Store) PurgeExpiredMetadataDocs(ctx context.Context, source string,
 		if err != nil {
 			return purged, fmt.Errorf("purge %s %s %s: %w", source, doc.Kind, doc.SourceID, err)
 		}
-		n, err := store.Catalog.MetadataDoc.Update().Where(metadatadoc.IDEQ(doc.ID), metadatadoc.PurgedAtIsNil(),
+		n, err := repo.db.Catalog.MetadataDoc.Update().Where(metadatadoc.IDEQ(doc.ID), metadatadoc.PurgedAtIsNil(),
 			metadatadoc.HardExpiresAtLT(now)).
 			SetDoc(kept).ClearDocHash().ClearEtag().ClearLastModified().SetPurgedAt(now).Save(ctx)
 		if err != nil {
@@ -212,7 +214,7 @@ func (store *Store) PurgeExpiredMetadataDocs(ctx context.Context, source string,
 		purged = append(purged, PurgedMetadataDoc{Kind: doc.Kind.String(), SourceID: doc.SourceID, Images: images})
 	}
 	// Roots past their deadline depend on purged data: refresh them now.
-	_, err = store.Catalog.MetadataRefresh.Update().Where(metadatarefresh.TermsDeadlineLT(now),
+	_, err = repo.db.Catalog.MetadataRefresh.Update().Where(metadatarefresh.TermsDeadlineLT(now),
 		metadatarefresh.Or(metadatarefresh.NextDueAtIsNil(), metadatarefresh.NextDueAtGT(now))).
 		SetNextDueAt(now).Save(ctx)
 	return purged, err
@@ -220,7 +222,7 @@ func (store *Store) PurgeExpiredMetadataDocs(ctx context.Context, source string,
 
 // CountPurgedMetadataDocs counts documents of source that are still purged,
 // that is purged and not yet restored by a full refresh.
-func (store *Store) CountPurgedMetadataDocs(ctx context.Context, source string) (int, error) {
-	return store.Catalog.MetadataDoc.Query().Where(metadatadoc.SourceEQ(metadatadoc.Source(source)),
+func (repo *Repository) CountPurgedMetadataDocs(ctx context.Context, source string) (int, error) {
+	return repo.db.Catalog.MetadataDoc.Query().Where(metadatadoc.SourceEQ(metadatadoc.Source(source)),
 		metadatadoc.PurgedAtNotNil()).Count(ctx)
 }

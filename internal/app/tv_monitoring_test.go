@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"testing"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
@@ -30,7 +32,7 @@ func checkTVMonitoringAndWanted(t *testing.T, database store.DatabaseConfig) {
 	aired := "2021-01-03"
 	future := "2099-02-06"
 	series, _, err := h.core.store.IngestTVSeries(ctx, store.TVCatalogSeries{
-		TVDBID: 101, Title: "Quiet Harbor", Airing: store.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
+		TVDBID: 101, Title: "Quiet Harbor", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
 		Seasons: []store.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: []store.TVCatalogEpisode{
 			{TVDBID: 301, Title: "Pilot", Number: 1, AirDate: &aired},
 			{TVDBID: 302, Title: "Future episode", Number: 2, AirDate: &future},

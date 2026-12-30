@@ -10,9 +10,10 @@ import (
 	"strings"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // TVDBClient is the part of the native TVDB client that supplies TV structure.
@@ -83,7 +84,7 @@ func normalizeTVDB(record tvdb.Series, episodes, absolute []tvdb.Episode) (Snaps
 		OriginalCountry:  record.OriginalCountry,
 		OriginalLanguage: record.OriginalLanguage,
 		Status:           strings.TrimSpace(record.Status.Name),
-		Airing:           &store.TVDBAiring{OriginalCountry: record.OriginalCountry, AirsTime: record.AirsTime},
+		Airing:           &metadatarepo.TVDBAiring{OriginalCountry: record.OriginalCountry, AirsTime: record.AirsTime},
 	}}
 	if year, err := strconv.Atoi(record.Year); err == nil && year > 0 {
 		snapshot.Series.Year = &year

@@ -117,6 +117,11 @@ func createTVSeason(ctx context.Context, tx *Tx, series *ent.Entity, input TVSea
 	return season, createTVExternalID(ctx, tx.Catalog.ExternalID.Create().SetEntityID(season.ID), entity.KindSeason.String(), input.TVDBID)
 }
 
+// EpisodeAiring resolves a local episode date using the source's airing rules.
+type EpisodeAiring interface {
+	ReleaseAt(*string) (*time.Time, error)
+}
+
 type TVEpisodeInput struct {
 	SeasonID           int64
 	TVDBID             int64
@@ -125,7 +130,7 @@ type TVEpisodeInput struct {
 	AbsoluteNumber     *int
 	AirDate            *string
 	ReleaseAt          *time.Time
-	TVDBAiring         *TVDBAiring
+	TVDBAiring         EpisodeAiring
 	RuntimeMin         *int
 	SceneSeason        *int
 	SceneEpisode       *int
@@ -142,7 +147,7 @@ func (store *Store) CreateTVEpisode(ctx context.Context, input TVEpisodeInput) (
 		if input.ReleaseAt != nil {
 			return nil, errors.New("TV episode has both a release instant and a TVDB airing schedule")
 		}
-		releaseAt, err := input.TVDBAiring.releaseAt(input.AirDate)
+		releaseAt, err := input.TVDBAiring.ReleaseAt(input.AirDate)
 		if err != nil {
 			return nil, err
 		}

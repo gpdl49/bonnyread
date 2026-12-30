@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
+
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
@@ -85,7 +87,7 @@ func newRequestServer(t *testing.T, database store.DatabaseConfig, configure ...
 	aired := "2020-01-01"
 	for n, seasons := range []int{2, 2, 2, 11, 2, 2, 2} {
 		id := int64(900 + n)
-		input := store.TVCatalogSeries{TVDBID: id, Title: fmt.Sprintf("Series %d", n), Airing: store.TVDBAiring{OriginalCountry: "usa"}}
+		input := store.TVCatalogSeries{TVDBID: id, Title: fmt.Sprintf("Series %d", n), Airing: metadatarepo.TVDBAiring{OriginalCountry: "usa"}}
 		for number := 1; number <= seasons; number++ {
 			season := id*1000 + int64(number)*10
 			input.Seasons = append(input.Seasons, store.TVCatalogSeason{TVDBID: season, Number: number,
