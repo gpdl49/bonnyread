@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"net/http"
 
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
@@ -74,7 +75,7 @@ func authorizeDownloadAction(ctx context.Context, catalog *ent.Client, id string
 }
 
 func (app *App) importRunning(ctx context.Context, tx *store.Tx, id string) (bool, error) {
-	jobs, err := app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(workArgs{}.Kind()).First(1).
+	jobs, err := app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(workflow.Args{}.Kind()).First(1).
 		States("running").Where(`args ->> 'action' IN ('import', 'tv_import') AND args ->> 'target' = @target`,
 		river.NamedArgs{"target": id}))
 	if err != nil {

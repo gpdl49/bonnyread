@@ -4,8 +4,6 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/gpdl49/bonnyread/internal/kinds/movie"
-
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -38,5 +36,3 @@ func (app *App) ReplaceFreeSpaceSettings(ctx context.Context, input gen.FreeSpac
 	})
 	return input, err
 }
-
-var importRetryDelay = movie.ImportRetryDelay

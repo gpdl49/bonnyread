@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"io/fs"
 	"net/http"
 	"os"
@@ -44,17 +45,17 @@ func enableMetadataWriters(t *testing.T, ctx context.Context, app *App) {
 	}
 }
 
-func metadataJobs(t *testing.T, app *App) []workArgs {
+func metadataJobs(t *testing.T, app *App) []workflow.Args {
 	t.Helper()
-	jobs, err := app.store.Queue.JobList(t.Context(), river.NewJobListParams().Kinds(workArgs{}.Kind()).First(100).
+	jobs, err := app.store.Queue.JobList(t.Context(), river.NewJobListParams().Kinds(workflow.Args{}.Kind()).First(100).
 		States(rivertype.JobStateAvailable, rivertype.JobStateScheduled, rivertype.JobStateRetryable, rivertype.JobStatePending,
 			rivertype.JobStateRunning, rivertype.JobStateCompleted, rivertype.JobStateDiscarded, rivertype.JobStateCancelled))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []workArgs
+	var out []workflow.Args
 	for _, job := range jobs.Jobs {
-		var args workArgs
+		var args workflow.Args
 		if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 			t.Fatal(err)
 		}
@@ -115,7 +116,7 @@ func TestMetadataWriterTVImport(t *testing.T) {
 		f.must(os.MkdirAll(folder, 0o700))
 		// Someone else's series NFO is never overwritten.
 		f.must(os.WriteFile(filepath.Join(folder, "tvshow.nfo"), []byte("unmanaged"), 0o600))
-		f.run(tvImportAction)
+		f.run(workflow.TVImportAction)
 		if jobs := metadataJobs(t, f.app); len(jobs) != 1 || jobs[0].Action != importing.TVWriteMetadataAction || jobs[0].Target != row.ID {
 			t.Fatalf("metadata jobs = %+v", jobs)
 		}
@@ -232,7 +233,7 @@ func testMovieMetadata(t *testing.T, database store.DatabaseConfig, enabled bool
 		if err := targetMovie(ctx, tx, marker, movie); err != nil {
 			return err
 		}
-		_, err = app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
+		_, err = app.enqueue(ctx, tx, workflow.Args{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
 		return err
 	})
 	if err != nil {
@@ -320,7 +321,7 @@ func TestMetadataWriterTVPackImport(t *testing.T) {
 		if len(jobs) != 1 || jobs[0].Action != importing.TVWriteMetadataAction || jobs[0].Target != f.pack.ID {
 			t.Fatalf("metadata jobs = %+v", jobs)
 		}
-		ids, err := (attempt{app: f.app, job: &river.Job[workArgs]{Args: jobs[0]}}).tvAttempt().ImportedFiles(ctx)
+		ids, err := (attempt{app: f.app, job: &river.Job[workflow.Args]{Args: jobs[0]}}).tvAttempt().ImportedFiles(ctx)
 		f.must(err)
 		writers, err := importing.EnabledMetadataWriters(ctx, f.app.store.Catalog)
 		f.must(err)

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -54,9 +55,9 @@ func journaledTVFixture(t *testing.T, database store.DatabaseConfig) (*tvWorkerF
 	f := newTVWorkerFixture(t, database)
 	roots := &importRoots{mediaRoots: f.app.files}
 	f.app.files = roots
-	f.run(tvSubmitAction)
+	f.run(workflow.TVSubmitAction)
 	f.finish(tvImportFile)
-	f.run(tvObserveAction)
+	f.run(workflow.TVObserveAction)
 	return f, roots, f.want(download.PhaseImporting, "history_settled")
 }
 
@@ -88,7 +89,7 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		f.app.scans.SetImportProber(unreadableProber{}) // the subtitle probe below must miss the cache
 		interrupted := errors.New("synthetic interruption")
 		roots.interrupt = interrupted
-		work := f.start(tvImportAction)
+		work := f.start(workflow.TVImportAction)
 		if err := f.work(work); !errors.Is(err, interrupted) {
 			t.Fatalf("interrupted import: %v", err)
 		}
@@ -153,18 +154,18 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 			file.TransferSourceKey == nil || *file.TransferSourceKey == "" {
 			t.Errorf("recorded transfer %v from %v, want rename", file.Transfer, file.TransferSourceKey)
 		}
-		f.wantNext(tvReleaseSourceAction)
-		f.run(tvReleaseSourceAction)
+		f.wantNext(workflow.TVReleaseSourceAction)
+		f.run(workflow.TVReleaseSourceAction)
 		if _, err := os.Stat(source); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("the source after Clean: %v", err)
 		}
-		f.run(tvReleaseSourceAction)
+		f.run(workflow.TVReleaseSourceAction)
 		if content, err := os.ReadFile(f.destination(row)); err != nil || string(content) != tvImportContent {
 			t.Fatalf("library file after Clean = %q, %v", content, err)
 		}
 
 		// Stray jobs for a finished download have no effect.
-		for _, action := range []string{tvImportAction, tvObserveAction, tvSubmitAction} {
+		for _, action := range []string{workflow.TVImportAction, workflow.TVObserveAction, workflow.TVSubmitAction} {
 			f.run(action)
 		}
 		if after := f.want(download.PhaseImported, "library_file_recorded"); after.Version != imported.Version || roots.commits != 3 || f.count("addfile") != 1 {
@@ -216,7 +217,7 @@ func TestTVImportConflictKeepsExistingFile(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f, _, row := journaledTVFixture(t, store.DatabaseConfig{})
 			prepare(f, row)
-			f.run(tvImportAction)
+			f.run(workflow.TVImportAction)
 			if blocked := f.want(download.PhaseImportBlocked, "library_path_conflict"); downloadrow.DownloadTerminal(blocked.Phase) {
 				t.Error("a blocked import released its slot")
 			}
@@ -237,7 +238,7 @@ func TestTVImportWaitsForItsRoot(t *testing.T) {
 	marker := filepath.Join(f.library, placement.RootMarker)
 	original, err := os.ReadFile(marker)
 	f.must(err)
-	work := f.start(tvImportAction)
+	work := f.start(workflow.TVImportAction)
 	for name, prepare := range map[string]func(){
 		"missing marker": func() { f.must(os.RemoveAll(marker)) },
 		"other marker":   func() { f.must(os.WriteFile(marker, []byte(uuid.NewString()+"\n"), 0600)) },
@@ -300,7 +301,7 @@ func TestTVImportChecksTargetBeforePlacement(t *testing.T) {
 				_, err := f.app.ReplaceImportReasonPolicies(f.Context(), gen.ImportReasonPoliciesInput{Items: c.rows})
 				f.must(err)
 			}
-			f.run(tvImportAction)
+			f.run(workflow.TVImportAction)
 			row := f.want(c.phase, c.detail)
 			f.wantLibraryUntouched()
 			if roots.commits != 0 {
@@ -321,7 +322,7 @@ func TestRestoredTVJournalIsNotPlaced(t *testing.T) {
 		f.must(err)
 		before := len(f.requests)
 		var cancelled *river.JobCancelError
-		if err := f.work(f.start(tvImportAction)); !errors.Is(err, store.ErrTVDownloadRestored) || !errors.As(err, &cancelled) {
+		if err := f.work(f.start(workflow.TVImportAction)); !errors.Is(err, store.ErrTVDownloadRestored) || !errors.As(err, &cancelled) {
 			t.Fatalf("import of a restored journal: %v", err)
 		}
 		if after := f.want(row.Phase, row.Detail); after.Version != row.Version || roots.commits != 0 || len(f.requests) != before {

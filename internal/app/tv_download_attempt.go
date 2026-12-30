@@ -15,7 +15,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
-// R8d composes the shared download services around the TV attempt.
 func (app *App) tvAttempt(work workflow.Attempt) *tv.DownloadAttempt {
 	routing := work.ClientRouting(app.store, app.nzbfastTarget, recordBlockedSubmission)
 	return app.tvSearch().DownloadAttempt(work, &app.rootMu, tv.DownloadRuntime{

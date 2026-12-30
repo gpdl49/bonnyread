@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"net/http"
 	"strings"
 
@@ -255,30 +256,30 @@ func processingCallbackFromGen(input gen.ProcessingCallback) (processing.Callbac
 // processingJobArgs copies the arguments of the hold's timeout job, which
 // carry the download workflow's owner and requester; without one it derives
 // them from the Download.
-func (app *App) processingJobArgs(ctx context.Context, tx *store.Tx, row *ent.Download) (workArgs, error) {
-	params := river.NewJobListParams().Kinds(workArgs{}.Kind()).First(1).
+func (app *App) processingJobArgs(ctx context.Context, tx *store.Tx, row *ent.Download) (workflow.Args, error) {
+	params := river.NewJobListParams().Kinds(workflow.Args{}.Kind()).First(1).
 		Where(`args ->> 'action' = @action AND args ->> 'target' = @target`,
 			river.NamedArgs{"action": downloads.ProcessingTimeoutAction, "target": row.ID}).
 		States(rivertype.JobStateScheduled, rivertype.JobStateAvailable, rivertype.JobStateRetryable, rivertype.JobStatePending)
 	jobs, err := app.store.Queue.JobListTx(ctx, tx.SQL, params)
 	if err != nil {
-		return workArgs{}, err
+		return workflow.Args{}, err
 	}
 	if len(jobs.Jobs) > 0 {
-		var args workArgs
+		var args workflow.Args
 		if err := json.Unmarshal(jobs.Jobs[0].EncodedArgs, &args); err == nil && args.Target == row.ID {
 			args.AfterJobID = 0
 			return args, nil
 		}
 	}
-	args := workArgs{Target: row.ID, Owner: app.server.OwnerName, TorrentTarget: row.TorrentTarget}
+	args := workflow.Args{Target: row.ID, Owner: app.server.OwnerName, TorrentTarget: row.TorrentTarget}
 	kind, err := downloadMediaKind(ctx, tx.Catalog, row.ID)
 	if err != nil {
-		return workArgs{}, err
+		return workflow.Args{}, err
 	}
 	if kind == extract.KindMovie {
 		if args.ItemID, err = downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID); err != nil {
-			return workArgs{}, err
+			return workflow.Args{}, err
 		}
 	}
 	return args, nil

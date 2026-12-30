@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -158,13 +159,13 @@ func checkConcurrentGrab(t *testing.T, database store.DatabaseConfig) {
 		t.Fatalf("accepted %d grabs, refused %d", accepted, refused)
 	}
 	waitUntil(t, ctx, func() bool {
-		jobs, err := first.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()))
+		jobs, err := first.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workflow.Args{}.Kind()))
 		if err != nil {
 			t.Fatal(err)
 		}
 		submits := 0
 		for _, job := range jobs.Jobs {
-			var args workArgs
+			var args workflow.Args
 			if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 				t.Fatal(err)
 			}

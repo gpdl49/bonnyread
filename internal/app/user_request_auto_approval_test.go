@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
@@ -58,7 +59,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		create := func(p access.Principal, key string, target int64) (RequestResult, error) {
 			t.Helper()
 			no, all := false, gen.RequestPresetAll
-			body := gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no}
+			body := gen.CreateUserRequest{SlotId: tv.MonitoringSlotID, Preset: &all, SearchOnFulfil: &no}
 			if err := body.Target.FromRequestEntityTarget(gen.RequestEntityTarget{EntityId: strconv.FormatInt(target, 10)}); err != nil {
 				t.Fatal(err)
 			}
@@ -91,9 +92,9 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 
 		// An upgraded installation has no default slot until its first start.
 		one := ingest()
-		c.SlotDefinition.UpdateOneID(tvMonitoringSlotID).SetDefaultForRequests(false).ExecX(ctx)
+		c.SlotDefinition.UpdateOneID(tv.MonitoringSlotID).SetDefaultForRequests(false).ExecX(ctx)
 		refused(member, "one", one[2], "slot_not_requestable")
-		if err := app.ensureTVRequestSlot(ctx); err != nil {
+		if err := app.tvMonitoringRoot().EnsureRequestSlot(ctx); err != nil {
 			t.Fatal(err)
 		}
 
@@ -154,7 +155,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 
 		// A conflict on the last season undoes the earlier work of a whole series.
 		two := ingest()
-		conflict := c.Follow.Create().SetEntityID(two[3]).SetSlotDefinitionID(tvMonitoringSlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(false).SaveX(ctx)
+		conflict := c.Follow.Create().SetEntityID(two[3]).SetSlotDefinitionID(tv.MonitoringSlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(false).SaveX(ctx)
 		refused(member, "two", two[0], "conflict")
 		c.Follow.DeleteOne(conflict).ExecX(ctx)
 		if res := status(member, "two", two[0], gen.UserRequestStatusApproved); res.Body.QuotaUnits != 2 {
@@ -171,7 +172,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		masked.Cap = []string{"request:create"}
 		status(masked, "masked", ingest()[2], gen.UserRequestStatusApproved)
 		c.LibraryGroup.Create().SetID("tv").SetName("TV").SetNameFolded("tv").SaveX(ctx)
-		c.LibraryGroupMember.Create().SetRootFolderID(tvMonitoringRootID).SetLibraryGroupID("tv").SaveX(ctx)
+		c.LibraryGroupMember.Create().SetRootFolderID(tv.MonitoringRootID).SetLibraryGroupID("tv").SaveX(ctx)
 		status(as(grant("requester", "tv"), grant("member", "other")), "role elsewhere", one[3], gen.UserRequestStatusPending)
 		if err := c.Intent.Update().Where(intent.OriginEQ(intent.OriginUserRequest)).Where(intent.StatusEQ("pending")).SetStatus("declined").SetDecidedBy("alice").SetDecidedAt(app.clock()).Exec(ctx); err != nil {
 			t.Fatal(err)
@@ -181,9 +182,9 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		refused(as(grant("member", "tv")), "unplaced", ingest()[2], "not_found")
 
 		// Another default slot leaves this one to Manager and above.
-		c.SlotDefinition.UpdateOneID(tvMonitoringSlotID).SetDefaultForRequests(false).ExecX(ctx)
+		c.SlotDefinition.UpdateOneID(tv.MonitoringSlotID).SetDefaultForRequests(false).ExecX(ctx)
 		c.SlotDefinition.Create().SetID("tv-uhd").SetName("UHD").SetMediaKind("tv").SetQualityFamily("video").SetScoreDomain("tv").SetDiscriminator("UHD").SetDefaultForRequests(true).SaveX(ctx)
-		if err := app.ensureTVRequestSlot(ctx); err != nil {
+		if err := app.tvMonitoringRoot().EnsureRequestSlot(ctx); err != nil {
 			t.Fatal(err)
 		}
 		three := ingest()

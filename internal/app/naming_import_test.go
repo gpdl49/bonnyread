@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"os"
 	"path/filepath"
 	"strings"
@@ -180,7 +181,7 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 						return err
 					}
 				}
-				_, err = app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
+				_, err = app.enqueue(ctx, tx, workflow.Args{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
 				return err
 			})
 			if err != nil {

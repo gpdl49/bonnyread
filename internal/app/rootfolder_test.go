@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -293,7 +294,7 @@ func TestRootFolderAssignedImportAfterRestart(t *testing.T) {
 		if err := targetMovie(ctx, tx, marker, movie); err != nil {
 			return err
 		}
-		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
+		_, err = core.enqueue(ctx, tx, workflow.Args{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
 		return err
 	}); err != nil {
 		t.Fatal(err)

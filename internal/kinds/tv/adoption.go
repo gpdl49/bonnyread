@@ -45,52 +45,19 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/unmappedfile"
 )
 
+type ScanQueue interface {
+	Enqueue(context.Context, *store.Tx, scanning.Args) (*rivertype.JobRow, error)
+}
+
 type Adoption struct {
 	catalogue *Catalogue
 	engine    releaseparser.Engine
 	roots     *libraryroots.State
-	enqueue   func(context.Context, *store.Tx, scanning.Args) (*rivertype.JobRow, error)
+	scanner   func() ScanQueue
 }
 
-func NewAdoption(catalogue *Catalogue, engine releaseparser.Engine, roots *libraryroots.State, enqueue func(context.Context, *store.Tx, scanning.Args) (*rivertype.JobRow, error)) *Adoption {
-	return &Adoption{catalogue: catalogue, engine: engine, roots: roots, enqueue: enqueue}
-}
-
-type AdoptionInput struct {
-	Folder     string
-	MetadataID string
-	RootID     string
-}
-
-type AdoptionProposal struct {
-	ExternalIDs *[]string
-	Folder      string
-	Issues      *[]string
-	Match       string
-	MetadataID  *string
-	RootID      string
-	SeriesID    *string
-	Title       string
-	VideoFiles  int
-	Year        *int
-}
-
-type AdoptionProposals struct{ Proposals []AdoptionProposal }
-
-type AdoptedFile struct {
-	Episodes    string
-	MediaFileID *string
-	Path        string
-	Reason      *string
-}
-
-type AdoptionResult struct {
-	Adopted     []AdoptedFile
-	ExtrasAdded int
-	Folder      string
-	RootID      string
-	SeriesID    string
-	Unmatched   []AdoptedFile
+func NewAdoption(catalogue *Catalogue, engine releaseparser.Engine, roots *libraryroots.State, scanner func() ScanQueue) *Adoption {
+	return &Adoption{catalogue: catalogue, engine: engine, roots: roots, scanner: scanner}
 }
 
 // maxTVHintBytes bounds a tvshow.nfo or .plexmatch read for a proposal.
@@ -127,10 +94,10 @@ func (s *Adoption) visibleTVRoots(ctx context.Context, principal access.Principa
 // ListTVLibraryImportProposals builds one proposal for each folder of a TV
 // root that the last scan listed outside every series folder (IMP-084
 // items 1 to 3). It only reads the root.
-func (s *Adoption) ListProposals(ctx context.Context, principal access.Principal, rootID string) (AdoptionProposals, error) {
+func (s *Adoption) ListProposals(ctx context.Context, principal access.Principal, rootID string) (libraryadoption.TVAdoptionProposals, error) {
 	s.roots.RLock()
 	defer s.roots.RUnlock()
-	result := AdoptionProposals{Proposals: []AdoptionProposal{}}
+	result := libraryadoption.TVAdoptionProposals{Proposals: []libraryadoption.TVAdoptionProposal{}}
 	roots, err := s.visibleTVRoots(ctx, principal, "library:read", rootID)
 	if err != nil {
 		return result, err
@@ -218,9 +185,9 @@ func readTVHints(dir *os.Root, folder string) (libraryadoption.TVHints, []string
 	return hints, issues
 }
 
-func (s *Adoption) tvImportProposal(ctx context.Context, root *ent.RootFolder, dir *os.Root, folder string) (AdoptionProposal, error) {
+func (s *Adoption) tvImportProposal(ctx context.Context, root *ent.RootFolder, dir *os.Root, folder string) (libraryadoption.TVAdoptionProposal, error) {
 	hints, issues := readTVHints(dir, folder)
-	proposal := AdoptionProposal{RootID: root.ID, Folder: folder, Title: hints.Title, Match: "unmatched"}
+	proposal := libraryadoption.TVAdoptionProposal{RootID: root.ID, Folder: folder, Title: hints.Title, Match: "unmatched"}
 	parsed, year := libraryadoption.FolderTitle(path.Base(folder))
 	if proposal.Title == "" {
 		proposal.Title = parsed
@@ -281,8 +248,8 @@ func catalogTVSeries(ctx context.Context, catalog *ent.Client, metadataID string
 
 // ConfirmTVLibraryImport adopts an existing series folder in place
 // (IMP-084 items 4 and 5, IMP-085, IMP-086). It never writes to the root.
-func (s *Adoption) Confirm(ctx context.Context, principal access.Principal, input AdoptionInput) (AdoptionResult, error) {
-	var none AdoptionResult
+func (s *Adoption) Confirm(ctx context.Context, principal access.Principal, input libraryadoption.TVAdoptionInput) (libraryadoption.TVAdoptionResult, error) {
+	var none libraryadoption.TVAdoptionResult
 	folder := strings.TrimSuffix(strings.TrimSpace(input.Folder), "/")
 	if folder == "" || folder == "." || strings.ContainsAny(folder, "\\\x00") || !fs.ValidPath(folder) {
 		return none, problem(http.StatusUnprocessableEntity, "validation_failed", "Choose a folder inside the TV root.")
@@ -337,8 +304,8 @@ func (s *Adoption) Confirm(ctx context.Context, principal access.Principal, inpu
 	if !slices.ContainsFunc(listing.Entries, func(entry libraryscan.Entry) bool { return entry.Class == libraryscan.ClassVideo }) {
 		return none, problem(http.StatusConflict, "conflict", "The folder holds no video files.")
 	}
-	result := AdoptionResult{SeriesID: strconv.FormatInt(series.ID, 10), RootID: root.ID, Folder: folder,
-		Adopted: []AdoptedFile{}, Unmatched: []AdoptedFile{}}
+	result := libraryadoption.TVAdoptionResult{SeriesID: strconv.FormatInt(series.ID, 10), RootID: root.ID, Folder: folder,
+		Adopted: []libraryadoption.TVAdoptedFile{}, Unmatched: []libraryadoption.TVAdoptedFile{}}
 	err = s.catalogue.db.Transact(ctx, func(tx *store.Tx) error {
 		placement, err := s.placeAdoptedTVSeries(ctx, tx, root, series, folder, principal.UserID)
 		if err != nil {
@@ -349,7 +316,7 @@ func (s *Adoption) Confirm(ctx context.Context, principal access.Principal, inpu
 		}
 		// A targeted scan indexes the adopted subtitles (IMP-077) and
 		// relists what was left unmapped.
-		_, err = s.enqueue(ctx, tx, scanning.Args{RootID: root.ID, Mode: string(libraryscan.ModeTargeted), Scope: folder,
+		_, err = s.scanner().Enqueue(ctx, tx, scanning.Args{RootID: root.ID, Mode: string(libraryscan.ModeTargeted), Scope: folder,
 			Trigger: scanning.TriggerLibraryImport})
 		return err
 	})
@@ -417,7 +384,7 @@ func tvAdoptionProblem(err error) error {
 // placement, with its extras, and leaves the rest unmapped. Episode
 // monitoring is never changed (IMP-080).
 func adoptTVFolder(ctx context.Context, engine releaseparser.Engine, tx *store.Tx, root *ent.RootFolder, placement *ent.TitleSlot, listing libraryscan.Listing,
-	user string, result *AdoptionResult) error {
+	user string, result *libraryadoption.TVAdoptionResult) error {
 	placements, err := libraryrepo.TVPlacements(ctx, tx.Catalog, root.ID, titleslot.IDEQ(placement.ID))
 	if err != nil || len(placements) != 1 {
 		if err == nil {
@@ -466,7 +433,7 @@ func adoptTVFolder(ctx context.Context, engine releaseparser.Engine, tx *store.T
 			labels = append(labels, infos[episode.ItemID])
 			ambiguous = ambiguous || named[episode.ItemID] != 1
 		}
-		row := AdoptedFile{Path: entry.Path, Episodes: episodeLabel(labels)}
+		row := libraryadoption.TVAdoptedFile{Path: entry.Path, Episodes: episodeLabel(labels)}
 		// A repeated confirmation reports files already adopted here.
 		if known, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID), catalogfile.PathEQ(entry.Path),
 			catalogfile.TitleSlotIDEQ(placement.ID)).Only(ctx); err == nil {

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"strconv"
 	"testing"
 
@@ -28,7 +29,7 @@ func TestStagedRequestDenials(t *testing.T) {
 			c.User.Create().SetID(id).SetKind("human").SetUsername(id).SetUsernameFolded(id).SetRole("member").SaveX(ctx)
 		}
 		c.SlotDefinition.Create().SetID("tv-uhd").SetName("UHD").SetMediaKind("tv").SetQualityFamily("video").SetScoreDomain("tv").SetDiscriminator("UHD").SaveX(ctx)
-		pending := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("bob").SetEntityID(f.info.SeasonID).SetTargetKey(model.EntityTargetKey(f.info.SeasonID)).SetSlotDefinitionID(tvMonitoringSlotID).
+		pending := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("bob").SetEntityID(f.info.SeasonID).SetTargetKey(model.EntityTargetKey(f.info.SeasonID)).SetSlotDefinitionID(tv.MonitoringSlotID).
 			SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
 		id, tag := strconv.FormatInt(pending.ID, 10), requestapi.RequestTag(c.Intent.GetX(ctx, pending.ID), nil)
 
@@ -76,10 +77,10 @@ func TestStagedRequestDenials(t *testing.T) {
 			call                 func(access.Principal) error
 			code, op, permission string
 		}{
-			{"viewer creates", as("viewer"), create(tvMonitoringSlotID, false), "forbidden", "createUserRequest", "request:create"},
+			{"viewer creates", as("viewer"), create(tv.MonitoringSlotID, false), "forbidden", "createUserRequest", "request:create"},
 			{"requester uses another slot", as("requester"), create("tv-uhd", false), "slot_not_requestable", "createUserRequest", "request:create"},
 			{"member uses another slot", as("member"), create("tv-uhd", false), "slot_not_requestable", "createUserRequest", "request:create"},
-			{"requester bypasses", as("requester"), create(tvMonitoringSlotID, true), "forbidden", "createUserRequest", "request:approve"},
+			{"requester bypasses", as("requester"), create(tv.MonitoringSlotID, true), "forbidden", "createUserRequest", "request:approve"},
 			{"member approves", as("member"), approve, "forbidden", "approveUserRequest", "request:approve"},
 			{"member declines", as("member"), decline, "forbidden", "declineUserRequest", "request:approve"},
 			{"member withdraws another's", as("member"), withdraw, "forbidden", "withdrawUserRequest", "request:update"},
@@ -87,12 +88,12 @@ func TestStagedRequestDenials(t *testing.T) {
 			{"service lists", as("service"), list, "forbidden", "listUserRequests", "request:read"},
 
 			// A credential mask narrows the role and never widens it.
-			{"owner masked to create", as("owner", "request:create"), create(tvMonitoringSlotID, false), passed, "", ""},
-			{"owner masked to create and read bypasses", as("owner", "request:create", "request:read"), create(tvMonitoringSlotID, true), "forbidden", "createUserRequest", "request:approve"},
+			{"owner masked to create", as("owner", "request:create"), create(tv.MonitoringSlotID, false), passed, "", ""},
+			{"owner masked to create and read bypasses", as("owner", "request:create", "request:read"), create(tv.MonitoringSlotID, true), "forbidden", "createUserRequest", "request:approve"},
 			// Without request:read the target is not visible, so the answer is 404.
-			{"owner masked to create bypasses", as("owner", "request:create"), create(tvMonitoringSlotID, true), "not_found", "", ""},
-			{"owner masked to create and approve", as("owner", "request:create", "request:approve"), create(tvMonitoringSlotID, true), passed, "", ""},
-			{"owner masked to all request actions", as("owner", "request:*"), create(tvMonitoringSlotID, true), passed, "", ""},
+			{"owner masked to create bypasses", as("owner", "request:create"), create(tv.MonitoringSlotID, true), "not_found", "", ""},
+			{"owner masked to create and approve", as("owner", "request:create", "request:approve"), create(tv.MonitoringSlotID, true), passed, "", ""},
+			{"owner masked to all request actions", as("owner", "request:*"), create(tv.MonitoringSlotID, true), passed, "", ""},
 			{"owner masked to everything", as("owner", "*"), approve, passed, "", ""},
 			{"owner masked to a facet", as("owner", "request:approve:other"), approve, "forbidden", "approveUserRequest", "request:approve"},
 			{"owner masked to another resource", as("owner", "library:*"), list, "forbidden", "listUserRequests", "request:read"},

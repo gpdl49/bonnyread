@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -299,7 +300,7 @@ func TestNZBFastCleanupKeepsSourceIfExtraPlacementMissing(t *testing.T) {
 	// A premature cleanup job has no authority to remove the source.
 	f.run(downloads.ClientCleanupAction)
 	f.wantDeletes()
-	f.run(tvImportAction)
+	f.run(workflow.TVImportAction)
 	f.want(download.PhaseImported, "library_file_recorded")
 	placement := f.target(row, extra.ID)
 	wantTarget(t, placement, downloadtarget.OutcomeImported, "")

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"io"
 	"io/fs"
 	"net/http"
@@ -102,7 +103,7 @@ func (app *App) BackupJob(ctx context.Context, id int64) (httpapi.BackupJobStatu
 	if err != nil {
 		return httpapi.BackupJobStatus{}, backupOperationProblem(err)
 	}
-	return httpapi.BackupJobStatus{ID: strconv.FormatInt(status.ID, 10), State: appJobState(status.State), Code: status.Code, Detail: status.Detail}, nil
+	return httpapi.BackupJobStatus{ID: strconv.FormatInt(status.ID, 10), State: workflow.JobState(status.State), Code: status.Code, Detail: status.Detail}, nil
 }
 
 func backupOperationProblem(err error) error {

@@ -46,7 +46,7 @@ func TestJobsListScopeAndPagination(t *testing.T) {
 			id := uuid.NewString()
 			f.must(db.Catalog.TVSearch.Create().SetID(id).SetItemSlotID(f.slot.ID).Exec(ctx))
 			opts := &river.InsertOpts{Metadata: []byte(fmt.Sprintf(`{"job_creator":%q,"job_permission":"library:execute:search"}`, creator))}
-			result, err := db.Queue.Insert(ctx, workArgs{Action: workflow.TVSearchAction, Target: id, TorrentTarget: "https://tracker.invalid/?apikey=hidden-fixture-key"}, opts)
+			result, err := db.Queue.Insert(ctx, workflow.Args{Action: workflow.TVSearchAction, Target: id, TorrentTarget: "https://tracker.invalid/?apikey=hidden-fixture-key"}, opts)
 			f.must(err)
 			sets := "state=?"
 			switch snapshotState {
@@ -122,11 +122,11 @@ func TestJobsCancelTVGrabKeepsAddIntent(t *testing.T) {
 				var running attempt
 				if state == "queued" {
 					f.must(f.app.store.Transact(ctx, func(tx *store.Tx) (err error) {
-						job, err = f.app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: f.row.ID}, 0)
+						job, err = f.app.enqueue(ctx, tx, workflow.Args{Action: workflow.TVSubmitAction, Target: f.row.ID}, 0)
 						return err
 					}))
 				} else {
-					running = f.start(tvSubmitAction)
+					running = f.start(workflow.TVSubmitAction)
 					job = running.job.JobRow
 				}
 				consumed := state == "add-intent" || state == "client-accepted"
@@ -135,7 +135,7 @@ func TestJobsCancelTVGrabKeepsAddIntent(t *testing.T) {
 					f.must(err)
 				}
 				if state == "client-accepted" {
-					_, err := f.app.downloader.(tvDownloader).AddForCategory(ctx, f.category, f.row.ID, []byte(tvFlowNZB))
+					_, err := f.app.downloader.(tv.UsenetClient).AddForCategory(ctx, f.category, f.row.ID, []byte(tvFlowNZB))
 					f.must(err)
 				}
 				path := fmt.Sprintf("/api/v1/jobs/%d/cancel", job.ID)
@@ -167,7 +167,7 @@ func TestJobsCancelTVGrabKeepsAddIntent(t *testing.T) {
 					"UPDATE river_job SET state='cancelled', finalized_at=CURRENT_TIMESTAMP WHERE id=?"), job.ID)
 				f.must(err)
 				adds := f.count("addfile")
-				f.run(tvObserveAction)
+				f.run(workflow.TVObserveAction)
 				if f.count("addfile") != adds {
 					t.Fatal("observation added the download again")
 				}
@@ -183,11 +183,11 @@ func TestJobsCancelTVImportRetainsJournal(t *testing.T) {
 				f, roots, row := journaledTVFixture(t, database)
 				f.app.keepCompleted = true
 				web := f.http()
-				job := f.wantNext(tvImportAction)
+				job := f.wantNext(workflow.TVImportAction)
 				var running attempt
 				var published os.FileInfo
 				if state != "queued" {
-					running = f.start(tvImportAction)
+					running = f.start(workflow.TVImportAction)
 					job = running.job.JobRow
 				}
 				if state == "published" {
@@ -219,7 +219,7 @@ func TestJobsCancelTVImportRetainsJournal(t *testing.T) {
 					f.must(err)
 				}
 				web.expect(f.retry(web, blocked.Version, web.owner), http.StatusAccepted, "")
-				f.run(tvImportAction)
+				f.run(workflow.TVImportAction)
 				f.want(download.PhaseImported, "library_file_recorded")
 				f.wantSlot(itemslot.CoverageComplete, 1)
 				if published != nil {
@@ -282,7 +282,7 @@ func TestJobsCancelTVPackKeepsAddIntent(t *testing.T) {
 						_, err := tvcatalog.ClaimTVAddIntent(ctx, tx, f.pack.ID, f.pack.Version)
 						return err
 					}))
-					_, err := f.app.downloader.(tvDownloader).AddForCategory(ctx, f.category, f.pack.ID, []byte(tvFlowNZB))
+					_, err := f.app.downloader.(tv.UsenetClient).AddForCategory(ctx, f.category, f.pack.ID, []byte(tvFlowNZB))
 					f.must(err)
 				}
 				web.expect(web.call(http.MethodPost, fmt.Sprintf("/api/v1/jobs/%d/cancel", id), "", web.owner), http.StatusOK, "")
@@ -314,7 +314,7 @@ func TestJobsCancelTVSearchTerminatesSearch(t *testing.T) {
 				id := uuid.NewString()
 				db := f.app.store
 				f.must(db.Catalog.TVSearch.Create().SetID(id).SetItemSlotID(f.slot.ID).Exec(ctx))
-				inserted, err := db.Queue.Insert(ctx, workArgs{Action: workflow.TVSearchAction, Target: id}, nil)
+				inserted, err := db.Queue.Insert(ctx, workflow.Args{Action: workflow.TVSearchAction, Target: id}, nil)
 				f.must(err)
 				jobID := inserted.Job.ID
 				var fence store.Fence
@@ -372,14 +372,14 @@ func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
 				}))
 				enqueue := func(action, target string, running bool) attempt {
 					t.Helper()
-					args := workArgs{Action: action, ItemID: movieID, Target: target}
+					args := workflow.Args{Action: action, ItemID: movieID, Target: target}
 					var row *rivertype.JobRow
 					f.must(db.Transact(ctx, func(tx *store.Tx) (err error) {
 						row, err = f.app.enqueue(ctx, tx, args, 0)
 						return err
 					}))
 					if !running {
-						return attempt{app: f.app, job: &river.Job[workArgs]{JobRow: row, Args: args}}
+						return attempt{app: f.app, job: &river.Job[workflow.Args]{JobRow: row, Args: args}}
 					}
 					_, err := db.State.DB.ExecContext(ctx, store.Bind(db.IsPostgres(),
 						"UPDATE river_job SET state='running', attempt=1, attempted_at=CURRENT_TIMESTAMP WHERE id=?"), row.ID)
@@ -388,7 +388,7 @@ func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
 					f.must(err)
 					fence, err := db.Claim(ctx, workSubject(args), row)
 					f.must(err)
-					return attempt{app: f.app, job: &river.Job[workArgs]{JobRow: row, Args: args}, fence: fence}
+					return attempt{app: f.app, job: &river.Job[workflow.Args]{JobRow: row, Args: args}, fence: fence}
 				}
 				cancel := func(work attempt) {
 					t.Helper()

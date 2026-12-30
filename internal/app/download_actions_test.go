@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -209,7 +210,7 @@ func (f *tvWorkerFixture) wantDeletes(want ...string) {
 // cleanups returns the pending client_cleanup jobs.
 func (f *tvWorkerFixture) cleanups() (count int) {
 	for _, job := range f.pending() {
-		var args workArgs
+		var args workflow.Args
 		f.must(json.Unmarshal(job.EncodedArgs, &args))
 		if args.Action == downloads.ClientCleanupAction {
 			count++
@@ -223,7 +224,7 @@ func TestNZBFastRemovedAfterImport(t *testing.T) {
 		t.Run(fmt.Sprintf("keep=%t", keep), func(t *testing.T) {
 			f, _, _ := journaledTVFixture(t, store.DatabaseConfig{})
 			f.app.keepCompleted = keep
-			f.run(tvImportAction)
+			f.run(workflow.TVImportAction)
 			f.want(download.PhaseImported, "library_file_recorded")
 			if keep {
 				if f.cleanups() != 0 {
@@ -247,7 +248,7 @@ func TestNZBFastRemovedAfterImport(t *testing.T) {
 func TestNZBFastKeepsDataWithoutVerifiedImport(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
 		f, _, _ := journaledTVFixture(t, db)
-		f.run(tvImportAction)
+		f.run(workflow.TVImportAction)
 		row := f.want(download.PhaseImported, "library_file_recorded")
 		f.must(os.Remove(f.destination(row)))
 		f.run(downloads.ClientCleanupAction)
@@ -264,11 +265,11 @@ func TestNZBFastRemovedAfterFailure(t *testing.T) {
 		t.Run(fmt.Sprintf("keep=%t", keep), func(t *testing.T) {
 			f := newTVWorkerFixture(t, store.DatabaseConfig{})
 			f.app.keepFailed = keep
-			f.run(tvSubmitAction)
+			f.run(workflow.TVSubmitAction)
 			// An interactive grab, so no redownload is queued.
 			f.historyStatus = "Failed"
 			f.finish("")
-			observing := f.start(tvObserveAction)
+			observing := f.start(workflow.TVObserveAction)
 			observing.job.Args.Requester = "owner"
 			f.must(f.work(observing))
 			f.want(download.PhaseFailed, "native_failed")
@@ -300,7 +301,7 @@ func TestUserActionsOnTVUsenetDownload(t *testing.T) {
 	} {
 		t.Run(test.action+test.body, func(t *testing.T) {
 			f := newTVWorkerFixture(t, store.DatabaseConfig{})
-			f.run(tvSubmitAction)
+			f.run(workflow.TVSubmitAction)
 			web := f.http()
 			route := "/api/v1/downloads/" + f.row.ID + "/" + test.action
 			row := f.app.store.Catalog.Download.GetX(context.Background(), f.row.ID)

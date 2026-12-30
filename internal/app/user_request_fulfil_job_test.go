@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"context"
@@ -93,7 +94,7 @@ func (h *fulfilHarness) ingest() []int64 {
 func (h *fulfilHarness) create(p access.Principal, target int64) (RequestResult, error) {
 	h.keys++
 	no, all := false, gen.RequestPresetAll
-	body := gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no}
+	body := gen.CreateUserRequest{SlotId: tv.MonitoringSlotID, Preset: &all, SearchOnFulfil: &no}
 	h.must(body.Target.FromRequestEntityTarget(gen.RequestEntityTarget{EntityId: strconv.FormatInt(target, 10)}))
 	return h.core.CreateUserRequest(httpapi.WithPrincipal(h.t.Context(), p), gen.CreateUserRequestParams{IdempotencyKey: fmt.Sprint("k", h.keys)}, body)
 }
@@ -141,7 +142,7 @@ func (h *fulfilHarness) approve(id int64) *rivertype.JobRow {
 	if err != nil || res.Body.Status != gen.UserRequestStatusApproved || res.Body.FulfilledAt != nil {
 		h.t.Fatalf("deferred approval: %+v %v", res.Body, err)
 	}
-	if row := h.row(id); row.FulfilmentRootID == nil || *row.FulfilmentRootID != tvMonitoringRootID || *row.DecidedBy != "mod" {
+	if row := h.row(id); row.FulfilmentRootID == nil || *row.FulfilmentRootID != tv.MonitoringRootID || *row.DecidedBy != "mod" {
 		h.t.Fatalf("deferred request: %+v", row)
 	}
 	jobs := h.jobs(id)
@@ -328,7 +329,7 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 		h.offline()
 		job = h.approve(id)
 		h.online()
-		conflict := c.Follow.Create().SetEntityID(two[2]).SetSlotDefinitionID(tvMonitoringSlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(false).SaveX(ctx)
+		conflict := c.Follow.Create().SetEntityID(two[2]).SetSlotDefinitionID(tv.MonitoringSlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(false).SaveX(ctx)
 		blocked := h.effects()
 		job = h.run(job, rivertype.JobStateScheduled)
 		h.unchanged(blocked)
@@ -339,7 +340,7 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 
 		// The series moves to a root that the approver was not authorized for.
 		placement := c.TitleSlot.Query().Where(titleslot.HasTitleWith(title.EntityIDEQ(three[0]))).OnlyX(ctx)
-		c.RootFolder.Create().SetID("elsewhere").SetPath(h.library + "-elsewhere").SetMediaKind("tv").SetSlotDefinitionID(tvMonitoringSlotID).SetMarker(uuid.New()).SaveX(ctx)
+		c.RootFolder.Create().SetID("elsewhere").SetPath(h.library + "-elsewhere").SetMediaKind("tv").SetSlotDefinitionID(tv.MonitoringSlotID).SetMarker(uuid.New()).SaveX(ctx)
 		id = h.request(three[2])
 		h.offline()
 		job = h.approve(id)
@@ -349,7 +350,7 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 		job = h.run(job, rivertype.JobStateScheduled)
 		h.unchanged(moved)
 		h.reports(id, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonPlacementChanged)
-		c.TitleSlot.UpdateOneID(placement.ID).SetRootFolderID(tvMonitoringRootID).SetMonitored(false).ExecX(ctx)
+		c.TitleSlot.UpdateOneID(placement.ID).SetRootFolderID(tv.MonitoringRootID).SetMonitored(false).ExecX(ctx)
 		job = h.run(job, rivertype.JobStateScheduled)
 		h.unchanged(moved)
 		h.reports(id, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonPlacementPaused)
@@ -364,10 +365,10 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 		h.refused(id)
 		stub(four[2], "complete")
 		for _, p := range c.QualityProfile.Query().AllX(ctx) {
-			if p.Name == tvMonitoringProfileName {
+			if p.Name == tv.MonitoringProfileName {
 				c.QualityProfile.UpdateOneID(p.ID).SetName("renamed").ExecX(ctx)
 				h.refused(id)
-				c.QualityProfile.UpdateOneID(p.ID).SetName(tvMonitoringProfileName).ExecX(ctx)
+				c.QualityProfile.UpdateOneID(p.ID).SetName(tv.MonitoringProfileName).ExecX(ctx)
 			}
 		}
 		c.SlotDefinition.Create().SetID("tv-uhd").SetName("UHD").SetMediaKind("tv").SetQualityFamily("video").SetScoreDomain("tv").SetDiscriminator("UHD").SaveX(ctx)

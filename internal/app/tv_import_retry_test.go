@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -59,16 +61,16 @@ func blockedTVFixture(t *testing.T, database store.DatabaseConfig) (*tvWorkerFix
 	f, roots, row := journaledTVFixture(t, database)
 	f.must(os.MkdirAll(filepath.Dir(f.destination(row)), 0700))
 	f.must(os.WriteFile(f.destination(row), []byte(foreignTVFile), 0600))
-	f.run(tvImportAction)
+	f.run(workflow.TVImportAction)
 	return f, roots, f.want(download.PhaseImportBlocked, "library_path_conflict")
 }
 
 // importJobs returns every import job of the download, newest first.
 func (f *tvWorkerFixture) importJobs() []*rivertype.JobRow {
 	f.Helper()
-	jobs, err := f.app.store.Queue.JobList(f.Context(), river.NewJobListParams().Kinds(workArgs{}.Kind()).
+	jobs, err := f.app.store.Queue.JobList(f.Context(), river.NewJobListParams().Kinds(workflow.Args{}.Kind()).
 		OrderBy(river.JobListOrderByID, river.SortOrderDesc).
-		Where(`args ->> 'action' = @action`, river.NamedArgs{"action": tvImportAction}))
+		Where(`args ->> 'action' = @action`, river.NamedArgs{"action": workflow.TVImportAction}))
 	f.must(err)
 	return jobs.Jobs
 }
@@ -78,7 +80,7 @@ func (f *tvWorkerFixture) importJobs() []*rivertype.JobRow {
 // not run under the test.
 func (f *tvWorkerFixture) startImportQueue() {
 	f.Helper()
-	f.must(f.app.store.Queue.Queues().Add(ioQueue, river.QueueConfig{MaxWorkers: 1}))
+	f.must(f.app.store.Queue.Queues().Add(workflow.IOQueue, river.QueueConfig{MaxWorkers: 1}))
 }
 
 func (f *tvWorkerFixture) waitFor(phase download.Phase) {
@@ -100,7 +102,7 @@ func TestTVImportRetryOverHTTP(t *testing.T) {
 		w := f.retry(web, blocked.Version, web.owner)
 		web.expect(w, http.StatusAccepted, "")
 		job := decode[gen.Job](t, w)
-		if job.Type != tvImportAction || job.Target.Type != "tv_download" || job.Target.Id != f.row.ID ||
+		if job.Type != workflow.TVImportAction || job.Target.Type != "tv_download" || job.Target.Id != f.row.ID ||
 			w.Header().Get("Location") != "/api/v1/jobs/"+job.Id || w.Header().Get("Idempotent-Replayed") != "false" {
 			t.Errorf("accepted job %+v with headers %v", job, w.Header())
 		}
@@ -239,7 +241,7 @@ func TestTVImportRetryNeedsNoLiveJob(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, _, row := journaledTVFixture(t, database)
 		web := f.http()
-		job := f.start(tvImportAction).job
+		job := f.start(workflow.TVImportAction).job
 		if job.Args.Owner == f.app.server.OwnerName {
 			_, err := f.app.store.State.DB.ExecContext(t.Context(), fmt.Sprintf(
 				store.Bind(f.app.store.IsPostgres(), "UPDATE river_job SET args = ? WHERE id = %d"), job.ID),
@@ -261,9 +263,9 @@ func TestTVImportRetryNeedsNoLiveJob(t *testing.T) {
 				t.Errorf("%s: version %d after %d", state, next.Version, row.Version)
 			}
 			newest := f.importJobs()[0]
-			var args workArgs
+			var args workflow.Args
 			f.must(json.Unmarshal(newest.EncodedArgs, &args))
-			if newest.ID == job.ID || newest.Queue != ioQueue || args.Target != row.ID || args.Requester != web.ownerID() {
+			if newest.ID == job.ID || newest.Queue != workflow.IOQueue || args.Target != row.ID || args.Requester != web.ownerID() {
 				t.Errorf("%s: retry job %d in %s with %+v", state, newest.ID, newest.Queue, args)
 			}
 			f.must(f.recoverImports()) // the new job owns the import
@@ -329,7 +331,7 @@ func TestTVImportRetryScope(t *testing.T) {
 			web.expect(w, http.StatusCreated, "")
 			return decode[struct{ ID string }](t, w).ID
 		}
-		journaled, current := group("Journaled", tvMonitoringRootID), group("Current", otherRoot)
+		journaled, current := group("Journaled", tv.MonitoringRootID), group("Current", otherRoot)
 		user := func(name, role, kind string, groups ...string) *http.Cookie {
 			ids, err := json.Marshal(groups)
 			f.must(err)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -32,7 +33,7 @@ import (
 func submitSearchRequest(h *fulfilHarness, p access.Principal, key string, target int64, seasons ...gen.LocalID) (RequestResult, error) {
 	h.t.Helper()
 	search, all := true, gen.RequestPresetAll
-	body := gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &search}
+	body := gen.CreateUserRequest{SlotId: tv.MonitoringSlotID, Preset: &all, SearchOnFulfil: &search}
 	entityTarget := gen.RequestEntityTarget{EntityId: strconv.FormatInt(target, 10)}
 	if len(seasons) != 0 {
 		entityTarget.ChildEntityIds = &seasons
@@ -52,7 +53,7 @@ func searchRequestID(h *fulfilHarness, res RequestResult, err error) int64 {
 func requestTVSearchJobs(h *fulfilHarness, want int) []*rivertype.JobRow {
 	h.t.Helper()
 	ctx := h.t.Context()
-	jobs, err := h.core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()).
+	jobs, err := h.core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workflow.Args{}.Kind()).
 		Where("args ->> 'action' = @action", river.NamedArgs{"action": workflow.TVSearchAction}))
 	h.must(err)
 	if rows := h.catalog().TVSearch.Query().CountX(ctx); rows != want || len(jobs.Jobs) != want {
@@ -130,11 +131,11 @@ func TestRequestTVSearchImmediate(t *testing.T) {
 
 		job := requestTVSearchJobs(h, 1)[0]
 		search := c.TVSearch.Query().WithItemSlot().OnlyX(ctx)
-		var args workArgs
+		var args workflow.Args
 		h.must(json.Unmarshal(job.EncodedArgs, &args))
-		scope := workflow.TVRequestSearchScope{Root: tvMonitoringRootID, SeriesID: series[0], SeasonID: series[1], Season: 1, Episode: 1}
+		scope := workflow.TVRequestSearchScope{Root: tv.MonitoringRootID, SeriesID: series[0], SeasonID: series[1], Season: 1, Episode: 1}
 		if args.Target != search.ID || valueOf(args.TVRequestScope) != scope ||
-			search.Edges.ItemSlot.ItemID != first[0] || search.Edges.ItemSlot.SlotDefinitionID != tvMonitoringSlotID ||
+			search.Edges.ItemSlot.ItemID != first[0] || search.Edges.ItemSlot.SlotDefinitionID != tv.MonitoringSlotID ||
 			c.Follow.Query().Where(follow.SearchOnAddEQ(true)).ExistX(ctx) {
 			t.Fatalf("search = %+v, job = %+v", search, args)
 		}

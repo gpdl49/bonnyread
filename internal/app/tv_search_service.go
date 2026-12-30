@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
-// R8d composes the search bindings alongside the runtime dispatcher.
 func (app *App) tvSearch() *tv.Search {
 	return tv.NewSearch(app.store, app.releaseParser, app.managed, tv.SearchRuntime{
 		Owner:         func() string { return app.server.OwnerName },
@@ -28,8 +28,8 @@ func (app *App) tvSearch() *tv.Search {
 			}
 			return httpapi.WithPrincipal(ctx, principal), nil
 		},
-		RecordSeasonOutput: func(ctx context.Context, result tv.SeasonSearchResult) error {
-			return river.RecordOutput(ctx, tvSeasonRecommendations(result))
+		RecordSeasonOutput: func(ctx context.Context, result evaluation.SeasonSearchResult) error {
+			return river.RecordOutput(ctx, httpapi.TVSeasonRecommendations(result))
 		},
 		InspectRoot:          inspectTVRoot,
 		JobMetadata:          workflowJobMetadata,

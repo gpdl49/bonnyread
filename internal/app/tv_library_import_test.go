@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
@@ -55,7 +56,7 @@ func TestTVLibraryImportAdoptsFolderInPlace(t *testing.T) {
 		})
 		before := diskState(t, f.library)
 		owner := scanOwnerContext(t, core)
-		f.must(core.scanService().Run(ctx, scanning.Args{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}))
+		f.must(core.scanService().Run(ctx, scanning.Args{RootID: tv.MonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}))
 
 		proposals, err := core.ListTVLibraryImportProposals(owner, "")
 		f.must(err)
@@ -69,7 +70,7 @@ func TestTVLibraryImportAdoptsFolderInPlace(t *testing.T) {
 			t.Fatalf("proposal = %+v", proposal)
 		}
 
-		confirm := gen.TVLibraryImportConfirmation{RootId: tvMonitoringRootID, Folder: folder, MetadataId: "tvdb:202"}
+		confirm := gen.TVLibraryImportConfirmation{RootId: tv.MonitoringRootID, Folder: folder, MetadataId: "tvdb:202"}
 		result, err := core.ConfirmTVLibraryImport(owner, confirm)
 		f.must(err)
 		if len(result.Adopted) != 2 || result.Adopted[0].Path != first || result.Adopted[0].Episodes != "S01E01" ||
@@ -81,7 +82,7 @@ func TestTVLibraryImportAdoptsFolderInPlace(t *testing.T) {
 			t.Fatal("library import changed the root")
 		}
 		placement := catalog.TitleSlot.Query().Where(titleslot.HasTitleWith(title.EntityIDEQ(series.ID))).OnlyX(ctx)
-		if placement.Path != folder || placement.RootFolderID != tvMonitoringRootID {
+		if placement.Path != folder || placement.RootFolderID != tv.MonitoringRootID {
 			t.Fatalf("placement = %+v", placement)
 		}
 		if !catalog.Intent.Query().Where(intent.OriginEQ(intent.OriginDiskImport), intent.EntityIDEQ(series.ID)).ExistX(ctx) {
@@ -108,7 +109,7 @@ func TestTVLibraryImportAdoptsFolderInPlace(t *testing.T) {
 			t.Fatalf("repeat = %+v", again)
 		}
 		// A series placed elsewhere cannot be adopted into the folder.
-		_, err = core.ConfirmTVLibraryImport(owner, gen.TVLibraryImportConfirmation{RootId: tvMonitoringRootID, Folder: folder, MetadataId: "tvdb:101"})
+		_, err = core.ConfirmTVLibraryImport(owner, gen.TVLibraryImportConfirmation{RootId: tv.MonitoringRootID, Folder: folder, MetadataId: "tvdb:101"})
 		var problem *httpapi.Problem
 		if !errors.As(err, &problem) || problem.Code != "tv_series_placed" {
 			t.Fatalf("placed elsewhere = %v", err)
@@ -116,7 +117,7 @@ func TestTVLibraryImportAdoptsFolderInPlace(t *testing.T) {
 
 		// A rescan keeps the adopted files and lists the stray as an
 		// unmapped file of the series folder.
-		f.must(core.scanService().Run(ctx, scanning.Args{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}))
+		f.must(core.scanService().Run(ctx, scanning.Args{RootID: tv.MonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}))
 		unmapped := catalog.UnmappedFile.Query().AllX(ctx)
 		if len(unmapped) != 1 || unmapped[0].Path != stray || unmapped[0].Reason != unmappedfile.ReasonItemFolder {
 			t.Fatalf("unmapped after adoption = %+v", unmapped)

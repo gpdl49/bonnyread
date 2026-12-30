@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
@@ -77,7 +78,7 @@ func checkTVEpisodeSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 		f.expect(w, http.StatusCreated, "")
 		return decode[struct{ ID string }](t, w).ID
 	}
-	tvGroup := group("TV", tvMonitoringRootID)
+	tvGroup := group("TV", tv.MonitoringRootID)
 	movieRoot, err := libraryroots.DefaultMovieRoot(ctx, h.core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
@@ -178,7 +179,7 @@ func checkTVEpisodeSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 	f.expect(firstPage, http.StatusOK, "")
 	page := decode[gen.SearchResults](t, firstPage)
 	if len(page.Items) != 1 || !page.Items[0].Accepted || !strings.Contains(page.Items[0].Title, "S01E01") ||
-		page.Items[0].Slot != tvMonitoringSlotID || page.Items[0].Evaluation == nil ||
+		page.Items[0].Slot != tv.MonitoringSlotID || page.Items[0].Evaluation == nil ||
 		managed.ManagedResultIndexer(page.Items[0].Id) != configured.Id.String() || strings.Contains(firstPage.Body.String(), syntheticIndexerKey) {
 		t.Fatalf("unexpected search result: %s", firstPage.Body)
 	}

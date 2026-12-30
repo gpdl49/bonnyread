@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	"context"
 	"encoding/json"
@@ -74,7 +75,7 @@ func TestPlatformConcurrentWorkflowDedupe(t *testing.T) {
 		}
 		start := make(chan struct{})
 		results := make(chan enqueueResult, 2)
-		args := workArgs{Action: "observe", ItemID: 1, Target: "same download", Owner: "owner"}
+		args := workflow.Args{Action: "observe", ItemID: 1, Target: "same download", Owner: "owner"}
 		for _, node := range []*App{one, two} {
 			go func() {
 				<-start

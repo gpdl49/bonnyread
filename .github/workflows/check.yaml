@@ -305,12 +305,6 @@ jobs:
       - run: ./scripts/check-migrations "$BASE_REF"
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
-      - name: Check restructure dependency exceptions
-        run: |
-          BASE_REF=${BASE_REF:-$(git merge-base HEAD origin/main)}
-          ./scripts/check-dependency-exceptions "$BASE_REF"
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
   api-compatibility:
     runs-on: ubuntu-latest
     timeout-minutes: 10

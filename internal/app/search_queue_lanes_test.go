@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	"context"
 	"encoding/json"
@@ -134,13 +135,13 @@ func checkSearchQueueLanes(t *testing.T, database store.DatabaseConfig) {
 		t.Fatal(err)
 	}
 	dispatch()
-	jobs, err := h.core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()))
+	jobs, err := h.core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workflow.Args{}.Kind()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	backlog := map[string]bool{}
 	for _, job := range jobs.Jobs {
-		var args workArgs
+		var args workflow.Args
 		if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 			t.Fatal(err)
 		}

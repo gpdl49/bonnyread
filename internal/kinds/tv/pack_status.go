@@ -4,12 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"net/http"
 	"slices"
 	"strings"
-	"time"
-
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -26,32 +24,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackplacement"
 )
 
-type PackReservation struct {
-	ID                    uuid.UUID
-	CreatedAt             time.Time
-	TitleSlotID, SeasonID int64
-	RootFolderID          string
-	FullSeason            bool
-	Phase                 string
-	Version               int64
-	HeldClaims            []PackHeldClaim
-	RecoveryReason        string
-	CoveredEpisodes       []int
-}
-
-type PackHeldClaim struct {
-	ItemSlotID int64
-	Episode    int
-	Gain       bool
-}
-
-type PackReservationPage struct {
-	Items      []PackReservation
-	NextCursor string
-}
-
-func ListPackReservations(ctx context.Context, db *store.Store, principal access.Principal, cursor string, limit int) (PackReservationPage, error) {
-	result := PackReservationPage{Items: []PackReservation{}}
+func (s *Search) ListPackReservations(ctx context.Context, principal access.Principal, cursor string, limit int) (downloads.PackReservationPage, error) {
+	db := s.db
+	result := downloads.PackReservationPage{Items: []downloads.PackReservation{}}
 	const cursorPrefix = "tv-pack-reservations\x00"
 	var after string
 	if cursor != "" {
@@ -59,7 +34,7 @@ func ListPackReservations(ctx context.Context, db *store.Store, principal access
 		id, found := strings.CutPrefix(string(raw), cursorPrefix)
 		marker, parseErr := uuid.Parse(id)
 		if err != nil || !found || parseErr != nil || marker.String() != id {
-			return PackReservationPage{}, problem(http.StatusBadRequest, "cursor_mismatch", "Cursor does not match this list.")
+			return downloads.PackReservationPage{}, problem(http.StatusBadRequest, "cursor_mismatch", "Cursor does not match this list.")
 		}
 		after = id
 	}
@@ -79,7 +54,7 @@ func ListPackReservations(ctx context.Context, db *store.Store, principal access
 	}
 	tx, err := db.Catalog.BeginTx(ctx, &options)
 	if err != nil {
-		return PackReservationPage{}, err
+		return downloads.PackReservationPage{}, err
 	}
 	defer tx.Rollback()
 	catalog := tx.Client()
@@ -93,7 +68,7 @@ func ListPackReservations(ctx context.Context, db *store.Store, principal access
 	if !all {
 		roots, err := identity.GroupRootFolders(ctx, catalog, groups)
 		if err != nil {
-			return PackReservationPage{}, err
+			return downloads.PackReservationPage{}, err
 		}
 		query.Where(download.HasTvPackWith(tvpackdownload.RootFolderIDIn(roots...)))
 	}
@@ -109,7 +84,7 @@ func ListPackReservations(ctx context.Context, db *store.Store, principal access
 		q.Select(downloadtarget.FieldDownloadID, downloadtarget.FieldItemSlotID, downloadtarget.FieldOutcome).Order(downloadtarget.ByItemSlotID())
 	}).All(ctx)
 	if err != nil {
-		return PackReservationPage{}, err
+		return downloads.PackReservationPage{}, err
 	}
 	if len(rows) > limit {
 		cursor := base64.RawURLEncoding.EncodeToString([]byte(cursorPrefix + rows[limit-1].ID))
@@ -118,12 +93,12 @@ func ListPackReservations(ctx context.Context, db *store.Store, principal access
 	}
 	journal, err := tvPackJournalProgress(ctx, catalog, rows)
 	if err != nil {
-		return PackReservationPage{}, err
+		return downloads.PackReservationPage{}, err
 	}
 	for _, row := range rows {
 		status, err := projectPackReservation(row, journal[row.ID])
 		if err != nil {
-			return PackReservationPage{}, err
+			return downloads.PackReservationPage{}, err
 		}
 		result.Items = append(result.Items, status)
 	}
@@ -132,13 +107,13 @@ func ListPackReservations(ctx context.Context, db *store.Store, principal access
 
 // tvPackReservationBody is the published reservation view of a pack
 // Download read with its TVPackDownload and targets (D30).
-func projectPackReservation(row *ent.Download, progress tvPackImportProgress) (PackReservation, error) {
+func projectPackReservation(row *ent.Download, progress tvPackImportProgress) (downloads.PackReservation, error) {
 	id, err := uuid.Parse(row.ID)
 	if err != nil {
-		return PackReservation{}, err
+		return downloads.PackReservation{}, err
 	}
 	pack := row.Edges.TvPack
-	status := PackReservation{
+	status := downloads.PackReservation{
 		ID: id, CreatedAt: valueOf(row.CreatedAt), TitleSlotID: pack.TitleSlotID,
 		SeasonID: pack.SeasonID, RootFolderID: pack.RootFolderID,
 		FullSeason: pack.FullSeason, Phase: tvPackReservationPhase(row), Version: row.Version,
@@ -197,8 +172,8 @@ func tvPackReservationPhase(row *ent.Download) string {
 // tvPackHeldClaims lists the pack's pending targets while the Download can
 // still feed them (EVL-061), ordered by episode. Every target is a gain
 // episode (D30).
-func tvPackHeldClaims(row *ent.Download) []PackHeldClaim {
-	claims := []PackHeldClaim{}
+func tvPackHeldClaims(row *ent.Download) []downloads.PackHeldClaim {
+	claims := []downloads.PackHeldClaim{}
 	if downloadrow.DownloadTerminal(row.Phase) {
 		return claims
 	}
@@ -207,11 +182,11 @@ func tvPackHeldClaims(row *ent.Download) []PackHeldClaim {
 		if target.Outcome != downloadtarget.OutcomePending {
 			continue
 		}
-		claims = append(claims, PackHeldClaim{
+		claims = append(claims, downloads.PackHeldClaim{
 			ItemSlotID: target.ItemSlotID, Episode: episodes[target.ItemSlotID], Gain: true,
 		})
 	}
-	slices.SortFunc(claims, func(a, b PackHeldClaim) int { return a.Episode - b.Episode })
+	slices.SortFunc(claims, func(a, b downloads.PackHeldClaim) int { return a.Episode - b.Episode })
 	return claims
 }
 
@@ -312,10 +287,10 @@ func tvPackRecoveryReason(row *ent.Download, progress tvPackImportProgress) stri
 	}
 }
 
-func PackReservationView(ctx context.Context, catalog *ent.Client, row *ent.Download) (PackReservation, error) {
+func PackReservationView(ctx context.Context, catalog *ent.Client, row *ent.Download) (downloads.PackReservation, error) {
 	progress, err := tvPackJournalProgress(ctx, catalog, []*ent.Download{row})
 	if err != nil {
-		return PackReservation{}, err
+		return downloads.PackReservation{}, err
 	}
 	return projectPackReservation(row, progress[row.ID])
 }

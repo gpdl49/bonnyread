@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"testing"
 
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
@@ -27,7 +28,7 @@ func TestTVImportRejectsSample(t *testing.T) {
 		f.app.scans.SetImportProber(runtimeProber{seconds: 90})
 		f.app.store.Catalog.ImportReasonPolicy.Create().SetID(string(importpipeline.NoMediaFiles)).
 			SetAction(importreasonpolicy.ActionBlock).ExecX(f.Context())
-		f.must(f.work(f.start(tvImportAction)))
+		f.must(f.work(f.start(workflow.TVImportAction)))
 		f.want(download.PhaseImportBlocked, importing.SampleOnlyDetail)
 		wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomePending, "")
 		f.wantSlot(itemslot.CoverageNone, 0)
@@ -46,7 +47,7 @@ func TestTVImportSampleIndeterminate(t *testing.T) {
 		checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 			f, _, row := journaledTVFixture(t, database)
 			f.app.scans.SetImportProber(runtimeProber{})
-			f.must(f.work(f.start(tvImportAction)))
+			f.must(f.work(f.start(workflow.TVImportAction)))
 			f.want(download.PhaseImported, "library_file_recorded")
 			wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomeImported, "")
 			completed := notificationsOf(t, f.app.store.Catalog, contract.ImportCompleted)
@@ -65,7 +66,7 @@ func TestTVImportSampleIndeterminate(t *testing.T) {
 			f.app.scans.SetImportProber(runtimeProber{})
 			f.app.store.Catalog.ImportReasonPolicy.Create().SetID(string(importpipeline.SampleIndeterminate)).
 				SetAction(importreasonpolicy.ActionBlock).ExecX(f.Context())
-			f.must(f.work(f.start(tvImportAction)))
+			f.must(f.work(f.start(workflow.TVImportAction)))
 			f.want(download.PhaseImportBlocked, string(importpipeline.SampleIndeterminate))
 			wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomePending, "")
 		})
@@ -79,7 +80,7 @@ func TestTVImportWaitsForProbeTool(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, _, row := journaledTVFixture(t, database)
 		f.app.scans.SetImportProber(nil)
-		work := f.start(tvImportAction)
+		work := f.start(workflow.TVImportAction)
 		if err := f.work(work); !isSnooze(err) {
 			t.Fatalf("import without ffprobe = %v, want a snooze", err)
 		}

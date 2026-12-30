@@ -8,7 +8,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 )
 
-// R8d composes the shared runtime and ports for the TV pack module.
 func (app *App) tvPacks() *tv.Packs {
 	return app.tvSearch().Packs(tv.PackRuntime{
 		NodeID: app.nodeID, DownloadDir: app.downloadDir, StateDir: app.stateDir, UsenetTarget: app.nzbfastTarget,

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -72,7 +73,7 @@ func TestDownloadNetworkOutageWithTorrentClient(t *testing.T) {
 					t.Fatal(err)
 				}
 				f := &tvWorkerFixture{tvImportFixture: tvImportFixture{T: t, app: app}, row: row}
-				work := f.startTorrent(tvObserveAction, connection.Target)
+				work := f.startTorrent(workflow.TVObserveAction, connection.Target)
 				subject := downloads.TorrentPolicySubject(connection.Adapter, "tv")
 				obs := dlclient.Observation{State: dlclient.StateDownloading, ETA: time.Hour,
 					Tracker: dlclient.TrackerUnregistered}
@@ -113,7 +114,7 @@ func TestDownloadNetworkOutageWithTorrentClient(t *testing.T) {
 				}
 				newWorker := func() *downloads.PolicyAttempt {
 					return downloads.NewPolicyAttempt(app.store, app.downloadWorkers(), new(downloads.ClientSnapshots),
-						work.fence, work.job.JobRow, "", observationDelay, clock, network, reasons)
+						work.fence, work.job.JobRow, "", workflow.ObservationDelay, clock, network, reasons)
 				}
 				worker := newWorker()
 				step := func(elapsed time.Duration) *downloads.PolicyFailure {
@@ -126,7 +127,7 @@ func TestDownloadNetworkOutageWithTorrentClient(t *testing.T) {
 					return failure
 				}
 				fake.SetConnectionStatus("connected")
-				if got := step(observationDelay); got != nil || elapsed() != 2 {
+				if got := step(workflow.ObservationDelay); got != nil || elapsed() != 2 {
 					t.Fatalf("initial healthy sample: clock %d, failure %v", elapsed(), got)
 				}
 				probes = 0
@@ -146,10 +147,10 @@ func TestDownloadNetworkOutageWithTorrentClient(t *testing.T) {
 				if got := step(5 * time.Second); got != nil || elapsed() != 2 {
 					t.Fatalf("recovery: clock %d, failure %v", elapsed(), got)
 				}
-				if got := step(observationDelay); got != nil || elapsed() != 4 {
+				if got := step(workflow.ObservationDelay); got != nil || elapsed() != 4 {
 					t.Fatalf("remaining time: clock %d, failure %v", elapsed(), got)
 				}
-				if got := step(observationDelay); got == nil || got.Detail() != string(condition) || elapsed() != 6 {
+				if got := step(workflow.ObservationDelay); got == nil || got.Detail() != string(condition) || elapsed() != 6 {
 					t.Fatalf("threshold: clock %d, failure %v", elapsed(), got)
 				}
 			})

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"testing"
 	"time"
 
@@ -34,7 +35,7 @@ func TestTorrentReannounceLoopHoldsUnregisteredClock(t *testing.T) {
 	s.fake.RegisterAfter(3)
 	s.fake.SetTracker(&qbtest.Tracker{Status: 4, Message: "Unregistered torrent"})
 	waitUntil(t, s.ctx, func() bool { return s.fake.Reannounces() >= 3 })
-	time.Sleep(3 * observationDelay)
+	time.Sleep(3 * workflow.ObservationDelay)
 	row := s.row()
 	if row.Phase != download.PhaseDownloading || row.UnregisteredSeconds != 0 || row.ReannounceAttempts < 3 || row.ReannouncedAt == nil {
 		t.Fatalf("after the loop: phase=%s unregistered=%d attempts=%d", row.Phase, row.UnregisteredSeconds, row.ReannounceAttempts)

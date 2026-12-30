@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
@@ -85,7 +86,7 @@ func checkTVMonitoringAndWanted(t *testing.T, database store.DatabaseConfig) {
 	h.expect(w, http.StatusOK, "")
 	if rows := decode[gen.WantedPage](t, w).Items; len(rows) != 1 || rows[0].ItemId != pilot.Id ||
 		rows[0].Reasons[0] != gen.WantedReasonMissing || rows[0].SeriesTitle == nil || *rows[0].SeriesTitle != "Quiet Harbor" ||
-		rows[0].Slot != tvMonitoringSlotID || rows[0].MediaKind != gen.WantedMediaTV {
+		rows[0].Slot != tv.MonitoringSlotID || rows[0].MediaKind != gen.WantedMediaTV {
 		t.Fatalf("unexpected missing list: %+v", rows)
 	}
 	w = h.send(http.MethodGet, "/api/v1/wanted/missing?mediaKind=movie", "", owner)
@@ -97,14 +98,14 @@ func checkTVMonitoringAndWanted(t *testing.T, database store.DatabaseConfig) {
 	h.expect(w, http.StatusOK, "")
 	w = h.send(http.MethodGet, "/api/v1/wanted/missing?mediaKind=tv&cursor=bm9wZQ", "", owner)
 	h.expect(w, http.StatusBadRequest, "cursor_mismatch")
-	w = h.send(http.MethodGet, "/api/v1/library/availability?slot="+tvMonitoringSlotID+"&seriesId="+strconv.FormatInt(series.ID, 10), "", owner)
+	w = h.send(http.MethodGet, "/api/v1/library/availability?slot="+tv.MonitoringSlotID+"&seriesId="+strconv.FormatInt(series.ID, 10), "", owner)
 	h.expect(w, http.StatusOK, "")
 	if got := decode[gen.Availability](t, w); got != (gen.Availability{Total: 2, Released: 1, Covered: 0, Status: gen.AvailabilityNone}) {
 		t.Fatalf("availability = %+v", got)
 	}
-	w = h.send(http.MethodGet, "/api/v1/library/availability?slot="+tvMonitoringSlotID, "", owner)
+	w = h.send(http.MethodGet, "/api/v1/library/availability?slot="+tv.MonitoringSlotID, "", owner)
 	h.expect(w, http.StatusUnprocessableEntity, "validation_failed")
-	w = h.send(http.MethodGet, "/api/v1/library/availability?slot="+tvMonitoringSlotID+"&seriesId=999999", "", owner)
+	w = h.send(http.MethodGet, "/api/v1/library/availability?slot="+tv.MonitoringSlotID+"&seriesId=999999", "", owner)
 	h.expect(w, http.StatusNotFound, "not_found")
 	h.reopen()
 	if rows := wanted(); len(rows) != 1 || !rows[0].Episode.Monitored {
@@ -124,7 +125,7 @@ func checkTVMonitoringAndWanted(t *testing.T, database store.DatabaseConfig) {
 
 func TestTVMonitoringRootRejectsOverlap(t *testing.T) {
 	h := openIdentityApp(t, nil)
-	if err := h.core.setupTVMonitoringRoot(t.Context(), h.config.LibraryDir); err == nil {
+	if err := h.core.tvMonitoringRoot().SetupMonitoringRoot(t.Context(), h.config.LibraryDir); err == nil {
 		t.Fatal("TV setup accepted the managed movie directory")
 	}
 	count, err := h.core.store.Catalog.RootFolder.Query().Count(t.Context())

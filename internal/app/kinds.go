@@ -7,8 +7,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 )
 
-const tvQueue = workflow.TVQueue
-const observationDelay = workflow.ObservationDelay
+func (app *App) includedKinds() (*movie.Module, *tv.Module) {
+	return app.movieModule(), app.tvModule()
+}
 
 func (app *App) movieModule() *movie.Module {
 	return movie.NewModule(app.movieSearch(), app.movieAttempt, app.seed, app.writeFileMetadata)

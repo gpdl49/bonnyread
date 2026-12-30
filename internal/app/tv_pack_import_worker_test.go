@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -62,7 +63,7 @@ func queueImportPack(t *testing.T, app *App, ctx context.Context, id string) int
 		}
 	}
 	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.PackImportArgs{}).Kind()))
-	if err != nil || len(jobs.Jobs) != 1 || jobs.Jobs[0].Queue != ioQueue {
+	if err != nil || len(jobs.Jobs) != 1 || jobs.Jobs[0].Queue != workflow.IOQueue {
 		t.Fatalf("expected one private import job: %v, %v", jobs, err)
 	}
 	return jobs.Jobs[0].ID

@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"encoding/json"
@@ -29,7 +30,7 @@ func (f *tvWorkerFixture) startTorrent(action, target string) attempt {
 	ctx, queue := f.Context(), f.app.store.Queue
 	var queuedID int64
 	f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
-		queued, err := f.app.enqueue(ctx, tx, workArgs{Action: action, Target: f.row.ID, Owner: "fixture-owner", TorrentTarget: target}, 0)
+		queued, err := f.app.enqueue(ctx, tx, workflow.Args{Action: action, Target: f.row.ID, Owner: "fixture-owner", TorrentTarget: target}, 0)
 		if err == nil {
 			queuedID = queued.ID
 		}
@@ -40,7 +41,7 @@ func (f *tvWorkerFixture) startTorrent(action, target string) attempt {
 	f.must(err)
 	running, err := queue.JobGet(ctx, queuedID)
 	f.must(err)
-	job := &river.Job[workArgs]{JobRow: running}
+	job := &river.Job[workflow.Args]{JobRow: running}
 	f.must(json.Unmarshal(running.EncodedArgs, &job.Args))
 	fence, err := f.app.store.Claim(ctx, workSubject(job.Args), running)
 	f.must(err)
@@ -71,7 +72,7 @@ func TestTVTorrentDownloadToJournaledImport(t *testing.T) {
 		if f.row.TorrentTarget != claim.Target || f.row.SeedObligation == nil {
 			t.Fatalf("claimed TV torrent = %+v", f.row)
 		}
-		f.must(f.work(f.startTorrent(tvSubmitAction, claim.Target)))
+		f.must(f.work(f.startTorrent(workflow.TVSubmitAction, claim.Target)))
 		// qBittorrent does not return the hash of a magnet add; the first
 		// observation learns it by marker.
 		if row := f.want(download.PhaseDownloading, "add_acknowledged"); !row.AddIntent {
@@ -80,7 +81,7 @@ func TestTVTorrentDownloadToJournaledImport(t *testing.T) {
 		if add := fake.LastAdd(); add.SavePath != filepath.Join(f.app.downloadDir, qbittorrent.Category, f.row.ID) || add.Category != qbittorrent.Category {
 			t.Fatalf("add = %+v", add)
 		}
-		f.must(f.work(f.startTorrent(tvObserveAction, claim.Target)))
+		f.must(f.work(f.startTorrent(workflow.TVObserveAction, claim.Target)))
 		if row := f.want(download.PhaseDownloading, "torrent_pending"); row.ClientID != qbtest.Hash || row.Retention != download.RetentionActive {
 			t.Fatalf("observed TV torrent = %+v", row)
 		}
@@ -90,7 +91,7 @@ func TestTVTorrentDownloadToJournaledImport(t *testing.T) {
 		f.must(os.WriteFile(filepath.Join(dir, tvImportFile), []byte(tvImportContent), 0600))
 		fake.SetContentPath(dir)
 		fake.SetState("uploading", 1, 0)
-		observe := f.startTorrent(tvObserveAction, claim.Target)
+		observe := f.startTorrent(workflow.TVObserveAction, claim.Target)
 		f.app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL("http://127.0.0.1:1").ExecX(ctx)
 		for range 3 {
 			if got := requirePackSnooze(t, f.work(observe)).Duration; got != time.Minute {
@@ -106,7 +107,7 @@ func TestTVTorrentDownloadToJournaledImport(t *testing.T) {
 			t.Fatalf("journal = %+v", row)
 		}
 		f.wantLibraryUntouched()
-		f.run(tvImportAction)
+		f.run(workflow.TVImportAction)
 		f.want(download.PhaseImported, "library_file_recorded")
 		if _, adds, _ := fake.Counts(); adds != 1 {
 			t.Fatalf("adds = %d", adds)

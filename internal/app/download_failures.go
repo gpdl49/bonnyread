@@ -40,7 +40,7 @@ func (app *App) downloadPolicy(work workflow.Attempt) *downloads.PolicyAttempt {
 		row, requester = work.Job.JobRow, work.Job.Args.Requester
 	}
 	return downloads.NewPolicyAttempt(app.store, app.downloadWorkers(), &app.clientSnapshots,
-		work.Fence, row, requester, observationDelay, app.clock, app.downloadNetwork, importing.ReasonClassifier)
+		work.Fence, row, requester, workflow.ObservationDelay, app.clock, app.downloadNetwork, importing.ReasonClassifier)
 }
 
 func checkDownloadContent(app *App, work workflow.Attempt, ctx context.Context, row *ent.Download, mediaKind string, files []dlclient.File, caps dlclient.Caps) (string, error) {

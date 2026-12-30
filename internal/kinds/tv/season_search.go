@@ -27,41 +27,24 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-type SeasonCandidate struct {
-	Title       string
-	Decision    evaluate.Decision
-	packRelease *model.Release
-}
-
-type SeasonIndexerResult struct {
-	IndexerID  string
-	Outcome    acquisition.Outcome
-	Candidates []SeasonCandidate
-}
-
-type SeasonSearchResult struct {
-	Indexers  []SeasonIndexerResult
-	Selection []evaluate.TVSelection
-}
-
 // SearchSeason previews recommendations for one catalog season in one
 // TitleSlot. It uses normal indexer quota and capability accounting. Candidates
 // and selection findings are returned in memory, without download URLs.
-func (s *Search) SearchSeason(ctx context.Context, titleSlotID, seasonID int64, rootID string) (SeasonSearchResult, error) {
+func (s *Search) SearchSeason(ctx context.Context, titleSlotID, seasonID int64, rootID string) (evaluation.SeasonSearchResult, error) {
 	catalog := s.db.Catalog
 	snapshot, err := s.loadSeasonEvaluation(ctx, catalog, titleSlotID, seasonID, s.clock())
 	if err != nil {
-		return SeasonSearchResult{}, err
+		return evaluation.SeasonSearchResult{}, err
 	}
 	if snapshot.rootID != rootID {
-		return SeasonSearchResult{}, SeasonSearchNotFound()
+		return evaluation.SeasonSearchResult{}, SeasonSearchNotFound()
 	}
 	indexers, err := catalog.Indexer.Query().Where(indexer.DriverEQ(indexer.DriverNewznab),
 		indexer.EnableInteractiveSearchEQ(true)).WithState().Order(indexer.ByID()).All(ctx)
 	if err != nil {
-		return SeasonSearchResult{}, err
+		return evaluation.SeasonSearchResult{}, err
 	}
-	result := SeasonSearchResult{Indexers: make([]SeasonIndexerResult, len(indexers))}
+	result := evaluation.SeasonSearchResult{Indexers: make([]evaluation.SeasonIndexerResult, len(indexers))}
 	var workers sync.WaitGroup
 	for i, row := range indexers {
 		workers.Go(func() {
@@ -72,7 +55,7 @@ func (s *Search) SearchSeason(ctx context.Context, titleSlotID, seasonID int64, 
 	}
 	workers.Wait()
 	if err := ctx.Err(); err != nil {
-		return SeasonSearchResult{}, err
+		return evaluation.SeasonSearchResult{}, err
 	}
 	var batch []evaluate.Decision
 	for _, upstream := range result.Indexers {
@@ -86,9 +69,9 @@ func (s *Search) SearchSeason(ctx context.Context, titleSlotID, seasonID int64, 
 	return result, nil
 }
 
-func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, snapshot *SeasonEvaluation) SeasonIndexerResult {
+func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, snapshot *SeasonEvaluation) evaluation.SeasonIndexerResult {
 	const purpose = "interactive"
-	result := SeasonIndexerResult{IndexerID: row.ID}
+	result := evaluation.SeasonIndexerResult{IndexerID: row.ID}
 	if state := row.Edges.State; state != nil && managed.IndexerFacetBlocked(state.Facets["search"], time.Now()) {
 		facet := state.Facets["search"]
 		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_unavailable", Class: facet.Class, RetryAt: facet.Until}
@@ -131,12 +114,12 @@ func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sn
 			seen[release.Key] = true
 			decision := snapshot.Evaluate(ctx, row, release)
 			matched = matched || decision.Matched
-			candidate := SeasonCandidate{Title: release.Title, Decision: decision}
+			candidate := evaluation.SeasonCandidate{Title: release.Title, Decision: decision}
 			if offer := snapshot.PackOffer(decision); offer != nil {
 				offer.PublishedAt = release.PublishedAt
 				offer.Seeders = release.Attributes["seeders"]
 				offer.Peers = release.Attributes["peers"]
-				candidate.packRelease = &model.Release{ID: decision.ReleaseID, Title: release.Title, SizeBytes: release.Size,
+				candidate.PackRelease = &model.Release{ID: decision.ReleaseID, Title: release.Title, SizeBytes: release.Size,
 					Protocol: release.Protocol, NZBURL: release.Download, Accepted: true, TVPack: offer}
 			}
 			result.Candidates = append(result.Candidates, candidate)

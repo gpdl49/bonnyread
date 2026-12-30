@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -371,7 +372,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	tasks := housekeeping.NewRegistry()
 	app.housekeeping = housekeeping.NewService(app.store, tasks)
-	cluster := metrics.NewCluster(app.store, []string{river.QueueDefault, tvQueue, ioQueue}, app.managed.IndexerBudgets)
+	cluster := metrics.NewCluster(app.store, []string{river.QueueDefault, workflow.TVQueue, workflow.IOQueue}, app.managed.IndexerBudgets)
 	reg, err := registry.Collect(app.modules(config, cluster)...)
 	if err != nil {
 		return err

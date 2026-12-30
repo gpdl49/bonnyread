@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"testing"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -22,7 +23,7 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 		h := newFulfilHarness(t, config)
 		c := h.catalog()
 		c.LibraryGroup.Create().SetID("tv").SetName("TV").SetNameFolded("tv").ExecX(ctx)
-		c.LibraryGroupMember.Create().SetRootFolderID(tvMonitoringRootID).SetLibraryGroupID("tv").ExecX(ctx)
+		c.LibraryGroupMember.Create().SetRootFolderID(tv.MonitoringRootID).SetLibraryGroupID("tv").ExecX(ctx)
 		c.RoleAssignment.Create().SetUserID("alice").SetRole("requester").SetSource("manual").SetLibraryGroups([]string{"tv"}).ExecX(ctx)
 		// scoped is alice as signed in: limited to one library group.
 		rows, err := identity.LoadAssignments(ctx, c, "alice")
@@ -32,8 +33,8 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 		scoped.Assignments, scoped.Grants = assignments, grants
 
 		slot := func(change func(*ent.SlotDefinitionUpdateOne)) {
-			c.SlotDefinition.UpdateOneID(tvMonitoringSlotID).ClearRequestableBy().ClearAutoApproveFor().ExecX(ctx)
-			update := c.SlotDefinition.UpdateOneID(tvMonitoringSlotID)
+			c.SlotDefinition.UpdateOneID(tv.MonitoringSlotID).ClearRequestableBy().ClearAutoApproveFor().ExecX(ctx)
+			update := c.SlotDefinition.UpdateOneID(tv.MonitoringSlotID)
 			change(update)
 			update.ExecX(ctx)
 		}

@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"strconv"
 	"sync"
 	"testing"
@@ -193,7 +194,7 @@ func TestRequestRetry(t *testing.T) {
 		c.Entity.UpdateOneID(two[1]).SetCatalogState(entity.CatalogStateTombstoned).ExecX(ctx)
 		h.notRetried(h.mod, id, "conflict")
 		c.Entity.UpdateOneID(two[1]).SetCatalogState(entity.CatalogStateComplete).ExecX(ctx)
-		conflict := c.Follow.Create().SetEntityID(two[2]).SetSlotDefinitionID(tvMonitoringSlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(false).SaveX(ctx)
+		conflict := c.Follow.Create().SetEntityID(two[2]).SetSlotDefinitionID(tv.MonitoringSlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(false).SaveX(ctx)
 		h.notRetried(h.mod, id, "conflict")
 		c.Follow.DeleteOne(conflict).ExecX(ctx)
 		c.Entity.UpdateOneID(two[2]).SetCatalogState(entity.CatalogStateStub).ExecX(ctx)
@@ -203,9 +204,9 @@ func TestRequestRetry(t *testing.T) {
 
 		// The series moves to a root of another group. The original root still
 		// needs authority, and the retry does not follow the series.
-		c.RootFolder.Create().SetID("elsewhere").SetPath(h.library + "-elsewhere").SetMediaKind("tv").SetSlotDefinitionID(tvMonitoringSlotID).SetMarker(uuid.New()).ExecX(ctx)
+		c.RootFolder.Create().SetID("elsewhere").SetPath(h.library + "-elsewhere").SetMediaKind("tv").SetSlotDefinitionID(tv.MonitoringSlotID).SetMarker(uuid.New()).ExecX(ctx)
 		scoped := map[string]access.Principal{}
-		for group, root := range map[string]string{"original": tvMonitoringRootID, "current": "elsewhere"} {
+		for group, root := range map[string]string{"original": tv.MonitoringRootID, "current": "elsewhere"} {
 			c.LibraryGroup.Create().SetID(group).SetName(group).SetNameFolded(group).ExecX(ctx)
 			c.LibraryGroupMember.Create().SetRootFolderID(root).SetLibraryGroupID(group).ExecX(ctx)
 		}
@@ -226,7 +227,7 @@ func TestRequestRetry(t *testing.T) {
 		h.notRetried(scoped["both"], id, "conflict")
 		h.notRetried(h.mod, id, "conflict")
 		h.notRetried(h.alice, id, "forbidden")
-		c.TitleSlot.UpdateOneID(placement.ID).SetRootFolderID(tvMonitoringRootID).ExecX(ctx)
+		c.TitleSlot.UpdateOneID(placement.ID).SetRootFolderID(tv.MonitoringRootID).ExecX(ctx)
 
 		// A restart queues nothing. An approver of the original root can.
 		h.stop()

@@ -100,3 +100,6 @@ func (work attempt) checkKeys(ctx context.Context, tx *store.Tx) error {
 func (work attempt) holdRoot(ctx context.Context, rootID string) (func(), error) {
 	return work.shared().HoldRoot(ctx, rootID, rootSlotWait)
 }
+
+// workArgs retains the existing stored-job replay fixture unchanged.
+type workArgs = workflow.Args

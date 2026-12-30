@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -321,7 +323,7 @@ func checkTVEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 		t.Errorf("staging files remain: %v, %v", stages, err)
 	}
 	link := catalog.CatalogFileLink.Query().WithFile().WithItemSlot().OnlyX(ctx)
-	if file := link.Edges.File; file.Path != row.LibraryPath || file.RootFolderID != tvMonitoringRootID || file.SizeBytes != int64(len(services.payload)) ||
+	if file := link.Edges.File; file.Path != row.LibraryPath || file.RootFolderID != tv.MonitoringRootID || file.SizeBytes != int64(len(services.payload)) ||
 		link.ItemSlotID != tvDownloadSlotID(t, catalog, row.ID) || link.Edges.ItemSlot.Coverage != itemslot.CoverageComplete || catalog.CatalogFile.Query().CountX(ctx) != 1 {
 		t.Errorf("unexpected file link %+v to %+v", link, file)
 	}
@@ -357,17 +359,17 @@ func checkTVFlowVisibility(t *testing.T, f *scopeFixture, id string) {
 	}
 	// The source release and NZBFast removal follow the import.
 	waitUntil(t, ctx, func() bool {
-		unfinished, err := f.core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()).States(
+		unfinished, err := f.core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workflow.Args{}.Kind()).States(
 			rivertype.JobStateAvailable, rivertype.JobStateScheduled, rivertype.JobStateRunning, rivertype.JobStateRetryable, rivertype.JobStatePending))
 		return err == nil && len(unfinished.Jobs) == 0
 	})
-	jobs, err := f.core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()).First(1000))
+	jobs, err := f.core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workflow.Args{}.Kind()).First(1000))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var actions []string
 	for _, job := range jobs.Jobs {
-		var args workArgs
+		var args workflow.Args
 		if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 			t.Fatal(err)
 		}
@@ -387,7 +389,7 @@ func checkTVFlowVisibility(t *testing.T, f *scopeFixture, id string) {
 		// A manager's system:read:jobs grant includes jobs across library groups.
 		f.expect(f.call(http.MethodGet, path, "", movies), http.StatusOK, "")
 	}
-	for _, action := range []string{tvSubmitAction, tvImportAction} {
+	for _, action := range []string{workflow.TVSubmitAction, workflow.TVImportAction} {
 		if count := len(slices.DeleteFunc(slices.Clone(actions), func(seen string) bool { return seen != action })); count != 1 {
 			t.Errorf("%d %s jobs ran, want 1 in %v", count, action, actions)
 		}

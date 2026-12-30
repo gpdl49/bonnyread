@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
@@ -62,7 +63,7 @@ func testImportListAPI(t *testing.T, config store.DatabaseConfig) {
 	}
 
 	settings := map[string]any{"url": "https://lists.invalid/api.json"}
-	slots := []gen.ImportListSlotTemplate{{SlotDefinitionId: tvMonitoringSlotID}}
+	slots := []gen.ImportListSlotTemplate{{SlotDefinitionId: tv.MonitoringSlotID}}
 	manual, deleteFiles := gen.ImportListApprovalManual, gen.ImportListRetractionRemoveDeleteFiles
 	input := gen.ImportListInput{Name: "API shows", Provider: "custom_json", MediaKind: gen.ImportListInputTV, Settings: &settings,
 		SlotTemplates: &slots, Approval: &manual, Retraction: &deleteFiles}

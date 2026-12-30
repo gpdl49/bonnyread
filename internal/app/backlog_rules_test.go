@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
@@ -77,7 +78,7 @@ func checkBacklogRulesAPI(t *testing.T, database store.DatabaseConfig) {
 	h.expect(h.send(http.MethodPost, "/api/v1/backlog-rules/preview",
 		`{"name":"x","filter":{"type":"rule","field":"genres","operator":"contains","value":"Drama"}}`, owner),
 		http.StatusUnprocessableEntity, "invalid_filter")
-	h.expect(h.send(http.MethodPost, "/api/v1/backlog-rules", `{"name":"x","mediaKind":"movie","slot":"`+tvMonitoringSlotID+`"}`, owner),
+	h.expect(h.send(http.MethodPost, "/api/v1/backlog-rules", `{"name":"x","mediaKind":"movie","slot":"`+tv.MonitoringSlotID+`"}`, owner),
 		http.StatusUnprocessableEntity, "validation_failed")
 
 	// CRUD with ETags.

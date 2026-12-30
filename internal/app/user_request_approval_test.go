@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"strconv"
 	"testing"
 
@@ -28,7 +29,7 @@ func TestStagedRequestApproval(t *testing.T) {
 		// Existing episode requests predate the season-unit quota check at creation.
 		newRequest := func(actor string) *ent.Intent {
 			row := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy(actor).SetItemID(f.info.ID).SetTargetKey(model.ItemTargetKey(f.info.ID)).
-				SetSlotDefinitionID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
+				SetSlotDefinitionID(tv.MonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
 			return c.Intent.GetX(ctx, row.ID)
 		}
 		a, b := newRequest("alice"), newRequest("bob")

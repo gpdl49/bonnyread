@@ -12,7 +12,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
-// R8d composes the shared download, staging and import ports for movie work.
 // Bind attempt methods to the already claimed job and root state.
 func (app *App) movieAttempt(work workflow.Attempt) *movie.DownloadAttempt {
 	routing := work.ClientRouting(app.store, app.nzbfastTarget, recordBlockedSubmission)

@@ -34,10 +34,10 @@ func testExecuteTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts := tv.RequestExecutionOptions{Preset: "all", SearchOnFulfil: true, SearchOnAddForNewFollows: false, AuthorizedRootID: tvMonitoringRootID}
+	opts := tv.RequestExecutionOptions{Preset: "all", SearchOnFulfil: true, SearchOnAddForNewFollows: false, AuthorizedRootID: tv.MonitoringRootID}
 	build := func(actor string, target int64) (request.Intent, *tv.RequestPlan) {
 		t.Helper()
-		intent, err := request.New(actor, request.Scope{EntityID: target, Kind: "tv", SlotID: tvMonitoringSlotID, IncludeSpecials: true})
+		intent, err := request.New(actor, request.Scope{EntityID: target, Kind: "tv", SlotID: tv.MonitoringSlotID, IncludeSpecials: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -120,7 +120,7 @@ func testExecuteTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 			t.Fatalf("wrong search candidate: %+v", slot)
 		}
 		placement := c.TitleSlot.GetX(ctx, slot.TitleSlotID)
-		if placement.RootFolderID != tvMonitoringRootID || placement.QualityProfileID != f.place.QualityProfileID || placement.Path != "tvdb-510" || !c.Title.GetX(ctx, placement.TitleID).IncludeSpecials {
+		if placement.RootFolderID != tv.MonitoringRootID || placement.QualityProfileID != f.place.QualityProfileID || placement.Path != "tvdb-510" || !c.Title.GetX(ctx, placement.TitleID).IncludeSpecials {
 			t.Fatalf("wrong placement: %+v", placement)
 		}
 	}

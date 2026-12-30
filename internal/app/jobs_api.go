@@ -107,8 +107,8 @@ func (app *App) visibleJob(ctx context.Context, tx *store.Tx, p access.Principal
 
 func (app *App) jobResource(ctx context.Context, tx *store.Tx, job jobs.Row) (map[string]any, error) {
 	targetType := ""
-	if job.Kind == (workArgs{}).Kind() {
-		targetType = jobBody(job.JobRow)["target"].(map[string]string)["type"]
+	if job.Kind == (workflow.Args{}).Kind() {
+		targetType = httpapi.JobBody(job.JobRow)["target"].(map[string]string)["type"]
 	} else if job.TargetID != "" {
 		switch job.Kind {
 		case "request_fulfil":
@@ -271,13 +271,13 @@ func (app *App) jobCancellation(ctx context.Context, tx *store.Tx, job jobs.Row)
 	switch {
 	case job.Kind == "first_live":
 		switch job.Type {
-		case "search", workflow.TVSearchAction, tvSeasonSearchAction:
+		case "search", workflow.TVSearchAction, workflow.TVSeasonSearchAction:
 			return "Stop this search without publishing new results.", "", nil
 		case "reindex":
 			return "Stop this reindex run.", "", nil
-		case "submit", tvSubmitAction:
+		case "submit", workflow.TVSubmitAction:
 			return "Stop this grab. If the add may have reached the client, the download remains held for observation.", "", nil
-		case tvImportAction:
+		case workflow.TVImportAction:
 			return tv.ImportCancellation(ctx, tx, job.TargetID)
 		case "import":
 			return "", "Movie imports cannot be retried from their saved journal.", nil
@@ -327,9 +327,9 @@ func (app *App) cancelJobDomain(ctx context.Context, tx *store.Tx, job jobs.Row)
 		return tx.Catalog.Search.Update().Where(search.IDEQ(job.TargetID), search.StateEQ(search.StateQueued)).SetState(search.StateFailed).Exec(ctx)
 	case workflow.TVSearchAction:
 		return tv.CancelEpisodeSearch(ctx, tx, job.TargetID)
-	case "submit", tvSubmitAction, "tv_pack_submission":
+	case "submit", workflow.TVSubmitAction, "tv_pack_submission":
 		return app.cancelJobGrab(ctx, tx, job)
-	case tvImportAction:
+	case workflow.TVImportAction:
 		return tv.CancelImport(ctx, tx, job.TargetID)
 	default:
 		return nil
@@ -354,17 +354,17 @@ func (app *App) cancelJobGrab(ctx context.Context, tx *store.Tx, job jobs.Row) e
 	if err != nil {
 		return err
 	}
-	if row.AddIntent && job.Kind == (workArgs{}).Kind() {
-		var args workArgs
+	if row.AddIntent && job.Kind == (workflow.Args{}).Kind() {
+		var args workflow.Args
 		if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 			return err
 		}
 		args.Action = "observe"
-		if job.Type == tvSubmitAction {
-			args.Action = tvObserveAction
+		if job.Type == workflow.TVSubmitAction {
+			args.Action = workflow.TVObserveAction
 		}
 		// Observation only: the durable AddIntent remains set.
-		if _, err := app.enqueue(ctx, tx, args, observationDelay); err != nil {
+		if _, err := app.enqueue(ctx, tx, args, workflow.ObservationDelay); err != nil {
 			return err
 		}
 	}

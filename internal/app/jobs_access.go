@@ -5,7 +5,6 @@ import (
 	tvkind "github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
-	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
@@ -145,13 +144,12 @@ func (app *App) jobAccess(ctx context.Context, catalog *ent.Client, p access.Pri
 
 // Job attribution comes from the creating request, never the configured owner
 // or the user who started an earlier workflow step.
-// R8d composes job metadata at the API boundary.
-func workflowJobMetadata(ctx context.Context, args workArgs) []byte {
+func workflowJobMetadata(ctx context.Context, args workflow.Args) []byte {
 	operation := httpapi.RequestMetaFrom(ctx).Operation
 	var permission string
 	switch operation {
 	case "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch":
-		if args.Action == "search" || args.Action == workflow.TVSearchAction || args.Action == tvSeasonSearchAction {
+		if args.Action == "search" || args.Action == workflow.TVSearchAction || args.Action == workflow.TVSeasonSearchAction {
 			permission = tvkind.SearchPermission
 		}
 	case "monitorMovie":
@@ -159,22 +157,13 @@ func workflowJobMetadata(ctx context.Context, args workArgs) []byte {
 			permission = "library:create"
 		}
 	case "grabRelease", "grabTVRelease":
-		if args.Action == "submit" || args.Action == tvSubmitAction {
+		if args.Action == "submit" || args.Action == workflow.TVSubmitAction {
 			permission = tvkind.GrabPermission
 		}
 	case "reindexLibrary", "retryTVImport":
-		if args.Action == "reindex" || args.Action == tvImportAction {
+		if args.Action == "reindex" || args.Action == workflow.TVImportAction {
 			permission = tvkind.ImportPermission
 		}
 	}
-	return jobOriginMetadata(ctx, permission, "")
-}
-
-func jobOriginMetadata(ctx context.Context, permission, target string) []byte {
-	creator := requestPrincipal(ctx).UserID
-	if creator == "" || permission == "" {
-		return nil
-	}
-	raw, _ := json.Marshal(map[string]string{"job_creator": creator, "job_permission": permission, "job_target_id": target})
-	return raw
+	return httpapi.JobOriginMetadata(ctx, permission, "")
 }

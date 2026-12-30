@@ -8,26 +8,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
-const (
-	tvMonitoringRootID      = tv.MonitoringRootID
-	tvMonitoringSlotID      = tv.MonitoringSlotID
-	tvMonitoringProfileName = tv.MonitoringProfileName
-)
-
-var errTVLibraryMismatch = tv.ErrLibraryMismatch
-
-// R8d composes the TV root startup hooks.
-func (app *App) setupTVMonitoringRoot(ctx context.Context, configured string) error {
-	return httpapi.RootProblem(tv.SetupMonitoringRoot(ctx, app.store, configured,
-		func(ctx context.Context, path string, roots []*ent.RootFolder, exclude string) error {
-			return app.rootService().ValidateRootLocation(ctx, path, roots, exclude)
-		}))
+func (app *App) tvMonitoringRoot() *tv.MonitoringRoot {
+	return tv.NewMonitoringRoot(app.store, func(ctx context.Context, path string, roots []*ent.RootFolder, exclude string) error {
+		return app.rootService().ValidateRootLocation(ctx, path, roots, exclude)
+	}, httpapi.RootProblem)
 }
 
 func (app *App) checkTVLibraryPath(ctx context.Context, configured string) error {
 	return tv.CheckLibraryPath(ctx, app.store, configured)
-}
-
-func (app *App) ensureTVRequestSlot(ctx context.Context) error {
-	return tv.EnsureRequestSlot(ctx, app.store)
 }

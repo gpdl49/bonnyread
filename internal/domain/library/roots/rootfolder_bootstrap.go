@@ -33,7 +33,7 @@ func ValidateConfiguredAdoption(ctx context.Context, config BootstrapConfig) err
 	return err
 }
 
-func (service *Service) Setup(ctx context.Context, config BootstrapConfig, hooks BootstrapHooks) error {
+func (service *Service) Setup(ctx context.Context, config BootstrapConfig, movie MovieBootstrap, tv TVBootstrap) error {
 	seeded, err := service.store.Catalog.RootFolderBootstrap.Query().Exist(ctx)
 	if err != nil {
 		return err
@@ -49,15 +49,15 @@ func (service *Service) Setup(ctx context.Context, config BootstrapConfig, hooks
 			return fmt.Errorf("bootstrap root folders: %w", err)
 		}
 	}
-	if err := hooks.SetupTVRoot(ctx, config.TVLibraryDir); err != nil {
+	if err := tv.SetupMonitoringRoot(ctx, config.TVLibraryDir); err != nil {
 		return fmt.Errorf("configure TV library: %w", err)
 	}
 	if err := service.store.Transact(ctx, func(tx *store.Tx) error {
-		return hooks.EnsureMovieSlot(ctx, tx)
+		return movie.EnsureRequestSlot(ctx, tx)
 	}); err != nil {
 		return err
 	}
-	if err := hooks.EnsureTVSlot(ctx); err != nil {
+	if err := tv.EnsureRequestSlot(ctx); err != nil {
 		return fmt.Errorf("choose the default TV request slot: %w", err)
 	}
 	rows, err := service.store.Catalog.RootFolder.Query().All(ctx)
@@ -66,7 +66,7 @@ func (service *Service) Setup(ctx context.Context, config BootstrapConfig, hooks
 	}
 	service.setAdoptionRoots(rows)
 	for _, row := range rows {
-		if row.ID == hooks.TVMonitoringRootID {
+		if row.ID == tv.MonitoringRootID() {
 			continue // The tv_root health check logs it, outside the migration lock.
 		}
 		if reason, _ := InspectRoot(row, service.availableBytes); reason != "" {

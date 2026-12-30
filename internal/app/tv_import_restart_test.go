@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"io"
 	"io/fs"
 	"net"
@@ -63,7 +64,7 @@ func TestHardRestartAfterTVImportPublication(t *testing.T) {
 	h.checkGrabReplay()
 	h.shutdown()
 	h.checkImported(&row.LibraryPath)
-	h.checkJobs(map[string]int{tvSubmitAction: 1, tvImportAction: 2})
+	h.checkJobs(map[string]int{workflow.TVSubmitAction: 1, workflow.TVImportAction: 2})
 	replayed, err := os.Stat(h.destination(row))
 	if err != nil || !os.SameFile(published, replayed) || !published.ModTime().Equal(replayed.ModTime()) {
 		t.Errorf("recovery changed the published file: %v", err)
@@ -93,7 +94,7 @@ func TestHardRestartKeepsForeignTVFile(t *testing.T) {
 		t.Errorf("recovery overwrote a foreign file: %q, %v, %v", content, err, readErr)
 	}
 	h.checkLibrary(row.LibraryPath)
-	h.checkJobs(map[string]int{tvSubmitAction: 1, tvImportAction: 2})
+	h.checkJobs(map[string]int{workflow.TVSubmitAction: 1, workflow.TVImportAction: 2})
 	h.inspect(func(catalog *ent.Client) {
 		if row := catalog.Download.Query().OnlyX(h.ctx); row.Detail != "library_path_conflict" {
 			t.Errorf("blocked import detail = %q", row.Detail)
@@ -153,7 +154,7 @@ func TestHardRestartAfterTVSubmission(t *testing.T) {
 			t.Errorf("interrupted submission = %s/%s, client %q", row.Phase, row.Detail, row.ClientID)
 		}
 		h.wantUnrecorded(s.Catalog)
-		h.abandoned(s, tvSubmitAction)
+		h.abandoned(s, workflow.TVSubmitAction)
 	})
 	h.checkLibrary()
 
@@ -162,7 +163,7 @@ func TestHardRestartAfterTVSubmission(t *testing.T) {
 	h.checkGrabReplay()
 	h.shutdown()
 	h.checkImported(nil)
-	h.checkJobs(map[string]int{tvSubmitAction: 2, tvImportAction: 1})
+	h.checkJobs(map[string]int{workflow.TVSubmitAction: 2, workflow.TVImportAction: 1})
 }
 
 // TestTVRestartProcess is the Bonnyread process of the tests above. It serves
@@ -498,7 +499,7 @@ func (h *tvRestart) checkPublished() (*ent.Download, fs.FileInfo) {
 			h.Fatalf("interrupted import = %s/%s", row.Phase, row.Detail)
 		}
 		h.wantUnrecorded(s.Catalog)
-		h.abandoned(s, tvImportAction)
+		h.abandoned(s, workflow.TVImportAction)
 	})
 	published, err := os.Stat(h.destination(row))
 	h.must(err)
@@ -542,7 +543,7 @@ func (h *tvRestart) checkImported(journaled *string) {
 			h.Fatalf("unexpected recovered download %+v", row)
 		}
 		link := catalog.CatalogFileLink.Query().WithFile().WithItemSlot().OnlyX(h.ctx)
-		if file := link.Edges.File; file.Path != row.LibraryPath || file.RootFolderID != tvMonitoringRootID ||
+		if file := link.Edges.File; file.Path != row.LibraryPath || file.RootFolderID != tv.MonitoringRootID ||
 			file.SizeBytes != int64(len(h.services.payload)) || link.ItemSlotID != tvDownloadSlotID(h.T, catalog, row.ID) ||
 			link.Edges.ItemSlot.Coverage != itemslot.CoverageComplete {
 			h.Errorf("unexpected file link %+v to %+v", link, file)
@@ -566,11 +567,11 @@ type tvRestartJob struct {
 
 func (h *tvRestart) jobs(s *store.Store) []tvRestartJob {
 	h.Helper()
-	list, err := s.Queue.JobList(h.ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()).First(1000))
+	list, err := s.Queue.JobList(h.ctx, river.NewJobListParams().Kinds(workflow.Args{}.Kind()).First(1000))
 	h.must(err)
 	var jobs []tvRestartJob
 	for _, job := range list.Jobs {
-		var args workArgs
+		var args workflow.Args
 		h.must(json.Unmarshal(job.EncodedArgs, &args))
 		if args.Target == h.id {
 			jobs = append(jobs, tvRestartJob{job, args.Action})
@@ -591,7 +592,7 @@ func (h *tvRestart) abandoned(s *store.Store, action string) {
 		h.Fatalf("jobs in flight at the kill = %+v, want the first attempt of one %s", running, action)
 	}
 	job := running[0]
-	timeout := (&worker{}).Timeout(&river.Job[workArgs]{JobRow: job.JobRow, Args: workArgs{Action: action}})
+	timeout := (&worker{}).Timeout(&river.Job[workflow.Args]{JobRow: job.JobRow, Args: workflow.Args{Action: action}})
 	if timeout <= 0 {
 		h.Logf("%s uses the default job timeout; its rescue is not accelerated", action)
 		return

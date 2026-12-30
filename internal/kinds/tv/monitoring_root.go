@@ -133,3 +133,23 @@ func EnsureRequestSlot(ctx context.Context, db *store.Store) error {
 		return tx.Catalog.SlotDefinition.Update().Where(slotdefinition.IDEQ(MonitoringSlotID), tv).SetDefaultForRequests(true).Exec(ctx)
 	})
 }
+
+type MonitoringRoot struct {
+	db       *store.Store
+	validate func(context.Context, string, []*ent.RootFolder, string) error
+	problem  func(error) error
+}
+
+func NewMonitoringRoot(db *store.Store, validate func(context.Context, string, []*ent.RootFolder, string) error, problem func(error) error) *MonitoringRoot {
+	return &MonitoringRoot{db: db, validate: validate, problem: problem}
+}
+
+func (root *MonitoringRoot) SetupMonitoringRoot(ctx context.Context, path string) error {
+	return root.problem(SetupMonitoringRoot(ctx, root.db, path, root.validate))
+}
+
+func (root *MonitoringRoot) EnsureRequestSlot(ctx context.Context) error {
+	return EnsureRequestSlot(ctx, root.db)
+}
+
+func (*MonitoringRoot) MonitoringRootID() string { return MonitoringRootID }

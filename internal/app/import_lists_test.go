@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"errors"
@@ -71,7 +72,7 @@ func testImportListSync(t *testing.T, config store.DatabaseConfig) {
 	if err := db.Transact(ctx, func(tx *store.Tx) error {
 		row, err := libraryrepo.CreateImportList(ctx, tx, libraryrepo.ImportListInput{Name: "Shows", Provider: "custom_json", MediaKind: "tv", Enabled: true,
 			Settings: map[string]any{"url": "https://lists.invalid/shows.json"}, Retraction: importlist.RetractionUnmonitor,
-			SlotTemplates: []model.ImportListSlotTemplate{{SlotDefinitionID: tvMonitoringSlotID}}})
+			SlotTemplates: []model.ImportListSlotTemplate{{SlotDefinitionID: tv.MonitoringSlotID}}})
 		if row != nil {
 			list = row.ID
 		}
@@ -138,7 +139,7 @@ func testImportListSync(t *testing.T, config store.DatabaseConfig) {
 		if _, err := libraryrepo.CreateExclusion(ctx, tx, libraryrepo.ExclusionInput{EntityID: series.ID, AppliesTo: exclusion.AppliesToUserRequests}); err != nil {
 			return err
 		}
-		err := f.app.requests.CheckSupport(ctx, tx, "alice", request.Scope{Kind: "tv", SlotID: tvMonitoringSlotID, EntityID: series.ID},
+		err := f.app.requests.CheckSupport(ctx, tx, "alice", request.Scope{Kind: "tv", SlotID: tv.MonitoringSlotID, EntityID: series.ID},
 			requestpolicy.CreateUserRequest{Preset: &all, SearchOnFulfil: &search})
 		var p *httpapi.Problem
 		if !errors.As(requestapi.DomainProblem(err), &p) || p.Code != "request_excluded" {

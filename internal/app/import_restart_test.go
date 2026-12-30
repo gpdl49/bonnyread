@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -146,7 +147,7 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 		if _, err = downloadrow.AddDownloadTargets(ctx, tx.Catalog, marker, movie.ItemSlotID); err != nil {
 			return err
 		}
-		_, err = app.enqueue(ctx, tx, workArgs{Action: "import", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
+		_, err = app.enqueue(ctx, tx, workflow.Args{Action: "import", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
 		return err
 	})
 	if err != nil {

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
@@ -57,7 +59,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	app := h.core
 	catalog := app.store.Catalog
 	tvGroup := f.call(http.MethodPost, "/api/v1/library-groups",
-		fmt.Sprintf(`{"name":"TV","rootFolderIds":[%q]}`, tvMonitoringRootID), f.owner)
+		fmt.Sprintf(`{"name":"TV","rootFolderIds":[%q]}`, tv.MonitoringRootID), f.owner)
 	f.expect(tvGroup, http.StatusCreated, "")
 	otherRoot, err := libraryroots.DefaultMovieRoot(ctx, catalog)
 	if err != nil {
@@ -261,7 +263,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	}
 	jobPath := a.reply.Location
 	var accepted gen.Job
-	if err := json.Unmarshal(a.reply.Body, &accepted); err != nil || accepted.Target.Type != "tv_download" || accepted.Type != tvSubmitAction {
+	if err := json.Unmarshal(a.reply.Body, &accepted); err != nil || accepted.Target.Type != "tv_download" || accepted.Type != workflow.TVSubmitAction {
 		t.Fatalf("unexpected accepted job: %+v (%v)", accepted, err)
 	}
 	duplicate, err := grab(operator, searchID, valid.ID, "new-key-same-release")
@@ -295,14 +297,14 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	f.expect(f.call(http.MethodPost, grabPath, "", readOnly), http.StatusForbidden, "forbidden")
 	f.expect(f.call(http.MethodPost, grabPath, "", wrongGroup), http.StatusNotFound, "not_found")
 
-	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((workArgs{}).Kind()).Where(
-		`args ->> 'action' = @action`, river.NamedArgs{"action": tvSubmitAction}))
+	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((workflow.Args{}).Kind()).Where(
+		`args ->> 'action' = @action`, river.NamedArgs{"action": workflow.TVSubmitAction}))
 	if err != nil || len(jobs.Jobs) != 1 {
 		t.Fatalf("unexpected queued job count: %+v, %v", jobs, err)
 	}
-	var args workArgs
+	var args workflow.Args
 	err = json.Unmarshal(jobs.Jobs[0].EncodedArgs, &args)
-	if err != nil || args.Action != tvSubmitAction || args.Target != accepted.Target.Id || args.ItemID != 0 ||
+	if err != nil || args.Action != workflow.TVSubmitAction || args.Target != accepted.Target.Id || args.ItemID != 0 ||
 		args.Requester != operator.UserID || args.Owner != app.server.OwnerName {
 		t.Fatalf("incorrect job handoff: %+v %v", args, err)
 	}
@@ -312,7 +314,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	}
 	routes := wantTVNotifications(t, app, row.NzbURL, contract.Grabbed)
 	grabbed := routes[contract.Grabbed]
-	if grabbed.Event.Subject != (contract.Subject{Kind: "tv", ID: episodes[0].Id, Slot: tvMonitoringSlotID}) ||
+	if grabbed.Event.Subject != (contract.Subject{Kind: "tv", ID: episodes[0].Id, Slot: tv.MonitoringSlotID}) ||
 		grabbed.Event.Actor != (contract.Actor{Type: "user", ID: operator.UserID}) || grabbed.Source.OwnerID != operator.UserID {
 		t.Fatalf("incorrect grab identity: %+v %+v", grabbed.Event.Subject, grabbed.Event.Actor)
 	}
@@ -341,7 +343,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 		}
 		_, _, err = tvcatalog.RecordTVObservation(ctx, tx, claimed.ID, claimed.Version, store.TVObservation{
 			Phase: download.PhaseImporting, Detail: "ready", ClientID: "client-1", HeldClientID: "held-2",
-			Journal: &store.TVImportJournal{RootFolderID: tvMonitoringRootID, SourcePath: source, LibraryPath: destination, SHA256: digest, SizeBytes: 42},
+			Journal: &store.TVImportJournal{RootFolderID: tv.MonitoringRootID, SourcePath: source, LibraryPath: destination, SHA256: digest, SizeBytes: 42},
 		})
 		return err
 	})
@@ -369,7 +371,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 		valueOf(page.Items[0].ClientId) != "client-1" || valueOf(page.Items[0].HeldClientId) != "held-2" {
 		t.Fatalf("unexpected TV download response: %s", firstPage.Body)
 	}
-	for _, field := range []string{baseURL, syntheticIndexerKey, valid.ID, indexerID, source, destination, digest, tvMonitoringRootID,
+	for _, field := range []string{baseURL, syntheticIndexerKey, valid.ID, indexerID, source, destination, digest, tv.MonitoringRootID,
 		"itemSlotId", "sizeBytes", "addIntent"} {
 		if strings.Contains(firstPage.Body.String(), field) {
 			t.Fatal("TV activity leaked a private download field")

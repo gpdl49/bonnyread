@@ -323,7 +323,7 @@ func (f *tvWorkerFixture) start(action string) attempt {
 	ctx, queue := f.Context(), f.app.store.Queue
 	var queued *rivertype.JobRow
 	f.must(f.app.store.Transact(ctx, func(tx *store.Tx) (err error) {
-		queued, err = f.app.enqueue(ctx, tx, workArgs{Action: action, Target: f.row.ID, Owner: "fixture-owner"}, 0)
+		queued, err = f.app.enqueue(ctx, tx, workflow.Args{Action: action, Target: f.row.ID, Owner: "fixture-owner"}, 0)
 		return err
 	}))
 	_, err := f.app.store.State.DB.ExecContext(ctx, fmt.Sprintf(
@@ -331,7 +331,7 @@ func (f *tvWorkerFixture) start(action string) attempt {
 	f.must(err)
 	running, err := queue.JobGet(ctx, queued.ID)
 	f.must(err)
-	job := &river.Job[workArgs]{JobRow: running}
+	job := &river.Job[workflow.Args]{JobRow: running}
 	f.must(json.Unmarshal(running.EncodedArgs, &job.Args))
 	fence, err := f.app.store.Claim(ctx, workSubject(job.Args), running)
 	f.must(err)
@@ -357,7 +357,7 @@ func (f *tvWorkerFixture) want(phase download.Phase, detail string) *ent.Downloa
 // pending returns the TV jobs that wait to run.
 func (f *tvWorkerFixture) pending() []*rivertype.JobRow {
 	f.Helper()
-	jobs, err := f.app.store.Queue.JobList(f.Context(), river.NewJobListParams().Kinds(workArgs{}.Kind()).
+	jobs, err := f.app.store.Queue.JobList(f.Context(), river.NewJobListParams().Kinds(workflow.Args{}.Kind()).
 		States(rivertype.JobStateAvailable, rivertype.JobStateScheduled, rivertype.JobStateRetryable, rivertype.JobStatePending))
 	f.must(err)
 	return jobs.Jobs
@@ -372,7 +372,7 @@ func (f *tvWorkerFixture) wantNext(action string) *rivertype.JobRow {
 		}
 		return nil
 	}
-	var args workArgs
+	var args workflow.Args
 	if len(jobs) == 1 {
 		f.must(json.Unmarshal(jobs[0].EncodedArgs, &args))
 	}
@@ -381,7 +381,7 @@ func (f *tvWorkerFixture) wantNext(action string) *rivertype.JobRow {
 	}
 	// Nodes from before the TV actions work only the default queue. Library
 	// file work runs in the io queue (IMP-093).
-	if jobs[0].Kind != "first_live" || jobs[0].Queue != workQueue(args) || workflow.IsLibraryAction(args.Action) != (jobs[0].Queue == ioQueue) {
+	if jobs[0].Kind != "first_live" || jobs[0].Queue != workQueue(args) || workflow.IsLibraryAction(args.Action) != (jobs[0].Queue == workflow.IOQueue) {
 		f.Fatalf("%s waits as kind %q in queue %q", action, jobs[0].Kind, jobs[0].Queue)
 	}
 	return jobs[0]
@@ -398,28 +398,28 @@ func (f *tvWorkerFixture) wantLibraryUntouched() {
 func TestTVDownloadToJournaledImport(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f := newTVWorkerFixture(t, database)
-		f.run(tvSubmitAction)
+		f.run(workflow.TVSubmitAction)
 		if row := f.want(download.PhaseDownloading, "add_acknowledged"); !row.AddIntent || row.ClientID != "NZB-tv" {
 			t.Fatalf("unexpected acknowledged download %+v", row)
 		}
-		f.wantNext(tvObserveAction)
-		f.run(tvObserveAction)
+		f.wantNext(workflow.TVObserveAction)
+		f.run(workflow.TVObserveAction)
 		f.want(download.PhaseDownloading, "queue_observed")
 
 		// The payload is finished and planned, but not in the library.
 		f.finish(tvImportFile)
-		f.run(tvObserveAction)
+		f.run(workflow.TVObserveAction)
 		row := f.want(download.PhaseImporting, "history_settled")
 		if row.LibraryPath == "" || row.LibraryPath != "shows/tvdb-101/Season 1/"+tvImportName || downloadrow.DownloadTerminal(row.Phase) {
 			t.Fatalf("unexpected journal %+v", row)
 		}
 		f.wantLibraryUntouched()
-		f.wantNext(tvImportAction)
+		f.wantNext(workflow.TVImportAction)
 
 		// Once journaled, a stray job neither asks the client nor moves the row.
 		before := len(f.requests)
-		f.run(tvObserveAction)
-		f.run(tvSubmitAction)
+		f.run(workflow.TVObserveAction)
+		f.run(workflow.TVSubmitAction)
 		if after := f.want(download.PhaseImporting, "history_settled"); after.Version != row.Version || len(f.requests) != before {
 			t.Errorf("a journaled download was reconciled again: version %d to %d", row.Version, after.Version)
 		}
@@ -437,17 +437,17 @@ func TestTVSettingsDriftPreventsAdd(t *testing.T) {
 	f := newTVWorkerFixture(t, store.DatabaseConfig{})
 	f.category = nzbfast.MovieCategory
 	for range 2 {
-		f.run(tvSubmitAction)
+		f.run(workflow.TVSubmitAction)
 		if row := f.want(download.PhaseSubmitting, "downloader_settings_unverified"); row.AddIntent {
 			t.Fatal("drifted settings consumed the add intent")
 		}
-		f.wantNext(tvSubmitAction)
+		f.wantNext(workflow.TVSubmitAction)
 	}
 	if f.count("addfile") != 0 || f.count("nzb") != 0 {
 		t.Fatalf("drifted settings allowed requests %v", f.requests)
 	}
 	f.category = nzbfast.TVCategory
-	f.run(tvSubmitAction)
+	f.run(workflow.TVSubmitAction)
 	f.want(download.PhaseDownloading, "add_acknowledged")
 	if f.count("addfile") != 1 {
 		t.Fatalf("requests = %v, want one add", f.requests)
@@ -458,12 +458,12 @@ func TestTVLostAddResponseIsObserved(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f := newTVWorkerFixture(t, database)
 		f.loseReply = true
-		f.run(tvSubmitAction)
+		f.run(workflow.TVSubmitAction)
 		row := f.want(download.PhaseSubmissionUnknown, "add_response_unknown")
 		if !row.AddIntent || row.ClientID != "" || row.PhaseEnteredAt == nil {
 			t.Fatalf("unexpected row after a lost response %+v", row)
 		}
-		f.wantNext(tvObserveAction)
+		f.wantNext(workflow.TVObserveAction)
 		now := row.PhaseEnteredAt.Add(time.Hour)
 		check := downloads.HealthCheck{Store: f.app.store, Now: func() time.Time { return now }}
 		runCheck := func() []*ent.HealthIssue {
@@ -486,7 +486,7 @@ func TestTVLostAddResponseIsObserved(t *testing.T) {
 			t.Fatalf("the same condition opened a different issue: %+v", issues)
 		}
 		// Even a repeated submit job may only observe.
-		f.run(tvSubmitAction)
+		f.run(workflow.TVSubmitAction)
 		if row := f.want(download.PhaseDownloading, "queue_observed"); row.ClientID != "NZB-tv" {
 			t.Fatalf("the marker did not recover the client ID: %+v", row)
 		}
@@ -502,7 +502,7 @@ func TestTVLostAddResponseIsObserved(t *testing.T) {
 // A worker can stop between the intent commit and the recorded result.
 func TestTVInterruptedSubmitNeverAddsAgain(t *testing.T) {
 	f := newTVWorkerFixture(t, store.DatabaseConfig{})
-	work := f.start(tvSubmitAction)
+	work := f.start(workflow.TVSubmitAction)
 	claimed, err := work.tvAttempt().ClaimIntent(t.Context(), f.row)
 	f.must(err)
 	if _, err := work.tvAttempt().ClaimIntent(t.Context(), claimed); !errors.Is(err, store.ErrTVAddIntentUsed) {
@@ -511,7 +511,7 @@ func TestTVInterruptedSubmitNeverAddsAgain(t *testing.T) {
 	f.must(f.work(work)) // the add never arrived
 	f.want(download.PhaseSubmissionUnknown, "marker_absent")
 	f.state = tvQueued // the add arrived late
-	f.run(tvObserveAction)
+	f.run(workflow.TVObserveAction)
 	f.want(download.PhaseDownloading, "queue_observed")
 	if f.count("addfile") != 0 || f.count("nzb") != 0 {
 		t.Fatalf("requests = %v, want observation only", f.requests)
@@ -521,7 +521,7 @@ func TestTVInterruptedSubmitNeverAddsAgain(t *testing.T) {
 func TestTVMarkerFoundBeforeAdd(t *testing.T) {
 	f := newTVWorkerFixture(t, store.DatabaseConfig{})
 	f.state = tvQueued
-	f.run(tvSubmitAction)
+	f.run(workflow.TVSubmitAction)
 	if row := f.want(download.PhaseDownloading, "queue_observed"); !row.AddIntent {
 		t.Error("an existing marker left the add intent unused")
 	}
@@ -541,7 +541,7 @@ func TestRestoredTVDownloadHasNoEffects(t *testing.T) {
 				fmt.Sprintf("UPDATE downloads SET nzb_url = '', phase = '%s', add_intent = %t", phase, phase != "submitting"))
 			f.must(err)
 			before := f.app.store.Catalog.Download.GetX(t.Context(), f.row.ID)
-			for _, action := range []string{tvSubmitAction, tvObserveAction, tvImportAction} {
+			for _, action := range []string{workflow.TVSubmitAction, workflow.TVObserveAction, workflow.TVImportAction} {
 				err := f.work(f.start(action))
 				var cancelled *river.JobCancelError
 				if !errors.Is(err, store.ErrTVDownloadRestored) || !errors.As(err, &cancelled) {
@@ -568,11 +568,11 @@ func TestTVFetchPolicy(t *testing.T) {
 		f.must(err)
 		_, err = f.app.managed.ReserveIndexerRequest(t.Context(), row, "grab")
 		f.must(err)
-		f.run(tvSubmitAction)
+		f.run(workflow.TVSubmitAction)
 		if row := f.want(download.PhaseSubmitting, "nzb_fetch_unavailable"); row.AddIntent {
 			t.Error("a denied fetch consumed the add intent")
 		}
-		f.wantNext(tvSubmitAction)
+		f.wantNext(workflow.TVSubmitAction)
 		if f.count("nzb") != 0 || f.count("addfile") != 0 {
 			t.Errorf("a spent grab limit allowed requests %v", f.requests)
 		}
@@ -587,7 +587,7 @@ func TestTVFetchPolicy(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newTVWorkerFixture(t, store.DatabaseConfig{})
 			prepare(f)
-			f.run(tvSubmitAction)
+			f.run(workflow.TVSubmitAction)
 			if row := f.want(download.PhaseFailed, "nzb_fetch_unavailable"); row.AddIntent || !downloadrow.DownloadTerminal(row.Phase) {
 				t.Errorf("unexpected failed row %+v", row)
 			}
@@ -595,7 +595,7 @@ func TestTVFetchPolicy(t *testing.T) {
 			if f.count("addfile") != 0 {
 				t.Error("a failed fetch reached the client")
 			}
-			f.run(tvSubmitAction)
+			f.run(workflow.TVSubmitAction)
 			failed := wantTVNotifications(t, f.app, f.row.NzbURL, contract.DownloadFailed)[contract.DownloadFailed]
 			if failed.Source.Severity != "error" || failed.Data.Reason != "nzb_fetch_unavailable" {
 				t.Fatalf("incorrect failure notification: %+v", failed.Data)
@@ -617,7 +617,7 @@ func TestTVStaleRowIsNotAdded(t *testing.T) {
 			f.Error(err)
 		}
 	}
-	work := f.start(tvSubmitAction)
+	work := f.start(workflow.TVSubmitAction)
 	if err := f.work(work); !errors.Is(err, store.ErrTVDownloadStale) {
 		t.Fatalf("submit with a stale row: %v", err)
 	}
@@ -633,38 +633,38 @@ func TestTVStaleRowIsNotAdded(t *testing.T) {
 func TestTVHeldDuplicate(t *testing.T) {
 	f := newTVWorkerFixture(t, store.DatabaseConfig{})
 	// The client holds the add as a duplicate of another application's job.
-	work := f.start(tvSubmitAction)
+	work := f.start(workflow.TVSubmitAction)
 	f.onFetch = func() { f.state = tvHeld }
 	f.must(f.work(work))
 	f.want(download.PhaseDuplicateHeld, "duplicate_acknowledged")
-	f.run(tvObserveAction)
+	f.run(workflow.TVObserveAction)
 	if row := f.want(download.PhaseDuplicateHeld, "external_or_unresolved_original"); row.HeldClientID != "NZB-held" || row.ClientID != "" {
 		t.Errorf("held ID was recorded as the download's own work: %+v", row)
 	}
-	f.wantNext(tvObserveAction)
+	f.wantNext(workflow.TVObserveAction)
 }
 
 func TestTVFinishedPayloadCanBeBlocked(t *testing.T) {
 	f := newTVWorkerFixture(t, store.DatabaseConfig{})
-	f.run(tvSubmitAction)
+	f.run(workflow.TVSubmitAction)
 	f.finish("")
-	f.run(tvObserveAction)
+	f.run(workflow.TVObserveAction)
 	f.want(download.PhaseImportBlocked, "unsafe_or_missing_payload")
-	f.wantNext(tvObserveAction)
+	f.wantNext(workflow.TVObserveAction)
 
 	const other = "Harbor.Signal.S01E03.mkv"
 	f.finish(other)
-	f.run(tvObserveAction)
+	f.run(workflow.TVObserveAction)
 	if row := f.want(download.PhaseImportBlocked, "payload_mismatch"); row.RootFolderID != nil {
 		t.Error("a mismatched payload was journaled")
 	}
-	if next := f.wantNext(tvObserveAction); time.Until(next.ScheduledAt) < tvPlanRetryDelay-time.Minute {
+	if next := f.wantNext(workflow.TVObserveAction); time.Until(next.ScheduledAt) < tv.PlanRetryDelay-time.Minute {
 		t.Errorf("a refused plan hashes the payload again at %s", next.ScheduledAt)
 	}
 
 	f.must(os.Remove(filepath.Join(f.storage(), other)))
 	f.finish(tvImportFile)
-	f.run(tvObserveAction)
+	f.run(workflow.TVObserveAction)
 	f.want(download.PhaseImporting, "history_settled")
 	f.wantLibraryUntouched()
 	blocked := wantTVNotifications(t, f.app, f.row.NzbURL, contract.ManualInteraction)[contract.ManualInteraction]

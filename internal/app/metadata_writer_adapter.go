@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
@@ -23,7 +24,7 @@ func (app *App) enqueueMetadata(ctx context.Context, tx *store.Tx, action string
 	if err != nil || !enabled {
 		return err
 	}
-	_, err = app.enqueue(ctx, tx, workArgs{Action: action, ItemID: itemID, Target: target, Owner: owner, RootID: rootID}, 0)
+	_, err = app.enqueue(ctx, tx, workflow.Args{Action: action, ItemID: itemID, Target: target, Owner: owner, RootID: rootID}, 0)
 	return err
 }
 

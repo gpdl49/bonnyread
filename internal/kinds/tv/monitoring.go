@@ -3,6 +3,7 @@ package tv
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"net/http"
 	"strconv"
 	"time"
@@ -24,48 +25,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 )
-
-type Series struct {
-	Entity  *ent.Entity
-	TVDBID  string
-	TitleID int64
-}
-
-type SeriesDetails struct {
-	Series               Series
-	MonitoringConfigured bool
-	Seasons              []Season
-	SeriesType           SeriesTypeState
-}
-
-type SeriesTypeState struct {
-	Selected         title.SeriesType
-	Suggested        seriesinfo.SuggestedSeriesType
-	SuggestionOrigin *seriesinfo.SuggestedSeriesTypeOrigin
-}
-
-type Season struct {
-	ID       string
-	Number   int
-	Title    string
-	Episodes []Episode
-}
-
-type Episode struct {
-	ID             string
-	Title          string
-	Number         int
-	AbsoluteNumber *int
-	AirDate        *string
-	ReleaseAt      *time.Time
-	Monitored      bool
-	Coverage       *itemslot.Coverage
-	Wanted         bool
-}
 
 func SeriesRecord(ctx context.Context, catalog *ent.Client, seriesID int64) (*ent.ExternalID, error) {
 	row, err := catalog.ExternalID.Query().Where(externalid.ProviderEQ(string(tvdb.SourceID)),
@@ -74,49 +36,49 @@ func SeriesRecord(ctx context.Context, catalog *ent.Client, seriesID int64) (*en
 	return row, notFound(err, "TV series not found.")
 }
 
-func (s *Catalogue) ReadSeriesDetails(ctx context.Context, seriesID int64) (SeriesDetails, error) {
+func (s *Catalogue) ReadSeriesDetails(ctx context.Context, seriesID int64) (library.TVSeriesDetails, error) {
 	catalog := s.db.Catalog
 	record, err := SeriesRecord(ctx, catalog, seriesID)
 	if err != nil {
-		return SeriesDetails{}, err
+		return library.TVSeriesDetails{}, err
 	}
 	configured, err := catalog.RootFolder.Get(ctx, MonitoringRootID)
 	if err != nil && !ent.IsNotFound(err) {
-		return SeriesDetails{}, err
+		return library.TVSeriesDetails{}, err
 	}
 	seriesType, err := tvSeriesTypeState(ctx, catalog, seriesID)
 	if err != nil {
-		return SeriesDetails{}, err
+		return library.TVSeriesDetails{}, err
 	}
 	titles, err := SeriesTitleIDs(ctx, catalog, seriesID)
 	if err != nil {
-		return SeriesDetails{}, err
+		return library.TVSeriesDetails{}, err
 	}
-	result := SeriesDetails{
-		Series: Series{Entity: record.Edges.Entity, TVDBID: record.Value, TitleID: titles[seriesID]}, MonitoringConfigured: configured != nil,
-		Seasons: []Season{}, SeriesType: seriesType,
+	result := library.TVSeriesDetails{
+		Series: library.TVSeries{Entity: record.Edges.Entity, TVDBID: record.Value, TitleID: titles[seriesID]}, MonitoringConfigured: configured != nil,
+		Seasons: []library.TVSeason{}, SeriesType: seriesType,
 	}
 	seasons, err := catalog.Entity.Query().Where(entity.ParentIDEQ(seriesID), entity.KindEQ(entity.KindSeason)).
 		Order(entity.ByNumber(), entity.ByID()).All(ctx)
 	if err != nil {
-		return SeriesDetails{}, err
+		return library.TVSeriesDetails{}, err
 	}
 	bySeason := make(map[int64]int, len(seasons))
 	for _, row := range seasons {
 		bySeason[row.ID] = len(result.Seasons)
-		result.Seasons = append(result.Seasons, Season{
-			ID: strconv.FormatInt(row.ID, 10), Number: *row.Number, Title: row.Title, Episodes: []Episode{},
+		result.Seasons = append(result.Seasons, library.TVSeason{
+			ID: strconv.FormatInt(row.ID, 10), Number: *row.Number, Title: row.Title, Episodes: []library.TVEpisode{},
 		})
 	}
 	episodes, err := catalog.EpisodeInfo.Query().Where(episodeinfo.HasSeasonWith(entity.ParentIDEQ(seriesID)),
 		episodeinfo.HasItemWith(item.CatalogStateEQ(item.CatalogStateComplete))).WithItem().Order(episodeinfo.ByEpisodeNumber()).All(ctx)
 	if err != nil {
-		return SeriesDetails{}, err
+		return library.TVSeriesDetails{}, err
 	}
 	slots, err := catalog.ItemSlot.Query().Where(itemslot.SlotDefinitionIDEQ(MonitoringSlotID),
 		itemslot.HasItemWith(item.HasContainerWith(entity.ParentIDEQ(seriesID)))).WithTitleSlot(WithTitle).All(ctx)
 	if err != nil {
-		return SeriesDetails{}, err
+		return library.TVSeriesDetails{}, err
 	}
 	byEpisode := make(map[int64]*ent.ItemSlot, len(slots))
 	for _, slot := range slots {
@@ -132,10 +94,10 @@ func (s *Catalogue) ReadSeriesDetails(ctx context.Context, seriesID int64) (Seri
 	return result, nil
 }
 
-func (s *Catalogue) RefreshSeries(ctx context.Context, seriesID int64, run func(context.Context, *ent.MetadataRefresh) (refresh.Result, error)) (SeriesDetails, error) {
+func (s *Catalogue) RefreshSeries(ctx context.Context, seriesID int64, run func(context.Context, *ent.MetadataRefresh) (refresh.Result, error)) (library.TVSeriesDetails, error) {
 	record, err := SeriesRecord(ctx, s.db.Catalog, seriesID)
 	if err != nil {
-		return SeriesDetails{}, err
+		return library.TVSeriesDetails{}, err
 	}
 	// Manual refresh runs the planner's refresh in the interactive lane
 	// (MET-077) and reschedules the root.
@@ -145,23 +107,23 @@ func (s *Catalogue) RefreshSeries(ctx context.Context, seriesID int64, run func(
 		if _, err := metadatarepo.New(s.db).EnsureRefreshRoot(ctx, metadatarepo.RefreshRootInput{Source: string(tvdb.SourceID),
 			Kind: string(metadata.Series), ID: record.Value, EntityID: seriesID, Policy: string(refresh.TVContinuing),
 			NextDueAt: now}); err != nil {
-			return SeriesDetails{}, err
+			return library.TVSeriesDetails{}, err
 		}
 		root, err = metadatarepo.New(s.db).RefreshRoot(ctx, string(tvdb.SourceID), string(metadata.Series), record.Value)
 	}
 	if err != nil {
-		return SeriesDetails{}, err
+		return library.TVSeriesDetails{}, err
 	}
 	result, err := run(metadata.WithLane(ctx, metadata.LaneInteractive), root)
 	if err != nil {
-		return SeriesDetails{}, err
+		return library.TVSeriesDetails{}, err
 	}
 	switch result.Outcome {
 	case refresh.OutcomeApplied, refresh.OutcomeUnchanged, refresh.OutcomeStale:
 	case refresh.OutcomeConflict:
-		return SeriesDetails{}, problem(http.StatusConflict, "conflict", "TVDB metadata conflicts with this series in the catalog.")
+		return library.TVSeriesDetails{}, problem(http.StatusConflict, "conflict", "TVDB metadata conflicts with this series in the catalog.")
 	default:
-		return SeriesDetails{}, ProviderProblem(result.Err)
+		return library.TVSeriesDetails{}, ProviderProblem(result.Err)
 	}
 	return s.ReadSeriesDetails(ctx, seriesID)
 }
@@ -169,12 +131,12 @@ func (s *Catalogue) RefreshSeries(ctx context.Context, seriesID int64, run func(
 // tvSeriesTypeState reports the series type in use, which is the TV Title's
 // stored choice or standard, beside the catalog suggestion and its origin
 // (DOM-016, MET-021, MET-031). The suggestion is never applied here.
-func tvSeriesTypeState(ctx context.Context, catalog *ent.Client, seriesID int64) (SeriesTypeState, error) {
+func tvSeriesTypeState(ctx context.Context, catalog *ent.Client, seriesID int64) (library.TVSeriesTypeState, error) {
 	info, err := catalog.SeriesInfo.Get(ctx, seriesID)
 	if err != nil {
-		return SeriesTypeState{}, notFound(err, "TV series not found.")
+		return library.TVSeriesTypeState{}, notFound(err, "TV series not found.")
 	}
-	state := SeriesTypeState{Selected: title.SeriesTypeStandard,
+	state := library.TVSeriesTypeState{Selected: title.SeriesTypeStandard,
 		Suggested: info.SuggestedSeriesType}
 	if info.SuggestedSeriesTypeOrigin != nil {
 		origin := *info.SuggestedSeriesTypeOrigin
@@ -182,7 +144,7 @@ func tvSeriesTypeState(ctx context.Context, catalog *ent.Client, seriesID int64)
 	}
 	libraryTitle, err := catalog.Title.Query().Where(title.EntityIDEQ(seriesID), title.MediaKindEQ(title.MediaKindTv)).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
-		return SeriesTypeState{}, err
+		return library.TVSeriesTypeState{}, err
 	}
 	if libraryTitle != nil && libraryTitle.SeriesType != nil {
 		state.Selected = *libraryTitle.SeriesType
@@ -193,10 +155,10 @@ func tvSeriesTypeState(ctx context.Context, catalog *ent.Client, seriesID int64)
 // setTVSeriesType stores the user's standard or daily choice (MET-021). The
 // choice changes how wanted episodes are searched, matched and imported from
 // now on; files already in the library keep their names.
-func (s *Catalogue) SetSeriesType(ctx context.Context, seriesID int64, choice string) (SeriesDetails, error) {
+func (s *Catalogue) SetSeriesType(ctx context.Context, seriesID int64, choice string) (library.TVSeriesDetails, error) {
 	seriesType := title.SeriesType(choice)
 	if seriesType != title.SeriesTypeStandard && seriesType != title.SeriesTypeDaily {
-		return SeriesDetails{}, problem(http.StatusBadRequest, "validation_failed", "Choose standard or daily.")
+		return library.TVSeriesDetails{}, problem(http.StatusBadRequest, "validation_failed", "Choose standard or daily.")
 	}
 	err := s.db.Transact(ctx, func(tx *store.Tx) error {
 		if _, err := SeriesRecord(ctx, tx.Catalog, seriesID); err != nil {
@@ -206,7 +168,7 @@ func (s *Catalogue) SetSeriesType(ctx context.Context, seriesID int64, choice st
 		return notFound(err, "TV series not found.")
 	})
 	if err != nil {
-		return SeriesDetails{}, err
+		return library.TVSeriesDetails{}, err
 	}
 	return s.ReadSeriesDetails(ctx, seriesID)
 }
@@ -234,8 +196,8 @@ func ConfiguredProfile(ctx context.Context, c *ent.Client) (*ent.QualityProfile,
 		qualityprofile.MediaKindEQ(qualityprofile.MediaKindTv)).Only(ctx)
 }
 
-func (s *Catalogue) SetEpisodeMonitoring(ctx context.Context, seriesID, episodeID int64, monitored bool, inspect func(*ent.RootFolder) string, resolveHolds func(context.Context, *store.Tx, ...int64) error) (Episode, error) {
-	var result Episode
+func (s *Catalogue) SetEpisodeMonitoring(ctx context.Context, seriesID, episodeID int64, monitored bool, inspect func(*ent.RootFolder) string, resolveHolds func(context.Context, *store.Tx, ...int64) error) (library.TVEpisode, error) {
+	var result library.TVEpisode
 	err := s.db.Transact(ctx, func(tx *store.Tx) error {
 		record, err := SeriesRecord(ctx, tx.Catalog, seriesID)
 		if err != nil {
@@ -291,15 +253,15 @@ func (s *Catalogue) SetEpisodeMonitoring(ctx context.Context, seriesID, episodeI
 		})
 	})
 	if err != nil {
-		return Episode{}, err
+		return library.TVEpisode{}, err
 	}
 	return result, nil
 }
 
 func WithTitle(query *ent.TitleSlotQuery) { query.WithTitle() }
 
-func EpisodeView(now time.Time, row *ent.Item, info *ent.EpisodeInfo, slot *ent.ItemSlot) Episode {
-	episode := Episode{ID: strconv.FormatInt(row.ID, 10), Title: row.Title, Number: info.EpisodeNumber,
+func EpisodeView(now time.Time, row *ent.Item, info *ent.EpisodeInfo, slot *ent.ItemSlot) library.TVEpisode {
+	episode := library.TVEpisode{ID: strconv.FormatInt(row.ID, 10), Title: row.Title, Number: info.EpisodeNumber,
 		AbsoluteNumber: info.AbsoluteNumber, AirDate: info.AirDate, ReleaseAt: row.ReleaseAt}
 	if slot == nil {
 		return episode

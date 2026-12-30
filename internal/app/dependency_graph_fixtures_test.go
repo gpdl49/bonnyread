@@ -1,7 +1,6 @@
 package app
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
@@ -48,7 +47,7 @@ func TestDependencyGraphDirections(t *testing.T) {
 
 func TestDependencyGraphPackageMetadata(t *testing.T) {
 	path := func(s string) string { return repositoryImportPath + "internal/" + s }
-	platform, domain := path("metrics"), path("library")
+	platform, domain := path("platform/metrics"), path("domain/library")
 	variant := domain + " [" + platform + ".test]"
 	external := platform + "_test [" + platform + ".test]"
 	packages := []listedPackage{
@@ -67,25 +66,16 @@ func TestDependencyGraphPackageMetadata(t *testing.T) {
 	for _, pkg := range packages {
 		graph[pkg.ImportPath] = pkg
 	}
-	aliases := map[string]string{
-		"internal/metrics": "internal/platform/metrics",
-		"internal/library": "internal/domain/library",
-	}
 	violations := make(map[dependencyEdge]bool)
 	problems := make(map[string]bool)
 	for _, pkg := range packages {
-		checkPackageEdges(pkg, graph, aliases, violations, problems)
+		checkPackageEdges(pkg, graph, violations, problems)
 	}
-	// The legacy production edge matches its canonical exception. The same
-	// endpoints in tests still need their own exact exception.
-	diagnostics := exceptionProblems(violations, []string{
-		"internal/platform/metrics internal/domain/library production",
-		"internal/platform/metrics internal/domain/unused test",
-	})
+	diagnostics := violationProblems(violations)
 	want := []string{
-		"new forbidden import internal/platform/health internal/domain/library test",
-		"new forbidden import internal/platform/metrics internal/domain/library test",
-		"stale exception internal/platform/metrics internal/domain/unused test",
+		"forbidden import internal/platform/health internal/domain/library test",
+		"forbidden import internal/platform/metrics internal/domain/library production",
+		"forbidden import internal/platform/metrics internal/domain/library test",
 	}
 	if len(diagnostics) != len(want) {
 		t.Fatalf("diagnostics = %v, want %v", diagnostics, want)
@@ -103,17 +93,7 @@ func TestDependencyGraphPackageMetadata(t *testing.T) {
 	if len(problems) != 3 {
 		t.Errorf("unexpected package diagnostics: %v", problems)
 	}
-	// Reverse the classification to prove a test exception cannot cover a
-	// newly introduced production import.
-	diagnostics = exceptionProblems(violations, []string{
-		"internal/platform/health internal/domain/library test",
-		"internal/platform/metrics internal/domain/library test",
-	})
-	if !slices.Equal(diagnostics, []string{
-		"new forbidden import internal/platform/metrics internal/domain/library production: remove the import or depend on an interface in a permitted layer",
-	}) {
-		t.Errorf("test exception covered production import: %v", diagnostics)
-	}
+
 }
 
 func TestDependencyGraphParserImports(t *testing.T) {

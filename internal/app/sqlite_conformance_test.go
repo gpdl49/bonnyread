@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"testing"
 	"time"
 
@@ -25,9 +26,9 @@ func TestPlatformWorkflowFollowUpDedupe(t *testing.T) {
 		{action: "observe", state: rivertype.JobStateRetryable},
 		{action: "reindex", state: rivertype.JobStateRunning},
 		{action: "observe", state: rivertype.JobStateScheduled, legacy: true},
-		{action: tvSubmitAction, state: rivertype.JobStateScheduled},
-		{action: tvObserveAction, state: rivertype.JobStateRetryable},
-		{action: tvImportAction, state: rivertype.JobStateRunning},
+		{action: workflow.TVSubmitAction, state: rivertype.JobStateScheduled},
+		{action: workflow.TVObserveAction, state: rivertype.JobStateRetryable},
+		{action: workflow.TVImportAction, state: rivertype.JobStateRunning},
 	}
 	for _, tc := range cases {
 		name := tc.action + "/" + string(tc.state)
@@ -48,12 +49,12 @@ func TestPlatformWorkflowFollowUpDedupe(t *testing.T) {
 				if err := db.ConfigureQueue(workers); err != nil {
 					t.Fatal(err)
 				}
-				args := workArgs{Action: tc.action, ItemID: 1, Target: "same-target", Owner: "owner"}
+				args := workflow.Args{Action: tc.action, ItemID: 1, Target: "same-target", Owner: "owner"}
 				enqueue := func() int64 {
 					t.Helper()
 					var id int64
 					if err := db.Transact(ctx, func(tx *store.Tx) error {
-						job, err := app.enqueue(ctx, tx, args, observationDelay)
+						job, err := app.enqueue(ctx, tx, args, workflow.ObservationDelay)
 						if err == nil {
 							id = job.ID
 						}
@@ -92,18 +93,18 @@ func TestPlatformWorkflowFollowUpDedupe(t *testing.T) {
 }
 
 type followUpConformanceWorker struct {
-	river.WorkerDefaults[workArgs]
+	river.WorkerDefaults[workflow.Args]
 	app       *App
 	completed chan error
 }
 
-func (worker *followUpConformanceWorker) Work(ctx context.Context, job *river.Job[workArgs]) error {
+func (worker *followUpConformanceWorker) Work(ctx context.Context, job *river.Job[workflow.Args]) error {
 	err := worker.run(ctx, job)
 	worker.completed <- err
 	return err
 }
 
-func (worker *followUpConformanceWorker) run(ctx context.Context, job *river.Job[workArgs]) error {
+func (worker *followUpConformanceWorker) run(ctx context.Context, job *river.Job[workflow.Args]) error {
 	claim, err := worker.app.store.Claim(ctx, "movie:1", job.JobRow)
 	if err != nil {
 		return err
@@ -132,7 +133,7 @@ func (worker *followUpConformanceWorker) run(ctx context.Context, job *river.Job
 }
 
 func TestPlatformWorkflowSelfRescheduling(t *testing.T) {
-	for _, action := range []string{"submit", "observe", tvSubmitAction, tvObserveAction} {
+	for _, action := range []string{"submit", "observe", workflow.TVSubmitAction, workflow.TVObserveAction} {
 		t.Run(action, func(t *testing.T) {
 			checkPlatformEngines(t, func(t *testing.T, config store.DatabaseConfig) {
 				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -146,11 +147,11 @@ func TestPlatformWorkflowSelfRescheduling(t *testing.T) {
 				worker := &followUpConformanceWorker{app: app, completed: make(chan error, 3)}
 				workers := river.NewWorkers()
 				river.AddWorker(workers, worker)
-				if err := db.ConfigureQueue(workers, tvQueue); err != nil {
+				if err := db.ConfigureQueue(workers, workflow.TVQueue); err != nil {
 					t.Fatal(err)
 				}
 				if err := db.Transact(ctx, func(tx *store.Tx) error {
-					_, err := app.enqueue(ctx, tx, workArgs{Action: action, ItemID: 1, Target: "download", Owner: "owner"}, 0)
+					_, err := app.enqueue(ctx, tx, workflow.Args{Action: action, ItemID: 1, Target: "download", Owner: "owner"}, 0)
 					return err
 				}); err != nil {
 					t.Fatal(err)
