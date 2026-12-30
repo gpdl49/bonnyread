@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/kinds/tv/importplan"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
 )
 
 type packSampleInput struct {
@@ -57,6 +58,14 @@ func (work PackImportAttempt) checkPackSamples(ctx context.Context, row *ent.Dow
 func recordPackOverrides(ctx context.Context, tx *store.Tx, id string, overrides []importpipeline.Code) error {
 	slices.Sort(overrides)
 	for _, code := range slices.Compact(overrides) {
+		exists, err := tx.Catalog.DownloadEvent.Query().Where(downloadevent.DownloadIDEQ(id),
+			downloadevent.TypeEQ(packOverrideEvent), downloadevent.ReasonEQ(string(code))).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
 		if err := tx.Catalog.DownloadEvent.Create().SetDownloadID(id).SetType(packOverrideEvent).SetReason(string(code)).Exec(ctx); err != nil {
 			return err
 		}

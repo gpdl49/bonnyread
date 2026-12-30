@@ -8,7 +8,7 @@ import (
 func TestImportOpMigrationPreservesInFlightLegacyEvidence(t *testing.T) {
 	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
 		ctx, state := t.Context(), t.TempDir()
-		db, closeDB := openBeforeVersion(t, config, state, "20261230490000")
+		db, closeDB := openBeforeVersion(t, config, state, "20261231200300")
 		const movie = "0190d3c0-0000-7000-8000-000000000011"
 		const episode = "0190d3c0-0000-7000-8000-000000000012"
 		const pack = "0190d3c0-0000-7000-8000-000000000013"

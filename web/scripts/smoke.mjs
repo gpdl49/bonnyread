@@ -397,6 +397,16 @@ function fixture(base, live, role) {
       return json(job, 202, { Location: `${base}/api/v1/jobs/${job.id}` });
     }
     if (path === '/api/v1/activity') return json({ items: downloads, nextCursor: null });
+    if (request.method === 'POST' && path === `/api/v1/downloads/${searchId}/retry-import`) {
+      assert(allows(principal.permissions, 'library:execute:import'));
+      assert.deepEqual(await body(), { version: 3 });
+      const job = createJob('retire_clean');
+      job.target = { type: 'download', id: searchId };
+      downloads = [{ id: searchId, itemId, releaseTitle, phase: 'imported', detail: 'journal_committed', version: 4 }];
+      json(job, 202, { Location: `${base}/api/v1/jobs/${job.id}` });
+      send({ type: 'resource.changed', resource: 'download', id: searchId, action: 'updated', version: 4 });
+      return;
+    }
     if (path === '/api/v1/library/reindex') {
       const job = createJob('reindex');
       return json(job, 202, { Location: `${base}/api/v1/jobs/${job.id}` });
@@ -431,6 +441,10 @@ function fixture(base, live, role) {
     disconnect() { stream?.end(); },
     completeImport() {
       downloads = [{ id: searchId, itemId, releaseTitle, phase: 'imported', detail: 'journal_committed', version: 2 }];
+    },
+    blockCleanup() {
+      downloads = [{ id: searchId, itemId, releaseTitle, phase: 'imported', detail: 'library_cleanup_conflict', version: 3 }];
+      send({ type: 'resource.changed', resource: 'download', id: searchId, action: 'updated', version: 3 });
     },
     completeReindex() {
       Object.assign(jobs.get('reindex-1'), {
@@ -547,6 +561,11 @@ try {
     await page.getByText('journal_committed', { exact: true }).waitFor();
     await page.waitForFunction(() => document.querySelector('.connection')?.textContent.includes('Live updates'));
     assert.deepEqual(api.replayHeaders.slice(0, 2), [undefined, expectedCursor]);
+
+    api.blockCleanup();
+    await page.getByRole('button', { name: 'Retry cleanup', exact: true }).click();
+    await page.getByText('Import retry queued.').waitFor();
+    await page.getByText('journal_committed', { exact: true }).waitFor();
 
     await page.getByRole('button', { name: 'Reindex', exact: true }).click();
     const job = page.locator('details').filter({ hasText: 'Library reindex' });

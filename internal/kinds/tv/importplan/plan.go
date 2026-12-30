@@ -124,7 +124,7 @@ func Build(engine releaseparser.Engine, auth Authorization, current Snapshot, pa
 	if err != nil {
 		return Plan{}, err
 	}
-	units, err := matchPayload(engine, payload, titles, auth.Season, current.Series.Year, coverage, gain)
+	units, err := matchPayload(engine, payload, titles, auth.Season, current.Series.Year, coverage, gain, true)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -141,6 +141,32 @@ func Build(engine releaseparser.Engine, auth Authorization, current Snapshot, pa
 		plan.Placements = append(plan.Placements, placement)
 	}
 	return plan, nil
+}
+
+// JournalSources verifies the source names and episode identities of an
+// existing plan without recalculating its saved library destinations.
+func JournalSources(engine releaseparser.Engine, auth Authorization, current Snapshot, payload []Entry) (map[string][]EpisodeRef, error) {
+	titles := append([]string{current.Series.Title}, current.Aliases...)
+	coverage, gain, err := authorizedCoverage(engine, auth, current, titles)
+	if err != nil {
+		return nil, err
+	}
+	units, err := matchPayload(engine, payload, titles, auth.Season, current.Series.Year, coverage, gain, false)
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[string][]EpisodeRef, len(units))
+	var count int
+	for _, unit := range units {
+		for _, episode := range unit.episodes {
+			result[unit.source] = append(result[unit.source], episode.EpisodeRef)
+			count++
+		}
+	}
+	if count != len(gain) {
+		return nil, ErrGrabMismatch
+	}
+	return result, nil
 }
 
 // knownSeriesType accepts the three series types. Payload matching reads
@@ -214,7 +240,7 @@ type unit struct {
 	episodes []Episode
 }
 
-func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string, season, year int, coverage map[int]Episode, gain map[int64]bool) ([]unit, error) {
+func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string, season, year int, coverage map[int]Episode, gain map[int64]bool, requireFullCoverage bool) ([]unit, error) {
 	entries := slices.Clone(payload)
 	slices.SortFunc(entries, func(a, b Entry) int { return cmp.Compare(a.Path, b.Path) })
 	layout := make(pathLayout)
@@ -273,7 +299,7 @@ func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string,
 		}
 		units = append(units, placement)
 	}
-	if len(seen) != len(coverage) {
+	if requireFullCoverage && len(seen) != len(coverage) {
 		missing := make([]int, 0, len(coverage)-len(seen))
 		for number := range coverage {
 			if !seen[number] {
