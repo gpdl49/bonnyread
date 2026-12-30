@@ -131,11 +131,15 @@ func New(policy Policy) (*Client, error) {
 		ExpectContinueTimeout:  time.Second,
 		MaxResponseHeaderBytes: 256 << 10,
 	}
-	if policy.Proxy != nil {
-		if !private {
-			// Remote proxy resolution cannot enforce the dial-time address policy.
-			return nil, ErrDestination
+	if policy.Proxy != nil && !private {
+		// Resolve and validate locally, then tunnel to that IP. HTTP Host and
+		// TLS verification still use the original hostname.
+		dial, err := Dialer(policy.Proxy, policy.RootCAs)
+		if err != nil {
+			return nil, err
 		}
+		t.DialContext = publicDialer(dial)
+	} else if policy.Proxy != nil {
 		u, err := policy.Proxy.url()
 		if err != nil {
 			return nil, err

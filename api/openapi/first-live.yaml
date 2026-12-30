@@ -10339,6 +10339,16 @@ components:
       type: string
       enum: [flaresolverr, byparr]
       x-enum-varnames: [SolverFlareSolverr, SolverByparr]
+    OutboundRequestKind:
+      type: string
+      enum: [trackers, download_clients, metadata, sign_in, notifications, feeds]
+      x-enum-varnames: [OutboundTrackers, OutboundDownloadClients, OutboundMetadata, OutboundSignIn, OutboundNotifications, OutboundFeeds]
+    OutboundDefaultKinds:
+      type: array
+      uniqueItems: true
+      maxItems: 6
+      items: {$ref: '#/components/schemas/OutboundRequestKind'}
+      description: Request kinds that use this proxy when it is the default. An empty list disables default routing.
     OutboundProxyCreate:
       type: object
       additionalProperties: false
@@ -10348,6 +10358,7 @@ components:
         kind: {$ref: '#/components/schemas/OutboundProxyKind'}
         url: {type: string, minLength: 1, maxLength: 2048}
         isDefault: {type: boolean}
+        defaultKinds: {$ref: '#/components/schemas/OutboundDefaultKinds'}
         username: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
         password: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
     OutboundProxyUpdate:
@@ -10358,6 +10369,7 @@ components:
         kind: {$ref: '#/components/schemas/OutboundProxyKind'}
         url: {type: string, minLength: 1, maxLength: 2048}
         isDefault: {type: boolean}
+        defaultKinds: {$ref: '#/components/schemas/OutboundDefaultKinds'}
         username: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
         password: {type: [string, 'null'], minLength: 1, maxLength: 512, writeOnly: true}
     PluginList:
@@ -10479,12 +10491,13 @@ components:
     OutboundProxy:
       type: object
       additionalProperties: false
-      required: [id, version, name, kind, url, isDefault, credentialsSet]
+      required: [id, version, name, kind, url, isDefault, defaultKinds, credentialsSet]
       properties:
         name: {type: string, minLength: 1, maxLength: 100}
         kind: {$ref: '#/components/schemas/OutboundProxyKind'}
         url: {type: string, minLength: 1, maxLength: 2048}
         isDefault: {type: boolean}
+        defaultKinds: {$ref: '#/components/schemas/OutboundDefaultKinds'}
         id: {type: string, format: uuid}
         version: {type: integer, minimum: 1}
         credentialsSet: {type: boolean}

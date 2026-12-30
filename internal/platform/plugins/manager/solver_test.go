@@ -13,6 +13,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/plugintest"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
 )
@@ -47,11 +48,11 @@ func TestHTTPSolverPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.manager.Services.Outbound = func(_ context.Context, cfg ConfigRef) (*httpx.Proxy, *httpx.Solver, error) {
+	f.manager.Services.Outbound = func(_ context.Context, _ bundle.Kind, cfg ConfigRef) (*httpx.Proxy, *httpx.Solver, string, error) {
 		if cfg.SolverID == nil {
-			return nil, nil, nil
+			return nil, nil, "direct", nil
 		}
-		return nil, solver, nil
+		return nil, solver, "direct", nil
 	}
 
 	manifest := plugintest.Manifest("example.guest", "1.0.0", map[string]string{

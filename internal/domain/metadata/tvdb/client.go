@@ -24,6 +24,7 @@ const (
 )
 
 type Config struct {
+	ResolveProxy httpx.ProxyResolver
 	// Origin defaults to TheTVDB's production origin.
 	Origin      string
 	Credentials CredentialFunc
@@ -37,7 +38,7 @@ type Config struct {
 
 type Client struct {
 	origin      string
-	http        *httpx.Client
+	http        *httpx.EgressClient
 	credentials CredentialFunc
 	tokens      TokenStore
 	gate        metadata.Gate
@@ -63,12 +64,12 @@ func New(config Config) (*Client, error) {
 		(u.Path != "" && u.Path != "/") || u.RawPath != "" || u.ForceQuery || u.RawQuery != "" || u.Fragment != "" {
 		return nil, errors.New("TVDB requires an HTTP(S) origin")
 	}
-	client, err := httpx.New(httpx.Policy{
+	client, err := httpx.NewWithEgress(httpx.Policy{
 		Purpose:        "tvdb",
 		Host:           u.Hostname(),
 		Class:          class,
 		DisableRetries: true,
-	})
+	}, config.ResolveProxy)
 	if err != nil {
 		return nil, err
 	}

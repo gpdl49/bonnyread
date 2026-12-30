@@ -18,6 +18,8 @@ func (EgressProxy) Fields() []ent.Field {
 		field.String("username").Sensitive().Default(""),
 		field.String("password").Sensitive().Default(""),
 		field.Bool("is_default").Default(false),
+		field.JSON("default_kinds", []string{}).Default([]string{"trackers"}).
+			Annotations(entsql.Default(`["trackers"]`)),
 		field.Int("version").Positive().Default(1),
 	}
 }

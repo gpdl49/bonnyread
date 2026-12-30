@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/platform/credentials"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -64,11 +65,13 @@ func (app *App) setupMetadata(ctx context.Context, config Config) error {
 			return err
 		}
 	}
+	resolveProxy := settings.DefaultProxy(app.store.Catalog, settings.Metadata())
 	client, err := tvdb.New(tvdb.Config{
-		Origin:      config.TVDBOrigin,
-		Credentials: tvdbCredentials(resolver),
-		Tokens:      resolver.TVDBTokens(),
-		Gate:        app.metadataGates[tvdb.SourceID],
+		ResolveProxy: resolveProxy,
+		Origin:       config.TVDBOrigin,
+		Credentials:  tvdbCredentials(resolver),
+		Tokens:       resolver.TVDBTokens(),
+		Gate:         app.metadataGates[tvdb.SourceID],
 	})
 	if err != nil {
 		return err
@@ -83,7 +86,7 @@ func (app *App) setupMetadata(ctx context.Context, config Config) error {
 		return err
 	}
 	movies, err := tmdb.New(tmdb.Config{Origin: config.TMDbOrigin, Credentials: tmdbCredentials(resolver),
-		Gate: app.metadataGates[tmdb.SourceID]})
+		Gate: app.metadataGates[tmdb.SourceID], ResolveProxy: resolveProxy})
 	if err != nil {
 		return err
 	}

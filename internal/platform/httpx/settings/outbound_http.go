@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
@@ -23,17 +24,17 @@ func New(db *store.Store, node string) *Service {
 	return &Service{db: db, node: node}
 }
 
-func (service *Service) Resolve(ctx context.Context, proxyID, solverID *string) (*httpx.Proxy, *httpx.Solver, error) {
-	proxy, egress, err := Proxy(ctx, service.db.Catalog, proxyID)
+func (service *Service) Resolve(ctx context.Context, kind RequestKind, proxyID, solverID *string) (*httpx.Proxy, *httpx.Solver, string, error) {
+	proxy, egress, err := Proxy(ctx, service.db.Catalog, kind, proxyID)
 	if err != nil || solverID == nil {
-		return proxy, nil, err
+		return proxy, nil, egress, err
 	}
 	row, err := service.db.Catalog.Solver.Get(ctx, *solverID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
 	solver, err := httpx.NewSolver(Solver(row), proxy, egress, ClearanceStore{DB: service.db.State.DB, Node: service.node})
-	return proxy, solver, err
+	return proxy, solver, egress, err
 }
 
 type ValidationError struct{ Detail string }
@@ -73,6 +74,18 @@ func ValidateProxy(row *ent.EgressProxy) error {
 	if row.Name == "" {
 		return ValidationError{Detail: "Enter a proxy name."}
 	}
+	seen := make([]string, 0, len(row.DefaultKinds))
+	for _, name := range row.DefaultKinds {
+		switch (RequestKind{name}) {
+		case Trackers(), DownloadClients(), Metadata(), SignIn(), Notifications(), Feeds():
+		default:
+			return ValidationError{Detail: "Choose supported request kinds for the default proxy."}
+		}
+		if slices.Contains(seen, name) {
+			return ValidationError{Detail: "Choose each request kind only once."}
+		}
+		seen = append(seen, name)
+	}
 	proxy := httpx.Proxy{Kind: string(row.Kind), URL: row.URL, Username: row.Username, Password: row.Password}
 	if err := proxy.Validate(); err != nil {
 		return ValidationError{Detail: err.Error()}
@@ -107,8 +120,12 @@ func CreateProxy(ctx context.Context, tx *store.Tx, row *ent.EgressProxy) (*ent.
 	if err := unsetOtherDefaultProxy(ctx, tx.Catalog, row.ID, row.IsDefault); err != nil {
 		return nil, err
 	}
-	saved, err := tx.Catalog.EgressProxy.Create().SetID(row.ID).SetName(row.Name).SetKind(row.Kind).
-		SetURL(row.URL).SetIsDefault(row.IsDefault).SetUsername(row.Username).SetPassword(row.Password).Save(ctx)
+	create := tx.Catalog.EgressProxy.Create().SetID(row.ID).SetName(row.Name).SetKind(row.Kind).
+		SetURL(row.URL).SetIsDefault(row.IsDefault).SetUsername(row.Username).SetPassword(row.Password)
+	if row.DefaultKinds != nil {
+		create.SetDefaultKinds(row.DefaultKinds)
+	}
+	saved, err := create.Save(ctx)
 	return saved, saveError(err)
 }
 
@@ -117,7 +134,7 @@ func UpdateProxy(ctx context.Context, tx *store.Tx, row *ent.EgressProxy) (*ent.
 		return nil, err
 	}
 	saved, err := row.Update().SetName(row.Name).SetKind(row.Kind).SetURL(row.URL).SetIsDefault(row.IsDefault).
-		SetUsername(row.Username).SetPassword(row.Password).AddVersion(1).Save(ctx)
+		SetUsername(row.Username).SetPassword(row.Password).SetDefaultKinds(row.DefaultKinds).AddVersion(1).Save(ctx)
 	return saved, saveError(err)
 }
 

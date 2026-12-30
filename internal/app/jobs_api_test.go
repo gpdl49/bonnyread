@@ -41,8 +41,16 @@ func TestJobsListScopeAndPagination(t *testing.T) {
 			result, err := db.Queue.Insert(ctx, workArgs{Action: tvSearchAction, Target: id, TorrentTarget: "https://tracker.invalid/?apikey=hidden-fixture-key"}, opts)
 			f.must(err)
 			sets := "state=?"
-			if snapshotState == rivertype.JobStateCompleted {
+			switch snapshotState {
+			case rivertype.JobStateCompleted:
 				sets += ", finalized_at=CURRENT_TIMESTAMP"
+			case rivertype.JobStateRetryable, rivertype.JobStateScheduled:
+				// Keep River's scheduler from promoting these fixture rows.
+				if db.IsPostgres() {
+					sets += ", scheduled_at=CURRENT_TIMESTAMP + INTERVAL '1 hour'"
+				} else {
+					sets += ", scheduled_at=strftime('%Y-%m-%d %H:%M:%f', 'now', '+1 hour')"
+				}
 			}
 			_, err = db.State.DB.ExecContext(ctx, store.Bind(db.IsPostgres(), "UPDATE river_job SET "+sets+" WHERE id=?"), string(snapshotState), result.Job.ID)
 			f.must(err)

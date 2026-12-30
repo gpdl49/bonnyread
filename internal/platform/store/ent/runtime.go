@@ -1140,8 +1140,12 @@ func init() {
 	egressproxyDescIsDefault := egressproxyFields[6].Descriptor()
 	// egressproxy.DefaultIsDefault holds the default value on creation for the is_default field.
 	egressproxy.DefaultIsDefault = egressproxyDescIsDefault.Default.(bool)
+	// egressproxyDescDefaultKinds is the schema descriptor for default_kinds field.
+	egressproxyDescDefaultKinds := egressproxyFields[7].Descriptor()
+	// egressproxy.DefaultDefaultKinds holds the default value on creation for the default_kinds field.
+	egressproxy.DefaultDefaultKinds = egressproxyDescDefaultKinds.Default.([]string)
 	// egressproxyDescVersion is the schema descriptor for version field.
-	egressproxyDescVersion := egressproxyFields[7].Descriptor()
+	egressproxyDescVersion := egressproxyFields[8].Descriptor()
 	// egressproxy.DefaultVersion holds the default value on creation for the version field.
 	egressproxy.DefaultVersion = egressproxyDescVersion.Default.(int)
 	// egressproxy.VersionValidator is a validator for the "version" field. It is called by the builders before save.

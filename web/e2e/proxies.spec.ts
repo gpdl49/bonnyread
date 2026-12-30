@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
 import { expect, expectAccessible, expectNoSecrets, signIn, test } from './support/fixtures';
 
-test('add a write-only proxy and use it for a managed indexer', async ({ page, stack, network }) => {
+test('save default proxy kinds and assign the proxy to a managed indexer', async ({ page, stack, network }) => {
   const username = 'synthetic-browser-proxy-user';
   const password = 'synthetic-browser-proxy-password';
   const expectedAuth = 'Basic ' + Buffer.from(`${username}:${password}`).toString('base64');
@@ -46,11 +46,34 @@ test('add a write-only proxy and use it for a managed indexer', async ({ page, s
     await editor.getByLabel('URL', { exact: true }).fill(`http://127.0.0.1:${(proxy.address() as AddressInfo).port}`);
     await editor.getByLabel('Proxy username').fill(username);
     await editor.getByLabel('Proxy password').fill(password);
+    const kinds = editor.getByRole('group', { name: 'Requests that use the default proxy' });
+    await expect(kinds).toBeHidden();
+    await editor.getByLabel('Use as the default proxy').check();
+    await expect(kinds.getByRole('checkbox', { name: 'Trackers' })).toBeChecked();
+    for (const label of ['Download clients (NZBFast)', 'Metadata', 'Sign-in', 'Notifications', 'Feeds']) {
+      await expect(kinds.getByRole('checkbox', { name: label })).not.toBeChecked();
+    }
+    await kinds.getByRole('checkbox', { name: 'Trackers' }).uncheck();
+    await kinds.getByRole('checkbox', { name: 'Metadata' }).check();
+    await kinds.getByRole('checkbox', { name: 'Feeds' }).check();
     await editor.getByRole('button', { name: 'Save proxy' }).click();
     await expect(settings.getByRole('listitem').filter({ hasText: 'Synthetic CONNECT' })).toBeVisible();
+    await page.reload();
     await settings.getByRole('button', { name: 'Edit Synthetic CONNECT' }).click();
+    await expect(editor.getByLabel('Use as the default proxy')).toBeChecked();
+    await expect(kinds.getByRole('checkbox', { name: 'Trackers' })).not.toBeChecked();
+    await expect(kinds.getByRole('checkbox', { name: 'Metadata' })).toBeChecked();
+    await expect(kinds.getByRole('checkbox', { name: 'Feeds' })).toBeChecked();
     await expect(editor.getByLabel('Proxy username')).toHaveValue('');
     await expect(editor.getByLabel('Proxy password')).toHaveValue('');
+    await kinds.getByRole('checkbox', { name: 'Metadata' }).uncheck();
+    await kinds.getByRole('checkbox', { name: 'Feeds' }).uncheck();
+    await editor.getByRole('button', { name: 'Save proxy' }).click();
+    await expect(settings.getByRole('status')).toHaveText('Outbound settings saved.');
+
+    await page.reload();
+    await settings.getByRole('button', { name: 'Edit Synthetic CONNECT' }).click();
+    await expect(kinds.locator('input:checked')).toHaveCount(0);
     await editor.getByRole('button', { name: 'Cancel' }).click();
 
     await settings.getByRole('button', { name: 'Assign to indexer' }).click();

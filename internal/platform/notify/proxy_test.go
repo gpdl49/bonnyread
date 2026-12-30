@@ -62,7 +62,8 @@ func TestNotificationUsesAssignedProxyOverDefault(t *testing.T) {
 		defaultEgress bool
 	}{{"default", defaultProxy.URL, true}, {"explicit", explicitProxy.URL, false}} {
 		requireOK(t, db.Catalog.EgressProxy.Create().SetID(proxy.id).SetName(proxy.id).
-			SetKind(egressproxy.KindHTTP).SetURL(proxy.url).SetIsDefault(proxy.defaultEgress).Exec(ctx))
+			SetKind(egressproxy.KindHTTP).SetURL(proxy.url).SetIsDefault(proxy.defaultEgress).
+			SetDefaultKinds([]string{"notifications"}).Exec(ctx))
 	}
 	createWebhook(t, db, "target", "http://receiver.invalid/receive", "")
 	target, err := db.Catalog.NotificationTarget.Get(ctx, "target")

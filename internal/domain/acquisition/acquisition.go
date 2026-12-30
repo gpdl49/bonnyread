@@ -33,11 +33,15 @@ type Movie struct {
 type Client struct {
 	base     *url.URL
 	key      string
-	http     *httpx.Client
-	metadata *httpx.Client
+	http     *httpx.EgressClient
+	metadata *httpx.EgressClient
 }
 
 func New(origin, key string) (*Client, error) {
+	return NewWithEgress(origin, key, nil, nil)
+}
+
+func NewWithEgress(origin, key string, trackers, metadataProxy httpx.ProxyResolver) (*Client, error) {
 	base, err := url.Parse(origin)
 	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" || base.User != nil || base.RawQuery != "" || base.Fragment != "" || key == "" {
 		return nil, errors.New("invalid fixture indexer origin or credential")
@@ -46,12 +50,12 @@ func New(origin, key string) (*Client, error) {
 	policy := httpx.Policy{Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured,
 		Timeout: 10 * time.Second, MaxResponseBytes: maxDocument, DisableRetries: true, EnvironmentProxy: true,
 		UserAgent: "Go-http-client/1.1"}
-	indexer, err := httpx.New(policy)
+	indexer, err := httpx.NewWithEgress(policy, trackers)
 	if err != nil {
 		return nil, err
 	}
 	policy.Purpose = "metadata"
-	metadata, err := httpx.New(policy)
+	metadata, err := httpx.NewWithEgress(policy, metadataProxy)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +230,7 @@ func validateNZB(data []byte) error {
 	return nil
 }
 
-func (client *Client) get(ctx context.Context, outbound *httpx.Client, path *url.URL) ([]byte, error) {
+func (client *Client) get(ctx context.Context, outbound *httpx.EgressClient, path *url.URL) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, path.String(), nil)
 	if err != nil {
 		return nil, errors.New("invalid fixture HTTP request")

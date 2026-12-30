@@ -112,7 +112,7 @@ var DefinitionsFollowSchedule = schedule.Def{
 // definitionClient goes through the shared egress: the default proxy when
 // one is configured, else a direct client restricted to public addresses.
 func (app *Service) definitionClient(ctx context.Context, host string, stubbed bool, maxBytes int64) (*httpx.Client, error) {
-	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, nil)
+	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, settings.Feeds(), nil)
 	if err != nil {
 		return nil, err
 	}

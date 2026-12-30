@@ -10,6 +10,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
@@ -17,7 +18,7 @@ import (
 
 func (app *Service) OutboundIndexer(ctx context.Context, row *ent.Indexer, purpose string) (acquisition.IndexerDriver, error) {
 	metrics.Secrets.Add(row.APIKey)
-	proxy, solver, err := app.resolveOutbound(ctx, row.ProxyID, row.SolverID)
+	proxy, solver, _, err := app.resolveOutbound(ctx, settings.Trackers(), row.ProxyID, row.SolverID)
 	if err != nil {
 		return nil, err
 	}
