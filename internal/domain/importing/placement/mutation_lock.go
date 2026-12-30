@@ -2,6 +2,7 @@ package placement
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"sync"
@@ -14,6 +15,15 @@ var warnUnlockedMutation sync.Once
 // file locks. The journal and no-replace operations also guard the work
 // on a filesystem that cannot provide the lock.
 func HoldMutationLock(ctx context.Context, root *os.Root) (func(), error) {
+	return holdMutationLock(ctx, root, false)
+}
+
+// HoldRequiredMutationLock protects work that can be undone by recovery.
+func HoldRequiredMutationLock(ctx context.Context, root *os.Root) (func(), error) {
+	return holdMutationLock(ctx, root, true)
+}
+
+func holdMutationLock(ctx context.Context, root *os.Root, required bool) (func(), error) {
 	file, err := openRegular(root, RootMarker)
 	if err != nil {
 		return nil, err
@@ -28,6 +38,9 @@ func HoldMutationLock(ctx context.Context, root *os.Root) (func(), error) {
 			return func() { _ = file.Close() }, nil
 		case !supported:
 			file.Close()
+			if required {
+				return nil, errors.New("library filesystem cannot lock file deletion")
+			}
 			warnUnlockedMutation.Do(func() {
 				slog.WarnContext(ctx, "Library filesystem does not support an import lock")
 			})

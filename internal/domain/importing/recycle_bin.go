@@ -2,6 +2,7 @@ package importing
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -22,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/recyclebinsettings"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/recycleentry"
 )
@@ -121,8 +123,26 @@ func PurgeRecycleBins(ctx context.Context, db *store.Store, now time.Time) (int,
 	}
 	purged := 0
 	var errs []error
+	// Record writes the bin entry before Clean moves the contents. While
+	// recovery is waiting on a root, the journal still owns that bin path.
+	protected := make(map[string]bool)
+	deletions, err := catalog.ImportOp.Query().Where(importop.OwnerHasPrefix(deleteOwnerPrefix),
+		importop.StateEQ(importop.StateRecorded)).All(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for _, row := range deletions {
+		var plan ImportOpPlan
+		if err := json.Unmarshal(row.Plan, &plan); err != nil {
+			errs = append(errs, fmt.Errorf("read file deletion %s: %w", row.ID, err))
+			continue
+		}
+		for _, file := range plan.Retire {
+			protected[file.BinPath] = true
+		}
+	}
 	for _, row := range entries {
-		if row.RetiredAt.Add(binFor(roots, global, row.RootFolderID).retention).After(now) {
+		if protected[row.BinPath] || row.RetiredAt.Add(binFor(roots, global, row.RootFolderID).retention).After(now) {
 			continue
 		}
 		entry := recycle.Entry{RootID: row.RootFolderID, RelPath: filepath.FromSlash(row.RelPath), BinPath: row.BinPath}
@@ -295,14 +315,12 @@ type RecycleBinRootSettings struct {
 	RootID        string
 }
 
-func RegisterRecyclePurge(register housekeeping.RegisterTask, db *store.Store, now func() time.Time, recoverRenames func(context.Context) error) error {
+func RegisterRecyclePurge(register housekeeping.RegisterTask, db *store.Store, now func() time.Time, recoverRenames func(context.Context) error, suppress func(string, string)) error {
 	return register("import.recycle_bin", 10*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 		recoveryErr := recoverRenames(ctx)
-		if err := RecoverRecordedDeletions(ctx, db); err != nil {
-			return housekeeping.Result{}, err
-		}
+		deletionErr := RecoverFileDeletions(ctx, db, suppress)
 		purged, err := PurgeRecycleBins(ctx, db, now())
 		pruned, pruneErr := PruneFinishedImportOps(ctx, db, now())
-		return housekeeping.Result{Deleted: purged + pruned}, errors.Join(recoveryErr, err, pruneErr)
+		return housekeeping.Result{Deleted: purged + pruned}, errors.Join(recoveryErr, deletionErr, err, pruneErr)
 	})
 }

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/recycle"
@@ -82,7 +83,14 @@ func PendingRenamePaths(ctx context.Context, catalog *ent.Client, rootID string)
 var ErrMutationRejected = errors.New("the catalogue no longer allows this operation")
 
 func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, plan ImportOpPlan,
-	suppress func(string, string), record func(*store.Tx) error) (result error) {
+	suppress func(string, string), record func(*store.Tx) error) error {
+	return executeLibraryMutation(ctx, db, owner, plan, suppress, record, "")
+}
+
+// recoveryID identifies an existing journal. Recovery must never create or
+// replay the unrecorded part of an operation.
+func executeLibraryMutation(ctx context.Context, db *store.Store, owner string, plan ImportOpPlan,
+	suppress func(string, string), record func(*store.Tx) error, recoveryID string) (result error) {
 	registered, err := db.Catalog.RootFolder.Get(ctx, plan.RootID)
 	if err != nil {
 		return err
@@ -99,7 +107,11 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 	if err := placement.VerifyMarker(root, plan.RootMarker); err != nil {
 		return err
 	}
-	unlock, err := placement.HoldMutationLock(ctx, root)
+	holdLock := placement.HoldMutationLock
+	if strings.HasPrefix(owner, deleteOwnerPrefix) {
+		holdLock = placement.HoldRequiredMutationLock
+	}
+	unlock, err := holdLock(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -113,6 +125,11 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 			return placement.ErrConflict
 		}
 		return nil
+	}
+	if recoveryID != "" {
+		// The listing that prompted recovery may have caught a live
+		// deletion. Read its state only after acquiring its root lock.
+		return recoverLibraryDeletion(ctx, db, root, plan, fence, recoveryID, suppress)
 	}
 	op, err := openImportOperation(ctx, db, fence, owner, plan)
 	if err != nil {
@@ -216,6 +233,10 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 			op.checkpoint(op.row.State)
 		}
 	}
+	return cleanLibraryMutation(ctx, root, op, plan)
+}
+
+func cleanLibraryMutation(ctx context.Context, root *os.Root, op *importOperation, plan ImportOpPlan) error {
 	if op.row.State == importop.StateRecorded {
 		if err := verifyLibraryMoveTargets(ctx, root, plan.Moves); err != nil {
 			return err

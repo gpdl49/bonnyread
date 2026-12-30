@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -113,6 +114,18 @@ func planFileDeletion(ctx context.Context, catalog *ent.Client, owner string, fi
 		return ImportOpPlan{}, err
 	}
 	effect := uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("%s:%d", owner, file.UpdatedAt.UnixNano()))).String()
+	// A compensated attempt keeps its terminal journal. Each retry of
+	// unchanged catalogue state advances past that attempt.
+	for {
+		prior, err := catalog.ImportOp.Get(ctx, importOperationID(owner, effect))
+		if ent.IsNotFound(err) || err == nil && prior.State != importop.StateFailed {
+			break
+		}
+		if err != nil {
+			return ImportOpPlan{}, err
+		}
+		effect = uuid.NewSHA1(uuid.NameSpaceOID, []byte(prior.ID)).String()
+	}
 	plan := ImportOpPlan{EffectID: effect, RootID: root.ID, RootPath: root.Path, RootMarker: root.Marker, KeepDir: "."}
 	extras, err := retirementExtras(ctx, catalog, root, file)
 	if err != nil {
@@ -219,25 +232,64 @@ func recordFileDeletion(ctx context.Context, tx *store.Tx, file *ent.CatalogFile
 	return nil
 }
 
-// RecoverRecordedDeletions finishes the filesystem cleanup when a process
-// exits after recording a deletion.
-func RecoverRecordedDeletions(ctx context.Context, db *store.Store) error {
+// RecoverFileDeletions restores unrecorded deletions and finishes recorded ones.
+func RecoverFileDeletions(ctx context.Context, db *store.Store, suppress func(string, string)) error {
 	rows, err := db.Catalog.ImportOp.Query().Where(importop.OwnerHasPrefix(deleteOwnerPrefix),
-		importop.StateIn(importop.StateRecorded, importop.StateCleaned)).All(ctx)
+		importop.StateNotIn(importop.StateDone, importop.StateFailed)).All(ctx)
 	if err != nil {
 		return err
 	}
 	var result error
 	for _, row := range rows {
 		var plan ImportOpPlan
-		if err := json.Unmarshal(row.Plan, &plan); err != nil {
-			result = errors.Join(result, err)
-			continue
+		err := json.Unmarshal(row.Plan, &plan)
+		if err == nil {
+			err = executeLibraryMutation(ctx, db, row.Owner, plan, suppress, nil, row.ID)
 		}
-		err := ExecuteLibraryMutation(ctx, db, row.Owner, plan, func(string, string) {}, func(*store.Tx) error {
-			return errors.New("recorded deletion unexpectedly requires a catalogue write")
-		})
-		result = errors.Join(result, err)
+		if err != nil {
+			result = errors.Join(result, fmt.Errorf("recover file deletion %s: %w", row.ID, err))
+		}
 	}
 	return result
+}
+
+func recoverLibraryDeletion(ctx context.Context, db *store.Store, root *os.Root, plan ImportOpPlan,
+	fence ImportFence, id string, suppress func(string, string)) error {
+	row, err := db.Catalog.ImportOp.Get(ctx, id)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	op := &importOperation{db: db, row: row, fence: fence}
+	if err := decodeImportEvidence(row, &op.evidence); err != nil {
+		return err
+	}
+	switch row.State {
+	case importop.StateDone, importop.StateFailed:
+		return nil
+	case importop.StateRecorded, importop.StateCleaned:
+		return cleanLibraryMutation(ctx, root, op, plan)
+	}
+	if !op.evidence.Compensating {
+		op.evidence.Compensating = true
+		if err := op.advance(ctx, row.State, row.State); err != nil {
+			return err
+		}
+	}
+	for _, move := range slices.Backward(plan.Moves) {
+		retired := placement.RetiredName(filepath.FromSlash(move.From), row.ID)
+		if _, err := root.Lstat(retired); errors.Is(err, fs.ErrNotExist) {
+			// A deletion has no published target or staged copy.
+			continue
+		} else if err != nil {
+			return err
+		}
+		suppress(plan.RootID, move.From)
+		if err := placement.UndoLibraryMove(ctx, root, row.ID, move.From, move.To, move.Fingerprint, move.Witness); err != nil {
+			return err
+		}
+	}
+	return op.advance(ctx, row.State, importop.StateFailed)
 }

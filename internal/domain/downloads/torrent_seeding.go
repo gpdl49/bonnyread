@@ -215,17 +215,16 @@ func seedRetentionDetail(reason string) string {
 // matching rule the default acts once the obligation is met, with the
 // client's removal setting.
 func (work *SeedingAttempt) seedingRuleFor(ctx context.Context, row *ent.Download, private *bool, settings *ent.TorrentClient) (seeding.Rule, error) {
-	if row.Detail == model.DownloadTitleRemoved {
-		rule := seeding.Default(seeding.ActionRemove)
-		rule.WhenUnlinked = seeding.WhenUnlinkedRemoveAfterObligation
-		return rule, nil
-	}
 	action := seeding.ActionRemove
 	if settings != nil && settings.Removal == torrentclient.RemovalRemoveData {
 		action = seeding.ActionRemoveData
 	}
 	fallback := seeding.Default(action)
 	fallback.UnregisteredAfter = SeedUnregisteredAfter
+	if row.Detail == model.DownloadTitleRemoved {
+		fallback.WhenUnlinked = seeding.WhenUnlinkedRemoveAfterObligation
+		return fallback, nil
+	}
 	rules, err := LoadSeedingRules(ctx, work.store.Catalog)
 	if err != nil || len(rules) == 0 {
 		return fallback, err
@@ -250,6 +249,7 @@ func (work *SeedingAttempt) seedingRuleFor(ctx context.Context, row *ent.Downloa
 // so they follow library events and never an inode scan.
 type downloadLinks struct {
 	library, hardlink int
+	inPlace           bool
 }
 
 func downloadLinksOf(ctx context.Context, client *ent.Client, id string) (downloadLinks, error) {
@@ -259,8 +259,14 @@ func downloadLinksOf(ctx context.Context, client *ent.Client, id string) (downlo
 	}
 	links := downloadLinks{library: len(files)}
 	for _, file := range files {
-		if file.Transfer != nil && (*file.Transfer == catalogfile.TransferHardlink || *file.Transfer == catalogfile.TransferReflink) {
+		if file.Transfer == nil {
+			continue
+		}
+		switch *file.Transfer {
+		case catalogfile.TransferHardlink, catalogfile.TransferReflink:
 			links.hardlink++
+		case catalogfile.TransferInPlace:
+			links.inPlace = true
 		}
 	}
 	return links, nil
@@ -405,10 +411,15 @@ func (work *SeedingAttempt) removeTorrent(ctx context.Context, row *ent.Download
 			poll := seedPoll(settings)
 			return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(poll, time.Minute)) })
 		}
+		detached := row.Detail == model.DownloadTitleRemoved
 		switch {
 		case !filepath.IsAbs(content) || !pathmap.Within(savePath, content) || work.overlapsLibrary(ctx, savePath):
 			deleteData, detail = false, RetentionKeptOutside
-		case (linked || links.hardlink > 0) && (settings == nil || !settings.RemoveLinkedData):
+		case detached && links.inPlace:
+			// An in-place catalogue file still names the payload itself,
+			// including when removing its Title left it unmapped.
+			deleteData, detail = false, RetentionKeptLinked
+		case !detached && (linked || links.hardlink > 0) && (settings == nil || !settings.RemoveLinkedData):
 			deleteData, detail = false, RetentionKeptLinked
 		case CrossSeeded:
 			deleteData, detail = false, retentionKeptCrossSeed

@@ -19,6 +19,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
@@ -86,6 +88,11 @@ func (s *Search) AuthorizeSeasonSearchJob(ctx context.Context, catalog *ent.Clie
 func (s *Search) CreateSeasonSearch(ctx context.Context, tx *store.Tx, args workflow.Args) (*rivertype.JobRow, error) {
 	placement, season, err := SeasonSearchIDs(args)
 	if err != nil {
+		return nil, err
+	}
+	if err := tx.Catalog.ItemSlot.Update().Where(itemslot.TitleSlotIDEQ(placement), itemslot.MonitoredEQ(true),
+		itemslot.SearchHoldEQ(true), itemslot.HasItemWith(item.KindEQ(item.KindEpisode), item.ContainerIDEQ(season))).
+		SetSearchHold(false).AddVersion(1).Exec(ctx); err != nil {
 		return nil, err
 	}
 	if _, err := s.ReadSeasonEvaluation(ctx, tx.Catalog, placement, season, s.clock(), ""); err != nil {
