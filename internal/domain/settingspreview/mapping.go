@@ -5,8 +5,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
 // Each reader decodes a typed subset of one endpoint. Unknown upstream
@@ -68,16 +66,16 @@ func readRootFolders(b *builder, spec sourceSpec, raw json.RawMessage) bool {
 	for _, r := range items {
 		field := at(*r.ID, "path")
 		if !spec.movies {
-			b.add(epRootFolder, field, gen.Unsupported, "", nil)
+			b.add(epRootFolder, field, Unsupported, "", nil)
 			continue
 		}
 		value := pathValue(r.Path)
 		if r.Path == nil {
 			b.issue(epRootFolder, IssueIncompleteRecord)
 		}
-		status := gen.Manual
+		status := Manual
 		if len(items) == 1 && value != nil && r.Accessible != nil && *r.Accessible {
-			status = gen.Mapped
+			status = Mapped
 		}
 		b.add(epRootFolder, field, status, TargetMovieRoot, value)
 	}
@@ -100,20 +98,20 @@ func readNaming(b *builder, spec sourceSpec, raw json.RawMessage) bool {
 		return false
 	}
 	if n.ReplaceIllegal != nil {
-		b.add(epNaming, "replaceIllegalCharacters", gen.Manual, TargetReplaceIllegal, boolValue(n.ReplaceIllegal))
+		b.add(epNaming, "replaceIllegalCharacters", Manual, TargetReplaceIllegal, boolValue(n.ReplaceIllegal))
 	}
 	if spec.movies {
 		if n.RenameMovies == nil || n.StandardMovieFormat == nil || n.MovieFolderFormat == nil {
 			b.issue(epNaming, IssueIncompleteRecord)
 		}
 		if n.RenameMovies != nil {
-			b.add(epNaming, "renameMovies", gen.Manual, TargetRenameMovies, boolValue(n.RenameMovies))
+			b.add(epNaming, "renameMovies", Manual, TargetRenameMovies, boolValue(n.RenameMovies))
 		}
 		if n.StandardMovieFormat != nil {
-			b.add(epNaming, "standardMovieFormat", gen.Manual, TargetMovieFile, formatValue(n.StandardMovieFormat))
+			b.add(epNaming, "standardMovieFormat", Manual, TargetMovieFile, formatValue(n.StandardMovieFormat))
 		}
 		if n.MovieFolderFormat != nil {
-			b.add(epNaming, "movieFolderFormat", gen.Manual, TargetMovieFolder, formatValue(n.MovieFolderFormat))
+			b.add(epNaming, "movieFolderFormat", Manual, TargetMovieFolder, formatValue(n.MovieFolderFormat))
 		}
 		return true
 	}
@@ -126,7 +124,7 @@ func readNaming(b *builder, spec sourceSpec, raw json.RawMessage) bool {
 		{"seasonFolderFormat", n.SeasonFolderFormat != nil},
 	} {
 		if f.present {
-			b.add(epNaming, f.name, gen.Unsupported, "", nil)
+			b.add(epNaming, f.name, Unsupported, "", nil)
 		}
 	}
 	return true
@@ -149,19 +147,19 @@ func readMediaManagement(b *builder, spec sourceSpec, raw json.RawMessage) bool 
 		b.issue(epMedia, IssueIncompleteRecord)
 	}
 	if m.CopyUsingHardlinks != nil {
-		b.add(epMedia, "copyUsingHardlinks", gen.Manual, TargetHardlinks, boolValue(m.CopyUsingHardlinks))
+		b.add(epMedia, "copyUsingHardlinks", Manual, TargetHardlinks, boolValue(m.CopyUsingHardlinks))
 	}
 	if m.ImportExtraFiles != nil {
-		b.add(epMedia, "importExtraFiles", gen.Manual, TargetImportExtras, boolValue(m.ImportExtraFiles))
+		b.add(epMedia, "importExtraFiles", Manual, TargetImportExtras, boolValue(m.ImportExtraFiles))
 	}
 	if m.ExtraFileExtensions != nil {
-		b.add(epMedia, "extraFileExtensions", gen.Manual, TargetExtraExtensions, extensionsValue(m.ExtraFileExtensions))
+		b.add(epMedia, "extraFileExtensions", Manual, TargetExtraExtensions, extensionsValue(m.ExtraFileExtensions))
 	}
 	if spec.movies && m.CreateEmptyMovieFolders != nil {
-		b.add(epMedia, "createEmptyMovieFolders", gen.Unsupported, "", nil)
+		b.add(epMedia, "createEmptyMovieFolders", Unsupported, "", nil)
 	}
 	if !spec.movies && m.CreateEmptySeriesFolders != nil {
-		b.add(epMedia, "createEmptySeriesFolders", gen.Unsupported, "", nil)
+		b.add(epMedia, "createEmptySeriesFolders", Unsupported, "", nil)
 	}
 	return true
 }
@@ -222,11 +220,11 @@ func readQualityProfiles(b *builder, spec sourceSpec, raw json.RawMessage) bool 
 	for _, p := range items {
 		id := *p.ID
 		if !spec.movies {
-			b.add(epQuality, at(id, "name"), gen.Unsupported, "", nil)
+			b.add(epQuality, at(id, "name"), Unsupported, "", nil)
 			continue
 		}
-		b.add(epQuality, at(id, "name"), gen.Manual, TargetQualityProfile, labelValue(p.Name))
-		b.add(epQuality, at(id, "upgradeAllowed"), gen.Manual, TargetQualityProfile, boolValue(p.UpgradeAllowed))
+		b.add(epQuality, at(id, "name"), Manual, TargetQualityProfile, labelValue(p.Name))
+		b.add(epQuality, at(id, "upgradeAllowed"), Manual, TargetQualityProfile, boolValue(p.UpgradeAllowed))
 		names := map[int64]string{}
 		var allowed []string
 		var allowedValue *string
@@ -237,14 +235,14 @@ func readQualityProfiles(b *builder, spec sourceSpec, raw json.RawMessage) bool 
 		} else {
 			b.issue(epQuality, IssueIncompleteRecord)
 		}
-		b.add(epQuality, at(id, "items"), gen.Manual, TargetQualityProfile, allowedValue)
+		b.add(epQuality, at(id, "items"), Manual, TargetQualityProfile, allowedValue)
 		var cutoff *string
 		if p.Cutoff != nil {
 			if name, ok := names[*p.Cutoff]; ok {
 				cutoff = &name
 			}
 		}
-		b.add(epQuality, at(id, "cutoff"), gen.Manual, TargetQualityProfile, cutoff)
+		b.add(epQuality, at(id, "cutoff"), Manual, TargetQualityProfile, cutoff)
 		if p.Name == nil || p.UpgradeAllowed == nil || p.Cutoff == nil {
 			b.issue(epQuality, IssueIncompleteRecord)
 		}
@@ -273,27 +271,27 @@ func readDelayProfiles(b *builder, spec sourceSpec, raw json.RawMessage) bool {
 	for _, d := range items {
 		id := *d.ID
 		if !spec.movies {
-			b.add(epDelay, at(id, "usenetDelay"), gen.Unsupported, "", nil)
+			b.add(epDelay, at(id, "usenetDelay"), Unsupported, "", nil)
 			continue
 		}
 		var tags []int64
 		tagged := len(d.Tags) > 0 && string(d.Tags) != "null" && (json.Unmarshal(d.Tags, &tags) != nil || len(tags) > 0)
-		status := gen.Manual
+		status := Manual
 		if tagged {
 			// Tag scoping has no Bonnyread equivalent.
-			status = gen.Unsupported
+			status = Unsupported
 		}
 		b.add(epDelay, at(id, "preferredProtocol"), status, TargetDelayProfile, protocolValue(d.PreferredProtocol))
 		b.add(epDelay, at(id, "enableUsenet"), status, TargetDelayProfile, boolValue(d.EnableUsenet))
 		b.add(epDelay, at(id, "usenetDelay"), status, TargetDelayProfile, intValue(d.UsenetDelay, 0, 1<<31-1))
 		if d.EnableTorrent != nil {
-			b.add(epDelay, at(id, "enableTorrent"), gen.Unsupported, "", nil)
+			b.add(epDelay, at(id, "enableTorrent"), Unsupported, "", nil)
 		}
 		if d.TorrentDelay != nil {
-			b.add(epDelay, at(id, "torrentDelay"), gen.Unsupported, "", nil)
+			b.add(epDelay, at(id, "torrentDelay"), Unsupported, "", nil)
 		}
 		if tagged {
-			b.add(epDelay, at(id, "tags"), gen.Unsupported, "", nil)
+			b.add(epDelay, at(id, "tags"), Unsupported, "", nil)
 		}
 	}
 	return true
@@ -404,12 +402,12 @@ func readIndexers(b *builder, _ sourceSpec, raw json.RawMessage) bool {
 		fields := scanned[i]
 		impl := identValue(c.Implementation)
 		if !isNewznab(c) {
-			b.add(epIndexer, at(id, "implementation"), gen.Unsupported, "", nil)
+			b.add(epIndexer, at(id, "implementation"), Unsupported, "", nil)
 			continue
 		}
-		status := gen.Manual
+		status := Manual
 		if eligible == 1 && enabled(c) {
-			status = gen.Mapped
+			status = Mapped
 		}
 		b.add(epIndexer, at(id, "implementation"), status, TargetIndexer, impl)
 		b.add(epIndexer, at(id, "protocol"), status, TargetIndexer, protocolValue(c.Protocol))
@@ -417,7 +415,7 @@ func readIndexers(b *builder, _ sourceSpec, raw json.RawMessage) bool {
 			value, exact := originValue(base)
 			fieldStatus := status
 			if !exact {
-				fieldStatus = gen.Manual
+				fieldStatus = Manual
 			}
 			b.add(epIndexer, at(id, "fields.baseUrl"), fieldStatus, TargetIndexerOrigin, value)
 		} else {
@@ -428,7 +426,7 @@ func readIndexers(b *builder, _ sourceSpec, raw json.RawMessage) bool {
 			if name == "apiKey" {
 				target = TargetIndexerKey
 			}
-			b.credential(epIndexer, at(id, "fields."+name), gen.Manual, target)
+			b.credential(epIndexer, at(id, "fields."+name), Manual, target)
 		}
 	}
 	return true
@@ -450,32 +448,32 @@ func readDownloadClients(b *builder, _ sourceSpec, raw json.RawMessage) bool {
 		// Bonnyread drives NZBFast through its native API. A SABnzbd-compatible
 		// entry may point at the same daemon, but the origin always needs review.
 		if c.Implementation == nil || *c.Implementation != "Sabnzbd" || c.Protocol == nil || *c.Protocol != "usenet" {
-			b.add(epDownload, at(id, "implementation"), gen.Unsupported, "", nil)
+			b.add(epDownload, at(id, "implementation"), Unsupported, "", nil)
 			continue
 		}
-		b.add(epDownload, at(id, "implementation"), gen.Manual, TargetDownloader, identValue(c.Implementation))
-		b.add(epDownload, at(id, "enable"), gen.Manual, TargetDownloader, boolValue(c.Enable))
+		b.add(epDownload, at(id, "implementation"), Manual, TargetDownloader, identValue(c.Implementation))
+		b.add(epDownload, at(id, "enable"), Manual, TargetDownloader, boolValue(c.Enable))
 		if host, ok := fields.strings["host"]; ok {
-			b.add(epDownload, at(id, "fields.host"), gen.Manual, TargetDownloaderAddr, hostValue(host))
+			b.add(epDownload, at(id, "fields.host"), Manual, TargetDownloaderAddr, hostValue(host))
 		} else {
 			b.issue(epDownload, IssueIncompleteRecord)
 		}
 		if port, ok := fields.ints["port"]; ok {
-			b.add(epDownload, at(id, "fields.port"), gen.Manual, TargetDownloaderAddr, intValue(port, 1, 65535))
+			b.add(epDownload, at(id, "fields.port"), Manual, TargetDownloaderAddr, intValue(port, 1, 65535))
 		}
 		if tls, ok := fields.bools["useSsl"]; ok {
-			b.add(epDownload, at(id, "fields.useSsl"), gen.Manual, TargetDownloaderAddr, boolValue(tls))
+			b.add(epDownload, at(id, "fields.useSsl"), Manual, TargetDownloaderAddr, boolValue(tls))
 		}
 		if _, ok := fields.strings["urlBase"]; ok {
 			// Free-text path; shown only as a reference.
-			b.add(epDownload, at(id, "fields.urlBase"), gen.Manual, TargetDownloaderAddr, nil)
+			b.add(epDownload, at(id, "fields.urlBase"), Manual, TargetDownloaderAddr, nil)
 		}
 		for _, name := range fields.credentials {
 			target := ""
 			if name == "apiKey" {
 				target = TargetDownloaderKey
 			}
-			b.credential(epDownload, at(id, "fields."+name), gen.Manual, target)
+			b.credential(epDownload, at(id, "fields."+name), Manual, target)
 		}
 	}
 	return true

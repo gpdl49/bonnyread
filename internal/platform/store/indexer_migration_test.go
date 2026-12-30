@@ -10,8 +10,8 @@ import (
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivermigrate"
 
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 func TestIndexerMigrationFromSharedBase(t *testing.T) {
@@ -108,7 +108,7 @@ func TestIndexerMigrationFromSharedBase(t *testing.T) {
 	id := "01937000-0000-7000-8000-000000000001"
 	if err := upgraded.Catalog.Indexer.Create().SetID(id).SetName("Upgrade test").SetDriver("newznab").
 		SetBaseURL("http://fixture.invalid").SetMovieCategories([]int{2000}).SetTags([]string{}).
-		SetSearchParameters(map[string][]string{}).SetLimits(acquisition.Limits{}).Exec(ctx); err != nil {
+		SetSearchParameters(map[string][]string{}).SetLimits(model.Limits{}).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := upgraded.Catalog.IndexerState.Create().SetIndexerID(id).Exec(ctx); err != nil {

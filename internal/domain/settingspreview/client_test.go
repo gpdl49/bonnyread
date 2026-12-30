@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
@@ -101,7 +100,7 @@ func paths(u *upstream) []string {
 	return out
 }
 
-func find(p gen.SettingsPreview, endpoint, field string) *gen.SettingsPreviewField {
+func find(p Preview, endpoint, field string) *Field {
 	for i := range p.Fields {
 		if p.Fields[i].Endpoint == endpoint && p.Fields[i].Field == field {
 			return &p.Fields[i]
@@ -117,7 +116,7 @@ func str(p *string) string {
 	return *p
 }
 
-func expect(t *testing.T, p gen.SettingsPreview, endpoint, field string, status gen.SettingsPreviewFieldStatus, target, value string) {
+func expect(t *testing.T, p Preview, endpoint, field string, status FieldStatus, target, value string) {
 	t.Helper()
 	f := find(p, endpoint, field)
 	if f == nil {
@@ -156,36 +155,36 @@ func TestFixtureVersionsMatchPins(t *testing.T) {
 
 func TestRadarrFixturePreview(t *testing.T) {
 	u, client := serve(t, loadFixture(t, "radarr.json"))
-	p, err := client.Preview(context.Background(), gen.Radarr)
+	p, err := client.Preview(context.Background(), Radarr)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Source != gen.Radarr || p.Version != RadarrVersion || len(p.Issues) != 0 {
+	if p.Source != Radarr || p.Version != RadarrVersion || len(p.Issues) != 0 {
 		t.Fatalf("preview header = %s %s %v", p.Source, p.Version, p.Issues)
 	}
-	expect(t, p, epRootFolder, "[1].path", gen.Mapped, TargetMovieRoot, "/fixture/library/movies")
-	expect(t, p, epNaming, "renameMovies", gen.Manual, TargetRenameMovies, "true")
-	expect(t, p, epNaming, "standardMovieFormat", gen.Manual, TargetMovieFile, "{Movie Title} ({Release Year})")
-	expect(t, p, epNaming, "movieFolderFormat", gen.Manual, TargetMovieFolder, "{Movie Title} ({Release Year})")
-	expect(t, p, epNaming, "replaceIllegalCharacters", gen.Manual, TargetReplaceIllegal, "true")
-	expect(t, p, epMedia, "copyUsingHardlinks", gen.Manual, TargetHardlinks, "true")
-	expect(t, p, epMedia, "importExtraFiles", gen.Manual, TargetImportExtras, "true")
-	expect(t, p, epMedia, "extraFileExtensions", gen.Manual, TargetExtraExtensions, "srt,nfo")
-	expect(t, p, epMedia, "createEmptyMovieFolders", gen.Unsupported, "<nil>", "<nil>")
-	expect(t, p, epQuality, "[1].name", gen.Manual, TargetQualityProfile, "HD")
-	expect(t, p, epQuality, "[1].upgradeAllowed", gen.Manual, TargetQualityProfile, "false")
-	expect(t, p, epQuality, "[1].items", gen.Manual, TargetQualityProfile, "HDTV-720p")
-	expect(t, p, epQuality, "[1].cutoff", gen.Manual, TargetQualityProfile, "HDTV-720p")
-	expect(t, p, epDelay, "[1].preferredProtocol", gen.Manual, TargetDelayProfile, "usenet")
-	expect(t, p, epDelay, "[1].usenetDelay", gen.Manual, TargetDelayProfile, "0")
-	expect(t, p, epDelay, "[1].torrentDelay", gen.Unsupported, "<nil>", "<nil>")
-	expect(t, p, epIndexer, "[1].implementation", gen.Mapped, TargetIndexer, "Newznab")
-	expect(t, p, epIndexer, "[1].fields.baseUrl", gen.Mapped, TargetIndexerOrigin, "https://indexer.example.invalid")
-	expect(t, p, epIndexer, "[1].fields.apiKey", gen.Manual, TargetIndexerKey, "<nil>")
-	expect(t, p, epDownload, "[1].implementation", gen.Manual, TargetDownloader, "Sabnzbd")
-	expect(t, p, epDownload, "[1].fields.host", gen.Manual, TargetDownloaderAddr, "downloader.example.invalid")
-	expect(t, p, epDownload, "[1].fields.apiKey", gen.Manual, TargetDownloaderKey, "<nil>")
-	for _, f := range []*gen.SettingsPreviewField{find(p, epIndexer, "[1].fields.apiKey"), find(p, epDownload, "[1].fields.apiKey")} {
+	expect(t, p, epRootFolder, "[1].path", Mapped, TargetMovieRoot, "/fixture/library/movies")
+	expect(t, p, epNaming, "renameMovies", Manual, TargetRenameMovies, "true")
+	expect(t, p, epNaming, "standardMovieFormat", Manual, TargetMovieFile, "{Movie Title} ({Release Year})")
+	expect(t, p, epNaming, "movieFolderFormat", Manual, TargetMovieFolder, "{Movie Title} ({Release Year})")
+	expect(t, p, epNaming, "replaceIllegalCharacters", Manual, TargetReplaceIllegal, "true")
+	expect(t, p, epMedia, "copyUsingHardlinks", Manual, TargetHardlinks, "true")
+	expect(t, p, epMedia, "importExtraFiles", Manual, TargetImportExtras, "true")
+	expect(t, p, epMedia, "extraFileExtensions", Manual, TargetExtraExtensions, "srt,nfo")
+	expect(t, p, epMedia, "createEmptyMovieFolders", Unsupported, "<nil>", "<nil>")
+	expect(t, p, epQuality, "[1].name", Manual, TargetQualityProfile, "HD")
+	expect(t, p, epQuality, "[1].upgradeAllowed", Manual, TargetQualityProfile, "false")
+	expect(t, p, epQuality, "[1].items", Manual, TargetQualityProfile, "HDTV-720p")
+	expect(t, p, epQuality, "[1].cutoff", Manual, TargetQualityProfile, "HDTV-720p")
+	expect(t, p, epDelay, "[1].preferredProtocol", Manual, TargetDelayProfile, "usenet")
+	expect(t, p, epDelay, "[1].usenetDelay", Manual, TargetDelayProfile, "0")
+	expect(t, p, epDelay, "[1].torrentDelay", Unsupported, "<nil>", "<nil>")
+	expect(t, p, epIndexer, "[1].implementation", Mapped, TargetIndexer, "Newznab")
+	expect(t, p, epIndexer, "[1].fields.baseUrl", Mapped, TargetIndexerOrigin, "https://indexer.example.invalid")
+	expect(t, p, epIndexer, "[1].fields.apiKey", Manual, TargetIndexerKey, "<nil>")
+	expect(t, p, epDownload, "[1].implementation", Manual, TargetDownloader, "Sabnzbd")
+	expect(t, p, epDownload, "[1].fields.host", Manual, TargetDownloaderAddr, "downloader.example.invalid")
+	expect(t, p, epDownload, "[1].fields.apiKey", Manual, TargetDownloaderKey, "<nil>")
+	for _, f := range []*Field{find(p, epIndexer, "[1].fields.apiKey"), find(p, epDownload, "[1].fields.apiKey")} {
 		if f == nil || f.RequiresCredential == nil || !*f.RequiresCredential {
 			t.Errorf("credential reference %+v must require re-entry", f)
 		}
@@ -197,32 +196,32 @@ func TestRadarrFixturePreview(t *testing.T) {
 
 func TestSonarrFixturePreview(t *testing.T) {
 	_, client := serve(t, loadFixture(t, "sonarr.json"))
-	p, err := client.Preview(context.Background(), gen.Sonarr)
+	p, err := client.Preview(context.Background(), Sonarr)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Source != gen.Sonarr || p.Version != SonarrVersion || len(p.Issues) != 0 {
+	if p.Source != Sonarr || p.Version != SonarrVersion || len(p.Issues) != 0 {
 		t.Fatalf("preview header = %s %s %v", p.Source, p.Version, p.Issues)
 	}
 	// Bonnyread has no TV workflow: series-specific settings are unsupported.
-	expect(t, p, epRootFolder, "[1].path", gen.Unsupported, "<nil>", "<nil>")
-	expect(t, p, epNaming, "standardEpisodeFormat", gen.Unsupported, "<nil>", "<nil>")
-	expect(t, p, epNaming, "seasonFolderFormat", gen.Unsupported, "<nil>", "<nil>")
-	expect(t, p, epNaming, "renameEpisodes", gen.Unsupported, "<nil>", "<nil>")
-	expect(t, p, epMedia, "createEmptySeriesFolders", gen.Unsupported, "<nil>", "<nil>")
-	expect(t, p, epQuality, "[1].name", gen.Unsupported, "<nil>", "<nil>")
-	expect(t, p, epDelay, "[1].usenetDelay", gen.Unsupported, "<nil>", "<nil>")
+	expect(t, p, epRootFolder, "[1].path", Unsupported, "<nil>", "<nil>")
+	expect(t, p, epNaming, "standardEpisodeFormat", Unsupported, "<nil>", "<nil>")
+	expect(t, p, epNaming, "seasonFolderFormat", Unsupported, "<nil>", "<nil>")
+	expect(t, p, epNaming, "renameEpisodes", Unsupported, "<nil>", "<nil>")
+	expect(t, p, epMedia, "createEmptySeriesFolders", Unsupported, "<nil>", "<nil>")
+	expect(t, p, epQuality, "[1].name", Unsupported, "<nil>", "<nil>")
+	expect(t, p, epDelay, "[1].usenetDelay", Unsupported, "<nil>", "<nil>")
 	// Shared connection and import settings remain reviewable.
-	expect(t, p, epMedia, "copyUsingHardlinks", gen.Manual, TargetHardlinks, "true")
-	expect(t, p, epIndexer, "[1].fields.baseUrl", gen.Mapped, TargetIndexerOrigin, "https://indexer.example.invalid")
-	expect(t, p, epDownload, "[1].fields.apiKey", gen.Manual, TargetDownloaderKey, "<nil>")
+	expect(t, p, epMedia, "copyUsingHardlinks", Manual, TargetHardlinks, "true")
+	expect(t, p, epIndexer, "[1].fields.baseUrl", Mapped, TargetIndexerOrigin, "https://indexer.example.invalid")
+	expect(t, p, epDownload, "[1].fields.apiKey", Manual, TargetDownloaderKey, "<nil>")
 	if find(p, epNaming, "standardMovieFormat") != nil {
 		t.Error("Sonarr preview must not invent movie fields")
 	}
 }
 
 func TestUnsupportedFieldsCarryNoValueOrTarget(t *testing.T) {
-	for _, source := range []gen.SettingsSource{gen.Radarr, gen.Sonarr} {
+	for _, source := range []Source{Radarr, Sonarr} {
 		_, client := serve(t, loadFixture(t, string(source)+".json"))
 		p, err := client.Preview(context.Background(), source)
 		if err != nil {
@@ -235,7 +234,7 @@ func TestUnsupportedFieldsCarryNoValueOrTarget(t *testing.T) {
 			if !slices.Contains(endpoints, f.Endpoint) {
 				t.Errorf("field endpoint %q is not allowlisted", f.Endpoint)
 			}
-			if f.Status == gen.Unsupported && (f.Value != nil || f.Target != nil) {
+			if f.Status == Unsupported && (f.Value != nil || f.Target != nil) {
 				t.Errorf("unsupported %s %s carries value or target", f.Endpoint, f.Field)
 			}
 			if f.RequiresCredential != nil && f.Value != nil {
@@ -252,7 +251,7 @@ func TestPreviewIsDeterministic(t *testing.T) {
 		{"id":1,"path":"/a","accessible":true},
 		{"id":2,"path":"/b","accessible":false}]`}
 	_, client := serve(t, replies)
-	first, err := client.Preview(context.Background(), gen.Radarr)
+	first, err := client.Preview(context.Background(), Radarr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +262,7 @@ func TestPreviewIsDeterministic(t *testing.T) {
 		{"path":"/a","id":1,"accessible":true}]`}
 	_, client2 := serve(t, reordered)
 	for i := 0; i < 3; i++ {
-		again, err := client2.Preview(context.Background(), gen.Radarr)
+		again, err := client2.Preview(context.Background(), Radarr)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -283,7 +282,7 @@ func TestPreviewIsDeterministic(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("root folders = %v, want %v (multiple roots are never auto-mapped)", got, want)
 	}
-	if empty, _ := json.Marshal(gen.SettingsPreview{}); strings.Contains(string(empty), `"issues":[]`) {
+	if empty, _ := json.Marshal(Preview{}); strings.Contains(string(empty), `"issues":[]`) {
 		t.Fatal("sanity: zero preview marshals issues as null")
 	}
 	if data, _ := json.Marshal(first); !strings.Contains(string(data), `"issues":[]`) {
@@ -293,7 +292,7 @@ func TestPreviewIsDeterministic(t *testing.T) {
 
 func TestRequestsAreAllowlistedReadOnlyGETs(t *testing.T) {
 	u, client := serve(t, loadFixture(t, "radarr.json"))
-	if _, err := client.Preview(context.Background(), gen.Radarr); err != nil {
+	if _, err := client.Preview(context.Background(), Radarr); err != nil {
 		t.Fatal(err)
 	}
 	for _, r := range u.seen {
@@ -364,7 +363,7 @@ func TestTransportVerifiesTLSWithoutProxies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := untrusted.Preview(context.Background(), gen.Radarr); !errors.Is(err, ErrUnavailable) {
+	if _, err := untrusted.Preview(context.Background(), Radarr); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("self-signed origin = %v, want ErrUnavailable", err)
 	}
 	trusted, err := New(server.URL, testKey)
@@ -380,7 +379,7 @@ func TestTransportVerifiesTLSWithoutProxies(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer trusted.http.CloseIdleConnections()
-	if _, err := trusted.Preview(context.Background(), gen.Radarr); err != nil {
+	if _, err := trusted.Preview(context.Background(), Radarr); err != nil {
 		t.Errorf("trusted TLS preview = %v", err)
 	}
 }
@@ -391,24 +390,24 @@ func TestStatusFailsClosed(t *testing.T) {
 	t.Cleanup(elsewhere.Close)
 	cases := []struct {
 		name   string
-		source gen.SettingsSource
+		source Source
 		status reply
 		key    string
 		want   error
 	}{
-		{"wrong key", gen.Radarr, reply{status: 200, body: `{}`}, "WRONG-KEY", ErrAuth},
-		{"forbidden", gen.Radarr, reply{status: 403, body: `{"message":"` + testKey + `"}`}, testKey, ErrAuth},
-		{"server error echoes key", gen.Radarr, reply{status: 500, body: testKey}, testKey, ErrUnavailable},
-		{"redirect", gen.Radarr, reply{status: 302, location: elsewhere.URL + epStatus}, testKey, ErrUnavailable},
-		{"html login page", gen.Radarr, reply{status: 200, body: `<html>`, contentType: "text/html"}, testKey, ErrUnavailable},
-		{"malformed json", gen.Radarr, reply{status: 200, body: `{"version":`}, testKey, ErrUnavailable},
-		{"newer version", gen.Radarr, reply{status: 200, body: `{"appName":"Radarr","version":"6.4.5.10700"}`}, testKey, ErrUnsupportedVersion},
-		{"older version", gen.Sonarr, reply{status: 200, body: `{"appName":"Sonarr","version":"4.0.12.2823"}`}, testKey, ErrUnsupportedVersion},
-		{"version prefix", gen.Radarr, reply{status: 200, body: `{"appName":"Radarr","version":"6.4.4"}`}, testKey, ErrUnsupportedVersion},
-		{"missing version", gen.Radarr, reply{status: 200, body: `{"appName":"Radarr"}`}, testKey, ErrUnsupportedVersion},
-		{"wrong application", gen.Radarr, reply{status: 200, body: `{"appName":"Sonarr","version":"6.4.4.10684"}`}, testKey, ErrUnsupportedVersion},
-		{"sonarr for radarr", gen.Radarr, reply{status: 200, body: `{"appName":"Sonarr","version":"4.0.13.2931"}`}, testKey, ErrUnsupportedVersion},
-		{"array status", gen.Radarr, reply{status: 200, body: `[]`}, testKey, ErrUnavailable},
+		{"wrong key", Radarr, reply{status: 200, body: `{}`}, "WRONG-KEY", ErrAuth},
+		{"forbidden", Radarr, reply{status: 403, body: `{"message":"` + testKey + `"}`}, testKey, ErrAuth},
+		{"server error echoes key", Radarr, reply{status: 500, body: testKey}, testKey, ErrUnavailable},
+		{"redirect", Radarr, reply{status: 302, location: elsewhere.URL + epStatus}, testKey, ErrUnavailable},
+		{"html login page", Radarr, reply{status: 200, body: `<html>`, contentType: "text/html"}, testKey, ErrUnavailable},
+		{"malformed json", Radarr, reply{status: 200, body: `{"version":`}, testKey, ErrUnavailable},
+		{"newer version", Radarr, reply{status: 200, body: `{"appName":"Radarr","version":"6.4.5.10700"}`}, testKey, ErrUnsupportedVersion},
+		{"older version", Sonarr, reply{status: 200, body: `{"appName":"Sonarr","version":"4.0.12.2823"}`}, testKey, ErrUnsupportedVersion},
+		{"version prefix", Radarr, reply{status: 200, body: `{"appName":"Radarr","version":"6.4.4"}`}, testKey, ErrUnsupportedVersion},
+		{"missing version", Radarr, reply{status: 200, body: `{"appName":"Radarr"}`}, testKey, ErrUnsupportedVersion},
+		{"wrong application", Radarr, reply{status: 200, body: `{"appName":"Sonarr","version":"6.4.4.10684"}`}, testKey, ErrUnsupportedVersion},
+		{"sonarr for radarr", Radarr, reply{status: 200, body: `{"appName":"Sonarr","version":"4.0.13.2931"}`}, testKey, ErrUnsupportedVersion},
+		{"array status", Radarr, reply{status: 200, body: `[]`}, testKey, ErrUnavailable},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -449,7 +448,7 @@ func TestUnreachableOrigin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = client.Preview(context.Background(), gen.Radarr)
+	_, err = client.Preview(context.Background(), Radarr)
 	if !errors.Is(err, ErrUnavailable) || strings.Contains(err.Error(), origin) {
 		t.Errorf("err = %v", err)
 	}
@@ -464,7 +463,7 @@ func TestPartialResults(t *testing.T) {
 	replies[epMedia] = reply{status: 200, body: `{"id":1,"copyUsingHardlinks":true}`}
 	delete(replies, epDownload)
 	_, client := serve(t, replies)
-	p, err := client.Preview(context.Background(), gen.Radarr)
+	p, err := client.Preview(context.Background(), Radarr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,8 +482,8 @@ func TestPartialResults(t *testing.T) {
 	if !slices.Equal(issues, want) {
 		t.Errorf("issues = %v\nwant %v", issues, want)
 	}
-	expect(t, p, epRootFolder, "[1].path", gen.Mapped, TargetMovieRoot, "/fixture/library/movies")
-	expect(t, p, epMedia, "copyUsingHardlinks", gen.Manual, TargetHardlinks, "true")
+	expect(t, p, epRootFolder, "[1].path", Mapped, TargetMovieRoot, "/fixture/library/movies")
+	expect(t, p, epMedia, "copyUsingHardlinks", Manual, TargetHardlinks, "true")
 	for _, f := range p.Fields {
 		if f.Endpoint == epNaming || f.Endpoint == epQuality || f.Endpoint == epDelay || f.Endpoint == epIndexer {
 			t.Errorf("failed endpoint contributed field %s %s", f.Endpoint, f.Field)
@@ -497,7 +496,7 @@ func TestPostStatusAuthFailureIsEndpointIssue(t *testing.T) {
 	replies[epQuality] = reply{status: 401, body: `{"message":"` + testKey + `"}`}
 	replies[epIndexer] = reply{status: 403, body: testKey}
 	_, client := serve(t, replies)
-	p, err := client.Preview(context.Background(), gen.Radarr)
+	p, err := client.Preview(context.Background(), Radarr)
 	if err != nil {
 		t.Fatalf("post-status auth failure = %v, want partial preview", err)
 	}
@@ -514,9 +513,9 @@ func TestPostStatusAuthFailureIsEndpointIssue(t *testing.T) {
 			t.Errorf("auth-failed endpoint contributed %s %s", f.Endpoint, f.Field)
 		}
 	}
-	expect(t, p, epRootFolder, "[1].path", gen.Mapped, TargetMovieRoot, "/fixture/library/movies")
-	expect(t, p, epDelay, "[1].usenetDelay", gen.Manual, TargetDelayProfile, "0")
-	expect(t, p, epDownload, "[1].fields.apiKey", gen.Manual, TargetDownloaderKey, "<nil>")
+	expect(t, p, epRootFolder, "[1].path", Mapped, TargetMovieRoot, "/fixture/library/movies")
+	expect(t, p, epDelay, "[1].usenetDelay", Manual, TargetDelayProfile, "0")
+	expect(t, p, epDownload, "[1].fields.apiKey", Manual, TargetDownloaderKey, "<nil>")
 	data, _ := json.Marshal(p)
 	if strings.Contains(string(data), testKey) {
 		t.Error("preview leaks the credential echoed by the auth failure")
@@ -540,11 +539,11 @@ func TestDeadlineKeepsCompletedFields(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	preview, err := client.Preview(ctx, gen.Radarr)
+	preview, err := client.Preview(ctx, Radarr)
 	if err != nil {
 		t.Fatal(err)
 	}
-	expect(t, preview, epRootFolder, "[1].path", gen.Mapped, TargetMovieRoot, "/fixture/library/movies")
+	expect(t, preview, epRootFolder, "[1].path", Mapped, TargetMovieRoot, "/fixture/library/movies")
 	if len(preview.Issues) != 6 || preview.Issues[0].Endpoint != epNaming || preview.Issues[0].Code != IssueUnavailable {
 		t.Fatalf("unexpected timeout issues: %+v", preview.Issues)
 	}
@@ -554,14 +553,14 @@ func TestCanceledContext(t *testing.T) {
 	_, client := serve(t, loadFixture(t, "radarr.json"))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := client.Preview(ctx, gen.Radarr); !errors.Is(err, context.Canceled) {
+	if _, err := client.Preview(ctx, Radarr); !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v, want context.Canceled", err)
 	}
 }
 
 func TestUnknownSource(t *testing.T) {
 	u, client := serve(t, loadFixture(t, "radarr.json"))
-	if _, err := client.Preview(context.Background(), gen.SettingsSource("lidarr")); err == nil ||
+	if _, err := client.Preview(context.Background(), Source("lidarr")); err == nil ||
 		errors.Is(err, ErrAuth) || errors.Is(err, ErrUnavailable) || errors.Is(err, ErrUnsupportedVersion) {
 		t.Errorf("err = %v", err)
 	}
@@ -574,7 +573,7 @@ func TestOversizedResponse(t *testing.T) {
 	replies := loadFixture(t, "radarr.json")
 	replies[epRootFolder] = reply{status: 200, body: `[` + strings.Repeat(" ", maxResponse) + `]`}
 	_, client := serve(t, replies)
-	p, err := client.Preview(context.Background(), gen.Radarr)
+	p, err := client.Preview(context.Background(), Radarr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -591,7 +590,7 @@ func TestTruncatesLargeCollections(t *testing.T) {
 	replies := loadFixture(t, "radarr.json")
 	replies[epRootFolder] = reply{status: 200, body: "[" + strings.Join(roots, ",") + "]"}
 	_, client := serve(t, replies)
-	p, err := client.Preview(context.Background(), gen.Radarr)
+	p, err := client.Preview(context.Background(), Radarr)
 	if err != nil {
 		t.Fatal(err)
 	}

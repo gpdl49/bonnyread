@@ -1,5 +1,2 @@
-internal/domain/settingspreview internal/api/gen production
-internal/domain/settingspreview internal/api/gen test
-internal/platform/store internal/domain/acquisition test
 internal/platform/store internal/domain/library production
 internal/platform/store internal/domain/library test
