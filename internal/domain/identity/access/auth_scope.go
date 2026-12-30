@@ -340,3 +340,12 @@ type ScopeDenied struct {
 }
 
 func (e *ScopeDenied) Error() string { return e.Detail }
+
+// AuthorizeMutation marks a 403 for auditing after the caller's rollback.
+func AuthorizeMutation(principal Principal, permission string, target Target) error {
+	err := Authorize(principal, permission, &target)
+	if denied, ok := err.(*Denial); ok && denied.Status == 403 {
+		return &ScopeDenied{Permission: permission, Detail: denied.Detail}
+	}
+	return err
+}

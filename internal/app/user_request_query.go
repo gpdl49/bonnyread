@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -156,7 +158,7 @@ func (app *App) GetUserRequest(ctx context.Context, id string, params gen.GetUse
 		return err
 	})
 	if err != nil {
-		return RequestResult{}, app.recordRequestDenied(ctx, "getUserRequest", err)
+		return RequestResult{}, requestapi.RecordDenied(ctx, app.AuditDenied, "getUserRequest", err)
 	}
 	return out, nil
 }
@@ -217,7 +219,7 @@ func (app *App) ListUserRequests(ctx context.Context, params gen.ListUserRequest
 	p := requestPrincipal(ctx)
 	scope, err := httpapi.RequestReadScope(p)
 	if err != nil {
-		return gen.RequestPage{}, app.recordRequestDenied(ctx, "listUserRequests", err)
+		return gen.RequestPage{}, requestapi.RecordDenied(ctx, app.AuditDenied, "listUserRequests", err)
 	}
 	limit := 50
 	if params.Limit != nil {

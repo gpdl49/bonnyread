@@ -168,21 +168,20 @@ type App struct {
 	profileDefaults bool
 	// Identity settings (auth*.go, audit.go).
 	loopbackOnly       bool
-	lan                LANController // main listener (lan_access.go); nil in tests
+	lan                identity.LANController // main listener (lan_access.go); nil in tests
 	localHTTPURL       string
-	localPairing       localPairingState
 	setupURLs          setupState // auth_bootstrap.go
 	auditRetentionDays int
 	auditTransact      identity.AuditTransaction
-	now                func() time.Time // TOTP clock; tests replace it
 
-	credentials       *identity.Service
-	federation        *identity.Federation
-	breachedOnlineURL string           // HIBP range API base; tests replace it (auth_password.go)
-	scans             *scanService     // library scan and watch (scan.go)
-	irc               *ircService      // IRC announce ingest (irc.go)
-	limits            appLimiter       // indexer_rate.go
-	queryMemo         indexerQueryMemo // indexer_memo.go
+	credentials *identity.Service
+	federation  *identity.Federation
+	localSignIn *identity.LocalSignIn
+
+	scans     *scanService     // library scan and watch (scan.go)
+	irc       *ircService      // IRC announce ingest (irc.go)
+	limits    appLimiter       // indexer_rate.go
+	queryMemo indexerQueryMemo // indexer_memo.go
 	// Metadata sources (metadata_sources.go).
 	tvdb               *tvdb.Client
 	tmdb               *tmdb.Client
@@ -326,10 +325,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupIdentity(config); err != nil {
 		return err
 	}
-	if err := identity.RecoverSanitisedOwner(ctx, app.store, config.OwnerName, config.OwnerPasswordFile, identity.FoldUsername, identity.CheckOfflinePasswordPolicy, func(password string, salt []byte) ([]byte, string) {
-		hash := identity.HashPassword(password, salt)
-		return hash, identity.EncodePHC(salt, hash, identity.ArgonMemory, identity.ArgonTime, identity.ArgonThreads)
-	}); err != nil {
+	if err := identity.RecoverSanitisedOwner(ctx, app.store, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}
 	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {

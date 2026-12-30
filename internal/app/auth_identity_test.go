@@ -2,7 +2,11 @@ package app
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha1"
 	"crypto/sha256"
+	"encoding/base32"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -89,11 +93,11 @@ func (h *identityHarness) open() {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	core.now = func() time.Time {
+	core.credentials.SetClockForTest(func() time.Time {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		return h.clock
-	}
+	})
 	h.core = core
 	if h.handler, err = httpapi.New(core, identityOrigin); err != nil {
 		h.t.Fatal(err)
@@ -207,7 +211,7 @@ func (h *identityHarness) enrol(c *http.Cookie) ([]byte, []string) {
 }
 
 func (h *identityHarness) code(secret []byte, offset int64) string {
-	return hotp(secret, uint64(totpStep(h.core.now())+offset), totpDigits)
+	return fixtureTOTPCode(secret, h.core.clock().Add(time.Duration(offset)*totpPeriod*time.Second))
 }
 
 func (h *identityHarness) audit(action string) []*ent.AuditEvent {
@@ -466,7 +470,8 @@ func TestAPIKeysAreHashedShownOnceScopedAndRevocable(t *testing.T) {
 	h.expect(w, 201, "")
 	short := decode[struct{ Secret string }](t, w).Secret
 	shortID, _, _ := identity.ParseBearer(short, identity.ApiKeyPrefix)
-	if _, err := h.core.store.State.DB.ExecContext(t.Context(), "UPDATE api_keys SET expires_at = ? WHERE id = ?", time.Now().Add(-time.Minute).UTC(), shortID); err != nil {
+	expirySQL := store.Bind(h.core.store.IsPostgres(), "UPDATE api_keys SET expires_at = ? WHERE id = ?")
+	if _, err := h.core.store.State.DB.ExecContext(t.Context(), expirySQL, time.Now().Add(-time.Minute).UTC(), shortID); err != nil {
 		t.Fatal(err)
 	}
 	h.expect(h.send("GET", "/api/v1/items", "", keyCredential("X-Api-Key", short)), 401, "credential_expired")
@@ -784,4 +789,33 @@ const (
 	throttleWindow        = 15 * time.Minute
 	throttleUserThreshold = 5
 	throttleIPThreshold   = 30
+)
+
+// TOTP fixtures use the RFC 6238 defaults implemented by a client.
+const (
+	totpPeriod              = 30
+	totpSecretBytes         = 20
+	recoveryCodeCount       = 10
+	bootstrapSecretLifetime = time.Hour
+	setupClaimLifetime      = 10 * time.Minute
+	remotePairingLifetime   = 10 * time.Minute
+	nativeExchangeLifetime  = 60 * time.Second
+)
+
+var base32NoPad = base32.StdEncoding.WithPadding(base32.NoPadding)
+
+func fixtureTOTPCode(secret []byte, now time.Time) string {
+	mac := hmac.New(sha1.New, secret)
+	var counter [8]byte
+	binary.BigEndian.PutUint64(counter[:], uint64(now.Unix()/totpPeriod))
+	mac.Write(counter[:])
+	sum := mac.Sum(nil)
+	offset := sum[len(sum)-1] & 0x0f
+	value := binary.BigEndian.Uint32(sum[offset:offset+4]) & 0x7fffffff
+	return fmt.Sprintf("%06d", value%1_000_000)
+}
+
+const (
+	devicePrefix          = "brd_"
+	maxLivePairingSecrets = 10
 )

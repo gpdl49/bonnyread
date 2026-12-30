@@ -101,9 +101,9 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 }
 
 func (app *App) housekeepingModule() housekeepingmodule.Module {
-	now := app.now
-	if now == nil {
-		now = time.Now
+	now := time.Now
+	if app.credentials != nil {
+		now = app.credentials.Clock()
 	}
 	return housekeepingmodule.Module{Service: app.housekeeping, Store: app.store, StateDir: app.stateDir, BackupKind: (backupservice.Args{}).Kind(), Now: now, Hooks: app.housekeepingHooks(now)}
 }

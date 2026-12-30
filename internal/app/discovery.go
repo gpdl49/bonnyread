@@ -35,7 +35,7 @@ func (app *App) Discover(ctx context.Context, operation string, query requestapi
 	}
 	p := requestPrincipal(ctx)
 	if err := httpapi.AuthorizeDiscover(p, kind); err != nil {
-		return gen.DiscoveryPage{}, app.recordRequestDenied(ctx, operation, err)
+		return gen.DiscoveryPage{}, requestapi.RecordDenied(ctx, app.AuditDenied, operation, err)
 	}
 	if query.Page == 0 {
 		query.Page = 1

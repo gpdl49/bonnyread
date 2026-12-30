@@ -296,10 +296,10 @@ func (app *Service) LoginTOTP(ctx context.Context, challenge, code, recoveryCode
 		method := "password+totp"
 		var ok bool
 		if code != "" {
-			ok, err = app.useTOTP(ctx, tx.Catalog, u.ID, code, now)
+			ok, err = useTOTP(ctx, tx.Catalog, u.ID, code, now)
 		} else {
 			method = "password+recovery_code"
-			ok, err = app.useRecoveryCode(ctx, tx.Catalog, u.ID, recoveryCode, now)
+			ok, err = useRecoveryCode(ctx, tx.Catalog, u.ID, recoveryCode, now)
 		}
 		if err != nil {
 			return err
@@ -466,6 +466,6 @@ func NewBoundPasswordHash(ctx context.Context, password string) (string, error) 
 // OwnerExists reports whether first-Owner setup is complete. Every user path
 // (bootstrap, local pairing, setup URL) creates an Owner first, so any user
 // means setup is done.
-func OwnerExists(ctx context.Context, client *ent.Client) (bool, error) {
+func ownerExists(ctx context.Context, client *ent.Client) (bool, error) {
 	return client.User.Query().Exist(ctx)
 }

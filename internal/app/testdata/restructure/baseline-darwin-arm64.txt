@@ -464,7 +464,6 @@
   TestLibraryScanReconcilesRootWithoutTouchingFiles
   TestLibraryScanScopes
   TestLibraryWatchLeaseHandoverOnOneDatabase
-  TestLocalPairingAuthorizationBindingAndExpiry
   TestLocalPairingConcurrentFirstOwner
   TestLocalPairingListenerAndDeviceLifecycle
   TestLocalPairingTOTPAtomicity
@@ -523,14 +522,12 @@
   TestNativeOIDCStartValidation
   TestNativePasswordSignInReturnsDeviceCredential
   TestNativePasswordSignInWithTOTP
-  TestNormalisePairingCode
   TestNotificationEmailTargetsAndTemplates
   TestNotificationMessageTargets
   TestNotificationScriptRequiresUnscopedOwner
   TestOIDCBootstrapOwner
   TestOIDCLogout
   TestOIDCSignInGroupSync
-  TestOTPAuthURIAndRecoveryCodes
   TestOnlineBreachedPasswordCheck
   TestOnlineBreachedPasswordFailureFallsBack
   TestOpenReturnsSetupError
@@ -660,8 +657,6 @@
   TestTOTPCodeChecksAreThrottled
   TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes
   TestTOTPMandatoryForOwnerWhenNotLoopbackOnly
-  TestTOTPMatchesRFC6238AppendixB
-  TestTOTPToleranceIsOneStep
   TestTVAbsentFromMovieRootsAndPermissionDefaults
   TestTVAutograb
   TestTVAutograbCommitsPack
@@ -1066,7 +1061,12 @@
 [internal/domain/importing/fileclass]
   TestOf
 [internal/domain/identity]
+  TestLocalPairingAuthorizationBindingAndExpiry
+  TestNormalisePairingCode
+  TestOTPAuthURIAndRecoveryCodes
   TestPermissionVocabulary
+  TestTOTPMatchesRFC6238AppendixB
+  TestTOTPToleranceIsOneStep
 [internal/domain/identity/access]
   TestAllowsAndCap
   TestAuthorizeAppliesCredentialCapAndOwnership

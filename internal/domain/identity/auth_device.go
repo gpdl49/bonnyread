@@ -1,16 +1,14 @@
-package app
+package identity
 
 import (
 	"context"
 	"crypto/subtle"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	entsql "entgo.io/ent/dialect/sql"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -23,20 +21,20 @@ const (
 	deviceIdleLifetime = 90 * 24 * time.Hour
 )
 
-func (app *App) issueLocalDevice(ctx context.Context, tx *store.Tx, log *identity.AuditSink, u *ent.User, device httpapi.LocalDevice) (string, error) {
+func (app *LocalSignIn) issueLocalDevice(ctx context.Context, tx *store.Tx, log *AuditSink, u *ent.User, device LocalDevice) (string, error) {
 	return app.issueDevice(ctx, tx, log, u, device.Name, "local_endpoint", nil)
 }
 
 // issueDevice creates a device credential for u, optionally capped (IAM-051),
 // and records `pairing.claimed` with the pairing method.
-func (app *App) issueDevice(ctx context.Context, tx *store.Tx, log *identity.AuditSink, u *ent.User, name, method string, permissionCap []string) (string, error) {
-	id, secret, err := identity.NewBearerSecret()
+func (app *LocalSignIn) issueDevice(ctx context.Context, tx *store.Tx, log *AuditSink, u *ent.User, name, method string, permissionCap []string) (string, error) {
+	id, secret, err := NewBearerSecret()
 	if err != nil {
 		return "", err
 	}
 	now := app.now().UTC()
 	if err := tx.Catalog.DeviceCredential.Create().SetID(id).SetUserID(u.ID).SetName(name).SetCap(permissionCap).
-		SetSecretHash(identity.BearerSecretHash(secret)).SetHint(secret[:4]).SetCreatedAt(now).SetLastUsedAt(now).
+		SetSecretHash(BearerSecretHash(secret)).SetHint(secret[:4]).SetCreatedAt(now).SetLastUsedAt(now).
 		SetPrincipalVersion(u.PrincipalVersion).Exec(ctx); err != nil {
 		return "", err
 	}
@@ -44,7 +42,7 @@ func (app *App) issueDevice(ctx context.Context, tx *store.Tx, log *identity.Aud
 	if permissionCap != nil {
 		diff["cap"] = permissionCap
 	}
-	if err := log.Record(identity.AuditRecord{
+	if err := log.Record(AuditRecord{
 		Action: "pairing.claimed", TargetType: "device", TargetID: id, Outcome: auditevent.OutcomeOk,
 		ActorUser: u, ActorCredential: id, ActorCredentialKind: auditevent.ActorCredentialKindDevice,
 		Diff: diff,
@@ -54,8 +52,8 @@ func (app *App) issueDevice(ctx context.Context, tx *store.Tx, log *identity.Aud
 	return devicePrefix + id + "_" + secret, nil
 }
 
-func (app *App) authenticateDevice(ctx context.Context, value string) (access.Principal, error) {
-	id, secret, ok := identity.ParseBearer(value, devicePrefix)
+func (app *LocalSignIn) AuthenticateDevice(ctx context.Context, value string) (access.Principal, error) {
+	id, secret, ok := ParseBearer(value, devicePrefix)
 	if !ok {
 		return access.Principal{}, nil
 	}
@@ -66,7 +64,7 @@ func (app *App) authenticateDevice(ctx context.Context, value string) (access.Pr
 	if err != nil {
 		return access.Principal{}, err
 	}
-	if subtle.ConstantTimeCompare(device.SecretHash, identity.BearerSecretHash(secret)) != 1 {
+	if subtle.ConstantTimeCompare(device.SecretHash, BearerSecretHash(secret)) != 1 {
 		return access.Principal{}, nil
 	}
 	// Check the current credential and principal versions together so a
@@ -102,8 +100,8 @@ func (app *App) authenticateDevice(ctx context.Context, value string) (access.Pr
 	if device.Cap != nil {
 		principal.Cap = append([]string{}, device.Cap...)
 	}
-	if app.totpRequired(u) {
-		enrolled, err := identity.TotpEnrolled(ctx, app.store.Catalog, u.ID)
+	if app.credentials.totpRequired(u) {
+		enrolled, err := TotpEnrolled(ctx, app.store.Catalog, u.ID)
 		if err != nil {
 			return access.Principal{}, err
 		}

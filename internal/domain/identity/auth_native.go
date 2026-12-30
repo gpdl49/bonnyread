@@ -1,4 +1,4 @@
-package app
+package identity
 
 import (
 	"context"
@@ -12,9 +12,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
@@ -30,8 +27,6 @@ import (
 
 const nativeExchangeLifetime = 60 * time.Second
 
-var _ httpapi.NativeSignInBackend = (*App)(nil)
-
 type nativeExchange struct {
 	Token     string `json:"t"`
 	Challenge string `json:"c"`
@@ -40,11 +35,11 @@ type nativeExchange struct {
 
 // NativeDevice converts a session created moments ago by a sign-in into a
 // device credential (audited as pairing.claimed with the sign-in method).
-func (app *App) NativeDevice(ctx context.Context, sessionToken, device, method string) (string, error) {
+func (app *LocalSignIn) NativeDevice(ctx context.Context, sessionToken, device, method string) (string, error) {
 	var credential string
 	refused := false
-	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
-		row, err := tx.Catalog.Session.Get(ctx, identity.TokenHash(sessionToken))
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *AuditSink) error {
+		row, err := tx.Catalog.Session.Get(ctx, TokenHash(sessionToken))
 		if ent.IsNotFound(err) {
 			refused = true
 			return nil
@@ -80,32 +75,32 @@ func (app *App) NativeDevice(ctx context.Context, sessionToken, device, method s
 }
 
 // StartNativeOIDC starts an OIDC sign-in whose callback answers the app.
-func (app *App) StartNativeOIDC(ctx context.Context, slug, redirect, codeChallenge string) (identity.OIDCStart, error) {
+func (app *LocalSignIn) StartNativeOIDC(ctx context.Context, slug, redirect, codeChallenge string) (OIDCStart, error) {
 	if redirect == "" || codeChallenge == "" {
-		return identity.OIDCStart{}, problem(422, "validation_failed", "A native sign-in needs a redirect and a code challenge.")
+		return OIDCStart{}, problem(422, "validation_failed", "A native sign-in needs a redirect and a code challenge.")
 	}
-	value, err := app.federation.StartOIDCWithRedirect(ctx, slug, redirect, codeChallenge)
-	return value, httpapi.IdentityProblem(err)
+	value, err := app.federation.startOIDC(ctx, slug, redirect, codeChallenge)
+	return value, err
 }
 
 // NativeOIDCRedirect reads the native redirect from a valid state cookie.
-func (app *App) NativeOIDCRedirect(ctx context.Context, cookie string) (string, string) {
+func (app *LocalSignIn) NativeOIDCRedirect(ctx context.Context, cookie string) (string, string) {
 	if cookie == "" {
 		return "", ""
 	}
-	key, err := app.federation.OIDCStateKey(ctx)
+	key, err := app.federation.oidcStateKey(ctx)
 	if err != nil {
 		return "", ""
 	}
-	login, ok := identity.OpenOIDCLogin(key, cookie, app.now())
+	login, ok := openOIDCLogin(key, cookie, app.now())
 	if !ok || login.Redirect == "" || login.Challenge == "" {
 		return "", ""
 	}
 	return login.Redirect, login.Challenge
 }
 
-func (app *App) nativeExchangeAEAD(ctx context.Context) (cipher.AEAD, error) {
-	stateKey, err := app.federation.OIDCStateKey(ctx)
+func (app *LocalSignIn) nativeExchangeAEAD(ctx context.Context) (cipher.AEAD, error) {
+	stateKey, err := app.federation.oidcStateKey(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +113,7 @@ func (app *App) nativeExchangeAEAD(ctx context.Context) (cipher.AEAD, error) {
 }
 
 // NativeExchangeCode seals the session of a completed native OIDC sign-in.
-func (app *App) NativeExchangeCode(ctx context.Context, sessionToken, codeChallenge string) (string, error) {
+func (app *LocalSignIn) NativeExchangeCode(ctx context.Context, sessionToken, codeChallenge string) (string, error) {
 	aead, err := app.nativeExchangeAEAD(ctx)
 	if err != nil {
 		return "", err
@@ -137,14 +132,14 @@ func (app *App) NativeExchangeCode(ctx context.Context, sessionToken, codeChalle
 
 // NativeExchange completes a native OIDC sign-in. Every failure counts
 // against the caller's IP in the sign-in limiter (IAM-058).
-func (app *App) NativeExchange(ctx context.Context, code, verifier, device string) (string, error) {
-	keys := identity.IpThrottleKeys(httpapi.RequestMetaFrom(ctx).IP)
-	retry, err := identity.ThrottleRetry(ctx, app.store.Catalog, keys, app.now().UTC())
+func (app *LocalSignIn) NativeExchange(ctx context.Context, code, verifier, device string) (string, error) {
+	keys := IpThrottleKeys(app.metadata(ctx).IP)
+	retry, err := ThrottleRetry(ctx, app.store.Catalog, keys, app.now().UTC())
 	if err != nil {
 		return "", err
 	}
 	if retry > 0 {
-		return "", httpapi.Throttled(retry)
+		return "", Throttled(retry)
 	}
 	exchange, ok, err := app.openNativeExchange(ctx, code)
 	if err != nil {
@@ -153,17 +148,17 @@ func (app *App) NativeExchange(ctx context.Context, code, verifier, device strin
 	sum := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
 	if !ok || subtle.ConstantTimeCompare([]byte(challenge), []byte(exchange.Challenge)) != 1 {
-		return "", httpapi.IdentityProblem(app.credentials.LoginDenied(ctx, nil, "oidc_native", keys, 1))
+		return "", app.credentials.LoginDenied(ctx, nil, "oidc_native", keys, 1)
 	}
 	credential, err := app.NativeDevice(ctx, exchange.Token, device, "oidc")
-	var p *httpapi.Problem
+	var p *Problem
 	if errors.As(err, &p) && p.Status == 401 {
-		return "", httpapi.IdentityProblem(app.credentials.LoginDenied(ctx, nil, "oidc_native", keys, 1))
+		return "", app.credentials.LoginDenied(ctx, nil, "oidc_native", keys, 1)
 	}
 	return credential, err
 }
 
-func (app *App) openNativeExchange(ctx context.Context, code string) (nativeExchange, bool, error) {
+func (app *LocalSignIn) openNativeExchange(ctx context.Context, code string) (nativeExchange, bool, error) {
 	aead, err := app.nativeExchangeAEAD(ctx)
 	if err != nil {
 		return nativeExchange{}, false, err

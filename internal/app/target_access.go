@@ -21,15 +21,9 @@ func requestPrincipal(ctx context.Context) access.Principal {
 	return principal
 }
 
-// authorizeTarget applies httpapi.Authorize for the request principal. A 404
-// is returned as is; a 403 becomes an access.ScopeDenied for the caller to record.
+// authorizeTarget applies the request principal to an already-resolved target.
 func authorizeTarget(ctx context.Context, permission string, target access.Target) error {
-	err := access.Authorize(requestPrincipal(ctx), permission, &target)
-	var p *access.Denial
-	if errors.As(err, &p) && p.Status == 403 {
-		return &access.ScopeDenied{Permission: permission, Detail: p.Detail}
-	}
-	return httpapi.AccessProblem(err)
+	return httpapi.AccessProblem(access.AuthorizeMutation(requestPrincipal(ctx), permission, target))
 }
 
 // recordScopeDenied turns an access.ScopeDenied into an audited 403 (IAM-091).
@@ -42,18 +36,4 @@ func (app *App) recordScopeDenied(ctx context.Context, err error) error {
 		return err
 	}
 	return problem(403, "forbidden", denied.Detail)
-}
-
-// recordRequestDenied audits a request permission denial and returns err
-// unchanged, keeping its code. Call it after the transaction has rolled back:
-// the audit entry needs its own.
-func (app *App) recordRequestDenied(ctx context.Context, operation string, err error) error {
-	var denied *httpapi.PermissionDenied
-	if !errors.As(err, &denied) {
-		return err
-	}
-	if err := app.AuditDenied(ctx, operation, denied.Permission); err != nil {
-		return err
-	}
-	return err
 }

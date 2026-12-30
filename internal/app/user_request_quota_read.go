@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -32,7 +34,7 @@ func (app *App) readRequestQuota(ctx context.Context, actor access.Principal, su
 		if named {
 			op = "getUserRequestQuota"
 		}
-		return nil, app.recordRequestDenied(ctx, op, err)
+		return nil, requestapi.RecordDenied(ctx, app.AuditDenied, op, err)
 	}
 	out := gen.RequestQuotas{}
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {

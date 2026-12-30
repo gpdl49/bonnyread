@@ -289,7 +289,7 @@ func (check metadataSourceCheck) Run(ctx context.Context) ([]health.Issue, error
 		if left > longCooldown {
 			issues = append(issues, health.Issue{Code: codeSourceDegraded, Severity: health.SeverityWarning, Subject: string(source),
 				Args: map[string]any{"source": string(source), "reason": "cooldown", "detail": reason,
-					"until": check.app.now().Add(left).UTC().Format(time.RFC3339)}})
+					"until": check.app.clock().Add(left).UTC().Format(time.RFC3339)}})
 		}
 	}
 	return issues, nil

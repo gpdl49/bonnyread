@@ -29,7 +29,7 @@ const oidcClientID, oidcClientSecret = "bonnyread-fixture", "fixture-client-secr
 func newFixtureIdP(t *testing.T, h *identityHarness) *oidctest.Provider {
 	t.Helper()
 	idp := oidctest.New(oidcClientID, oidcClientSecret)
-	idp.Now = h.core.now
+	idp.Now = h.core.clock
 	t.Cleanup(idp.Server.Close)
 	return idp
 }
@@ -367,7 +367,7 @@ func TestOIDCBootstrapOwner(t *testing.T) {
 		c.OwnerName, c.OwnerPasswordFile, c.SetupURLLog = "", "", true
 		c.BootstrapOwnerOIDCGroup, c.OIDCSeed = "bonnyread-owners", seeds
 	})
-	idp.Now = h.core.now
+	idp.Now = h.core.clock
 	if h.core.setupURLs.enabled {
 		t.Fatal("the setup URL is enabled with BOOTSTRAP_OWNER_OIDC_GROUP")
 	}

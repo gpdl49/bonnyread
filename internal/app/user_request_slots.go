@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -18,7 +20,7 @@ import (
 func (app *App) ListMyRequestSlots(ctx context.Context, kind string) (gen.RequestSlotList, error) {
 	p := httpapi.RequestMetaFrom(ctx).Principal
 	if err := httpapi.AuthorizeRequestHandoff(p, kind); err != nil {
-		return gen.RequestSlotList{}, app.recordRequestDenied(ctx, "listMyRequestSlots", err)
+		return gen.RequestSlotList{}, requestapi.RecordDenied(ctx, app.AuditDenied, "listMyRequestSlots", err)
 	}
 	roles := httpapi.RequestCreateRoles(p, kind)
 	holds := func(allowed []string) bool {

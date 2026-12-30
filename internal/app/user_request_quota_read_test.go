@@ -25,7 +25,7 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 	f := newTVImportFixture(t, db)
 	app, c := f.app, f.app.store.Catalog
 	now := time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC)
-	app.now = func() time.Time { return now }
+	app.credentials.SetClockForTest(func() time.Time { return now })
 	for _, id := range []string{"alice", "bob"} {
 		c.User.Create().SetID(id).SetKind("human").SetUsername(id).SetUsernameFolded(id).SetRole("owner").SaveX(ctx)
 		c.RoleAssignment.Create().SetUserID(id).SetRole("requester").SetSource("manual").SaveX(ctx)

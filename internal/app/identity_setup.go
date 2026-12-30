@@ -8,6 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/localpeer"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -49,7 +52,6 @@ func (app *App) setupIdentity(config Config) error {
 		app.localHTTPURL = "http://127.0.0.1:7979"
 	}
 	app.localHTTPURL = strings.TrimRight(app.localHTTPURL, "/") + config.MountPath
-	app.now = time.Now
 	app.setupURLs.log, app.setupURLs.out = config.SetupURLLog, os.Stdout
 	var err error
 	app.auditRetentionDays, err = identity.AuditRetention(config.AuditRetentionDays)
@@ -57,21 +59,27 @@ func (app *App) setupIdentity(config Config) error {
 		return err
 	}
 	app.credentials = identity.NewService(app.store, app.auditTransact, identity.ServiceInputs{
-		Metadata: httpapi.AuditMetadata, Now: app.clock, LoopbackOnly: app.serverLoopbackOnly,
-		CloseSessions: httpapi.CloseSessionStreams, UseTOTP: useTOTP, UseRecoveryCode: useRecoveryCode,
-		BreachedURL: func() string { return app.breachedOnlineURL },
+		Metadata: httpapi.AuditMetadata, Now: time.Now, LoopbackOnly: app.serverLoopbackOnly,
+		CloseSessions: httpapi.CloseSessionStreams,
 	})
 	app.federation = identity.NewFederation(app.credentials, identity.FederationInputs{
 		LocalHTTPURL: app.localHTTPURL, ServerID: app.ServerID, Version: BuildVersion,
 		BootstrapGroup: config.BootstrapOwnerOIDCGroup, OIDCHTTPClient: config.OIDCHTTPClient,
 		PlexTVOrigin: config.PlexTVOrigin, CallContext: callContext,
 	})
+	app.localSignIn = identity.NewLocalSignIn(app.credentials, app.federation, identity.LocalInputs{
+		Server:       func() *ent.Server { return app.server },
+		SetServer:    func(server *ent.Server) { app.server = server },
+		Controller:   func() identity.LANController { return app.lan },
+		LocalHTTPURL: app.localHTTPURL, SetupEnabled: func() bool { return app.setupURLs.enabled }, Peer: localpeer.FromContext,
+		CallContext: callContext,
+	})
 	return nil
 }
 
 func (app *App) clock() time.Time {
-	if app.now != nil {
-		return app.now()
+	if app.credentials != nil {
+		return app.credentials.Now()
 	}
 	return time.Now()
 }

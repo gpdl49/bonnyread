@@ -436,7 +436,7 @@ func TestLoginThrottleIsDatabaseBacked(t *testing.T) {
 	// name. The first 29 are counted directly to keep the test fast.
 	for i := range throttleIPThreshold - 1 {
 		if err := h.core.store.Transact(t.Context(), func(tx *store.Tx) error {
-			return identity.ThrottleFail(t.Context(), tx.Catalog, identity.ThrottleKeys("10.0.3.1", fmt.Sprintf("spray-%d", i)), 1, h.core.now().UTC())
+			return identity.ThrottleFail(t.Context(), tx.Catalog, identity.ThrottleKeys("10.0.3.1", fmt.Sprintf("spray-%d", i)), 1, h.core.clock().UTC())
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -453,7 +453,7 @@ func TestLoginThrottleIsDatabaseBacked(t *testing.T) {
 	h.advance(throttleWindow)
 	h.expect(login("10.0.3.1", "fixture-owner", identityPassword), 204, "")
 	h.expect(login("10.0.1.1", "nobody-here", "wrong password"), 401, "invalid_credentials")
-	deleted, err := h.core.credentials.PruneLoginThrottles(t.Context(), h.core.now().Add(throttleWindow+time.Second))
+	deleted, err := h.core.credentials.PruneLoginThrottles(t.Context(), h.core.clock().Add(throttleWindow+time.Second))
 	if err != nil || deleted == 0 {
 		t.Fatalf("prune deleted %d (%v)", deleted, err)
 	}

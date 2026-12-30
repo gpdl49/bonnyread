@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/base32"
 	"encoding/base64"
 	"slices"
 	"strings"
@@ -36,7 +35,7 @@ func NewBearerSecret() (id, secret string, err error) {
 	if _, err := rand.Read(raw); err != nil {
 		return "", "", err
 	}
-	id = strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw))
+	id = strings.ToLower(base32NoPad.EncodeToString(raw))
 	random := make([]byte, 32)
 	if _, err := rand.Read(random); err != nil {
 		return "", "", err

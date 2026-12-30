@@ -38,7 +38,7 @@ type FederationInputs struct {
 func NewFederation(credentials *Service, inputs FederationInputs) *Federation {
 	return &Federation{
 		store: credentials.store, credentials: credentials, auditTransact: credentials.auditTransact,
-		metadata: credentials.metadata, now: credentials.now, localHTTPURL: inputs.LocalHTTPURL,
+		metadata: credentials.metadata, now: credentials.Now, localHTTPURL: inputs.LocalHTTPURL,
 		serverID: inputs.ServerID, version: inputs.Version, callContext: inputs.CallContext,
 		oidc:         oidcRegistry{bootstrapGroup: inputs.BootstrapGroup, client: inputs.OIDCHTTPClient},
 		mediaServers: mediaServerRegistry{plexOrigin: inputs.PlexTVOrigin},
@@ -83,3 +83,7 @@ type ForwardAuthAssertion struct {
 	Email  string
 	Name   string
 }
+
+type OIDCSummary struct{ Slug, DisplayName string }
+
+type MediaServerSummary struct{ ID, Name, Kind string }
