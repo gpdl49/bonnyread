@@ -74,3 +74,11 @@ func (s *Search) AuthorizedSearch(ctx context.Context, catalog *ent.Client, perm
 	}
 	return search, nil
 }
+
+func (s *Search) AuthorizeGrab(ctx context.Context, catalog *ent.Client, id string) (*ent.TVSearch, error) {
+	return s.AuthorizedSearch(ctx, catalog, GrabPermission, id)
+}
+
+func (s *Search) AuthorizeSearch(ctx context.Context, id string) (*ent.TVSearch, error) {
+	return s.AuthorizedSearch(ctx, s.db.Catalog, SearchPermission, id)
+}

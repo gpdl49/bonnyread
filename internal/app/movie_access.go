@@ -10,7 +10,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
-// R8d moves these HTTP principal and error bindings to the API edge.
 func authorizeMovie(ctx context.Context, client *ent.Client, permission string, m *catalogrow.Movie) error {
 	return httpapi.AccessProblem(moviecatalog.Authorize(ctx, client, requestPrincipal(ctx), permission, m))
 }

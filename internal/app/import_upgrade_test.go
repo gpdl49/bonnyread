@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"os"
 	"path/filepath"
@@ -174,7 +175,7 @@ func TestTVImportUpgradeRetiresOldFile(t *testing.T) {
 				// Crash after the new file is published, before Record.
 				interrupted := errors.New("synthetic interruption")
 				roots.interrupt = interrupted
-				work := f.start(tvImportAction)
+				work := f.start(workflow.TVImportAction)
 				if err := f.work(work); !errors.Is(err, interrupted) {
 					t.Fatalf("interrupted import: %v", err)
 				}
@@ -262,7 +263,7 @@ func TestTVImportUpgradeRetiresOldFile(t *testing.T) {
 				}
 				// Clean replays.
 				f.must(f.app.store.Transact(t.Context(), func(tx *store.Tx) error {
-					_, err := f.app.enqueue(t.Context(), tx, workArgs{Action: importing.RetireCleanAction, Target: row.ID}, 0)
+					_, err := f.app.enqueue(t.Context(), tx, workflow.Args{Action: importing.RetireCleanAction, Target: row.ID}, 0)
 					return err
 				}))
 				f.run(importing.RetireCleanAction)
@@ -276,7 +277,7 @@ func TestTVImportUpgradeRetiresOldFile(t *testing.T) {
 func TestTVImportUpgradeReplacesSamePath(t *testing.T) {
 	f, _, row := journaledTVFixture(t, store.DatabaseConfig{})
 	old := f.seedEpisodeFile(row.LibraryPath, "HDTV-1080p")
-	f.run(tvImportAction)
+	f.run(workflow.TVImportAction)
 	f.want(download.PhaseImported, "library_file_recorded")
 	if content, err := os.ReadFile(f.destination(row)); err != nil || string(content) != tvImportContent {
 		t.Errorf("file at the shared path = %q, %v", content, err)
@@ -302,7 +303,7 @@ func TestTVImportRefusesNonUpgrade(t *testing.T) {
 	// The existing file's name says WEB-DL. An old scan's stale stored
 	// quality must not make an equal release look like an upgrade.
 	old := f.seedEpisodeFile("shows/tvdb-101/Season 01/Harbor.Signal.S01E02.1080p.WEB-DL.mkv", "HDTV-1080p")
-	f.run(tvImportAction)
+	f.run(workflow.TVImportAction)
 	f.want(download.PhaseImported, "not_an_upgrade")
 	wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomeNotWanted, "")
 	if roots.commits != 0 {
@@ -351,7 +352,7 @@ func TestTVImportUpgradeRestoresOnFailure(t *testing.T) {
 	old := f.seedEpisodeFile("shows/tvdb-101/Season 01/Harbor.Signal.S01E02.1080p.HDTV.mkv", "")
 	failed := errors.New("synthetic link failure")
 	roots.mediaRoots = &failPublish{mediaRoots: roots.mediaRoots, err: failed}
-	if err := f.work(f.start(tvImportAction)); !errors.Is(err, failed) {
+	if err := f.work(f.start(workflow.TVImportAction)); !errors.Is(err, failed) {
 		t.Fatalf("import = %v", err)
 	}
 	if content, err := os.ReadFile(filepath.Join(f.library, filepath.FromSlash(old.Path))); err != nil || string(content) != upgradeOldContent {

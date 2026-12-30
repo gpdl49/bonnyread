@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -117,7 +118,7 @@ func TestClientActionFinalFailureDuringObservation(t *testing.T) {
 		row := newStoppedDownload(t, app)
 
 		f := &tvWorkerFixture{tvImportFixture: tvImportFixture{T: t, app: app}, row: row}
-		work := f.startTorrent(tvObserveAction, torrenttransport.MovieClientID)
+		work := f.startTorrent(workflow.TVObserveAction, torrenttransport.MovieClientID)
 		args := downloads.ClientActionArgs{Client: torrenttransport.MovieClientID, Download: row.ID, Action: downloads.ClientStop, Condition: "no_seeders"}
 		f.must(app.downloadWorkers().RecordClientActionFailed(ctx, args, errors.New("synthetic rejection")))
 

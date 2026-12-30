@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -150,7 +151,7 @@ func TestTVRootMarkerHealth(t *testing.T) {
 			})
 			found := f.issues(tvRootHealthCheckID, "download_client")
 			issue := found[tvRootHealthCheckID]
-			if len(found) != 1 || issue.Code != health.CodeRootUnavailable || issue.Subject != "root_folder:"+tvMonitoringRootID ||
+			if len(found) != 1 || issue.Code != health.CodeRootUnavailable || issue.Subject != "root_folder:"+tv.MonitoringRootID ||
 				issue.Severity != gen.HealthError || issue.NodeId == nil || issue.Args["reason"] != test.reason {
 				t.Errorf("issues = %+v, want one %s", found, test.reason)
 			}

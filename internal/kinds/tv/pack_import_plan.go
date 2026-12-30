@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv/importplan"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
@@ -31,7 +32,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/tvimportplan"
 )
 
 type PackImportSnapshot struct {

@@ -133,3 +133,6 @@ func (s *Search) ReadSeasonSearchJob(ctx context.Context, jobID, requester strin
 	}
 	return job, nil
 }
+func (*Search) ScopeSeasonReplay(key, hash string, args workflow.Args) (string, string) {
+	return ScopeSeasonReplay(key, hash, args)
+}

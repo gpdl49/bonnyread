@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -309,7 +310,7 @@ func TestBlackholeMagnetFileAndMaxAgeNotify(t *testing.T) {
 		}
 		assertFile(t, filepath.Join(watch, id+".torrent"), false)
 		// Later observations keep the condition without notifying again.
-		time.Sleep(2 * observationDelay)
+		time.Sleep(2 * workflow.ObservationDelay)
 		notified := app.store.Catalog.Event.Query().Where(event.TopicEQ("notifications"), event.TypeEQ(contract.ManualInteraction)).CountX(ctx)
 		if notified != 1 {
 			t.Fatalf("max_age notifications = %d, want 1", notified)

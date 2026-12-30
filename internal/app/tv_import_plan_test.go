@@ -91,12 +91,12 @@ func newTVImportFixture(t *testing.T, database store.DatabaseConfig, extraEpisod
 	profile := app.store.Catalog.QualityProfile.Query().AllX(ctx)
 	f := tvImportFixture{T: t, app: app, web: h, library: library, series: series.ID}
 	for _, row := range profile {
-		if row.Name != tvMonitoringProfileName {
+		if row.Name != tv.MonitoringProfileName {
 			continue
 		}
 		err = app.store.Transact(ctx, func(tx *store.Tx) error {
 			f.slot, _, err = tvcatalog.SetTVEpisodeMonitoring(ctx, tx, model.TVMonitoringInput{SeriesID: series.ID, EpisodeID: episode.ID,
-				QualityProfileID: row.ID, RootFolderID: tvMonitoringRootID, SlotDefinitionID: tvMonitoringSlotID, Path: "shows/tvdb-101", Monitored: true})
+				QualityProfileID: row.ID, RootFolderID: tv.MonitoringRootID, SlotDefinitionID: tv.MonitoringSlotID, Path: "shows/tvdb-101", Monitored: true})
 			return err
 		})
 	}
@@ -183,7 +183,7 @@ func TestTVImportPlan(t *testing.T) {
 		journal, err := f.plan(payload)
 		f.must(err)
 		digest := sha256.Sum256([]byte(tvImportContent))
-		want := store.TVImportJournal{RootFolderID: tvMonitoringRootID, SourcePath: nzbfast.TVCategory + "/" + row.ID + "/" + tvImportFile,
+		want := store.TVImportJournal{RootFolderID: tv.MonitoringRootID, SourcePath: nzbfast.TVCategory + "/" + row.ID + "/" + tvImportFile,
 			LibraryPath: "shows/tvdb-101/Season 1/" + tvImportName, SHA256: hex.EncodeToString(digest[:]), SizeBytes: int64(len(tvImportContent))}
 		if journal != want {
 			t.Fatalf("journal = %+v, want %+v", journal, want)
@@ -257,11 +257,11 @@ func TestTVImportPlanDestinations(t *testing.T) {
 		}
 	}
 	const series = "shows/tvdb-101/"
-	f.must(catalog.SlotDefinition.UpdateOneID(tvMonitoringSlotID).SetSeasonFolder(false).Exec(ctx))
+	f.must(catalog.SlotDefinition.UpdateOneID(tv.MonitoringSlotID).SetSeasonFolder(false).Exec(ctx))
 	expect("slot definition preference", tvImportRelease, tvImportFile, series+tvImportName)
 	f.must(f.place.Update().SetSeasonFolder(true).Exec(ctx))
 	expect("title slot preference", tvImportRelease, tvImportFile, series+"Season 1/"+tvImportName)
-	f.must(catalog.SlotDefinition.UpdateOneID(tvMonitoringSlotID).ClearSeasonFolder().Exec(ctx))
+	f.must(catalog.SlotDefinition.UpdateOneID(tv.MonitoringSlotID).ClearSeasonFolder().Exec(ctx))
 	f.must(f.place.Update().ClearSeasonFolder().Exec(ctx))
 	expect("default preference", tvImportRelease, tvImportFile, series+"Season 1/"+tvImportName)
 	expect("obfuscated file", tvImportRelease, "b7e2f9047c1d4a5e9f3056a8c2d1e0f4.mkv", series+"Season 1/"+tvImportName)
@@ -387,7 +387,7 @@ func TestTVImportPlanRejections(t *testing.T) {
 	readOnly := catalog.RootFolder.Create().SetID("tv-read-only").SetPath(other).SetMediaKind("tv").SetMarker(uuid.New()).SetReadOnly(true).SaveX(ctx)
 	reject("read-only root", tv.ErrImportRoot,
 		func() error { return f.place.Update().SetRootFolderID(readOnly.ID).Exec(ctx) },
-		func() error { return f.place.Update().SetRootFolderID(tvMonitoringRootID).Exec(ctx) })
+		func() error { return f.place.Update().SetRootFolderID(tv.MonitoringRootID).Exec(ctx) })
 	_, err = f.plan(payload)
 	f.must(err)
 

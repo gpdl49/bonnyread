@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
@@ -226,7 +227,7 @@ func TestAutograbGrabsOnceWhenTwoJobsRaceOnOneSlot(t *testing.T) {
 		t.Fatalf("winner decision: %+v", winner)
 	}
 	// The grab enqueued the submission through the interactive grab path.
-	jobs, err := h.app.store.Queue.JobList(h.ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()))
+	jobs, err := h.app.store.Queue.JobList(h.ctx, river.NewJobListParams().Kinds(workflow.Args{}.Kind()))
 	if err != nil || len(jobs.Jobs) != 1 {
 		t.Fatalf("submit jobs: %d %v", len(jobs.Jobs), err)
 	}

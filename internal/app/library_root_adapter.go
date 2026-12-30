@@ -2,8 +2,7 @@ package app
 
 import (
 	"context"
-
-	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/kinds/movie"
 
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 
@@ -37,16 +36,8 @@ func rootBootstrapConfig(config Config) libraryroots.BootstrapConfig {
 	}
 }
 
-// R8d composes the root bootstrap hooks.
 func (app *App) setupRootFolders(ctx context.Context, config Config) error {
-	err := app.rootService().Setup(ctx, rootBootstrapConfig(config), libraryroots.BootstrapHooks{
-		SetupTVRoot: app.setupTVMonitoringRoot,
-		EnsureMovieSlot: func(ctx context.Context, tx *store.Tx) error {
-			_, err := moviecatalog.EnsureMovieRequestSlot(ctx, tx, Slot)
-			return err
-		},
-		EnsureTVSlot: app.ensureTVRequestSlot, TVMonitoringRootID: tvMonitoringRootID,
-	})
+	err := app.rootService().Setup(ctx, rootBootstrapConfig(config), movie.RootBootstrap{}, app.tvMonitoringRoot())
 	return httpapi.RootProblem(err)
 }
 

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
@@ -52,14 +53,14 @@ func TestTVLibraryScanReconciles(t *testing.T) {
 			other:     "another series",
 		})
 		f.must(core.store.Transact(ctx, func(tx *store.Tx) error {
-			_, err := tvcatalog.RecordTVFileInPlace(ctx, tx, tvcatalog.TVFileInput{RootID: tvMonitoringRootID, Path: existing, SizeBytes: 11,
+			_, err := tvcatalog.RecordTVFileInPlace(ctx, tx, tvcatalog.TVFileInput{RootID: tv.MonitoringRootID, Path: existing, SizeBytes: 11,
 				Source: catalogfile.SourceImport, TitleSlotID: f.place.ID, EpisodeIDs: []int64{f.info.ID}})
 			return err
 		}))
 		scan := func() libraryscan.Counts {
 			t.Helper()
-			f.must(core.scanService().Run(ctx, scanning.Args{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}))
-			row := catalog.LibraryScan.GetX(ctx, tvMonitoringRootID)
+			f.must(core.scanService().Run(ctx, scanning.Args{RootID: tv.MonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerManual}))
+			row := catalog.LibraryScan.GetX(ctx, tv.MonitoringRootID)
 			if row.Status != scanrow.StatusCompleted {
 				t.Fatalf("scan status = %s %s", row.Status, row.Error)
 			}
@@ -159,7 +160,7 @@ func TestTVLibraryScanReconciles(t *testing.T) {
 		f.must(err)
 		found := false
 		for _, root := range scans.Roots {
-			if root.RootId == tvMonitoringRootID {
+			if root.RootId == tv.MonitoringRootID {
 				found = root.MediaKind != nil && *root.MediaKind == gen.LibraryMediaKindTv
 			}
 		}

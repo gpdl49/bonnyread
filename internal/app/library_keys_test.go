@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"testing"
 	"time"
 
@@ -40,9 +41,9 @@ func TestPlatformLibraryKeys(t *testing.T) {
 		attemptOn := func(node *App, action string) *attempt {
 			nextID++
 			now := time.Now()
-			return &attempt{app: node, job: &river.Job[workArgs]{
+			return &attempt{app: node, job: &river.Job[workflow.Args]{
 				JobRow: &rivertype.JobRow{ID: nextID, Attempt: 1, AttemptedAt: &now},
-				Args:   workArgs{Action: action},
+				Args:   workflow.Args{Action: action},
 			}}
 		}
 		committed := func(work *attempt) error {
@@ -50,7 +51,7 @@ func TestPlatformLibraryKeys(t *testing.T) {
 		}
 
 		// One node imports the title; the other's attempt snoozes.
-		first, second := attemptOn(one, "import"), attemptOn(two, tvImportAction)
+		first, second := attemptOn(one, "import"), attemptOn(two, workflow.TVImportAction)
 		firstCtx, err := first.holdTitle(ctx, 42)
 		if err != nil {
 			t.Fatal(err)
@@ -130,19 +131,19 @@ func TestPlatformLibraryKeys(t *testing.T) {
 // TestLibraryActionsUseIOQueue checks IMP-093's queue placement.
 func TestLibraryActionsUseIOQueue(t *testing.T) {
 	for _, action := range []string{
-		"import", tvImportAction, releaseSourceAction, tvReleaseSourceAction,
+		"import", workflow.TVImportAction, workflow.ReleaseSourceAction, workflow.TVReleaseSourceAction,
 		importing.RetireCleanAction, importing.WriteMetadataAction, importing.TVWriteMetadataAction, "reindex",
 	} {
-		if got := workQueue(workArgs{Action: action}); got != ioQueue {
-			t.Errorf("%s runs in %q, want %q", action, got, ioQueue)
+		if got := workQueue(workflow.Args{Action: action}); got != workflow.IOQueue {
+			t.Errorf("%s runs in %q, want %q", action, got, workflow.IOQueue)
 		}
 	}
-	if got := (tv.PackImportArgs{}).InsertOpts().Queue; got != ioQueue {
-		t.Errorf("tv_pack_import runs in %q, want %q", got, ioQueue)
+	if got := (tv.PackImportArgs{}).InsertOpts().Queue; got != workflow.IOQueue {
+		t.Errorf("tv_pack_import runs in %q, want %q", got, workflow.IOQueue)
 	}
-	for _, action := range []string{tvSubmitAction, tvObserveAction} {
-		if got := workQueue(workArgs{Action: action}); got != tvQueue {
-			t.Errorf("%s runs in %q, want %q", action, got, tvQueue)
+	for _, action := range []string{workflow.TVSubmitAction, workflow.TVObserveAction} {
+		if got := workQueue(workflow.Args{Action: action}); got != workflow.TVQueue {
+			t.Errorf("%s runs in %q, want %q", action, got, workflow.TVQueue)
 		}
 	}
 }

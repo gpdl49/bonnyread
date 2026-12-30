@@ -25,9 +25,9 @@ import (
 )
 
 func TestWorkerTimeoutByAction(t *testing.T) {
-	long := []string{tvSubmitAction, tvObserveAction, tvImportAction}
+	long := []string{workflow.TVSubmitAction, workflow.TVObserveAction, workflow.TVImportAction}
 	for _, fixture := range storedWorkflowJobs {
-		var args workArgs
+		var args workflow.Args
 		if err := json.Unmarshal([]byte(fixture.encoded), &args); err != nil {
 			t.Fatal(err)
 		}
@@ -40,7 +40,7 @@ func TestWorkerTimeoutByAction(t *testing.T) {
 		if slices.Contains([]string{downloads.ExtractAction, downloads.ProcessingResumeAction, downloads.ProcessingTimeoutAction}, action) {
 			want = downloads.ExtractTimeout
 		}
-		if got := (&worker{}).Timeout(&river.Job[workArgs]{Args: workArgs{Action: action}}); got != want {
+		if got := (&worker{}).Timeout(&river.Job[workflow.Args]{Args: workflow.Args{Action: action}}); got != want {
 			t.Errorf("%s timeout = %s, want %s", action, got, want)
 		}
 	}
@@ -74,27 +74,27 @@ func (roots deadlineRoots) Commit(ctx context.Context, effect placement.Effect) 
 
 // River runs these jobs, so the deadlines are the ones that production sees.
 func TestTVFileWorkGetsLongDeadline(t *testing.T) {
-	for _, action := range []string{tvSubmitAction, tvObserveAction} {
+	for _, action := range []string{workflow.TVSubmitAction, workflow.TVObserveAction} {
 		t.Run(action, func(t *testing.T) {
 			f := newTVWorkerFixture(t, store.DatabaseConfig{})
 			roots := deadlineRoots{mediaRoots: f.app.files, left: make(chan string, 8)}
 			f.app.files = roots
 			adds := 0
-			if action == tvObserveAction {
-				f.run(tvSubmitAction) // queues the observation
+			if action == workflow.TVObserveAction {
+				f.run(workflow.TVSubmitAction) // queues the observation
 				adds = 1
 			} else {
 				// The client already finished this marker before the submission.
 				f.must(f.app.store.Transact(t.Context(), func(tx *store.Tx) error {
-					_, err := f.app.enqueue(t.Context(), tx, workArgs{Action: action, Target: f.row.ID, Owner: "fixture-owner"}, 0)
+					_, err := f.app.enqueue(t.Context(), tx, workflow.Args{Action: action, Target: f.row.ID, Owner: "fixture-owner"}, 0)
 					return err
 				}))
 			}
 			f.finish(tvImportFile)
 			f.wantNext(action)
-			f.must(f.app.store.Queue.Queues().Add(workQueue(workArgs{Action: action}), river.QueueConfig{MaxWorkers: 1}))
+			f.must(f.app.store.Queue.Queues().Add(workQueue(workflow.Args{Action: action}), river.QueueConfig{MaxWorkers: 1}))
 			// The import that copies the file runs in the io queue (IMP-093).
-			f.must(f.app.store.Queue.Queues().Add(ioQueue, river.QueueConfig{MaxWorkers: 1}))
+			f.must(f.app.store.Queue.Queues().Add(workflow.IOQueue, river.QueueConfig{MaxWorkers: 1}))
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
 			for _, want := range []string{"hash", "copy"} {
@@ -127,8 +127,8 @@ func TestTVSubmitReschedulesDistantIndexerSlot(t *testing.T) {
 	first, err := f.app.managed.ReserveIndexerRequest(t.Context(), source, "grab")
 	f.must(err)
 	slot := first.Add(5 * time.Minute)
-	work := f.start(tvSubmitAction)
-	ctx, cancel := context.WithTimeout(f.workCtx, tvFileTimeout) // as River sets it
+	work := f.start(workflow.TVSubmitAction)
+	ctx, cancel := context.WithTimeout(f.workCtx, workflow.TVFileTimeout) // as River sets it
 	defer cancel()
 	done := make(chan error, 1)
 	go func() { done <- work.run(ctx) }()
@@ -143,7 +143,7 @@ func TestTVSubmitReschedulesDistantIndexerSlot(t *testing.T) {
 	if row := f.want(download.PhaseSubmitting, "nzb_fetch_unavailable"); row.AddIntent || f.count("nzb") != 0 {
 		t.Errorf("intent %t and requests %v before the slot", row.AddIntent, f.requests)
 	}
-	if next := f.wantNext(tvSubmitAction); next.ScheduledAt.Before(slot.Add(-5 * time.Second)) {
+	if next := f.wantNext(workflow.TVSubmitAction); next.ScheduledAt.Before(slot.Add(-5 * time.Second)) {
 		t.Errorf("retry at %s, want the slot at %s", next.ScheduledAt, slot)
 	}
 }
@@ -171,12 +171,12 @@ func TestRescueHonorsTVFileTimeout(t *testing.T) {
 	}
 	jobs := map[int64]running{}
 	for _, job := range []running{
-		{tvSubmitAction, 5 * time.Minute, false},
-		{tvObserveAction, 5 * time.Minute, false},
-		{tvImportAction, 5 * time.Minute, false},
-		{tvSubmitAction, 31 * time.Minute, true},
-		{tvObserveAction, 31 * time.Minute, true},
-		{tvImportAction, 31 * time.Minute, true},
+		{workflow.TVSubmitAction, 5 * time.Minute, false},
+		{workflow.TVObserveAction, 5 * time.Minute, false},
+		{workflow.TVImportAction, 5 * time.Minute, false},
+		{workflow.TVSubmitAction, 31 * time.Minute, true},
+		{workflow.TVObserveAction, 31 * time.Minute, true},
+		{workflow.TVImportAction, 31 * time.Minute, true},
 		{workflow.TVSearchAction, time.Minute, true},
 		{"search", time.Minute, true},
 		{"submit", time.Minute, true},
@@ -184,7 +184,7 @@ func TestRescueHonorsTVFileTimeout(t *testing.T) {
 		{"import", time.Minute, true},
 		{"import", 35 * time.Second, false},
 	} {
-		inserted, err := db.Queue.Insert(ctx, workArgs{Action: job.action, Target: job.age.String()}, &river.InsertOpts{Queue: tvQueue})
+		inserted, err := db.Queue.Insert(ctx, workflow.Args{Action: job.action, Target: job.age.String()}, &river.InsertOpts{Queue: workflow.TVQueue})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -235,7 +235,7 @@ func TestAbandonedJobHonorsActionTimeout(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		h := openIdentityApp(t, func(config *Config) { config.Database = database })
 		db, ctx := h.core.store, t.Context()
-		inserted, err := db.Queue.Insert(ctx, workArgs{Action: "import", Target: "abandoned-check"}, nil)
+		inserted, err := db.Queue.Insert(ctx, workflow.Args{Action: "import", Target: "abandoned-check"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -244,13 +244,13 @@ func TestAbandonedJobHonorsActionTimeout(t *testing.T) {
 			age       time.Duration
 			abandoned bool
 		}{
-			{tvSubmitAction, 20 * time.Minute, false},
-			{tvObserveAction, 20 * time.Minute, false},
-			{tvImportAction, 20 * time.Minute, false},
-			{tvImportAction, tvFileTimeout + 10*time.Second, false}, // within the margin
-			{tvSubmitAction, tvFileTimeout + time.Minute, true},
-			{tvObserveAction, tvFileTimeout + time.Minute, true},
-			{tvImportAction, tvFileTimeout + time.Minute, true},
+			{workflow.TVSubmitAction, 20 * time.Minute, false},
+			{workflow.TVObserveAction, 20 * time.Minute, false},
+			{workflow.TVImportAction, 20 * time.Minute, false},
+			{workflow.TVImportAction, workflow.TVFileTimeout + 10*time.Second, false}, // within the margin
+			{workflow.TVSubmitAction, workflow.TVFileTimeout + time.Minute, true},
+			{workflow.TVObserveAction, workflow.TVFileTimeout + time.Minute, true},
+			{workflow.TVImportAction, workflow.TVFileTimeout + time.Minute, true},
 			{workflow.TVSearchAction, 40 * time.Second, false},
 			{workflow.TVSearchAction, 90 * time.Second, true},
 			{"import", 40 * time.Second, false},

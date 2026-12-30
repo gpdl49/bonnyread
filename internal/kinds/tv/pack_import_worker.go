@@ -24,13 +24,13 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv/importplan"
 	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackplacement"
-	"github.com/gpdl49/bonnyread/internal/tvimportplan"
 )
 
 var (

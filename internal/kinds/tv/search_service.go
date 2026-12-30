@@ -2,6 +2,7 @@ package tv
 
 import (
 	"context"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"time"
 
 	"github.com/riverqueue/river/rivertype"
@@ -21,7 +22,7 @@ type SearchRuntime struct {
 	Clock                func() time.Time
 	Authorize            func(context.Context, string, access.Target) error
 	BindRequester        func(context.Context, *ent.User) (context.Context, error)
-	RecordSeasonOutput   func(context.Context, SeasonSearchResult) error
+	RecordSeasonOutput   func(context.Context, evaluation.SeasonSearchResult) error
 	InspectRoot          func(*ent.RootFolder) (string, *int64)
 	JobMetadata          func(context.Context, workflow.Args) []byte
 	CaptureNZBFastTarget func(context.Context, *store.Tx, *ent.Download) error
@@ -41,7 +42,7 @@ type Search struct {
 	clock                func() time.Time
 	authorize            func(context.Context, string, access.Target) error
 	bindRequester        func(context.Context, *ent.User) (context.Context, error)
-	recordSeasonOutput   func(context.Context, SeasonSearchResult) error
+	recordSeasonOutput   func(context.Context, evaluation.SeasonSearchResult) error
 	inspectRoot          func(*ent.RootFolder) (string, *int64)
 	jobMetadata          func(context.Context, workflow.Args) []byte
 	captureNZBFastTarget func(context.Context, *store.Tx, *ent.Download) error

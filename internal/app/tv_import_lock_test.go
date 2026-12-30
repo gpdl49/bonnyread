@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -54,7 +55,7 @@ func pauseTVCopy(f *tvWorkerFixture) (resume func() error) {
 	f.Helper()
 	roots := &pausedCopy{mediaRoots: f.app.files, paused: make(chan struct{}), release: make(chan struct{})}
 	f.app.files = roots
-	work, result := f.start(tvImportAction), make(chan error, 1)
+	work, result := f.start(workflow.TVImportAction), make(chan error, 1)
 	go func() { result <- f.work(work) }()
 	resume = sync.OnceValue(func() error {
 		close(roots.release)
@@ -86,7 +87,7 @@ func TestTVCopyLeavesRootFoldersResponsive(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, _, row := journaledTVFixture(t, database)
 		app, ctx := f.app, t.Context()
-		before := app.store.Catalog.RootFolder.GetX(ctx, tvMonitoringRootID)
+		before := app.store.Catalog.RootFolder.GetX(ctx, tv.MonitoringRootID)
 		base := filepath.Dir(before.Path)
 		movies, archive := filepath.Join(base, "more-movies"), filepath.Join(base, "archive")
 		f.must(os.Mkdir(movies, 0700))
@@ -157,9 +158,9 @@ func TestTVCopyLeavesRootFoldersResponsive(t *testing.T) {
 		}
 		// The TV root itself cannot change while the app runs.
 		tag := httpapi.NamingETag(before.Version)
-		_, err := app.ReplaceRootFolder(ctx, tvMonitoringRootID, tag, gen.RootFolderUpdateInput{})
+		_, err := app.ReplaceRootFolder(ctx, tv.MonitoringRootID, tag, gen.RootFolderUpdateInput{})
 		wantProblem(t, "editing the TV root", err, http.StatusNotFound)
-		wantProblem(t, "deleting the TV root", app.DeleteRootFolder(ctx, tvMonitoringRootID, tag), http.StatusNotFound)
+		wantProblem(t, "deleting the TV root", app.DeleteRootFolder(ctx, tv.MonitoringRootID, tag), http.StatusNotFound)
 		returns("deleting a movie root", func() error {
 			return app.DeleteRootFolder(ctx, created.Id, httpapi.NamingETag(created.Version+1))
 		})
@@ -171,7 +172,7 @@ func TestTVCopyLeavesRootFoldersResponsive(t *testing.T) {
 		if content, err := os.ReadFile(f.destination(row)); err != nil || string(content) != tvImportContent {
 			t.Errorf("placed file = %q, %v", content, err)
 		}
-		after := app.store.Catalog.RootFolder.GetX(ctx, tvMonitoringRootID)
+		after := app.store.Catalog.RootFolder.GetX(ctx, tv.MonitoringRootID)
 		if after.Path != before.Path || after.Marker != before.Marker || after.Version != before.Version || after.ReadOnly {
 			t.Errorf("the TV root changed from %v to %v", before, after)
 		}
@@ -206,7 +207,7 @@ func TestTVImportRefusesUnreservedRoot(t *testing.T) {
 		SetMarker(marker).ExecX(t.Context())
 	_, err = f.app.store.State.DB.ExecContext(t.Context(), "UPDATE downloads SET root_folder_id = 'other-tv' WHERE id = ?", row.ID)
 	f.must(err)
-	f.run(tvImportAction)
+	f.run(workflow.TVImportAction)
 	f.want(download.PhaseImportBlocked, tv.PlanRefusal(tv.ErrImportRoot))
 	if entries, err := os.ReadDir(other); err != nil || len(entries) != 1 || roots.commits != 0 {
 		t.Errorf("the refused root holds %v after %d placements, %v", entries, roots.commits, err)

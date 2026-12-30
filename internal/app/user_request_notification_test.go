@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,10 +52,10 @@ func (h *fulfilHarness) failures(id int64) []string {
 		h.must(json.Unmarshal(source.Data, &data))
 		reason := gen.RequestFulfilmentReason(data["reason"])
 		if len(data) != 3 || data["requestId"] != source.Subject.ID || data["state"] != string(requestpolicy.FulfilmentState(model.RequestFulfilmentReason(reason))) || source.Subject.Kind != "request" ||
-			source.Subject.Slot != tvMonitoringSlotID || source.OwnerID != "alice" || source.Actor != (contract.Actor{Type: "system", ID: "request_fulfil"}) {
+			source.Subject.Slot != tv.MonitoringSlotID || source.OwnerID != "alice" || source.Actor != (contract.Actor{Type: "system", ID: "request_fulfil"}) {
 			h.t.Fatalf("event: %s", row.Data)
 		}
-		for _, private := range []string{h.library, tvMonitoringRootID, "Series ", "follows"} {
+		for _, private := range []string{h.library, tv.MonitoringRootID, "Series ", "follows"} {
 			if strings.Contains(string(row.Data), private) {
 				h.t.Fatalf("event names %q: %s", private, row.Data)
 			}
@@ -78,7 +79,7 @@ func TestRequestFulfilmentNotification(t *testing.T) {
 		c := h.catalog()
 		h.start()
 		conflict := func(season int64) *ent.Follow {
-			return c.Follow.Create().SetEntityID(season).SetSlotDefinitionID(tvMonitoringSlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(false).SaveX(ctx)
+			return c.Follow.Create().SetEntityID(season).SetSlotDefinitionID(tv.MonitoringSlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(false).SaveX(ctx)
 		}
 
 		// Waiting for storage or metadata publishes nothing.

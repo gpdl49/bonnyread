@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
@@ -327,19 +328,19 @@ func TestTVQueueSearchAutograbs(t *testing.T) {
 	})
 }
 
-func tvSubmitJobs(t *testing.T, app *App, ctx context.Context) []workArgs {
+func tvSubmitJobs(t *testing.T, app *App, ctx context.Context) []workflow.Args {
 	t.Helper()
-	var out []workArgs
-	listed, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()))
+	var out []workflow.Args
+	listed, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workflow.Args{}.Kind()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, job := range listed.Jobs {
-		var args workArgs
+		var args workflow.Args
 		if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 			t.Fatal(err)
 		}
-		if args.Action == tvSubmitAction {
+		if args.Action == workflow.TVSubmitAction {
 			out = append(out, args)
 		}
 	}

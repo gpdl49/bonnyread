@@ -28,7 +28,7 @@ func (m appModule) Name() string                         { return m.name }
 func (m appModule) Register(r *registry.Registrar) error { return m.register(r) }
 
 func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Module {
-	movie, tv := app.movieModule(), app.tvModule()
+	movie, tv := app.includedKinds()
 	return []registry.Module{
 		app.workflowWorker(movie, tv),
 		tv,

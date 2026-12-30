@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"io/fs"
 	"net/http"
 	"os"
@@ -96,7 +97,7 @@ func tvShutdownHandler(core *App, api http.Handler) http.Handler {
 		err := core.store.Transact(r.Context(), func(tx *store.Tx) error {
 			for _, queue := range []string{river.QueueDefault, store.IOQueue, node.NodeQueue(core.nodeID)} {
 				opts := &river.InsertOpts{Queue: queue}
-				if _, err := core.store.Queue.InsertTx(r.Context(), tx.SQL, workArgs{Action: "shutdown-probe"}, opts); err != nil {
+				if _, err := core.store.Queue.InsertTx(r.Context(), tx.SQL, workflow.Args{Action: "shutdown-probe"}, opts); err != nil {
 					return err
 				}
 			}
@@ -193,7 +194,7 @@ func (h *tvRestart) checkShutdownImport(mode string) {
 		h.wantUnrecorded(db.Catalog)
 		h.checkLibrary(relative)
 		for _, job := range h.jobs(db) {
-			if job.action != tvImportAction {
+			if job.action != workflow.TVImportAction {
 				continue
 			}
 			if job.State == rivertype.JobStateRunning {
@@ -218,7 +219,7 @@ func (h *tvRestart) checkShutdownImport(mode string) {
 		h.shutdown()
 	}
 	h.checkImported(&relative)
-	h.checkJobAttemptsAndSubmission(map[string]int{tvSubmitAction: 1, tvImportAction: wantAttempts})
+	h.checkJobAttemptsAndSubmission(map[string]int{workflow.TVSubmitAction: 1, workflow.TVImportAction: wantAttempts})
 	after, err := os.Stat(destination)
 	h.must(err)
 	if !os.SameFile(published, after) || !published.ModTime().Equal(after.ModTime()) {

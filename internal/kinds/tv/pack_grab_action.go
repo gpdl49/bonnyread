@@ -2,6 +2,7 @@ package tv
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -47,34 +48,34 @@ func (s *Search) AuthorizePackGrabJob(ctx context.Context, tx *store.Tx, jobID, 
 // pack becomes one Download whose targets are its gain episodes (D30,
 // EVL-090), and its submission is queued in the same transaction. Grabbing
 // the same candidate again replies with the same reservation.
-func (s *Search) GrabSeasonPack(ctx context.Context, tx *store.Tx, job *rivertype.JobRow, candidateID string, principal access.Principal, origin func(context.Context, string, string) []byte) (PackReservation, error) {
+func (s *Search) GrabSeasonPack(ctx context.Context, tx *store.Tx, job *rivertype.JobRow, candidateID string, principal access.Principal, origin func(context.Context, string, string) []byte) (downloads.PackReservation, error) {
 	if time.Since(job.CreatedAt) > managed.IndexerSearchTTL {
-		return PackReservation{}, problem(http.StatusUnprocessableEntity, "search_expired", "Season search results have expired.")
+		return downloads.PackReservation{}, problem(http.StatusUnprocessableEntity, "search_expired", "Season search results have expired.")
 	}
 	if job.State != rivertype.JobStateCompleted {
-		return PackReservation{}, problem(http.StatusConflict, "conflict", "Season search results are unavailable.")
+		return downloads.PackReservation{}, problem(http.StatusConflict, "conflict", "Season search results are unavailable.")
 	}
 	row, created, err := s.PreparePackGrabTx(ctx, tx, PackRecommendationRef{
 		JobID: job.ID, SearchCreatedAt: job.CreatedAt, ReleaseID: candidateID,
 	}, principal)
 	if err != nil {
-		return PackReservation{}, packGrabProblem(err)
+		return downloads.PackReservation{}, packGrabProblem(err)
 	}
 	if created {
 		if err := PublishDownload(ctx, tx, row, "created"); err != nil {
-			return PackReservation{}, err
+			return downloads.PackReservation{}, err
 		}
 	}
 	// A new pack, or one whose add was never committed, needs its submission
 	// job. The job is unique by Download while it is active.
 	if !row.AddIntent && !PackSubmissionDone(row.Phase) {
 		if _, err := s.db.Queue.InsertTx(ctx, tx.SQL, PackArgs{GrabID: row.ID}, &river.InsertOpts{Metadata: origin(ctx, GrabPermission, row.ID)}); err != nil {
-			return PackReservation{}, err
+			return downloads.PackReservation{}, err
 		}
 	}
 	body, err := PackReservationView(ctx, tx.Catalog, row)
 	if err != nil {
-		return PackReservation{}, err
+		return downloads.PackReservation{}, err
 	}
 	return body, nil
 }

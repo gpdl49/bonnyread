@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -180,7 +181,7 @@ func TestTVPackWorkerRecovery(t *testing.T) {
 		// Recording the settled payload queued the pack import (D30 handoff).
 		imports, err := f.app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.PackImportArgs{}).Kind()))
 		f.must(err)
-		if len(imports.Jobs) != 1 || imports.Jobs[0].Queue != ioQueue {
+		if len(imports.Jobs) != 1 || imports.Jobs[0].Queue != workflow.IOQueue {
 			t.Fatalf("settled payload queued %d import jobs", len(imports.Jobs))
 		}
 		f.queuePack(ctx) // terminal handoff is idempotent
@@ -267,7 +268,7 @@ func TestTVPackWorkerRevalidatesBeforeAdd(t *testing.T) {
 						t.Fatalf("stale worker got %v, want %v", err, wantErr)
 					}
 				case name == "budget":
-					if requirePackSnooze(t, err).Duration <= observationDelay {
+					if requirePackSnooze(t, err).Duration <= workflow.ObservationDelay {
 						t.Fatal("budget delay ignored the retry time")
 					}
 				default:

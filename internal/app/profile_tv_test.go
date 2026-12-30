@@ -47,7 +47,7 @@ func TestMaterialisedProfileBindsTVSlot(t *testing.T) {
 	}
 	h.expect(h.send("GET", "/api/v1/quality-profiles?mediaKind=music", "", cookieCredential(owner)), 400, "")
 
-	if err := h.core.store.Catalog.SlotDefinition.Create().SetID(tvMonitoringSlotID).SetName("HD").SetMediaKind(slotdefinition.MediaKindTv).
+	if err := h.core.store.Catalog.SlotDefinition.Create().SetID(tvkind.MonitoringSlotID).SetName("HD").SetMediaKind(slotdefinition.MediaKindTv).
 		SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("HD").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestMaterialisedProfileBindsTVSlot(t *testing.T) {
 	if len(before.Items) != 1 || before.Items[0].ProfileId.IsSpecified() && !before.Items[0].ProfileId.IsNull() {
 		t.Fatalf("unlinked tv slots = %+v", before.Items)
 	}
-	route := "/api/v1/tv-slot-profiles/" + tvMonitoringSlotID
+	route := "/api/v1/tv-slot-profiles/" + tvkind.MonitoringSlotID
 	h.expect(h.send("PUT", route, fmt.Sprintf(`{"profileId":%d}`, movie.Id), cookieCredential(owner)), 422, "invalid_profile")
 	h.expect(h.send("PUT", "/api/v1/tv-slot-profiles/nope", fmt.Sprintf(`{"profileId":%d}`, tv.Id), cookieCredential(owner)), 404, "not_found")
 	w = h.send("PUT", route, fmt.Sprintf(`{"profileId":%d}`, tv.Id), cookieCredential(owner))

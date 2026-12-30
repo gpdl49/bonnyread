@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
@@ -153,7 +154,7 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 		t.Fatal("reservation created an episode download or file")
 	}
 	var submits int
-	if err := app.store.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM river_job WHERE args ->> 'action' = '"+tvSubmitAction+"'").Scan(&submits); err != nil || submits != 0 {
+	if err := app.store.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM river_job WHERE args ->> 'action' = '"+workflow.TVSubmitAction+"'").Scan(&submits); err != nil || submits != 0 {
 		t.Fatalf("unexpected submit jobs: %d (%v)", submits, err)
 	}
 	packJobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.PackArgs{}).Kind()))

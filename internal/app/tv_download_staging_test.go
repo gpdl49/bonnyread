@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"os"
@@ -41,8 +42,8 @@ func tvTorrentCompleted(t *testing.T, database store.DatabaseConfig, files map[s
 		f.row, _, err = tvcatalog.ClaimTVTorrentGrab(ctx, tx, f.slot.ID, release, claim)
 		return err
 	}))
-	f.must(f.work(f.startTorrent(tvSubmitAction, claim.Target)))
-	f.must(f.work(f.startTorrent(tvObserveAction, claim.Target)))
+	f.must(f.work(f.startTorrent(workflow.TVSubmitAction, claim.Target)))
+	f.must(f.work(f.startTorrent(workflow.TVObserveAction, claim.Target)))
 	dir := filepath.Join(f.app.downloadDir, qbittorrent.Category, f.row.ID)
 	f.must(os.MkdirAll(dir, 0700))
 	for name, data := range files {
@@ -50,7 +51,7 @@ func tvTorrentCompleted(t *testing.T, database store.DatabaseConfig, files map[s
 	}
 	fake.SetContentPath(dir)
 	fake.SetState("uploading", 1, 0)
-	f.must(f.work(f.startTorrent(tvObserveAction, claim.Target)))
+	f.must(f.work(f.startTorrent(workflow.TVObserveAction, claim.Target)))
 	return f, claim.Target
 }
 

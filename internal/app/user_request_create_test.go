@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"encoding/json"
@@ -90,7 +91,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 		for i, id := range children {
 			ids[i] = strconv.Quote(str(id))
 		}
-		return gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no,
+		return gen.CreateUserRequest{SlotId: tv.MonitoringSlotID, Preset: &all, SearchOnFulfil: &no,
 			Target: target(fmt.Sprintf(`{"entityId":"%d","childEntityIds":[%s]}`, entityID, strings.Join(ids, ",")))}
 	}
 	create := func(p access.Principal, key string, body gen.CreateUserRequest) (RequestResult, error) {
@@ -268,11 +269,11 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	other := "films"
 	fails(errorOf(approve(mod, b.Id, "no", &gen.ApproveRequest{SlotId: &other})), "conflict")
 	// Rows without stored choices fail closed.
-	old := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("dave").SetEntityID(seasons[2]).SetTargetKey(model.EntityTargetKey(seasons[2])).SetSlotDefinitionID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
+	old := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("dave").SetEntityID(seasons[2]).SetTargetKey(model.EntityTargetKey(seasons[2])).SetSlotDefinitionID(tv.MonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
 	fails(errorOf(approve(mod, str(old.ID), "no", nil)), "conflict")
 	unfulfilled(str(old.ID))
 	// A conflicting Follow on the last season rolls back the earlier ones.
-	conflict := c.Follow.Create().SetEntityID(longSeasons[10]).SetSlotDefinitionID(tvMonitoringSlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(false).SaveX(ctx)
+	conflict := c.Follow.Create().SetEntityID(longSeasons[10]).SetSlotDefinitionID(tv.MonitoringSlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(false).SaveX(ctx)
 	fails(errorOf(approve(mod, b.Id, "no", bypass)), "conflict")
 	unfulfilled(b.Id)
 	c.Follow.DeleteOne(conflict).ExecX(ctx)
@@ -320,7 +321,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	// Once placed, the series is in its root's library group. A requester
 	// limited to that group can request it; another group's cannot see it.
 	c.LibraryGroup.Create().SetID("tv").SetName("TV").SetNameFolded("tv").SaveX(ctx)
-	c.LibraryGroupMember.Create().SetRootFolderID(tvMonitoringRootID).SetLibraryGroupID("tv").SaveX(ctx)
+	c.LibraryGroupMember.Create().SetRootFolderID(tv.MonitoringRootID).SetLibraryGroupID("tv").SaveX(ctx)
 	g := ok(create(as("carol", "requester", "tv"), "grouped", request(long, longSeasons[1])))
 	fails(errorOf(create(as("bob", "requester", "other"), "grouped", request(long, longSeasons[11]))), "not_found")
 	// A replay is authorized against the current library, not the original one.

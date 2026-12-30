@@ -98,7 +98,7 @@ func TestTVPackImportLeavesCatalogWritable(t *testing.T) {
 						return
 					}
 					written <- s.Transact(ctx, func(tx *store.Tx) error {
-						return tx.Catalog.RootFolder.UpdateOneID(tvMonitoringRootID).AddVersion(1).Exec(ctx)
+						return tx.Catalog.RootFolder.UpdateOneID(tv.MonitoringRootID).AddVersion(1).Exec(ctx)
 					})
 				}()
 				select {

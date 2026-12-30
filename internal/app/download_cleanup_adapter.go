@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
@@ -38,7 +39,7 @@ func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Downl
 			return err
 		}
 	}
-	_, err = app.enqueue(ctx, tx, workArgs{Action: downloads.ClientCleanupAction, ItemID: itemID, Target: row.ID,
+	_, err = app.enqueue(ctx, tx, workflow.Args{Action: downloads.ClientCleanupAction, ItemID: itemID, Target: row.ID,
 		Owner: app.server.OwnerName, TorrentTarget: row.TorrentTarget, UsenetTarget: row.UsenetTarget}, 0)
 	return err
 }

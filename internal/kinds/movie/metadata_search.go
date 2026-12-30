@@ -12,13 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 )
 
-type MetadataResult struct {
-	MetadataID string
-	Title      string
-	Year       *int
-}
-
-func (s *Catalogue) SearchMetadata(ctx context.Context, principal access.Principal, query string) ([]MetadataResult, error) {
+func (s *Catalogue) SearchMetadata(ctx context.Context, principal access.Principal, query string) ([]metadata.SearchResult, error) {
 	const permission = "library:read"
 	// These provider results are independent of any local root or library group.
 	allGroups, groups := access.ScopeFilter(principal, permission).LibraryGroups(access.KindMovie)
@@ -38,13 +32,13 @@ func (s *Catalogue) SearchMetadata(ctx context.Context, principal access.Princip
 		}
 		return nil, problem(http.StatusServiceUnavailable, "provider_unavailable", "TMDb movie lookup is unavailable.")
 	}
-	results := make([]MetadataResult, 0, len(page.Results))
+	results := make([]metadata.SearchResult, 0, len(page.Results))
 	for _, movie := range page.Results {
 		title := strings.TrimSpace(movie.Title)
 		if movie.ID <= 0 || title == "" {
 			continue
 		}
-		result := MetadataResult{MetadataID: "tmdb:" + strconv.FormatInt(movie.ID, 10), Title: title}
+		result := metadata.SearchResult{MetadataID: "tmdb:" + strconv.FormatInt(movie.ID, 10), Title: title}
 		if year := movie.Year(); year > 0 {
 			result.Year = &year
 		}

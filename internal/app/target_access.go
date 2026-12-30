@@ -9,21 +9,9 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 )
 
-// requestPrincipal is the principal of the API request ctx belongs to. Calls
-// without one (no HTTP request) have no permissions, so scope checks fail
-// closed.
-func requestPrincipal(ctx context.Context) access.Principal {
-	principal := httpapi.RequestMetaFrom(ctx).Principal
-	if !principal.Authenticated() {
-		principal.Assignments = []access.Assignment{}
-		principal.Grants = nil
-	}
-	return principal
-}
-
-// authorizeTarget applies the request principal to an already-resolved target.
+func requestPrincipal(ctx context.Context) access.Principal { return httpapi.RequestPrincipal(ctx) }
 func authorizeTarget(ctx context.Context, permission string, target access.Target) error {
-	return httpapi.AccessProblem(access.AuthorizeMutation(requestPrincipal(ctx), permission, target))
+	return httpapi.AuthorizeTarget(ctx, permission, target)
 }
 
 // recordScopeDenied turns an access.ScopeDenied into an audited 403 (IAM-091).

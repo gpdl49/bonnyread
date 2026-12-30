@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
@@ -149,7 +150,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 	bestID := configure(structured, "Synthetic structured TV", 1)
 	textID := configure(text, "Synthetic text TV", 2)
 
-	search := func() tv.SeasonSearchResult {
+	search := func() evaluation.SeasonSearchResult {
 		t.Helper()
 		result, err := app.tvSearch().SearchSeason(ctx, placement.ID, season.ID, placement.RootFolderID)
 		if err != nil {
@@ -165,7 +166,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 		}
 		return result
 	}
-	candidate := func(result tv.SeasonSearchResult, indexerID, name string) evaluate.Decision {
+	candidate := func(result evaluation.SeasonSearchResult, indexerID, name string) evaluate.Decision {
 		t.Helper()
 		for _, source := range result.Indexers {
 			if source.IndexerID != indexerID {
@@ -186,7 +187,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 			t.Fatalf("expected %s/%s for %s, got %+v", code, outcome, decision.ReleaseID, decision.Findings)
 		}
 	}
-	requireSelection := func(result tv.SeasonSearchResult, releaseID string, gain []int) {
+	requireSelection := func(result evaluation.SeasonSearchResult, releaseID string, gain []int) {
 		t.Helper()
 		var selected []evaluate.Decision
 		for _, choice := range result.Selection {
@@ -290,7 +291,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 	before := requests.Load()
 	wrongScope := httpapi.WithPrincipal(ctx, access.Principal{UserID: "other", Grants: []string{tv.SearchPermission},
 		Assignments: []access.Assignment{{Grants: []string{tv.SearchPermission}, Kinds: []string{access.KindTV}, LibraryGroups: []string{"other"}}}})
-	requireNotFound := func(_ tv.SeasonSearchResult, err error) {
+	requireNotFound := func(_ evaluation.SeasonSearchResult, err error) {
 		t.Helper()
 		var p *httpapi.Problem
 		if !errors.As(tvProblem(err), &p) || p.Status != http.StatusNotFound {

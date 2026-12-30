@@ -116,3 +116,14 @@ func (s *Catalogue) Monitor(ctx context.Context, tx *store.Tx, principal access.
 	}
 	return view, nil
 }
+
+func (*Catalogue) AuthorizeMonitor(ctx context.Context, catalog *ent.Client, principal access.Principal) error {
+	return AuthorizeMonitor(ctx, catalog, principal)
+}
+
+type RootBootstrap struct{}
+
+func (RootBootstrap) EnsureRequestSlot(ctx context.Context, tx *store.Tx) error {
+	_, err := moviecatalog.EnsureMovieRequestSlot(ctx, tx, Slot)
+	return err
+}

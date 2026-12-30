@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"os"
 	"path/filepath"
 	"testing"
@@ -119,7 +120,7 @@ func TestRenamePlanApplyTV(t *testing.T) {
 		writeLibraryFiles(t, f.library, current, subtitle)
 		var file *ent.CatalogFile
 		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) (err error) {
-			file, err = tvcatalog.RecordTVFileInPlace(ctx, tx, tvcatalog.TVFileInput{RootID: tvMonitoringRootID, Path: current, SizeBytes: 1,
+			file, err = tvcatalog.RecordTVFileInPlace(ctx, tx, tvcatalog.TVFileInput{RootID: tv.MonitoringRootID, Path: current, SizeBytes: 1,
 				Source: catalogfile.SourceRescan, TitleSlotID: f.place.ID, EpisodeIDs: []int64{f.slot.ItemID}})
 			return err
 		}))

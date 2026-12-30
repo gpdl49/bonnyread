@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"context"
@@ -64,7 +66,7 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig, fullSe
 		f.expect(w, http.StatusCreated, "")
 		return decode[struct{ ID string }](t, w).ID
 	}
-	tvGroup := group("TV", tvMonitoringRootID)
+	tvGroup := group("TV", tv.MonitoringRootID)
 	movieRoot, err := libraryroots.DefaultMovieRoot(ctx, db)
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +234,7 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig, fullSe
 	assignment := f.assignments(revokedID)[0]
 	f.assign(revokedID, fmt.Sprintf(`{"role":"member","kinds":["tv"],"libraryGroupIds":[%q]}`, movieGroup), f.owner)
 	f.expect(f.call("DELETE", "/api/v1/users/"+revokedID+"/role-assignments/"+assignment.ID, "", f.owner), 204, "")
-	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Queues(tvSeasonSearchQueue))
+	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Queues(workflow.TVSeasonSearchQueue))
 	if err != nil || len(jobs.Jobs) != 2 || queries.Load() != 0 {
 		t.Fatalf("jobs before worker: %v, %v, queries=%d", jobs, err, queries.Load())
 	}
@@ -300,7 +302,7 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig, fullSe
 		if err != nil {
 			t.Fatal(err)
 		}
-		revokedState = appJobState(job.State)
+		revokedState = workflow.JobState(job.State)
 		if revokedState == "cancelled" {
 			break
 		}

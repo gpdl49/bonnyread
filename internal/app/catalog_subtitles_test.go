@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,7 +44,7 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 			return probed, probeErr
 		}))
 		f.app.scans.SetImportProber(unreadableProber{})
-		f.run(tvImportAction)
+		f.run(workflow.TVImportAction)
 		f.want(download.PhaseImported, "library_file_recorded")
 		file := catalog.CatalogFile.Query().OnlyX(ctx)
 		if file.SubtitleProbeKey != nil || catalog.Subtitle.Query().ExistX(ctx) {
@@ -113,7 +115,7 @@ func TestTVSubtitleScanLeavesRootFoldersResponsive(t *testing.T) {
 		f, _, _ := journaledTVFixture(t, database)
 		f.app.scans.SetProber(nil)
 		f.app.scans.SetImportProber(unreadableProber{})
-		f.run(tvImportAction)
+		f.run(workflow.TVImportAction)
 		f.want(download.PhaseImported, "library_file_recorded")
 		movies := filepath.Join(filepath.Dir(f.library), "another-movie-root")
 		f.must(os.Mkdir(movies, 0700))
@@ -134,7 +136,7 @@ func TestTVSubtitleScanLeavesRootFoldersResponsive(t *testing.T) {
 		var scanErr error
 		go func() {
 			defer close(scanDone)
-			scanErr = f.app.scanService().Run(ctx, scanning.Args{RootID: tvMonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerSchedule})
+			scanErr = f.app.scanService().Run(ctx, scanning.Args{RootID: tv.MonitoringRootID, Mode: string(libraryscan.ModeFull), Trigger: scanning.TriggerSchedule})
 		}()
 		t.Cleanup(func() {
 			cancel()

@@ -99,7 +99,8 @@ func WithSearchSlot(slot *ent.ItemSlotQuery) {
 	slot.WithTitleSlot(WithTitle).WithItem(func(row *ent.ItemQuery) { row.WithEpisodeInfo() })
 }
 
-func ReadEpisodeSearchResults(ctx context.Context, catalog *ent.Client, search *ent.TVSearch, indexerID string) ([]model.Release, error) {
+func (s *Search) ReadEpisodeSearchResults(ctx context.Context, search *ent.TVSearch, indexerID string) ([]model.Release, error) {
+	catalog := s.db.Catalog
 	if time.Since(search.CreatedAt) > managed.IndexerSearchTTL {
 		return nil, problem(http.StatusUnprocessableEntity, "search_expired", "Search results have expired.")
 	}

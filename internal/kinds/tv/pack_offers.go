@@ -2,6 +2,7 @@ package tv
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"context"
 	"strconv"
@@ -16,7 +17,7 @@ import (
 
 // saveTVPackOffers runs behind the season search's completion fence. Private
 // offers use the existing indexer search expiry and backup filtering.
-func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt time.Time, result SeasonSearchResult) error {
+func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt time.Time, result evaluation.SeasonSearchResult) error {
 	selected := make(map[string]bool, len(result.Selection))
 	for _, pick := range result.Selection {
 		selected[pick.Decision.ReleaseID] = pick.Selected && pick.Decision.Verdict == evaluate.Accept
@@ -34,10 +35,10 @@ func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt 
 		}
 		var offers []model.Release
 		for _, candidate := range source.Candidates {
-			if candidate.packRelease == nil || !selected[candidate.Decision.ReleaseID] {
+			if candidate.PackRelease == nil || !selected[candidate.Decision.ReleaseID] {
 				continue
 			}
-			release := *candidate.packRelease
+			release := *candidate.PackRelease
 			link, err := SafeNZBURL(row, release.NZBURL)
 			if err != nil || release.Protocol != model.ProtocolUsenet {
 				continue

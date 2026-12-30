@@ -25,7 +25,7 @@ import (
 )
 
 // VisitItems applies the read scope before visiting movies in catalogue order.
-func VisitItems(ctx context.Context, client *ent.Client, principal access.Principal, visit func(*catalogrow.Movie, []catalogrow.MovieFile) error) error {
+func (*Catalogue) VisitItems(ctx context.Context, client *ent.Client, principal access.Principal, visit func(*catalogrow.Movie, []catalogrow.MovieFile) error) error {
 	filter, none, err := moviecatalog.ScopeFilter(ctx, client, access.ScopeFilter(principal, "library:read"))
 	if err != nil {
 		return err
@@ -53,14 +53,8 @@ func VisitItems(ctx context.Context, client *ent.Client, principal access.Princi
 	return nil
 }
 
-type DownloadView struct {
-	Row          *ent.Download
-	Torrent      map[string]any
-	PolicyClocks []map[string]any
-}
-
 // DownloadViews reads downloads under the caller's activity scope (IAM-062).
-func DownloadViews(ctx context.Context, catalog *ent.Client, principal access.Principal) ([]DownloadView, error) {
+func (*Catalogue) DownloadViews(ctx context.Context, catalog *ent.Client, principal access.Principal) ([]downloads.DownloadView, error) {
 	var rows []*ent.Download
 	var err error
 	if all, _ := access.ScopeFilter(principal, "activity:read").LibraryGroups(access.KindMovie); all {
@@ -78,7 +72,7 @@ func DownloadViews(ctx context.Context, catalog *ent.Client, principal access.Pr
 	if err != nil {
 		return nil, err
 	}
-	out := make([]DownloadView, 0, len(rows))
+	out := make([]downloads.DownloadView, 0, len(rows))
 	for _, row := range rows {
 		torrent := downloads.TorrentBody(row, policies)
 		// Running policy clocks with their thresholds (DLD-061).
@@ -86,7 +80,7 @@ func DownloadViews(ctx context.Context, catalog *ent.Client, principal access.Pr
 		if row.TorrentTarget != "" {
 			subject = downloads.PolicySubject{Caps: dlclient.Caps{Protocol: dlclient.Torrent, Progress: true, SwarmCounts: true}, ClientID: downloads.PolicyClientTorrent, MediaKind: "movie"}
 		}
-		out = append(out, DownloadView{
+		out = append(out, downloads.DownloadView{
 			Row:          row,
 			Torrent:      torrent,
 			PolicyClocks: downloads.RunningPolicyClocks(row, policies, func(detail string) string { return string(reasons.DetailClass(detail)) }, simulate, subject),

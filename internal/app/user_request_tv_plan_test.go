@@ -48,7 +48,7 @@ func testTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 
 	makePlan := func(target int64, children []int64, specials bool, preset string, search bool) (*tv.RequestPlan, error) {
 		t.Helper()
-		intent, err := request.New("requester", request.Scope{EntityID: target, Kind: "tv", SlotID: tvMonitoringSlotID, ChildEntityIDs: children, IncludeSpecials: specials})
+		intent, err := request.New("requester", request.Scope{EntityID: target, Kind: "tv", SlotID: tv.MonitoringSlotID, ChildEntityIDs: children, IncludeSpecials: specials})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -78,7 +78,7 @@ func testTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := tv.RequestPlan{RequestedBy: "requester", SeriesID: series.ID, SlotID: tvMonitoringSlotID, Preset: "all", SearchOnFulfil: tc.search, IncludeSpecials: tc.specials, FollowSeries: tc.followSeries, Seasons: tc.want}
+			want := tv.RequestPlan{RequestedBy: "requester", SeriesID: series.ID, SlotID: tv.MonitoringSlotID, Preset: "all", SearchOnFulfil: tc.search, IncludeSpecials: tc.specials, FollowSeries: tc.followSeries, Seasons: tc.want}
 			if !reflect.DeepEqual(*plan, want) {
 				t.Fatalf("got %+v, want %+v", plan, want)
 			}

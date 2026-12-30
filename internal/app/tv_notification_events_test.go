@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"slices"
 	"strings"
 	"testing"
@@ -70,7 +71,7 @@ func wantTVNotifications(t *testing.T, app *App, nzbURL string, kinds ...string)
 		}
 		subject := route.Event.Subject
 		if route.Event.SpecVersion != contract.Version || route.Source.Subject != subject ||
-			subject.Kind != "tv" || subject.ID == "" || subject.Slot != tvMonitoringSlotID ||
+			subject.Kind != "tv" || subject.ID == "" || subject.Slot != tv.MonitoringSlotID ||
 			route.Data.DownloadID == "" || route.Data.ReleaseTitle == "" || len(route.Data.Targets) != 1 ||
 			route.Data.Targets[0].ItemID != subject.ID || route.Data.Targets[0].Slot != subject.Slot {
 			t.Fatalf("invalid TV notification: %+v %+v", subject, route.Data)

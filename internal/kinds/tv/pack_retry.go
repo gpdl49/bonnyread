@@ -1,6 +1,7 @@
 package tv
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -85,17 +86,12 @@ func packPlacementChanged() error {
 	return problem(http.StatusConflict, "conflict", "The TV pack's original placement changed.")
 }
 
-type PackRetryResult struct {
-	ID      uuid.UUID
-	Version int64
-}
-
-func (s *Search) RetryPackReservation(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, row *ent.Download, version int64) (PackRetryResult, error) {
+func (s *Search) RetryPackReservation(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, row *ent.Download, version int64) (downloads.PackRetryResult, error) {
 	if row.Version != version {
-		return PackRetryResult{}, problem(http.StatusPreconditionFailed, "precondition_failed", "The TV pack reservation changed since this version.")
+		return downloads.PackRetryResult{}, problem(http.StatusPreconditionFailed, "precondition_failed", "The TV pack reservation changed since this version.")
 	}
 	if row.NzbURL == "" || !row.AddIntent || len(row.Edges.Targets) == 0 || !MatchesPackReservation(row) {
-		return PackRetryResult{}, problem(http.StatusConflict, "conflict", "This reservation has no recoverable TV pack job.")
+		return downloads.PackRetryResult{}, problem(http.StatusConflict, "conflict", "This reservation has no recoverable TV pack job.")
 	}
 	var args river.JobArgs
 	switch row.Phase {
@@ -103,31 +99,31 @@ func (s *Search) RetryPackReservation(ctx context.Context, tx *store.Tx, audit *
 		args = PackArgs{GrabID: row.ID, ObserveOnly: true}
 	case download.PhaseImporting:
 		if err := CheckPackPayload(row); err != nil {
-			return PackRetryResult{}, problem(http.StatusConflict, "conflict", "This reservation lacks a verified TV pack payload identity.")
+			return downloads.PackRetryResult{}, problem(http.StatusConflict, "conflict", "This reservation lacks a verified TV pack payload identity.")
 		}
 		args = PackImportArgs{GrabID: row.ID}
 	default:
-		return PackRetryResult{}, problem(http.StatusConflict, "conflict", "This reservation has no recoverable TV pack job.")
+		return downloads.PackRetryResult{}, problem(http.StatusConflict, "conflict", "This reservation has no recoverable TV pack job.")
 	}
 	result, err := tvcatalog.RetryTVPackJob(ctx, s.db, tx, row, args, PackArgs{}.Kind(), PackImportArgs{}.Kind())
 	switch {
 	case errors.Is(err, tvcatalog.ErrTVPackJobActive):
-		return PackRetryResult{}, problem(http.StatusConflict, "conflict", "A TV pack job is still active for this reservation.")
+		return downloads.PackRetryResult{}, problem(http.StatusConflict, "conflict", "A TV pack job is still active for this reservation.")
 	case errors.Is(err, tvcatalog.ErrTVPackVersionStale):
-		return PackRetryResult{}, problem(http.StatusPreconditionFailed, "precondition_failed", "The TV pack reservation changed since this version.")
+		return downloads.PackRetryResult{}, problem(http.StatusPreconditionFailed, "precondition_failed", "The TV pack reservation changed since this version.")
 	case err != nil:
-		return PackRetryResult{}, err
+		return downloads.PackRetryResult{}, err
 	}
 	if err := audit.Record(identity.AuditRecord{
 		Action: "tv_pack.retry", Outcome: auditevent.OutcomeOk, TargetType: "tv_pack_reservation", TargetID: row.ID,
 		Diff: map[string]any{"rootId": row.Edges.TvPack.RootFolderID, "version": row.Version + 1,
 			"jobId": strconv.FormatInt(result.ID, 10), "jobKind": args.Kind()},
 	}); err != nil {
-		return PackRetryResult{}, err
+		return downloads.PackRetryResult{}, err
 	}
 	id, err := uuid.Parse(row.ID)
 	if err != nil {
-		return PackRetryResult{}, err
+		return downloads.PackRetryResult{}, err
 	}
-	return PackRetryResult{ID: id, Version: row.Version + 1}, nil
+	return downloads.PackRetryResult{ID: id, Version: row.Version + 1}, nil
 }

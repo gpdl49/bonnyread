@@ -49,7 +49,7 @@ func resolveAdoptionProposal(candidate *libraryadoption.Candidate, catalog acqui
 
 type adoptionReply func(context.Context, *ent.Client, *catalogrow.Movie, []catalogrow.MovieFile) error
 
-func ConfirmAdoption(ctx context.Context, roots *libraryroots.Service, principal access.Principal, confirmation *libraryroots.AdoptionConfirmation, reply adoptionReply) error {
+func (*Catalogue) ConfirmAdoption(ctx context.Context, roots *libraryroots.Service, principal access.Principal, confirmation *libraryroots.AdoptionConfirmation, reply func(context.Context, *ent.Client, *catalogrow.Movie, []catalogrow.MovieFile) error) error {
 	err := roots.ConfirmAdoption(ctx, confirmation, libraryroots.AdoptionHooks{
 		Authorize: func(ctx context.Context, catalog *ent.Client, rootID string) (bool, error) {
 			return authorizeAdoption(ctx, catalog, principal, rootID)
@@ -168,6 +168,9 @@ func adoptionField(value *string) string {
 	return *value
 }
 
-func FileExtras(ctx context.Context, catalog *ent.Client, fileID int64) ([]*ent.CatalogFileExtra, error) {
+func (*Catalogue) FileExtras(ctx context.Context, catalog *ent.Client, fileID int64) ([]*ent.CatalogFileExtra, error) {
 	return catalog.CatalogFileExtra.Query().Where(catalogfileextra.FileIDEQ(fileID)).Order(ent.Asc("path")).All(ctx)
+}
+func (*Catalogue) RootsInScope(ctx context.Context, catalog *ent.Client, scope access.Scope) (bool, []string, error) {
+	return moviecatalog.RootsInScope(ctx, catalog, scope)
 }

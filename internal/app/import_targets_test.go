@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"os"
 	"path/filepath"
 	"testing"
@@ -83,7 +84,7 @@ func TestTVImportPlacesAttachedTarget(t *testing.T) {
 		f, roots, row := journaledTVFixture(t, database)
 		extra := f.attachTVSlot(row, "shows/tvdb-101 UHD")
 		interrupted := errors.New("synthetic interruption")
-		work := f.start(tvImportAction)
+		work := f.start(workflow.TVImportAction)
 		// The first target's placement succeeds; the extra target's is
 		// published and then interrupted.
 		roots.mediaRoots = &interruptEffect{mediaRoots: roots.mediaRoots, id: importing.TargetEffectID(row.ID, f.target(row, extra.ID).ID), err: interrupted}
@@ -160,7 +161,7 @@ func TestTVImportSettlesRefusedAttachedTarget(t *testing.T) {
 			if c.prepare != nil {
 				c.prepare(f, extra)
 			}
-			f.run(tvImportAction)
+			f.run(workflow.TVImportAction)
 			f.want(download.PhaseImported, "library_file_recorded")
 			wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomeImported, "")
 			wantTarget(t, f.target(row, extra.ID), c.outcome, c.reason)

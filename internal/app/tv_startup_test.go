@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -78,7 +80,7 @@ func TestTVRootStartsDegraded(t *testing.T) {
 				owner := cookieCredential(h.login())
 				episode := queueTVImport(f)
 				movie := queueMovieImport(f)
-				before := f.app.store.Catalog.RootFolder.GetX(ctx, tvMonitoringRootID)
+				before := f.app.store.Catalog.RootFolder.GetX(ctx, tv.MonitoringRootID)
 
 				f.must(h.core.Close())
 				repair := test.damage(f, f.library+"-away")
@@ -116,7 +118,7 @@ func TestTVRootStartsDegraded(t *testing.T) {
 				if test.name != "replaced by a symlink" && (string(marker) != string(test.marker) || (err == nil) != (test.marker != nil)) {
 					t.Errorf("marker after a degraded start = %q, %v", marker, err)
 				}
-				if count := catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(tvMonitoringRootID)).CountX(ctx); count != 0 {
+				if count := catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(tv.MonitoringRootID)).CountX(ctx); count != 0 {
 					t.Errorf("a degraded start recorded %d TV files", count)
 				}
 
@@ -125,12 +127,12 @@ func TestTVRootStartsDegraded(t *testing.T) {
 				if _, err := os.Stat(filepath.Join(f.library, "shows")); !errors.Is(err, fs.ErrNotExist) {
 					t.Errorf("a degraded start wrote to the TV library: %v", err)
 				}
-				after := catalog.RootFolder.GetX(ctx, tvMonitoringRootID)
+				after := catalog.RootFolder.GetX(ctx, tv.MonitoringRootID)
 				if after.Marker != before.Marker || after.Path != before.Path || after.Version != before.Version {
 					t.Errorf("the catalog root changed from %v to %v", before, after)
 				}
 				waitUntil(t, ctx, func() bool {
-					jobs, err := h.core.store.Queue.JobList(ctx, river.NewJobListParams().Queues(tvQueue, ioQueue).States("scheduled", "available"))
+					jobs, err := h.core.store.Queue.JobList(ctx, river.NewJobListParams().Queues(workflow.TVQueue, workflow.IOQueue).States("scheduled", "available"))
 					f.must(err)
 					for _, job := range jobs.Jobs {
 						_, err := h.core.store.Queue.JobRetry(ctx, job.ID)
@@ -161,7 +163,7 @@ func queueTVImport(f tvImportFixture) string {
 		if _, _, err := tvcatalog.RecordTVObservation(ctx, tx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseImporting, Journal: &journal}); err != nil {
 			return err
 		}
-		_, err := f.app.enqueue(ctx, tx, workArgs{Action: tvImportAction, Target: row.ID, Owner: "fixture-owner"}, 0)
+		_, err := f.app.enqueue(ctx, tx, workflow.Args{Action: workflow.TVImportAction, Target: row.ID, Owner: "fixture-owner"}, 0)
 		return err
 	}))
 	return row.ID
@@ -187,7 +189,7 @@ func queueMovieImport(f tvImportFixture) string {
 		if err := targetMovie(ctx, tx, id, movie); err != nil {
 			return err
 		}
-		_, err = f.app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: id, Owner: "fixture-owner"}, 0)
+		_, err = f.app.enqueue(ctx, tx, workflow.Args{Action: "observe", ItemID: movie.ID, Target: id, Owner: "fixture-owner"}, 0)
 		return err
 	}))
 	return id
@@ -214,7 +216,7 @@ func TestTVRootStartupRefusals(t *testing.T) {
 				return nil, err
 			}
 			defer func() { must(core.Close()) }()
-			root, err := core.store.Catalog.RootFolder.Get(ctx, tvMonitoringRootID)
+			root, err := core.store.Catalog.RootFolder.Get(ctx, tv.MonitoringRootID)
 			if ent.IsNotFound(err) {
 				return nil, nil
 			}
@@ -284,13 +286,13 @@ func TestTVRootStartupRefusals(t *testing.T) {
 		config.TVLibraryDir = television
 		core, err := Open(ctx, config)
 		must(err)
-		if err := core.setupTVMonitoringRoot(ctx, link); err != nil {
+		if err := core.tvMonitoringRoot().SetupMonitoringRoot(ctx, link); err != nil {
 			t.Errorf("setup resolved the alias under the lock: %v", err)
 		}
-		if err := core.checkTVLibraryPath(ctx, link); !errors.Is(err, errTVLibraryMismatch) {
+		if err := core.checkTVLibraryPath(ctx, link); !errors.Is(err, tv.ErrLibraryMismatch) {
 			t.Errorf("the later check accepted a dangling alias: %v", err)
 		}
-		_, err = core.store.State.DB.ExecContext(ctx, store.Bind(database.IsPostgres(), "UPDATE root_folders SET read_only = ? WHERE id = ?"), true, tvMonitoringRootID)
+		_, err = core.store.State.DB.ExecContext(ctx, store.Bind(database.IsPostgres(), "UPDATE root_folders SET read_only = ? WHERE id = ?"), true, tv.MonitoringRootID)
 		must(err)
 		must(core.Close())
 		must(os.Rename(television+"-away", television))

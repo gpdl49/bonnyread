@@ -46,3 +46,20 @@ func AuditMetadata(ctx context.Context) identity.AuditMeta {
 	meta := RequestMetaFrom(ctx)
 	return identity.AuditMeta(meta)
 }
+
+// RequestPrincipal is the principal of the API request ctx belongs to. Calls
+// without one (no HTTP request) have no permissions, so scope checks fail
+// closed.
+func RequestPrincipal(ctx context.Context) access.Principal {
+	principal := RequestMetaFrom(ctx).Principal
+	if !principal.Authenticated() {
+		principal.Assignments = []access.Assignment{}
+		principal.Grants = nil
+	}
+	return principal
+}
+
+// AuthorizeTarget applies the request principal to an already-resolved target.
+func AuthorizeTarget(ctx context.Context, permission string, target access.Target) error {
+	return AccessProblem(access.AuthorizeMutation(RequestPrincipal(ctx), permission, target))
+}

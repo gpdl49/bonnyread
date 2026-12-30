@@ -22,9 +22,9 @@ func WithTargetSlot(slot func(*ent.ItemSlotQuery)) func(*ent.DownloadTargetQuery
 // A TV episode download has exactly one target.
 func TargetSlot(row *ent.Download) *ent.ItemSlot { return row.Edges.Targets[0].Edges.ItemSlot }
 
-func ReadDownloads(ctx context.Context, catalog *ent.Client, after string, limit int) ([]*ent.Download, error) {
+func (s *Search) ReadDownloads(ctx context.Context, after string, limit int) ([]*ent.Download, error) {
 	// Season packs have their own activity projection.
-	query := catalog.Download.Query().Where(downloadrow.TargetsItemKind(item.KindEpisode), downloadrow.NotTVPack()).Order(download.ByID()).Limit(limit + 1)
+	query := s.db.Catalog.Download.Query().Where(downloadrow.TargetsItemKind(item.KindEpisode), downloadrow.NotTVPack()).Order(download.ByID()).Limit(limit + 1)
 	if after != "" {
 		query.Where(download.IDGT(after))
 	}

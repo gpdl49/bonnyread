@@ -71,7 +71,7 @@ func TestTVDelaySlotsAndEvaluationOptions(t *testing.T) {
 	owner := cookieCredential(h.login())
 	ctx := t.Context()
 	catalog := h.core.store.Catalog
-	if err := catalog.SlotDefinition.Create().SetID(tvMonitoringSlotID).SetName("HD").SetMediaKind(slotdefinition.MediaKindTv).
+	if err := catalog.SlotDefinition.Create().SetID(tv.MonitoringSlotID).SetName("HD").SetMediaKind(slotdefinition.MediaKindTv).
 		SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("HD").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestTVDelaySlotsAndEvaluationOptions(t *testing.T) {
 	if len(list.Items) != 1 || list.Items[0].Slot != "HD" || !list.Items[0].DelayProfileId.IsNull() {
 		t.Fatalf("unlinked %+v", list.Items)
 	}
-	route := "/api/v1/tv-delay-slots/" + tvMonitoringSlotID
+	route := "/api/v1/tv-delay-slots/" + tv.MonitoringSlotID
 	h.expect(h.send("PUT", "/api/v1/tv-delay-slots/nope", `{"delayProfileId":null}`, owner), 404, "not_found")
 	h.expect(h.send("PUT", route, `{"delayProfileId":999}`, owner), 422, "invalid_profile")
 	w := h.send("PUT", route, fmt.Sprintf(`{"delayProfileId":%d}`, slotProfile.Id), owner)
@@ -101,7 +101,7 @@ func TestTVDelaySlotsAndEvaluationOptions(t *testing.T) {
 	}
 	h.expect(h.send("PUT", "/api/v1/settings/media/tv", `{"propersRepacks":"doNotUpgrade"}`, owner), 200, "")
 
-	placement := &ent.TitleSlot{SlotDefinitionID: tvMonitoringSlotID,
+	placement := &ent.TitleSlot{SlotDefinitionID: tv.MonitoringSlotID,
 		Edges: ent.TitleSlotEdges{Title: &ent.Title{SeriesType: new(title.SeriesTypeAnime)}}}
 	now := time.Now()
 	options, err := tv.EpisodeEvaluationOptions(ctx, catalog, placement, now)

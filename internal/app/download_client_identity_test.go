@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -178,10 +179,10 @@ func TestQueuedNZBFastAddAndCleanupRequireCapturedClient(t *testing.T) {
 					var work attempt
 					if mutation == "submit" {
 						f = newTVWorkerFixture(t, db)
-						work = f.start(tvSubmitAction)
+						work = f.start(workflow.TVSubmitAction)
 					} else {
 						f, _, _ = journaledTVFixture(t, db)
-						f.run(tvImportAction)
+						f.run(workflow.TVImportAction)
 						work = f.start(downloads.ClientCleanupAction)
 					}
 					ctx := f.Context()
@@ -249,7 +250,7 @@ func TestQueuedNZBFastAddAndCleanupRequireCapturedClient(t *testing.T) {
 func startIdentityTestJob(t *testing.T, app *App, target, action string) attempt {
 	t.Helper()
 	ctx := t.Context()
-	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()).
+	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workflow.Args{}.Kind()).
 		States(rivertype.JobStateAvailable, rivertype.JobStateScheduled, rivertype.JobStateRetryable).
 		Where("args ->> 'target' = @target AND args ->> 'action' = @action",
 			river.NamedArgs{"target": target, "action": action}))
@@ -268,7 +269,7 @@ func startIdentityTestJob(t *testing.T, app *App, target, action string) attempt
 	if err != nil {
 		t.Fatal(err)
 	}
-	job := &river.Job[workArgs]{JobRow: row}
+	job := &river.Job[workflow.Args]{JobRow: row}
 	if err := json.Unmarshal(row.EncodedArgs, &job.Args); err != nil {
 		t.Fatal(err)
 	}
@@ -467,9 +468,9 @@ func runDownloadIdentityHousekeeper(t *testing.T, app *App, name string) {
 func TestNZBFastEpisodeResumesAfterClientRestore(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
 		f := newTVWorkerFixture(t, db)
-		f.run(tvSubmitAction)
+		f.run(workflow.TVSubmitAction)
 		f.finish(tvImportFile)
-		work := f.start(tvObserveAction)
+		work := f.start(workflow.TVObserveAction)
 		original, target := f.app.downloader, f.app.nzbfastTarget
 		f.app.nzbfastTarget = torrenttransport.NZBFastTarget("https://replacement.invalid")
 		before := downloadIdentityRequestCount(f)
@@ -486,7 +487,7 @@ func TestNZBFastEpisodeResumesAfterClientRestore(t *testing.T) {
 		f.app.downloader, f.app.nzbfastTarget = original, target
 		f.must(f.work(work))
 		f.want(download.PhaseImporting, "history_settled")
-		f.run(tvImportAction)
+		f.run(workflow.TVImportAction)
 		f.want(download.PhaseImported, "library_file_recorded")
 		if f.count("addfile") != 1 {
 			t.Fatal("episode recovery must preserve the single add")
@@ -536,15 +537,15 @@ func TestNZBFastPackResumesAfterClientRestore(t *testing.T) {
 func TestLegacyNZBFastObservationBindsOnlyAnExactMarker(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
 		f := newTVWorkerFixture(t, db)
-		f.run(tvSubmitAction)
+		f.run(workflow.TVSubmitAction)
 		f.app.store.Catalog.Download.UpdateOneID(f.row.ID).ClearUsenetTarget().ExecX(f.Context())
 		f.setPackClientState(tvAbsent)
-		f.run(tvObserveAction)
+		f.run(workflow.TVObserveAction)
 		if row := f.want(download.PhaseSubmissionUnknown, "marker_absent"); row.UsenetTarget != "" || !row.AddIntent {
 			t.Fatal("an absent marker supplied ownership or cleared the spent intent")
 		}
 		f.setPackClientState(tvQueued)
-		f.run(tvObserveAction)
+		f.run(workflow.TVObserveAction)
 		if row := f.want(download.PhaseDownloading, "queue_observed"); row.UsenetTarget != f.app.nzbfastTarget || !row.AddIntent {
 			t.Fatal("an exact marker did not restore endpoint ownership")
 		}

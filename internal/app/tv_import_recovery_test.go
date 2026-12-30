@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -71,7 +72,7 @@ func TestTVImportPayloadFailureBlocks(t *testing.T) {
 				f, _, row := journaledTVFixture(t, database)
 				test.prepare(f, source(f, row))
 				requests := len(f.requests)
-				f.run(tvImportAction)
+				f.run(workflow.TVImportAction)
 				blocked := f.want(download.PhaseImportBlocked, test.detail)
 				wantFrozen(t, row, blocked)
 				if blocked.Version != row.Version+1 || len(f.requests) != requests {
@@ -97,7 +98,7 @@ func TestTVImportKeepsRetryableFailures(t *testing.T) {
 		},
 		"published, payload already removed": func(f *tvWorkerFixture, roots *importRoots, row *ent.Download) {
 			roots.interrupt = synthetic
-			if err := f.work(f.start(tvImportAction)); !errors.Is(err, synthetic) {
+			if err := f.work(f.start(workflow.TVImportAction)); !errors.Is(err, synthetic) {
 				f.Fatal(err)
 			}
 			f.must(os.RemoveAll(f.storage()))
@@ -115,7 +116,7 @@ func TestTVImportKeepsRetryableFailures(t *testing.T) {
 			prepare(f, roots, row)
 			var snoozed *river.JobSnoozeError
 			var cancelled *river.JobCancelError
-			if err := f.work(f.start(tvImportAction)); err == nil || errors.As(err, &snoozed) || errors.As(err, &cancelled) {
+			if err := f.work(f.start(workflow.TVImportAction)); err == nil || errors.As(err, &snoozed) || errors.As(err, &cancelled) {
 				t.Fatalf("import: %v, want a retryable error", err)
 			}
 			f.wantUnchanged(row)
@@ -166,7 +167,7 @@ func (f *tvWorkerFixture) setJob(id int64, state rivertype.JobState) {
 func TestTVImportRecoveryBlocksDiscardedImport(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, roots, row := journaledTVFixture(t, database)
-		late := f.start(tvImportAction)
+		late := f.start(workflow.TVImportAction)
 		// The notification belongs to whoever requested the discarded job.
 		requester := f.http().ownerID()
 		_, err := f.app.store.State.DB.ExecContext(t.Context(), fmt.Sprintf(
@@ -230,7 +231,7 @@ func TestTVImportRecoveryBlocksDiscardedImport(t *testing.T) {
 func TestTVImportRecoveryLeavesOtherImports(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, _, row := journaledTVFixture(t, database)
-		first := f.start(tvImportAction)
+		first := f.start(workflow.TVImportAction)
 		for _, state := range []rivertype.JobState{rivertype.JobStateAvailable, rivertype.JobStateScheduled,
 			rivertype.JobStateRetryable, rivertype.JobStateRunning, rivertype.JobStateCancelled} {
 			f.setJob(first.job.ID, state)
@@ -251,7 +252,7 @@ func TestTVImportRecoveryLeavesOtherImports(t *testing.T) {
 		f.must(err)
 
 		// A newer live job owns the import again.
-		second := f.start(tvImportAction)
+		second := f.start(workflow.TVImportAction)
 		if second.job.ID == first.job.ID {
 			t.Fatal("the discarded job was reused")
 		}
@@ -265,7 +266,7 @@ func TestTVImportRecoveryLeavesOtherImports(t *testing.T) {
 func TestTVImportLastAttemptInRiver(t *testing.T) {
 	last := func(t *testing.T, f *tvWorkerFixture) int64 {
 		t.Helper()
-		job := f.wantNext(tvImportAction)
+		job := f.wantNext(workflow.TVImportAction)
 		_, err := f.app.store.State.DB.ExecContext(t.Context(), fmt.Sprintf(
 			"UPDATE river_job SET attempt = max_attempts - 1 WHERE id = %d", job.ID))
 		f.must(err)
@@ -283,12 +284,12 @@ func TestTVImportLastAttemptInRiver(t *testing.T) {
 			id := last(t, f)
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
-			f.must(f.app.store.Queue.Queues().Add(ioQueue, river.QueueConfig{MaxWorkers: 1}))
+			f.must(f.app.store.Queue.Queues().Add(workflow.IOQueue, river.QueueConfig{MaxWorkers: 1}))
 			waitUntil(t, ctx, func() bool { return state(ctx, f, id).State == rivertype.JobStateDiscarded })
 			f.wantUnchanged(row)
 			_, err := f.app.store.Queue.Insert(ctx, tv.ImportRecoveryArgs{}, nil)
 			f.must(err)
-			f.must(f.app.store.Queue.Queues().Add(tvQueue, river.QueueConfig{MaxWorkers: 1})) // recovery
+			f.must(f.app.store.Queue.Queues().Add(workflow.TVQueue, river.QueueConfig{MaxWorkers: 1})) // recovery
 			waitUntil(t, ctx, func() bool {
 				return f.app.store.Catalog.Download.GetX(ctx, row.ID).Phase == download.PhaseImportBlocked
 			})
@@ -321,7 +322,7 @@ func TestTVImportLastAttemptInRiver(t *testing.T) {
 				id := last(t, f)
 				ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 				defer cancel()
-				f.must(f.app.store.Queue.Queues().Add(ioQueue, river.QueueConfig{MaxWorkers: 1}))
+				f.must(f.app.store.Queue.Queues().Add(workflow.IOQueue, river.QueueConfig{MaxWorkers: 1}))
 				select {
 				case <-roots.paused:
 				case <-ctx.Done():

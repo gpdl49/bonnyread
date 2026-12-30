@@ -1,6 +1,7 @@
 package tv
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
@@ -37,17 +38,11 @@ func NewCatalogue(db *store.Store, tmdb *tmdb.Client, tvdb *tvdb.Client, assembl
 	return &Catalogue{db: db, tmdb: tmdb, tvdb: tvdb, assembler: assembler, now: now}
 }
 
-type MetadataCandidate struct {
-	MetadataID string
-	Title      string
-	Year       *int
-}
-
 type Problem struct {
 	Status     int
 	Code       string
 	Detail     string
-	Candidates []MetadataCandidate
+	Candidates []metadata.SearchResult
 }
 
 func (p *Problem) Error() string { return p.Code }
@@ -56,7 +51,7 @@ func problem(status int, code, detail string) error {
 	return &Problem{Status: status, Code: code, Detail: detail}
 }
 
-func (s *Catalogue) SearchMetadata(ctx context.Context, title string) ([]MetadataCandidate, error) {
+func (s *Catalogue) SearchMetadata(ctx context.Context, title string) ([]metadata.SearchResult, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
 		return nil, problem(http.StatusBadRequest, "validation_failed", "Enter a TV series title to search.")
@@ -65,7 +60,7 @@ func (s *Catalogue) SearchMetadata(ctx context.Context, title string) ([]Metadat
 	if err != nil {
 		return nil, ProviderProblem(err)
 	}
-	results := make([]MetadataCandidate, 0, len(page.Results))
+	results := make([]metadata.SearchResult, 0, len(page.Results))
 	seen := make(map[int64]bool, len(page.Results))
 	for _, series := range page.Results {
 		name := strings.TrimSpace(series.Name)
@@ -73,7 +68,7 @@ func (s *Catalogue) SearchMetadata(ctx context.Context, title string) ([]Metadat
 			continue
 		}
 		seen[series.ID] = true
-		candidate := MetadataCandidate{MetadataID: "tmdb:" + strconv.FormatInt(series.ID, 10), Title: name}
+		candidate := metadata.SearchResult{MetadataID: "tmdb:" + strconv.FormatInt(series.ID, 10), Title: name}
 		if year := series.Year(); year > 0 {
 			candidate.Year = &year
 		}
@@ -98,14 +93,14 @@ func (s *Catalogue) IngestSeries(ctx context.Context, id string) (*ent.Entity, s
 		tmdbID = numericID
 		resolved, err := tvresolve.Resolve(ctx, s.tmdb, s.tvdb, ref)
 		if selection, ok := errors.AsType[*tvresolve.SelectionRequired](err); ok {
-			candidates := make([]MetadataCandidate, 0, len(selection.Candidates))
+			candidates := make([]metadata.SearchResult, 0, len(selection.Candidates))
 			for _, match := range selection.Candidates {
 				id := "tvdb:" + match.Ref.ID
 				title := strings.TrimSpace(match.Name)
 				if title == "" {
 					title = "TVDB series " + match.Ref.ID
 				}
-				candidates = append(candidates, MetadataCandidate{MetadataID: id, Title: title})
+				candidates = append(candidates, metadata.SearchResult{MetadataID: id, Title: title})
 			}
 			return nil, "", &Problem{Status: http.StatusConflict, Code: "metadata_selection_required",
 				Detail: "Choose a TVDB series to add.", Candidates: candidates}
@@ -191,7 +186,7 @@ func (s *Catalogue) ApplyMetadataRoot(ctx context.Context, root *ent.MetadataRef
 	})
 }
 
-func (s *Catalogue) ReadSeriesPage(ctx context.Context, after int64, limit int) ([]Series, int64, error) {
+func (s *Catalogue) ReadSeriesPage(ctx context.Context, after int64, limit int) ([]library.TVSeries, int64, error) {
 	rows, err := s.db.Catalog.ExternalID.Query().Where(
 		externalid.ProviderEQ(string(tvdb.SourceID)), externalid.NamespaceEQ(string(metadata.Series)), externalid.StateEQ(externalid.StateActive),
 		externalid.HasEntityWith(entity.KindEQ(entity.KindSeries)), externalid.IDGT(after),
@@ -200,7 +195,7 @@ func (s *Catalogue) ReadSeriesPage(ctx context.Context, after int64, limit int) 
 		return nil, 0, err
 	}
 	var next int64
-	items := make([]Series, 0, min(len(rows), limit))
+	items := make([]library.TVSeries, 0, min(len(rows), limit))
 	if len(rows) > limit {
 		next = rows[limit-1].ID
 		rows = rows[:limit]
@@ -220,7 +215,13 @@ func (s *Catalogue) ReadSeriesPage(ctx context.Context, after int64, limit int) 
 		if err != nil {
 			return nil, 0, err
 		}
-		items = append(items, Series{Entity: series, TVDBID: row.Value, TitleID: titles[series.ID]})
+		items = append(items, library.TVSeries{Entity: series, TVDBID: row.Value, TitleID: titles[series.ID]})
 	}
 	return items, next, nil
+}
+
+func (*Catalogue) ParseCatalogID(value string) (int64, error) { return ParseCatalogID(value) }
+
+func (s *Catalogue) SeriesTitleIDs(ctx context.Context, ids ...int64) (map[int64]int64, error) {
+	return SeriesTitleIDs(ctx, s.db.Catalog, ids...)
 }

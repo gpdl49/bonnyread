@@ -6,7 +6,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/kinds/movie"
 )
 
-// R8d composes the runtime bindings for the movie search service.
 func (app *App) movieSearch() *movie.Search {
 	return movie.NewSearch(app.store, app.releaseParser, app.managed, movie.SearchRuntime{
 		Owner:            func() string { return app.server.OwnerName },

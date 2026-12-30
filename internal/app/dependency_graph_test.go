@@ -18,8 +18,6 @@ import (
 
 const repositoryImportPath = "github.com/gpdl49/bonnyread/"
 
-const restructureData = "testdata/restructure/"
-
 type listedPackage struct {
 	ImportPath   string
 	Name         string
@@ -39,14 +37,6 @@ func (edge dependencyEdge) String() string {
 }
 
 func TestDependencyGraph(t *testing.T) {
-	aliases := make(map[string]string)
-	for _, row := range readGraphRows(t, "package-aliases.txt", 2) {
-		aliases[row[0]] = row[1]
-	}
-	var exceptions []string
-	for _, row := range readGraphRows(t, "exceptions.txt", 3) {
-		exceptions = append(exceptions, strings.Join(row, " "))
-	}
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +48,6 @@ func TestDependencyGraph(t *testing.T) {
 	// Retain the per-build package metadata until extracting edges. One
 	// platform can have a different import map or test set from another.
 	violations := make(map[dependencyEdge]bool)
-	seen := make(map[string]bool)
 	problems := make(map[string]bool)
 	for _, target := range []struct{ os, arch string }{
 		{"linux", "amd64"}, {"darwin", "arm64"}, {"windows", "amd64"},
@@ -78,8 +67,7 @@ func TestDependencyGraph(t *testing.T) {
 						graph[pkg.ImportPath] = pkg
 					}
 					for _, pkg := range packages {
-						seen[strings.TrimPrefix(pkg.ImportPath, repositoryImportPath)] = true
-						checkPackageEdges(pkg, graph, aliases, violations, problems)
+						checkPackageEdges(pkg, graph, violations, problems)
 					}
 				}
 			}
@@ -88,12 +76,7 @@ func TestDependencyGraph(t *testing.T) {
 	for _, problem := range slices.Sorted(stdmaps.Keys(problems)) {
 		t.Error(problem)
 	}
-	for _, source := range slices.Sorted(stdmaps.Keys(aliases)) {
-		if !seen[source] {
-			t.Errorf("stale package alias %s: remove it from %spackage-aliases.txt after moving or deleting the package", source, restructureData)
-		}
-	}
-	for _, problem := range exceptionProblems(violations, exceptions) {
+	for _, problem := range violationProblems(violations) {
 		t.Error(problem)
 	}
 }
@@ -137,7 +120,7 @@ func listGraphPackages(ctx context.Context, dir, goos, goarch, tags string, race
 	if overlay != "" {
 		args = append(args, "-overlay="+overlay)
 	}
-	cmd := exec.CommandContext(ctx, "go", append(args, "./...")...)
+	cmd := exec.CommandContext(ctx, "go", append(args, "-p", "4", "./...")...)
 	cmd.Dir = dir
 	cmd.Env = append(cmd.Environ(), "GOOS="+goos, "GOARCH="+goarch, "CGO_ENABLED="+cgo, "GOFLAGS=", "GOWORK=off")
 	out, err := cmd.Output()
@@ -162,30 +145,7 @@ func listGraphPackages(ctx context.Context, dir, goos, goarch, tags string, race
 	}
 }
 
-func readGraphRows(t *testing.T, name string, fields int) [][]string {
-	t.Helper()
-	data, err := os.ReadFile(restructureData + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var rows [][]string
-	var previous string
-	for line := range strings.Lines(string(data)) {
-		line = strings.TrimSuffix(line, "\n")
-		row := strings.Fields(line)
-		if len(row) != fields || strings.Join(row, " ") != line || line <= previous {
-			t.Fatalf("%s must contain sorted, unique rows with %d fields: %q", name, fields, line)
-		}
-		if fields == 2 && len(rows) > 0 && rows[len(rows)-1][0] == row[0] {
-			t.Fatalf("%s has two destinations for %s", name, row[0])
-		}
-		rows = append(rows, row)
-		previous = line
-	}
-	return rows
-}
-
-func checkPackageEdges(pkg listedPackage, graph map[string]listedPackage, aliases map[string]string, violations map[dependencyEdge]bool, problems map[string]bool) {
+func checkPackageEdges(pkg listedPackage, graph map[string]listedPackage, violations map[dependencyEdge]bool, problems map[string]bool) {
 	if !strings.HasPrefix(pkg.ImportPath, repositoryImportPath) || pkg.ForTest != "" {
 		return
 	}
@@ -194,7 +154,7 @@ func checkPackageEdges(pkg listedPackage, graph map[string]listedPackage, aliase
 	if pkg.Name == "main" && strings.HasSuffix(pkg.ImportPath, ".test") && graph[strings.TrimSuffix(pkg.ImportPath, ".test")].ImportPath != "" {
 		return
 	}
-	from := canonicalPackage(pkg.ImportPath, aliases)
+	from := strings.TrimPrefix(pkg.ImportPath, repositoryImportPath)
 	if layerOf(from) == "" || (layerOf(from) == "cmd" && pkg.Name != "main") {
 		problems[unknownPackage(pkg.ImportPath)] = true
 		return
@@ -224,7 +184,7 @@ func checkPackageEdges(pkg listedPackage, graph map[string]listedPackage, aliase
 			if !strings.HasPrefix(actual, repositoryImportPath) {
 				continue
 			}
-			to := canonicalPackage(actual, aliases)
+			to := strings.TrimPrefix(actual, repositoryImportPath)
 			if layerOf(to) == "" || (layerOf(to) == "cmd" && graph[actual].Name != "main") {
 				problems[unknownPackage(actual)] = true
 				continue
@@ -237,14 +197,6 @@ func checkPackageEdges(pkg listedPackage, graph map[string]listedPackage, aliase
 			}
 		}
 	}
-}
-
-func canonicalPackage(path string, aliases map[string]string) string {
-	path = strings.TrimPrefix(path, repositoryImportPath)
-	if target, ok := aliases[path]; ok {
-		return target
-	}
-	return path
 }
 
 func layerOf(path string) string {
@@ -292,24 +244,13 @@ func dependencyAllowed(from, to string) bool {
 }
 
 func unknownPackage(path string) string {
-	return fmt.Sprintf("unknown package %s: put it in its architectural layer or correct an existing legacy alias", path)
+	return fmt.Sprintf("unknown package %s: put it in its architectural layer", path)
 }
 
-func exceptionProblems(violations map[dependencyEdge]bool, exceptions []string) []string {
-	remaining := make(map[string]bool, len(exceptions))
-	for _, exception := range exceptions {
-		remaining[exception] = true
-	}
-	var problems []string
+func violationProblems(violations map[dependencyEdge]bool) []string {
+	problems := make([]string, 0, len(violations))
 	for edge := range violations {
-		id := edge.String()
-		if !remaining[id] {
-			problems = append(problems, "new forbidden import "+id+": remove the import or depend on an interface in a permitted layer")
-		}
-		delete(remaining, id)
-	}
-	for id := range remaining {
-		problems = append(problems, "stale exception "+id+": remove the row from "+restructureData+"exceptions.txt")
+		problems = append(problems, "forbidden import "+edge.String()+": remove the import or depend on an interface in a permitted layer")
 	}
 	slices.Sort(problems)
 	return problems

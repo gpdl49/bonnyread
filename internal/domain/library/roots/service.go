@@ -64,11 +64,14 @@ type BootstrapConfig struct {
 	StateDir      string
 }
 
-type BootstrapHooks struct {
-	SetupTVRoot        func(context.Context, string) error
-	EnsureMovieSlot    func(context.Context, *store.Tx) error
-	EnsureTVSlot       func(context.Context) error
-	TVMonitoringRootID string
+type MovieBootstrap interface {
+	EnsureRequestSlot(context.Context, *store.Tx) error
+}
+
+type TVBootstrap interface {
+	SetupMonitoringRoot(context.Context, string) error
+	EnsureRequestSlot(context.Context) error
+	MonitoringRootID() string
 }
 
 type rootEvent struct {

@@ -1,6 +1,9 @@
 package api
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+
 	"context"
 	"net/http"
 
@@ -42,4 +45,43 @@ func (s *server) ConfirmTVLibraryImport(ctx context.Context, req gen.ConfirmTVLi
 	}
 	body, err := backend.ConfirmTVLibraryImport(ctx, *req.Body)
 	return gen.ConfirmTVLibraryImport200JSONResponse(body), err
+}
+
+// TVAdoption provides the typed proposals and confirmation result to the API.
+type TVAdoption interface {
+	ListProposals(context.Context, access.Principal, string) (libraryadoption.TVAdoptionProposals, error)
+	Confirm(context.Context, access.Principal, libraryadoption.TVAdoptionInput) (libraryadoption.TVAdoptionResult, error)
+}
+
+func ListTVLibraryImportProposals(ctx context.Context, adoption TVAdoption, rootID string, problem func(error) error) (gen.TVLibraryImportProposals, error) {
+	result, err := adoption.ListProposals(ctx, RequestPrincipal(ctx), rootID)
+	wire := gen.TVLibraryImportProposals{Proposals: make([]gen.TVLibraryImportProposal, 0, len(result.Proposals))}
+	for _, row := range result.Proposals {
+		wire.Proposals = append(wire.Proposals, gen.TVLibraryImportProposal{
+			ExternalIds: row.ExternalIDs, Folder: row.Folder, Issues: row.Issues, Match: gen.TVLibraryImportProposalMatch(row.Match),
+			MetadataId: row.MetadataID, RootId: row.RootID, SeriesId: row.SeriesID, Title: row.Title, VideoFiles: row.VideoFiles, Year: row.Year,
+		})
+	}
+	return wire, problem(err)
+}
+
+func ConfirmTVLibraryImport(ctx context.Context, adoption TVAdoption, input gen.TVLibraryImportConfirmation, problem func(error) error) (gen.TVLibraryImportResult, error) {
+	row, err := adoption.Confirm(ctx, RequestPrincipal(ctx), libraryadoption.TVAdoptionInput{Folder: input.Folder, MetadataID: input.MetadataId, RootID: input.RootId})
+	if err != nil {
+		return gen.TVLibraryImportResult{}, problem(err)
+	}
+	files := func(rows []libraryadoption.TVAdoptedFile) []gen.TVLibraryImportFile {
+		out := make([]gen.TVLibraryImportFile, 0, len(rows))
+		for _, file := range rows {
+			var reason *gen.TVLibraryImportFileReason
+			if file.Reason != nil {
+				value := gen.TVLibraryImportFileReason(*file.Reason)
+				reason = &value
+			}
+			out = append(out, gen.TVLibraryImportFile{Episodes: file.Episodes, MediaFileId: file.MediaFileID, Path: file.Path, Reason: reason})
+		}
+		return out
+	}
+	return gen.TVLibraryImportResult{Adopted: files(row.Adopted), ExtrasAdded: row.ExtrasAdded, Folder: row.Folder,
+		RootId: row.RootID, SeriesId: row.SeriesID, Unmatched: files(row.Unmatched)}, nil
 }
