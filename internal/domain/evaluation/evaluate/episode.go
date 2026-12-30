@@ -13,6 +13,8 @@ type EpisodeTarget struct {
 	Aliases []string
 	Season  int
 	Episode int
+	// AllowSpecial enables season zero for a monitored special.
+	AllowSpecial bool
 	// Daily matches releases by AirDate instead of Season and Episode.
 	// AirDate is EpisodeInfo.air_date (yyyy-MM-dd, the original network's
 	// local calendar date), never the UTC date of Item.release_at.
@@ -26,7 +28,8 @@ func (r *run) matchEpisode(title string, target EpisodeTarget) releaseparser.TVR
 			_, ok := r.c.engine.MatchTVDailyEpisode(title, seriesTitle, target.AirDate)
 			return ok
 		}
-		return r.c.engine.MatchTVSingleEpisode(title, seriesTitle, target.Season, target.Episode)
+		return (target.Season != 0 || target.AllowSpecial) &&
+			r.c.engine.MatchTVSingleEpisode(title, seriesTitle, target.Season, target.Episode)
 	}
 	matched := matches(target.SeriesTitle) || slices.ContainsFunc(target.Aliases, matches)
 	params := map[string]any{"seriesTitle": target.SeriesTitle, "season": target.Season, "episode": target.Episode}

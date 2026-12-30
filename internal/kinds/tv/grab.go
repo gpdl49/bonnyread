@@ -244,7 +244,13 @@ func SafeTorrentURL(row *ent.Indexer, raw string) (string, error) {
 // TorrentClaim selects the torrent client for a TV grab and captures the
 // seed obligation (DLD-011, DLD-023). The blackhole serves movies only.
 func (s *Search) TorrentClaim(ctx context.Context, catalog *ent.Client, candidate model.Release) (tvcatalog.TVTorrentClaim, error) {
-	clients, err := torrenttransport.SelectClients(ctx, catalog, model.ProtocolTorrent, dlclient.Routing{})
+	indexer, err := managed.ReleaseIndexer(ctx, catalog, candidate.ID)
+	if err != nil {
+		return tvcatalog.TVTorrentClaim{}, err
+	}
+	clients, err := torrenttransport.SelectClients(ctx, catalog, model.ProtocolTorrent, dlclient.Routing{
+		Override: acquisition.ClientHint(indexer),
+	})
 	if err != nil {
 		return tvcatalog.TVTorrentClaim{}, err
 	}
@@ -254,9 +260,10 @@ func (s *Search) TorrentClaim(ctx context.Context, catalog *ent.Client, candidat
 	if clients[0].Settings.Mode == torrentclient.Mode(torrenttransport.BlackholeMode) {
 		return tvcatalog.TVTorrentClaim{}, s.refusals.TorrentNotConfigured
 	}
-	claim := tvcatalog.TVTorrentClaim{Target: clients[0].Target, Obligation: downloads.CaptureSeedObligation(candidate.Seed, clients[0].Settings)}
-	if candidate.Seed != nil {
-		claim.Private = candidate.Seed.Private
+	policy := acquisition.ApplySeedPolicy(indexer, candidate.Seed, false)
+	claim := tvcatalog.TVTorrentClaim{Target: clients[0].Target, Obligation: downloads.CaptureSeedObligation(policy, clients[0].Settings)}
+	if policy != nil {
+		claim.Private = policy.Private
 	}
 	return claim, nil
 }

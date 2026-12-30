@@ -31,6 +31,8 @@ const (
 	FieldReleasePrecision = "release_precision"
 	// FieldRuntimeMin holds the string denoting the runtime_min field in the database.
 	FieldRuntimeMin = "runtime_min"
+	// FieldTmdbMetadata holds the string denoting the tmdb_metadata field in the database.
+	FieldTmdbMetadata = "tmdb_metadata"
 	// FieldSortKey holds the string denoting the sort_key field in the database.
 	FieldSortKey = "sort_key"
 	// FieldCatalogState holds the string denoting the catalog_state field in the database.
@@ -70,6 +72,7 @@ var Columns = []string{
 	FieldReleaseAt,
 	FieldReleasePrecision,
 	FieldRuntimeMin,
+	FieldTmdbMetadata,
 	FieldSortKey,
 	FieldCatalogState,
 	FieldContainerID,

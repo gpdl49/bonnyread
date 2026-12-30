@@ -44,10 +44,9 @@ type BlocklistTarget struct {
 // SeedPolicy holds the seed requirements an indexer advertised. Nil fields
 // were not advertised.
 type SeedPolicy struct {
-	MinRatio       *float64 `json:"minRatio,omitempty"`
-	MinSeconds     *int64   `json:"minSeconds,omitempty"`
-	PackMinSeconds *int64   `json:"packMinSeconds,omitempty"`
-	Private        *bool    `json:"private,omitempty"`
+	MinRatio   *float64 `json:"minRatio,omitempty"`
+	MinSeconds *int64   `json:"minSeconds,omitempty"`
+	Private    *bool    `json:"private,omitempty"`
 }
 
 // Seed obligation modes (DLD-099).
@@ -60,10 +59,9 @@ const (
 // SeedObligation is the seeding requirement captured at grab (DLD-011). A
 // zero ratio or zero seconds means that component does not apply.
 type SeedObligation struct {
-	Mode           string  `json:"mode"`
-	MinRatio       float64 `json:"minRatio"`
-	MinSeconds     int64   `json:"minSeconds"`
-	PackMinSeconds int64   `json:"packMinSeconds,omitempty"`
+	Mode       string  `json:"mode"`
+	MinRatio   float64 `json:"minRatio"`
+	MinSeconds int64   `json:"minSeconds"`
 	// Source is "indexer" when any value came from the indexer, otherwise
 	// "default".
 	Source string `json:"source"`

@@ -31,7 +31,8 @@ export const healthTitles: Record<string, string> = {
   'metadata.source_degraded': 'A metadata source rejected its credentials',
   'platform.plugin_cache': 'Plug-in compilation cache is not writable',
   'platform.plugin_disabled': 'A plug-in was disabled after repeated failures',
-  'metadata.tmdb_terms_purged': 'TMDb data was purged after its 180-day limit'
+  'metadata.tmdb_terms_purged': 'TMDb data was purged after its 180-day limit',
+  'metadata.tmdb_movies_missing': 'Some movies no longer exist on TMDb'
 };
 
 export const severityLabels: Record<Schema['HealthSeverity'], string> = {

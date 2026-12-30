@@ -50,9 +50,10 @@ func DeleteHold(ctx context.Context, tx *store.Tx, hold *ent.PendingGrab) error 
 // GrabHold records an otherwise accepted candidate's temporary admission
 // failure. Delay and availability use the same durable resolve worker.
 type GrabHold struct {
-	Reason pendinggrab.Reason
-	Code   string
-	Due    time.Time
+	Reason    pendinggrab.Reason
+	Code      string
+	Due       time.Time
+	ExpiresAt time.Time
 }
 
 func (h *GrabHold) Error() string { return h.Code }
@@ -68,6 +69,15 @@ func ClientHold(now time.Time, code string, prior *ent.PendingGrab) *GrabHold {
 
 func BudgetHold(reset time.Time) *GrabHold {
 	return &GrabHold{Reason: pendinggrab.ReasonGrabBudget, Code: "GrabBudget", Due: reset}
+}
+
+// LimitLifetime keeps temporary failures from renewing an RSS release's
+// hold indefinitely. Resolve wakes at expiry if the condition lasts longer.
+func (h *GrabHold) LimitLifetime(firstSeen time.Time) {
+	h.ExpiresAt = firstSeen.Add(FallbackTTL)
+	if h.Due.After(h.ExpiresAt) {
+		h.Due = h.ExpiresAt
+	}
 }
 
 func (h *GrabHold) Defer(d evaluate.Decision) evaluate.Decision {

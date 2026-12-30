@@ -34,12 +34,15 @@ type Config struct {
 	// Gate, when set, holds requests while TheTVDB cools down and records
 	// the cooldowns its responses ask for (MET-083).
 	Gate metadata.Gate
+	// Rejected observes an upstream rejection of the active login credential.
+	Rejected func(context.Context, Credentials)
 }
 
 type Client struct {
 	origin      string
 	http        *httpx.EgressClient
 	credentials CredentialFunc
+	rejected    func(context.Context, Credentials)
 	tokens      TokenStore
 	gate        metadata.Gate
 	now         func() time.Time
@@ -77,6 +80,7 @@ func New(config Config) (*Client, error) {
 		origin:      u.Scheme + "://" + u.Host,
 		http:        client,
 		credentials: config.Credentials,
+		rejected:    config.Rejected,
 		tokens:      config.Tokens,
 		gate:        config.Gate,
 		now:         time.Now,

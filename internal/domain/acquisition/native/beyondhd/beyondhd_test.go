@@ -121,7 +121,7 @@ func TestBody(t *testing.T) {
 
 func TestErrorsAreClassified(t *testing.T) {
 	for payload, class := range map[string]string{`{"status_code":0,"status_message":"Invalid API key"}`: "auth",
-		`{"status_code":0,"status_message":"Rate limit exceeded"}`: "rate_limited", `{"status_code":0}`: "transient", `<html>`: "transient"} {
+		`{"status_code":0,"status_message":"Rate limit exceeded"}`: "rate_limited", `{"status_code":0}`: "transient", `<html>`: "definition"} {
 		_, tracker := server(t, func(*httptest.Server) http.HandlerFunc {
 			return func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, payload) }
 		})

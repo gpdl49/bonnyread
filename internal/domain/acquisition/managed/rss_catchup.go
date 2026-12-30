@@ -6,6 +6,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/backlog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -27,7 +28,9 @@ func (app *Service) queueRSSCatchup(ctx context.Context, fence store.Fence, job 
 	if len(row.MovieCategories) > 0 {
 		kinds = append(kinds, "movie")
 	}
-	kinds = append(kinds, "tv")
+	if len(acquisition.TVCategories(row)) > 0 {
+		kinds = append(kinds, "tv")
+	}
 	for _, kind := range kinds {
 		set, err := app.backlogCandidates(ctx, app.store.Catalog, backlog.Rule{
 			MediaKind: kind, CycleStartedAt: job.Args.GapAt,

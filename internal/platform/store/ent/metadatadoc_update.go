@@ -228,6 +228,24 @@ func (_u *MetadataDocUpdate) ClearPurgedAt() *MetadataDocUpdate {
 	return _u
 }
 
+// SetPendingImageEvictions sets the "pending_image_evictions" field.
+func (_u *MetadataDocUpdate) SetPendingImageEvictions(v []string) *MetadataDocUpdate {
+	_u.mutation.SetPendingImageEvictions(v)
+	return _u
+}
+
+// AppendPendingImageEvictions appends value to the "pending_image_evictions" field.
+func (_u *MetadataDocUpdate) AppendPendingImageEvictions(v []string) *MetadataDocUpdate {
+	_u.mutation.AppendPendingImageEvictions(v)
+	return _u
+}
+
+// ClearPendingImageEvictions clears the value of the "pending_image_evictions" field.
+func (_u *MetadataDocUpdate) ClearPendingImageEvictions() *MetadataDocUpdate {
+	_u.mutation.ClearPendingImageEvictions()
+	return _u
+}
+
 // Mutation returns the MetadataDocMutation object of the builder.
 func (_u *MetadataDocUpdate) Mutation() *MetadataDocMutation {
 	return _u.mutation
@@ -355,6 +373,17 @@ func (_u *MetadataDocUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if _u.mutation.PurgedAtCleared() {
 		_spec.ClearField(metadatadoc.FieldPurgedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.PendingImageEvictions(); ok {
+		_spec.SetField(metadatadoc.FieldPendingImageEvictions, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedPendingImageEvictions(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, metadatadoc.FieldPendingImageEvictions, value)
+		})
+	}
+	if _u.mutation.PendingImageEvictionsCleared() {
+		_spec.ClearField(metadatadoc.FieldPendingImageEvictions, field.TypeJSON)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -574,6 +603,24 @@ func (_u *MetadataDocUpdateOne) ClearPurgedAt() *MetadataDocUpdateOne {
 	return _u
 }
 
+// SetPendingImageEvictions sets the "pending_image_evictions" field.
+func (_u *MetadataDocUpdateOne) SetPendingImageEvictions(v []string) *MetadataDocUpdateOne {
+	_u.mutation.SetPendingImageEvictions(v)
+	return _u
+}
+
+// AppendPendingImageEvictions appends value to the "pending_image_evictions" field.
+func (_u *MetadataDocUpdateOne) AppendPendingImageEvictions(v []string) *MetadataDocUpdateOne {
+	_u.mutation.AppendPendingImageEvictions(v)
+	return _u
+}
+
+// ClearPendingImageEvictions clears the value of the "pending_image_evictions" field.
+func (_u *MetadataDocUpdateOne) ClearPendingImageEvictions() *MetadataDocUpdateOne {
+	_u.mutation.ClearPendingImageEvictions()
+	return _u
+}
+
 // Mutation returns the MetadataDocMutation object of the builder.
 func (_u *MetadataDocUpdateOne) Mutation() *MetadataDocMutation {
 	return _u.mutation
@@ -731,6 +778,17 @@ func (_u *MetadataDocUpdateOne) sqlSave(ctx context.Context) (_node *MetadataDoc
 	}
 	if _u.mutation.PurgedAtCleared() {
 		_spec.ClearField(metadatadoc.FieldPurgedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.PendingImageEvictions(); ok {
+		_spec.SetField(metadatadoc.FieldPendingImageEvictions, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedPendingImageEvictions(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, metadatadoc.FieldPendingImageEvictions, value)
+		})
+	}
+	if _u.mutation.PendingImageEvictionsCleared() {
+		_spec.ClearField(metadatadoc.FieldPendingImageEvictions, field.TypeJSON)
 	}
 	_node = &MetadataDoc{config: _u.config}
 	_spec.Assign = _node.assignValues

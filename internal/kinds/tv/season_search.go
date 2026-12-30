@@ -72,6 +72,10 @@ func (s *Search) SearchSeason(ctx context.Context, titleSlotID, seasonID int64, 
 func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, snapshot *SeasonEvaluation) evaluation.SeasonIndexerResult {
 	const purpose = "interactive"
 	result := evaluation.SeasonIndexerResult{IndexerID: row.ID}
+	if len(acquisition.TVCategories(row)) == 0 {
+		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_or_scope_disabled"}
+		return result
+	}
 	if state := row.Edges.State; state != nil && managed.IndexerFacetBlocked(state.Facets["search"], time.Now()) {
 		facet := state.Facets["search"]
 		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_unavailable", Class: facet.Class, RetryAt: facet.Until}
@@ -82,7 +86,7 @@ func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sn
 		result.Outcome = managed.IndexerOutcome(err, 0)
 		return result
 	}
-	categories := acquisition.ExpandCategories([]int{tvNewznabCategory}, caps)
+	categories := acquisition.ExpandCategories(acquisition.TVCategories(row), caps)
 	queries := SeasonQueries(snapshot.Target.Season, snapshot.tvdbID, caps, row.SearchParameters)
 	if len(queries) == 0 {
 		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "unsupported_tv_search"}
@@ -226,7 +230,8 @@ func (snapshot *SeasonEvaluation) releaseTarget(releaseTitle string) evaluate.Ta
 			continue
 		}
 		target.Season = nil
-		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode}
+		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode,
+			AllowSpecial: episode.Monitored && season.Season == 0}
 		target.RuntimeMinutes = snapshot.runtime[episode.Episode]
 		target.Incumbents = episode.Incumbents
 		// The NotMonitored gate (EVL-057) applies to automatic runs.

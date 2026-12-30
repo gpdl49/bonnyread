@@ -85,11 +85,11 @@ func (w *indexerRSSWorker) Work(ctx context.Context, job *river.Job[IndexerRSSAr
 	if ent.IsNotFound(err) {
 		return nil
 	}
-	if err != nil || !row.EnableRss {
+	if err != nil || !row.EnableRss || len(row.MovieCategories) == 0 && len(acquisition.TVCategories(row)) == 0 {
 		return err
 	}
 	state := row.Edges.State
-	if IndexerFacetBlocked(state.Facets["rss"], time.Now()) {
+	if state == nil || IndexerFacetBlocked(state.Facets["rss"], time.Now()) {
 		return nil
 	}
 	fence, err := w.app.store.Claim(ctx, "indexer:rss:"+row.ID, job.JobRow)
@@ -125,7 +125,7 @@ func (app *Service) PollIndexerRSS(ctx context.Context, row *ent.Indexer) ([]acq
 		return nil, false, err
 	}
 	defer client.CloseIdleConnections()
-	categories := acquisition.ExpandCategories(append(slices.Clone(row.MovieCategories), acquisition.TVCategory), caps)
+	categories := acquisition.ExpandCategories(append(slices.Clone(row.MovieCategories), acquisition.TVCategories(row)...), caps)
 	state := row.Edges.State
 	reached, capped := false, false
 	cutoff := time.Now().Add(-24 * time.Hour)
@@ -208,12 +208,12 @@ type indexerEvaluateWorker struct {
 }
 
 func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[IndexerEvaluateArgs]) error {
-	fence, err := w.app.store.Claim(ctx, "indexer:rss-evaluate", job.JobRow)
-	if err != nil {
-		return err
-	}
 	rows, err := w.app.store.Catalog.IndexerDiscoveredRelease.Query().
 		Where(indexerdiscoveredrelease.IDIn(job.Args.IDs...)).WithIndexer().All(ctx)
+	if err != nil || len(rows) == 0 && job.Args.GapIndexer == "" {
+		return err
+	}
+	fence, err := w.app.store.Claim(ctx, "indexer:rss-evaluate", job.JobRow)
 	if err != nil {
 		return err
 	}
@@ -223,7 +223,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[Indexer
 		if err != nil {
 			return err
 		}
-		if prepared != nil {
+		if prepared != nil && prepared.Commit != nil {
 			commits = append(commits, prepared.Commit)
 		}
 	}
@@ -234,10 +234,8 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[Indexer
 	}
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
 		for _, commit := range commits {
-			if commit != nil {
-				if err := commit(ctx, tx); err != nil {
-					return err
-				}
+			if err := commit(ctx, tx); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -257,10 +255,17 @@ func (w *indexerAutomaticWorker) Work(context.Context, *river.Job[IndexerAutomat
 
 func (app *Service) IndexerPages(ctx context.Context, row *ent.Indexer, client acquisition.IndexerDriver, purpose string,
 	caps acquisition.Caps, query url.Values, categories []int, stop func(acquisition.Release) bool) ([]acquisition.Release, bool, error) {
+	if row.Driver == indexer.DriverNewznab || row.Driver == indexer.DriverTorznab {
+		query = acquisition.SupportedIndexerQuery(caps, row.SearchParameters, query)
+	}
 	var releases []acquisition.Release
 	seen := map[string]bool{}
-	for offset := 0; offset < MaxIndexerResults; {
-		limit := min(caps.MaxPage, MaxIndexerResults-offset)
+	pageSize := caps.MaxPage
+	if pageSize <= 0 {
+		pageSize = acquisition.DefaultIndexerPageSize
+	}
+	for pageNumber, offset := 0, 0; pageNumber < maxIndexerPages && offset < MaxIndexerResults; pageNumber++ {
+		limit := min(pageSize, MaxIndexerResults-offset)
 		fetch := func() (acquisition.Page, error) {
 			var page acquisition.Page
 			err := app.IndexerRequest(ctx, row, purpose, func() error {
@@ -281,14 +286,19 @@ func (app *Service) IndexerPages(ctx context.Context, row *ent.Indexer, client a
 		if err != nil {
 			return releases, false, err
 		}
+		newKeys := 0
 		for _, release := range page.Releases[:min(len(page.Releases), limit)] {
 			if stop != nil && stop(release) {
 				return releases, true, nil
 			}
-			if seen[release.Key] || !acquisition.MatchesCategory(release.Categories, categories) {
+			if seen[release.Key] {
 				continue
 			}
 			seen[release.Key] = true
+			newKeys++
+			if !acquisition.MatchesCategory(release.Categories, categories) {
+				continue
+			}
 			release.Protocol = IndexerProtocol(row)
 			release.Priority = row.Priority
 			if release.Protocol != model.ProtocolTorrent && qbittorrent.Magnet(release.Download) {
@@ -296,9 +306,16 @@ func (app *Service) IndexerPages(ctx context.Context, row *ent.Indexer, client a
 			}
 			releases = append(releases, release)
 		}
-		offset += page.Count
-		if page.Count < limit || (page.Total != nil && offset >= *page.Total) {
-			return releases, offset < MaxIndexerResults, nil
+		offset += min(page.Count, limit)
+		if page.Count == 0 || (page.Total != nil && offset >= *page.Total) {
+			return releases, true, nil
+		}
+		if newKeys == 0 {
+			// A repeated page did not establish that RSS reached its cursor.
+			return releases, false, nil
+		}
+		if page.Total == nil && page.Count < limit {
+			return releases, true, nil
 		}
 	}
 	return releases, false, nil
@@ -309,6 +326,7 @@ func ManagedResultID(id, key string) string {
 }
 
 const MaxIndexerResults = 1000
+const maxIndexerPages = 20
 
 type CommitDiscovered func(context.Context, *store.Tx) error
 type PreparedDiscovered struct {

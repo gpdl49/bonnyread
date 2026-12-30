@@ -59,3 +59,5 @@ if [ -n "${BONNYREAD_CARDIGANN_REPORT_DIR:-}" ]; then
 	set -- "$@" -report "$BONNYREAD_CARDIGANN_REPORT_DIR/report.json"
 fi
 go run ./cmd/v11inventory "$@" >"$out"
+
+BONNYREAD_CARDIGANN_VERIFIED_DIR="$dir" go test -p 4 -v -run '^TestPinned(PublicFixtures|SeparateSearchAddresses|DefinitionsAreNotBuildInputs)$' ./internal/domain/acquisition/cardigann/engine

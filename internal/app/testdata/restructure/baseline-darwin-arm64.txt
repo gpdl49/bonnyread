@@ -214,9 +214,12 @@
   TestIndexerBackgroundLeavesInteractiveReserve
   TestIndexerBudgetAcrossConnectionsAndRestart
   TestIndexerBudgetClasses
+  TestIndexerCatalogueHTTP
+  TestIndexerDeletionClearsOwnedDataAndDrainsJobs
   TestIndexerFanoutRSSAndAutomaticSearch
   TestIndexerHTTPCRUDAndSecret
   TestIndexerIRCStretchesRSS
+  TestIndexerPolicyAndTVCapsSettings
   TestIndexerRateBudgetsKeepUsageAndPrune
   TestIndexerRequestMetric
   TestIssuesOverHTTP
@@ -593,6 +596,7 @@
   TestTransmissionObservation
   TestTransmissionRestartAfterLostAddResponse
   TestTransmissionSettingsRoundTrip
+  TestUnavailableFeedHoldsExpireFromFirstSeen
   TestUncleanShutdownMarker
   TestUpgradeFromAB28FB1WithoutRootFoldersIsRefused
   TestUpstreamNeedsURLAndKey
@@ -609,6 +613,9 @@
   TestReleaseLinkGroupsResolveAtGrabTimeOnly
   TestTVEpisodePlansQueriesMatchesAndFetchesSyntheticNZB
   TestTVEpisodeQueries
+  TestZnabAdvertisedDefaultPageSize
+  TestZnabPayloadErrorsAndChallenge
+  TestZnabReleaseAttributes
 [internal/domain/acquisition/backlog]
   TestCandidatesApplyDLD113
   TestMatch
@@ -641,6 +648,7 @@
   TestCSSHasBudget
   TestCSSSelectorSubset
   TestCSSStructuralSelectors
+  TestCatalogueSupport
   TestCategoryDescription
   TestClientDownload
   TestClientFollowRedirect
@@ -723,6 +731,9 @@
   TestParseBytes
   TestParseHTMLBoundedKeepsText
   TestPeerCountsCoerce
+  TestPinnedDefinitionsAreNotBuildInputs
+  TestPinnedPublicFixtures
+  TestPinnedSeparateSearchAddresses
   TestPortedAllowEmptyInputs
   TestPortedDownloadSelectorTemplate
   TestPortedErrorClasses
@@ -817,6 +828,11 @@
 [internal/domain/acquisition/irc/ircfake]
 [internal/domain/acquisition/managed]
   TestIndexerQueryMemo
+  TestIndexerQueryMemoDeletionWhileFetching
+  TestNativeDriverAPIErrorEnvelopes
+  TestTrackerDriverFailureClasses
+  TestZnabCapsCache
+  TestZnabPaging
 [internal/domain/acquisition/native]
   TestAllowedHost
   TestParseCriteria
@@ -1357,6 +1373,7 @@
   TestTVDBAiringReleaseAt
   TestTVDBCountryZonesLoad
 [internal/domain/metadata/sources]
+  TestPeriodicMetadataValidation
   TestTVDBClientFollowsCredentialChanges
   TestTermsPurgeCause
 [internal/domain/metadata/tmdb]
@@ -1378,6 +1395,7 @@
   TestPurgeDocumentKeepsIdentityAndDropsDescriptions
   TestRateLimiterHonorsContext
   TestRedirectIsNotFollowed
+  TestRequestLimiterInteractiveReserve
   TestSearchAndFind
   TestSearchTV
   TestSearchTVRejectsInvalidInput
@@ -1702,6 +1720,9 @@
   TestUnreachableOrigin
   TestUnsupportedFieldsCarryNoValueOrTarget
 [internal/kinds/movie]
+  TestMovieChangePlannerWith5000Movies
+  TestMovieMetadataNotFoundAnd200DayOutage
+  TestMovieRefreshKeepsAdoptionTitleAndYear
 [internal/kinds/movie/catalog]
   TestCreateMovie
   TestCreateMovieWithoutRoot
@@ -1820,6 +1841,7 @@
 [internal/platform/backup/service]
 [internal/platform/claim]
   TestRowClaimDeadlineAndCancelledHolderRelease
+  TestRowClaimDoesNotRecreateDeletedRow
   TestRowClaimExpiryTakeoverAndStaleRelease
   TestRowClaimGuardAndSetColumns
   TestRowClaimRereadsAfterClaiming
@@ -2393,6 +2415,7 @@
 {"section":"river.queue","value":["default",1]}
 {"section":"river.queue","value":["io",2]}
 {"section":"river.queue","value":["library_scan",1]}
+{"section":"river.queue","value":["metadata",1]}
 {"section":"river.queue","value":["node_local",1]}
 {"section":"river.queue","value":["notifications",1]}
 {"section":"river.queue","value":["script",1]}
@@ -2417,7 +2440,7 @@
 {"section":"schedule.kind","value":{"Name":"login_throttle_prune","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
 {"section":"schedule.kind","value":{"Name":"mapping_dataset_update","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
 {"section":"schedule.kind","value":{"Name":"mapping_datasets_follow","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
-{"section":"schedule.kind","value":{"Name":"metadata_refresh_plan","Queue":"default","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
+{"section":"schedule.kind","value":{"Name":"metadata_refresh_plan","Queue":"metadata","Priority":4,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":false,"ByPeriod":0,"ByQueue":false,"ByState":null,"ExcludeKind":false}}}
 {"section":"schedule.kind","value":{"Name":"pcd_defaults","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
 {"section":"schedule.kind","value":{"Name":"pcd_schedule","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}
 {"section":"schedule.kind","value":{"Name":"search_queue_dispatch","Queue":"default","Priority":3,"MinInterval":0,"RescheduleOnManualRun":false,"MaxAttempts":0,"UniqueOpts":{"ByArgs":true,"ByPeriod":0,"ByQueue":false,"ByState":["available","pending","running","retryable","scheduled"],"ExcludeKind":false}}}

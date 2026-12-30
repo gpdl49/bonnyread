@@ -21,6 +21,7 @@ func TestEvaluateSingleEpisodeIdentity(t *testing.T) {
 		name, title string
 		aliases     []string
 		season      int
+		special     bool
 		want        bool
 	}{
 		{name: "canonical", title: "Harbor.Signal.S01E02.1080p.WEB-DL", season: 1, want: true},
@@ -36,10 +37,11 @@ func TestEvaluateSingleEpisodeIdentity(t *testing.T) {
 		{name: "daily", title: "Harbor.Signal.2026.12.20.1080p.WEB-DL", season: 1},
 		{name: "absolute", title: "Harbor.Signal.002.1080p.WEB-DL", season: 1},
 		{name: "special", title: "Harbor.Signal.S00E02.1080p.WEB-DL", season: 0},
+		{name: "monitored special", title: "Harbor.Signal.S00E02.1080p.WEB-DL", season: 0, special: true, want: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			tg := Target{Episode: &EpisodeTarget{
-				SeriesTitle: "Harbor Signal", Aliases: test.aliases, Season: test.season, Episode: 2,
+				SeriesTitle: "Harbor Signal", Aliases: test.aliases, Season: test.season, Episode: 2, AllowSpecial: test.special,
 			}}
 			if !test.want {
 				tg.Blocklisted = func(Release) (Block, bool) {

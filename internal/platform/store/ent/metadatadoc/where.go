@@ -884,6 +884,16 @@ func PurgedAtNotNil() predicate.MetadataDoc {
 	return predicate.MetadataDoc(sql.FieldNotNull(FieldPurgedAt))
 }
 
+// PendingImageEvictionsIsNil applies the IsNil predicate on the "pending_image_evictions" field.
+func PendingImageEvictionsIsNil() predicate.MetadataDoc {
+	return predicate.MetadataDoc(sql.FieldIsNull(FieldPendingImageEvictions))
+}
+
+// PendingImageEvictionsNotNil applies the NotNil predicate on the "pending_image_evictions" field.
+func PendingImageEvictionsNotNil() predicate.MetadataDoc {
+	return predicate.MetadataDoc(sql.FieldNotNull(FieldPendingImageEvictions))
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.MetadataDoc) predicate.MetadataDoc {
 	return predicate.MetadataDoc(sql.AndPredicates(predicates...))

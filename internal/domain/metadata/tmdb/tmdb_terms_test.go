@@ -66,7 +66,9 @@ func TestTMDbTermsSweep(t *testing.T) {
 	if result, err := tmdb.TMDbTermsSweep(ctx, db, failing, now); err == nil || result.Deleted != 1 {
 		t.Errorf("sweep with failing eviction = %+v, %v", result, err)
 	}
-	if result, err := tmdb.TMDbTermsSweep(ctx, db, nil, now); err != nil || result.Deleted != 0 {
+	failing.err = nil
+	failing.paths = nil
+	if result, err := tmdb.TMDbTermsSweep(ctx, db, failing, now); err != nil || result.Deleted != 0 || !slices.Equal(failing.paths, []string{"/p3.jpg"}) {
 		t.Errorf("repeat sweep = %+v, %v", result, err)
 	}
 }
