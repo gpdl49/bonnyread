@@ -1,6 +1,7 @@
 package movie
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
@@ -141,7 +142,13 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 	var obligation *model.SeedObligation
 	if candidate.Protocol == model.ProtocolTorrent {
 		// Client selection (DLD-023) orders the torrent clients.
-		clients, err := torrenttransport.SelectClients(ctx, tx.Catalog, candidate.Protocol, dlclient.Routing{})
+		indexer, err := managed.ReleaseIndexer(ctx, tx.Catalog, candidate.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		clients, err := torrenttransport.SelectClients(ctx, tx.Catalog, candidate.Protocol, dlclient.Routing{
+			Override: acquisition.ClientHint(indexer),
+		})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -149,6 +156,7 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 			return nil, nil, s.refusals.TorrentNotConfigured
 		}
 		clientTarget = clients[0].Target
+		candidate.Seed = acquisition.ApplySeedPolicy(indexer, candidate.Seed, false)
 		captured := downloads.CaptureSeedObligation(candidate.Seed, clients[0].Settings)
 		obligation = &captured
 	}

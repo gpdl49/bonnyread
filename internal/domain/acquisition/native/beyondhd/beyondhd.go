@@ -146,7 +146,7 @@ func (t *tracker) search(ctx context.Context, body map[string]any) (response, er
 	}
 	var result response
 	if err := json.Unmarshal(raw, &result); err != nil {
-		return response{}, native.Fail(native.ClassTransient)
+		return response{}, native.Fail(native.ClassDefinition)
 	}
 	if result.StatusCode != 1 {
 		message := strings.ToLower(result.StatusMessage)

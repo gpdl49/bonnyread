@@ -292,3 +292,17 @@ func PublishSearchResult(ctx context.Context, tx *store.Tx, searchID, indexerID,
 	}{"search.indexer_completed", searchID, indexerID, requester, outcome}
 	return tx.Publish(ctx, "searches", "search.indexer_completed", payload)
 }
+
+// ReleaseIndexer resolves the current settings for a saved selection.
+// Legacy releases and releases from a removed indexer have no hints.
+func ReleaseIndexer(ctx context.Context, catalog *ent.Client, releaseID string) (*ent.Indexer, error) {
+	id := ManagedResultIndexer(releaseID)
+	if id == "" {
+		return nil, nil
+	}
+	row, err := catalog.Indexer.Get(ctx, id)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	return row, err
+}

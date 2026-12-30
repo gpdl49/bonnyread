@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"encoding/json"
 	"time"
 
 	"entgo.io/ent"
@@ -23,6 +24,8 @@ func (Item) Fields() []ent.Field {
 		field.Time("release_at").Optional().Nillable(),
 		field.Enum("release_precision").Values("instant", "day", "month", "year", "unknown").Default("unknown"),
 		field.Int("runtime_min").NonNegative().Optional().Nillable(),
+		// Provider-owned movie display fields. User metadata lives outside this projection.
+		field.JSON("tmdb_metadata", json.RawMessage{}).Optional(),
 		field.Float("sort_key"),
 		field.Enum("catalog_state").Values("stub", "complete", "tombstoned").Default("stub"),
 		field.Int64("container_id").Optional().Nillable(),

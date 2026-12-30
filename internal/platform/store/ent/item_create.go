@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -107,6 +108,12 @@ func (_c *ItemCreate) SetNillableRuntimeMin(v *int) *ItemCreate {
 	if v != nil {
 		_c.SetRuntimeMin(*v)
 	}
+	return _c
+}
+
+// SetTmdbMetadata sets the "tmdb_metadata" field.
+func (_c *ItemCreate) SetTmdbMetadata(v jsontext.Value) *ItemCreate {
+	_c.mutation.SetTmdbMetadata(v)
 	return _c
 }
 
@@ -346,6 +353,10 @@ func (_c *ItemCreate) createSpec() (*Item, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.RuntimeMin(); ok {
 		_spec.SetField(item.FieldRuntimeMin, field.TypeInt, value)
 		_node.RuntimeMin = &value
+	}
+	if value, ok := _c.mutation.TmdbMetadata(); ok {
+		_spec.SetField(item.FieldTmdbMetadata, field.TypeJSON, value)
+		_node.TmdbMetadata = value
 	}
 	if value, ok := _c.mutation.SortKey(); ok {
 		_spec.SetField(item.FieldSortKey, field.TypeFloat64, value)

@@ -15,7 +15,9 @@ import (
 // Feed is one source's change feed (MET-070).
 type Feed struct {
 	Source metadata.SourceID
-	Feed   metadata.ChangeFeed
+	// CursorKey allows separate feeds from the same provider.
+	CursorKey string
+	Feed      metadata.ChangeFeed
 	// Kinds are polled in order. A change of a child kind (a TVDB episode)
 	// marks the root of its series.
 	Kinds []metadata.EntityKind
@@ -47,6 +49,7 @@ type Planner struct {
 	// PollEvery is the least time between two polls of one feed.
 	PollEvery time.Duration
 	Now       func() time.Time
+	Ready     func(context.Context, metadata.SourceID) (bool, error)
 }
 
 func (p *Planner) now() time.Time {
@@ -85,7 +88,13 @@ func (p *Planner) Poll(ctx context.Context) []PollResult {
 }
 
 func (p *Planner) poll(ctx context.Context, feed Feed) PollResult {
-	source := string(feed.Source)
+	if p.Ready != nil {
+		ready, err := p.Ready(ctx, feed.Source)
+		if err != nil || !ready {
+			return PollResult{Outcome: "unavailable", Err: err}
+		}
+	}
+	source := feed.cursorKey()
 	state, err := metadatarepo.New(p.Store).ChangeFeed(ctx, source)
 	if err != nil {
 		return PollResult{Outcome: "unavailable", Err: err}
@@ -107,6 +116,7 @@ func (p *Planner) poll(ctx context.Context, feed Feed) PollResult {
 			return p.restart(ctx, feed, state, start)
 		}
 		if err != nil {
+			err = errors.Join(err, metadatarepo.New(p.Store).SetChangeFeed(ctx, source, nil, start))
 			// An auth error means no active credential; a throttle means a
 			// cooldown. Either way the cursor stays and age-based refresh
 			// covers the source (MET-070).
@@ -114,7 +124,7 @@ func (p *Planner) poll(ctx context.Context, feed Feed) PollResult {
 		}
 		changes += len(batch.Changes)
 		for _, change := range batch.Changes {
-			if id := seriesID(change); id != "" {
+			if id := changeRootID(change); id != "" {
 				ids[id] = true
 			}
 			if change.MergedInto != nil && change.MergedInto.Kind == metadata.Series {
@@ -126,7 +136,12 @@ func (p *Planner) poll(ctx context.Context, feed Feed) PollResult {
 	for id := range ids {
 		values = append(values, id)
 	}
-	marked, err := metadatarepo.New(p.Store).MarkRefreshDue(ctx, source, feed.Namespaces, values, start, Floors())
+	var marked int
+	if feed.isMovie() {
+		marked, err = metadatarepo.New(p.Store).MarkMovieRefreshDue(ctx, values, start)
+	} else {
+		marked, err = metadatarepo.New(p.Store).MarkRefreshDue(ctx, string(feed.Source), feed.Namespaces, values, start, Floors())
+	}
 	if err != nil {
 		return PollResult{Outcome: "unavailable", Changes: changes, Err: err}
 	}
@@ -150,15 +165,26 @@ func (p *Planner) restart(ctx context.Context, feed Feed, state metadatarepo.Cha
 		}
 		result = PollResult{Outcome: "spread", Marked: marked}
 	}
-	if err := metadatarepo.New(p.Store).SetChangeFeed(ctx, string(feed.Source), &start, start); err != nil {
+	if err := metadatarepo.New(p.Store).SetChangeFeed(ctx, feed.cursorKey(), &start, start); err != nil {
 		return PollResult{Outcome: "unavailable", Err: fmt.Errorf("restart %s change feed: %w", feed.Source, err)}
 	}
 	return result
 }
 
-// seriesID returns the series a change belongs to.
-func seriesID(change metadata.Change) string {
-	if change.Ref.Kind == metadata.Series {
+func (feed Feed) cursorKey() string {
+	if feed.CursorKey != "" {
+		return feed.CursorKey
+	}
+	return string(feed.Source)
+}
+
+func (feed Feed) isMovie() bool {
+	return len(feed.Kinds) == 1 && feed.Kinds[0] == metadata.Movie
+}
+
+// changeRootID returns the movie or series a change belongs to.
+func changeRootID(change metadata.Change) string {
+	if change.Ref.Kind == metadata.Series || change.Ref.Kind == metadata.Movie {
 		return change.Ref.ID
 	}
 	if change.Series != nil {

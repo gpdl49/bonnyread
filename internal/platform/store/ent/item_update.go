@@ -4,12 +4,14 @@ package ent
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
@@ -122,6 +124,24 @@ func (_u *ItemUpdate) AddRuntimeMin(v int) *ItemUpdate {
 // ClearRuntimeMin clears the value of the "runtime_min" field.
 func (_u *ItemUpdate) ClearRuntimeMin() *ItemUpdate {
 	_u.mutation.ClearRuntimeMin()
+	return _u
+}
+
+// SetTmdbMetadata sets the "tmdb_metadata" field.
+func (_u *ItemUpdate) SetTmdbMetadata(v jsontext.Value) *ItemUpdate {
+	_u.mutation.SetTmdbMetadata(v)
+	return _u
+}
+
+// AppendTmdbMetadata appends value to the "tmdb_metadata" field.
+func (_u *ItemUpdate) AppendTmdbMetadata(v jsontext.Value) *ItemUpdate {
+	_u.mutation.AppendTmdbMetadata(v)
+	return _u
+}
+
+// ClearTmdbMetadata clears the value of the "tmdb_metadata" field.
+func (_u *ItemUpdate) ClearTmdbMetadata() *ItemUpdate {
+	_u.mutation.ClearTmdbMetadata()
 	return _u
 }
 
@@ -326,6 +346,17 @@ func (_u *ItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.RuntimeMinCleared() {
 		_spec.ClearField(item.FieldRuntimeMin, field.TypeInt)
 	}
+	if value, ok := _u.mutation.TmdbMetadata(); ok {
+		_spec.SetField(item.FieldTmdbMetadata, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedTmdbMetadata(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, item.FieldTmdbMetadata, value)
+		})
+	}
+	if _u.mutation.TmdbMetadataCleared() {
+		_spec.ClearField(item.FieldTmdbMetadata, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.SortKey(); ok {
 		_spec.SetField(item.FieldSortKey, field.TypeFloat64, value)
 	}
@@ -505,6 +536,24 @@ func (_u *ItemUpdateOne) AddRuntimeMin(v int) *ItemUpdateOne {
 // ClearRuntimeMin clears the value of the "runtime_min" field.
 func (_u *ItemUpdateOne) ClearRuntimeMin() *ItemUpdateOne {
 	_u.mutation.ClearRuntimeMin()
+	return _u
+}
+
+// SetTmdbMetadata sets the "tmdb_metadata" field.
+func (_u *ItemUpdateOne) SetTmdbMetadata(v jsontext.Value) *ItemUpdateOne {
+	_u.mutation.SetTmdbMetadata(v)
+	return _u
+}
+
+// AppendTmdbMetadata appends value to the "tmdb_metadata" field.
+func (_u *ItemUpdateOne) AppendTmdbMetadata(v jsontext.Value) *ItemUpdateOne {
+	_u.mutation.AppendTmdbMetadata(v)
+	return _u
+}
+
+// ClearTmdbMetadata clears the value of the "tmdb_metadata" field.
+func (_u *ItemUpdateOne) ClearTmdbMetadata() *ItemUpdateOne {
+	_u.mutation.ClearTmdbMetadata()
 	return _u
 }
 
@@ -738,6 +787,17 @@ func (_u *ItemUpdateOne) sqlSave(ctx context.Context) (_node *Item, err error) {
 	}
 	if _u.mutation.RuntimeMinCleared() {
 		_spec.ClearField(item.FieldRuntimeMin, field.TypeInt)
+	}
+	if value, ok := _u.mutation.TmdbMetadata(); ok {
+		_spec.SetField(item.FieldTmdbMetadata, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedTmdbMetadata(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, item.FieldTmdbMetadata, value)
+		})
+	}
+	if _u.mutation.TmdbMetadataCleared() {
+		_spec.ClearField(item.FieldTmdbMetadata, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.SortKey(); ok {
 		_spec.SetField(item.FieldSortKey, field.TypeFloat64, value)

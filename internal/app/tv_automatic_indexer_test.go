@@ -65,7 +65,7 @@ func checkTVAutomaticIndexerImport(t *testing.T, database store.DatabaseConfig, 
 			if torrent {
 				link, contentType = "/episode.torrent", "application/x-bittorrent"
 			}
-			fmt.Fprintf(w, `<rss version="2.0"><channel><item><guid>episode</guid><title>%s</title><enclosure url="%s" type="%s" length="1500000000"/><attr name="category" value="5000"/><attr name="seeders" value="7"/><attr name="minimumratio" value="2.5"/><attr name="minimumseedtime" value="123"/><attr name="minimumseedtimepack" value="456"/><attr name="private" value="1"/></item></channel></rss>`, tvImportRelease, link, contentType)
+			fmt.Fprintf(w, `<rss version="2.0"><channel><item><guid>episode</guid><title>%s</title><enclosure url="%s" type="%s" length="1500000000"/><attr name="category" value="5000"/><attr name="seeders" value="7"/><attr name="minimumratio" value="2.5"/><attr name="minimumseedtime" value="123"/><attr name="private" value="1"/></item></channel></rss>`, tvImportRelease, link, contentType)
 		default:
 			http.NotFound(w, r)
 		}

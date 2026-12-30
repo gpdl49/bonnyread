@@ -164,3 +164,7 @@
     {/if}
   </section>
 {/if}
+
+<style>
+  label.check > span.mono { overflow-wrap: anywhere; }
+</style>

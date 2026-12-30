@@ -33,8 +33,11 @@ func (s *Search) evaluateFeed(ctx context.Context, tx *store.Tx, load managed.Lo
 		indexer := row.Edges.Indexer
 		release := row.Release
 		release.Download = links[strconv.Itoa(row.ID)]
-		if indexer == nil || !indexer.EnableRss || release.Download == "" || release.Attributes[irc.AttrOrigin] == irc.OriginIRC ||
-			!acquisition.MatchesCategory(release.Categories, []int{acquisition.TVCategory}) {
+		if indexer == nil || !indexer.EnableRss || release.Download == "" || release.Attributes[irc.AttrOrigin] == irc.OriginIRC {
+			continue
+		}
+		scope := acquisition.TVCategories(indexer)
+		if len(scope) == 0 || !acquisition.MatchesCategory(release.Categories, scope) {
 			continue
 		}
 		parsed, err := s.engine.ParseTV(release.Title)

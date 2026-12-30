@@ -41,6 +41,9 @@ func (MetadataDoc) Fields() []ent.Field {
 		field.String("redirect_kind").Optional().Nillable(),
 		field.String("redirect_id").Optional().Nillable(),
 		field.Time("purged_at").Optional().Nillable(),
+		// Retained until the cover cache acknowledges eviction, including
+		// when a full metadata refresh restores the document meanwhile.
+		field.JSON("pending_image_evictions", []string{}).Optional(),
 	)
 }
 

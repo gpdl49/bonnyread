@@ -6,14 +6,16 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/platform/claim"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/platform/store/schema"
 )
@@ -28,9 +30,6 @@ const (
 	// without logging in again; it matches the engine's login.test window.
 	cardigannSessionFresh = 30 * time.Minute
 )
-
-// errCaptchaPending stops logins while a stored captcha waits for the user.
-var errCaptchaPending = fmt.Errorf("cardigann: captcha pending: %w", engine.ErrNeedsUser)
 
 // cardigannSession binds one engine client to the indexer's shared
 // IndexerSession row (ACQ-118, ACQ-120, ACQ-122).
@@ -91,8 +90,40 @@ func (s *cardigannSession) restore(client *engine.Client, row *ent.IndexerSessio
 	}
 }
 
-func (s *cardigannSession) claimRow() claim.Row {
-	return claim.Row{Table: "indexer_sessions", Key: []claim.Column{{Name: "indexer_id", Value: s.indexerID}}}
+// withClaim uses the same writer transaction as indexer deletion. On
+// PostgreSQL Store.Transact locks the first migration-ledger row before
+// either transaction reads the indexer. On SQLite it starts an immediate
+// writer transaction. The claim itself can only update an existing row.
+func (s *cardigannSession) withClaim(ctx context.Context, done func(context.Context) (bool, error), work func(context.Context, claim.Claim) error) error {
+	if err := s.app.store.Transact(ctx, func(tx *store.Tx) error {
+		exists, err := tx.Catalog.Indexer.Query().Where(indexer.IDEQ(s.indexerID)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return ErrIndexerChanged
+		}
+		_, err = tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(),
+			"INSERT INTO indexer_sessions (indexer_id) VALUES (?) ON CONFLICT (indexer_id) DO NOTHING"), s.indexerID)
+		return err
+	}); err != nil {
+		return err
+	}
+	row := claim.Row{Table: "indexer_sessions", ExistingOnly: true,
+		Key: []claim.Column{{Name: "indexer_id", Value: s.indexerID}}}
+	return claim.Do(ctx, s.app.store.State.DB, row, cardigannLoginHold, func(ctx context.Context) (bool, error) {
+		exists, err := s.app.store.Catalog.IndexerSession.Query().Where(indexersession.IndexerIDEQ(s.indexerID)).Exist(ctx)
+		if err != nil {
+			return false, err
+		}
+		if !exists {
+			return false, ErrIndexerChanged
+		}
+		if done != nil {
+			return done(ctx)
+		}
+		return false, nil
+	}, work)
 }
 
 // gate makes login single-flight across nodes: the claim holder logs in and
@@ -100,13 +131,13 @@ func (s *cardigannSession) claimRow() claim.Row {
 // captcha stops further logins until the user answers it (ACQ-122).
 func (s *cardigannSession) gate(client *engine.Client) func(context.Context, func(context.Context) error) error {
 	return func(ctx context.Context, login func(context.Context) error) error {
-		return claim.Do(ctx, s.app.store.State.DB, s.claimRow(), cardigannLoginHold, func(ctx context.Context) (bool, error) {
+		return s.withClaim(ctx, func(ctx context.Context) (bool, error) {
 			row, err := s.read(ctx)
 			if err != nil || row == nil {
 				return false, err
 			}
 			if row.Captcha != nil {
-				return false, errCaptchaPending
+				return false, &acquisition.ErrNeedsUser{ChallengeID: row.Revision}
 			}
 			fresh := row.ObtainedAtMs > 0 && time.Since(time.UnixMilli(row.ObtainedAtMs)) < cardigannSessionFresh
 			if row.Revision != "" && row.Revision != s.revision && fresh {
@@ -122,7 +153,7 @@ func (s *cardigannSession) gate(client *engine.Client) func(context.Context, fun
 				if storeErr := s.storeCaptcha(ctx, held, client, captcha.Captcha); storeErr != nil {
 					return storeErr
 				}
-				return err
+				return &acquisition.ErrNeedsUser{ChallengeID: held.Holder}
 			case err != nil:
 				return err
 			}

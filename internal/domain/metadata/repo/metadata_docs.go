@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
@@ -49,40 +51,45 @@ func optionalString(value string) *string {
 // PutMetadataDoc stores or replaces a fetched document. A full fetch clears a
 // previous terms purge.
 func (repo *Repository) PutMetadataDoc(ctx context.Context, in MetadataDocInput) error {
+	return repo.db.Transact(ctx, func(tx *store.Tx) error {
+		return PutMetadataDoc(ctx, tx.Catalog, in)
+	})
+}
+
+// PutMetadataDoc writes a fetched document with the caller's catalog changes.
+func PutMetadataDoc(ctx context.Context, client *ent.Client, in MetadataDocInput) error {
 	if !json.Valid(in.Doc) {
 		return errors.New("metadata document is not valid JSON")
 	}
 	fetched := in.FetchedAt.UTC()
 	expires := hardExpiry(fetched, in.HardMaxAge)
-	return repo.db.Transact(ctx, func(tx *store.Tx) error {
-		update := tx.Catalog.MetadataDoc.Update().Where(docRef(in.Source, in.Kind, in.SourceID)).
-			SetDoc(in.Doc).SetDocHash(in.Hash).SetFetchedAt(fetched).
-			SetStatus(metadatadoc.StatusOk).ClearPurgedAt().ClearRedirectSource().ClearRedirectKind().ClearRedirectID()
-		if expires == nil {
-			update.ClearHardExpiresAt()
-		} else {
-			update.SetHardExpiresAt(*expires)
-		}
-		if in.ETag == "" {
-			update.ClearEtag()
-		} else {
-			update.SetEtag(in.ETag)
-		}
-		if in.LastModified == "" {
-			update.ClearLastModified()
-		} else {
-			update.SetLastModified(in.LastModified)
-		}
-		n, err := update.Save(ctx)
-		if err != nil || n > 0 {
-			return err
-		}
-		return tx.Catalog.MetadataDoc.Create().
-			SetSource(metadatadoc.Source(in.Source)).SetKind(metadatadoc.Kind(in.Kind)).SetSourceID(in.SourceID).
-			SetDoc(in.Doc).SetDocHash(in.Hash).SetFetchedAt(fetched).SetNillableHardExpiresAt(expires).
-			SetNillableEtag(optionalString(in.ETag)).SetNillableLastModified(optionalString(in.LastModified)).
-			Exec(ctx)
-	})
+	update := client.MetadataDoc.Update().Where(docRef(in.Source, in.Kind, in.SourceID)).
+		SetDoc(in.Doc).SetDocHash(in.Hash).SetFetchedAt(fetched).
+		SetStatus(metadatadoc.StatusOk).ClearPurgedAt().ClearRedirectSource().ClearRedirectKind().ClearRedirectID()
+	if expires == nil {
+		update.ClearHardExpiresAt()
+	} else {
+		update.SetHardExpiresAt(*expires)
+	}
+	if in.ETag == "" {
+		update.ClearEtag()
+	} else {
+		update.SetEtag(in.ETag)
+	}
+	if in.LastModified == "" {
+		update.ClearLastModified()
+	} else {
+		update.SetLastModified(in.LastModified)
+	}
+	n, err := update.Save(ctx)
+	if err != nil || n > 0 {
+		return err
+	}
+	return client.MetadataDoc.Create().
+		SetSource(metadatadoc.Source(in.Source)).SetKind(metadatadoc.Kind(in.Kind)).SetSourceID(in.SourceID).
+		SetDoc(in.Doc).SetDocHash(in.Hash).SetFetchedAt(fetched).SetNillableHardExpiresAt(expires).
+		SetNillableEtag(optionalString(in.ETag)).SetNillableLastModified(optionalString(in.LastModified)).
+		Exec(ctx)
 }
 
 // TouchMetadataDoc records a 304 for a cached document without re-parsing it
@@ -91,8 +98,14 @@ func (repo *Repository) PutMetadataDoc(ctx context.Context, in MetadataDocInput)
 // validators, so it is never revalidated into place.
 func (repo *Repository) TouchMetadataDoc(ctx context.Context, source, kind, sourceID string, at time.Time,
 	hardMaxAge time.Duration, sourceAnswered bool) error {
+	return TouchMetadataDoc(ctx, repo.db.Catalog, source, kind, sourceID, at, hardMaxAge, sourceAnswered)
+}
+
+// TouchMetadataDoc records a revalidation with the caller's catalog client.
+func TouchMetadataDoc(ctx context.Context, client *ent.Client, source, kind, sourceID string, at time.Time,
+	hardMaxAge time.Duration, sourceAnswered bool) error {
 	at = at.UTC()
-	update := repo.db.Catalog.MetadataDoc.Update().Where(
+	update := client.MetadataDoc.Update().Where(
 		metadatadoc.SourceEQ(metadatadoc.Source(source)), metadatadoc.KindEQ(metadatadoc.Kind(kind)),
 		metadatadoc.SourceIDEQ(sourceID), metadatadoc.PurgedAtIsNil()).SetFetchedAt(at)
 	if sourceAnswered {
@@ -107,8 +120,24 @@ func (repo *Repository) TouchMetadataDoc(ctx context.Context, source, kind, sour
 
 // MetadataDoc returns one cached document.
 func (repo *Repository) MetadataDoc(ctx context.Context, source, kind, sourceID string) (*ent.MetadataDoc, error) {
-	return repo.db.Catalog.MetadataDoc.Query().Where(metadatadoc.SourceEQ(metadatadoc.Source(source)),
-		metadatadoc.KindEQ(metadatadoc.Kind(kind)), metadatadoc.SourceIDEQ(sourceID)).Only(ctx)
+	return MetadataDoc(ctx, repo.db.Catalog, source, kind, sourceID)
+}
+
+// MetadataDoc reads a cached document with the caller's catalog client.
+func MetadataDoc(ctx context.Context, client *ent.Client, source, kind, sourceID string) (*ent.MetadataDoc, error) {
+	return client.MetadataDoc.Query().Where(docRef(source, kind, sourceID)).Only(ctx)
+}
+
+// MarkMetadataNotFound retains the cached data and records the missing ID
+// for the catalog repair workflow. It never changes the library entry.
+func MarkMetadataNotFound(ctx context.Context, client *ent.Client, source, kind, id string, at time.Time) error {
+	n, err := client.MetadataDoc.Update().Where(docRef(source, kind, id)).
+		SetStatus(metadatadoc.StatusNotFound).ClearEtag().ClearLastModified().Save(ctx)
+	if err != nil || n != 0 {
+		return err
+	}
+	return client.MetadataDoc.Create().SetSource(metadatadoc.Source(source)).SetKind(metadatadoc.Kind(kind)).
+		SetSourceID(id).SetStatus(metadatadoc.StatusNotFound).SetFetchedAt(at).SetDoc(json.RawMessage(`{}`)).Exec(ctx)
 }
 
 // docKind maps an ExternalID namespace to a document kind.
@@ -124,7 +153,11 @@ func docKind(provider, namespace string) string {
 // documents of its owner's active external IDs. next_due_at is pulled in to
 // terms_deadline − 7 days when it is later (MET-065, MET-073).
 func (repo *Repository) RefreshTermsDeadline(ctx context.Context, refreshID int64) (*ent.MetadataRefresh, error) {
-	root, err := repo.db.Catalog.MetadataRefresh.Get(ctx, refreshID)
+	return refreshTermsDeadline(ctx, repo.db.Catalog, refreshID)
+}
+
+func refreshTermsDeadline(ctx context.Context, client *ent.Client, refreshID int64) (*ent.MetadataRefresh, error) {
+	root, err := client.MetadataRefresh.Get(ctx, refreshID)
 	if err != nil {
 		return nil, err
 	}
@@ -135,15 +168,15 @@ func (repo *Repository) RefreshTermsDeadline(ctx context.Context, refreshID int6
 	} else if root.ItemID != nil {
 		owner = externalid.And(owner, externalid.ItemIDEQ(*root.ItemID))
 	}
-	ids, err := repo.db.Catalog.ExternalID.Query().Where(owner).All(ctx)
+	ids, err := client.ExternalID.Query().Where(owner).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range ids {
 		deps = append(deps, docRef(id.Provider, docKind(id.Provider, id.Namespace), id.Value))
 	}
-	first, err := repo.db.Catalog.MetadataDoc.Query().
-		Where(metadatadoc.Or(deps...), metadatadoc.HardExpiresAtNotNil()).
+	first, err := client.MetadataDoc.Query().
+		Where(metadatadoc.Or(deps...), metadatadoc.HardExpiresAtNotNil(), metadatadoc.PurgedAtIsNil()).
 		Order(ent.Asc(metadatadoc.FieldHardExpiresAt)).First(ctx)
 	update := root.Update()
 	switch {
@@ -188,36 +221,116 @@ type MetadataPurgeFunc func(doc json.RawMessage) (kept json.RawMessage, images [
 // so related refresh roots become due now. Each document is purged in its own
 // transaction; a failure stops the sweep and returns what it has purged.
 func (repo *Repository) PurgeExpiredMetadataDocs(ctx context.Context, source string, now time.Time,
-	purge MetadataPurgeFunc) ([]PurgedMetadataDoc, error) {
+	purge MetadataPurgeFunc, evictImages bool) ([]PurgedMetadataDoc, error) {
 	now = now.UTC()
 	expired, err := repo.db.Catalog.MetadataDoc.Query().Where(metadatadoc.SourceEQ(metadatadoc.Source(source)),
-		metadatadoc.HardExpiresAtLT(now), metadatadoc.PurgedAtIsNil()).
+		metadatadoc.HardExpiresAtLTE(now), metadatadoc.PurgedAtIsNil()).
 		Order(ent.Asc(metadatadoc.FieldHardExpiresAt), ent.Asc(metadatadoc.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var purged []PurgedMetadataDoc
 	for _, doc := range expired {
-		kept, images, err := purge(doc.Doc)
+		stripped, ok, err := repo.purgeDoc(ctx, doc.ID, now, purge, evictImages)
 		if err != nil {
 			return purged, fmt.Errorf("purge %s %s %s: %w", source, doc.Kind, doc.SourceID, err)
 		}
-		n, err := repo.db.Catalog.MetadataDoc.Update().Where(metadatadoc.IDEQ(doc.ID), metadatadoc.PurgedAtIsNil(),
-			metadatadoc.HardExpiresAtLT(now)).
-			SetDoc(kept).ClearDocHash().ClearEtag().ClearLastModified().SetPurgedAt(now).Save(ctx)
-		if err != nil {
-			return purged, err
+		if ok {
+			purged = append(purged, stripped)
 		}
-		if n == 0 { // refreshed meanwhile
-			continue
-		}
-		purged = append(purged, PurgedMetadataDoc{Kind: doc.Kind.String(), SourceID: doc.SourceID, Images: images})
+	}
+	if len(purged) == 0 {
+		return nil, nil
 	}
 	// Roots past their deadline depend on purged data: refresh them now.
-	_, err = repo.db.Catalog.MetadataRefresh.Update().Where(metadatarefresh.TermsDeadlineLT(now),
+	_, err = repo.db.Catalog.MetadataRefresh.Update().Where(metadatarefresh.TermsDeadlineLTE(now),
 		metadatarefresh.Or(metadatarefresh.NextDueAtIsNil(), metadatarefresh.NextDueAtGT(now))).
 		SetNextDueAt(now).Save(ctx)
 	return purged, err
+}
+
+func (repo *Repository) purgeDoc(ctx context.Context, id int64, now time.Time, purge MetadataPurgeFunc, evictImages bool) (out PurgedMetadataDoc, purged bool, err error) {
+	err = repo.db.Transact(ctx, func(tx *store.Tx) error {
+		doc, err := tx.Catalog.MetadataDoc.Query().Where(metadatadoc.IDEQ(id), metadatadoc.PurgedAtIsNil(),
+			metadatadoc.HardExpiresAtLTE(now)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil // refreshed or purged meanwhile
+		}
+		if err != nil {
+			return err
+		}
+		kept, images, err := purge(doc.Doc)
+		if err != nil {
+			return err
+		}
+		// Movie display fields are copied into Item in the same transaction
+		// as their source document. TV's TMDb enrichment is document-only.
+		if doc.Source == metadatadoc.SourceTmdb && doc.Kind == metadatadoc.KindMovie {
+			projectionImages, err := purgeMovieProjection(ctx, tx, doc.SourceID, purge)
+			if err != nil {
+				return err
+			}
+			images = append(images, projectionImages...)
+		}
+		pending := append(slices.Clone(doc.PendingImageEvictions), images...)
+		slices.Sort(pending)
+		update := doc.Update().SetDoc(kept).ClearDocHash().ClearEtag().ClearLastModified().SetPurgedAt(now)
+		if evictImages && len(pending) != 0 {
+			update.SetPendingImageEvictions(slices.Compact(pending))
+		}
+		if err := update.Exec(ctx); err != nil {
+			return err
+		}
+		purged = true
+		out = PurgedMetadataDoc{Kind: doc.Kind.String(), SourceID: doc.SourceID, Images: images}
+		return nil
+	})
+	return out, purged, err
+}
+
+func purgeMovieProjection(ctx context.Context, tx *store.Tx, sourceID string, purge MetadataPurgeFunc) ([]string, error) {
+	id, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ("tmdb"), externalid.NamespaceEQ("movie"),
+		externalid.ValueEQ(sourceID), externalid.ItemIDNotNil()).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	row, err := tx.Catalog.Item.Query().Where(item.IDEQ(*id.ItemID), item.TmdbMetadataNotNil()).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	kept, images, err := purge(row.TmdbMetadata)
+	if err != nil {
+		return nil, err
+	}
+	return images, row.Update().SetTmdbMetadata(kept).Exec(ctx)
+}
+
+// PendingImageEvictions returns durable work for the cover cache.
+func (repo *Repository) PendingImageEvictions(ctx context.Context, source string) ([]*ent.MetadataDoc, error) {
+	return repo.db.Catalog.MetadataDoc.Query().Where(metadatadoc.SourceEQ(metadatadoc.Source(source)),
+		metadatadoc.PendingImageEvictionsNotNil()).All(ctx)
+}
+
+// AcknowledgeImageEvictions clears only the batch that was processed. A
+// concurrent purge can append paths while the evictor accesses the cache.
+func (repo *Repository) AcknowledgeImageEvictions(ctx context.Context, batch *ent.MetadataDoc) error {
+	return repo.db.Transact(ctx, func(tx *store.Tx) error {
+		current, err := tx.Catalog.MetadataDoc.Get(ctx, batch.ID)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil || !slices.Equal(current.PendingImageEvictions, batch.PendingImageEvictions) ||
+			!current.UpdatedAt.Equal(batch.UpdatedAt) {
+			return err
+		}
+		return current.Update().ClearPendingImageEvictions().Exec(ctx)
+	})
 }
 
 // CountPurgedMetadataDocs counts documents of source that are still purged,

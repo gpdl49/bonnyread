@@ -197,6 +197,12 @@ func (_c *MetadataDocCreate) SetNillablePurgedAt(v *time.Time) *MetadataDocCreat
 	return _c
 }
 
+// SetPendingImageEvictions sets the "pending_image_evictions" field.
+func (_c *MetadataDocCreate) SetPendingImageEvictions(v []string) *MetadataDocCreate {
+	_c.mutation.SetPendingImageEvictions(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *MetadataDocCreate) SetID(v int64) *MetadataDocCreate {
 	_c.mutation.SetID(v)
@@ -393,6 +399,10 @@ func (_c *MetadataDocCreate) createSpec() (*MetadataDoc, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PurgedAt(); ok {
 		_spec.SetField(metadatadoc.FieldPurgedAt, field.TypeTime, value)
 		_node.PurgedAt = &value
+	}
+	if value, ok := _c.mutation.PendingImageEvictions(); ok {
+		_spec.SetField(metadatadoc.FieldPendingImageEvictions, field.TypeJSON, value)
+		_node.PendingImageEvictions = value
 	}
 	return _node, _spec
 }

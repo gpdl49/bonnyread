@@ -367,6 +367,7 @@ func TestAutograbSkipsWhenCutoffMet(t *testing.T) {
 func TestAutograbHoldsTorrentWithoutClient(t *testing.T) {
 	h := newAutograbHarness(t)
 	torrent := h.candidate(webAlpha, h.now.Add(-48*time.Hour))
+	torrent.FirstSeen = h.now
 	torrent.Release.Protocol = model.ProtocolTorrent
 	torrent.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
 	noLink := h.candidate(webBeta, h.now.Add(-48*time.Hour))
@@ -454,6 +455,39 @@ func TestMovieGrabBudgetHoldResolvesFromStoredCandidate(t *testing.T) {
 		resolved := h.run(grabdecision.SourceResolve, hold.DueAt.Add(time.Second))
 		if resolved.Grabbed == nil || resolved.Grabbed.ReleaseID != hold.ReleaseKey || len(h.holds()) != 0 {
 			t.Fatalf("budget hold resolution = %+v", resolved)
+		}
+	})
+}
+
+func TestUnavailableFeedHoldsExpireFromFirstSeen(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		config := indexerTestConfig(t)
+		config.Database = database
+		h := newAutograbHarnessFor(t, openTestApp(t, config))
+		const perPage = 50
+		for page := range 3 {
+			at := h.now.Add(time.Duration(page) * 24 * time.Hour)
+			var candidates []moviework.Candidate
+			for n := range perPage {
+				candidate := h.candidate(fmt.Sprintf("Lantern.Harbor.2024.1080p.WEB-DL.H264-G%d", page*perPage+n), at)
+				candidate.Release.Protocol = model.ProtocolTorrent
+				candidate.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+				candidates = append(candidates, candidate)
+			}
+			h.run(grabdecision.SourceRss, at, candidates...)
+			holds := h.holds()
+			if len(holds) != perPage {
+				t.Fatalf("page %d left %d holds, want %d", page, len(holds), perPage)
+			}
+			for _, hold := range holds {
+				if hold.Reason != pendinggrab.ReasonClientUnavailable || hold.ExpiresAt == nil || !hold.ExpiresAt.Equal(at.Add(24*time.Hour)) {
+					t.Fatalf("unexpected hold: %+v", hold)
+				}
+			}
+		}
+		h.run(grabdecision.SourceResolve, h.now.Add(72*time.Hour))
+		if len(h.holds()) != 0 || len(h.downloads()) != 0 {
+			t.Fatal("expired holds must clear without grabbing a release")
 		}
 	})
 }

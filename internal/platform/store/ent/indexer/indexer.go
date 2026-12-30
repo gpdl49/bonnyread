@@ -36,6 +36,12 @@ const (
 	FieldPriority = "priority"
 	// FieldMovieCategories holds the string denoting the movie_categories field in the database.
 	FieldMovieCategories = "movie_categories"
+	// FieldTvCategories holds the string denoting the tv_categories field in the database.
+	FieldTvCategories = "tv_categories"
+	// FieldTorrentPolicy holds the string denoting the torrent_policy field in the database.
+	FieldTorrentPolicy = "torrent_policy"
+	// FieldDownloadClientHint holds the string denoting the download_client_hint field in the database.
+	FieldDownloadClientHint = "download_client_hint"
 	// FieldTags holds the string denoting the tags field in the database.
 	FieldTags = "tags"
 	// FieldSearchParameters holds the string denoting the search_parameters field in the database.
@@ -60,6 +66,8 @@ const (
 	FieldIrcSettings = "irc_settings"
 	// EdgeState holds the string denoting the state edge name in mutations.
 	EdgeState = "state"
+	// EdgeHintedClient holds the string denoting the hinted_client edge name in mutations.
+	EdgeHintedClient = "hinted_client"
 	// EdgeReleases holds the string denoting the releases edge name in mutations.
 	EdgeReleases = "releases"
 	// EdgeSearches holds the string denoting the searches edge name in mutations.
@@ -75,6 +83,13 @@ const (
 	StateInverseTable = "indexer_states"
 	// StateColumn is the table column denoting the state relation/edge.
 	StateColumn = "indexer_id"
+	// HintedClientTable is the table that holds the hinted_client relation/edge.
+	HintedClientTable = "indexers"
+	// HintedClientInverseTable is the table name for the TorrentClient entity.
+	// It exists in this package in order to avoid circular dependency with the "torrentclient" package.
+	HintedClientInverseTable = "torrent_clients"
+	// HintedClientColumn is the table column denoting the hinted_client relation/edge.
+	HintedClientColumn = "download_client_hint"
 	// ReleasesTable is the table that holds the releases relation/edge.
 	ReleasesTable = "indexer_discovered_releases"
 	// ReleasesInverseTable is the table name for the IndexerDiscoveredRelease entity.
@@ -112,6 +127,9 @@ var Columns = []string{
 	FieldEnableRss,
 	FieldPriority,
 	FieldMovieCategories,
+	FieldTvCategories,
+	FieldTorrentPolicy,
+	FieldDownloadClientHint,
 	FieldTags,
 	FieldSearchParameters,
 	FieldLimits,
@@ -256,6 +274,11 @@ func ByPriority(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPriority, opts...).ToFunc()
 }
 
+// ByDownloadClientHint orders the results by the download_client_hint field.
+func ByDownloadClientHint(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDownloadClientHint, opts...).ToFunc()
+}
+
 // ByRssIntervalMinutes orders the results by the rss_interval_minutes field.
 func ByRssIntervalMinutes(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRssIntervalMinutes, opts...).ToFunc()
@@ -290,6 +313,13 @@ func ByEnableIrc(opts ...sql.OrderTermOption) OrderOption {
 func ByStateField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newStateStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByHintedClientField orders the results by hinted_client field.
+func ByHintedClientField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newHintedClientStep(), sql.OrderByField(field, opts...))
 	}
 }
 
@@ -339,6 +369,13 @@ func newStateStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(StateInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2O, false, StateTable, StateColumn),
+	)
+}
+func newHintedClientStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(HintedClientInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, false, HintedClientTable, HintedClientColumn),
 	)
 }
 func newReleasesStep() *sqlgraph.Step {

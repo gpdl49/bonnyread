@@ -46,6 +46,10 @@ func SelectClients(ctx context.Context, catalog *ent.Client, protocol model.Rele
 		routing.Protocol = dlclient.Usenet
 	}
 	ordered := dlclient.Select(candidates, routing, nil)
+	if len(ordered) == 0 && routing.Override != "" {
+		routing.Override = ""
+		ordered = dlclient.Select(candidates, routing, nil)
+	}
 	out := make([]ClientChoice, 0, len(ordered))
 	for _, c := range ordered {
 		out = append(out, choices[c.ID])

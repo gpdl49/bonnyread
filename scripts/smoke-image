@@ -46,6 +46,9 @@ fi
 docker create --name "$name-fs" --platform "$platform" "$image" >/dev/null
 docker export "$name-fs" | tar --numeric-owner -tvf - >"$work/rootfs.txt"
 docker rm -f "$name-fs" >/dev/null
+if awk '$6 ~ /(^|\/)(definitions|cardigann)\/.+\.ya?ml$/ { found = 1 } END { exit !found }' "$work/rootfs.txt"; then
+	fail "the image contains YAML tracker definitions"
+fi
 awk '$6 == "data/" && $1 == "drwxr-x---" && $2 == "65532/65532" { found = 1 } END { exit !found }' "$work/rootfs.txt" ||
 	fail "/data is $(awk '$6 == "data/"' "$work/rootfs.txt")"
 awk '$6 == "tmp/" && $1 == "drwxrwxrwt" { found = 1 } END { exit !found }' "$work/rootfs.txt" ||

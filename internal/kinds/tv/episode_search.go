@@ -35,9 +35,8 @@ import (
 )
 
 const (
-	tvSearchAction    = workflow.TVSearchAction
-	SearchPermission  = "library:execute:search"
-	tvNewznabCategory = acquisition.TVCategory
+	tvSearchAction   = workflow.TVSearchAction
+	SearchPermission = "library:execute:search"
 )
 
 func EligibleSearch(slot *ent.ItemSlot, now time.Time) bool {
@@ -289,6 +288,10 @@ func (s *Search) FinishEpisodeSearch(ctx context.Context, tx *store.Tx, id strin
 // also returns the releases as grab candidates for the TV grab transaction.
 func (s *Search) searchIndexer(ctx context.Context, row *ent.Indexer, episode acquisition.TVEpisode, eval *episodeEvaluation, purpose string) tvIndexerSearchResult {
 	result := tvIndexerSearchResult{row: row, releases: []model.Release{}}
+	if len(acquisition.TVCategories(row)) == 0 {
+		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_or_scope_disabled"}
+		return result
+	}
 	if state := row.Edges.State; state != nil && managed.IndexerFacetBlocked(state.Facets["search"], time.Now()) {
 		facet := state.Facets["search"]
 		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_unavailable", Class: facet.Class, RetryAt: facet.Until}
@@ -299,7 +302,7 @@ func (s *Search) searchIndexer(ctx context.Context, row *ent.Indexer, episode ac
 		result.outcome, result.err = managed.IndexerOutcome(err, 0), err
 		return result
 	}
-	categories := acquisition.ExpandCategories([]int{tvNewznabCategory}, caps)
+	categories := acquisition.ExpandCategories(acquisition.TVCategories(row), caps)
 	queries := acquisition.TVEpisodeQueries(episode, caps, row.SearchParameters, categories)
 	if len(queries) == 0 {
 		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "unsupported_tv_search"}

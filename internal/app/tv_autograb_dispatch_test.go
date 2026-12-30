@@ -10,6 +10,7 @@ import (
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -113,7 +114,8 @@ func newTVGrabFixture(t *testing.T, database store.DatabaseConfig, upstream stri
 }
 
 func (f *tvGrabFixture) offer(name string, protocol model.ReleaseProtocol, link string, now time.Time) tv.Candidate {
-	key := hex.EncodeToString([]byte(name))
+	sum := sha256.Sum256([]byte(name))
+	key := hex.EncodeToString(sum[:])
 	return tv.NewCandidate(managed.ManagedResultID(f.indexerID, key), f.indexerID, acquisition.Release{
 		Key: key, Title: name, Size: 1_500_000_000, Download: link, Protocol: protocol, PublishedAt: now,
 	}, pendinggrab.SourceAutomatic, now)
@@ -365,7 +367,7 @@ func TestTVGrabHoldsSurviveRestart(t *testing.T) {
 				upstream := httptest.NewServer(http.NotFoundHandler())
 				t.Cleanup(upstream.Close)
 				f := newTVGrabFixture(t, database, upstream.URL)
-				now := time.Now().UTC()
+				now := time.Now().UTC().Truncate(time.Microsecond)
 				name := "Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Test"
 				protocol, link := model.ProtocolUsenet, upstream.URL+"/api?t=get&id=episode"
 				if reason == pendinggrab.ReasonClientUnavailable {
@@ -379,13 +381,17 @@ func TestTVGrabHoldsSurviveRestart(t *testing.T) {
 				}
 				candidate := f.offer(name, protocol, link, now)
 				if protocol == model.ProtocolTorrent {
+					ratio, seconds := 3.0, int64(80)
+					f.app.store.Catalog.Indexer.UpdateOneID(f.indexerID).
+						SetTorrentPolicy(&model.TorrentPolicy{SeedRatio: &ratio, SeedSeconds: &seconds}).ExecX(f.ctx)
 					candidate.Release.Attributes = map[string]string{
-						"minimumratio": "2.5", "minimumseedtime": "123", "minimumseedtimepack": "456", "private": "true",
+						"minimumratio": "2.5", "minimumseedtime": "123", "private": "true",
 					}
 				}
 				result := f.grab(t, 1, grabdecision.SourceAutomatic, now, candidate)
 				held := f.app.store.Catalog.PendingGrab.Query().OnlyX(f.ctx)
-				if len(result.Grabbed) != 0 || held.Reason != reason || !held.DueAt.After(now) || len(tvResolveJobs(t, f.app, f.ctx)) != 1 {
+				if len(result.Grabbed) != 0 || held.Reason != reason || !held.DueAt.After(now) ||
+					held.ExpiresAt == nil || !held.ExpiresAt.Equal(now.Add(24*time.Hour)) || len(tvResolveJobs(t, f.app, f.ctx)) != 1 {
 					t.Fatalf("hold = %+v, result = %+v", held, result)
 				}
 				f.h.reopen()
@@ -398,6 +404,7 @@ func TestTVGrabHoldsSurviveRestart(t *testing.T) {
 					fake = qbtest.New(f.app.downloadDir, qbittorrent.Cookie)
 					t.Cleanup(fake.Close)
 					configureFakeTorrent(t, f.app, fake)
+					f.app.store.Catalog.Indexer.UpdateOneID(f.indexerID).SetDownloadClientHint("movie").ExecX(f.ctx)
 				} else {
 					f.app.store.Catalog.Indexer.UpdateOneID(f.indexerID).SetLimits(model.Limits{GrabLimit: 2, GrabWindow: "hour"}).ExecX(f.ctx)
 				}
@@ -412,7 +419,7 @@ func TestTVGrabHoldsSurviveRestart(t *testing.T) {
 				}
 				if protocol == model.ProtocolTorrent {
 					seed := row.SeedObligation
-					if seed == nil || seed.MinRatio != 2.5 || seed.MinSeconds != 123 || seed.PackMinSeconds != 456 ||
+					if seed == nil || seed.MinRatio != 3 || seed.MinSeconds != 123 ||
 						row.Private == nil || !*row.Private {
 						t.Fatalf("seed obligation = %+v, private = %v", seed, row.Private)
 					}

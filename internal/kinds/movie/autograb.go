@@ -113,7 +113,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 		return result, err
 	}
 	if _, err := tx.Catalog.PendingGrab.Delete().Where(pendinggrab.ItemIDEQ(movie.ID), pendinggrab.SlotEQ(slot),
-		pendinggrab.ExpiresAtLT(now)).Exec(ctx); err != nil {
+		pendinggrab.ExpiresAtLTE(now)).Exec(ctx); err != nil {
 		return result, err
 	}
 	pool, err := candidatePool(ctx, tx.Catalog, movie.ID, slot, offered)
@@ -210,6 +210,11 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 			return result, err
 		}
 		if j.deferred != nil {
+			j.deferred.LimitLifetime(j.FirstSeen)
+			if !j.deferred.ExpiresAt.After(now) {
+				j.extra = append(j.extra, "HoldExpired")
+				continue
+			}
 			j.decision = j.deferred.Defer(j.decision)
 			verdicts[j] = grabdecision.VerdictHeld
 			continue
@@ -258,10 +263,11 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 				result.Held, result.DueAt = j.key, j.decision.Until
 			}
 			reason, holdParams := pendinggrab.ReasonDelay, evaluation.DelayParams(j.decision)
+			var expires *time.Time
 			if j.deferred != nil {
-				reason, holdParams = j.deferred.Reason, j.deferred.Params()
+				reason, holdParams, expires = j.deferred.Reason, j.deferred.Params(), &j.deferred.ExpiresAt
 			}
-			err = saveHold(ctx, tx, movie.ID, slot, j, reason, holdParams, window, j.decision.Until, nil)
+			err = saveHold(ctx, tx, movie.ID, slot, j, reason, holdParams, window, j.decision.Until, expires)
 		case grabdecision.VerdictFallback:
 			expires := now.Add(FallbackTTL)
 			if j.hold != nil && j.hold.Reason == pendinggrab.ReasonFallback && j.hold.ExpiresAt != nil {
