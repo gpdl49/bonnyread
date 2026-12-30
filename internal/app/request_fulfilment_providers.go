@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/google/uuid"
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
@@ -18,18 +18,18 @@ import (
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 )
 
 // externalRequestTarget is a discovery result named by provider id
 // (RequestExternalTarget). Creation turns it into a catalog target first.
 type resolvedExternalTarget struct {
-	movie    *store.MovieInput
+	movie    *moviecatalog.MovieInput
 	seriesID int64
 	seasons  []int
 }
 
+// R8d composes the kind-specific external target lookups.
 // resolveExternalRequest runs the provider lookups of a provider target before
 // the creation transaction. The caller must hold request:create for the kind;
 // an exclusion on the provider id refuses the request before any lookup.
@@ -51,15 +51,11 @@ func (app *App) lookupRequestTarget(ctx context.Context, target request.External
 		return nil, err
 	}
 	if target.MediaKind == access.KindMovie {
-		if target.Provider != "tmdb" || len(target.SeasonNumbers) != 0 {
-			return nil, problem(http.StatusUnprocessableEntity, "validation_failed", "Choose a TMDb movie.")
-		}
-		movie, err := app.lookupMovie(ctx, "tmdb:"+target.ID)
+		input, err := app.movieCatalogue().ResolveRequestTarget(ctx, target)
 		if err != nil {
-			return nil, err
+			return nil, movieProblem(err)
 		}
-		return &resolvedExternalTarget{movie: &store.MovieInput{Title: movie.Title, Year: movie.Year, RuntimeMinutes: movie.RuntimeMinutes,
-			ExternalIDs: append([]string{"tmdb:" + target.ID}, movie.ExternalIDs...)}}, nil
+		return &resolvedExternalTarget{movie: input}, nil
 	}
 	ref := metadata.Ref{Source: tvdb.SourceID, Kind: metadata.Series, ID: target.ID}
 	var imdbID string
@@ -108,7 +104,7 @@ func (app *App) lookupRequestTarget(ctx context.Context, target request.External
 
 func (r *resolvedExternalTarget) apply(ctx context.Context, tx *store.Tx, scope *request.Scope) error {
 	if r.movie != nil {
-		id, err := store.EnsureRequestedMovieItem(ctx, tx, *r.movie)
+		id, err := moviecatalog.EnsureRequestedMovieItem(ctx, tx, *r.movie)
 		scope.ItemID = id
 		return err
 	}
@@ -124,79 +120,13 @@ func (r *resolvedExternalTarget) apply(ctx context.Context, tx *store.Tx, scope 
 	return nil
 }
 
-// approvedMovieRoot is the root that fulfilment of a movie request may use:
-// the movie's TitleSlot root in the slot, else the default movie root.
-func approvedMovieRoot(ctx context.Context, tx *store.Tx, row *ent.Intent) (string, error) {
-	plan, err := store.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
-	if err != nil {
-		return "", movieFulfilmentProblem(err)
-	}
-	return plan.RootFolderID, nil
-}
-
-func movieFulfilmentProblem(err error) error {
-	switch {
-	case errors.Is(err, store.ErrRequestedMovieNotComplete):
-		return request.Problem(409, "conflict", "The movie is not complete in the catalog.")
-	case errors.Is(err, store.ErrMovieHasNoSlot):
-		return request.BlockFulfilment(request.RequestFulfilmentReasonPlacementInvalid, "The movie placement needs a default movie root folder and a movie quality profile.")
-	}
-	return err
-}
-
-// fulfilRequestedMovie places and monitors a requested movie in root only, and
-// queues its search when the request asks for one (DOM-068). A deferred error
-// means that nothing was written.
-func (app *App) fulfilRequestedMovie(ctx context.Context, tx *store.Tx, row *ent.Intent, root string) error {
-	plan, err := store.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
-	if err != nil {
-		return movieFulfilmentProblem(err)
-	}
-	if plan.RootFolderID != root {
-		return &request.BlockedFulfilment{Denial: request.Problem(404, "not_found", "Not found."), Reason: request.RequestFulfilmentReasonPlacementChanged}
-	}
-	if plan.Paused {
-		return request.BlockFulfilment(request.RequestFulfilmentReasonPlacementPaused, "The movie placement is paused.")
-	}
-	folder, err := tx.Catalog.RootFolder.Get(ctx, root)
-	if err != nil {
-		return err
-	}
-	if issue, _ := inspectRoot(folder); issue != "" {
-		return request.DeferFulfilment(request.RequestFulfilmentReasonStorageUnavailable, "The movie root is unavailable.")
-	}
-	slot, changed, err := store.EnsureRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID, plan)
-	if err != nil {
-		return err
-	}
-	if changed {
-		if err := tx.Publish(ctx, "items", "item_slot.monitoring_changed", map[string]any{
-			"type": "item_slot.monitoring_changed", "item": strconv.FormatInt(slot.ItemID, 10), "slot": slot.SlotDefinitionID,
-			"old": false, "new": true, "cause": "request", "version": slot.Version,
-		}); err != nil {
-			return err
-		}
-	}
-	if !row.SearchOnFulfil {
-		return nil
-	}
-	searchID, err := uuid.NewV7()
-	if err != nil {
-		return err
-	}
-	if err := tx.Catalog.Search.Create().SetID(searchID.String()).SetItemID(slot.ItemID).Exec(ctx); err != nil {
-		return err
-	}
-	_, err = app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: slot.ItemID, Target: searchID.String(), Owner: app.server.OwnerName, Requester: repo.RequesterOf(row)}, 0)
-	return err
-}
-
+// R8d composes the kind-specific fulfiller with the request service.
 // fulfilApprovedRequest fulfils an approved movie, series or season request
 // in the root its approver was authorized for.
 func (app *App) applyApprovedRequest(ctx context.Context, tx *store.Tx, scope request.FulfilmentScope) error {
 	row, root := scope.Intent, scope.Root
 	if repo.IsMovie(row) {
-		return app.fulfilRequestedMovie(ctx, tx, row, root)
+		return app.movieSearch().FulfilRequestedMovie(ctx, tx, row, root)
 	}
 	return app.fulfilRequestedTVScope(ctx, tx, row, root)
 }

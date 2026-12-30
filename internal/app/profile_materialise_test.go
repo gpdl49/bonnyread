@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/pcdtest"
@@ -75,7 +77,7 @@ func TestMaterialisedProfileIsEvaluated(t *testing.T) {
 	score := func() int {
 		t.Helper()
 		row := h.core.store.Catalog.QualityProfile.Query().Where(qualityprofile.ID(profile.Id)).OnlyX(ctx)
-		compiled, err := compileProfile(ctx, arr.Engine{}, h.core.store.Catalog, row)
+		compiled, err := moviework.CompileProfile(ctx, arr.Engine{}, h.core.store.Catalog, row)
 		if err != nil {
 			t.Fatal(err)
 		}

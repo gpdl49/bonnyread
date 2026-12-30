@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -22,8 +24,8 @@ type Service struct {
 }
 
 type MoviePreviews struct {
-	Movies func(context.Context, *ent.Client) ([]*store.Movie, error)
-	Inputs func(context.Context, *ent.Client, []*store.Movie) ([]MoviePreviewInput, error)
+	Movies func(context.Context, *ent.Client) ([]*catalogrow.Movie, error)
+	Inputs func(context.Context, *ent.Client, []*catalogrow.Movie) ([]MoviePreviewInput, error)
 }
 
 type MoviePreviewInput struct {

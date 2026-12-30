@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
 
@@ -71,7 +73,7 @@ func TestTorrentClientUpgradeFromPreviousSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	movie, err := MonitoredMovie(ctx, upgraded.Catalog)
+	movie, err := catalogrow.MonitoredMovie(ctx, upgraded.Catalog)
 	if err != nil || movie.Title != "Synthetic movie" {
 		t.Fatalf("existing movie did not survive migration: %v", err)
 	}

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -73,9 +75,9 @@ func newSeedingHarnessOn(t *testing.T, db store.DatabaseConfig, attributes map[s
 		t.Fatal(err)
 	}
 	release := h.candidate(webAlpha, h.now)
-	release.release.Protocol = model.ProtocolTorrent
-	release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
-	release.release.Attributes = attributes
+	release.Release.Protocol = model.ProtocolTorrent
+	release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+	release.Release.Attributes = attributes
 	result := h.run(grabdecision.SourceRss, h.now, release)
 	if result.Grabbed == nil {
 		t.Fatal("torrent release was not grabbed")
@@ -167,9 +169,9 @@ func TestTorrentSeedObligationCapturedAtGrab(t *testing.T) {
 	grab := func(title string, attributes map[string]string) *ent.Download {
 		t.Helper()
 		release := h.candidate(title, h.now)
-		release.release.Protocol = model.ProtocolTorrent
-		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
-		release.release.Attributes = attributes
+		release.Release.Protocol = model.ProtocolTorrent
+		release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+		release.Release.Attributes = attributes
 		result := h.run(grabdecision.SourceRss, h.now, release)
 		if result.Grabbed == nil {
 			t.Fatalf("%s was not grabbed", title)
@@ -320,7 +322,7 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 		}
 		assertFile(t, payload, false)
 		assertFile(t, library, true)
-		if files, err := store.MovieFilesOf(s.ctx, s.app.store.Catalog, s.movie); err != nil || len(files) == 0 {
+		if files, err := catalogrow.MovieFilesOf(s.ctx, s.app.store.Catalog, s.movie); err != nil || len(files) == 0 {
 			t.Fatalf("library record changed: %v", err)
 		}
 	})
@@ -486,7 +488,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 		}
 		return count
 	}
-	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error { return h.app.requestRedownload(h.ctx, tx, h.movie, now) }); err != nil {
+	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error { return h.app.movieSearch().RequestRedownload(h.ctx, tx, h.movie, now) }); err != nil {
 		t.Fatal(err)
 	}
 	if got := searches(); got != 0 {
@@ -494,7 +496,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 	}
 	// Outside the window the failures no longer count.
 	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-		return h.app.requestRedownload(h.ctx, tx, h.movie, now.Add(downloads.RedownloadWindow+time.Hour))
+		return h.app.movieSearch().RequestRedownload(h.ctx, tx, h.movie, now.Add(downloads.RedownloadWindow+time.Hour))
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -52,7 +54,7 @@ func TestPcdAnnounceConditionsEvaluate(t *testing.T) {
 	}
 	row := h.core.store.Catalog.QualityProfile.Query().Where(qualityprofile.Name("syn/1080p"),
 		qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).OnlyX(ctx)
-	compiled, err := compileProfile(ctx, arr.Engine{}, h.core.store.Catalog, row)
+	compiled, err := moviework.CompileProfile(ctx, arr.Engine{}, h.core.store.Catalog, row)
 	if err != nil {
 		t.Fatal(err)
 	}

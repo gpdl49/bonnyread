@@ -3,10 +3,12 @@ package app
 import (
 	"context"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
@@ -48,13 +50,13 @@ func (app *App) EventVisible(ctx context.Context, principal access.Principal, ev
 
 func (app *App) eventMovieTarget(ctx context.Context, id int64) (access.Target, bool, error) {
 	client := app.store.Catalog
-	movie, err := store.MovieByID(ctx, client, id)
+	movie, err := catalogrow.MovieByID(ctx, client, id)
 	if ent.IsNotFound(err) {
 		return access.Target{}, false, nil
 	}
 	if err != nil {
 		return access.Target{}, false, err
 	}
-	target, err := movieTarget(ctx, client, movie)
+	target, err := moviecatalog.Target(ctx, client, movie)
 	return target, true, err
 }

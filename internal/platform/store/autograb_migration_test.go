@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
 	"github.com/riverqueue/river/riverdriver/riversqlite"
@@ -130,7 +132,7 @@ func TestAutograbMigrationFromQualityProfiles(t *testing.T) {
 	}
 	now := time.Now().UTC()
 	// The movie item ids migration gave the fixture movie a movie item.
-	fixture, err := MonitoredMovie(ctx, upgraded.Catalog)
+	fixture, err := catalogrow.MonitoredMovie(ctx, upgraded.Catalog)
 	if err != nil || fixture.Title != "Synthetic movie" {
 		t.Fatalf("fixture movie = %+v, %v", fixture, err)
 	}

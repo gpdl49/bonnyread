@@ -73,8 +73,8 @@ func newStagingHarness(t *testing.T, db store.DatabaseConfig, before func(*App))
 		before(h.app)
 	}
 	release := h.candidate(webAlpha, h.now)
-	release.release.Protocol = model.ProtocolTorrent
-	release.release.Download = provider.URL + "/api?t=get&id=synthetic"
+	release.Release.Protocol = model.ProtocolTorrent
+	release.Release.Download = provider.URL + "/api?t=get&id=synthetic"
 	result := h.run(grabdecision.SourceRss, h.now, release)
 	if result.Grabbed == nil {
 		t.Fatal("torrent release was not grabbed")

@@ -6,13 +6,16 @@ import (
 	"testing"
 	"time"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library/probe"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 )
 
@@ -34,7 +37,7 @@ func TestCachedProbeFeedsIncumbentsAndNaming(t *testing.T) {
 	h := openIdentityApp(t, nil)
 	ctx := t.Context()
 	s := h.core.store
-	m := newTestMovie(t, s, store.MovieInput{Title: "Lantern Harbor", Year: 2024})
+	m := newTestMovie(t, s, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2024})
 	file := addTestMovieFile(t, s, m.ID, m.RootID, "Lantern Harbor (2024)/Lantern.Harbor.2024.2160p.WEB-DL.HDR.x265-GRP.mkv", 8<<30, catalogfile.SourceImport)
 	if info := probe.Cached(ctx, s.Catalog, file); info != nil {
 		t.Fatalf("probe without a file key = %+v", info)
@@ -51,7 +54,7 @@ func TestCachedProbeFeedsIncumbentsAndNaming(t *testing.T) {
 	s.Catalog.ProbeResult.Create().SetContentKey(key).SetSchemaVersion(libraryscan.ProbeSchemaVersion).SetResult(data).
 		SetProbedAt(time.Now()).ExecX(ctx)
 
-	target, err := movieEvalTarget(ctx, arr.Engine{}, s.Catalog, testMovie(t, s.Catalog, m.ID), true, time.Now())
+	target, err := moviework.EvaluationTarget(ctx, arr.Engine{}, s.Catalog, testMovie(t, s.Catalog, m.ID), true, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

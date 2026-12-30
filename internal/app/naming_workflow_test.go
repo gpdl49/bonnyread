@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -41,7 +43,7 @@ func TestNamingAssignmentAppliesToObservedDownload(t *testing.T) {
 
 	core.downloader = &fakeDownloader{root: config.DownloadDir, marker: marker}
 	err = core.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Café Harbor", Year: 2024, Slot: Slot})
+		movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: "Café Harbor", Year: 2024, Slot: Slot})
 		if err != nil {
 			return err
 		}

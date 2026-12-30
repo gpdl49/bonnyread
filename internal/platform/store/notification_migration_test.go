@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -104,7 +106,7 @@ func TestUpgradeCurrentSchemaToNotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	if movie, err := MonitoredMovie(ctx, upgraded.Catalog); err != nil || movie.MetadataID != "tmdb:5" {
+	if movie, err := catalogrow.MonitoredMovie(ctx, upgraded.Catalog); err != nil || movie.MetadataID != "tmdb:5" {
 		t.Fatalf("existing movie changed: %v (%v)", movie, err)
 	}
 	if event, err := upgraded.Catalog.Event.Get(ctx, 7); err != nil || event.Type != "job" {

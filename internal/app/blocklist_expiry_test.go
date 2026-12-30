@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -38,7 +40,7 @@ func TestBlocklistIdentityAndExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx = httpapi.WithPrincipal(ctx, principal)
-	movie := newTestMovie(t, core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024})
+	movie := newTestMovie(t, core.store, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2024})
 	size := int64(4 << 30)
 	row, err := core.store.Catalog.Download.Create().SetID("failed-torrent").SetReleaseID("managed:tracker-a:42").
 		SetReleaseTitle("Lantern.Harbor.2024.1080p.WEB-DL-Group").SetNzbURL("magnet:?xt=urn:btih:" + strings.ToUpper(blockHash)).

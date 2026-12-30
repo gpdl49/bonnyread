@@ -1,13 +1,16 @@
-package store
+package catalog
 
 import (
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
-	"ariga.io/atlas/sql/migrate"
-	atlassqlite "ariga.io/atlas/sql/sqlite"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
+
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivermigrate"
 
@@ -23,20 +26,7 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer old.Close()
-	const initial = "20261212161723_first_live.sql"
-	data, err := migrationFiles.ReadFile("migrations/" + initial)
-	if err != nil {
-		t.Fatal(err)
-	}
-	original := &migrate.MemDir{}
-	if err := original.WriteFile(initial, data); err != nil {
-		t.Fatal(err)
-	}
-	checksum, err := original.Checksum()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := migrate.WriteSumFile(original, checksum); err != nil {
+	if err := store.MigrateCatalogTo(ctx, old.DB, "20261212161723"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -45,20 +35,6 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, "CREATE TABLE bonnyread_atlas_revisions (version TEXT PRIMARY KEY NOT NULL, revision BLOB NOT NULL)"); err != nil {
-		t.Fatal(err)
-	}
-	driver, err := atlassqlite.Open(tx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	executor, err := migrate.NewExecutor(driver, original, revisionLedger{tx: tx})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := executor.ExecuteN(ctx, 0); err != nil {
-		t.Fatal(err)
-	}
 	for _, statement := range []string{
 		`INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (5, 'tmdb:5', 'Fixture Movie', 2024, '1080p')`,
 		`INSERT INTO media_files (id, movie_id, path, size_bytes, source) VALUES (9, 5, 'movie.mp4', 42, 'reindex')`,
@@ -79,21 +55,33 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 	}
 	// Upgrading a first-live database needs one start of a build before the
 	// legacy movie drop; it gives the root-less movie file a root.
-	bootstrapLegacyMovieRoot(t, old.DB, false)
+	versions, err := store.SchemaVersions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const dropLegacyMoviesVersion = "20261227230000"
+	previous := slices.Index(versions, dropLegacyMoviesVersion) - 1
+	if previous < 0 {
+		t.Fatal("legacy movie drop has no predecessor")
+	}
+	if err := store.MigrateCatalogTo(ctx, old.DB, versions[previous]); err != nil {
+		t.Fatal(err)
+	}
+	storetest.SeedLegacyMovieRoot(t, old.DB, false)
 	if err := old.Close(); err != nil {
 		t.Fatal(err)
 	}
 
-	upgraded, err := Open(ctx, dir)
+	upgraded, err := store.Open(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	fixture, err := MonitoredMovie(ctx, upgraded.Catalog)
+	fixture, err := catalogrow.MonitoredMovie(ctx, upgraded.Catalog)
 	if err != nil || fixture.MetadataID != "tmdb:5" || fixture.Title != "Fixture Movie" || fixture.SlotPath != "" || fixture.RootID != "library" {
 		t.Fatalf("fixture movie changed: %+v (%v)", fixture, err)
 	}
-	files, err := MovieFilesOf(ctx, upgraded.Catalog, fixture.ID)
+	files, err := catalogrow.MovieFilesOf(ctx, upgraded.Catalog, fixture.ID)
 	if err != nil || len(files) != 1 || files[0].Path != "movie.mp4" || files[0].SizeBytes != 42 || files[0].RootFolderID != "library" {
 		t.Fatalf("fixture file changed: %+v (%v)", files, err)
 	}
@@ -101,7 +89,7 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 		t.Fatalf("fixture file source = %v", files[0].Source)
 	}
 	create := func(in MovieInput) error {
-		return upgraded.Transact(ctx, func(tx *Tx) error {
+		return upgraded.Transact(ctx, func(tx *store.Tx) error {
 			_, err := CreateMovie(ctx, tx, in)
 			return err
 		})
@@ -111,10 +99,6 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 	}
 	if err := create(MovieInput{Title: "Movie", Year: 2025, Slot: "1080p", ExternalIDs: []string{"library:tmdb:111"},
 		Placement: &MoviePlacement{RootID: "library", Folder: "Movie (2025)"}}); err != nil {
-		t.Fatal(err)
-	}
-	versions, err := SchemaVersions()
-	if err != nil {
 		t.Fatal(err)
 	}
 	var revisions, riverTables int

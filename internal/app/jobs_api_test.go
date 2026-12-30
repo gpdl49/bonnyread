@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -348,7 +350,7 @@ func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
 				downloadID := uuid.NewString()
 				var movieID int64
 				f.must(db.Transact(ctx, func(tx *store.Tx) error {
-					movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Movie", Year: 2024, Slot: Slot})
+					movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: "Movie", Year: 2024, Slot: Slot})
 					if err != nil {
 						return err
 					}
@@ -400,7 +402,7 @@ func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
 				work := enqueue("submit", downloadID, state != "queued")
 				consumed := state == "add-intent" || state == "client-accepted"
 				if consumed {
-					_, err := work.consumeIntent(ctx, db.Catalog.Download.GetX(ctx, downloadID))
+					_, err := work.movieAttempt().ConsumeIntent(ctx, db.Catalog.Download.GetX(ctx, downloadID))
 					f.must(err)
 				}
 				if state == "client-accepted" {
@@ -422,7 +424,7 @@ func TestJobsCancelMovieSearchAndGrab(t *testing.T) {
 					"UPDATE river_job SET state='cancelled', finalized_at=CURRENT_TIMESTAMP WHERE id=?"), work.job.ID)
 				f.must(err)
 				adds := daemon.adds.Load()
-				f.must(enqueue("observe", downloadID, true).download(f.workCtx))
+				f.must(enqueue("observe", downloadID, true).movieAttempt().Download(f.workCtx))
 				if daemon.adds.Load() != adds {
 					t.Fatal("observation repeated the movie client's add")
 				}

@@ -4,47 +4,39 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
-	"strings"
-
-	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/metadata"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/kinds/movie"
 )
 
-func (app *App) searchMovieMetadata(ctx context.Context, query string) (httpapi.Reply, error) {
-	const permission = "library:read"
-	// These provider results are independent of any local root or library group.
-	allGroups, groups := access.ScopeFilter(requestPrincipal(ctx), permission).LibraryGroups(access.KindMovie)
-	if !allGroups && len(groups) == 0 {
-		return httpapi.Reply{}, &access.ScopeDenied{Permission: permission, Detail: "The credential does not grant access to movies."}
-	}
-	query = strings.TrimSpace(query)
-	if query == "" {
-		return httpapi.Reply{}, problem(http.StatusBadRequest, "validation_failed", "Enter a movie title to search.")
-	}
+// R8d moves these movie catalogue bindings to composition and the API edge.
+// The fixture harness can assemble App with only the services a call uses.
+func (app *App) movieCatalogue() *movie.Catalogue {
+	return movie.NewCatalogue(app.managed.LegacyIndexer, app.metadataSources.TMDb(), app.managed.QueueItemSearch)
+}
 
-	page, err := app.metadataSources.TMDb().SearchMovies(ctx, query, 0, 1)
-	if err != nil {
-		var auth *metadata.AuthError
-		if errors.As(err, &auth) {
-			return httpapi.Reply{}, problem(http.StatusBadGateway, "upstream_auth_failed", "TMDb needs a valid credential.")
-		}
-		return httpapi.Reply{}, problem(http.StatusServiceUnavailable, "provider_unavailable", "TMDb movie lookup is unavailable.")
+func movieProblem(err error) error {
+	if p, ok := errors.AsType[*movie.Problem](err); ok {
+		return problem(p.Status, p.Code, p.Detail)
 	}
-	results := make([]gen.MovieMetadataResult, 0, len(page.Results))
-	for _, movie := range page.Results {
-		title := strings.TrimSpace(movie.Title)
-		if movie.ID <= 0 || title == "" {
-			continue
-		}
-		result := gen.MovieMetadataResult{MetadataId: "tmdb:" + strconv.FormatInt(movie.ID, 10), Title: title}
-		if year := movie.Year(); year > 0 {
-			result.Year = &year
-		}
-		results = append(results, result)
+	return httpapi.AccessProblem(err)
+}
+
+func (app *App) lookupMovie(ctx context.Context, metadataID string) (acquisition.Movie, error) {
+	row, err := app.movieCatalogue().Lookup(ctx, metadataID)
+	return row, movieProblem(err)
+}
+
+func (app *App) searchMovieMetadata(ctx context.Context, query string) (httpapi.Reply, error) {
+	rows, err := app.movieCatalogue().SearchMetadata(ctx, requestPrincipal(ctx), query)
+	if err != nil {
+		return httpapi.Reply{}, movieProblem(err)
+	}
+	results := make([]gen.MovieMetadataResult, 0, len(rows))
+	for _, row := range rows {
+		results = append(results, gen.MovieMetadataResult{MetadataId: row.MetadataID, Title: row.Title, Year: row.Year})
 	}
 	return response(http.StatusOK, gen.MovieMetadataResults{Results: results})
 }

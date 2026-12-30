@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"testing"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -54,7 +56,7 @@ func TestMonitorTMDbMovie(t *testing.T) {
 	if stored.MetadataID != "tmdb:42" {
 		t.Fatalf("unexpected metadata id: %+v", stored)
 	}
-	if stored.RuntimeMinutes == nil || *stored.RuntimeMinutes != 97 || fmt.Sprint(movieCriteria(stored).ExternalIDs) != "[tmdb:42 imdb:tt0000042]" {
+	if stored.RuntimeMinutes == nil || *stored.RuntimeMinutes != 97 || fmt.Sprint(moviework.Criteria(stored).ExternalIDs) != "[tmdb:42 imdb:tt0000042]" {
 		t.Fatalf("unexpected catalog metadata: %+v", stored)
 	}
 	repeated := monitor("tmdb:42")

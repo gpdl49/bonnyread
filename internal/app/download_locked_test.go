@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river/rivertest"
 
@@ -197,7 +199,8 @@ func checkLockedNZBFastRedownload(t *testing.T, database store.DatabaseConfig, t
 		h := newAutograbHarnessFor(t, app)
 		h.useUpgradeProfile()
 		itemID = h.movie
-		result := h.run(grabdecision.SourceAutomatic, now, candidate)
+		movieCandidate := moviework.NewCandidate(candidate.key, candidate.indexerID, candidate.release, candidate.source, candidate.firstSeen)
+		result := h.run(grabdecision.SourceAutomatic, now, movieCandidate)
 		if result.Grabbed == nil {
 			t.Fatalf("initial movie grab = %+v", result)
 		}

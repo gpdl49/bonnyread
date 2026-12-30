@@ -62,9 +62,9 @@ func newTransmissionHarness(t *testing.T, db store.DatabaseConfig, prepare func(
 		t.Fatal(err)
 	}
 	release := h.candidate(webAlpha, h.now)
-	release.release.Protocol = model.ProtocolTorrent
-	release.release.Download = "magnet:?xt=urn:btih:" + trtest.Hash
-	release.release.Attributes = map[string]string{"minimumratio": "1", "minimumseedtime": "3600"}
+	release.Release.Protocol = model.ProtocolTorrent
+	release.Release.Download = "magnet:?xt=urn:btih:" + trtest.Hash
+	release.Release.Attributes = map[string]string{"minimumratio": "1", "minimumseedtime": "3600"}
 	result := h.run(grabdecision.SourceRss, h.now, release)
 	if result.Grabbed == nil {
 		t.Fatal("torrent release was not grabbed")

@@ -2,6 +2,8 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 
 	"context"
 	"crypto/sha256"
@@ -53,7 +55,7 @@ func newAutograbHarnessFor(t *testing.T, app *App) *autograbHarness {
 	t.Helper()
 	ctx := t.Context()
 	runtime := 118
-	movie := newTestMovie(t, app.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024, RuntimeMinutes: &runtime})
+	movie := newTestMovie(t, app.store, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2024, RuntimeMinutes: &runtime})
 	return &autograbHarness{t: t, app: app, ctx: ctx, movie: movie.ID, indexer: uuid.NewString(),
 		now: time.Now().UTC().Truncate(time.Second)}
 }
@@ -74,7 +76,7 @@ func (h *autograbHarness) useUpgradeProfile() {
 	}
 	// The slot profile API refreshes movies; so does the fixture.
 	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-		_, err := store.RefreshMovie(h.ctx, tx, h.movie)
+		_, err := moviecatalog.RefreshMovie(h.ctx, tx, h.movie)
 		return err
 	}); err != nil {
 		h.t.Fatal(err)
@@ -93,19 +95,19 @@ func (h *autograbHarness) useDelay(usenet time.Duration) {
 	}
 }
 
-func (h *autograbHarness) candidate(title string, published time.Time) grabCandidate {
+func (h *autograbHarness) candidate(title string, published time.Time) moviework.Candidate {
 	key := fmt.Sprintf("%x", sha256.Sum256([]byte(title)))
 	release := acquisition.Release{Protocol: model.ProtocolUsenet, Key: key, Title: title, Size: 6 << 30,
 		PublishedAt: published, Priority: 25, Download: "http://indexer.invalid/api?t=get&id=" + key[:8]}
-	return newGrabCandidate(managed.ManagedResultID(h.indexer, key), h.indexer, release, pendinggrab.SourceRss, published)
+	return moviework.NewCandidate(managed.ManagedResultID(h.indexer, key), h.indexer, release, pendinggrab.SourceRss, published)
 }
 
-func (h *autograbHarness) run(source grabdecision.Source, at time.Time, offered ...grabCandidate) autograbResult {
+func (h *autograbHarness) run(source grabdecision.Source, at time.Time, offered ...moviework.Candidate) moviework.AutograbResult {
 	h.t.Helper()
-	var result autograbResult
+	var result moviework.AutograbResult
 	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
 		var err error
-		result, err = h.app.autograb(h.ctx, tx, h.movie, source, offered, evaluate.Space{}, at)
+		result, err = h.app.movieSearch().Autograb(h.ctx, tx, h.movie, source, offered, evaluate.Space{}, at)
 		return err
 	}); err != nil {
 		h.t.Fatal(err)
@@ -149,7 +151,7 @@ func (h *autograbHarness) latest(title string) *ent.GrabDecision {
 func (h *autograbHarness) file(name string) {
 	h.t.Helper()
 	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
-		return writeFile(h.ctx, tx, h.movie, "Lantern Harbor (2024)/"+name+".mkv", 6<<30, catalogfile.SourceImport)
+		return moviework.WriteFile(h.ctx, tx, h.movie, "Lantern Harbor (2024)/"+name+".mkv", 6<<30, catalogfile.SourceImport)
 	}); err != nil {
 		h.t.Fatal(err)
 	}
@@ -169,16 +171,16 @@ func TestAutograbGrabsOnceWhenTwoJobsRaceOnOneSlot(t *testing.T) {
 	// Two jobs (an RSS batch and an automatic search) evaluate different
 	// releases for the one slot at the same moment.
 	var wg sync.WaitGroup
-	results := make([]autograbResult, 2)
+	results := make([]moviework.AutograbResult, 2)
 	errs := make([]error, 2)
-	for i, offered := range [][]grabCandidate{{first}, {second}} {
+	for i, offered := range [][]moviework.Candidate{{first}, {second}} {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			source := []grabdecision.Source{grabdecision.SourceRss, grabdecision.SourceAutomatic}[i]
 			errs[i] = h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
 				var err error
-				results[i], err = h.app.autograb(h.ctx, tx, h.movie, source, offered, evaluate.Space{}, h.now)
+				results[i], err = h.app.movieSearch().Autograb(h.ctx, tx, h.movie, source, offered, evaluate.Space{}, h.now)
 				return err
 			})
 		}()
@@ -238,7 +240,7 @@ func TestAutograbHoldsThenReleasesOnSchedule(t *testing.T) {
 	h.useDelay(time.Hour)
 	c := h.candidate(webAlpha, h.now.Add(-10*time.Minute))
 	result := h.run(grabdecision.SourceRss, h.now, c)
-	if result.Grabbed != nil || result.Held != c.key {
+	if result.Grabbed != nil || result.Held != c.Key() {
 		t.Fatalf("not held: %+v", result)
 	}
 	due := h.now.Add(50 * time.Minute)
@@ -250,7 +252,7 @@ func TestAutograbHoldsThenReleasesOnSchedule(t *testing.T) {
 		t.Fatalf("held decision: %+v", d)
 	}
 	// The durable resolve job is scheduled for the due time (EVL-077, EVL-080).
-	jobs, err := h.app.store.Queue.JobList(h.ctx, river.NewJobListParams().Kinds(pendingResolveArgs{}.Kind()).
+	jobs, err := h.app.store.Queue.JobList(h.ctx, river.NewJobListParams().Kinds(moviework.PendingResolveArgs{}.Kind()).
 		States(rivertype.JobStateScheduled))
 	if err != nil || len(jobs.Jobs) != 1 || jobs.Jobs[0].ScheduledAt.Before(due) {
 		t.Fatalf("resolve job: %+v %v", jobs, err)
@@ -258,7 +260,7 @@ func TestAutograbHoldsThenReleasesOnSchedule(t *testing.T) {
 	// A second batch before the due time keeps the hold and schedules no
 	// second job for the same due time.
 	h.run(grabdecision.SourceRss, h.now.Add(10*time.Minute), c)
-	jobs, _ = h.app.store.Queue.JobList(h.ctx, river.NewJobListParams().Kinds(pendingResolveArgs{}.Kind()))
+	jobs, _ = h.app.store.Queue.JobList(h.ctx, river.NewJobListParams().Kinds(moviework.PendingResolveArgs{}.Kind()))
 	if len(jobs.Jobs) != 1 || len(h.downloads()) != 0 {
 		t.Fatalf("resolve jobs=%d downloads=%d", len(jobs.Jobs), len(h.downloads()))
 	}
@@ -295,19 +297,19 @@ func TestAutograbHeldReleaseIsReplacedByABetterOne(t *testing.T) {
 	h.useUpgradeProfile()
 	h.useDelay(time.Hour)
 	web := h.candidate(webAlpha, h.now)
-	if result := h.run(grabdecision.SourceRss, h.now, web); result.Held != web.key {
+	if result := h.run(grabdecision.SourceRss, h.now, web); result.Held != web.Key() {
 		t.Fatalf("web not held: %+v", result)
 	}
 	// A better release arrives during the hold. It takes over the slot's
 	// window, which started with the first candidate (EVL-075).
 	bluray := h.candidate(blurayBeta, h.now.Add(20*time.Minute))
 	result := h.run(grabdecision.SourceRss, h.now.Add(20*time.Minute), bluray)
-	if result.Held != bluray.key || !result.DueAt.Equal(h.now.Add(time.Hour)) {
+	if result.Held != bluray.Key() || !result.DueAt.Equal(h.now.Add(time.Hour)) {
 		t.Fatalf("better release not held: %+v", result)
 	}
 	holds := h.holds()
 	if holds[blurayBeta].Reason != pendinggrab.ReasonDelay || holds[webAlpha].Reason != pendinggrab.ReasonFallback ||
-		holds[webAlpha].ReasonParams["code"] != "HeldBy" || holds[webAlpha].ReasonParams["releaseId"] != bluray.key {
+		holds[webAlpha].ReasonParams["code"] != "HeldBy" || holds[webAlpha].ReasonParams["releaseId"] != bluray.Key() {
 		t.Fatalf("holds: %+v %+v", holds[blurayBeta], holds[webAlpha])
 	}
 	if d := h.latest(webAlpha); d.Verdict != grabdecision.VerdictFallback || !slices.Contains(d.Codes, "HeldBy") {
@@ -359,10 +361,10 @@ func TestAutograbSkipsWhenCutoffMet(t *testing.T) {
 func TestAutograbNeverGrabsTorrents(t *testing.T) {
 	h := newAutograbHarness(t)
 	torrent := h.candidate(webAlpha, h.now.Add(-48*time.Hour))
-	torrent.release.Protocol = model.ProtocolTorrent
-	torrent.release.Download = "magnet:?xt=urn:btih:synthetic"
+	torrent.Release.Protocol = model.ProtocolTorrent
+	torrent.Release.Download = "magnet:?xt=urn:btih:synthetic"
 	noLink := h.candidate(webBeta, h.now.Add(-48*time.Hour))
-	noLink.release.Download = ""
+	noLink.Release.Download = ""
 	unrelated := h.candidate("Another.Film.2023.1080p.WEB-DL.H264-Alpha", h.now)
 	result := h.run(grabdecision.SourceRss, h.now, torrent, noLink, unrelated)
 	if result.Grabbed != nil || len(h.downloads()) != 0 || len(h.holds()) != 0 {
@@ -388,8 +390,8 @@ func TestAutograbResolveJobReleasesHoldThroughRiver(t *testing.T) {
 	h.useDelay(2 * time.Second)
 	now := time.Now().UTC()
 	c := h.candidate(webAlpha, now)
-	c.firstSeen = now
-	if result := h.run(grabdecision.SourceRss, now, c); result.Held != c.key {
+	c.FirstSeen = now
+	if result := h.run(grabdecision.SourceRss, now, c); result.Held != c.Key() {
 		t.Fatalf("not held: %+v", result)
 	}
 	ctx, cancel := context.WithTimeout(h.ctx, 30*time.Second)

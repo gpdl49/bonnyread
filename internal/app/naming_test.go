@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -24,7 +26,6 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 const namingTestOrigin = "https://bonnyread.example"
@@ -356,8 +357,8 @@ func TestNamingPreviewReadOnly(t *testing.T) {
 	}
 	for i := range 22 {
 		title := "Catalog Movie " + strconv.Itoa(i)
-		newTestMovie(t, core.store, store.MovieInput{Title: title, Year: 2024,
-			Placement: &store.MoviePlacement{RootID: library.ID, Folder: title}})
+		newTestMovie(t, core.store, moviecatalog.MovieInput{Title: title, Year: 2024,
+			Placement: &moviecatalog.MoviePlacement{RootID: library.ID, Folder: title}})
 	}
 	input := namingInput("Preview")
 	body := gen.NamingPreviewRequest{Templates: input.Templates, Options: input.Options}

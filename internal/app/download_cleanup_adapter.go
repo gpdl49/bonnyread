@@ -113,7 +113,11 @@ func (app *App) planFailedUsenetCleanup(ctx context.Context, tx *store.Tx, id, r
 	return app.downloadCleanup().PlanFailedUsenetCleanup(ctx, tx, id, reason)
 }
 
+// R8d composes cleanup for the existing shared job action.
 func (work attempt) cleanupClient(ctx context.Context) error {
+	if work.job.Args.ItemID != 0 {
+		return work.movieAttempt().CleanupClient(ctx)
+	}
 	cleanup := downloads.NewCleanupAttempt(work.app.store, work.app.downloadDir, work.job.Args.Target,
 		work.job.Args.ItemID == 0, work.job.CreatedAt, observationDelay, work.complete, work.app.torrentClient,
 		work.job.Args.TorrentTarget, work.job.Args.UsenetTarget, work.app.nzbfastTarget,

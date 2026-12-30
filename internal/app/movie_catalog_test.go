@@ -4,6 +4,11 @@ import (
 	"fmt"
 	"testing"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -21,7 +26,7 @@ func TestMovieEvaluationReadsTheTitleSlot(t *testing.T) {
 	ctx := t.Context()
 	owner := cookieCredential(h.login())
 	c := h.core.store.Catalog
-	m := newTestMovie(t, h.core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024})
+	m := newTestMovie(t, h.core.store, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2024})
 	if m.TitleSlotID == 0 || m.ItemSlotID == 0 {
 		t.Fatalf("movie has no title slot: %+v", m)
 	}
@@ -33,12 +38,12 @@ func TestMovieEvaluationReadsTheTitleSlot(t *testing.T) {
 	if got := c.TitleSlot.GetX(ctx, m.TitleSlotID).QualityProfileID; got != other.ID {
 		t.Fatalf("title slot profile after the slot link changed = %d, want %d", got, other.ID)
 	}
-	eval, err := loadMovieEvaluation(ctx, arr.Engine{}, c, testMovie(t, c, m.ID), evaluate.Interactive)
+	eval, err := moviework.LoadEvaluation(ctx, arr.Engine{}, c, testMovie(t, c, m.ID), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if eval.profile == nil || eval.profile.ID != other.ID || !eval.target.Monitored {
-		t.Fatalf("evaluation profile = %+v, monitored %v", eval.profile, eval.target.Monitored)
+	if eval.Profile == nil || eval.Profile.ID != other.ID || !eval.Target.Monitored {
+		t.Fatalf("evaluation profile = %+v, monitored %v", eval.Profile, eval.Target.Monitored)
 	}
 
 	// The TitleSlot and ItemSlot are what evaluation reads.
@@ -46,18 +51,18 @@ func TestMovieEvaluationReadsTheTitleSlot(t *testing.T) {
 		SetItems(items).SetCutoff("WEBDL-1080p").SaveX(ctx)
 	c.TitleSlot.UpdateOneID(m.TitleSlotID).SetQualityProfileID(third.ID).ExecX(ctx)
 	c.ItemSlot.UpdateOneID(m.ItemSlotID).SetMonitored(false).ExecX(ctx)
-	if eval, err = loadMovieEvaluation(ctx, arr.Engine{}, c, testMovie(t, c, m.ID), evaluate.Interactive); err != nil {
+	if eval, err = moviework.LoadEvaluation(ctx, arr.Engine{}, c, testMovie(t, c, m.ID), evaluate.Interactive); err != nil {
 		t.Fatal(err)
 	}
-	if eval.profile == nil || eval.profile.ID != third.ID || eval.target.Monitored {
-		t.Fatalf("evaluation profile = %+v, monitored %v", eval.profile, eval.target.Monitored)
+	if eval.Profile == nil || eval.Profile.ID != third.ID || eval.Target.Monitored {
+		t.Fatalf("evaluation profile = %+v, monitored %v", eval.Profile, eval.Target.Monitored)
 	}
 }
 
 // newTestMovie creates a movie in the unified catalog as monitoring or
 // adoption would. Slot defaults to Slot and Year to 2024. Without a
 // Placement it is the monitored movie, in the default movie root.
-func newTestMovie(t testing.TB, s *store.Store, in store.MovieInput) *store.Movie {
+func newTestMovie(t testing.TB, s *store.Store, in moviecatalog.MovieInput) *catalogrow.Movie {
 	t.Helper()
 	if in.Slot == "" {
 		in.Slot = Slot
@@ -65,9 +70,9 @@ func newTestMovie(t testing.TB, s *store.Store, in store.MovieInput) *store.Movi
 	if in.Year == 0 {
 		in.Year = 2024
 	}
-	var m *store.Movie
+	var m *catalogrow.Movie
 	if err := s.Transact(t.Context(), func(tx *store.Tx) (err error) {
-		m, err = store.CreateMovie(t.Context(), tx, in)
+		m, err = moviecatalog.CreateMovie(t.Context(), tx, in)
 		return err
 	}); err != nil {
 		t.Fatalf("create movie %q: %v", in.Title, err)
@@ -82,10 +87,10 @@ func addTestMovieFile(t testing.TB, s *store.Store, itemID int64, rootID, path s
 	ctx := t.Context()
 	var file *ent.CatalogFile
 	if err := s.Transact(ctx, func(tx *store.Tx) (err error) {
-		if file, err = store.AddMovieFile(ctx, tx, itemID, store.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source}); err != nil {
+		if file, err = moviecatalog.AddMovieFile(ctx, tx, itemID, moviecatalog.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source}); err != nil {
 			return err
 		}
-		_, err = store.MovieFilesChanged(ctx, tx, itemID)
+		_, err = moviecatalog.MovieFilesChanged(ctx, tx, itemID)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -95,14 +100,14 @@ func addTestMovieFile(t testing.TB, s *store.Store, itemID int64, rootID, path s
 
 // testMovieFiles lists the catalog files of a movie item, or every movie
 // file for 0.
-func testMovieFiles(t testing.TB, s *store.Store, itemID int64) []store.MovieFile {
+func testMovieFiles(t testing.TB, s *store.Store, itemID int64) []catalogrow.MovieFile {
 	t.Helper()
-	var files []store.MovieFile
+	var files []catalogrow.MovieFile
 	var err error
 	if itemID == 0 {
-		files, err = store.MovieFiles(t.Context(), s.Catalog)
+		files, err = catalogrow.MovieFiles(t.Context(), s.Catalog)
 	} else {
-		files, err = store.MovieFilesOf(t.Context(), s.Catalog, itemID)
+		files, err = catalogrow.MovieFilesOf(t.Context(), s.Catalog, itemID)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -111,9 +116,9 @@ func testMovieFiles(t testing.TB, s *store.Store, itemID int64) []store.MovieFil
 }
 
 // testMovie loads the catalog view of a movie item.
-func testMovie(t testing.TB, client *ent.Client, itemID int64) *store.Movie {
+func testMovie(t testing.TB, client *ent.Client, itemID int64) *catalogrow.Movie {
 	t.Helper()
-	m, err := store.MovieByID(t.Context(), client, itemID)
+	m, err := catalogrow.MovieByID(t.Context(), client, itemID)
 	if err != nil {
 		t.Fatal(err)
 	}

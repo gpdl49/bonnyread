@@ -2,10 +2,11 @@ package app
 
 import (
 	"context"
-	"path"
 	"slices"
 	"strings"
 	"time"
+
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 
@@ -15,7 +16,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/importing/metadatawriter"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
@@ -75,14 +75,7 @@ func loadSidecarSubject(ctx context.Context, catalog *ent.Client, file *ent.Cata
 	}
 	switch items[0].Kind {
 	case item.KindMovie:
-		movie, err := sidecarItem(ctx, catalog, metadatawriter.ItemMovie, items[0])
-		if err != nil {
-			return none, false, err
-		}
-		if movie.Folder, err = movieFolder(ctx, catalog, file); err != nil {
-			return none, false, err
-		}
-		return importing.SidecarSubject{Kind: metadatawriter.KindMovie, Item: movie, Files: []metadatawriter.Item{movie}}, true, nil
+		return moviework.SidecarSubject(ctx, catalog, file, items[0], sidecarItem)
 	case item.KindEpisode:
 		entityID := placed.Edges.Title.EntityID
 		if entityID == nil {
@@ -162,23 +155,11 @@ func externalIDs(ctx context.Context, catalog *ent.Client, owner predicate.Exter
 	return ids, err
 }
 
-// movieFolder is the file's folder, unless it is the root itself or also holds
-// another title's file.
-func movieFolder(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile) (string, error) {
-	folder := path.Dir(file.Path)
-	if folder == "." {
-		return "", nil
-	}
-	shared, err := catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(file.RootFolderID),
-		catalogfile.PathHasPrefix(folder+"/"),
-		catalogfile.Or(catalogfile.TitleSlotIDIsNil(), catalogfile.TitleSlotIDNEQ(*file.TitleSlotID))).Exist(ctx)
-	if err != nil || shared {
-		return "", err
-	}
-	return folder, nil
-}
-
+// R8d composes the shared action and both metadata implementations.
 func (work attempt) writeMetadata(ctx context.Context) error {
+	if work.job.Args.Action != importing.TVWriteMetadataAction {
+		return work.movieAttempt().WriteMetadata(ctx, work.app.writeFileMetadata)
+	}
 	return importing.WriteMetadata(ctx, work.app.store, work.app.rootMu.RLocker(), work.importedFiles, work.app.writeFileMetadata, work.complete)
 }
 

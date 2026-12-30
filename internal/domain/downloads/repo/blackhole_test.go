@@ -287,22 +287,19 @@ func TestBlackholeAcceptsOwningMovieFence(t *testing.T) {
 		id := uuid.New()
 		bhCheck(t, s.Catalog.RootFolder.Create().SetID("movies").SetPath("/library/movies").SetMediaKind(rootfolder.MediaKindMovie).
 			SetMarker(uuid.New()).SetDefaultImport(true).Exec(ctx))
-		var movie *store.Movie
+		movie := storetest.SeedMovieSlot(t, s.Catalog, "Fenced", "movies", "1080p")
 		bhCheck(t, s.Transact(ctx, func(tx *store.Tx) (err error) {
-			if movie, err = store.CreateMovie(ctx, tx, store.MovieInput{Title: "Fenced", Year: 2024, Slot: "1080p"}); err != nil {
-				return err
-			}
 			if err := tx.Catalog.Download.Create().SetID(id.String()).SetReleaseTitle("fixture").SetReleaseID("release").
 				SetNzbURL("fixture").SetTorrentTarget("target").Exec(ctx); err != nil {
 				return err
 			}
-			_, err = downloadrow.AddDownloadTargets(ctx, tx.Catalog, id.String(), movie.ItemSlotID)
+			_, err = downloadrow.AddDownloadTargets(ctx, tx.Catalog, id.String(), movie.ID)
 			return err
 		}))
 		_, err = s.Queue.Insert(ctx, blackholeTestJob{}, nil)
 		bhCheck(t, err)
 		job := claimBlackholeJob(t, ctx, s)
-		owner, other := fmt.Sprintf("movie:%d", movie.ID), fmt.Sprintf("movie:%d", movie.ID+1)
+		owner, other := fmt.Sprintf("movie:%d", movie.ItemID), fmt.Sprintf("movie:%d", movie.ItemID+1)
 		for subject, ok := range map[string]bool{owner: true, other: false, "download:" + uuid.NewString(): false} {
 			f, err := s.Claim(ctx, subject, job.JobRow)
 			bhCheck(t, err)

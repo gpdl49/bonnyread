@@ -26,7 +26,7 @@ func OpenCatalogAt(ctx context.Context, directory, version string) (*storage.SQL
 	if err != nil {
 		return nil, err
 	}
-	if err := migrateCatalogTo(ctx, state.DB, version); err != nil {
+	if err := MigrateCatalogTo(ctx, state.DB, version); err != nil {
 		_ = state.Close()
 		return nil, fmt.Errorf("migrate catalog to %s: %w", version, err)
 	}

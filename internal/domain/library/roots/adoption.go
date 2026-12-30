@@ -7,6 +7,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -166,7 +168,7 @@ func adoptionIdentity(input *AdoptionConfirmation, title string, candidate libra
 		selected = aliases[0]
 	}
 	if selected == "" {
-		return store.LocalMovieMetadataID(title, input.Year), nil, nil
+		return catalogrow.LocalMovieMetadataID(title, input.Year), nil, nil
 	}
 	switch {
 	case candidate.Match == "ambiguous" || len(aliases) == 0:

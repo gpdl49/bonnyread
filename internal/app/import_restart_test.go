@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -125,11 +127,11 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 		t.Fatal(err)
 	}
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: fixture.MovieTitle, Year: fixture.MovieYear, Slot: Slot})
+		movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: fixture.MovieTitle, Year: fixture.MovieYear, Slot: Slot})
 		if err != nil {
 			return err
 		}
-		effect, err = work.planImport(ctx, tx, movie, fixture.AcceptedTitle, effect)
+		effect, err = work.movieAttempt().PlanImport(ctx, tx, movie, fixture.AcceptedTitle, effect)
 		if err != nil {
 			return err
 		}

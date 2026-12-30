@@ -14,6 +14,10 @@ import (
 	"testing"
 	"time"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
@@ -177,8 +181,8 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime := 120
-	movie := newTestMovie(t, core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "1080p", RuntimeMinutes: &runtime})
-	eval, err := loadMovieEvaluation(ctx, arr.Engine{}, core.store.Catalog, testMovie(t, core.store.Catalog, movie.ID), evaluate.Interactive)
+	movie := newTestMovie(t, core.store, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "1080p", RuntimeMinutes: &runtime})
+	eval, err := moviework.LoadEvaluation(ctx, arr.Engine{}, core.store.Catalog, testMovie(t, core.store.Catalog, movie.ID), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +198,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 		fixtureRelease("hevc", "Lantern.Harbor.2024.1080p.WEB-DL.x265-Group"),
 		fixtureRelease("other", "Another.Movie.2024.1080p.BluRay.x264-Group"),
 	} {
-		releases = append(releases, eval.searchVerdict(ctx, r.GUID, IndexerID, r))
+		releases = append(releases, eval.SearchVerdict(ctx, r.GUID, IndexerID, r))
 	}
 	if err := core.store.Catalog.Search.Create().SetID("ranked-search").SetItemID(movie.ID).SetState(search.StateSucceeded).
 		SetReleases(releases).Exec(ctx); err != nil {
@@ -274,11 +278,11 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if problem := new(httpapi.Problem); !errors.As(err, &problem) || problem.Code != "release_blocklisted" {
 		t.Fatalf("grab of a blocklisted release: %d %s %v", reply.Status, reply.Body, err)
 	}
-	eval, err = loadMovieEvaluation(ctx, arr.Engine{}, core.store.Catalog, testMovie(t, core.store.Catalog, movie.ID), evaluate.Interactive)
+	eval, err = moviework.LoadEvaluation(ctx, arr.Engine{}, core.store.Catalog, testMovie(t, core.store.Catalog, movie.ID), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
-	again := eval.searchVerdict(ctx, "bluray", IndexerID, fixtureRelease("bluray", "Lantern.Harbor.2024.1080p.BluRay.x264-Group"))
+	again := eval.SearchVerdict(ctx, "bluray", IndexerID, fixtureRelease("bluray", "Lantern.Harbor.2024.1080p.BluRay.x264-Group"))
 	if again.Accepted || !slices.Contains(again.Reasons, "Blocklisted") {
 		t.Fatalf("blocklisted release re-evaluated as %+v", again)
 	}
@@ -293,14 +297,14 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 func TestMissingSlotProfileRejectsEveryRelease(t *testing.T) {
 	h := openIdentityApp(t, nil)
 	ctx := t.Context()
-	movie := newTestMovie(t, h.core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "2160p"})
+	movie := newTestMovie(t, h.core.store, moviecatalog.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "2160p"})
 	// A movie always has a TitleSlot profile; bind it to one that does not exist.
 	h.core.store.Catalog.TitleSlot.UpdateOneID(movie.TitleSlotID).SetQualityProfileID(999999).ExecX(ctx)
-	eval, err := loadMovieEvaluation(ctx, arr.Engine{}, h.core.store.Catalog, movie, evaluate.Interactive)
+	eval, err := moviework.LoadEvaluation(ctx, arr.Engine{}, h.core.store.Catalog, movie, evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
-	verdict := eval.searchVerdict(ctx, "x", IndexerID, acquisition.Release{GUID: "x", Title: fixture.AcceptedTitle, Download: "http://fixture.invalid/get/x"})
+	verdict := eval.SearchVerdict(ctx, "x", IndexerID, acquisition.Release{GUID: "x", Title: fixture.AcceptedTitle, Download: "http://fixture.invalid/get/x"})
 	if verdict.Accepted || !slices.Equal(verdict.Reasons, []string{evaluation.ProfileMissing}) {
 		t.Fatalf("verdict %+v", verdict)
 	}

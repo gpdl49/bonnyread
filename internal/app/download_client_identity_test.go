@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -293,8 +294,8 @@ func TestQueuedTorrentAddAndRemovalRequireCapturedClient(t *testing.T) {
 					defer fake.Close()
 					configureFakeTorrent(t, app, fake)
 					release := h.candidate(webAlpha, h.now)
-					release.release.Protocol = model.ProtocolTorrent
-					release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+					release.Release.Protocol = model.ProtocolTorrent
+					release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
 					row := h.run(grabdecision.SourceRss, h.now, release).Grabbed
 					if row == nil {
 						t.Fatal("no reserved Download")
@@ -562,8 +563,8 @@ func TestHousekeepingRecoversUnacknowledgedTorrentOnRestoredClient(t *testing.T)
 		defer fake.Close()
 		configureFakeTorrent(t, app, fake)
 		release := h.candidate(webAlpha, h.now)
-		release.release.Protocol = model.ProtocolTorrent
-		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+		release.Release.Protocol = model.ProtocolTorrent
+		release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
 		row := h.run(grabdecision.SourceRss, h.now, release).Grabbed
 		if row == nil {
 			t.Fatal("no reserved Download")
@@ -638,7 +639,7 @@ func TestMovieResumesAfterClientRestore(t *testing.T) {
 					}
 					h.indexer = settings.Id.String()
 					release := h.candidate(webAlpha, h.now)
-					release.release.Download = indexer.URL + "/api?t=get&id=fixture"
+					release.Release.Download = indexer.URL + "/api?t=get&id=fixture"
 					runMovieIdentityRecovery(t, app, h, release, protocol)
 					return
 				}
@@ -649,16 +650,16 @@ func TestMovieResumesAfterClientRestore(t *testing.T) {
 	}
 }
 
-func runMovieIdentityRecovery(t *testing.T, app *App, h *autograbHarness, release grabCandidate, protocol model.ReleaseProtocol) {
+func runMovieIdentityRecovery(t *testing.T, app *App, h *autograbHarness, release moviework.Candidate, protocol model.ReleaseProtocol) {
 	t.Helper()
 	ctx := t.Context()
-	release.release.Protocol = protocol
+	release.Release.Protocol = protocol
 	torrent := qbtest.New(app.downloadDir, qbittorrent.Cookie)
 	defer torrent.Close()
 	client := &movieIdentityDownloader{fakeDownloader: fakeDownloader{root: app.downloadDir}}
 	if protocol == model.ProtocolTorrent {
 		configureFakeTorrent(t, app, torrent)
-		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+		release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
 	} else {
 		app.downloader = client
 	}
@@ -733,8 +734,8 @@ func TestTorrentTargetChangeAfterIntentBeforeAdd(t *testing.T) {
 		defer fake.Close()
 		configureFakeTorrent(t, app, fake)
 		release := h.candidate(webAlpha, h.now)
-		release.release.Protocol = model.ProtocolTorrent
-		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+		release.Release.Protocol = model.ProtocolTorrent
+		release.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
 		row := h.run(grabdecision.SourceRss, h.now, release).Grabbed
 		if row == nil {
 			t.Fatal("no reserved Download")

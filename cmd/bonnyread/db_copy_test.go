@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -161,7 +163,7 @@ func TestDatabaseCopyPostgres(t *testing.T) {
 	if err := runDatabaseCommand(ctx, args, nil, &out); !errors.Is(err, backup.ErrImportTargetNotEmpty) {
 		t.Fatalf("second copy into populated target: %v", err)
 	}
-	moved, err := store.MovieByID(ctx, target.Catalog, movie.ID)
+	moved, err := catalogrow.MovieByID(ctx, target.Catalog, movie.ID)
 	if err != nil || moved.Title != movie.Title {
 		t.Fatalf("copied movie = %+v, %v", moved, err)
 	}

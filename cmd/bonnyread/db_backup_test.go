@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
@@ -55,23 +58,23 @@ func TestDatabaseExportImportCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer restored.Close()
-	movies, err := store.AllMovies(ctx, restored.Catalog)
+	movies, err := catalogrow.AllMovies(ctx, restored.Catalog)
 	if err != nil || len(movies) != 1 || movies[0].Title != "Local fixture" {
 		t.Fatalf("imported movies = %+v (%v)", movies, err)
 	}
 }
 
 // createFixtureMovie adds a movie root folder and the monitored movie.
-func createFixtureMovie(t *testing.T, catalog *store.Store, title string) *store.Movie {
+func createFixtureMovie(t *testing.T, catalog *store.Store, title string) *catalogrow.Movie {
 	t.Helper()
 	ctx := t.Context()
 	if err := catalog.Catalog.RootFolder.Create().SetID("movies").SetPath(t.TempDir()).SetMediaKind(rootfolder.MediaKindMovie).
 		SetMarker(uuid.New()).SetDefaultImport(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	var movie *store.Movie
+	var movie *catalogrow.Movie
 	if err := catalog.Transact(ctx, func(tx *store.Tx) (err error) {
-		movie, err = store.CreateMovie(ctx, tx, store.MovieInput{Title: title, Year: 2026, Slot: "1080p"})
+		movie, err = moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: title, Year: 2026, Slot: "1080p"})
 		return err
 	}); err != nil {
 		t.Fatal(err)

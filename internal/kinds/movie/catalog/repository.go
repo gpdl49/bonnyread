@@ -1,13 +1,13 @@
-package store
+package catalog
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
-	"path"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
@@ -18,20 +18,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
-
-// MovieSlotDefinitionID names the SlotDefinition that a first-live movie slot
-// string maps to. The built-in "1080p" slot becomes "movie-1080p".
-func MovieSlotDefinitionID(slot string) string {
-	return "movie-" + strings.ToLower(slot)
-}
 
 // ErrMovieExists reports a movie whose TMDb, IMDb or fixture id another movie
 // in the library already has: a movie is added once.
@@ -72,20 +64,13 @@ type MoviePlacement struct {
 	Folder string
 }
 
-// LocalMovieMetadataID is the metadata id of an adopted movie that has no
-// TMDb or IMDb id: a hash of its title and year.
-func LocalMovieMetadataID(title string, year int) string {
-	key := sha256.Sum256(fmt.Appendf(nil, "%s\x00%d", strings.ToLower(title), year))
-	return fmt.Sprintf("library:local:%x", key)
-}
-
 // CreateMovie writes a movie as Item(kind=movie), its ExternalIDs, Title,
 // TitleSlot and ItemSlot (D20, RDM-005). A movie request may already have
 // created the item (DOM-027); it is reused unless another movie owns it. A
 // monitored movie is placed in the default movie root. ErrMovieExists reports
 // that a monitored add names a movie already in the library, and
 // ErrMovieHasNoSlot that no movie root folder or quality profile exists.
-func CreateMovie(ctx context.Context, tx *Tx, in MovieInput) (*Movie, error) {
+func CreateMovie(ctx context.Context, tx *store.Tx, in MovieInput) (*catalogrow.Movie, error) {
 	monitored := in.Placement == nil
 	ids := movieExternalIDs(in.ExternalIDs)
 	// Adding a movie twice is refused; adopting another copy from disk
@@ -103,16 +88,16 @@ func CreateMovie(ctx context.Context, tx *Tx, in MovieInput) (*Movie, error) {
 	}
 	release := time.Date(in.Year, time.January, 1, 0, 0, 0, 0, time.UTC)
 	if row == nil {
-		row, err = tx.Catalog.Item.Create().SetKind(item.KindMovie).SetTitle(in.Title).SetCleanTitle(cleanTVTitle(in.Title)).
+		row, err = tx.Catalog.Item.Create().SetKind(item.KindMovie).SetTitle(in.Title).SetCleanTitle(catalogrow.CleanTitle(in.Title)).
 			SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(in.RuntimeMinutes).
 			SetSortKey(0).SetCatalogState(item.CatalogStateComplete).Save(ctx)
 	} else {
 		if row.CatalogState == item.CatalogStateTombstoned {
-			if err := tx.BeforeAvailabilityChange(ctx, AvailabilityImpact{ItemIDs: []int64{row.ID}}); err != nil {
+			if err := tx.BeforeAvailabilityChange(ctx, store.AvailabilityImpact{ItemIDs: []int64{row.ID}}); err != nil {
 				return nil, err
 			}
 		}
-		row, err = row.Update().SetTitle(in.Title).SetCleanTitle(cleanTVTitle(in.Title)).SetReleaseAt(release).
+		row, err = row.Update().SetTitle(in.Title).SetCleanTitle(catalogrow.CleanTitle(in.Title)).SetReleaseAt(release).
 			SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(in.RuntimeMinutes).
 			SetCatalogState(item.CatalogStateComplete).Save(ctx)
 	}
@@ -165,30 +150,30 @@ func CreateMovie(ctx context.Context, tx *Tx, in MovieInput) (*Movie, error) {
 			return nil, err
 		}
 	}
-	return MovieByID(ctx, tx.Catalog, row.ID)
+	return catalogrow.MovieByID(ctx, tx.Catalog, row.ID)
 }
 
 // SetMovieRuntime records the movie's runtime.
-func SetMovieRuntime(ctx context.Context, tx *Tx, itemID int64, minutes int) error {
+func SetMovieRuntime(ctx context.Context, tx *store.Tx, itemID int64, minutes int) error {
 	return tx.Catalog.Item.UpdateOneID(itemID).SetRuntimeMin(minutes).Exec(ctx)
 }
 
 // MovieFilesChanged refreshes a movie after its catalog files changed and
 // bumps its ItemSlot version, as DOM-047 requires for incumbent changes.
-func MovieFilesChanged(ctx context.Context, tx *Tx, itemID int64) (MovieProjection, error) {
+func MovieFilesChanged(ctx context.Context, tx *store.Tx, itemID int64) (MovieProjection, error) {
 	return refreshMovie(ctx, tx, itemID, true)
 }
 
 // RefreshMovie re-derives a movie's TitleSlot profile, the monitored
 // movie's folder, and its coverage, for example after its slot profile
 // changed. A missing movie is not an error.
-func RefreshMovie(ctx context.Context, tx *Tx, itemID int64) (MovieProjection, error) {
+func RefreshMovie(ctx context.Context, tx *store.Tx, itemID int64) (MovieProjection, error) {
 	return refreshMovie(ctx, tx, itemID, false)
 }
 
-func refreshMovie(ctx context.Context, tx *Tx, itemID int64, filesChanged bool) (MovieProjection, error) {
+func refreshMovie(ctx context.Context, tx *store.Tx, itemID int64, filesChanged bool) (MovieProjection, error) {
 	out := MovieProjection{ItemID: itemID}
-	m, err := MovieByID(ctx, tx.Catalog, itemID)
+	m, err := catalogrow.MovieByID(ctx, tx.Catalog, itemID)
 	if ent.IsNotFound(err) {
 		return out, nil
 	}
@@ -241,7 +226,7 @@ func refreshMovie(ctx context.Context, tx *Tx, itemID int64, filesChanged bool) 
 		coverage = itemslot.CoverageComplete
 	}
 	if slot.Coverage != coverage {
-		if err := tx.BeforeAvailabilityChange(ctx, AvailabilityImpact{Slot: slot.SlotDefinitionID, ItemIDs: []int64{itemID}}); err != nil {
+		if err := tx.BeforeAvailabilityChange(ctx, store.AvailabilityImpact{Slot: slot.SlotDefinitionID, ItemIDs: []int64{itemID}}); err != nil {
 			return out, err
 		}
 	}
@@ -254,15 +239,9 @@ func refreshMovie(ctx context.Context, tx *Tx, itemID int64, filesChanged bool) 
 	return out, nil
 }
 
-// movieItemSlot matches the ItemSlots of movie items.
-func movieItemSlot() predicate.ItemSlot {
-	return itemslot.And(itemslot.HasItemWith(item.KindEQ(item.KindMovie)),
-		itemslot.HasSlotDefinitionWith(slotdefinition.MediaKindEQ(slotdefinition.MediaKindMovie)))
-}
-
 // movieOwning returns the item of a movie in the library (one with a movie
 // ItemSlot) that has one of the ids, or zero.
-func movieOwning(ctx context.Context, tx *Tx, ids [][3]string) (int64, error) {
+func movieOwning(ctx context.Context, tx *store.Tx, ids [][3]string) (int64, error) {
 	for _, id := range ids {
 		found, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(id[0]),
 			externalid.NamespaceEQ(id[1]), externalid.ValueEQ(id[2]), externalid.ItemIDNotNil()).All(ctx)
@@ -270,7 +249,7 @@ func movieOwning(ctx context.Context, tx *Tx, ids [][3]string) (int64, error) {
 			return 0, err
 		}
 		for _, row := range found {
-			owned, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(*row.ItemID), movieItemSlot()).Exist(ctx)
+			owned, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(*row.ItemID), catalogrow.MovieItemSlot()).Exist(ctx)
 			if err != nil {
 				return 0, err
 			}
@@ -284,7 +263,7 @@ func movieOwning(ctx context.Context, tx *Tx, ids [][3]string) (int64, error) {
 
 // reusableMovieItem returns the movie item that a movie request created for
 // one of the ids and that no movie owns yet, or nil.
-func reusableMovieItem(ctx context.Context, tx *Tx, ids [][3]string) (*ent.Item, error) {
+func reusableMovieItem(ctx context.Context, tx *store.Tx, ids [][3]string) (*ent.Item, error) {
 	for _, id := range ids {
 		found, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(id[0]),
 			externalid.NamespaceEQ(id[1]), externalid.ValueEQ(id[2]), externalid.ItemIDNotNil()).Only(ctx)
@@ -294,7 +273,7 @@ func reusableMovieItem(ctx context.Context, tx *Tx, ids [][3]string) (*ent.Item,
 		if err != nil {
 			return nil, err
 		}
-		owned, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(*found.ItemID), movieItemSlot()).Exist(ctx)
+		owned, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(*found.ItemID), catalogrow.MovieItemSlot()).Exist(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -310,7 +289,7 @@ func reusableMovieItem(ctx context.Context, tx *Tx, ids [][3]string) (*ent.Item,
 	return nil, nil
 }
 
-func addMovieExternalIDs(ctx context.Context, tx *Tx, itemID int64, ids [][3]string) error {
+func addMovieExternalIDs(ctx context.Context, tx *store.Tx, itemID int64, ids [][3]string) error {
 	for _, id := range ids {
 		exists, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(id[0]), externalid.NamespaceEQ(id[1]),
 			externalid.ValueEQ(id[2])).Exist(ctx)
@@ -357,8 +336,8 @@ func movieExternalIDs(raw []string) [][3]string {
 	return out
 }
 
-func ensureMovieSlotDefinition(ctx context.Context, tx *Tx, slot string) (string, error) {
-	id := MovieSlotDefinitionID(slot)
+func ensureMovieSlotDefinition(ctx context.Context, tx *store.Tx, slot string) (string, error) {
+	id := catalogrow.MovieSlotDefinitionID(slot)
 	exists, err := tx.Catalog.SlotDefinition.Query().Where(slotdefinition.IDEQ(id)).Exist(ctx)
 	if err != nil || exists {
 		return id, err
@@ -378,7 +357,7 @@ func ensureMovieSlotDefinition(ctx context.Context, tx *Tx, slot string) (string
 
 // monitoredMoviePlacement is the folder of the monitored movie's first file,
 // else its default placement.
-func monitoredMoviePlacement(ctx context.Context, tx *Tx, m *Movie, itemSlotID int64) (*MoviePlacement, error) {
+func monitoredMoviePlacement(ctx context.Context, tx *store.Tx, m *catalogrow.Movie, itemSlotID int64) (*MoviePlacement, error) {
 	first, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.HasLinksWith(catalogfilelink.ItemSlotIDEQ(itemSlotID))).
 		Order(ent.Asc(catalogfile.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {
@@ -387,23 +366,12 @@ func monitoredMoviePlacement(ctx context.Context, tx *Tx, m *Movie, itemSlotID i
 	if err != nil {
 		return nil, err
 	}
-	return &MoviePlacement{RootID: first.RootFolderID, Folder: MovieFolderOf(first.Path)}, nil
-}
-
-// MovieFolderOf is the root-relative TitleSlot folder (DOM-043) of a movie
-// file at a root-relative path: its directory, or for a file directly in
-// the root, its name without the extension.
-func MovieFolderOf(file string) string {
-	folder := path.Dir(file)
-	if folder == "." {
-		folder = strings.TrimSuffix(file, path.Ext(file))
-	}
-	return folder
+	return &MoviePlacement{RootID: first.RootFolderID, Folder: catalogrow.MovieFolderOf(first.Path)}, nil
 }
 
 // defaultMoviePlacement is "<Title> (<Year>)" in the default movie root, or
 // nil when there is no default movie root.
-func defaultMoviePlacement(ctx context.Context, tx *Tx, name string, year int) (*MoviePlacement, error) {
+func defaultMoviePlacement(ctx context.Context, tx *store.Tx, name string, year int) (*MoviePlacement, error) {
 	root, err := tx.Catalog.RootFolder.Query().Where(rootfolder.MediaKindEQ(rootfolder.MediaKindMovie),
 		rootfolder.DefaultImportEQ(true)).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -418,7 +386,7 @@ func defaultMoviePlacement(ctx context.Context, tx *Tx, name string, year int) (
 
 // movieSlotProfile returns the slot's linked quality profile (PRF-084), else
 // the oldest movie profile, else zero.
-func movieSlotProfile(ctx context.Context, tx *Tx, slot string) (int64, error) {
+func movieSlotProfile(ctx context.Context, tx *store.Tx, slot string) (int64, error) {
 	link, err := tx.Catalog.SlotProfile.Query().Where(slotprofile.MediaKindEQ(slotprofile.MediaKindMovie),
 		slotprofile.SlotEQ(slot)).Only(ctx)
 	if err == nil {
@@ -435,32 +403,45 @@ func movieSlotProfile(ctx context.Context, tx *Tx, slot string) (int64, error) {
 	return id, err
 }
 
-// MoviesOfSlot returns the item ids of the movies in a first-live slot.
-func MoviesOfSlot(ctx context.Context, client *ent.Client, slot string) ([]int64, error) {
-	return movieItemIDs(ctx, client, itemslot.HasSlotDefinitionWith(slotdefinition.NameEQ(slot)))
+// ErrMovieHasNoSlot reports a movie that cannot have a TitleSlot because no
+// movie root folder or no movie quality profile exists, or a missing movie.
+var ErrMovieHasNoSlot = errors.New("the movie has no library slot: configure a movie root folder and quality profile")
+
+// MovieFileInput describes a file added to a movie's slot.
+type MovieFileInput struct {
+	RootID      string
+	Path        string
+	SizeBytes   int64
+	MtimeNs     int64
+	FileKey     string
+	Source      catalogfile.Source
+	CandidateID string
+	Transfer    catalogfile.Transfer
+	// TransferSourceKey is the import source's device:inode (IMP-055).
+	TransferSourceKey string
 }
 
-// MoviesUsingProfile returns the item ids of the movies whose TitleSlot uses
-// a quality profile.
-func MoviesUsingProfile(ctx context.Context, client *ent.Client, profileID int64) ([]int64, error) {
-	return movieItemIDs(ctx, client, itemslot.HasTitleSlotWith(titleslot.QualityProfileIDEQ(profileID)))
-}
-
-func movieItemIDs(ctx context.Context, client *ent.Client, preds ...predicate.ItemSlot) ([]int64, error) {
-	slots, err := client.ItemSlot.Query().Where(append(preds, movieItemSlot())...).
-		Order(ent.Asc(itemslot.FieldItemID)).Select(itemslot.FieldItemID).All(ctx)
+// AddMovieFile records a file of the movie in its TitleSlot and links it to
+// the movie's ItemSlot. Callers publish the change with MovieFilesChanged.
+func AddMovieFile(ctx context.Context, tx *store.Tx, itemID int64, input MovieFileInput) (*ent.CatalogFile, error) {
+	m, err := catalogrow.MovieByID(ctx, tx.Catalog, itemID)
+	if ent.IsNotFound(err) {
+		return nil, ErrMovieHasNoSlot
+	}
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]int64, 0, len(slots))
-	for _, s := range slots {
-		ids = append(ids, s.ItemID)
+	create := tx.Catalog.CatalogFile.Create().SetRootFolderID(input.RootID).SetPath(input.Path).
+		SetTitleSlotID(m.TitleSlotID).SetSizeBytes(input.SizeBytes).SetMtimeNs(input.MtimeNs).SetSource(input.Source)
+	if input.FileKey != "" {
+		create.SetFileKey(input.FileKey)
 	}
-	return ids, nil
-}
-
-// MovieCount counts the movies in the library.
-func MovieCount(ctx context.Context, client *ent.Client) (int, error) {
-	ids, err := movieItemIDs(ctx, client)
-	return len(ids), err
+	if input.CandidateID != "" {
+		create.SetCandidateID(input.CandidateID)
+	}
+	file, err := store.FileTransfer{Method: input.Transfer, SourceKey: input.TransferSourceKey}.Apply(create).Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return file, tx.Catalog.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(m.ItemSlotID).Exec(ctx)
 }

@@ -13,6 +13,11 @@ import (
 	"testing"
 	"time"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
+	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -84,15 +89,15 @@ func (f *scanFixture) scan(mode libraryscan.Mode) libraryscan.Counts {
 
 // movie catalogues a movie with one file, adopted at its folder unless
 // slotPath is false.
-func (f *scanFixture) movie(title string, year int, rel string, slotPath bool) (*store.Movie, *ent.CatalogFile) {
+func (f *scanFixture) movie(title string, year int, rel string, slotPath bool) (*catalogrow.Movie, *ent.CatalogFile) {
 	f.t.Helper()
 	info, err := os.Stat(filepath.Join(f.root.Path, filepath.FromSlash(rel)))
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	in := store.MovieInput{Title: title, Year: year}
+	in := moviecatalog.MovieInput{Title: title, Year: year}
 	if slotPath {
-		in.Placement = &store.MoviePlacement{RootID: f.root.ID, Folder: path.Dir(rel)}
+		in.Placement = &moviecatalog.MoviePlacement{RootID: f.root.ID, Folder: path.Dir(rel)}
 	}
 	m := newTestMovie(f.t, f.core.store, in)
 	return m, addTestMovieFile(f.t, f.core.store, m.ID, f.root.ID, rel, info.Size(), catalogfile.SourceImport)
@@ -216,7 +221,7 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 	}
 	wanted := func() bool {
 		t.Helper()
-		ok, err := automaticWanted(f.ctx, arr.Engine{}, f.core.store.Catalog, testMovie(t, f.core.store.Catalog, m.ID))
+		ok, err := moviework.AutomaticWanted(f.ctx, arr.Engine{}, f.core.store.Catalog, testMovie(t, f.core.store.Catalog, m.ID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -264,13 +269,13 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 	if !wanted() {
 		t.Fatal("a file below the cutoff is not an upgrade candidate")
 	}
-	eval, err := loadMovieEvaluation(f.ctx, arr.Engine{}, f.core.store.Catalog, testMovie(t, f.core.store.Catalog, m.ID), evaluate.Automatic)
-	if err != nil || len(eval.target.Incumbents) != 1 || eval.target.Incumbents[0].Quality.Quality != "Bluray-720p" {
-		t.Fatalf("incumbents = %+v (%v)", eval.target.Incumbents, err)
+	eval, err := moviework.LoadEvaluation(f.ctx, arr.Engine{}, f.core.store.Catalog, testMovie(t, f.core.store.Catalog, m.ID), evaluate.Automatic)
+	if err != nil || len(eval.Target.Incumbents) != 1 || eval.Target.Incumbents[0].Quality.Quality != "Bluray-720p" {
+		t.Fatalf("incumbents = %+v (%v)", eval.Target.Incumbents, err)
 	}
 	// An import that rewrites the path drops the scan's quality.
 	if err := f.core.store.Transact(f.ctx, func(tx *store.Tx) error {
-		_, err := writeRootFile(f.ctx, tx, f.root.ID, m.ID, rel, 99, catalogfile.SourceImport)
+		_, err := moviework.WriteRootFile(f.ctx, tx, f.root.ID, m.ID, rel, 99, catalogfile.SourceImport)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -457,7 +462,7 @@ func TestImportSuppressesWatcherForItsWrites(t *testing.T) {
 	}
 	core.downloader = &fakeDownloader{root: config.DownloadDir, marker: marker}
 	if err := core.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Quiet Harbor", Year: 2024, Slot: Slot})
+		movie, err := moviecatalog.CreateMovie(ctx, tx, moviecatalog.MovieInput{Title: "Quiet Harbor", Year: 2024, Slot: Slot})
 		if err != nil {
 			return err
 		}
@@ -585,7 +590,7 @@ func TestPromoteFallbackNeedsAnUnexpiredHold(t *testing.T) {
 	h := newAutograbHarness(t)
 	resolveJobs := func() int {
 		t.Helper()
-		jobs, err := h.app.store.Queue.JobList(h.ctx, river.NewJobListParams().Kinds(pendingResolveArgs{}.Kind()).First(10))
+		jobs, err := h.app.store.Queue.JobList(h.ctx, river.NewJobListParams().Kinds(moviework.PendingResolveArgs{}.Kind()).First(10))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -593,7 +598,7 @@ func TestPromoteFallbackNeedsAnUnexpiredHold(t *testing.T) {
 	}
 	promote := func() {
 		t.Helper()
-		if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error { return h.app.promoteFallback(h.ctx, tx, h.movie, h.now) }); err != nil {
+		if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error { return h.app.movieSearch().PromoteFallback(h.ctx, tx, h.movie, h.now) }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -603,8 +608,8 @@ func TestPromoteFallbackNeedsAnUnexpiredHold(t *testing.T) {
 	}
 	c := h.candidate(webAlpha, h.now)
 	expired := h.now.Add(-time.Second)
-	if err := h.app.store.Catalog.PendingGrab.Create().SetItemID(h.movie).SetSlot(Slot).SetReleaseKey(c.key).SetIndexerID(h.indexer).
-		SetTitle(webAlpha).SetRelease(c.release).SetSource(pendinggrab.SourceRss).SetReason(pendinggrab.ReasonFallback).
+	if err := h.app.store.Catalog.PendingGrab.Create().SetItemID(h.movie).SetSlot(Slot).SetReleaseKey(c.Key()).SetIndexerID(h.indexer).
+		SetTitle(webAlpha).SetRelease(c.Release).SetSource(pendinggrab.SourceRss).SetReason(pendinggrab.ReasonFallback).
 		SetFirstSeenAt(h.now).SetWindowStart(h.now).SetDueAt(h.now).SetExpiresAt(expired).Exec(h.ctx); err != nil {
 		t.Fatal(err)
 	}

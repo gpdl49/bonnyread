@@ -16,11 +16,12 @@ var loadBundledSnapshot = bundled.Load
 var pcdSchemaURL, pcdExtensionURL = pcd.UpstreamSchemaURL, pcd.ExtensionSchemaURL
 
 func (app *App) newProfileService(seedDefaults bool) *profiles.Service {
+	movieSearch := app.movieSearch()
 	return profiles.New(app.store, app.pcdRepository(), app.auditTransact, app.newCutoffFunc, profiles.Sources{
 		LoadSnapshot: func() (*bundled.Snapshot, bool, error) { return loadBundledSnapshot() },
 		SchemaURL:    func() string { return pcdSchemaURL },
 		ExtensionURL: func() string { return pcdExtensionURL },
-	}, profiles.HoldResolvers{Movie: app.resolveMovieHolds, TV: app.resolveTVHolds, Slots: app.resolveSlotHolds}, seedDefaults)
+	}, profiles.HoldResolvers{Movie: movieSearch.ResolveHolds, TV: app.resolveTVHolds, Slots: movieSearch.ResolveSlotHolds}, seedDefaults)
 }
 
 // Worker and adapter fixtures may supply only a store and a parser.

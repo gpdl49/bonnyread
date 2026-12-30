@@ -3,6 +3,11 @@ package app
 import (
 	"context"
 
+	"github.com/gpdl49/bonnyread/internal/kinds/movie"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
@@ -12,16 +17,17 @@ import (
 
 var _ httpapi.NamingBackend = (*App)(nil)
 
-// The root locks and scope are shared with the rest of the library. R8b and
-// R8c supply movie and TV catalogue lookups through these bindings.
+// R8d composes naming with the shared library locks and kind catalogue lookups.
 func (app *App) namingService() *namingsvc.Service {
 	return namingsvc.New(app.store, app.rootMu.RLocker(), &app.rootMu, namingsvc.Hooks{
 		MovieEntries: func(ctx context.Context, tx *store.Tx, plan *namingsvc.RenamePlan) (string, error) {
-			return movieRenameEntries(ctx, app.releaseParser, tx, plan)
+			return movie.RenameEntries(ctx, app.releaseParser, tx, plan)
 		},
 		TVEntries: tvRenameEntries, RenameScope: renameScope,
-		SuppressWatch: app.SuppressWatch, PublishFiles: publishFiles,
-		MoviePreviews: namingsvc.MoviePreviews{Movies: store.AllMovies, Inputs: app.moviePreviewInputs},
+		SuppressWatch: app.SuppressWatch, PublishFiles: movie.PublishFiles,
+		MoviePreviews: namingsvc.MoviePreviews{Movies: catalogrow.AllMovies, Inputs: func(ctx context.Context, client *ent.Client, rows []*catalogrow.Movie) ([]namingsvc.MoviePreviewInput, error) {
+			return movie.MoviePreviewInputs(ctx, app.releaseParser, client, rows)
+		}},
 	})
 }
 

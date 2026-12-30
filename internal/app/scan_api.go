@@ -1,12 +1,11 @@
 package app
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
-	"strconv"
+
+	"github.com/gpdl49/bonnyread/internal/kinds/movie"
 
 	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 
@@ -14,10 +13,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 )
 
@@ -67,44 +63,6 @@ func (app *App) scanEventVisible(ctx context.Context, principal access.Principal
 	return scope.Contains(target), nil
 }
 
-// R8b owns the movie-specific missing file projection.
-func (app *App) missingMovieFiles(ctx context.Context, roots []string) ([]scanning.MissingFile, error) {
-	files, err := store.MovieFiles(ctx, app.store.Catalog, catalogfile.RootFolderIDIn(roots...), catalogfile.StateEQ(catalogfile.StateMissing))
-	if err != nil {
-		return nil, err
-	}
-	slices.SortFunc(files, func(a, b store.MovieFile) int {
-		if c := a.MissingSince.Compare(*b.MissingSince); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.ID, b.ID)
-	})
-	ids := make([]int64, 0, len(files))
-	for _, file := range files {
-		ids = append(ids, file.ItemID)
-	}
-	movies, err := store.Movies(ctx, app.store.Catalog, item.IDIn(ids...))
-	if err != nil {
-		return nil, err
-	}
-	byID := make(map[int64]*store.Movie, len(movies))
-	for _, m := range movies {
-		byID[m.ID] = m
-	}
-	result := make([]scanning.MissingFile, 0, len(files))
-	movie := string(rootfolder.MediaKindMovie)
-	for _, file := range files {
-		since := file.MissingSince.UTC()
-		item := scanning.MissingFile{Id: strconv.FormatInt(file.ID, 10), RootId: file.RootFolderID, Path: file.Path, ItemId: strconv.FormatInt(file.ItemID, 10),
-			SizeBytes: file.SizeBytes, MissingSince: since, DeleteAfter: since.Add(scanGrace), MediaKind: &movie}
-		if m := byID[file.ItemID]; m != nil {
-			item.Title, item.Year = m.Title, m.Year
-		}
-		result = append(result, item)
-	}
-	return result, nil
-}
-
 func (app *App) scanRootVisibility(ctx context.Context) scanning.RootVisibility {
 	scope := access.ScopeFilter(requestPrincipal(ctx), "library:read")
 	return func(ctx context.Context, root *ent.RootFolder) (bool, error) {
@@ -146,7 +104,9 @@ func (app *App) ListLibraryScans(ctx context.Context) (gen.LibraryScanList, erro
 func (app *App) ListMissingFiles(ctx context.Context, rootID string) (gen.MissingFileList, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
-	values, err := app.scanService().ListMissingFiles(ctx, rootID, app.scanRootVisibility(ctx), app.missingMovieFiles, app.missingTVFiles)
+	values, err := app.scanService().ListMissingFiles(ctx, rootID, app.scanRootVisibility(ctx), func(ctx context.Context, roots []string) ([]scanning.MissingFile, error) {
+		return movie.MissingFiles(ctx, app.store.Catalog, roots, scanGrace)
+	}, app.missingTVFiles)
 	return httpapi.MissingFilesToWire(values), err
 }
 

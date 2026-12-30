@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strconv"
 
+	moviework "github.com/gpdl49/bonnyread/internal/kinds/movie"
+
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -18,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
+// R8d composes the request scope and kind hooks.
 // These movie and TV adapters keep their existing catalog and search actions
 // together until R8 moves them to the kind packages.
 func resolveRequestApproval(ctx context.Context, tx *store.Tx, row *ent.Intent) (request.FulfilmentScope, error) {
@@ -25,7 +28,7 @@ func resolveRequestApproval(ctx context.Context, tx *store.Tx, row *ent.Intent) 
 	var err error
 	switch {
 	case repo.IsMovie(row):
-		scope.Root, err = approvedMovieRoot(ctx, tx, row)
+		scope.Root, err = moviework.ApprovedRequestRoot(ctx, tx, row)
 	case row.EntityID != nil:
 		scope.SeriesID, scope.Root, err = approvedRequestRoot(ctx, tx, row)
 	}
@@ -35,7 +38,7 @@ func resolveRequestApproval(ctx context.Context, tx *store.Tx, row *ent.Intent) 
 func (app *App) applyPendingRequest(ctx context.Context, tx *store.Tx, scope request.FulfilmentScope) error {
 	row := scope.Intent
 	if repo.IsMovie(row) {
-		return app.fulfilRequestedMovie(ctx, tx, row, scope.Root)
+		return app.movieSearch().FulfilRequestedMovie(ctx, tx, row, scope.Root)
 	}
 	if row.EntityID == nil {
 		return fulfilRequestedEpisode(ctx, tx, row)
@@ -187,23 +190,7 @@ func checkRequestRetry(ctx context.Context, tx *store.Tx, scope request.Fulfilme
 	reason := request.RequestFulfilmentReasonQueued
 	var waiting *request.DeferredFulfilment
 	if repo.IsMovie(row) {
-		plan, err := store.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
-		switch {
-		case err != nil:
-			return "", movieFulfilmentProblem(err)
-		case plan.RootFolderID != scope.Root:
-			return "", request.BlockFulfilment(request.RequestFulfilmentReasonPlacementChanged, "The movie is no longer in the library root that this request was approved for.")
-		case plan.Paused:
-			return "", request.BlockFulfilment(request.RequestFulfilmentReasonPlacementPaused, "The movie placement is paused.")
-		}
-		folder, err := tx.Catalog.RootFolder.Get(ctx, plan.RootFolderID)
-		if err != nil {
-			return "", err
-		}
-		if issue, _ := inspectRoot(folder); issue != "" {
-			reason = request.RequestFulfilmentReasonStorageUnavailable
-		}
-		return reason, nil
+		return moviework.CheckRequestRetry(ctx, tx, scope, availableDirectoryBytes)
 	}
 	_, plan, err := storedTVRequestPlan(ctx, tx, row)
 	if errors.As(err, &waiting) {
@@ -246,7 +233,7 @@ func checkRequestRetry(ctx context.Context, tx *store.Tx, scope request.Fulfilme
 }
 func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, scope request.Scope, body request.AdmissionChoices) error {
 	if scope.Kind == slotdefinition.MediaKindMovie && scope.ItemID != 0 {
-		return checkMovieRequestSupport(ctx, tx, scope, body)
+		return moviework.CheckRequestSupport(ctx, tx, scope, body)
 	}
 	if scope.Kind != slotdefinition.MediaKindTv || scope.EntityID == 0 {
 		return request.Problem(422, "validation_failed", "Only movies, TV series and seasons can be requested.")
@@ -267,26 +254,6 @@ func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, sc
 	}
 	if len(plan.Seasons) == 0 {
 		return request.Problem(409, "conflict", "The series has no known seasons to request.")
-	}
-	return nil
-}
-
-// checkMovieRequestSupport accepts a complete movie that is not yet monitored
-// in the slot.
-func checkMovieRequestSupport(ctx context.Context, tx *store.Tx, scope request.Scope, body request.AdmissionChoices) error {
-	if body.Preset != nil || (body.IncludeSpecials != nil && *body.IncludeSpecials) {
-		return request.Problem(422, "validation_failed", "A movie request takes no preset or includeSpecials.")
-	}
-	plan, err := store.PlanRequestedMovie(ctx, tx, scope.ItemID, scope.SlotID)
-	switch {
-	case errors.Is(err, store.ErrRequestedMovieNotComplete):
-		return request.Problem(409, "conflict", "The movie is not complete in the catalog.")
-	case errors.Is(err, store.ErrMovieHasNoSlot):
-		return request.Problem(409, "conflict", "Configure a default movie root folder and a movie quality profile before requesting movies.")
-	case err != nil:
-		return err
-	case plan.Monitored:
-		return request.Problem(409, "already_in_library", "This movie is already monitored in this slot.")
 	}
 	return nil
 }
