@@ -315,8 +315,26 @@ func TestTVIdentityDeletionAndRekey(t *testing.T) {
 		purged := lookupFixtureIdentity(t, db, "episode", "503")
 		db.Catalog.SlotDefinition.Create().SetID("delete-slot").SetName("Delete slot").SetMediaKind(slotdefinition.MediaKindTv).
 			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("tv").ExecX(ctx)
-		db.Catalog.Intent.Create().SetOrigin("user_request").SetStatus("approved").SetItemID(*kept.ItemID).
-			SetTargetKey(model.ItemTargetKey(*kept.ItemID)).SetSlotDefinitionID("delete-slot").ExecX(ctx)
+		root := t.TempDir()
+		db.Catalog.RootFolder.Create().SetID("delete-root").SetPath(root).SetMediaKind(rootfolder.MediaKindTv).SetMarker(uuid.New()).ExecX(ctx)
+		titleRow := db.Catalog.Title.Create().SetEntityID(series.ID).SetKind(title.KindSeries).SetMediaKind(title.MediaKindTv).SetSeriesType("standard").SaveX(ctx)
+		layout := db.Catalog.TitleSlot.Create().SetTitleID(titleRow.ID).SetRootFolderID("delete-root").SetSlotDefinitionID("delete-slot").
+			SetPath("series").SetQualityProfileID(1).SetMonitored(true).SaveX(ctx)
+		renumbered := lookupFixtureIdentity(t, db, "episode", "504")
+		links := make(map[int64]*ent.CatalogFileLink)
+		requests := make(map[int64]*ent.Intent)
+		for _, id := range []int64{*kept.ItemID, *renumbered.ItemID} {
+			slot := db.Catalog.ItemSlot.Create().SetItemID(id).SetTitleSlotID(layout.ID).SetSlotDefinitionID("delete-slot").SetMonitored(true).SaveX(ctx)
+			filename := fmt.Sprintf("original-%d.mkv", id)
+			if err := os.WriteFile(filepath.Join(root, filename), []byte(filename), 0600); err != nil {
+				t.Fatal(err)
+			}
+			file := db.Catalog.CatalogFile.Create().SetRootFolderID("delete-root").SetTitleSlotID(layout.ID).
+				SetPath(filename).SetSizeBytes(int64(len(filename))).SaveX(ctx)
+			links[id] = db.Catalog.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(slot.ID).SaveX(ctx)
+			requests[id] = db.Catalog.Intent.Create().SetOrigin("user_request").SetStatus("approved").SetItemID(id).
+				SetTargetKey(model.ItemTargetKey(id)).SetSlotDefinitionID("delete-slot").SaveX(ctx)
+		}
 		input := model.TVCatalogSeries{TVDBID: 500, Title: "Series 500", FetchStartedAt: time.Now(),
 			Seasons: []model.TVCatalogSeason{{TVDBID: 501, Number: 1, Title: "Season 1",
 				Episodes: []model.TVCatalogEpisode{{TVDBID: 504, Number: 1, Title: "Episode 3"}}}}}
@@ -347,16 +365,31 @@ func TestTVIdentityDeletionAndRekey(t *testing.T) {
 		if _, err := db.Catalog.Item.Get(ctx, *purged.ItemID); !ent.IsNotFound(err) {
 			t.Fatalf("unreferenced episode survived deletion: %v", err)
 		}
-		if got := tvEpisode(t, db, 504); got.EpisodeNumber != 1 {
+		if got := tvEpisode(t, db, 504); got.EpisodeNumber != 1 || got.ID != *renumbered.ItemID {
 			t.Fatalf("surviving episode did not reuse the number: %+v", got)
 		}
-		root := lookupFixtureIdentity(t, db, "series", "500")
-		if err := db.Transact(ctx, func(tx *store.Tx) error { return DeleteUpstreamTV(ctx, tx, root, time.Now()) }); err != nil {
+		for id, link := range links {
+			if got := db.Catalog.CatalogFileLink.GetX(ctx, link.ID); got.FileID != link.FileID || got.ItemSlotID != link.ItemSlotID {
+				t.Fatalf("episode %d changed its file link: %+v", id, got)
+			}
+			if got := db.Catalog.ItemSlot.GetX(ctx, link.ItemSlotID); got.ItemID != id || !got.Monitored {
+				t.Fatalf("episode %d lost its monitored slot: %+v", id, got)
+			}
+			if got := db.Catalog.Intent.GetX(ctx, requests[id].ID); *got.ItemID != id {
+				t.Fatalf("episode %d lost its request: %+v", id, got)
+			}
+			filename := db.Catalog.CatalogFile.GetX(ctx, link.FileID).Path
+			if payload, err := os.ReadFile(filepath.Join(root, filename)); err != nil || string(payload) != filename {
+				t.Fatalf("episode %d changed its media: %q, %v", id, payload, err)
+			}
+		}
+		rootID := lookupFixtureIdentity(t, db, "series", "500")
+		if err := db.Transact(ctx, func(tx *store.Tx) error { return DeleteUpstreamTV(ctx, tx, rootID, time.Now()) }); err != nil {
 			t.Fatal(err)
 		}
 		snapshot.Series.Ref.ID = "600"
-		root = lookupFixtureIdentity(t, db, "series", "500")
-		plan, err := PrepareTVFold(ctx, db, root, snapshot, identityLookup(func(metadata.Ref) error {
+		rootID = lookupFixtureIdentity(t, db, "series", "500")
+		plan, err := PrepareTVFold(ctx, db, rootID, snapshot, identityLookup(func(metadata.Ref) error {
 			t.Fatal("a re-key queried child episodes")
 			return nil
 		}), nil)
