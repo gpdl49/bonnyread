@@ -104,7 +104,8 @@ func (s *Search) ReadSeasonEvaluation(ctx context.Context, catalog *ent.Client, 
 	if err != nil {
 		return nil, err
 	}
-	compiled, err := evaluation.CompileProfileForDomain(ctx, s.engine, catalog, profile, "tv")
+	engine := releaseparser.FeedEngine(ctx, s.engine)
+	compiled, err := evaluation.CompileProfileForDomain(ctx, engine, catalog, profile, "tv")
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +117,7 @@ func (s *Search) ReadSeasonEvaluation(ctx context.Context, catalog *ent.Client, 
 	if err != nil {
 		return nil, err
 	}
-	snapshot := &SeasonEvaluation{engine: s.engine,
+	snapshot := &SeasonEvaluation{engine: engine,
 		rootID: placement.RootFolderID, tvdbID: tvdbID, compiled: compiled, placement: placement,
 		Offer: model.TVPackOffer{TitleSlotID: placement.ID, SeasonID: season.ID, SeasonNumber: number, TVDBID: tvdbID,
 			RootID: placement.RootFolderID, RootPath: root.Path, Path: placement.Path, SlotDefinitionID: placement.SlotDefinitionID, QualityProfileID: placement.QualityProfileID},

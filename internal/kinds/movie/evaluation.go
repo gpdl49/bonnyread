@@ -48,6 +48,7 @@ type Evaluation struct {
 // and the blocklist.
 func LoadEvaluation(ctx context.Context, engine releaseparser.Engine, client *ent.Client, movie *catalogrow.Movie, mode evaluate.Mode) (*Evaluation, error) {
 	now := time.Now()
+	engine = releaseparser.FeedEngine(ctx, engine)
 	e := &Evaluation{engine: engine, options: evaluate.Options{
 		Mode: mode, Explain: mode == evaluate.Interactive, Propers: evaluate.PreferAndUpgrade, Now: now,
 	}}

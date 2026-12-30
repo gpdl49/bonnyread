@@ -129,11 +129,7 @@ func MoviesWhere(ctx context.Context, client *ent.Client, preds ...predicate.Ite
 // Movies returns the movies whose Item matches every predicate, ordered by
 // id. A movie is a movie Item with a movie ItemSlot.
 func Movies(ctx context.Context, client *ent.Client, preds ...predicate.Item) ([]*Movie, error) {
-	movieIDs, err := MovieItemIDs(ctx, client)
-	if err != nil || len(movieIDs) == 0 {
-		return nil, err
-	}
-	items, err := client.Item.Query().Where(append(preds, item.KindEQ(item.KindMovie), item.IDIn(movieIDs...))...).
+	items, err := client.Item.Query().Where(append(preds, item.KindEQ(item.KindMovie))...).
 		Order(ent.Asc(item.FieldID)).All(ctx)
 	if err != nil || len(items) == 0 {
 		return nil, err
@@ -165,7 +161,9 @@ func Movies(ctx context.Context, client *ent.Client, preds ...predicate.Item) ([
 	}
 	out := make([]*Movie, 0, len(items))
 	for _, it := range items {
-		out = append(out, movieView(it, externals[it.ID], slotOf[it.ID]))
+		if slot := slotOf[it.ID]; slot != nil {
+			out = append(out, movieView(it, externals[it.ID], slot))
+		}
 	}
 	return out, nil
 }

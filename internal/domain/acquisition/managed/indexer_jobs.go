@@ -205,19 +205,27 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[Indexer
 	if err != nil {
 		return err
 	}
-	evaluators := make([]EvaluateDiscovered, 0, len(w.prepare))
+	rows, err := w.app.store.Catalog.IndexerDiscoveredRelease.Query().
+		Where(indexerdiscoveredrelease.IDIn(job.Args.IDs...)).WithIndexer().All(ctx)
+	if err != nil {
+		return err
+	}
+	commits := make([]CommitDiscovered, 0, len(w.prepare))
 	for _, prepare := range w.prepare {
-		var evaluate EvaluateDiscovered
-		ctx, evaluate = prepare(ctx)
-		evaluators = append(evaluators, evaluate)
+		prepared, err := prepare(ctx, rows, job.Args.Links)
+		if err != nil {
+			return err
+		}
+		if prepared != nil {
+			commits = append(commits, prepared.Commit)
+		}
 	}
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		load := func() ([]*ent.IndexerDiscoveredRelease, error) {
-			return tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IDIn(job.Args.IDs...)).WithIndexer().All(ctx)
-		}
-		for _, evaluate := range evaluators {
-			if err := evaluate(ctx, tx, load, job.Args.Links); err != nil {
-				return err
+		for _, commit := range commits {
+			if commit != nil {
+				if err := commit(ctx, tx); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -290,9 +298,12 @@ func ManagedResultID(id, key string) string {
 
 const MaxIndexerResults = 1000
 
-type LoadDiscovered func() ([]*ent.IndexerDiscoveredRelease, error)
-type EvaluateDiscovered func(context.Context, *store.Tx, LoadDiscovered, map[string]string) error
-type PrepareDiscovered func(context.Context) (context.Context, EvaluateDiscovered)
+type CommitDiscovered func(context.Context, *store.Tx) error
+type PreparedDiscovered struct {
+	Commit          CommitDiscovered
+	EvaluatedTitles int
+}
+type PrepareDiscovered func(context.Context, []*ent.IndexerDiscoveredRelease, map[string]string) (*PreparedDiscovered, error)
 
 func (app *Service) DispatchWorker() river.Worker[IndexerDispatchArgs] {
 	return &indexerDispatchWorker{app: app}

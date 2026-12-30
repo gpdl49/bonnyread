@@ -212,7 +212,10 @@ func (snapshot *SeasonEvaluation) releaseTarget(releaseTitle string) evaluate.Ta
 	target := snapshot.Target
 	season := target.Season
 	for _, episode := range season.Episodes {
-		if !snapshot.engine.MatchTVSingleEpisode(releaseTitle, season.SeriesTitle, season.Season, episode.Episode) {
+		matches := func(name string) bool {
+			return snapshot.engine.MatchTVSingleEpisode(releaseTitle, name, season.Season, episode.Episode)
+		}
+		if !matches(season.SeriesTitle) && !slices.ContainsFunc(season.Aliases, matches) {
 			continue
 		}
 		target.Season = nil

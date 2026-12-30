@@ -93,6 +93,14 @@ func EvaluateRelease(id, indexerID string, release acquisition.Release) evaluate
 	if peers := attributeInt(release.Attributes, "peers"); peers >= 0 && r.Seeders >= 0 {
 		r.Leechers = max(peers-r.Seeders, 0)
 	}
+	for _, provider := range []string{"imdb", "tmdb"} {
+		if id := release.Attributes[provider+"id"]; id != "" {
+			r.MovieExternalIDs = append(r.MovieExternalIDs, provider+":"+id)
+		}
+	}
+	if id := release.Attributes["imdb"]; id != "" {
+		r.MovieExternalIDs = append(r.MovieExternalIDs, "imdb:"+id)
+	}
 	managed.AnnounceRelease(&r, release.Attributes)
 	return r
 }

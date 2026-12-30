@@ -13,6 +13,7 @@ package evaluate
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,11 +42,12 @@ const (
 type Release struct {
 	// ID identifies the release within the indexer; the blocklist and the
 	// rank tie-break use it.
-	ID        string
-	Title     string
-	IndexerID string
-	Protocol  string // usenet or torrent
-	Size      int64  // bytes; 0 when unknown
+	ID               string
+	MovieExternalIDs []string
+	Title            string
+	IndexerID        string
+	Protocol         string // usenet or torrent
+	Size             int64  // bytes; 0 when unknown
 	// InfoHash is a torrent's lower-case hex v1 info hash, "" when the
 	// indexer did not report it; the blocklist matches on it (DLD-090).
 	InfoHash        string
@@ -131,6 +133,8 @@ type Target struct {
 	MinimumFreeBytes int64
 	MovieTitle       string
 	MovieYear        int
+	MovieAliases     []string
+	MovieExternalIDs []string
 	Item             facts.Item
 	Monitored        bool
 	Incumbents       []Incumbent
@@ -291,7 +295,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		parsedTV = r.matchEpisode(release.Title, *target.Episode)
 		d.Season, d.Episodes = target.Episode.Season, []int{target.Episode.Episode}
 	default:
-		parsed = r.matchMovie(release.Title, target)
+		parsed = r.matchMovie(release, target)
 	}
 	series.EvaluationStage(series.StageMatch, time.Since(started))
 	if r.rejected {
@@ -409,8 +413,8 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	return r.decision(d)
 }
 
-func (r *run) matchMovie(title string, target Target) releaseparser.MovieRelease {
-	parsed, err := timedParse(r.c.engine, title)
+func (r *run) matchMovie(release Release, target Target) releaseparser.MovieRelease {
+	parsed, err := timedParse(r.c.engine, release.Title)
 	if err != nil {
 		r.unparseable("movie")
 		return releaseparser.MovieRelease{}
@@ -426,7 +430,7 @@ func (r *run) matchMovie(title string, target Target) releaseparser.MovieRelease
 
 	r.check(StageMatch, NotWantedKind, parsed.Attributes.Episodic, map[string]any{"kind": "movie"})
 	if !r.rejected {
-		matched := movieIdentityMatches(parsed.Title, parsed.Year, target)
+		matched := movieIdentityMatches(parsed, release.MovieExternalIDs, target)
 		r.check(StageMatch, r.matchCode(), !matched, map[string]any{"title": parsed.Title, "year": parsed.Year})
 	}
 	return parsed
@@ -563,11 +567,26 @@ func (c *Compiled) propers(file Incumbent, d Decision, opt Options) Code {
 func MatchesMovie(engine releaseparser.Engine, title string, target Target) bool {
 	parsed, err := engine.ParseMovie(title)
 	return err == nil && !parsed.Attributes.Obfuscated && !parsed.Attributes.Extra && !parsed.Attributes.Episodic &&
-		movieIdentityMatches(parsed.Title, parsed.Year, target)
+		movieIdentityMatches(parsed, nil, target)
 }
 
-func movieIdentityMatches(title string, year int, target Target) bool {
-	return title != "" && year != 0 && year == target.MovieYear && normalized(title) == normalized(target.MovieTitle)
+func movieIdentityMatches(parsed releaseparser.MovieRelease, reported []string, target Target) bool {
+	if parsed.Title == "" || parsed.Year == 0 || parsed.Year != target.MovieYear {
+		return false
+	}
+	name := normalized(parsed.Title)
+	if name == normalized(target.MovieTitle) || slices.ContainsFunc(target.MovieAliases, func(alias string) bool {
+		return normalized(alias) == name
+	}) {
+		return true
+	}
+	for _, id := range target.MovieExternalIDs {
+		if slices.Contains(reported, id) || parsed.IMDbID != "" && id == "imdb:"+parsed.IMDbID ||
+			parsed.TMDbID > 0 && id == "tmdb:"+strconv.Itoa(parsed.TMDbID) {
+			return true
+		}
+	}
+	return false
 }
 
 func normalized(name string) string {
