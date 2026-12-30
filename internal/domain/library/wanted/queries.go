@@ -5,10 +5,6 @@ import (
 	"net/http"
 	"strconv"
 
-	releaseparser "github.com/gpdl49/bonnyread/internal/domain/releaseparser"
-
-	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
-
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -22,7 +18,10 @@ import (
 // NewCutoffFunc evaluates a covered (item, slot) pair's present files
 // against its title slot's quality profile (EVL-065), compiling each profile
 // once per list. A pair whose profile is missing has no cutoff.
-func NewCutoffFunc(client *ent.Client, parse func() releaseparser.Engine, fileHolder func(context.Context, releaseparser.Engine, *ent.Client, *ent.CatalogFile, string) (evaluate.Incumbent, error)) CutoffFunc {
+func NewCutoffFunc(client *ent.Client,
+	compile func(context.Context, *ent.QualityProfile, string) (*evaluate.Compiled, error),
+	fileHolder func(context.Context, *ent.CatalogFile, string) (evaluate.Incumbent, error),
+) CutoffFunc {
 	type key struct {
 		profile int64
 		domain  string
@@ -37,7 +36,7 @@ func NewCutoffFunc(client *ent.Client, parse func() releaseparser.Engine, fileHo
 				return Cutoff{}, err
 			}
 			if profile != nil {
-				if c, err = evaluation.CompileProfileForDomain(ctx, parse(), client, profile, row.MediaKind); err != nil {
+				if c, err = compile(ctx, profile, row.MediaKind); err != nil {
 					return Cutoff{}, err
 				}
 			}
@@ -53,7 +52,7 @@ func NewCutoffFunc(client *ent.Client, parse func() releaseparser.Engine, fileHo
 		}
 		var out Cutoff
 		for _, f := range files {
-			holder, err := fileHolder(ctx, parse(), client, f, row.MediaKind)
+			holder, err := fileHolder(ctx, f, row.MediaKind)
 			if err != nil {
 				return Cutoff{}, err
 			}
@@ -68,7 +67,7 @@ func NewCutoffFunc(client *ent.Client, parse func() releaseparser.Engine, fileHo
 	}
 }
 
-func ScopedFilter(ctx context.Context, client *ent.Client, kind, slot string, titleID *string, limit *int, cursor *string, scope ScopeHooks) (Filter, error) {
+func ScopedFilter(ctx context.Context, catalog func() *ent.Client, kind, slot string, titleID *string, limit *int, cursor *string, scope ScopeHooks) (Filter, error) {
 	if err := scope.Authorize(ctx, kind); err != nil {
 		return Filter{}, err
 	}
@@ -87,13 +86,13 @@ func ScopedFilter(ctx context.Context, client *ent.Client, kind, slot string, ti
 		f.Cursor = *cursor
 	}
 	var err error
-	f.RootFolderIDs, err = scope.Roots(ctx, client, kind)
+	f.RootFolderIDs, err = scope.Roots(ctx, catalog(), kind)
 	return f, err
 }
 
 // GetLibraryAvailability computes Availability(target, scope, slot)
 // (DOM-090).
-func ScopedAvailability(ctx context.Context, client *ent.Client, params AvailabilityInput, queries func(*ent.Client) *Queries, scope ScopeHooks) (Availability, error) {
+func ScopedAvailability(ctx context.Context, catalog func() *ent.Client, params AvailabilityInput, queries func(*ent.Client) *Queries, scope ScopeHooks) (Availability, error) {
 	invalid := func(detail string) (Availability, error) {
 		return Availability{}, problem(http.StatusUnprocessableEntity, "validation_failed", detail)
 	}
@@ -103,6 +102,7 @@ func ScopedAvailability(ctx context.Context, client *ent.Client, params Availabi
 	if params.ItemId != nil && params.SeasonId != nil {
 		return invalid("seasonId applies to a series only.")
 	}
+	client := catalog()
 	target := Target{SlotDefinitionID: params.Slot, IncludeSpecials: params.IncludeSpecials}
 	kind := string(title.MediaKindTv)
 	notFound := problem(http.StatusNotFound, "not_found", "Target not found.")

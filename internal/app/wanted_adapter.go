@@ -7,7 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	releaseparser "github.com/gpdl49/bonnyread/internal/domain/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 
@@ -26,7 +27,12 @@ import (
 // wantedQueries returns the derived library queries over the catalog, with
 // per-file cutoff evaluation against each title slot's profile (DOM-088).
 func (app *App) wantedQueries(client *ent.Client) *wanted.Queries {
-	return &wanted.Queries{Client: client, Now: app.clock, Cutoff: wanted.NewCutoffFunc(client, func() releaseparser.Engine { return app.releaseParser }, importing.FileHolder)}
+	cutoff := wanted.NewCutoffFunc(client, func(ctx context.Context, profile *ent.QualityProfile, kind string) (*evaluate.Compiled, error) {
+		return evaluation.CompileProfileForDomain(ctx, app.releaseParser, client, profile, kind)
+	}, func(ctx context.Context, file *ent.CatalogFile, kind string) (evaluate.Incumbent, error) {
+		return importing.FileHolder(ctx, app.releaseParser, client, file, kind)
+	})
+	return &wanted.Queries{Client: client, Now: app.clock, Cutoff: cutoff}
 }
 
 // wantedRoots resolves the caller's library-group scope for kind to root
@@ -85,7 +91,7 @@ func wantedItemBody(row wanted.Row) gen.WantedItem {
 func (app *App) ListWantedMissing(ctx context.Context, params gen.ListWantedMissingParams) (gen.WantedPage, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
-	f, err := wanted.ScopedFilter(ctx, app.store.Catalog, string(params.MediaKind), deref(params.Slot), params.TitleId, params.Limit, params.Cursor, app.wantedScope())
+	f, err := wanted.ScopedFilter(ctx, app.wantedCatalog, string(params.MediaKind), deref(params.Slot), params.TitleId, params.Limit, params.Cursor, app.wantedScope())
 	if err != nil {
 		return gen.WantedPage{}, httpapi.WantedProblem(err)
 	}
@@ -96,7 +102,7 @@ func (app *App) ListWantedMissing(ctx context.Context, params gen.ListWantedMiss
 func (app *App) ListWantedCutoffUnmet(ctx context.Context, params gen.ListWantedCutoffUnmetParams) (gen.WantedPage, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
-	f, err := wanted.ScopedFilter(ctx, app.store.Catalog, string(params.MediaKind), deref(params.Slot), params.TitleId, params.Limit, params.Cursor, app.wantedScope())
+	f, err := wanted.ScopedFilter(ctx, app.wantedCatalog, string(params.MediaKind), deref(params.Slot), params.TitleId, params.Limit, params.Cursor, app.wantedScope())
 	if err != nil {
 		return gen.WantedPage{}, httpapi.WantedProblem(err)
 	}
@@ -122,7 +128,7 @@ func (app *App) wantedScope() wanted.ScopeHooks {
 func (app *App) GetLibraryAvailability(ctx context.Context, params gen.GetLibraryAvailabilityParams) (gen.Availability, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
-	result, err := wanted.ScopedAvailability(ctx, app.store.Catalog, wanted.AvailabilityInput{
+	result, err := wanted.ScopedAvailability(ctx, app.wantedCatalog, wanted.AvailabilityInput{
 		SeriesId: params.SeriesId, ItemId: params.ItemId, SeasonId: params.SeasonId,
 		Slot: params.Slot, IncludeSpecials: params.IncludeSpecials,
 	}, app.wantedQueries, app.wantedScope())
@@ -132,3 +138,5 @@ func (app *App) GetLibraryAvailability(ctx context.Context, params gen.GetLibrar
 	return gen.Availability{Total: result.Total, Released: result.Released, Covered: result.Covered,
 		Status: gen.AvailabilityStatus(result.Status)}, nil
 }
+
+func (app *App) wantedCatalog() *ent.Client { return app.store.Catalog }
