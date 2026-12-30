@@ -60,11 +60,11 @@ func testLibraryMutationRecord(t *testing.T, database store.DatabaseConfig, acti
 	if err := root.WriteFile("before.mkv", []byte(payload), 0600); err != nil {
 		t.Fatal(err)
 	}
-	fingerprint, err := placement.InspectLibrary(ctx, rootPath, marker, "before.mkv")
+	witness, err := placement.ReadWitness(root, "before.mkv")
 	if err != nil {
 		t.Fatal(err)
 	}
-	move := LibraryMove{From: "before.mkv", Fingerprint: fingerprint}
+	move := LibraryMove{From: "before.mkv", Fingerprint: placement.Fingerprint{Size: witness.Size}, Witness: witness}
 	if action == "rename" {
 		move.To = "after.mkv"
 	}

@@ -248,6 +248,17 @@ export class Dashboard {
     });
   }
 
+  async retryMovieImport(download: Schema['Download']) {
+    await this.act(`retry-movie-import:${download.id}:${download.version}`, async (header) => {
+      const job = await read(this.api.POST('/api/v1/downloads/{downloadId}/retry-import', {
+        params: { header, path: { downloadId: download.id } },
+        body: { version: download.version }
+      }));
+      this.track(job);
+      this.notice = 'Import retry queued.';
+    });
+  }
+
   async failDownload(download: Schema['Download'], options: { blocklist: boolean; search: boolean }) {
     await this.act(`fail:${download.id}:${download.version}:${options.blocklist}:${options.search}`, async (header) => {
       await read(this.api.POST('/api/v1/downloads/{downloadId}/fail', {

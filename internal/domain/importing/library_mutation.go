@@ -12,7 +12,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
+
+type mutationCheckpointKey struct{}
 
 // LibraryMove belongs to a recorded rename or deletion. An empty To path
 // retires the file without publishing a replacement.
@@ -21,6 +24,7 @@ type LibraryMove struct {
 	ExtraID     int64
 	From, To    string
 	Fingerprint placement.Fingerprint
+	Witness     model.FileWitness
 }
 
 // LibraryMutation finds the unfinished immutable plan for this owner. A later
@@ -43,11 +47,45 @@ func LibraryMutationOwners(ctx context.Context, catalog *ent.Client, prefix stri
 		importop.StateNotIn(importop.StateDone, importop.StateFailed)).Select(importop.FieldOwner).Strings(ctx)
 }
 
+// PendingRenamePaths excludes both names of unfinished renames from scan
+// reconciliation, including an original temporarily held under a hidden name.
+func PendingRenamePaths(ctx context.Context, catalog *ent.Client, rootID string) (map[string]bool, error) {
+	rows, err := catalog.ImportOp.Query().Where(importop.OwnerHasPrefix("rename:"),
+		importop.StateNotIn(importop.StateDone, importop.StateFailed)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	paths := make(map[string]bool)
+	for _, row := range rows {
+		var plan ImportOpPlan
+		if err := json.Unmarshal(row.Plan, &plan); err != nil {
+			return nil, err
+		}
+		if plan.RootID == rootID {
+			for _, move := range plan.Moves {
+				paths[placement.LibraryPathKey(move.From)] = true
+				paths[placement.LibraryPathKey(move.To)] = true
+			}
+		}
+	}
+	return paths, nil
+}
+
 // ExecuteLibraryMutation runs moves and deletes through the same journal
 // and retains the verified old paths through Record. The caller's record
 // callback only writes the catalogue and outbox.
+var ErrMutationRejected = errors.New("the catalogue no longer allows this operation")
+
 func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, plan ImportOpPlan,
-	suppress func(string, string), record func(*store.Tx) error) error {
+	suppress func(string, string), record func(*store.Tx) error) (result error) {
+	registered, err := db.Catalog.RootFolder.Get(ctx, plan.RootID)
+	if err != nil {
+		return err
+	}
+	if registered.Marker != plan.RootMarker || registered.ReadOnly {
+		return placement.ErrConflict
+	}
+	plan.RootPath = registered.Path
 	root, err := placement.OpenLibrary(plan.RootPath)
 	if err != nil {
 		return err
@@ -76,9 +114,45 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 		return err
 	}
 
+	if op.row.State == importop.StateFailed {
+		return ErrMutationRejected
+	}
+	if observe, ok := ctx.Value(mutationCheckpointKey{}).(func(importop.State)); ok {
+		op.checkpoint = observe
+		observe(op.row.State)
+	}
+	undo := func() error {
+		for i := len(plan.Moves) - 1; i >= 0; i-- {
+			move := plan.Moves[i]
+			if err := placement.UndoLibraryMove(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint, move.Witness); err != nil {
+				return err
+			}
+		}
+		return op.advance(ctx, op.row.State, importop.StateFailed)
+	}
+	if op.evidence.Compensating {
+		if err := undo(); err != nil {
+			return err
+		}
+		return ErrMutationRejected
+	}
+	defer func() {
+		if !errors.Is(result, ErrMutationRejected) && !errors.Is(result, fs.ErrExist) && !errors.Is(result, placement.ErrConflict) {
+			return
+		}
+		switch op.row.State {
+		case importop.StatePlanned, importop.StateStaged, importop.StateTransformed, importop.StateRetired, importop.StateCommitted:
+			op.evidence.Compensating = true
+			if err := op.advance(ctx, op.row.State, op.row.State); err != nil {
+				result = errors.Join(result, err)
+				return
+			}
+			result = errors.Join(result, undo())
+		}
+	}()
 	if op.row.State == importop.StatePlanned {
 		for _, move := range plan.Moves {
-			if err := placement.StageLibraryMove(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint); err != nil {
+			if err := placement.StageLibraryMove(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint, move.Witness); err != nil {
 				return err
 			}
 		}
@@ -98,7 +172,8 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 			} else if err != nil {
 				return err
 			}
-			if err := placement.VerifyFingerprint(ctx, root, retired, move.Fingerprint); err != nil {
+			saved := move.Witness
+			if err := placement.VerifyWitness(ctx, root, retired, move.Fingerprint, &saved, retired != old); err != nil {
 				return err
 			}
 			suppress(plan.RootID, move.From)
@@ -114,7 +189,7 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 		for _, move := range plan.Moves {
 			if move.To != "" {
 				suppress(plan.RootID, move.To)
-				if err := placement.PublishLibraryMove(ctx, root, op.row.ID, move.To, move.Fingerprint); err != nil {
+				if err := placement.PublishLibraryMove(ctx, root, op.row.ID, move.To, move.Fingerprint, move.Witness); err != nil {
 					return err
 				}
 			}
@@ -139,13 +214,16 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 			return err
 		}
 		op.row.State = importop.StateRecorded
+		if op.checkpoint != nil {
+			op.checkpoint(op.row.State)
+		}
 	}
 	if op.row.State == importop.StateRecorded {
 		if err := verifyLibraryMoveTargets(ctx, root, plan.Moves); err != nil {
 			return err
 		}
 		for _, move := range plan.Moves {
-			if err := placement.CleanLibraryMove(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint); err != nil {
+			if err := placement.CleanLibraryMove(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint, move.Witness); err != nil {
 				return err
 			}
 			placement.RemoveEmptyParents(root, move.From, plan.KeepDir)
@@ -160,7 +238,8 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 func verifyLibraryMoveTargets(ctx context.Context, root *os.Root, moves []LibraryMove) error {
 	for _, move := range moves {
 		if move.To != "" {
-			if err := placement.VerifyFingerprint(ctx, root, filepath.FromSlash(move.To), move.Fingerprint); err != nil {
+			saved := move.Witness
+			if err := placement.VerifyWitness(ctx, root, filepath.FromSlash(move.To), move.Fingerprint, &saved, true); err != nil {
 				return err
 			}
 		}

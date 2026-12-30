@@ -125,11 +125,11 @@ func crashAfterRecord(t *testing.T, app *App, config checkpointProcessConfig) {
 				func(ctx context.Context, tx *store.Tx) error {
 					return app.store.CheckFence(ctx, tx, clean.fence, clean.job.JobRow)
 				}, func(context.Context, func(*store.Tx) error) error {
-					return syscall.Kill(os.Getpid(), syscall.SIGKILL)
+					return killImportProcess()
 				}))
 		}
 	}
-	f.must(syscall.Kill(os.Getpid(), syscall.SIGKILL))
+	f.must(killImportProcess())
 	t.Fatal("child returned from SIGKILL")
 }
 

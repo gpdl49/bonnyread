@@ -137,11 +137,6 @@ func PlaceImport(ctx context.Context, db *store.Store, stateDir, owner string, f
 	if err := placement.VerifyMarker(opened, root.Marker); err != nil {
 		return placement.Transfer{}, err
 	}
-	unlock, err := placement.HoldMutationLock(ctx, opened)
-	if err != nil {
-		return placement.Transfer{}, err
-	}
-	defer unlock()
 	plan := ImportOpPlan{EffectID: effect.ID, RootID: root.ID, RootPath: root.Path, RootMarker: root.Marker,
 		Source: effect.Source, Destination: effect.Destination, Fingerprint: effect.Fingerprint,
 		Mode: effect.Mode, Methods: effect.Methods, Private: effect.Mutates}
@@ -155,8 +150,27 @@ func PlaceImport(ctx context.Context, db *store.Store, stateDir, owner string, f
 	if err := op.resumePlacement(ctx); err != nil {
 		return placement.Transfer{}, err
 	}
+	effect.Mode, effect.Methods, effect.Mutates = op.plan.Mode, op.plan.Methods, op.plan.Private
 	if err := op.transferJournal(ctx, &effect); err != nil {
 		return placement.Transfer{}, err
+	}
+	before := effect.BeforePublish
+	var unlock func()
+	defer func() {
+		if unlock != nil {
+			unlock()
+		}
+	}()
+	effect.BeforePublish = func(published bool) error {
+		var err error
+		unlock, err = placement.HoldMutationLock(ctx, opened)
+		if err != nil {
+			return err
+		}
+		if err := db.Transact(ctx, func(tx *store.Tx) error { return fence(ctx, tx) }); err != nil {
+			return err
+		}
+		return before(published)
 	}
 	if op.row.State == importop.StatePlanned && upgrade != nil && effect.Replaces {
 		retired := placement.RetiredName(effect.Destination, effect.ID)
@@ -173,7 +187,7 @@ func PlaceImport(ctx context.Context, db *store.Store, stateDir, owner string, f
 	if placeErr == nil || errors.Is(placeErr, store.ErrStaleClaim) {
 		return transfer, placeErr
 	}
-	if upgrade != nil {
+	if upgrade != nil && unlock != nil {
 		if err := db.Transact(ctx, func(tx *store.Tx) error { return fence(ctx, tx) }); err != nil {
 			return placement.Transfer{}, errors.Join(placeErr, err)
 		}
@@ -256,12 +270,19 @@ func checkImportedSource(ctx context.Context, db *store.Store, rootReadLock sync
 	if err != nil {
 		return err
 	}
-	if files == nil {
-		return verifyCleanupPlacement(root, row.LibraryPath, row.SizeBytes)
+	witness, err := PlacementWitness(ctx, catalog, row.ID, row.ID)
+	if err != nil {
+		return err
 	}
-	return files.ReleaseSource(placement.Effect{ID: row.ID, Source: filepath.FromSlash(row.SourcePath),
+	effect := placement.Effect{ID: row.ID, Source: filepath.FromSlash(row.SourcePath),
 		Destination: filepath.FromSlash(row.LibraryPath), RootPath: root.Path, RootMarker: root.Marker,
-		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256}})
+		Fingerprint:   placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
+		SourceWitness: witness.SourceWitness, PublishedWitness: witness.PublishedWitness}
+	if files == nil {
+		return verifyImportPublication(ctx, ImportOpPlan{RootPath: root.Path, RootMarker: root.Marker,
+			Destination: effect.Destination, Fingerprint: effect.Fingerprint}, &effect.PublishedWitness)
+	}
+	return files.ReleaseSource(effect)
 }
 
 func verifyCleanupPlacement(root *ent.RootFolder, path string, size int64) error {

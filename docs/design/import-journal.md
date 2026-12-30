@@ -18,7 +18,7 @@ G3 reuses placement, root verification, catalogue writers and River jobs for ARC
 
 Persist one `ImportOp` before the first file change. Its deterministic ID uses a versioned namespace and Download/target or Download/pack ordinal. Manual rename and deletion use an immutable file identity and requested paths. Legacy disk names keep their original effect ID. Plan from collected facts, fixing the fingerprint, root marker, owner, paths, method policy, extras, retire set and follow-up work. Kind adapters supply catalogue checks and the database-only Record callback.
 
-Keep the existing title, subject and root lock order. Check the current River fence and expected state in each transaction. A filesystem lock reduces overlap where supported. Log unsupported locking once and continue. Exclusive names and identity checks protect both copies without the lock. Overlapping attempts can create private stages or repeat an idempotent step. Only the fenced transition selects a stage, publication refuses occupied names, and unlink checks recorded identity. All filesystem effects run between transactions.
+Keep the existing title, subject and root lock order. Check the current River fence and expected state in each transaction. Private staging runs without the filesystem lock. Take the lock for retirement and publication where supported. Log unsupported locking once and continue. Exclusive names and identity checks protect both copies without the lock. Overlapping attempts can create private stages or repeat an idempotent step. Only the fenced transition selects a stage, publication refuses occupied names, and unlink checks recorded identity. All filesystem effects run between transactions. A witness records device and inode, size and modification time. An unchanged witness needs no content read. A changed witness uses a known digest. A rename starts with metadata alone and can match size and modification time on its own journalled names.
 
 | State | Replay |
 | --- | --- |
@@ -29,10 +29,12 @@ Keep the existing title, subject and root lock order. Check the current River fe
 | `committed` | Verify publication outside the transaction. Record catalogue, coverage, history, outbox and `recorded` together. |
 | `recorded` | Verify publication again. Keep the retired file if the publication is missing or changed. Otherwise move retired files to the planned bin or unlink them. Retain seeding sources and completed NZBFast sources when removal is off. |
 | `cleaned` | Mark `done` and settle the job. |
-| `failed` | Preserve the plan and its last checkpoint. Compensate safe pre-Record retirement. Report ambiguous paths on the download and retry the plan after the operator resolves them. |
+| `failed` | Preserve the last import checkpoint so an operator can retry after resolving the conflict. For a permanent pre-Record rename refusal, undo verified changes and retire the failed plan. |
+
+Housekeeping retries unfinished renames. Scans leave the paths owned by an unfinished rename alone. A completed row stays for at least 30 days, and for as long as its Download exists and may need the evidence. Housekeeping prunes eligible rows in bounded transactions.
 
 ## Upgrade
 
 Add one migration per backend. Adopt legacy evidence lazily under the same fence, after verifying disk state outside the migration. Preserve Download paths, extra targets, retire sets, pack fingerprints and slot ownership. A pack `FileID` proves Record and its `Cleaned` marker proves cleanup. Pending retire jobs keep their recorded recycle paths. Old renames have no durable row to translate. Preserve existing recycle entries and report ambiguous evidence.
 
-Stack single imports, packs after V7, then manual rename and delete support. Use parallel process-kill fixtures on SQLite and PostgreSQL, plus transaction and upgrade tests.
+One pull request carries the shared executor, pack integration, rename recovery and operator retry. The SQLite failpoint matrix covers movies and episodes. Smaller process-kill cases cover both database engines.

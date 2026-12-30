@@ -46,6 +46,21 @@ type interruptedPlacement struct {
 	afterPublication bool
 	checkpoint       string
 	method           placement.Method
+	interrupt        func() error
+}
+
+func (roots interruptedPlacement) stop() error {
+	if roots.interrupt != nil {
+		return roots.interrupt()
+	}
+	return killImportProcess()
+}
+
+func killImportProcess() error {
+	if err := syscall.Kill(os.Getpid(), syscall.SIGKILL); err != nil {
+		return err
+	}
+	select {}
 }
 
 func (roots interruptedPlacement) Commit(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
@@ -58,7 +73,7 @@ func (roots interruptedPlacement) Commit(ctx context.Context, effect placement.E
 			if err := selectStage(stage); err != nil {
 				return err
 			}
-			return syscall.Kill(os.Getpid(), syscall.SIGKILL)
+			return roots.stop()
 		}
 		return roots.mediaRoots.Commit(ctx, effect)
 	}
@@ -68,7 +83,7 @@ func (roots interruptedPlacement) Commit(ctx context.Context, effect placement.E
 			if err := checkpoint(); err != nil {
 				return err
 			}
-			return syscall.Kill(os.Getpid(), syscall.SIGKILL)
+			return roots.stop()
 		}
 		return roots.mediaRoots.Commit(ctx, effect)
 	}
@@ -78,7 +93,7 @@ func (roots interruptedPlacement) Commit(ctx context.Context, effect placement.E
 			if err := before(published); err != nil {
 				return err
 			}
-			return syscall.Kill(os.Getpid(), syscall.SIGKILL)
+			return roots.stop()
 		}
 		return roots.mediaRoots.Commit(ctx, effect)
 	}
@@ -102,7 +117,7 @@ func (roots interruptedPlacement) Commit(ctx context.Context, effect placement.E
 			return placement.Transfer{}, err
 		}
 	}
-	return placement.Transfer{}, syscall.Kill(os.Getpid(), syscall.SIGKILL)
+	return placement.Transfer{}, roots.stop()
 }
 
 func TestHardRestartBeforeImportPublication(t *testing.T) {
@@ -478,10 +493,10 @@ func killMovieAfterRecord(t *testing.T, app *App, checkpoint string) {
 			func(ctx context.Context, tx *store.Tx) error {
 				return app.store.CheckFence(ctx, tx, clean.fence, clean.job.JobRow)
 			}, func(context.Context, func(*store.Tx) error) error {
-				return syscall.Kill(os.Getpid(), syscall.SIGKILL)
+				return killImportProcess()
 			}))
 	}
-	f.must(syscall.Kill(os.Getpid(), syscall.SIGKILL))
+	f.must(killImportProcess())
 	t.Fatal("child returned from SIGKILL")
 }
 

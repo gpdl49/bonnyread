@@ -455,7 +455,7 @@ func (work *DownloadAttempt) ImportFile(ctx context.Context) error {
 	if err := importing.PrepareRetired(ctx, work.db.Catalog, upgrade); err != nil {
 		return err
 	}
-	if err := importing.VerifyCommittedImportOps(ctx, work.db.Catalog, row.ID); err != nil {
+	if err := importing.VerifyCommittedImportOps(ctx, work.db, work.checkFence, row.ID); err != nil {
 		if errors.Is(err, placement.ErrConflict) {
 			return work.refuseMovieImport(ctx, row, "library_path_conflict", false)
 		}

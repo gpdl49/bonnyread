@@ -107,7 +107,7 @@ func (plan *UpgradePlan) retire(ctx context.Context, rootID, destination string,
 		return nil
 	}
 	key := placement.LibraryPathKey(destination)
-	for _, f := range plan.files {
+	for i, f := range plan.files {
 		if published && f.RootID == rootID && placement.LibraryPathKey(f.RelPath) == key {
 			continue
 		}
@@ -116,14 +116,27 @@ func (plan *UpgradePlan) retire(ctx context.Context, rootID, destination string,
 			return errors.New("a replaced file's root folder no longer exists")
 		}
 		rel := filepath.FromSlash(f.RelPath)
-		if f.SHA256 != "" {
-			evidence, err := placement.InspectLibrary(ctx, root.Path, root.Marker, rel)
-			if errors.Is(err, fs.ErrNotExist) {
-				evidence, err = placement.InspectLibrary(ctx, root.Path, root.Marker, placement.RetiredName(rel, plan.opID))
+		if f.Witness != nil || f.SHA256 != "" {
+			library, err := placement.OpenLibrary(root.Path)
+			if err != nil {
+				return err
 			}
-			if err != nil || evidence != (placement.Fingerprint{Size: f.SizeBytes, SHA256: f.SHA256}) {
-				return errors.Join(placement.ErrConflict, err)
+			seen := model.FileWitness{}
+			if f.Witness != nil {
+				seen = *f.Witness
 			}
+			if err = placement.VerifyMarker(library, root.Marker); err == nil {
+				want := placement.Fingerprint{Size: f.SizeBytes, SHA256: f.SHA256}
+				err = placement.VerifyWitness(ctx, library, rel, want, &seen, false)
+				if errors.Is(err, fs.ErrNotExist) {
+					err = placement.VerifyWitness(ctx, library, placement.RetiredName(rel, plan.opID), want, &seen, true)
+				}
+			}
+			library.Close()
+			if err != nil {
+				return err
+			}
+			plan.files[i].Witness = &seen
 		}
 		err := placement.Retire(root.Path, root.Marker, rel, plan.opID)
 		if errors.Is(err, placement.ErrRetiredMissing) {
@@ -190,7 +203,7 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 			if err != nil {
 				return nil, "", err
 			}
-			evidence, err := placement.InspectLibrary(ctx, root.Path, root.Marker, filepath.FromSlash(f.Path))
+			evidence, err := placement.ReadLibraryWitness(root.Path, root.Marker, filepath.FromSlash(f.Path))
 			if err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return nil, "", err
 			}
@@ -198,7 +211,10 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 				if evidence.Size != f.SizeBytes {
 					return nil, importpipeline.DestinationOccupied, nil
 				}
-				retire.SHA256 = evidence.SHA256
+				retire.Witness = &evidence
+				if f.Sha256 != nil {
+					retire.SHA256 = *f.Sha256
+				}
 			}
 			set = append(set, retire)
 			extras, err := retirementExtras(ctx, catalog, root, f)
@@ -278,7 +294,7 @@ func retirementExtras(ctx context.Context, catalog *ent.Client, root *ent.RootFo
 		if shared {
 			continue
 		}
-		evidence, err := placement.InspectLibrary(ctx, root.Path, root.Marker, filepath.FromSlash(name))
+		evidence, err := placement.ReadLibraryWitness(root.Path, root.Marker, filepath.FromSlash(name))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
@@ -286,7 +302,7 @@ func retirementExtras(ctx context.Context, catalog *ent.Client, root *ent.RootFo
 			return nil, err
 		}
 		moves = append(moves, model.RetiredFile{FileID: file.ID, Extra: true, RootID: root.ID,
-			RelPath: filepath.ToSlash(name), SizeBytes: evidence.Size, SHA256: evidence.SHA256})
+			RelPath: filepath.ToSlash(name), SizeBytes: evidence.Size, Witness: &evidence})
 	}
 	return moves, nil
 }
@@ -585,7 +601,7 @@ func CleanRetired(ctx context.Context, db *store.Store, targetID string, keepCom
 			return store.PublishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version)
 		}))
 	}()
-	if err := cleanImportSources(ctx, catalog, row, keepCompleted, files); err != nil {
+	if err := cleanImportSources(ctx, db, fence, row, keepCompleted, files); err != nil {
 		return err
 	}
 	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID),
@@ -614,10 +630,22 @@ func CleanRetired(ctx context.Context, db *store.Store, targetID string, keepCom
 					return err
 				}
 				if err == nil {
-					if f.SHA256 != "" {
-						evidence, err := placement.InspectLibrary(ctx, root.Path, root.Marker, retired)
-						if err != nil || evidence != (placement.Fingerprint{Size: f.SizeBytes, SHA256: f.SHA256}) {
-							return errors.Join(placement.ErrConflict, err)
+					if f.Witness != nil || f.SHA256 != "" {
+						library, err := placement.OpenLibrary(root.Path)
+						if err != nil {
+							return err
+						}
+						seen := model.FileWitness{}
+						if f.Witness != nil {
+							seen = *f.Witness
+						}
+						if err = placement.VerifyMarker(library, root.Marker); err == nil {
+							err = placement.VerifyWitness(ctx, library, retired,
+								placement.Fingerprint{Size: f.SizeBytes, SHA256: f.SHA256}, &seen, true)
+						}
+						library.Close()
+						if err != nil {
+							return err
 						}
 					} else if size != *f.RetiredSize || key != f.RetiredKey {
 						return placement.ErrConflict
@@ -647,8 +675,7 @@ func CleanRetired(ctx context.Context, db *store.Store, targetID string, keepCom
 		return err
 	}
 	return complete(ctx, func(tx *store.Tx) error {
-		if err := tx.Catalog.ImportOp.Update().Where(importop.OwnerEQ(row.ID), importop.StateEQ(importop.StateCleaned)).
-			SetState(importop.StateDone).Exec(ctx); err != nil {
+		if err := finishImportOps(ctx, tx, importop.OwnerEQ(row.ID)); err != nil {
 			return err
 		}
 		if row.Detail != CleanupConflictDetail {

@@ -487,6 +487,12 @@
                         onremove={(options) => dashboard.removeDownload(download, options)}
                         onignore={() => dashboard.ignoreDownload(download)} />
                     {/if}
+                    {#if can(security.principal, 'library:execute:import') &&
+                      (download.phase === 'import_blocked' || (download.phase === 'imported' && download.detail === 'library_cleanup_conflict'))}
+                      <button class="button secondary" disabled={busy} onclick={() => dashboard.retryMovieImport(download)}>
+                        {download.phase === 'imported' ? 'Retry cleanup' : 'Retry import'}
+                      </button>
+                    {/if}
                     {#if download.clientId || download.heldClientId}
                       <dl class="facts">
                         {#if download.clientId}<dt>Client ID</dt><dd><code>{download.clientId}</code></dd>{/if}

@@ -26,6 +26,13 @@ type ImportListFollowPolicy struct {
 	Monitor string `json:"monitor"`
 }
 
+// FileWitness records the identity of a verified regular file.
+type FileWitness struct {
+	Key        string
+	Size       int64
+	ModifiedNS int64
+}
+
 // RetiredFile is one entry of an import's retire set (06-import.md IMP-041,
 // IMP-044): an existing library file that the placement replaces. The set is
 // journaled before any file is touched, so a crash between Retire and Record
@@ -38,8 +45,9 @@ type RetiredFile struct {
 	RootID  string `json:"rootId"`
 	RelPath string `json:"relPath"`
 	// SizeBytes is the file's size when the set was planned.
-	SizeBytes int64  `json:"sizeBytes"`
-	SHA256    string `json:"sha256,omitempty"`
+	SizeBytes int64        `json:"sizeBytes"`
+	SHA256    string       `json:"sha256,omitempty"`
+	Witness   *FileWitness `json:"witness,omitempty"`
 	// Bin and BinPath are the recycle bin and the absolute path in it,
 	// planned in the Record transaction; empty when the root has no recycle
 	// bin and Clean deletes the file.

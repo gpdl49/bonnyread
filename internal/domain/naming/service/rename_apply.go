@@ -212,7 +212,7 @@ func (svc *Service) planRenameOperation(ctx context.Context, root *os.Root, entr
 		}
 		plan.KeepDir = slot.Path
 	}
-	video, err := renameMovePlan(ctx, rootRow, root, file.ID, 0, file.Path, entry.ProposedPath)
+	video, err := renameMovePlan(root, file.ID, 0, file.Path, entry.ProposedPath)
 	if err != nil {
 		return importing.ImportOpPlan{}, err
 	}
@@ -226,7 +226,7 @@ func (svc *Service) planRenameOperation(ctx context.Context, root *os.Root, entr
 		if target == extra.Path {
 			continue
 		}
-		move, err := renameMovePlan(ctx, rootRow, root, file.ID, extra.ID, extra.Path, target)
+		move, err := renameMovePlan(root, file.ID, extra.ID, extra.Path, target)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
@@ -238,7 +238,7 @@ func (svc *Service) planRenameOperation(ctx context.Context, root *os.Root, entr
 	return plan, nil
 }
 
-func renameMovePlan(ctx context.Context, row *ent.RootFolder, root *os.Root, fileID, extraID int64, from, to string) (importing.LibraryMove, error) {
+func renameMovePlan(root *os.Root, fileID, extraID int64, from, to string) (importing.LibraryMove, error) {
 	if target, err := root.Lstat(filepath.FromSlash(to)); err == nil {
 		original, err := root.Lstat(filepath.FromSlash(from))
 		if err != nil || placement.LibraryPathKey(from) != placement.LibraryPathKey(to) || !os.SameFile(original, target) {
@@ -247,25 +247,25 @@ func renameMovePlan(ctx context.Context, row *ent.RootFolder, root *os.Root, fil
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return importing.LibraryMove{}, err
 	}
-	evidence, err := placement.InspectLibrary(ctx, row.Path, row.Marker, filepath.FromSlash(from))
-	return importing.LibraryMove{FileID: fileID, ExtraID: extraID, From: from, To: to, Fingerprint: evidence}, err
+	evidence, err := placement.ReadWitness(root, filepath.FromSlash(from))
+	return importing.LibraryMove{FileID: fileID, ExtraID: extraID, From: from, To: to, Fingerprint: placement.Fingerprint{Size: evidence.Size}, Witness: evidence}, err
 }
 
 func (svc *Service) executeRename(ctx context.Context, owner string, plan importing.ImportOpPlan) error {
 	if len(plan.Moves) == 0 {
-		return errRenameChanged
+		return errors.Join(importing.ErrMutationRejected, errRenameChanged)
 	}
 	return importing.ExecuteLibraryMutation(ctx, svc.store, owner, plan, svc.suppressWatch, func(tx *store.Tx) error {
 		video := plan.Moves[0]
 		file, err := tx.Catalog.CatalogFile.Get(ctx, video.FileID)
 		if ent.IsNotFound(err) {
-			return errRenameChanged
+			return errors.Join(importing.ErrMutationRejected, errRenameChanged)
 		}
 		if err != nil {
 			return err
 		}
 		if file.RootFolderID != plan.RootID {
-			return errRenameChanged
+			return errors.Join(importing.ErrMutationRejected, errRenameChanged)
 		}
 		taken, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(plan.RootID),
 			catalogfile.PathEQ(video.To), catalogfile.IDNEQ(file.ID)).Exist(ctx)
@@ -273,7 +273,7 @@ func (svc *Service) executeRename(ctx context.Context, owner string, plan import
 			return err
 		}
 		if taken {
-			return errRenameOccupied
+			return errors.Join(importing.ErrMutationRejected, errRenameOccupied)
 		}
 		n, err := tx.Catalog.CatalogFile.Update().Where(catalogfile.IDEQ(file.ID), catalogfile.PathEQ(video.From),
 			catalogfile.StateEQ(catalogfile.StatePresent)).SetPath(video.To).Save(ctx)
@@ -281,7 +281,7 @@ func (svc *Service) executeRename(ctx context.Context, owner string, plan import
 			return err
 		}
 		if n != 1 {
-			return errRenameChanged
+			return errors.Join(importing.ErrMutationRejected, errRenameChanged)
 		}
 		for _, move := range plan.Moves[1:] {
 			n, err := tx.Catalog.CatalogFileExtra.Update().Where(catalogfileextra.IDEQ(move.ExtraID),
@@ -290,7 +290,7 @@ func (svc *Service) executeRename(ctx context.Context, owner string, plan import
 				return err
 			}
 			if n != 1 {
-				return errRenameChanged
+				return errors.Join(importing.ErrMutationRejected, errRenameChanged)
 			}
 			if err := tx.Catalog.CatalogExtraFile.Update().Where(catalogextrafile.PathEQ(move.From),
 				catalogextrafile.HasSubtitleWith(subtitle.MediaFileIDEQ(file.ID))).SetPath(move.To).Exec(ctx); err != nil {
