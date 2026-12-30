@@ -30,7 +30,7 @@ func TestTorrentAddUsesTypedPayloads(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	client := downloads.TorrentDownloadClient{Adapter: dlclient.TorrentAdapter{Transport: torrenttransport.WebAPIDownloader{transport}, Root: root, Category: qbittorrent.Category}}
+	client := downloads.TorrentDownloadClient{Adapter: dlclient.TorrentAdapter{Transport: torrenttransport.WebAPIDownloader{Client: transport}, Root: root, Category: qbittorrent.Category}}
 	ctx := context.Background()
 
 	magnet := "MAGNET:?xt=urn:btih:" + qbtest.Hash + "&tr=https%3A%2F%2Ftracker.example%2Fannounce%3Fpasskey%3Dsynthetic"
