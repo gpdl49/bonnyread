@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -68,7 +69,7 @@ func TestEnsureIntentManualIsIdempotent(t *testing.T) {
 			}
 			return nil
 		})
-		if first.Status != intent.StatusApproved || first.TargetKey != "i:"+itoa(f.movie.ID) || first.DecidedAt == nil || first.FulfilledAt != nil {
+		if first.Status != intent.StatusApproved || first.TargetKey != "i:"+strconv.FormatInt(f.movie.ID, 10) || first.DecidedAt == nil || first.FulfilledAt != nil {
 			t.Errorf("manual intent = %+v", first)
 		}
 		// Another origin is another reason.
@@ -161,7 +162,7 @@ func TestListIntentReactivation(t *testing.T) {
 			f.tx(t, func(tx *Tx) error {
 				var err error
 				row, created, err = tx.EnsureIntent(ctx, IntentInput{Origin: library.OriginImportList, ItemID: target, SlotDefinitionID: f.movieSlot,
-					ImportListID: list.ID, ListEntryRef: "tmdb:movie:" + itoa(target)})
+					ImportListID: list.ID, ListEntryRef: "tmdb:movie:" + strconv.FormatInt(target, 10)})
 				return err
 			})
 			return row, created
