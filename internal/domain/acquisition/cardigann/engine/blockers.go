@@ -536,3 +536,30 @@ func (b *blockerScan) finish() *blockerResult {
 	slices.Sort(r.blockingKindDetail)
 	return r
 }
+
+// description presents the existing inventory's result to an operator.
+func (b blocker) description() string {
+	reasons := map[string]string{
+		"template-compile":           "uses a search template the engine cannot compile",
+		"search-path":                "does not provide a usable search path",
+		"unsupported-response":       "uses an unsupported search response format",
+		"unsupported-preprocessing":  "requires response preprocessing the engine cannot run",
+		"unsupported-fields":         "uses unsupported search result fields",
+		"unsupported-input":          "uses unsupported search inputs",
+		"unsupported-selector":       "uses an unsupported search result selector",
+		"unsupported-rows":           "uses an unsupported search result row selector",
+		"unsupported-row-filter":     "uses an unsupported search result row filter",
+		"unsupported-field-modifier": "uses an unsupported search result field modifier",
+		"unsupported-field":          "uses an unsupported search result field format",
+		"unsupported-filter":         "uses an unsupported search result filter",
+		"unsupported-date-layout":    "uses an unsupported date format",
+	}
+	reason := reasons[b.Kind]
+	if reason == "" {
+		reason = "uses an unsupported search construct"
+	}
+	if b.Detail != "" && b.Detail != "other" {
+		reason += " (" + b.Detail + ")"
+	}
+	return reason
+}

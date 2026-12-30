@@ -292,10 +292,7 @@ func (c *Client) login(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	method := strings.ToLower(stringValue(field(login, "method")))
-	if method == "" {
-		method = "post"
-	}
+	method := loginMethod(login)
 	path := stringValue(field(login, "path"))
 	renderedPath, err := renderText(path, values)
 	if err != nil {
