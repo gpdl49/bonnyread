@@ -177,7 +177,7 @@ func (work searchAttempt) episode(ctx context.Context) error {
 	}
 	criteria := episodeCriteria(slot, series.Edges.Entity.Title, tvdbID)
 	criteria.AllowSpecial = criteria.Season == 0
-	eval, err := loadEpisodeEvaluation(ctx, work.service.engine, catalog, slot, criteria)
+	eval, err := loadEpisodeEvaluation(ctx, work.service.engine, catalog, slot, criteria, valueOf(series.Edges.Entity.Year))
 	if err != nil {
 		return err
 	}
@@ -356,7 +356,7 @@ func (s *Search) searchIndexer(ctx context.Context, row *ent.Indexer, episode ac
 	return result
 }
 
-func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, slot *ent.ItemSlot, episode acquisition.TVEpisode) (*episodeEvaluation, error) {
+func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, slot *ent.ItemSlot, episode acquisition.TVEpisode, year int) (*episodeEvaluation, error) {
 	now := time.Now()
 	profile, err := catalog.QualityProfile.Get(ctx, slot.Edges.TitleSlot.QualityProfileID)
 	if err != nil {
@@ -371,7 +371,7 @@ func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, cat
 		return nil, err
 	}
 	target := evaluate.Target{
-		Episode: &evaluate.EpisodeTarget{SeriesTitle: episode.Title, Aliases: aliases, Season: episode.Season, Episode: episode.Episode,
+		Episode: &evaluate.EpisodeTarget{SeriesTitle: episode.Title, SeriesYear: year, Aliases: aliases, Season: episode.Season, Episode: episode.Episode,
 			Daily: episode.Daily, AirDate: episode.AirDate, AllowSpecial: slot.Monitored && episode.Season == 0},
 		Monitored: slot.Monitored, RuntimeMinutes: valueOf(slot.Edges.Item.RuntimeMin),
 	}

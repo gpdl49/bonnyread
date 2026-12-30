@@ -228,7 +228,7 @@ func TestRSSGapQueuesAutomaticCatchup(t *testing.T) {
 		runTVAutomationJob(f, queuedTVAutomationJob(f, managed.IndexerEvaluateArgs{}.Kind(), ""),
 			f.app.managed.EvaluateWorker(f.app.movieSearch().PrepareFeed, f.app.tvSearch().PrepareFeed))
 		intent := f.app.store.Catalog.SearchIntent.Query().Where(searchintent.ItemIDEQ(f.slot.ItemID)).OnlyX(ctx)
-		if intent.Lane != searchintent.LaneAdded || intent.Reason != "rss_gap" || intent.State != searchintent.StateQueued {
+		if intent.Lane != searchintent.LaneBacklog || intent.Reason != "rss_gap" || intent.State != searchintent.StateQueued {
 			t.Fatalf("catch-up intent = %+v", intent)
 		}
 		reset := time.Now().Add(2 * time.Hour).Truncate(time.Microsecond)
@@ -247,6 +247,62 @@ func TestRSSGapQueuesAutomaticCatchup(t *testing.T) {
 		intent = f.app.store.Catalog.SearchIntent.GetX(ctx, intent.ID)
 		if intent.State != searchintent.StateQueued || intent.NotBefore == nil || !intent.NotBefore.Equal(reset) {
 			t.Fatalf("catch-up ignored the automatic quota: %+v", intent)
+		}
+
+		// A successful intervening poll clears the gap state. A new gap soon
+		// after this slot searched must still obey the 24-hour cooldown.
+		f.app.store.Catalog.SearchIntent.UpdateOneID(intent.ID).SetState(searchintent.StateDone).ClearDedupeKey().ExecX(ctx)
+		f.app.store.Catalog.SearchLedger.Create().SetItemID(f.slot.ItemID).
+			SetSlotDefinitionID(f.slot.SlotDefinitionID).SetLastSearchedAt(f.app.clock().Add(-30 * time.Minute)).ExecX(ctx)
+		state.Update().SetRssGap(false).ExecX(ctx)
+		job, err = f.app.schedules().RunNow(ctx, managed.RSSScheduleKey(index.Id.String()))
+		f.must(err)
+		runTVAutomationJob(f, job, f.app.managed.RSSWorker())
+		runTVAutomationJob(f, queuedTVAutomationJob(f, managed.IndexerEvaluateArgs{}.Kind(), ""),
+			f.app.managed.EvaluateWorker(f.app.movieSearch().PrepareFeed, f.app.tvSearch().PrepareFeed))
+		if n := f.app.store.Catalog.SearchIntent.Query().Where(searchintent.ItemIDEQ(f.slot.ItemID)).CountX(ctx); n != 1 {
+			t.Fatalf("second gap created another search for a recently searched slot: %d intents", n)
+		}
+	})
+}
+
+func TestRSSCatchupQueueDoesNotHideUserSearch(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f := newTVWorkerServices(newTVImportFixture(t, database))
+		ctx := f.Context()
+		var user int64
+		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
+			const insertItems = `WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<600)
+				INSERT INTO items (created_at,updated_at,kind,title,clean_title,sort_key,catalog_state)
+				SELECT CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'movie','Catchup '||n,'catchup '||n,n,'complete' FROM seq`
+			if _, err := tx.SQL.ExecContext(ctx, insertItems); err != nil {
+				return err
+			}
+			const insertIntents = `INSERT INTO search_intents (created_at,updated_at,item_id,slot_definition_id,lane,reason,dedupe_key)
+				SELECT CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,id,?,'backlog','rss_gap','catchup:'||id FROM items
+				WHERE clean_title LIKE 'catchup %'`
+			if _, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), insertIntents), f.slot.SlotDefinitionID); err != nil {
+				return err
+			}
+			row, err := tx.Catalog.SearchIntent.Create().SetItemID(f.slot.ItemID).SetSlotDefinitionID(f.slot.SlotDefinitionID).
+				SetLane(searchintent.LaneUser).SetDedupeKey("user-search").Save(ctx)
+			if err == nil {
+				user = row.ID
+			}
+			return err
+		}))
+		f.app.managed.SetBudgetForTest(func(context.Context, string, string) (int, time.Time, error) {
+			return -1, time.Time{}, nil
+		})
+		budgets, err := f.app.managed.SearchBudgets(ctx)
+		f.must(err)
+		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
+			_, err := f.app.managed.DispatchSearchQueue(ctx, tx, budgets)
+			return err
+		}))
+		row := f.app.store.Catalog.SearchIntent.GetX(ctx, user)
+		if row.State != searchintent.StateDispatched || row.SearchID == nil {
+			t.Fatalf("600 backlog intents hid the user search: %+v", row)
 		}
 	})
 }

@@ -51,14 +51,14 @@ func (engine Engine) ParseTVRelease(title string) (releaseparser.TVReleaseFacts,
 	return releaseparser.TVFactsFromStructure(engine, title, structure)
 }
 
-func (Engine) MatchTVSingleEpisode(release, seriesTitle string, season, episode int) bool {
-	return tv.MatchesSingleEpisode(release, seriesTitle, season, episode)
+func (Engine) MatchTVSingleEpisode(release, seriesTitle string, season, episode int, seriesYear ...int) bool {
+	return tv.MatchesSingleEpisode(release, seriesTitle, season, episode, seriesYear...)
 }
 
-func (Engine) MatchTVDailyEpisode(release, seriesTitle, airDate string) (int, bool) {
-	return tv.MatchDailyEpisode(release, seriesTitle, airDate)
+func (Engine) MatchTVDailyEpisode(release, seriesTitle, airDate string, seriesYear ...int) (int, bool) {
+	return tv.MatchDailyEpisode(release, seriesTitle, airDate, seriesYear...)
 }
 
-func (Engine) MatchTVCoverage(release, seriesTitle string) (releaseparser.Coverage, int, bool) {
-	return tv.MatchCoverage(release, seriesTitle)
+func (Engine) MatchTVCoverage(release, seriesTitle string, seriesYear ...int) (releaseparser.Coverage, int, bool) {
+	return tv.MatchCoverage(release, seriesTitle, seriesYear...)
 }

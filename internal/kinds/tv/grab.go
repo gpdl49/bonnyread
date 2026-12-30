@@ -282,7 +282,7 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 	} else if err != nil {
 		return err
 	}
-	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0))
+	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0), valueOf(series.Edges.Entity.Year))
 	if err != nil {
 		return err
 	}

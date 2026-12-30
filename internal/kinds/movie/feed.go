@@ -15,7 +15,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
@@ -47,12 +46,14 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 		}
 		names = append(names, parsed.Title)
 		offer := movieFeedOffer{row: row, release: release, parsed: parsed}
-		for _, id := range []struct{ provider, value string }{
-			{"imdb", release.Attributes["imdbid"]}, {"imdb", release.Attributes["imdb"]}, {"imdb", parsed.IMDbID}, {"tmdb", release.Attributes["tmdbid"]},
-		} {
-			if id.value != "" {
-				offer.refs = append(offer.refs, feedmatch.Ref{Provider: id.provider, Namespace: "movie", Value: id.value})
-			}
+		for _, id := range acquisition.ReleaseIDs(release.Attributes, "imdb") {
+			offer.refs = append(offer.refs, feedmatch.Ref{Provider: "imdb", Namespace: "title", Value: id})
+		}
+		for _, id := range acquisition.ReleaseIDs(release.Attributes, "tmdb") {
+			offer.refs = append(offer.refs, feedmatch.Ref{Provider: "tmdb", Namespace: "movie", Value: id})
+		}
+		if id := releaseparser.NormalizeExternalID("imdb", parsed.IMDbID); id != "" {
+			offer.refs = append(offer.refs, feedmatch.Ref{Provider: "imdb", Namespace: "title", Value: id})
 		}
 		if parsed.TMDbID > 0 {
 			offer.refs = append(offer.refs, feedmatch.Ref{Provider: "tmdb", Namespace: "movie", Value: strconv.Itoa(parsed.TMDbID)})
@@ -69,13 +70,22 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 		return nil, err
 	}
 	byMovie := map[int64][]movieFeedOffer{}
+	var ambiguous []*ent.IndexerDiscoveredRelease
 	for _, offer := range offers {
-		for _, id := range matches.Owners([]string{offer.parsed.Title}, offer.refs) {
+		id, conflict := matches.Owner([]string{offer.parsed.Title}, offer.refs, offer.parsed.Year)
+		if conflict {
+			ambiguous = append(ambiguous, offer.row)
+		} else if id != 0 {
 			byMovie[id] = append(byMovie[id], offer)
 		}
 	}
 	if len(byMovie) == 0 {
-		return nil, nil
+		if len(ambiguous) == 0 {
+			return nil, nil
+		}
+		return &managed.PreparedDiscovered{Commit: func(ctx context.Context, tx *store.Tx) error {
+			return feedmatch.RecordAmbiguous(ctx, tx.Catalog, ambiguous)
+		}}, nil
 	}
 	var ids []int64
 	for id := range byMovie {
@@ -105,9 +115,6 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 		evaluated++
 		eval, err := LoadEvaluation(ctx, engine, db, movie, evaluate.RSS)
 		if err != nil {
-			return nil, err
-		}
-		if err := loadFeedIdentity(ctx, db, movie, eval); err != nil {
 			return nil, err
 		}
 		eval.torrentConfigured = torrentEnabled
@@ -162,18 +169,6 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 				return err
 			}
 		}
-		return nil
+		return feedmatch.RecordAmbiguous(ctx, tx.Catalog, ambiguous)
 	}}, nil
-}
-
-// loadFeedIdentity adds approved aliases and provider IDs for RSS and IRC.
-// The commit transaction reloads them so a removed alias cannot authorize a grab.
-func loadFeedIdentity(ctx context.Context, db *ent.Client, movie *catalogrow.Movie, eval *Evaluation) error {
-	aliases, err := db.AltTitle.Query().Where(alttitle.ItemIDEQ(movie.ID),
-		alttitle.UsageIn(alttitle.UsageParse, alttitle.UsageAll)).Select(alttitle.FieldTitle).Strings(ctx)
-	if err != nil {
-		return err
-	}
-	eval.Target.MovieAliases, eval.Target.MovieExternalIDs = aliases, movie.ExternalIds
-	return nil
 }

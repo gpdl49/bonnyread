@@ -11,6 +11,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/irc"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
@@ -21,11 +22,13 @@ import (
 )
 
 type tvFeedOffer struct {
-	row       *ent.Indexer
-	candidate Candidate
-	names     []string
-	refs      []feedmatch.Ref
-	season    int
+	row        *ent.Indexer
+	discovered *ent.IndexerDiscoveredRelease
+	year       int
+	candidate  Candidate
+	names      []string
+	refs       []feedmatch.Ref
+	season     int
 }
 
 // PrepareFeed identifies the monitored season and evaluates its offers on the
@@ -57,10 +60,16 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 		if release.Protocol == "" {
 			release.Protocol = managed.IndexerProtocol(indexer)
 		}
-		offer := tvFeedOffer{row: indexer, season: parsed.Seasons[0], names: append([]string{parsed.Title}, parsed.AllTitles...),
+		offer := tvFeedOffer{row: indexer, discovered: row, year: parsed.Year, season: parsed.Seasons[0], names: append([]string{parsed.Title}, parsed.AllTitles...),
 			candidate: NewCandidate(row.ReleaseKey, row.IndexerID, release, pendinggrab.SourceRss, row.DiscoveredAt)}
+		for i, name := range offer.names {
+			base, year := titlekey.SplitSeriesYear(name)
+			if year != 0 {
+				offer.names[i], offer.year = base, year
+			}
+		}
 		for _, provider := range []struct{ id, namespace string }{{"tvdb", "series"}, {"tmdb", "tv"}, {"imdb", "series"}} {
-			if id := release.Attributes[provider.id+"id"]; id != "" {
+			for _, id := range acquisition.ReleaseIDs(release.Attributes, provider.id) {
 				offer.refs = append(offer.refs, feedmatch.Ref{Provider: provider.id, Namespace: provider.namespace, Value: id})
 			}
 		}
@@ -79,14 +88,20 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 	}
 	var order []seriesSeason
 	batches := map[seriesSeason][]tvFeedOffer{}
+	var ambiguous []*ent.IndexerDiscoveredRelease
 	for _, offer := range offers {
-		for _, id := range matches.Owners(offer.names, offer.refs) {
-			key := seriesSeason{id, offer.season}
-			if _, exists := batches[key]; !exists {
-				order = append(order, key)
-			}
-			batches[key] = append(batches[key], offer)
+		id, conflict := matches.Owner(offer.names, offer.refs, offer.year)
+		if conflict {
+			ambiguous = append(ambiguous, offer.discovered)
 		}
+		if id == 0 {
+			continue
+		}
+		key := seriesSeason{id, offer.season}
+		if _, exists := batches[key]; !exists {
+			order = append(order, key)
+		}
+		batches[key] = append(batches[key], offer)
 	}
 	type seasonPlan struct {
 		placement, season int64
@@ -138,6 +153,6 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 				return err
 			}
 		}
-		return nil
+		return feedmatch.RecordAmbiguous(ctx, tx.Catalog, ambiguous)
 	}}, nil
 }

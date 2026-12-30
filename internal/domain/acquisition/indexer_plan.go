@@ -7,11 +7,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 )
 
 // MovieQueries plans the advertised ID tiers before title search. A title is
 // sent to generic search if the movie mode has no text parameter.
 func MovieQueries(movie Movie, caps Caps, overrides map[string][]string, categories []int) []url.Values {
+	title := titlekey.SearchText(movie.Title)
 	movieParams := searchParameters(caps, overrides, "movie")
 	var queries []url.Values
 	for _, key := range []string{"imdbid", "tmdbid"} {
@@ -33,15 +36,15 @@ func MovieQueries(movie Movie, caps Caps, overrides map[string][]string, categor
 	}
 	switch {
 	case slices.Contains(movieParams, "q"):
-		query := url.Values{"t": {"movie"}, "q": {movie.Title}}
+		query := url.Values{"t": {"movie"}, "q": {title}}
 		if slices.Contains(movieParams, "year") {
 			query.Set("year", strconv.Itoa(movie.Year))
 		} else {
-			query.Set("q", movie.Title+" "+strconv.Itoa(movie.Year))
+			query.Set("q", title+" "+strconv.Itoa(movie.Year))
 		}
 		queries = append(queries, query)
 	case slices.Contains(searchParameters(caps, overrides, "search"), "q"):
-		queries = append(queries, url.Values{"t": {"search"}, "q": {movie.Title + " " + strconv.Itoa(movie.Year)}})
+		queries = append(queries, url.Values{"t": {"search"}, "q": {title + " " + strconv.Itoa(movie.Year)}})
 	}
 	for _, query := range queries {
 		setCategories(query, categories)
@@ -91,7 +94,7 @@ func TVEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]strin
 }
 
 func tvEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]string, categories []int) []url.Values {
-	title := strings.TrimSpace(episode.Title)
+	title := titlekey.SearchText(episode.Title)
 	if episode.Daily {
 		return tvDailyQueries(title, episode, caps, overrides, categories)
 	}

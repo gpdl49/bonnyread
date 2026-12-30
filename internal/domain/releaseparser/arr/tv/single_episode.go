@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"golang.org/x/text/unicode/norm"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 )
 
 const maxTitleBytes = 4096
@@ -22,12 +22,12 @@ var (
 	videoResolution   = regexp.MustCompile(`^(?:[0-9]{3,4}[ip]|[48]k)$`)
 )
 
-// MatchesSingleEpisode accepts an exact series title followed by one delimited
+// MatchesSingleEpisode accepts an matching series title followed by one delimited
 // SxxEyy coordinate in standard season order. It tolerates case, common title
 // separators and conventional release metadata. It rejects packs,
 // ranges, alternative coordinates, and suffixes that could extend the episode
 // number. Daily and anime absolute numbers need a different matcher.
-func MatchesSingleEpisode(release, seriesTitle string, season, episode int) bool {
+func MatchesSingleEpisode(release, seriesTitle string, season, episode int, seriesYear ...int) bool {
 	if season < 0 || episode <= 0 || len(release) > maxTitleBytes || len(seriesTitle) > maxTitleBytes ||
 		!utf8.ValidString(release) || !utf8.ValidString(seriesTitle) || strings.ContainsAny(release, "/\\\x00") {
 		return false
@@ -39,8 +39,7 @@ func MatchesSingleEpisode(release, seriesTitle string, season, episode int) bool
 	match := matches[0]
 	prefix := release[:match[0]]
 	last, _ := utf8.DecodeLastRuneInString(prefix)
-	title := normalizedTitle(seriesTitle)
-	if !titleSeparator(last) || title == "" || !matchesSeriesPrefix(prefix, title) {
+	if !titleSeparator(last) || !matchesSeriesPrefix(prefix, seriesTitle, seriesYear) {
 		return false
 	}
 	actualSeason, seasonErr := strconv.Atoi(release[match[2]:match[3]])
@@ -53,8 +52,12 @@ func MatchesSingleEpisode(release, seriesTitle string, season, episode int) bool
 
 // matchesSeriesPrefix accepts a leading anime subgroup before an otherwise
 // exact series name. Numbering and suffix validation still apply.
-func matchesSeriesPrefix(prefix, title string) bool {
-	if strings.EqualFold(normalizedTitle(prefix), title) {
+func matchesSeriesPrefix(prefix, title string, seriesYear []int) bool {
+	year := 0
+	if len(seriesYear) > 0 {
+		year = seriesYear[0]
+	}
+	if titlekey.MatchSeries(prefix, title, year) {
 		return true
 	}
 	if !strings.HasPrefix(prefix, "[") {
@@ -66,11 +69,7 @@ func matchesSeriesPrefix(prefix, title string) bool {
 	}
 	group := prefix[1:end]
 	return strings.TrimSpace(group) == group && !strings.ContainsRune(group, '[') &&
-		strings.EqualFold(normalizedTitle(prefix[end+1:]), title)
-}
-
-func normalizedTitle(title string) string {
-	return norm.NFC.String(strings.Join(strings.FieldsFunc(title, titleSeparator), " "))
+		titlekey.MatchSeries(prefix[end+1:], title, year)
 }
 
 func titleSeparator(r rune) bool {

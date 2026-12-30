@@ -23,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 )
 
@@ -574,25 +575,25 @@ func movieIdentityMatches(parsed releaseparser.MovieRelease, reported []string, 
 	if parsed.Title == "" || parsed.Year == 0 || parsed.Year != target.MovieYear {
 		return false
 	}
-	name := normalized(parsed.Title)
-	if name == normalized(target.MovieTitle) || slices.ContainsFunc(target.MovieAliases, func(alias string) bool {
-		return normalized(alias) == name
-	}) {
+	name := titlekey.Key(parsed.Title)
+	if name != "" && (name == titlekey.Key(target.MovieTitle) || slices.ContainsFunc(target.MovieAliases, func(alias string) bool {
+		return titlekey.Key(alias) == name
+	})) {
 		return true
 	}
 	for _, id := range target.MovieExternalIDs {
-		if slices.Contains(reported, id) || parsed.IMDbID != "" && id == "imdb:"+parsed.IMDbID ||
-			parsed.TMDbID > 0 && id == "tmdb:"+strconv.Itoa(parsed.TMDbID) {
+		provider, value, _ := strings.Cut(id, ":")
+		value = releaseparser.NormalizeExternalID(provider, value)
+		if value == "" {
+			continue
+		}
+		if slices.Contains(reported, provider+":"+value) ||
+			provider == "imdb" && value == releaseparser.NormalizeExternalID(provider, parsed.IMDbID) ||
+			provider == "tmdb" && value == strconv.Itoa(parsed.TMDbID) {
 			return true
 		}
 	}
 	return false
-}
-
-func normalized(name string) string {
-	return strings.Join(strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
-		return r == '.' || r == ' ' || r == '_' || r == '-'
-	}), " ")
 }
 
 // announceFacts copies announce metadata into the condition facts; absent

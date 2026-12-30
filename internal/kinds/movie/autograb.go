@@ -124,11 +124,6 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 	if err != nil {
 		return result, err
 	}
-	if slices.ContainsFunc(pool, func(candidate *Candidate) bool { return candidate.source == pendinggrab.SourceRss }) {
-		if err := loadFeedIdentity(ctx, tx.Catalog, movie, eval); err != nil {
-			return result, err
-		}
-	}
 	if err := eval.loadSpace(ctx, tx.Catalog, clientSpace, s.availableBytes); err != nil {
 		return result, err
 	}

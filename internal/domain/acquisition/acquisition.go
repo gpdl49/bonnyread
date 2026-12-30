@@ -3,6 +3,8 @@
 package acquisition
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
+
 	"context"
 	"encoding/json"
 	"encoding/xml"
@@ -119,7 +121,7 @@ func (client *Client) Search(ctx context.Context, movie Movie) ([]Release, error
 		return nil, ErrNotConfigured
 	}
 	path := client.base.JoinPath("api")
-	path.RawQuery = url.Values{"t": {"movie"}, "q": {movie.Title}, "year": {strconv.Itoa(movie.Year)}, "apikey": {client.key}}.Encode()
+	path.RawQuery = url.Values{"t": {"movie"}, "q": {titlekey.SearchText(movie.Title)}, "year": {strconv.Itoa(movie.Year)}, "apikey": {client.key}}.Encode()
 	data, err := client.get(ctx, client.http, path)
 	if err != nil {
 		return nil, err

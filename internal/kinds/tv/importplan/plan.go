@@ -124,7 +124,7 @@ func Build(engine releaseparser.Engine, auth Authorization, current Snapshot, pa
 	if err != nil {
 		return Plan{}, err
 	}
-	units, err := matchPayload(engine, payload, titles, auth.Season, coverage, gain)
+	units, err := matchPayload(engine, payload, titles, auth.Season, current.Series.Year, coverage, gain)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -157,7 +157,7 @@ func authorizedCoverage(engine releaseparser.Engine, auth Authorization, current
 		strings.TrimSpace(current.Series.Title) == "" {
 		return nil, nil, ErrAuthorization
 	}
-	release, ok := namedCoverage(engine, auth.ReleaseTitle, titles)
+	release, ok := namedCoverage(engine, auth.ReleaseTitle, titles, current.Series.Year)
 	if !ok || release.Season != auth.Season {
 		return nil, nil, fmt.Errorf("%w: release coverage", ErrAuthorization)
 	}
@@ -200,9 +200,9 @@ func authorizedCoverage(engine releaseparser.Engine, auth Authorization, current
 	return coverage, gain, nil
 }
 
-func namedCoverage(engine releaseparser.Engine, name string, titles []string) (releaseparser.Coverage, bool) {
+func namedCoverage(engine releaseparser.Engine, name string, titles []string, year int) (releaseparser.Coverage, bool) {
 	for _, title := range titles {
-		if coverage, start, ok := engine.MatchTVCoverage(name, title); ok && !ambiguousSuffix.MatchString(name[start:]) {
+		if coverage, start, ok := engine.MatchTVCoverage(name, title, year); ok && !ambiguousSuffix.MatchString(name[start:]) {
 			return coverage, true
 		}
 	}
@@ -214,7 +214,7 @@ type unit struct {
 	episodes []Episode
 }
 
-func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string, season int, coverage map[int]Episode, gain map[int64]bool) ([]unit, error) {
+func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string, season, year int, coverage map[int]Episode, gain map[int64]bool) ([]unit, error) {
 	entries := slices.Clone(payload)
 	slices.SortFunc(entries, func(a, b Entry) int { return cmp.Compare(a.Path, b.Path) })
 	layout := make(pathLayout)
@@ -242,11 +242,11 @@ func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string,
 			continue
 		}
 		name := path.Base(entry.Path)
-		numbers, ok := videoEpisodes(engine, strings.TrimSuffix(name, path.Ext(name)), titles, season)
+		numbers, ok := videoEpisodes(engine, strings.TrimSuffix(name, path.Ext(name)), titles, season, year)
 		if !ok {
 			return nil, fmt.Errorf("%w: %q", ErrGrabMismatch, entry.Path)
 		}
-		if !foldersAgree(engine, path.Dir(entry.Path), titles, season, numbers, coverage) {
+		if !foldersAgree(engine, path.Dir(entry.Path), titles, season, year, numbers, coverage) {
 			return nil, fmt.Errorf("%w: %q", ErrFolderMismatch, entry.Path)
 		}
 		placement := unit{source: entry.Path}

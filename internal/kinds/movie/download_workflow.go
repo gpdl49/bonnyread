@@ -29,6 +29,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -565,11 +566,11 @@ func (work *DownloadAttempt) Reindex(ctx context.Context) error {
 	if err := placement.VerifyMarker(dir, root.Marker); err != nil {
 		return err
 	}
-	title := MovieBaseName(movie)
+	title := titlekey.Key(MovieBaseName(movie))
 	files, err := placement.LibraryFiles(dir, func(path string) bool {
 		base := filepath.Base(path)
 		ext := filepath.Ext(base)
-		return (strings.EqualFold(ext, ".mp4") || strings.EqualFold(ext, ".mkv")) && strings.EqualFold(strings.TrimSuffix(base, ext), title)
+		return (strings.EqualFold(ext, ".mp4") || strings.EqualFold(ext, ".mkv")) && titlekey.Key(strings.TrimSuffix(base, ext)) == title
 	})
 	if err != nil {
 		return err

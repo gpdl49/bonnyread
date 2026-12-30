@@ -21,6 +21,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
@@ -153,10 +154,10 @@ func SeasonQueries(season *evaluate.SeasonTarget, tvdbID int64, caps acquisition
 	if structured && slices.Contains(tvParams, "tvdbid") {
 		queries = append(queries, url.Values{"t": {"tvsearch"}, "tvdbid": {strconv.FormatInt(tvdbID, 10)}, "season": {number}})
 	}
-	text := fmt.Sprintf("%s S%02d", season.SeriesTitle, season.Season)
+	text := fmt.Sprintf("%s S%02d", titlekey.SearchText(season.SeriesTitle), season.Season)
 	switch {
 	case structured && tvText:
-		queries = append(queries, url.Values{"t": {"tvsearch"}, "season": {number}, "q": {season.SeriesTitle}})
+		queries = append(queries, url.Values{"t": {"tvsearch"}, "season": {number}, "q": {titlekey.SearchText(season.SeriesTitle)}})
 	case slices.Contains(params("search"), "q"):
 		queries = append(queries, url.Values{"t": {"search"}, "q": {text}})
 	case tvText:
@@ -224,13 +225,13 @@ func (snapshot *SeasonEvaluation) releaseTarget(releaseTitle string) evaluate.Ta
 	season := target.Season
 	for _, episode := range season.Episodes {
 		matches := func(name string) bool {
-			return snapshot.engine.MatchTVSingleEpisode(releaseTitle, name, season.Season, episode.Episode)
+			return snapshot.engine.MatchTVSingleEpisode(releaseTitle, name, season.Season, episode.Episode, season.SeriesYear)
 		}
 		if !matches(season.SeriesTitle) && !slices.ContainsFunc(season.Aliases, matches) {
 			continue
 		}
 		target.Season = nil
-		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode,
+		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, SeriesYear: season.SeriesYear, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode,
 			AllowSpecial: episode.Monitored && season.Season == 0}
 		target.RuntimeMinutes = snapshot.runtime[episode.Episode]
 		target.Incumbents = episode.Incumbents

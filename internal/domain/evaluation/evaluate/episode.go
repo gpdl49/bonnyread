@@ -9,6 +9,7 @@ import (
 // EpisodeTarget identifies one episode in canonical season and episode order.
 type EpisodeTarget struct {
 	SeriesTitle string
+	SeriesYear  int
 	// Aliases are explicitly approved alternate names for the same series.
 	Aliases []string
 	Season  int
@@ -25,11 +26,11 @@ type EpisodeTarget struct {
 func (r *run) matchEpisode(title string, target EpisodeTarget) releaseparser.TVReleaseFacts {
 	matches := func(seriesTitle string) bool {
 		if target.Daily {
-			_, ok := r.c.engine.MatchTVDailyEpisode(title, seriesTitle, target.AirDate)
+			_, ok := r.c.engine.MatchTVDailyEpisode(title, seriesTitle, target.AirDate, target.SeriesYear)
 			return ok
 		}
 		return (target.Season != 0 || target.AllowSpecial) &&
-			r.c.engine.MatchTVSingleEpisode(title, seriesTitle, target.Season, target.Episode)
+			r.c.engine.MatchTVSingleEpisode(title, seriesTitle, target.Season, target.Episode, target.SeriesYear)
 	}
 	matched := matches(target.SeriesTitle) || slices.ContainsFunc(target.Aliases, matches)
 	params := map[string]any{"seriesTitle": target.SeriesTitle, "season": target.Season, "episode": target.Episode}

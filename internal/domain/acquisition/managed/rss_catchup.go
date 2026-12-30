@@ -3,6 +3,7 @@ package managed
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/riverqueue/river"
 
@@ -33,7 +34,7 @@ func (app *Service) queueRSSCatchup(ctx context.Context, fence store.Fence, job 
 	}
 	for _, kind := range kinds {
 		set, err := app.backlogCandidates(ctx, app.store.Catalog, backlog.Rule{
-			MediaKind: kind, CycleStartedAt: job.Args.GapAt,
+			MediaKind: kind, CycleStartedAt: job.Args.GapAt.Add(-24 * time.Hour),
 		}, app.clock())
 		if err != nil {
 			return err
@@ -50,7 +51,7 @@ func (app *Service) queueRSSCatchup(ctx context.Context, fence store.Fence, job 
 					}
 					fresh, err := EnqueueSearchIntent(ctx, tx, SearchIntentInput{
 						ItemID: candidate.ItemID, Slot: candidate.SlotDefinitionID,
-						Lane: searchintent.LaneAdded, Reason: "rss_gap",
+						Lane: searchintent.LaneBacklog, Reason: "rss_gap",
 					})
 					if err != nil {
 						return err

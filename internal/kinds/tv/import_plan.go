@@ -10,19 +10,16 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode"
 
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
-	"golang.org/x/text/cases"
-	"golang.org/x/text/unicode/norm"
-
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
@@ -280,7 +277,7 @@ func LoadPayloadIdentity(ctx context.Context, catalog *ent.Client, series *ent.E
 		names = append(names, alias.Title)
 	}
 	for _, name := range names {
-		if key := tvTitleKey(name); key != "" {
+		if key := titlekey.Key(name); key != "" {
 			identity.titles[key] = true
 			if series.Year != nil {
 				identity.titles[key+strconv.Itoa(*series.Year)] = true
@@ -362,7 +359,7 @@ func (identity tvPayloadIdentity) claim(name string) tvNameClaim {
 	}
 	// "Series - 07" may use the episode, absolute or compact (107) number.
 	for _, number := range tvBareNumber.FindAllStringSubmatchIndex(name, -1) {
-		if !identity.titles[tvTitleKey(name[:number[0]])] {
+		if !identity.titles[titlekey.Key(name[:number[0]])] {
 			continue
 		}
 		text := name[number[2]:number[3]]
@@ -442,7 +439,7 @@ func (identity tvPayloadIdentity) coordinateClaim(name string, first int) tvName
 }
 
 func (identity tvPayloadIdentity) titleClaim(prefix string) tvNameClaim {
-	key := tvTitleKey(prefix)
+	key := titlekey.Key(prefix)
 	switch {
 	case key == "":
 		return tvNameUnparseable // The numbers agree, but no series is named.
@@ -456,16 +453,4 @@ func (identity tvPayloadIdentity) titleClaim(prefix string) tvNameClaim {
 func tvNumberIs(text string, want int) bool {
 	number, err := strconv.Atoi(text)
 	return err == nil && number == want
-}
-
-// tvTitleKey keeps only folded letters and digits, so that "Café & Harbor:
-// Dawn" and "cafe.and.harbor.dawn" are equal.
-func tvTitleKey(value string) string {
-	folded := norm.NFKD.String(cases.Fold().String(strings.ReplaceAll(value, "&", " and ")))
-	return strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) || unicode.IsNumber(r) {
-			return r
-		}
-		return -1
-	}, folded)
 }

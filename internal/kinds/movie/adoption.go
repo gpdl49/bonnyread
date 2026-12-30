@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -41,7 +42,7 @@ func resolveAdoptionProposal(candidate *libraryadoption.Candidate, catalog acqui
 		if !slices.Contains(catalog.ExternalIDs, candidate.ExternalIDs[0]) {
 			return
 		}
-	} else if candidate.Year != catalog.Year || !strings.EqualFold(candidate.Title, catalog.Title) {
+	} else if candidate.Year != catalog.Year || titlekey.Key(candidate.Title) != titlekey.Key(catalog.Title) {
 		return
 	}
 	candidate.Title, candidate.Year = catalog.Title, catalog.Year
