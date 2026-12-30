@@ -15,10 +15,3 @@ func (app *App) AuditDenied(ctx context.Context, operation, permission string) e
 func (app *App) ListAuditEvents(ctx context.Context, params gen.ListAuditEventsParams) (gen.AuditEvents, error) {
 	return httpapi.ListAuditEvents(ctx, app.store.Catalog, params)
 }
-
-func optionalString(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}

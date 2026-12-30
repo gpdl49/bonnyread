@@ -15,14 +15,11 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
-	"github.com/riverqueue/river"
-
 	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
-	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
@@ -70,19 +67,6 @@ func scheduledJobKinds() []schedule.Kind {
 		refresh.PlanKind(),
 		downloads.OrphanKind(),
 	}
-}
-
-func scheduledJob(args river.JobArgs) registry.JobOptions {
-	return scheduledOptions(args.Kind())
-}
-
-func scheduledOptions(name string) registry.JobOptions {
-	for _, kind := range scheduledJobKinds() {
-		if kind.Name == name {
-			return registry.JobOptions{Schedule: &kind}
-		}
-	}
-	return registry.JobOptions{Schedule: &schedule.Kind{}}
 }
 
 // systemSchedules are the platform's fixed periodic jobs (PLT-046). Those

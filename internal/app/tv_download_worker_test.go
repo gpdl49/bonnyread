@@ -135,6 +135,17 @@ func (*tvSearchDispatchStub) Work(context.Context, *river.Job[managed.SearchQueu
 	return nil
 }
 
+func (f *tvWorkerFixture) addIndexerWorkers(workers *river.Workers) {
+	app := f.app
+	river.AddWorker(workers, app.managed.DispatchWorker())
+	river.AddWorker(workers, app.managed.RSSWorker())
+	river.AddWorker(workers, app.managed.CapsWorker())
+	river.AddWorker(workers, app.managed.EvaluateWorker(app.movieSearch().PrepareFeed))
+	river.AddWorker(workers, app.managed.AutomaticWorker())
+	river.AddWorker(workers, app.movieSearch().ResolveWorker())
+	river.AddWorker(workers, app.tvSearch().ResolveWorker())
+}
+
 func (f *tvWorkerFixture) holdQueue(extraQueues ...string) {
 	f.Helper()
 	gate := &tvGateWorker{running: make(chan context.Context, 1), release: make(chan struct{})}
@@ -145,7 +156,7 @@ func (f *tvWorkerFixture) holdQueue(extraQueues ...string) {
 	river.AddWorker(workers, tv.NewImportRecoveryWorker(f.app.store))
 	river.AddWorker(workers, tv.NewPackWorker(f.app.tvPacks))
 	river.AddWorker(workers, tv.NewPackImportWorker(f.app.tvPacks))
-	f.app.addIndexerWorkers(workers)
+	f.addIndexerWorkers(workers)
 	f.app.notifications.RegisterWorkers(workers)
 	// Route jobs stay queued, so tests can inspect them without invoking a sink.
 	f.must(f.app.store.ConfigureQueue(workers, extraQueues...))
