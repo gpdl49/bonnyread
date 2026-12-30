@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -60,7 +61,12 @@ func TestTVPackContentChecks(t *testing.T) {
 					// 6 minutes passes a half-hour episode but fails a
 					// 42-minute episode, the fixture runtime for episode 3.
 					db.Item.UpdateOneID(f.slot.ItemID).SetRuntimeMin(30).ExecX(ctx)
-					f.pack.Edges.TvPack.Update().ClearRequesterID().ExecX(ctx)
+					// The automatic reservation has no interactive provenance.
+					update := db.TVPackDownload.UpdateOneID(f.pack.Edges.TvPack.ID)
+					update.Mutation().ClearRequesterID()
+					update.Mutation().ClearSearchJobID()
+					update.Mutation().ClearSearchCreatedAt()
+					update.ExecX(ctx)
 				}
 				if test.phase == download.PhaseImportBlocked {
 					db.ImportReasonPolicy.Create().SetID(test.detail).SetAction(importreasonpolicy.ActionBlock).ExecX(ctx)
@@ -145,6 +151,9 @@ func TestTVPackContentChecks(t *testing.T) {
 					f.app.scans.SetImportProber(nil)
 					web := f.http()
 					web.expect(f.retryPack(web, row.Version, web.owner), http.StatusAccepted, "")
+					observation := f.startPack(f.packRecoveryJobs()[0].ID)
+					f.must(json.Unmarshal(observation.EncodedArgs, &observation.Args))
+					f.must(tv.NewPackWorker(f.app.tvPacks).Work(f.workCtx, observation))
 					f.must(run(f.packRecoveryJobs()[0].ID))
 					if f.currentPack().Phase != download.PhaseImported {
 						t.Fatal("retry did not use the cached runtimes")
