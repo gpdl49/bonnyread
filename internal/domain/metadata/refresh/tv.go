@@ -160,7 +160,7 @@ func (t *TV) Track(ctx context.Context, seriesID int64, snapshot tvassemble.Snap
 // Refresh refreshes one TVDB series root and records the outcome on it. Only
 // a failure to record the outcome is returned as an error; the result
 // carries the refresh's own error.
-func (t *TV) Refresh(ctx context.Context, root *ent.MetadataRefresh) (Result, error) {
+func (t *TV) Refresh(ctx context.Context, root *ent.MetadataRefresh, apply func(context.Context, tvassemble.Snapshot, time.Time) (*ent.Entity, error)) (Result, error) {
 	if root.RootSource != string(tvdb.SourceID) || root.RootKind != "series" || root.EntityID == nil {
 		return Result{}, fmt.Errorf("refresh root %d is not a TVDB series", root.ID)
 	}
@@ -189,7 +189,7 @@ func (t *TV) Refresh(ctx context.Context, root *ent.MetadataRefresh) (Result, er
 		result.Outcome = OutcomeUnchanged
 		err = metadatarepo.New(t.Store).TouchMetadataDoc(ctx, string(tvdb.SourceID), "series", root.RootID, started, 0, true)
 	} else {
-		_, err = tvassemble.Refresh(ctx, t.Store, snapshot, started)
+		_, err = apply(ctx, snapshot, started)
 		switch {
 		case errors.Is(err, store.ErrTVRefreshStale):
 			result.Outcome, err = OutcomeStale, nil

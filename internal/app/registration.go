@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 
 	"context"
 	"errors"
@@ -70,14 +71,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 			)
 		}},
 		app.managed.DefinitionModule(),
-		appModule{"metadata", func(r *registry.Registrar) error {
-			return errors.Join(
-				registry.Job(r, &mappingUpdateWorker{app: app}, scheduledJob(mappingUpdateArgs{})),
-				registry.Job(r, &mappingsFollowWorker{app: app}, scheduledJob(mappingsFollowArgs{})),
-				registry.Job(r, &metadataRefreshPlanWorker{app: app}, scheduledJob(metadataRefreshPlanArgs{})),
-				registry.Job(r, &metadataRefreshWorker{app: app}, unscheduled),
-			)
-		}},
+		refresh.NewModule(app.mappingService(), app.metadataRefreshJobs()),
 		app.profileService(),
 		app.backups,
 		appModule{"library", func(r *registry.Registrar) error {

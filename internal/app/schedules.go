@@ -2,6 +2,8 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
 	"context"
@@ -56,12 +58,12 @@ func scheduledJobKinds() []schedule.Kind {
 		managed.DefinitionUpdateKind(),
 		schedule.KindOf(importListSyncArgs{}),
 		managed.DefinitionFollowKind(),
-		{Name: mappingUpdateArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: managed.IndexerPendingUnique()},
-		{Name: mappingsFollowArgs{}.Kind(), Priority: schedule.PriorityBackground},
+		mappings.UpdateKind(),
+		mappings.FollowKind(),
 		managed.BacklogRuleKind(),
 		managed.SearchQueueDispatchKind(),
 		{Name: downloadClientPollArgs{}.Kind(), Priority: schedule.PriorityHigh, MinInterval: time.Second},
-		{Name: metadataRefreshPlanArgs{}.Kind(), Priority: schedule.PriorityBackground},
+		refresh.PlanKind(),
 		{Name: downloadOrphanArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: managed.IndexerPendingUnique()},
 	}
 }
@@ -109,8 +111,8 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 		interval("system:import_lists.sync", importListSyncArgs{}.Kind(), nil, importListSyncInterval, false),
 		managed.IRCFeedSchedule(),
 		managed.DefinitionsFollowSchedule,
-		mappingsFollowSchedule,
-		metadataRefreshSchedule,
+		mappings.FollowSchedule,
+		refresh.PlanSchedule,
 		interval("system:downloads.orphans", downloadOrphanArgs{}.Kind(), nil, downloadOrphanInterval, false),
 	}
 	// Seeding the default profile databases is idempotent; the daily run

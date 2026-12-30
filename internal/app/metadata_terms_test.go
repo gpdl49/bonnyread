@@ -11,11 +11,16 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/platform/credentials"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // A purge raises one issue with the count and cause; a full refresh resolves it (MET-066, MET-098).
 func TestMetadataTermsCheckReportsPurges(t *testing.T) {
-	h := openIdentityApp(t, nil)
+	checkPlatformEngines(t, checkMetadataTermsCheckReportsPurges)
+}
+
+func checkMetadataTermsCheckReportsPurges(t *testing.T, database store.DatabaseConfig) {
+	h := openIdentityApp(t, func(config *Config) { config.Database = database })
 	ctx := t.Context()
 	db := h.core.store
 	check := sources.TermsCheck{Repository: metadatarepo.New(db), Resolver: h.core.Credentials}

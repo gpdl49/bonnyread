@@ -1,10 +1,10 @@
-package app
+package mappings
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
 
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"strconv"
@@ -14,17 +14,12 @@ import (
 
 	"github.com/riverqueue/river"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/feed"
-	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
-	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/animeidmap"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mappingdataset"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/scenemapping"
@@ -35,7 +30,33 @@ import (
 // in the database. The legal review of MET-029 is still open; nothing is
 // embedded or shipped.
 
-var _ httpapi.MappingDatasetBackend = (*App)(nil)
+// Service manages mapping datasets and the jobs that keep them current.
+type Service struct {
+	db      *store.Store
+	audit   identity.AuditTransaction
+	proxy   httpx.ProxyResolver
+	project func(context.Context, *store.Tx) error
+}
+
+func NewService(db *store.Store, audit identity.AuditTransaction, proxy httpx.ProxyResolver, project func(context.Context, *store.Tx) error) *Service {
+	return &Service{db: db, audit: audit, proxy: proxy, project: project}
+}
+
+func UpdateKind() schedule.Kind {
+	return schedule.Kind{Name: (mappingUpdateArgs{}).Kind(), Priority: schedule.PriorityBackground, UniqueOpts: managed.IndexerPendingUnique()}
+}
+
+func FollowKind() schedule.Kind {
+	return schedule.Kind{Name: (mappingsFollowArgs{}).Kind(), Priority: schedule.PriorityBackground}
+}
+
+func (service *Service) RegisterJobs(r *registry.Registrar) error {
+	update, follow := UpdateKind(), FollowKind()
+	return errors.Join(
+		registry.Job(r, &mappingUpdateWorker{service: service}, registry.JobOptions{Schedule: &update}),
+		registry.Job(r, &mappingsFollowWorker{service: service}, registry.JobOptions{Schedule: &follow}),
+	)
+}
 
 // mappingUpdateArgs runs the update job of one dataset.
 type mappingUpdateArgs struct {
@@ -46,7 +67,7 @@ func (mappingUpdateArgs) Kind() string { return "mapping_dataset_update" }
 
 type mappingUpdateWorker struct {
 	river.WorkerDefaults[mappingUpdateArgs]
-	app *App
+	service *Service
 }
 
 func (w *mappingUpdateWorker) Timeout(*river.Job[mappingUpdateArgs]) time.Duration {
@@ -54,10 +75,10 @@ func (w *mappingUpdateWorker) Timeout(*river.Job[mappingUpdateArgs]) time.Durati
 }
 
 func (w *mappingUpdateWorker) Work(ctx context.Context, job *river.Job[mappingUpdateArgs]) error {
-	result, err := w.app.mappingUpdater().Update(ctx, job.Args.Dataset)
+	result, err := w.service.mappingUpdater().Update(ctx, job.Args.Dataset)
 	switch {
-	case errors.Is(err, mappings.ErrNotFound), errors.Is(err, mappings.ErrDisabled),
-		errors.Is(err, mappings.ErrVersion), errors.Is(err, mappings.ErrNotConfigured):
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrDisabled),
+		errors.Is(err, ErrVersion), errors.Is(err, ErrNotConfigured):
 		// Nothing to retry: a settings change queues its own job.
 		return nil
 	case err != nil:
@@ -78,67 +99,66 @@ func (mappingsFollowArgs) Kind() string { return "mapping_datasets_follow" }
 
 type mappingsFollowWorker struct {
 	river.WorkerDefaults[mappingsFollowArgs]
-	app *App
+	service *Service
 }
 
 func (w *mappingsFollowWorker) Work(ctx context.Context, _ *river.Job[mappingsFollowArgs]) error {
-	return w.app.store.Transact(ctx, func(tx *store.Tx) error {
+	return w.service.Follow(ctx)
+}
+
+func (service *Service) Follow(ctx context.Context) error {
+	return service.db.Transact(ctx, func(tx *store.Tx) error {
 		rows, err := tx.Catalog.MappingDataset.Query().All(ctx)
 		if err != nil {
 			return err
 		}
 		now := time.Now().UTC()
 		for _, row := range rows {
-			if !mappings.Due(row, now) {
+			if !Due(row, now) {
 				continue
 			}
-			if _, err := w.app.store.Queue.InsertTx(ctx, tx.SQL, mappingUpdateArgs{Dataset: row.ID},
+			if _, err := service.db.Queue.InsertTx(ctx, tx.SQL, mappingUpdateArgs{Dataset: row.ID},
 				&river.InsertOpts{UniqueOpts: managed.IndexerPendingUnique()}); err != nil {
 				return err
 			}
 		}
-		return mappings.Project(ctx, tx.Catalog)
+		return service.project(ctx, tx)
 	})
 }
 
-// mappingsFollowSchedule is the system schedule of the follow check
+// FollowSchedule is the system schedule of the follow check
 // (PLT-046). A fresh install fetches within the hour. Each dataset's own interval (6 h by default, MET-028) decides
 // whether the hourly tick fetches it.
-var mappingsFollowSchedule = schedule.Def{
+var FollowSchedule = schedule.Def{
 	Key: "system:mapping_datasets_follow", Kind: mappingsFollowArgs{}.Kind(),
 	SpecKind: schedule.Cron, Spec: "40 * * * *", TZ: "UTC", Overlap: schedule.Skip,
 }
 
-func (app *App) addMappingWorkers(workers *river.Workers) {
-	river.AddWorker(workers, &mappingUpdateWorker{app: app})
-	river.AddWorker(workers, &mappingsFollowWorker{app: app})
-}
-
-// The GitHub origins are replaced by tests.
+// Tests may direct feed requests to a fixture origin.
 var (
-	mappingRawOrigin = mappings.DefaultRawOrigin
+	mappingRawOrigin = DefaultRawOrigin
 	mappingAPIOrigin = feed.DefaultAPIOrigin
 )
 
-func (app *App) mappingUpdater() *mappings.Updater {
-	return &mappings.Updater{Store: app.store, Fetcher: func(ctx context.Context) (mappings.Fetcher, error) {
-		apiClient, err := app.mappingClient(ctx, "api.github.com", mappingAPIOrigin != feed.DefaultAPIOrigin, feed.MaxAPIBytes)
+func (service *Service) mappingUpdater() *Updater {
+	return &Updater{Store: service.db, Fetcher: func(ctx context.Context) (Fetcher, error) {
+		apiClient, err := service.mappingClient(ctx, "api.github.com", mappingAPIOrigin != feed.DefaultAPIOrigin, feed.MaxAPIBytes)
 		if err != nil {
-			return mappings.Fetcher{}, err
+			return Fetcher{}, err
 		}
-		rawClient, err := app.mappingClient(ctx, "raw.githubusercontent.com", mappingRawOrigin != mappings.DefaultRawOrigin, mappings.MaxFileBytes+1)
+		rawClient, err := service.mappingClient(ctx, "raw.githubusercontent.com", mappingRawOrigin != DefaultRawOrigin, MaxFileBytes+1)
 		if err != nil {
-			return mappings.Fetcher{}, err
+			return Fetcher{}, err
 		}
-		return mappings.Fetcher{API: apiClient, Raw: rawClient, APIOrigin: mappingAPIOrigin, RawOrigin: mappingRawOrigin}, nil
+		return Fetcher{API: apiClient, Raw: rawClient, APIOrigin: mappingAPIOrigin, RawOrigin: mappingRawOrigin}, nil
 	}}
 }
 
 // mappingClient follows the definition feeds' egress policy: the default
 // proxy when one is configured, else a direct client restricted to public
 // addresses.
-func (app *App) mappingClient(ctx context.Context, host string, stubbed bool, maxBytes int64) (*httpx.Client, error) {
-	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, settings.Feeds(), nil)
+func (service *Service) mappingClient(ctx context.Context, host string, stubbed bool, maxBytes int64) (*httpx.Client, error) {
+	proxy, _, err := service.proxy(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -153,28 +173,44 @@ func (app *App) mappingClient(ctx context.Context, host string, stubbed bool, ma
 	})
 }
 
-// projectSceneMappings projects mappings for one series after it is added.
-// A failure is logged: the hourly follow job projects again.
-func (app *App) projectSceneMappings(ctx context.Context, tvdbID int64) {
-	err := app.store.Transact(ctx, func(tx *store.Tx) error { return mappings.Project(ctx, tx.Catalog, tvdbID) })
-	if err != nil {
-		slog.WarnContext(ctx, "scene mapping projection failed", "tvdb", tvdbID, "error", err)
-	}
+type DatasetView struct {
+	Row             *ent.MappingDataset
+	Stale           bool
+	ContributionURL string
 }
 
-func mappingDatasetResource(row *ent.MappingDataset, now time.Time) gen.MappingDataset {
-	out := gen.MappingDataset{
-		Id: row.ID, Format: gen.MappingDatasetFormat(row.Format), RepoUrl: row.RepoURL, Path: row.Path, Ref: row.Ref,
-		Enabled: row.Enabled, Follow: row.Follow, PinnedCommit: row.PinnedCommit, PinnedSha256: row.PinnedSha256,
-		RefreshIntervalMinutes: row.RefreshIntervalMin, Commit: row.Commit, Blob: row.Blob, Sha256: row.Sha256,
-		Records: row.Records, DailySeries: len(row.Daily), FetchedAt: row.FetchedAt, CheckedAt: row.CheckedAt,
-		LastError: row.LastError, Stale: mappingStale(row, now), Version: row.Version,
+func datasetView(row *ent.MappingDataset, now time.Time) DatasetView {
+	result := DatasetView{Row: row, Stale: mappingStale(row, now)}
+	if row.Format == mappingdataset.FormatSceneMappings {
+		result.ContributionURL = ContributionURL(row)
 	}
-	if url := mappings.ContributionURL(row); url != "" && row.Format == mappingdataset.FormatSceneMappings {
-		out.ContributionUrl = &url
-	}
-	return out
+	return result
 }
+
+type DatasetUpdate struct {
+	Enabled, Follow                                *bool
+	RepoURL, Path, Ref, PinnedCommit, PinnedSha256 *string
+	RefreshIntervalMinutes                         *int
+}
+
+var (
+	ErrDatasetSettings = errors.New("mapping dataset must be enabled and configured")
+	ErrSceneNotFound   = errors.New("scene mapping not found")
+	ErrAnimeLookup     = errors.New("could not list anime IDs")
+)
+
+type DatasetValidationError string
+
+func (err DatasetValidationError) Error() string { return string(err) }
+
+const (
+	InvalidRepository DatasetValidationError = "invalid mapping repository"
+	InvalidPath       DatasetValidationError = "invalid mapping dataset path"
+	InvalidCommit     DatasetValidationError = "invalid mapping dataset commit"
+	InvalidSHA256     DatasetValidationError = "invalid mapping dataset SHA256"
+	PinRequired       DatasetValidationError = "mapping dataset commit required"
+	InvalidInterval   DatasetValidationError = "invalid mapping refresh interval"
+)
 
 // mappingStale reports an enabled, configured dataset whose records were
 // not confirmed for more than 7 days, or never fetched in 7 days since it
@@ -187,30 +223,33 @@ func mappingStale(row *ent.MappingDataset, now time.Time) bool {
 	if row.FetchedAt != nil {
 		since = *row.FetchedAt
 	}
-	return now.Sub(since) > mappings.StaleAfter
+	return now.Sub(since) > StaleAfter
 }
 
-func (app *App) ListMappingDatasets(ctx context.Context) ([]gen.MappingDataset, error) {
-	rows, err := app.store.Catalog.MappingDataset.Query().Order(ent.Asc(mappingdataset.FieldID)).All(ctx)
+func (service *Service) ListMappingDatasets(ctx context.Context) ([]DatasetView, error) {
+	rows, err := service.db.Catalog.MappingDataset.Query().Order(ent.Asc(mappingdataset.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	now := time.Now()
-	out := make([]gen.MappingDataset, 0, len(rows))
+	out := make([]DatasetView, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, mappingDatasetResource(row, now))
+		out = append(out, datasetView(row, now))
 	}
 	return out, nil
 }
 
-func (app *App) UpdateMappingDataset(ctx context.Context, id, tag string, input gen.MappingDatasetUpdate) (out gen.MappingDataset, err error) {
-	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
+func (service *Service) UpdateMappingDataset(ctx context.Context, id string, matches func(int) bool, input DatasetUpdate) (out DatasetView, err error) {
+	err = service.audit(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.MappingDataset.Get(ctx, id)
 		if err != nil {
-			return notFound(err, "Mapping dataset not found.")
+			if ent.IsNotFound(err) {
+				return ErrNotFound
+			}
+			return err
 		}
-		if tag != httpapi.NamingETag(row.Version) {
-			return problem(412, "precondition_failed", "The mapping dataset changed. Reload and try again.")
+		if !matches(row.Version) {
+			return ErrVersion
 		}
 		next := *row
 		if input.Enabled != nil {
@@ -219,8 +258,8 @@ func (app *App) UpdateMappingDataset(ctx context.Context, id, tag string, input 
 		if input.Follow != nil {
 			next.Follow = *input.Follow
 		}
-		if input.RepoUrl != nil {
-			next.RepoURL = *input.RepoUrl
+		if input.RepoURL != nil {
+			next.RepoURL = *input.RepoURL
 		}
 		if input.Path != nil {
 			next.Path = *input.Path
@@ -238,37 +277,37 @@ func (app *App) UpdateMappingDataset(ctx context.Context, id, tag string, input 
 			next.RefreshIntervalMin = *input.RefreshIntervalMinutes
 		}
 		switch {
-		case next.RepoURL != "" && !mappings.ValidRepoURL(next.RepoURL):
-			return problem(422, "validation_failed", "Enter a GitHub repository URL like https://github.com/owner/repo.")
-		case !mappings.ValidPath(next.Path):
-			return problem(422, "validation_failed", "Enter the dataset file's path in the repository.")
-		case next.PinnedCommit != "" && !mappings.ValidCommit(next.PinnedCommit):
-			return problem(422, "validation_failed", "Enter a full lowercase commit hash.")
-		case next.PinnedSha256 != "" && !mappings.ValidSHA256(next.PinnedSha256):
-			return problem(422, "validation_failed", "Enter a lowercase hex sha256.")
+		case next.RepoURL != "" && !ValidRepoURL(next.RepoURL):
+			return InvalidRepository
+		case !ValidPath(next.Path):
+			return InvalidPath
+		case next.PinnedCommit != "" && !ValidCommit(next.PinnedCommit):
+			return InvalidCommit
+		case next.PinnedSha256 != "" && !ValidSHA256(next.PinnedSha256):
+			return InvalidSHA256
 		case !next.Follow && next.PinnedCommit == "":
-			return problem(422, "validation_failed", "Pin a commit before turning following off.")
+			return PinRequired
 		case next.RefreshIntervalMin < 60:
-			return problem(422, "validation_failed", "The refresh interval is at least 60 minutes.")
+			return InvalidInterval
 		}
 		saved, err := tx.Catalog.MappingDataset.UpdateOne(row).Where(mappingdataset.VersionEQ(row.Version)).
 			SetEnabled(next.Enabled).SetFollow(next.Follow).SetRepoURL(next.RepoURL).SetPath(next.Path).SetRef(next.Ref).
 			SetPinnedCommit(next.PinnedCommit).SetPinnedSha256(next.PinnedSha256).SetRefreshIntervalMin(next.RefreshIntervalMin).
 			SetVersion(row.Version + 1).Save(ctx)
 		if ent.IsNotFound(err) {
-			return problem(412, "precondition_failed", "The mapping dataset changed. Reload and try again.")
+			return ErrVersion
 		}
 		if err != nil {
 			return err
 		}
 		if saved.Enabled && saved.RepoURL != "" {
-			if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, mappingUpdateArgs{Dataset: id}, nil); err != nil {
+			if _, err := service.db.Queue.InsertTx(ctx, tx.SQL, mappingUpdateArgs{Dataset: id}, nil); err != nil {
 				return err
 			}
 		}
 		// Enabling or disabling a scene dataset changes the projected titles.
 		if saved.Format == mappingdataset.FormatSceneMappings && saved.Enabled != row.Enabled {
-			if err := mappings.Project(ctx, tx.Catalog); err != nil {
+			if err := service.project(ctx, tx); err != nil {
 				return err
 			}
 		}
@@ -276,105 +315,93 @@ func (app *App) UpdateMappingDataset(ctx context.Context, id, tag string, input 
 			"type": "metadata.mappings_updated", "dataset": id, "commit": ""}); err != nil {
 			return err
 		}
-		out = mappingDatasetResource(saved, time.Now())
+		out = datasetView(saved, time.Now())
 		return audit.Record(identity.AuditRecord{Action: "mapping_dataset.updated", Outcome: auditevent.OutcomeOk,
 			TargetType: "mapping_dataset", TargetID: id})
 	})
 	return out, err
 }
 
-func (app *App) RefreshMappingDataset(ctx context.Context, id string) (out gen.MappingDataset, err error) {
-	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+func (service *Service) RefreshMappingDataset(ctx context.Context, id string) (out DatasetView, err error) {
+	err = service.db.Transact(ctx, func(tx *store.Tx) error {
 		row, err := tx.Catalog.MappingDataset.Get(ctx, id)
 		if err != nil {
-			return notFound(err, "Mapping dataset not found.")
+			if ent.IsNotFound(err) {
+				return ErrNotFound
+			}
+			return err
 		}
 		if !row.Enabled || row.RepoURL == "" {
-			return problem(409, "conflict", "Enable the mapping dataset and set its repository before refreshing it.")
+			return ErrDatasetSettings
 		}
-		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, mappingUpdateArgs{Dataset: id},
+		if _, err := service.db.Queue.InsertTx(ctx, tx.SQL, mappingUpdateArgs{Dataset: id},
 			&river.InsertOpts{UniqueOpts: managed.IndexerPendingUnique()}); err != nil {
 			return err
 		}
-		out = mappingDatasetResource(row, time.Now())
+		out = datasetView(row, time.Now())
 		return nil
 	})
 	return out, err
 }
 
-func sceneMappingResource(row *ent.SceneMapping, scene *ent.MappingDataset) gen.SceneMapping {
-	out := gen.SceneMapping{Id: row.ID, TvdbId: row.TvdbID, Title: row.Title, ParseTerm: row.ParseTerm,
-		SearchTerm: row.SearchTerm, Season: row.Season, SceneSeason: row.SceneSeason, FilterRegex: row.FilterRegex,
-		Origin: gen.SceneMappingOrigin(row.Origin), DatasetId: row.DatasetID}
-	if row.SearchMode != nil {
-		mode := gen.SceneMappingSearchMode(*row.SearchMode)
-		out.SearchMode = &mode
-	}
-	if row.Origin == scenemapping.OriginUser {
-		if url := mappings.ContributionURL(scene); url != "" {
-			record, _ := json.Marshal(mappings.Record(row))
-			text := string(record)
-			out.ContributionUrl, out.ContributionRecord = &url, &text
-		}
-	}
-	return out
+type SceneView struct {
+	Row             *ent.SceneMapping
+	ContributionURL string
 }
 
-func (app *App) ListSceneMappings(ctx context.Context, tvdbID int64) ([]gen.SceneMapping, error) {
-	catalog := app.store.Catalog
+func sceneView(row *ent.SceneMapping, scene *ent.MappingDataset) SceneView {
+	result := SceneView{Row: row}
+	if row.Origin == scenemapping.OriginUser {
+		result.ContributionURL = ContributionURL(scene)
+	}
+	return result
+}
+
+func (service *Service) ListSceneMappings(ctx context.Context, tvdbID int64) ([]SceneView, error) {
+	catalog := service.db.Catalog
 	rows, err := catalog.SceneMapping.Query().Where(scenemapping.TvdbIDEQ(tvdbID)).
 		Order(ent.Asc(scenemapping.FieldOrigin), ent.Asc(scenemapping.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	scene, err := catalog.MappingDataset.Query().Where(mappingdataset.IDEQ(mappings.SceneDatasetID)).Only(ctx)
+	scene, err := catalog.MappingDataset.Query().Where(mappingdataset.IDEQ(SceneDatasetID)).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, err
 	}
-	out := make([]gen.SceneMapping, 0, len(rows))
+	out := make([]SceneView, 0, len(rows))
 	for _, origin := range []bool{true, false} { // local first
 		for _, row := range rows {
 			if (row.Origin == scenemapping.OriginUser) == origin {
-				out = append(out, sceneMappingResource(row, scene))
+				out = append(out, sceneView(row, scene))
 			}
 		}
 	}
 	return out, nil
 }
 
-func (app *App) CreateSceneMapping(ctx context.Context, input gen.SceneMappingCreate) (out gen.SceneMapping, err error) {
-	record := mappings.SceneRecord{TVDBID: input.TvdbId, Title: input.Title, ParseTerm: valueOf(input.ParseTerm),
-		SearchTerm: valueOf(input.SearchTerm), Season: input.Season, SceneSeason: input.SceneSeason, FilterRegex: valueOf(input.FilterRegex)}
-	if input.SearchMode != nil {
-		record.SearchMode = string(*input.SearchMode)
-	}
-	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		row, err := mappings.CreateLocal(ctx, tx.Catalog, record)
-		if errors.Is(err, mappings.ErrInvalid) {
-			return problem(422, "validation_failed", "Enter a TVDB id and a title with letters or digits.")
-		}
+func (service *Service) CreateSceneMapping(ctx context.Context, record SceneRecord) (out SceneView, err error) {
+	err = service.audit(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
+		row, err := CreateLocal(ctx, tx.Catalog, record)
 		if err != nil {
 			return err
 		}
-		scene, err := tx.Catalog.MappingDataset.Query().Where(mappingdataset.IDEQ(mappings.SceneDatasetID)).Only(ctx)
+		scene, err := tx.Catalog.MappingDataset.Query().Where(mappingdataset.IDEQ(SceneDatasetID)).Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
-		out = sceneMappingResource(row, scene)
+		out = sceneView(row, scene)
 		return audit.Record(identity.AuditRecord{Action: "scene_mapping.created", Outcome: auditevent.OutcomeOk,
 			TargetType: "scene_mapping", TargetID: strconv.FormatInt(row.ID, 10)})
 	})
 	return out, err
 }
 
-func (app *App) DeleteSceneMapping(ctx context.Context, id int64) error {
-	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		err := mappings.DeleteLocal(ctx, tx.Catalog, id)
+func (service *Service) DeleteSceneMapping(ctx context.Context, id int64) error {
+	return service.audit(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
+		err := DeleteLocal(ctx, tx.Catalog, id)
 		switch {
 		case ent.IsNotFound(err):
-			return notFound(err, "Scene mapping not found.")
-		case errors.Is(err, mappings.ErrNotLocal):
-			return problem(409, "conflict", "Dataset mappings cannot be removed; add a local mapping or disable the dataset.")
+			return ErrSceneNotFound
 		case err != nil:
 			return err
 		}
@@ -383,38 +410,25 @@ func (app *App) DeleteSceneMapping(ctx context.Context, id int64) error {
 	})
 }
 
-func (app *App) ListAnimeIDs(ctx context.Context, tvdbID int64) ([]gen.AnimeIdMapping, error) {
-	rows, err := mappings.AnimeIDs(ctx, app.store.Catalog, tvdbID)
+func (service *Service) ListAnimeIDs(ctx context.Context, tvdbID int64) ([]*ent.AnimeIDMap, error) {
+	rows, err := AnimeIDs(ctx, service.db.Catalog, tvdbID)
 	if err != nil {
-		return nil, problem(422, "validation_failed", "Enter a TVDB id.")
+		return nil, ErrAnimeLookup
 	}
-	out := make([]gen.AnimeIdMapping, 0, len(rows))
-	for _, row := range rows {
-		item := gen.AnimeIdMapping{DatasetId: row.DatasetID, TvdbId: row.TvdbID, TvdbSeason: row.TvdbSeason,
-			EpisodeOffset: row.EpisodeOffset, AnidbId: row.AnidbID, MalId: row.MalID, AnilistId: row.AnilistID, TmdbId: row.TmdbID}
-		if row.TmdbKind != nil {
-			kind := gen.AnimeIdMappingTmdbKindMovie
-			if *row.TmdbKind == animeidmap.TmdbKindTv {
-				kind = gen.AnimeIdMappingTmdbKindShow
-			}
-			item.TmdbKind = &kind
-		}
-		out = append(out, item)
-	}
-	return out, nil
+	return rows, nil
 }
 
-// mappingHealthCheck raises an issue for an enabled dataset that fails to
+// HealthCheck raises an issue for an enabled dataset that fails to
 // update or whose records are more than 7 days old (MET-033).
-type mappingHealthCheck struct{ app *App }
+type HealthCheck struct{ Catalog *ent.Client }
 
-func (mappingHealthCheck) ID() string              { return "mapping_datasets" }
-func (mappingHealthCheck) Scope() health.Scope     { return health.ScopeCluster }
-func (mappingHealthCheck) Interval() time.Duration { return time.Hour }
-func (mappingHealthCheck) Triggers() []string      { return []string{"metadata.mappings_updated"} }
+func (HealthCheck) ID() string              { return "mapping_datasets" }
+func (HealthCheck) Scope() health.Scope     { return health.ScopeCluster }
+func (HealthCheck) Interval() time.Duration { return time.Hour }
+func (HealthCheck) Triggers() []string      { return []string{"metadata.mappings_updated"} }
 
-func (check mappingHealthCheck) Run(ctx context.Context) ([]health.Issue, error) {
-	rows, err := check.app.store.Catalog.MappingDataset.Query().Where(mappingdataset.EnabledEQ(true)).
+func (check HealthCheck) Run(ctx context.Context) ([]health.Issue, error) {
+	rows, err := check.Catalog.MappingDataset.Query().Where(mappingdataset.EnabledEQ(true)).
 		Order(ent.Asc(mappingdataset.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
