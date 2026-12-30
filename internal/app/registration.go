@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 
 	"context"
@@ -63,14 +64,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 				app.managed.RegisterSearchQueue(r),
 			)
 		}},
-		appModule{"downloads", func(r *registry.Registrar) error {
-			app.torrent.Register()
-			return errors.Join(
-				registry.Job(r, &downloadClientPollWorker{app: app}, scheduledJob(downloadClientPollArgs{})),
-				registry.Job(r, &clientActionWorker{app: app}, unscheduled),
-				registry.Job(r, &downloadOrphanWorker{app: app}, scheduledJob(downloadOrphanArgs{})),
-			)
-		}},
+		app.downloadWorkers(),
 		app.managed.DefinitionModule(),
 		refresh.NewModule(app.mappingService(), app.metadataRefreshJobs()),
 		app.profileService(),
@@ -86,7 +80,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 			registry.BootSchedule{Prefix: "health:", Kind: health.RunKind, Reconcile: func(ctx context.Context) error {
 				return app.observability.health.ReconcileSchedules(ctx, app.schedules())
 			}},
-			registry.ScheduleFamily{Prefix: "dlclient.poll:", Kind: (downloadClientPollArgs{}).Kind(), Reconcile: app.syncDownloadClientPoll},
+			registry.ScheduleFamily{Prefix: "dlclient.poll:", Kind: (downloads.ClientPollArgs{}).Kind(), Reconcile: app.downloadWorkers().SyncPollSchedules},
 			registry.ScheduleFamily{Prefix: "backlog:rule:", Kind: (managed.BacklogRuleArgs{}).Kind(), Reconcile: app.managed.ReconcileBacklogSchedules},
 			registry.ScheduleFamily{Prefix: "rss:indexer:", Kind: (managed.IndexerRSSArgs{}).Kind(), Reconcile: app.managed.ReconcileRSSSchedules},
 		),

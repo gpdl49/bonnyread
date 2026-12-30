@@ -592,7 +592,7 @@ func TestTorrentPollAbsenceAbandonsDownload(t *testing.T) {
 		// listing is applied until the row reflects it.
 		var last *ent.Download
 		waitUntil(t, s.ctx, func() bool {
-			if err := s.app.recordClientAbsences(s.ctx, row.TorrentTarget, snapshot, at); err != nil {
+			if err := s.app.downloadWorkers().RecordClientAbsences(s.ctx, row.TorrentTarget, snapshot, at); err != nil {
 				t.Fatal(err)
 			}
 			last = s.row()

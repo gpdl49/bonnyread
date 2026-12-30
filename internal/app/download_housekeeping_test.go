@@ -36,7 +36,7 @@ func TestDownloadOrphanCleanup(t *testing.T) {
 
 	refused := func(why string) {
 		t.Helper()
-		if _, err := app.cleanDownloadOrphans(ctx, later); !errors.Is(err, dlhousekeeping.ErrIncomplete) {
+		if _, err := app.downloadWorkers().CleanOrphans(ctx, later); !errors.Is(err, dlhousekeeping.ErrIncomplete) {
 			t.Fatalf("%s: err = %v", why, err)
 		}
 		assertFile(t, orphanFile, true)
@@ -62,7 +62,7 @@ func TestDownloadOrphanCleanup(t *testing.T) {
 	fake.SetContentPath(heldFile)
 	refused("the first listing has no predecessor")
 
-	report, err := app.cleanDownloadOrphans(ctx, later)
+	report, err := app.downloadWorkers().CleanOrphans(ctx, later)
 	if err != nil {
 		t.Fatal(err)
 	}

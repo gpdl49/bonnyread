@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"context"
@@ -205,7 +206,7 @@ type policyAction struct {
 	decision    policy.Decision
 	unsupported bool
 	// client is the client job that applies a stop or relabel (DLD-119).
-	client *clientActionArgs
+	client *downloads.ClientActionArgs
 }
 
 // applyDownloadPolicy runs the policy engine for one observation. obs is
@@ -245,7 +246,7 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 				elapsed = now.Sub(*row.ObservedAt)
 			}
 			clocks = policy.Advance(clocks, policy.Step{Obs: *obs, Caps: subject.caps, Elapsed: elapsed, Poll: observationDelay,
-				Health: policy.Health{ClientDegraded: work.app.clientSnapshots.degraded(subject.pollID)}}, sel)
+				Health: policy.Health{ClientDegraded: work.app.clientSnapshots.Degraded(subject.pollID)}}, sel)
 		}
 		loop := reannounceStep{attempts: row.ReannounceAttempts, at: row.ReannouncedAt}
 		if obs != nil && downloading {
@@ -280,21 +281,21 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 		for _, decision := range result.Decisions {
 			action := policyAction{decision: decision}
 			if !decision.Simulated {
-				job := clientActionArgs{Client: subject.pollID, Download: row.ID, Ref: row.ClientID,
+				job := downloads.ClientActionArgs{Client: subject.pollID, Download: row.ID, Ref: row.ClientID,
 					Condition: string(decision.Condition), PolicyID: decision.Policy.ID, Policy: decision.Policy.Name}
 				switch decision.Action {
 				case policy.Stop:
 					if subject.stopper == nil || row.ClientID == "" {
 						action.unsupported = true
 					} else {
-						job.Action = clientStop
+						job.Action = downloads.ClientStop
 						action.client, stopped = &job, true
 					}
 				case policy.Relabel:
 					if subject.labeler == nil || row.ClientID == "" {
 						action.unsupported = true
 					} else {
-						job.Action, job.Label = clientRelabel, decision.Policy.ActionParams.Label
+						job.Action, job.Label = downloads.ClientRelabel, decision.Policy.ActionParams.Label
 						action.client = &job
 					}
 				}
@@ -333,14 +334,14 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 				return err
 			}
 			if action.client != nil {
-				if err := work.app.enqueueClientAction(ctx, tx, *action.client); err != nil {
+				if err := work.app.downloadWorkers().EnqueueClientAction(ctx, tx, *action.client); err != nil {
 					return err
 				}
 			}
 		}
 		if loop.fire {
-			return work.app.enqueueClientAction(ctx, tx, clientActionArgs{Client: subject.pollID, Download: row.ID,
-				Action: clientReannounce, Ref: row.ClientID})
+			return work.app.downloadWorkers().EnqueueClientAction(ctx, tx, downloads.ClientActionArgs{Client: subject.pollID, Download: row.ID,
+				Action: downloads.ClientReannounce, Ref: row.ClientID})
 		}
 		return nil
 	})

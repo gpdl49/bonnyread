@@ -48,7 +48,7 @@ func TestTVVanishedGrabResolvesHolds(t *testing.T) {
 		empty := dlclient.Snapshot{OK: true, Complete: true}
 		base := time.Now()
 		for i, at := range []time.Time{base, base.Add(2 * time.Minute), base.Add(4 * time.Minute)} {
-			if err := f.app.recordClientAbsences(f.ctx, row.TorrentTarget, empty, at); err != nil {
+			if err := f.app.downloadWorkers().RecordClientAbsences(f.ctx, row.TorrentTarget, empty, at); err != nil {
 				t.Fatal(err)
 			}
 			if i < 2 && len(tvResolveJobs(t, f.app, f.ctx)) != before {

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"log/slog"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
@@ -86,7 +88,7 @@ func (work attempt) torrentContentAfterMetadata(ctx context.Context, row *ent.Do
 		}
 		// The client skips the files in its own job (DLD-119), which
 		// retries a rejected call.
-		return work.app.enqueueClientAction(ctx, tx, clientActionArgs{Client: torrenttransport.MovieClientID, Download: row.ID,
-			Action: clientSkipFiles, Ref: string(match.Ref), Files: skip})
+		return work.app.downloadWorkers().EnqueueClientAction(ctx, tx, downloads.ClientActionArgs{Client: torrenttransport.MovieClientID, Download: row.ID,
+			Action: downloads.ClientSkipFiles, Ref: string(match.Ref), Files: skip})
 	})
 }
