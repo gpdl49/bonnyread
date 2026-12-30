@@ -18,7 +18,8 @@ import (
 func (app *App) tvAttempt(work workflow.Attempt) *tv.DownloadAttempt {
 	routing := work.ClientRouting(app.store, app.nzbfastTarget, recordBlockedSubmission)
 	return app.tvSearch().DownloadAttempt(work, &app.rootMu, tv.DownloadRuntime{
-		Files: app.files, Downloader: app.downloader, ClientSnapshots: &app.clientSnapshots,
+		KeepCompleted: app.keepCompleted,
+		Files:         app.files, Downloader: app.downloader, ClientSnapshots: &app.clientSnapshots,
 		DownloadDir: app.downloadDir, StateDir: app.stateDir, UsenetTarget: app.nzbfastTarget,
 	}, tv.DownloadPorts{
 		PublishDownload:   publishDownloadRow,

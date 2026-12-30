@@ -39,4 +39,16 @@ func TestMovieAvailabilityReleaseDatesAndFallback(t *testing.T) {
 	if unknown.Available || unknown.On != nil {
 		t.Fatalf("unknown date = %+v", unknown)
 	}
+	legacy.TmdbMetadata = json.RawMessage(`{"release_date":"2031-04-04","release_dates":[]}`)
+	if status := Evaluate(legacy, nil, 0, start); status.On == nil || !status.On.Equal(start.AddDate(0, 0, 90)) {
+		t.Fatalf("main release date only = %+v", status)
+	}
+	legacy.TmdbMetadata = json.RawMessage(`{"release_date":"2031-04-04","release_dates":[{"iso_3166_1":"FR","release_dates":[{"type":1,"release_date":"2031-04-04"}]}]}`)
+	if status := Evaluate(legacy, nil, 0, start); status.On != nil || status.Available {
+		t.Fatalf("premiere only = %+v", status)
+	}
+	legacy.TmdbMetadata = json.RawMessage(`{"release_dates":[{"iso_3166_1":"US","release_dates":[{"type":6,"release_date":"2031-04-04"}]}]}`)
+	if status := Evaluate(legacy, nil, 0, start); !status.Available {
+		t.Fatalf("TV release = %+v", status)
+	}
 }

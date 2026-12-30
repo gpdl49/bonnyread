@@ -250,13 +250,13 @@ func (s *Search) RevalidatePackOffer(ctx context.Context, tx *store.Tx, placemen
 	return nil
 }
 
-// PackIndexerEnabled reports whether a pack's Newznab indexer may still
+// PackIndexerEnabled reports whether a pack's Usenet indexer may still
 // serve it. An automatic pack came from the server's own search, an
 // interactive one from a user's season search: each needs its indexer's
 // matching use.
 func PackIndexerEnabled(ctx context.Context, row *ent.Indexer) bool {
-	return row != nil && row.Driver == indexer.DriverNewznab && (row.EnableInteractiveSearch ||
-		AutomaticEvaluation(ctx) && (row.EnableAutoSearch || row.EnableRss || row.EnableIrc))
+	return row != nil && managed.IndexerProtocol(row) == model.ProtocolUsenet && (row.Driver == indexer.DriverNewznab && row.EnableInteractiveSearch ||
+		AutomaticEvaluation(ctx) && (row.EnableAutoSearch || row.EnableRss))
 }
 
 func SamePackOffer(old, current model.TVPackOffer) bool {

@@ -15,6 +15,7 @@ const itemId = 'movie-1';
 const releaseId = 'accepted:1';
 const title = 'Lantern Harbor';
 const releaseTitle = 'Lantern Harbor 2024 1080p';
+const waitingTitle = 'Winter Lighthouse';
 const contentTypes = { css: 'text/css', js: 'text/javascript', json: 'application/json' };
 // GET /api/v1/auth/me on a loopback-only server, where TOTP is optional (IAM-024). Permissions are the
 // built-in role grants of internal/app/auth_roles.go: the desktop run signs in as an Owner (`*`, which
@@ -44,6 +45,16 @@ const healthIssue = {
   firstSeen: '2026-12-12T00:00:00Z', lastSeen: '2026-12-12T00:05:00Z'
 };
 
+const removedIssue = {
+  id: 'metadata.removed_upstream:tmdb:movie:99101', checkId: 'metadata.removed_upstream',
+  code: 'metadata.removed_upstream', severity: 'warning', subject: 'tmdb:movie:99101',
+  args: { kind: 'movie', providerId: '99101' }, firstSeen: healthIssue.firstSeen, lastSeen: healthIssue.lastSeen
+};
+const relinkPreview = {
+  from: '99101', to: '99102', fromTitle: title, toTitle: 'Lantern Harbour',
+  fold: true, blocked: false, applied: false, preview: 'a'.repeat(64), episodes: []
+};
+
 // Mirrors the UI's permission check (src/lib/security/permissions.ts, internal/api/auth_principal.go).
 function allows(grants, permission) {
   const split = (value) => {
@@ -71,7 +82,7 @@ function dashboardReads(principal) {
   const anyone = () => true;
   return {
     '/api/v1/auth/me': [anyone, principal],
-    '/api/v1/health': [anyone, { issues: [healthIssue] }],
+    '/api/v1/health': [anyone, { issues: [healthIssue, removedIssue] }],
     '/api/v1/api-keys': [anyone, { items: [{
       id: `key-${user.username}`, name: 'Fixture automation', hint: 'k3y1', permissions: ['library:read'], owner: user,
       createdAt: '2026-12-01T00:00:00Z', lastUsedAt: null, expiresAt: '2027-12-01T00:00:00Z', revokedAt: null
@@ -122,6 +133,11 @@ function dashboardReads(principal) {
     '/api/v1/metadata/credentials': [grant('credential:read'), { sources: [] }],
     '/api/v1/library/scans': [grant('library:read'), { roots: [] }],
     '/api/v1/library/missing-files': [grant('library:read'), { files: [] }],
+    '/api/v1/wanted/missing': [grant('library:read'), { items: [{
+      itemSlotId: '42', itemId: '42', titleId: '42', itemKind: 'movie', mediaKind: 'movie',
+      title: waitingTitle, slot: '1080p', coverage: 'none', reasons: ['awaiting_availability'],
+      availabilityPending: true, minimumAvailability: 'released', availableOn: '2031-06-05T00:00:00Z'
+    }], nextCursor: null }],
     '/api/v1/library/unmapped-files': [grant('library:read'), { files: [] }],
     '/api/v1/tv/library-import/proposals': [grant('library:read'), { proposals: [] }],
     [`/api/v1/items/${itemId}/grab-decisions`]: [grant('library:read'), { holds: [], decisions: [] }],
@@ -132,6 +148,7 @@ function dashboardReads(principal) {
 function needsIdempotency(path, method) {
   return method === 'POST' &&
     path !== '/api/v1/auth/login' &&
+    path !== '/api/v1/metadata/relink' &&
     path !== '/api/v1/library/adoption/scan' &&
     path !== '/api/v1/library/adoption/confirm';
 }
@@ -307,8 +324,22 @@ function fixture(base, live, role) {
     if (request.method === 'GET' && Object.hasOwn(reads, path)) {
       const [visible, data] = reads[path];
       assert(visible(principal), `The UI read ${path} although the ${role} principal cannot see it`);
+      if (path === '/api/v1/wanted/missing') {
+        assert.equal(url.searchParams.get('awaitingAvailability'), 'true');
+        assert.equal(url.searchParams.get('mediaKind'), 'movie');
+        assert.equal(url.searchParams.get('limit'), '25');
+      }
       readCounts.set(path, (readCounts.get(path) ?? 0) + 1);
       return json(data);
+    }
+    if (path === '/api/v1/metadata/relink' && request.method === 'POST') {
+      assert.equal(role, 'owner');
+      const input = await body();
+      const apply = input.preview !== undefined;
+      assert.deepEqual(input, { kind: 'movie', from: '99101', to: '99102',
+        ...(apply ? { preview: relinkPreview.preview, confirmed: [] } : {}) });
+      readCounts.set(path, (readCounts.get(path) ?? 0) + 1);
+      return json({ ...relinkPreview, applied: apply });
     }
     if (path === '/api/v1/items') {
       const item = { id: itemId, title, year: 2024, slot: '1080p', monitored, files };
@@ -386,6 +417,16 @@ function fixture(base, live, role) {
       return json(job, 202, { Location: `${base}/api/v1/jobs/${job.id}` });
     }
     if (path === '/api/v1/activity') return json({ items: downloads, nextCursor: null });
+    if (request.method === 'POST' && path === `/api/v1/downloads/${searchId}/retry-import`) {
+      assert(allows(principal.permissions, 'library:execute:import'));
+      assert.deepEqual(await body(), { version: 3 });
+      const job = createJob('retire_clean');
+      job.target = { type: 'download', id: searchId };
+      downloads = [{ id: searchId, itemId, releaseTitle, phase: 'imported', detail: 'journal_committed', version: 4 }];
+      json(job, 202, { Location: `${base}/api/v1/jobs/${job.id}` });
+      send({ type: 'resource.changed', resource: 'download', id: searchId, action: 'updated', version: 4 });
+      return;
+    }
     if (path === '/api/v1/library/reindex') {
       const job = createJob('reindex');
       return json(job, 202, { Location: `${base}/api/v1/jobs/${job.id}` });
@@ -421,6 +462,10 @@ function fixture(base, live, role) {
     completeImport() {
       downloads = [{ id: searchId, itemId, releaseTitle, phase: 'imported', detail: 'journal_committed', version: 2 }];
     },
+    blockCleanup() {
+      downloads = [{ id: searchId, itemId, releaseTitle, phase: 'imported', detail: 'library_cleanup_conflict', version: 3 }];
+      send({ type: 'resource.changed', resource: 'download', id: searchId, action: 'updated', version: 3 });
+    },
     completeReindex() {
       Object.assign(jobs.get('reindex-1'), {
         state: 'succeeded', startedAt: '2026-12-12T00:00:01Z', finishedAt: '2026-12-12T00:00:02Z'
@@ -447,19 +492,23 @@ async function confine(context, api, failures) {
 async function expectDashboard(page, api) {
   const health = page.locator('#health');
   await health.getByText('NZBFast is unreachable', { exact: true }).waitFor();
-  await health.getByText('1 active issue', { exact: true }).waitFor();
+  await health.getByText('2 active issues', { exact: true }).waitFor();
   const keys = page.getByRole('list', { name: 'API keys' });
   await keys.locator('strong').getByText('Fixture automation', { exact: true }).waitFor();
   await keys.getByText('k3y1', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Revoke Fixture automation' }).waitFor();
+  const waitingMovies = page.getByRole('region', { name: 'Wanted movies awaiting availability' });
+  await waitingMovies.getByText(waitingTitle, { exact: true }).waitFor();
+  await waitingMovies.getByText(/^Available on .*2031$/).waitFor();
   const owner = api.principal.user.role === 'owner';
-  const expected = ['/api/v1/auth/me', '/api/v1/health', '/api/v1/api-keys', '/api/v1/openapi.json', '/api/v1/library/scans'];
+  const expected = ['/api/v1/auth/me', '/api/v1/health', '/api/v1/api-keys', '/api/v1/openapi.json', '/api/v1/library/scans', '/api/v1/wanted/missing'];
   if (owner) {
     await page.getByRole('link', { name: 'Users', exact: true }).waitFor();
     await page.getByRole('region', { name: 'User accounts' }).getByText('owner (you)').waitFor();
     expected.push('/api/v1/users', '/api/v1/settings/identity', '/api/v1/auth/oidc-providers', '/api/v1/auth/forward-auth', '/api/v1/media-servers', '/api/v1/backups', '/api/v1/plugins', '/api/v1/plugin-trust-keys', '/api/v1/indexers');
   } else {
     assert.equal(await page.getByRole('link', { name: 'Users', exact: true }).count(), 0);
+    assert.equal(await health.getByRole('button', { name: 'Re-link to another ID' }).count(), 0);
   }
   for (const path of expected) assert(api.readCounts.get(path) > 0, `Expected the dashboard to read ${path}`);
 }
@@ -496,6 +545,13 @@ try {
     await page.goto(entry);
     await signIn(page, 'owner');
     await expectDashboard(page, api);
+    await page.getByRole('button', { name: 'Re-link to another ID' }).click();
+    await page.getByLabel('Replacement TMDb ID').fill('99102');
+    await page.getByRole('button', { name: 'Preview re-link' }).click();
+    await page.getByText(/Media files will stay in their current locations/).waitFor();
+    await page.getByRole('button', { name: 'Confirm re-link' }).click();
+    await page.getByText('Re-linked to Lantern Harbour.').waitFor();
+    assert.equal(api.readCounts.get('/api/v1/metadata/relink'), 2);
     await page.getByText('Live updates').waitFor();
     await page.getByRole('button', { name: 'Scan read-only roots', exact: true }).click();
     await page.getByText('unreadable', { exact: true }).waitFor();
@@ -533,6 +589,11 @@ try {
     await page.getByText('journal_committed', { exact: true }).waitFor();
     await page.waitForFunction(() => document.querySelector('.connection')?.textContent.includes('Live updates'));
     assert.deepEqual(api.replayHeaders.slice(0, 2), [undefined, expectedCursor]);
+
+    api.blockCleanup();
+    await page.getByRole('button', { name: 'Retry cleanup', exact: true }).click();
+    await page.getByText('Import retry queued.').waitFor();
+    await page.getByText('journal_committed', { exact: true }).waitFor();
 
     await page.getByRole('button', { name: 'Reindex', exact: true }).click();
     const job = page.locator('details').filter({ hasText: 'Library reindex' });

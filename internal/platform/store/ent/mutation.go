@@ -62,6 +62,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importlist"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importreasonpolicy"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerdiscoveredrelease"
@@ -216,6 +217,7 @@ const (
 	TypeIdentity                 = "Identity"
 	TypeIdentitySettings         = "IdentitySettings"
 	TypeImportList               = "ImportList"
+	TypeImportOp                 = "ImportOp"
 	TypeImportReasonPolicy       = "ImportReasonPolicy"
 	TypeIndexer                  = "Indexer"
 	TypeIndexerDiscoveredRelease = "IndexerDiscoveredRelease"
@@ -49343,6 +49345,555 @@ func (m *ImportListMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown ImportList edge %s", name)
+}
+
+// ImportOpMutation represents an operation that mutates the ImportOp nodes in the graph.
+type ImportOpMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *string
+	owner          *string
+	plan           *[]uint8
+	appendplan     []uint8
+	state          *importop.State
+	evidence       *[]uint8
+	appendevidence []uint8
+	clearedFields  map[string]struct{}
+	done           bool
+	oldValue       func(context.Context) (*ImportOp, error)
+	predicates     []predicate.ImportOp
+}
+
+var _ ent.Mutation = (*ImportOpMutation)(nil)
+
+// importopOption allows management of the mutation configuration using functional options.
+type importopOption func(*ImportOpMutation)
+
+// newImportOpMutation creates new mutation for the ImportOp entity.
+func newImportOpMutation(c config, op Op, opts ...importopOption) *ImportOpMutation {
+	m := &ImportOpMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeImportOp,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withImportOpID sets the ID field of the mutation.
+func withImportOpID(id string) importopOption {
+	return func(m *ImportOpMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ImportOp
+		)
+		m.oldValue = func(ctx context.Context) (*ImportOp, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ImportOp.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withImportOp sets the old ImportOp of the mutation.
+func withImportOp(node *ImportOp) importopOption {
+	return func(m *ImportOpMutation) {
+		m.oldValue = func(context.Context) (*ImportOp, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ImportOpMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ImportOpMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of ImportOp entities.
+func (m *ImportOpMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ImportOpMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ImportOpMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ImportOp.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOwner sets the "owner" field.
+func (m *ImportOpMutation) SetOwner(s string) {
+	m.owner = &s
+}
+
+// Owner returns the value of the "owner" field in the mutation.
+func (m *ImportOpMutation) Owner() (r string, exists bool) {
+	v := m.owner
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwner returns the old "owner" field's value of the ImportOp entity.
+// If the ImportOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ImportOpMutation) OldOwner(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwner is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwner requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwner: %w", err)
+	}
+	return oldValue.Owner, nil
+}
+
+// ResetOwner resets all changes to the "owner" field.
+func (m *ImportOpMutation) ResetOwner() {
+	m.owner = nil
+}
+
+// SetPlan sets the "plan" field.
+func (m *ImportOpMutation) SetPlan(u []uint8) {
+	m.plan = &u
+	m.appendplan = nil
+}
+
+// Plan returns the value of the "plan" field in the mutation.
+func (m *ImportOpMutation) Plan() (r []uint8, exists bool) {
+	v := m.plan
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPlan returns the old "plan" field's value of the ImportOp entity.
+// If the ImportOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ImportOpMutation) OldPlan(ctx context.Context) (v []uint8, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPlan is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPlan requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPlan: %w", err)
+	}
+	return oldValue.Plan, nil
+}
+
+// AppendPlan adds u to the "plan" field.
+func (m *ImportOpMutation) AppendPlan(u []uint8) {
+	m.appendplan = append(m.appendplan, u...)
+}
+
+// AppendedPlan returns the list of values that were appended to the "plan" field in this mutation.
+func (m *ImportOpMutation) AppendedPlan() ([]uint8, bool) {
+	if len(m.appendplan) == 0 {
+		return nil, false
+	}
+	return m.appendplan, true
+}
+
+// ResetPlan resets all changes to the "plan" field.
+func (m *ImportOpMutation) ResetPlan() {
+	m.plan = nil
+	m.appendplan = nil
+}
+
+// SetState sets the "state" field.
+func (m *ImportOpMutation) SetState(i importop.State) {
+	m.state = &i
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *ImportOpMutation) State() (r importop.State, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the ImportOp entity.
+// If the ImportOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ImportOpMutation) OldState(ctx context.Context) (v importop.State, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *ImportOpMutation) ResetState() {
+	m.state = nil
+}
+
+// SetEvidence sets the "evidence" field.
+func (m *ImportOpMutation) SetEvidence(u []uint8) {
+	m.evidence = &u
+	m.appendevidence = nil
+}
+
+// Evidence returns the value of the "evidence" field in the mutation.
+func (m *ImportOpMutation) Evidence() (r []uint8, exists bool) {
+	v := m.evidence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEvidence returns the old "evidence" field's value of the ImportOp entity.
+// If the ImportOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ImportOpMutation) OldEvidence(ctx context.Context) (v []uint8, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEvidence is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEvidence requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEvidence: %w", err)
+	}
+	return oldValue.Evidence, nil
+}
+
+// AppendEvidence adds u to the "evidence" field.
+func (m *ImportOpMutation) AppendEvidence(u []uint8) {
+	m.appendevidence = append(m.appendevidence, u...)
+}
+
+// AppendedEvidence returns the list of values that were appended to the "evidence" field in this mutation.
+func (m *ImportOpMutation) AppendedEvidence() ([]uint8, bool) {
+	if len(m.appendevidence) == 0 {
+		return nil, false
+	}
+	return m.appendevidence, true
+}
+
+// ClearEvidence clears the value of the "evidence" field.
+func (m *ImportOpMutation) ClearEvidence() {
+	m.evidence = nil
+	m.appendevidence = nil
+	m.clearedFields[importop.FieldEvidence] = struct{}{}
+}
+
+// EvidenceCleared returns if the "evidence" field was cleared in this mutation.
+func (m *ImportOpMutation) EvidenceCleared() bool {
+	_, ok := m.clearedFields[importop.FieldEvidence]
+	return ok
+}
+
+// ResetEvidence resets all changes to the "evidence" field.
+func (m *ImportOpMutation) ResetEvidence() {
+	m.evidence = nil
+	m.appendevidence = nil
+	delete(m.clearedFields, importop.FieldEvidence)
+}
+
+// Where appends a list predicates to the ImportOpMutation builder.
+func (m *ImportOpMutation) Where(ps ...predicate.ImportOp) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ImportOpMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ImportOpMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ImportOp, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ImportOpMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ImportOpMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ImportOp).
+func (m *ImportOpMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ImportOpMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.owner != nil {
+		fields = append(fields, importop.FieldOwner)
+	}
+	if m.plan != nil {
+		fields = append(fields, importop.FieldPlan)
+	}
+	if m.state != nil {
+		fields = append(fields, importop.FieldState)
+	}
+	if m.evidence != nil {
+		fields = append(fields, importop.FieldEvidence)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ImportOpMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case importop.FieldOwner:
+		return m.Owner()
+	case importop.FieldPlan:
+		return m.Plan()
+	case importop.FieldState:
+		return m.State()
+	case importop.FieldEvidence:
+		return m.Evidence()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ImportOpMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case importop.FieldOwner:
+		return m.OldOwner(ctx)
+	case importop.FieldPlan:
+		return m.OldPlan(ctx)
+	case importop.FieldState:
+		return m.OldState(ctx)
+	case importop.FieldEvidence:
+		return m.OldEvidence(ctx)
+	}
+	return nil, fmt.Errorf("unknown ImportOp field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ImportOpMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case importop.FieldOwner:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwner(v)
+		return nil
+	case importop.FieldPlan:
+		v, ok := value.([]uint8)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPlan(v)
+		return nil
+	case importop.FieldState:
+		v, ok := value.(importop.State)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case importop.FieldEvidence:
+		v, ok := value.([]uint8)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEvidence(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ImportOp field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ImportOpMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ImportOpMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ImportOpMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown ImportOp numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ImportOpMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(importop.FieldEvidence) {
+		fields = append(fields, importop.FieldEvidence)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ImportOpMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ImportOpMutation) ClearField(name string) error {
+	switch name {
+	case importop.FieldEvidence:
+		m.ClearEvidence()
+		return nil
+	}
+	return fmt.Errorf("unknown ImportOp nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ImportOpMutation) ResetField(name string) error {
+	switch name {
+	case importop.FieldOwner:
+		m.ResetOwner()
+		return nil
+	case importop.FieldPlan:
+		m.ResetPlan()
+		return nil
+	case importop.FieldState:
+		m.ResetState()
+		return nil
+	case importop.FieldEvidence:
+		m.ResetEvidence()
+		return nil
+	}
+	return fmt.Errorf("unknown ImportOp field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ImportOpMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ImportOpMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ImportOpMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ImportOpMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ImportOpMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ImportOpMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ImportOpMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown ImportOp unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ImportOpMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown ImportOp edge %s", name)
 }
 
 // ImportReasonPolicyMutation represents an operation that mutates the ImportReasonPolicy nodes in the graph.

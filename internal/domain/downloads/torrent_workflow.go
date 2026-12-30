@@ -34,6 +34,9 @@ func (work *Submission) Run(ctx context.Context, row *ent.Download) error {
 	if !qbittorrent.Magnet(row.NzbURL) {
 		file, err := work.fetch(ctx, row)
 		if err != nil {
+			if ReleaseUnavailable(err) {
+				return work.record(ctx, row, nzbfast.Observation{Phase: "failed", Detail: DetailReleaseUnavailable}, "", 0)
+			}
 			delay := work.poll
 			var upstream *acquisition.RequestError
 			if errors.As(err, &upstream) {

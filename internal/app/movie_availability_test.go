@@ -6,15 +6,18 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
@@ -97,8 +100,26 @@ func TestMovieAvailabilityGatesAutomaticSearchAndRSS(t *testing.T) {
 				if intent.NotBefore == nil || !intent.NotBefore.Equal(firstDue) {
 					t.Fatalf("search date = %v, want %v", intent.NotBefore, firstDue)
 				}
-				if result := h.run(grabdecision.SourceRss, start, release); result.Held == "" || !result.DueAt.Equal(firstDue) {
-					t.Fatalf("RSS decision = %+v, want hold until %v", result, firstDue)
+				payload := release.Release
+				link := payload.Download
+				payload.Download, payload.Categories = "", []int{2000}
+				row := client.IndexerDiscoveredRelease.Create().SetIndexerID(h.indexer).
+					SetReleaseKey(managed.ManagedResultID(h.indexer, payload.Key)).SetRelease(payload).SetDiscoveredAt(start).SaveX(ctx)
+				row.Edges.Indexer = client.Indexer.GetX(ctx, h.indexer)
+				prepared, err := h.app.movieSearch().PrepareFeed(ctx, []*ent.IndexerDiscoveredRelease{row},
+					map[string]string{strconv.Itoa(row.ID): link})
+				if err != nil || prepared == nil {
+					t.Fatalf("prepare RSS availability hold: %v", err)
+				}
+				if err := h.app.store.Transact(ctx, func(tx *store.Tx) error {
+					return prepared.Commit(ctx, tx)
+				}); err != nil {
+					t.Fatal(err)
+				}
+				hold := h.holds()[webAlpha]
+				if hold == nil || !hold.DueAt.Equal(firstDue) || len(h.downloads()) != 0 ||
+					h.latest(webAlpha).Verdict != grabdecision.VerdictHeld {
+					t.Fatalf("RSS hold = %+v, want hold until %v", hold, firstDue)
 				}
 				rows, err := h.app.wantedQueries(client).WaitingMovies(ctx, wanted.Filter{})
 				if err != nil || len(rows.Items) != 1 || rows.Items[0].MovieAvailability.Available {

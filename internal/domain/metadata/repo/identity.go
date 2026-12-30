@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -182,6 +183,15 @@ func PublishMerge(ctx context.Context, tx *store.Tx, kind string, from, to int64
 
 func PublishRekey(ctx context.Context, tx *store.Tx, kind string, retained int64) error {
 	return publishIdentityChange(ctx, tx, kind, IdentityRekeyed, retained, retained)
+}
+
+// IdentityEventTarget returns the surviving catalogue ID of a fold or re-key.
+func IdentityEventTarget(row *ent.Event) (int64, error) {
+	var event struct {
+		To int64 `json:"to,string"`
+	}
+	err := json.Unmarshal(row.Data, &event)
+	return event.To, err
 }
 
 func publishIdentityChange(ctx context.Context, tx *store.Tx, kind, event string, from, to int64) error {

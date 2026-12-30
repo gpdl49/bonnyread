@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
@@ -131,6 +132,10 @@ func (s *Catalogue) applyTVFold(ctx context.Context, source *ent.ExternalID, sna
 	})
 	if errors.Is(err, metadatarepo.ErrIdentityChanged) {
 		return refresh.Result{Outcome: refresh.OutcomeStale}, nil
+	}
+	if errors.Is(err, importing.ErrCatalogueFoldBusy) {
+		return s.blockTVFold(ctx, source, root, tvMergeIssue{From: plan.From, To: plan.To, Source: plan.FromTitle,
+			Target: plan.ToTitle, Message: err.Error()}, at)
 	}
 	return refresh.Result{Outcome: refresh.OutcomeApplied}, err
 }

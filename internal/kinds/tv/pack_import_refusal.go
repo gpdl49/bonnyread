@@ -22,6 +22,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 )
 
+type packCheckRefusal string
+
+func (r packCheckRefusal) Error() string { return string(r) }
+
 // packRefusalCode maps a season pack import error to the import pipeline
 // code it stands for (IMP-030, DLD-084). An error without a code (a stale
 // reservation, an unreachable client, an I/O failure) keeps River's retry
@@ -62,9 +66,15 @@ func packRefusalCode(err error) (importpipeline.Code, bool) {
 // placement is recorded the pack has library files, so later errors keep
 // the retry: refusing then would reject targets whose files exist.
 func (work PackImportAttempt) refuseOr(ctx context.Context, err error) error {
-	code, ok := packRefusalCode(err)
-	if !ok {
-		return err
+	var check packCheckRefusal
+	checked := errors.As(err, &check)
+	detail := string(check)
+	if !checked {
+		code, ok := packRefusalCode(err)
+		if !ok {
+			return err
+		}
+		detail = string(code)
 	}
 	journal, readErr := ReadPackJournal(ctx, work.app.store.Catalog, work.Job.Args.GrabID)
 	if readErr != nil {
@@ -75,7 +85,7 @@ func (work PackImportAttempt) refuseOr(ctx context.Context, err error) error {
 			return err
 		}
 	}
-	return work.refuse(ctx, code)
+	return work.refuse(ctx, detail, checked)
 }
 
 // refuse records a pack import refusal under the reason policy, like the
@@ -83,35 +93,30 @@ func (work PackImportAttempt) refuseOr(ctx context.Context, err error) error {
 // backoff, fail fails the pack and rejects its targets, not_wanted finishes
 // it imported(not_an_upgrade), and anything else blocks it until the user
 // acts (the reservation retry resumes it).
-func (work PackImportAttempt) refuse(ctx context.Context, code importpipeline.Code) error {
+func (work PackImportAttempt) refuse(ctx context.Context, detail string, checked bool) error {
 	app := work.app
 	row, err := downloadrow.ReadTVPack(ctx, app.store.Catalog, work.Job.Args.GrabID)
 	if err != nil {
 		return err
 	}
-	l, err := importing.DecideRefusal(ctx, app.store.Catalog, row, string(code))
+	delay, canSnooze := importpipeline.TransientDelay(time.Since(work.Job.CreatedAt))
+	if detail == importing.ProbeToolMissingDetail && canSnooze {
+		return work.snoozeRefusal(ctx, detail, delay)
+	}
+	l, err := importing.DecideRefusal(ctx, app.store.Catalog, row, detail)
 	if err != nil {
 		return err
 	}
 	if l.Next == importpipeline.NextRetry {
-		if delay, ok := importpipeline.TransientDelay(time.Since(work.Job.CreatedAt)); ok {
-			err := app.store.Transact(ctx, func(tx *store.Tx) error {
-				if err := app.store.CheckFence(ctx, tx, work.Fence, work.Job.JobRow); err != nil {
-					return err
-				}
-				return work.changePack(ctx, tx, download.PhaseImporting, string(code), nil)
-			})
-			if err != nil {
-				return err
-			}
-			return river.JobSnooze(delay)
+		if !checked && canSnooze {
+			return work.snoozeRefusal(ctx, detail, delay)
 		}
 		l.Next = importpipeline.NextBlocked
 	}
 	return store.Complete(ctx, app.store, work.Fence, work.Job, func(tx *store.Tx) error {
 		switch l.Next {
 		case importpipeline.NextFail:
-			return work.changePack(ctx, tx, download.PhaseFailed, string(code), func(tx *store.Tx, updated *ent.Download) error {
+			return work.changePack(ctx, tx, download.PhaseFailed, detail, func(tx *store.Tx, updated *ent.Download) error {
 				if err := importing.SettleTargets(ctx, tx, updated.ID, l); err != nil {
 					return err
 				}
@@ -120,7 +125,13 @@ func (work PackImportAttempt) refuse(ctx context.Context, code importpipeline.Co
 				}
 				// Blocklist the release and re-evaluate the season's holds
 				// (EVL-058, EVL-079), like a failed episode grab.
-				return app.search.GrabEnded(ctx, tx, updated)
+				if err := app.search.GrabEnded(ctx, tx, updated); err != nil {
+					return err
+				}
+				if checked {
+					return app.search.Redownload(ctx, tx, updated, valueOf(row.Edges.TvPack.RequesterID))
+				}
+				return nil
 			})
 		case importpipeline.NextImported:
 			current, err := downloadrow.ReadTVPack(ctx, tx.Catalog, row.ID)
@@ -142,9 +153,22 @@ func (work PackImportAttempt) refuse(ctx context.Context, code importpipeline.Co
 			}
 			return app.search.ResolveDownloadHolds(ctx, tx, updated.ID)
 		default:
-			return work.changePack(ctx, tx, download.PhaseImportBlocked, string(code), nil)
+			return work.changePack(ctx, tx, download.PhaseImportBlocked, detail, nil)
 		}
 	})
+}
+
+func (work PackImportAttempt) snoozeRefusal(ctx context.Context, detail string, delay time.Duration) error {
+	err := work.app.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := work.app.store.CheckFence(ctx, tx, work.Fence, work.Job.JobRow); err != nil {
+			return err
+		}
+		return work.changePack(ctx, tx, download.PhaseImporting, detail, nil)
+	})
+	if err != nil {
+		return err
+	}
+	return river.JobSnooze(delay)
 }
 
 // changePack moves the importing pack to phase with detail through the

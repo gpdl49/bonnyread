@@ -7,6 +7,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
@@ -199,12 +200,28 @@ func (w *ImportRecoveryWorker) discarded(ctx context.Context, tx *store.Tx, id s
 // ImportJobs returns the download's newest import job and whether any is
 // waiting or running. Unlike enqueue, it does not depend on the job's owner.
 func ImportJobs(ctx context.Context, db *store.Store, tx *store.Tx, id string) (newest *rivertype.JobRow, live bool, err error) {
+	return importJobsForAction(ctx, db, tx, id, workflow.TVImportAction)
+}
+
+func importJobsForAction(ctx context.Context, db *store.Store, tx *store.Tx, id, action string) (newest *rivertype.JobRow, live bool, err error) {
 	jobs, err := db.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(workflow.Args{}.Kind()).First(100).
 		OrderBy(river.JobListOrderByID, river.SortOrderDesc).Where(
 		`args ->> 'action' = @action AND args ->> 'target' = @target`,
-		river.NamedArgs{"action": workflow.TVImportAction, "target": id}))
+		river.NamedArgs{"action": action, "target": id}))
 	if err != nil || len(jobs.Jobs) == 0 {
 		return nil, false, err
+	}
+	if action == importing.RetireCleanAction {
+		for _, job := range jobs.Jobs {
+			if job.State == rivertype.JobStateRunning {
+				return job, true, nil
+			}
+		}
+		for _, job := range jobs.Jobs {
+			if job.FinalizedAt == nil {
+				return job, true, nil
+			}
+		}
 	}
 	for _, job := range jobs.Jobs {
 		live = live || job.FinalizedAt == nil

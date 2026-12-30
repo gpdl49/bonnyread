@@ -324,15 +324,15 @@ func (app *Service) DispatchSearchQueue(ctx context.Context, tx *store.Tx, budge
 		SetFinishedAt(now).SetOutcome(&model.SearchOutcome{Result: "expired"}).Exec(ctx); err != nil {
 		return 0, err
 	}
-	queued, err := tx.Catalog.SearchIntent.Query().Where(searchintent.StateEQ(searchintent.StateQueued),
-		searchintent.Or(searchintent.NotBeforeIsNil(), searchintent.NotBeforeLTE(now))).
-		WithItem().Order(ent.Asc(searchintent.FieldID)).Limit(500).All(ctx)
-	if err != nil || len(queued) == 0 {
-		return 0, err
-	}
 	lanes := map[searchintent.Lane][]*ent.SearchIntent{}
-	for _, intent := range queued {
-		lanes[intent.Lane] = append(lanes[intent.Lane], intent)
+	for _, lane := range laneOrder {
+		queued, err := tx.Catalog.SearchIntent.Query().Where(searchintent.StateEQ(searchintent.StateQueued),
+			searchintent.LaneEQ(lane), searchintent.Or(searchintent.NotBeforeIsNil(), searchintent.NotBeforeLTE(now))).
+			WithItem().Order(ent.Asc(searchintent.FieldID)).Limit(500).All(ctx)
+		if err != nil {
+			return 0, err
+		}
+		lanes[lane] = queued
 	}
 	quota := map[searchintent.Lane]int{searchintent.LaneUser: dispatchPerRun, searchintent.LaneBacklog: dispatchPerRun}
 	for lane, perMinute := range map[searchintent.Lane]int{searchintent.LaneAdded: addedPerMinute, searchintent.LaneRedownload: redownloadPerMinute} {

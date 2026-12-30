@@ -2,6 +2,7 @@ package tv
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/riverqueue/river/rivertype"
 
 	"context"
@@ -20,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 )
 
@@ -53,7 +55,34 @@ func (s *Search) AuthorizeImportRetry(ctx context.Context, catalog *ent.Client, 
 // import worker repeats every root, path, space and content check, so a
 // conflict that remains blocks the download again.
 func (s *Search) RetryImport(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, id string, version int64, requester string) (*rivertype.JobRow, error) {
-	row, err := tvcatalog.RetryTVImport(ctx, tx, id, version)
+	row, err := tx.Catalog.Download.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	action := workflow.TVImportAction
+	if row.Phase == download.PhaseImported && row.Detail == importing.CleanupConflictDetail {
+		if err := store.CheckTVDownloadResumable(row); err != nil {
+			return nil, tvImportRetryProblem(err)
+		}
+		if row.Version != version {
+			return nil, tvImportRetryProblem(store.ErrTVDownloadStale)
+		}
+		pending, err := tx.Catalog.ImportOp.Query().Where(importop.OwnerEQ(id),
+			importop.StateIn(importop.StateRecorded, importop.StateCleaned)).Exist(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !pending || row.RootFolderID == nil {
+			return nil, tvImportRetryProblem(store.ErrTVTransitionForbidden)
+		}
+		action = importing.RetireCleanAction
+		row, err = downloadrow.ChangeDownload(ctx, tx.Catalog, id, version, row.Phase, row.Phase, nil)
+		if errors.Is(err, downloadrow.ErrDownloadMoved) {
+			return nil, tvImportRetryProblem(store.ErrTVDownloadStale)
+		}
+	} else {
+		row, err = tvcatalog.RetryTVImport(ctx, tx, id, version)
+	}
 	if err != nil {
 		return nil, tvImportRetryProblem(err)
 	}
@@ -61,19 +90,24 @@ func (s *Search) RetryImport(ctx context.Context, tx *store.Tx, audit *identity.
 	if err != nil {
 		return nil, err
 	}
-	// enqueue dedupes per owner, so it cannot replace this check.
-	_, live, err := ImportJobs(ctx, s.db, tx, id)
+	// The import and cleanup lanes dedupe per owner. Check the latest
+	// job for this download before allowing a different operator to retry.
+	newest, live, err := importJobsForAction(ctx, s.db, tx, id, action)
 	if err != nil {
 		return nil, err
 	}
-	if live {
+	if live && (action == workflow.TVImportAction || newest.State == rivertype.JobStateRunning) {
 		return nil, problem(http.StatusConflict, "conflict", "An import job is still active for this TV download.")
 	}
 	if err := PublishDownload(ctx, tx, row, "updated"); err != nil {
 		return nil, err
 	}
-	job, err := s.enqueue(ctx, tx, workflow.Args{Action: workflow.TVImportAction, Target: id, Owner: s.owner(),
-		Requester: requester}, 0)
+	var job *rivertype.JobRow
+	if live {
+		job, err = s.db.Queue.JobRetryTx(ctx, tx.SQL, newest.ID)
+	} else {
+		job, err = s.enqueue(ctx, tx, workflow.Args{Action: action, Target: id, Owner: s.owner(), Requester: requester}, 0)
+	}
 	if err != nil {
 		return nil, err
 	}

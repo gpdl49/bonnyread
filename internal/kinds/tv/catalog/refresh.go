@@ -138,6 +138,9 @@ func RefreshTVSeriesWithVerdicts(ctx context.Context, db *store.Store, input mod
 			return err
 		}
 		if slices.ContainsFunc(verdicts.changes, func(change childVerdict) bool { return change.redirect != "" }) {
+			if err := metadatarepo.ReanchorTVHolds(ctx, tx, series.ID); err != nil {
+				return err
+			}
 			if err := metadatarepo.PublishRekey(ctx, tx, "tv", series.ID); err != nil {
 				return err
 			}

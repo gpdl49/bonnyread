@@ -45,7 +45,7 @@ var (
 		{Name: "title", Type: field.TypeString},
 		{Name: "clean_title", Type: field.TypeString},
 		{Name: "language", Type: field.TypeString, Nullable: true},
-		{Name: "source", Type: field.TypeEnum, Enums: []string{"metadata", "scene_mapping", "xem", "user"}},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"metadata", "scene_mapping", "xem", "user", "merged"}},
 		{Name: "usage", Type: field.TypeEnum, Enums: []string{"display", "search", "parse", "all"}},
 		{Name: "season_scope", Type: field.TypeInt, Nullable: true},
 		{Name: "scene_mapping_id", Type: field.TypeInt64, Nullable: true},
@@ -1758,6 +1758,32 @@ var (
 				Columns:    []*schema.Column{ImportListsColumns[20]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
+			},
+		},
+	}
+	// ImportOpsColumns holds the columns for the "import_ops" table.
+	ImportOpsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "owner", Type: field.TypeString},
+		{Name: "plan", Type: field.TypeJSON},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"planned", "staged", "transformed", "retired", "committed", "recorded", "cleaned", "done", "failed"}},
+		{Name: "evidence", Type: field.TypeJSON, Nullable: true},
+	}
+	// ImportOpsTable holds the schema information for the "import_ops" table.
+	ImportOpsTable = &schema.Table{
+		Name:       "import_ops",
+		Columns:    ImportOpsColumns,
+		PrimaryKey: []*schema.Column{ImportOpsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "importop_owner",
+				Unique:  false,
+				Columns: []*schema.Column{ImportOpsColumns[1]},
+			},
+			{
+				Name:    "importop_state",
+				Unique:  false,
+				Columns: []*schema.Column{ImportOpsColumns[3]},
 			},
 		},
 	}
@@ -4855,6 +4881,7 @@ var (
 		IdentitiesTable,
 		IdentitySettingsTable,
 		ImportListsTable,
+		ImportOpsTable,
 		ImportReasonPoliciesTable,
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,

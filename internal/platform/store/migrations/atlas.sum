@@ -1,4 +1,4 @@
-h1:SLR3Rym/zMX8CHDEPRcPYCAzEXFf5032GR+IZlJlRno=
+h1:in8e170iLJSwom28MTsMKIhMtlnxLUCOjbzwRlyRcT8=
 20261212161723_first_live.sql h1:67uEXS7OJ+pdLtchrJYnI0CF/x2qdm25KnQQTDI9upU=
 20261212165440_library_adoption.sql h1:RH/ZCPwsqiQIvlk8aaO9JRi68lNOzfKP2r2mKTRpGNU=
 20261214082653_naming_schemes.sql h1:LHt0sLAvICvASzVna6WAta6KJboFXaySNCd+NeE6Z4A=
@@ -118,4 +118,5 @@ h1:SLR3Rym/zMX8CHDEPRcPYCAzEXFf5032GR+IZlJlRno=
 20261231010000_movie_tmdb_metadata.sql h1:UxnwTjLJbvLnXLXUuz81v1HH9CPb+m3lIjRbF8EM43M=
 20261231200100_indexer_scope_and_policy.sql h1:nUhMQS3PReaSaaklZx/LXzeTyJd5IDR4vINzG9dCRyE=
 20261231200200_movie_minimum_availability.sql h1:2r+iJPRkbqfGiuz9HHPhlyP9LZHYlbOgyYFZZHVj6as=
-20261231200300_catalog_identity.sql h1:PYzwri8qpxyybp7Vl7dVPZLlm6CRw+0kMPNJWOkOeWs=
+20261231200300_import_ops.sql h1:GziyyuFzLt7HX4ljuFvVZkZ07QKb2h7ssY64s1YCn3M=
+20261231200400_catalog_identity.sql h1:bZx+T5tdLJuPzRDArCdHbNkp43nZl0mQgYyRAUSQt44=

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 )
@@ -33,6 +34,8 @@ func (s *server) RelinkMetadata(ctx context.Context, req gen.RelinkMetadataReque
 		return nil, &Problem{Status: 409, Code: "conflict", Detail: "Only a removed title or a blocked provider merge can be re-linked."}
 	case errors.Is(err, metadata.ErrRelinkTarget):
 		return nil, &Problem{Status: 422, Code: "validation_failed", Detail: "The provider could not confirm the replacement ID."}
+	case errors.Is(err, importing.ErrCatalogueFoldBusy):
+		return nil, &Problem{Status: 409, Code: "conflict", Detail: "An import or library operation is still running. Try again after it finishes."}
 	case errors.Is(err, metadata.ErrRelinkPreview), errors.Is(err, metadatarepo.ErrIdentityChanged):
 		return nil, &Problem{Status: 409, Code: "conflict", Detail: "The mapping changed. Preview the re-link again."}
 	case err != nil:

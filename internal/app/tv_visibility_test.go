@@ -55,11 +55,13 @@ var liveTVOpenAPIRoutes = map[string][]string{
 }
 
 var tvCatalogOpenAPIFields = map[string]string{
-	"#/components/schemas/TVPackHeldClaim":   "episode",
-	"#/components/schemas/TVSeasonCandidate": "episodes",
-	"#/components/schemas/TVSeriesDetails":   "series",
-	"#/components/schemas/TVSeason":          "episodes",
-	"#/components/schemas/TVWantedEpisode":   "episode",
+	// The indexer catalogue names each driver's search parameters per kind.
+	"#/components/schemas/IndexerSearchParameters": "tv",
+	"#/components/schemas/TVPackHeldClaim":         "episode",
+	"#/components/schemas/TVSeasonCandidate":       "episodes",
+	"#/components/schemas/TVSeriesDetails":         "series",
+	"#/components/schemas/TVSeason":                "episodes",
+	"#/components/schemas/TVWantedEpisode":         "episode",
 	// A missing TV file names the episodes it held (IMP-080).
 	"#/components/schemas/MissingFile": "episodes",
 	// An adopted or unmatched file names the episodes it holds (IMP-084).
@@ -99,6 +101,8 @@ func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {
 // GET /api/v1/tv/wanted).
 var tvEnumValueLocations = map[string]bool{
 	"#/components/schemas/ScopeKind/enum": true,
+	// The indexer catalogue filters trackers that carry TV (D38, ACQ-162).
+	"#/paths//api/v1/indexer-catalogue/get/parameters/schema/enum": true,
 	// Profile tests score the tv domain of TV slot profiles, which are live
 	// (PRF-090, PRF-092, PRF-093).
 	"#/components/schemas/ProfileTestDomain/enum":               true,

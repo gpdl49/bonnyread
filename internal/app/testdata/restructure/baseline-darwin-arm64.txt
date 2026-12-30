@@ -186,6 +186,8 @@
   TestExternalBackupAcknowledgement
   TestFailedGrabBlocklistsTheFixtureRelease
   TestFailedGrabPromotesFallbackHold
+  TestFeedAndSearchMatchCatalogueTitles
+  TestFeedMatchingScale
   TestFileContentPoliciesRoundTripAndValidate
   TestFileQualityPrefersProbeResolution
   TestFirstLiveMovieReplay
@@ -384,6 +386,8 @@
   TestQueuedNZBFastAddAndCleanupRequireCapturedClient
   TestQueuedTorrentActionsRequireCapturedClient
   TestQueuedTorrentAddAndRemovalRequireCapturedClient
+  TestRSSCatchupQueueDoesNotHideUserSearch
+  TestRSSGapQueuesAutomaticCatchup
   TestRSSIndexerPollAndGrab
   TestRSSReleaseKeyUsesTrackerTorrentID
   TestRTorrentFreeSpace
@@ -544,6 +548,9 @@
   TestTVPackWorkerRiverScheduling
   TestTVProviderRequestsOverHTTP
   TestTVQueueSearchAutograbs
+  TestTVRSSPackAndRange
+  TestTVRSSRaceAcrossIndexers
+  TestTVRSSSpecialOutsideWanted
   TestTVRequestPlan
   TestTVRequestSlotBackfill
   TestTVRestartProcess
@@ -805,6 +812,7 @@
   TestSourceValidate
   TestValidate
 [internal/domain/acquisition/egress]
+[internal/domain/acquisition/feedmatch]
 [internal/domain/acquisition/irc]
   TestBaselineDefinitionsValidate
   TestBaselineSamplesBecomeReleases
@@ -1169,6 +1177,7 @@
   TestQualityOrderingAndGroups
   TestSearchRanking
   TestTVAttributeParity
+  TestTVRSSPropersAndRepacks
   TestTVRankCoverageAndOptionalFlags
   TestTVSelectionDeferredHoldAndDominance
   TestTVSelectionExplainsWinningCombination
@@ -1602,6 +1611,7 @@
   TestLoadCorpusRejectsMalformedFixtures
   TestLoadCorpusValidatesProvenance
   TestNearestRank
+  TestNormalizeExternalID
   TestUpstreamIssueReferences
   TestUpstreamProvenanceRequiresPinnedAttribution
 [internal/domain/releaseparser/arr]
@@ -1679,6 +1689,8 @@
   TestRadarrRuntimeFloor
   TestSonarrRuntimeFloor
   TestTitleCandidatesDoNotParsePaths
+[internal/domain/releaseparser/titlekey]
+  TestTitleKeysAndQueryText
 [internal/domain/request]
   TestResolveRequestQuota
   TestResolveRequestSlotRights

@@ -142,7 +142,6 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 			}
 			return rolledBack
 		})
-		f.must(attempt.Close())
 		if !errors.Is(err, rolledBack) || db.CatalogFile.Query().CountX(ctx) != 2 ||
 			db.TVPackPlacement.GetX(ctx, last.ID).FileID != nil ||
 			db.ItemSlot.GetX(ctx, last.ItemSlotIds[0]).Coverage != itemslot.CoverageNone {
@@ -153,10 +152,14 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 			t.Fatalf("partially recorded pack released its claims: %v", err)
 		}
 		published := filepath.Join(f.library, filepath.FromSlash(last.LibraryPath))
-		stage := filepath.Join(filepath.Dir(published), ".bonnyread-import-"+last.ID.String()+".pack.part")
+		stages, err := filepath.Glob(filepath.Join(filepath.Dir(published), ".bonnyread-import-"+last.DownloadID+"-p*.part"))
+		f.must(err)
+		if len(stages) != 1 {
+			t.Fatalf("expected one durable staged link, got %v", stages)
+		}
 		publishedInfo, err := os.Stat(published)
 		f.must(err)
-		stageInfo, err := os.Stat(stage)
+		stageInfo, err := os.Stat(stages[0])
 		f.must(err)
 		if !os.SameFile(publishedInfo, stageInfo) {
 			t.Fatal("unrecorded placement lost its replay proof")
@@ -241,7 +244,7 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 						t.Fatalf("imported contents: %q, %v", data, err)
 					}
 				}
-				if _, err := os.Stat(stage); !errors.Is(err, fs.ErrNotExist) {
+				if _, err := os.Stat(stages[0]); !errors.Is(err, fs.ErrNotExist) {
 					t.Fatalf("replay left the staging link: %v", err)
 				}
 				nonGainSlot := f.pack.Edges.TvPack.OfferSnapshot.Targets[0].ItemSlotID
@@ -557,6 +560,38 @@ func TestTVPackImportRefusalFails(t *testing.T) {
 		}
 		if row.Removal == nil {
 			t.Fatal("the failed pack was not removed from NZBFast (DLD-104)")
+		}
+	})
+}
+
+func TestTVPackImportAdoptsLegacyPublishedStage(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		t.Parallel()
+		f, ctx := readyPackFixture(t, database, 2)
+		f.finish("Harbor.Signal.S01E02.mkv")
+		jobID := queueImportPack(t, f.app, ctx, f.pack.ID)
+		_, plan := f.planPackImport(jobID)
+		op := plan[0]
+		final := filepath.Join(f.library, filepath.FromSlash(op.LibraryPath))
+		stage := filepath.Join(filepath.Dir(final), ".bonnyread-import-"+op.ID.String()+".pack.part")
+		f.must(os.MkdirAll(filepath.Dir(final), 0755))
+		f.must(os.WriteFile(stage, []byte(tvImportContent), 0600))
+		f.must(os.Link(stage, final))
+		published, err := os.Stat(final)
+		f.must(err)
+
+		f.app.keepCompleted = true
+		f.must(tv.NewPackImportWorker(f.app.tvPacks).Work(f.workCtx, startPackImport(t, f.app.store, jobID, f.pack.ID)))
+		stored := f.app.store.Catalog.TVPackPlacement.GetX(ctx, op.ID)
+		if stored.FileID == nil || !stored.Cleaned {
+			t.Fatalf("legacy pack placement remains unfinished: %v", stored)
+		}
+		replayed, err := os.Stat(final)
+		if err != nil || !os.SameFile(published, replayed) {
+			t.Fatalf("legacy published file changed: %v", err)
+		}
+		if _, err := os.Stat(stage); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("legacy witness remains after Record: %v", err)
 		}
 	})
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
@@ -86,6 +87,9 @@ func (worker MetadataRefresh) ApplyMetadataRoot(ctx context.Context, root *ent.M
 		})
 		if errors.Is(err, metadatarepo.ErrIdentityChanged) {
 			return refresh.Result{Outcome: refresh.OutcomeStale}, nil
+		}
+		if errors.Is(err, importing.ErrCatalogueFoldBusy) {
+			return worker.failed(ctx, root, now, err)
 		}
 		return refresh.Result{Outcome: refresh.OutcomeApplied}, err
 	}

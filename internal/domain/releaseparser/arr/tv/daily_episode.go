@@ -21,7 +21,7 @@ var (
 // the coordinate. It rejects season and episode coordinates, other dates,
 // ranges, parts, packs and suffixes that could extend the date. Day-first and
 // two-digit-year dates are not daily coordinates here.
-func MatchDailyEpisode(release, seriesTitle, airDate string) (int, bool) {
+func MatchDailyEpisode(release, seriesTitle, airDate string, seriesYear ...int) (int, bool) {
 	want, err := time.Parse(time.DateOnly, airDate)
 	if err != nil || len(release) > maxTitleBytes || len(seriesTitle) > maxTitleBytes ||
 		!utf8.ValidString(release) || !utf8.ValidString(seriesTitle) || strings.ContainsAny(release, "/\\\x00") {
@@ -46,8 +46,7 @@ func MatchDailyEpisode(release, seriesTitle, airDate string) (int, bool) {
 	}
 	prefix := release[:start]
 	last, _ := utf8.DecodeLastRuneInString(prefix)
-	title := normalizedTitle(seriesTitle)
-	if !titleSeparator(last) || title == "" || !matchesSeriesPrefix(prefix, title) {
+	if !titleSeparator(last) || !matchesSeriesPrefix(prefix, seriesTitle, seriesYear) {
 		return 0, false
 	}
 	if suffix := release[end:]; dailyPart.MatchString(suffix) || !unambiguousSuffix(suffix) {

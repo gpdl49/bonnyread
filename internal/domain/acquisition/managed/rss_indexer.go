@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/egress"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/rssfeed"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
@@ -31,11 +32,11 @@ func newRSSIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, b
 	if err != nil || base.Hostname() == "" {
 		return nil, &acquisition.RequestError{Class: "definition"}
 	}
-	client, err := httpx.New(httpx.Policy{
+	client, err := egress.NewTrackerHTTP(httpx.Policy{
 		Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured, Timeout: 30 * time.Second,
-		MaxResponseBytes: rssfeed.MaxResponseBytes, DisableRetries: true, Proxy: proxy, EnvironmentProxy: proxy == nil && solver == nil,
+		MaxResponseBytes: rssfeed.MaxResponseBytes, DisableRetries: true, Proxy: proxy,
 		UserAgent: "bonnyread (+https://github.com/gpdl49/bonnyread)",
-	})
+	}, solver)
 	if err != nil {
 		return nil, err
 	}

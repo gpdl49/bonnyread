@@ -88,6 +88,7 @@ type DownloadAttempt struct {
 	files           ImportFiles
 	downloader      UsenetClient
 	downloadDir     string
+	keepCompleted   bool
 	usenetTarget    string
 	blackholeOwner  model.BlackholeOwner
 	clientSnapshots *downloads.ClientSnapshots
@@ -96,6 +97,7 @@ type DownloadAttempt struct {
 }
 
 type DownloadRuntime struct {
+	KeepCompleted   bool
 	BlackholeOwner  model.BlackholeOwner
 	ClientSnapshots *downloads.ClientSnapshots
 	StateDir        string
@@ -109,7 +111,7 @@ type DownloadRuntime struct {
 func (s *Search) DownloadAttempt(attempt workflow.Attempt, roots *roots.State, runtime DownloadRuntime, ports DownloadPorts) *DownloadAttempt {
 	return &DownloadAttempt{
 		Attempt: attempt, db: s.store, roots: roots, engine: s.engine, indexers: s.managed,
-		search: s, files: runtime.Files, downloader: runtime.Downloader, downloadDir: runtime.DownloadDir,
+		search: s, files: runtime.Files, downloader: runtime.Downloader, downloadDir: runtime.DownloadDir, keepCompleted: runtime.KeepCompleted,
 		usenetTarget: runtime.UsenetTarget, blackholeOwner: runtime.BlackholeOwner, clientSnapshots: runtime.ClientSnapshots, stateDir: runtime.StateDir, ports: ports,
 	}
 }

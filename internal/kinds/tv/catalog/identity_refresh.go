@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"slices"
 	"strconv"
 	"time"
@@ -98,6 +99,29 @@ func (verdicts TVChildVerdicts) apply(ctx context.Context, tx *store.Tx, retired
 		return nil
 	}
 	if err := verdicts.prior.unchanged(ctx, tx); err != nil {
+		return err
+	}
+	var items, entities []int64
+	for _, change := range verdicts.changes {
+		add := func(id *ent.ExternalID) {
+			if id.ItemID != nil {
+				items = append(items, *id.ItemID)
+			} else {
+				entities = append(entities, *id.EntityID)
+			}
+		}
+		add(change.id)
+		if change.redirect != "" {
+			target, err := metadatarepo.FindIdentity(ctx, tx.Catalog, "tvdb", change.id.Namespace, change.redirect)
+			if err != nil {
+				return err
+			}
+			if target != nil {
+				add(target)
+			}
+		}
+	}
+	if err := importing.CheckCatalogueFold(ctx, tx, items, entities); err != nil {
 		return err
 	}
 	for _, change := range verdicts.changes {

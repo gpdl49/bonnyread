@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,10 +24,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
+	"github.com/riverqueue/river/rivertest"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
@@ -52,6 +55,55 @@ func canonicalDir(t *testing.T, path string) string {
 func blackholeInput(watch, completed string, settle int64) gen.TorrentClientInput {
 	return gen.TorrentClientInput{Mode: gen.TorrentClientMode(torrenttransport.BlackholeMode),
 		Blackhole: &gen.TorrentBlackholeSettings{WatchDir: watch, CompletedDir: completed, SettleSeconds: &settle}}
+}
+
+func TestBlackholeUnavailableRelease(t *testing.T) {
+	var fetches atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("t") == "get" {
+			fetches.Add(1)
+			w.WriteHeader(http.StatusGone)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(provider.Close)
+	config := indexerTestConfig(t)
+	config.BlackholeOwner = model.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}
+	h := newAutograbHarnessFor(t, openTestApp(t, config))
+	watch := canonicalDir(t, filepath.Join(t.TempDir(), "watch"))
+	completed := canonicalDir(t, filepath.Join(h.app.downloadDir, "completed"))
+	if _, err := h.app.ReplaceTorrentClient(t.Context(), blackholeInput(watch, completed, 1)); err != nil {
+		t.Fatal(err)
+	}
+	source, _, err := h.app.CreateIndexer(t.Context(), gen.IndexerCreate{Name: "Synthetic Torznab", Driver: "torznab",
+		BaseUrl: provider.URL, ApiKey: nullable.NewNullableWithValue(syntheticIndexerKey)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.indexer = source.Id.String()
+	release := h.candidate(webAlpha, h.now)
+	release.Release.Protocol = model.ProtocolTorrent
+	release.Release.Download = provider.URL + "/api?t=get&id=expired"
+	first := h.run(grabdecision.SourceAutomatic, h.now, release).Grabbed
+	if first == nil {
+		t.Fatal("expected a torrent download")
+	}
+	ctx := t.Context()
+	if err := startIdentityTestJob(t, h.app, first.ID, "submit").run(rivertest.WorkContext(ctx, h.app.store.Queue)); err != nil {
+		t.Fatal(err)
+	}
+	catalog := h.app.store.Catalog
+	row := catalog.Download.GetX(ctx, first.ID)
+	if row.Phase != download.PhaseFailed || row.Detail != downloads.DetailReleaseUnavailable ||
+		row.AddIntent || fetches.Load() != 1 {
+		t.Fatalf("blackhole = %s/%s, intent=%t, fetches=%d", row.Phase, row.Detail, row.AddIntent, fetches.Load())
+	}
+	entry := catalog.Blocklist.Query().Where(blocklist.DownloadIDEQ(row.ID)).OnlyX(ctx)
+	if entry.Reason != downloads.DetailReleaseUnavailable || entry.Protocol != blocklist.ProtocolTorrent {
+		t.Fatalf("blackhole blocklist = %s/%s", entry.Protocol, entry.Reason)
+	}
+	assertFile(t, filepath.Join(watch, first.ID+".torrent"), false)
 }
 
 func TestBlackholeLifecycle(t *testing.T) {

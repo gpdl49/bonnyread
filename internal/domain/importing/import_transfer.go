@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
 )
 
 // ImportMode picks the transfer order from the payload (IMP-049): a torrent
@@ -97,7 +98,7 @@ func InspectPayload(ctx context.Context, files PayloadFiles, category, id, stora
 	return placement.Effect{ID: id, Source: payload, Fingerprint: fingerprint}, nil
 }
 
-func PlaceImport(ctx context.Context, db *store.Store, stateDir string, root *ent.RootFolder, effect placement.Effect,
+func PlaceImport(ctx context.Context, db *store.Store, stateDir, owner string, fence ImportFence, root *ent.RootFolder, effect placement.Effect, upgrade *UpgradePlan,
 	checkWrite func(context.Context, string) error, holdRoot func(context.Context, string) (func(), error),
 	suppressWatch func(string, string), commit func(context.Context, placement.Effect) (placement.Transfer, error),
 ) (placement.Transfer, error) {
@@ -122,14 +123,105 @@ func PlaceImport(ctx context.Context, db *store.Store, stateDir string, root *en
 		}
 	}
 	effect.RootPath, effect.RootMarker = root.Path, root.Marker
-	effect.AttemptID = uuid.New()
+
 	release, err := holdRoot(ctx, root.ID)
 	if err != nil {
 		return placement.Transfer{}, err
 	}
 	defer release()
+	opened, err := placement.OpenLibrary(root.Path)
+	if err != nil {
+		return placement.Transfer{}, err
+	}
+	defer opened.Close()
+	if err := placement.VerifyMarker(opened, root.Marker); err != nil {
+		return placement.Transfer{}, err
+	}
+	plan := ImportOpPlan{EffectID: effect.ID, RootID: root.ID, RootPath: root.Path, RootMarker: root.Marker,
+		Source: effect.Source, Destination: effect.Destination, Fingerprint: effect.Fingerprint,
+		Mode: effect.Mode, Methods: effect.Methods, Private: effect.Mutates}
+	if upgrade != nil {
+		plan.Retire = upgrade.files
+	}
+	op, err := openImportOperation(ctx, db, fence, owner, plan)
+	if err != nil {
+		return placement.Transfer{}, err
+	}
+	if err := op.resumePlacement(ctx); err != nil {
+		return placement.Transfer{}, err
+	}
+	effect.Mode, effect.Methods, effect.Mutates = op.plan.Mode, op.plan.Methods, op.plan.Private
+	if err := op.transferJournal(ctx, &effect); err != nil {
+		return placement.Transfer{}, err
+	}
+	before := effect.BeforePublish
+	var unlock func()
+	lock := func() error {
+		if unlock == nil {
+			var err error
+			unlock, err = placement.HoldMutationLock(ctx, opened)
+			if err != nil {
+				return err
+			}
+		}
+		return db.Transact(ctx, func(tx *store.Tx) error { return fence(ctx, tx) })
+	}
+	defer func() {
+		if unlock != nil {
+			unlock()
+		}
+	}()
+	var published bool
+	effect.BeforePublish = func(alreadyPublished bool) error {
+		published = alreadyPublished
+		if err := lock(); err != nil {
+			return err
+		}
+		return before(alreadyPublished)
+	}
+	if op.row.State == importop.StatePlanned && upgrade != nil && effect.Replaces {
+		retired := placement.RetiredName(effect.Destination, effect.ID)
+		if info, err := opened.Lstat(retired); err == nil && info.Mode().IsRegular() {
+			effect.Journal.Retired = true
+		}
+	}
+	effect.AttemptID = uuid.New()
+	if err := op.startPlacement(ctx, opened, &effect); err != nil {
+		return placement.Transfer{}, err
+	}
 	suppressWatch(root.ID, effect.Destination)
-	return commit(ctx, effect)
+	transfer, placeErr := commit(ctx, effect)
+	if placeErr == nil || errors.Is(placeErr, store.ErrStaleClaim) {
+		return transfer, placeErr
+	}
+	if upgrade != nil && !published && op.row.State != importop.StateCommitted {
+		if err := lock(); err != nil {
+			return placement.Transfer{}, errors.Join(placeErr, err)
+		}
+		if op.row.State == importop.StateRetired {
+			// Publication may have linked the new name before returning an
+			// error from sync or advancing the journal.
+			seen := op.evidence.Stage.Transfer.PublishedWitness
+			err := placement.VerifyWitness(ctx, opened, effect.Destination, effect.Fingerprint, &seen, false)
+			switch {
+			case err == nil:
+				published = true
+			case !errors.Is(err, placement.ErrConflict):
+				return placement.Transfer{}, errors.Join(placeErr, err)
+			}
+		}
+		if !published {
+			if err := RestoreUpgrade(upgrade); err != nil {
+				return placement.Transfer{}, errors.Join(placeErr, err)
+			}
+		}
+	}
+	if errors.Is(placeErr, placement.ErrConflict) {
+		if err := op.blockPlacement(ctx); err != nil {
+			return placement.Transfer{}, errors.Join(placeErr, err)
+		}
+	}
+	return transfer, placeErr
 }
 
 type PackEvidence interface {
@@ -199,12 +291,19 @@ func checkImportedSource(ctx context.Context, db *store.Store, rootReadLock sync
 	if err != nil {
 		return err
 	}
-	if files == nil {
-		return verifyCleanupPlacement(root, row.LibraryPath, row.SizeBytes)
+	witness, err := PlacementWitness(ctx, catalog, row.ID, row.ID)
+	if err != nil {
+		return err
 	}
-	return files.ReleaseSource(placement.Effect{ID: row.ID, Source: filepath.FromSlash(row.SourcePath),
+	effect := placement.Effect{ID: row.ID, Source: filepath.FromSlash(row.SourcePath),
 		Destination: filepath.FromSlash(row.LibraryPath), RootPath: root.Path, RootMarker: root.Marker,
-		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256}})
+		Fingerprint:   placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
+		SourceWitness: witness.SourceWitness, PublishedWitness: witness.PublishedWitness}
+	if files == nil {
+		return verifyImportPublication(ctx, ImportOpPlan{RootPath: root.Path, RootMarker: root.Marker,
+			Destination: effect.Destination, Fingerprint: effect.Fingerprint}, &effect.PublishedWitness)
+	}
+	return files.ReleaseSource(effect)
 }
 
 func verifyCleanupPlacement(root *ent.RootFolder, path string, size int64) error {

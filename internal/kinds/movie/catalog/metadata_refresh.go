@@ -46,7 +46,7 @@ func ApplyMovieMetadata(ctx context.Context, db *store.Store, root *ent.Metadata
 	if movie != nil {
 		projection, err = json.Marshal(movieDisplay{
 			OriginalTitle: movie.OriginalTitle, OriginalLanguage: movie.OriginalLanguage, Overview: movie.Overview, Tagline: movie.Tagline,
-			ImagePaths: movie.ImagePaths, Images: movie.Images, Rating: movie.Rating, ReleaseDates: movie.ReleaseDates.Results,
+			ImagePaths: movie.ImagePaths, Images: movie.Images, Rating: movie.Rating, ReleaseDate: movie.ReleaseDate, ReleaseDates: movie.ReleaseDates.Results,
 		})
 		if err != nil {
 			return false, nil, err
@@ -121,6 +121,7 @@ type movieDisplay struct {
 	tmdb.ImagePaths
 	tmdb.Rating
 	Images       tmdb.Images            `json:"images"`
+	ReleaseDate  string                 `json:"release_date,omitempty"`
 	ReleaseDates []tmdb.CountryReleases `json:"release_dates"`
 }
 

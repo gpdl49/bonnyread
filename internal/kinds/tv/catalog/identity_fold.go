@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"reflect"
 	"slices"
 	"strconv"
@@ -280,6 +281,9 @@ func (plan *TVFoldPlan) Apply(ctx context.Context, tx *store.Tx, at time.Time) e
 		return metadatarepo.PublishRekey(ctx, tx, "tv", plan.old.series.ID)
 	}
 	from, to := plan.old.series.ID, plan.target.series.ID
+	if err := importing.CheckCatalogueFold(ctx, tx, nil, []int64{from, to}); err != nil {
+		return err
+	}
 	for _, side := range []*localSeries{plan.old, plan.target} {
 		impact := store.AvailabilityImpact{}
 		for _, season := range side.rows.Seasons {
@@ -288,6 +292,9 @@ func (plan *TVFoldPlan) Apply(ctx context.Context, tx *store.Tx, at time.Time) e
 		if err := tx.BeforeAvailabilityChange(ctx, impact); err != nil {
 			return err
 		}
+	}
+	if err := metadatarepo.FenceTVFoldDownloads(ctx, tx, from, to); err != nil {
+		return err
 	}
 	if err := metadatarepo.PreserveTVPackTitle(ctx, tx, from, plan.old.series.Title); err != nil {
 		return err
@@ -306,6 +313,12 @@ func (plan *TVFoldPlan) Apply(ctx context.Context, tx *store.Tx, at time.Time) e
 		if err := tx.Catalog.Entity.DeleteOneID(id).Exec(ctx); err != nil {
 			return err
 		}
+	}
+	if err := metadatarepo.PreserveFoldTitle(ctx, tx, "tv", to, plan.old.series.Title, plan.target.series.Title); err != nil {
+		return err
+	}
+	if err := metadatarepo.ReanchorTVHolds(ctx, tx, to); err != nil {
+		return err
 	}
 	if err := metadatarepo.FoldEntityRows(ctx, tx, from, to, at); err != nil {
 		return err

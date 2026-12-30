@@ -23,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
@@ -116,6 +117,19 @@ func TestTVIdentityFold(t *testing.T) {
 		if _, err := downloadrow.AddDownloadTargets(ctx, db.Catalog, "active-episode", importSlots[from.ID].ID); err != nil {
 			t.Fatal(err)
 		}
+		db.Catalog.Download.Create().SetID("second-episode").SetReleaseTitle("Fixture second release").SetReleaseID("fixture-2").
+			SetNzbURL("https://example.invalid/nzb2").SetPhase(download.PhaseImporting).
+			SetRootFolderID("fold-root").SetLibraryPath("second.mkv").SetSourcePath("fixture/second.mkv").
+			SetSizeBytes(12).SetSha256("fixture-fingerprint").ExecX(ctx)
+		if _, err := downloadrow.AddDownloadTargets(ctx, db.Catalog, "second-episode", importSlots[to.ID].ID); err != nil {
+			t.Fatal(err)
+		}
+		at := time.Now()
+		hold := db.Catalog.PendingGrab.Create().SetItemID(importSlots[to.ID].ItemID).SetSlot("fold-slot").
+			SetTitle("Fixture episode candidate").SetReleaseKey("held").SetIndexerID("fixture").SetRelease(model.IndexerRelease{}).
+			SetSource(pendinggrab.SourceRss).SetReason(pendinggrab.ReasonDelay).SetFirstSeenAt(at).SetWindowStart(at).SetDueAt(at).
+			SetTitleSlotID(importSlots[to.ID].TitleSlotID).SetSeasonID(*lookupFixtureIdentity(t, db, "season", "201").EntityID).
+			SetItemSlotIds([]int64{importSlots[to.ID].ID}).SaveX(ctx)
 		db.Catalog.Download.Create().SetID("recorded-pack").SetReleaseTitle("Fixture pack").SetReleaseID("fixture-pack").
 			SetNzbURL("https://example.invalid/nzb").SetPhase(download.PhaseImported).ExecX(ctx)
 		pack := db.Catalog.TVPackDownload.Create().SetDownloadID("recorded-pack").SetReleaseID("fixture-pack").
@@ -194,6 +208,13 @@ func TestTVIdentityFold(t *testing.T) {
 		if id, err := downloadrow.DownloadItemID(ctx, db.Catalog, "active-episode"); err != nil || id != *lookupFixtureIdentity(t, db, "episode", "203").ItemID {
 			t.Fatalf("active episode target: %d, %v", id, err)
 		}
+		if slot, err := downloadrow.DownloadItemSlot(ctx, db.Catalog, "second-episode"); err != nil || slot != importSlots[from.ID].ID {
+			t.Fatalf("second pending download: %d, %v", slot, err)
+		}
+		if got := db.Catalog.PendingGrab.GetX(ctx, hold.ID); *got.SeasonID != *seasonFrom.EntityID ||
+			*got.TitleSlotID != importSlots[from.ID].TitleSlotID || len(got.ItemSlotIds) != 1 || got.ItemSlotIds[0] != importSlots[from.ID].ID {
+			t.Fatalf("held candidate did not follow the surviving slot and season: %+v", got)
+		}
 		recorded := db.Catalog.TVPackDownload.GetX(ctx, pack.ID)
 		if recorded.TitleSlotID != slots[from.ID].TitleSlotID || recorded.SeasonID != *seasonFrom.EntityID ||
 			recorded.OfferSnapshot.TitleSlotID != recorded.TitleSlotID || recorded.OfferSnapshot.SeasonID != recorded.SeasonID ||
@@ -239,6 +260,19 @@ func TestTVIdentityFold(t *testing.T) {
 		}
 		if got := db.Catalog.Download.GetX(ctx, "active-episode"); got.Phase != download.PhaseImported {
 			t.Fatalf("download phase after import: %s", got.Phase)
+		}
+		second := db.Catalog.Download.GetX(ctx, "second-episode")
+		if err := db.Transact(ctx, func(tx *store.Tx) error {
+			_, _, err := CompleteTVImport(ctx, tx, second.ID, second.Version, store.FileTransfer{})
+			if errors.Is(err, ErrTVImportSlotCovered) {
+				return downloadrow.TransitionDownload(ctx, tx.Catalog, second.ID, second.Version, second.Phase, download.PhaseImportBlocked, "slot_covered")
+			}
+			return fmt.Errorf("second import should be refused before recording: %w", err)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if data, err := os.ReadFile(filepath.Join(root, "finished.mkv")); err != nil || string(data) != "fixture file" {
+			t.Fatalf("first file after refusing a second import: %q, %v", data, err)
 		}
 
 	})

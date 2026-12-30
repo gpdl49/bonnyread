@@ -78,7 +78,7 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.tvAPI().GetSeasonSearch(ctx, call.JobID)
 	case "listTVSearchResults":
 		return app.tvAPI().SearchResults(ctx, call)
-	case "monitorMovie", "setMovieAvailability", "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch", "grabRelease", "grabTVRelease", "grabTVSeasonPack", "retryTVImport", "retryTVPackReservation", "reindexLibrary", "failDownload", "removeDownload", "ignoreDownload":
+	case "monitorMovie", "setMovieAvailability", "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch", "grabRelease", "grabTVRelease", "grabTVSeasonPack", "retryTVImport", "retryMovieImport", "retryTVPackReservation", "reindexLibrary", "failDownload", "removeDownload", "ignoreDownload":
 		return app.commandAPI().Mutate(ctx, call)
 	default:
 		return httpapi.Reply{}, problem(404, "not_found", "Operation not found")

@@ -87,6 +87,11 @@ func (api *MediaCommands) Mutate(ctx context.Context, call Call) (Reply, error) 
 				return workflow.Command{}, err
 			}
 		}
+		if call.Operation == "retryMovieImport" {
+			if err := api.movie.AuthorizeImportRetry(ctx, tx.Catalog, call.DownloadID); err != nil {
+				return workflow.Command{}, err
+			}
+		}
 		if call.Operation == "retryTVImport" {
 			if err := api.tv.AuthorizeImportRetry(ctx, tx.Catalog, call.DownloadID); err != nil {
 				return workflow.Command{}, err
@@ -129,6 +134,8 @@ func (api *MediaCommands) Mutate(ctx context.Context, call Call) (Reply, error) 
 					reply, err = api.tv.GrabRelease(ctx, tx, tvSearch, call.ResultID)
 				case "grabTVSeasonPack":
 					reply, err = api.tv.GrabSeasonPack(ctx, tx, seasonJob, call.ResultID)
+				case "retryMovieImport":
+					reply, err = api.movie.RetryImport(ctx, tx, audit, call.DownloadID, call.Version)
 				case "retryTVImport":
 					reply, err = api.tv.RetryImport(ctx, tx, audit, call.DownloadID, call.Version)
 				case "retryTVPackReservation":

@@ -7,11 +7,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
 )
 
 // MovieQueries plans the advertised ID tiers before title search. A title is
 // sent to generic search if the movie mode has no text parameter.
 func MovieQueries(movie Movie, caps Caps, overrides map[string][]string, categories []int) []url.Values {
+	title := titlekey.SearchText(movie.Title)
 	movieParams := searchParameters(caps, overrides, "movie")
 	var queries []url.Values
 	for _, key := range []string{"imdbid", "tmdbid"} {
@@ -33,15 +36,15 @@ func MovieQueries(movie Movie, caps Caps, overrides map[string][]string, categor
 	}
 	switch {
 	case slices.Contains(movieParams, "q"):
-		query := url.Values{"t": {"movie"}, "q": {movie.Title}}
+		query := url.Values{"t": {"movie"}, "q": {title}}
 		if slices.Contains(movieParams, "year") {
 			query.Set("year", strconv.Itoa(movie.Year))
 		} else {
-			query.Set("q", movie.Title+" "+strconv.Itoa(movie.Year))
+			query.Set("q", title+" "+strconv.Itoa(movie.Year))
 		}
 		queries = append(queries, query)
 	case slices.Contains(searchParameters(caps, overrides, "search"), "q"):
-		queries = append(queries, url.Values{"t": {"search"}, "q": {movie.Title + " " + strconv.Itoa(movie.Year)}})
+		queries = append(queries, url.Values{"t": {"search"}, "q": {title + " " + strconv.Itoa(movie.Year)}})
 	}
 	for _, query := range queries {
 		setCategories(query, categories)
@@ -55,6 +58,7 @@ type TVEpisode struct {
 	Title           string
 	TVDBID          int64 // Series ID.
 	Season, Episode int
+	AllowSpecial    bool
 	// Daily searches by AirDate: EpisodeInfo.air_date (yyyy-MM-dd), the local
 	// calendar date of first broadcast and never a UTC date.
 	Daily   bool
@@ -68,7 +72,7 @@ type TVEpisode struct {
 // It tries a TVDB series ID first and adds a title tier. A textual query
 // carries SxxEyy when the indexer lacks structured TV title search. The
 // caller still needs to validate the release against the requested episode.
-// Specials and absolute numbering need their own search criteria. A daily
+// Season zero uses the standard coordinates; absolute numbering needs its own criteria. A daily
 // episode is searched by air date instead (ACQ-079).
 func TVEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]string, categories []int) []url.Values {
 	queries := tvEpisodeQueries(episode, caps, overrides, categories)
@@ -90,11 +94,11 @@ func TVEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]strin
 }
 
 func tvEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]string, categories []int) []url.Values {
-	title := strings.TrimSpace(episode.Title)
+	title := titlekey.SearchText(episode.Title)
 	if episode.Daily {
 		return tvDailyQueries(title, episode, caps, overrides, categories)
 	}
-	if title == "" || episode.Season <= 0 || episode.Episode <= 0 {
+	if title == "" || episode.Season < 0 || episode.Season == 0 && !episode.AllowSpecial || episode.Episode <= 0 {
 		return nil
 	}
 	tv := searchParameters(caps, overrides, "tv")

@@ -26,6 +26,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
@@ -40,6 +41,10 @@ const (
 )
 
 func EligibleSearch(slot *ent.ItemSlot, now time.Time) bool {
+	return eligibleEpisodeSearch(slot, now, false)
+}
+
+func eligibleEpisodeSearch(slot *ent.ItemSlot, now time.Time, interactive bool) bool {
 	row := slot.Edges.Item
 	info := row.Edges.EpisodeInfo
 	if info == nil {
@@ -49,13 +54,19 @@ func EligibleSearch(slot *ent.ItemSlot, now time.Time) bool {
 	numbering := false
 	switch valueOf(placement.Edges.Title.SeriesType) {
 	case title.SeriesTypeStandard:
-		numbering = true
+		numbering = info.SeasonNumber >= 0
 	case title.SeriesTypeDaily:
 		_, numbering = dailyAirDate(info)
+		numbering = numbering && info.SeasonNumber > 0
 	}
-	return numbering && info.SeasonNumber > 0 && info.EpisodeNumber > 0 &&
-		!valueOf(placement.Edges.Title.UseSceneNumbering) && !info.UnverifiedScene &&
-		row.CatalogState == item.CatalogStateComplete && EpisodeView(now, row, info, slot).Wanted
+	if !numbering || info.EpisodeNumber <= 0 || valueOf(placement.Edges.Title.UseSceneNumbering) ||
+		info.UnverifiedScene || row.CatalogState != item.CatalogStateComplete {
+		return false
+	}
+	if interactive && info.SeasonNumber == 0 {
+		return slot.Monitored && placement.Monitored && slot.Coverage != itemslot.CoverageComplete
+	}
+	return EpisodeView(now, row, info, slot).Wanted
 }
 
 func tvDailyAmbiguousProblem() error {
@@ -63,7 +74,7 @@ func tvDailyAmbiguousProblem() error {
 }
 
 func (s *Search) CreateEpisodeSearch(ctx context.Context, tx *store.Tx, slot *ent.ItemSlot, requester string) (string, error) {
-	if !EligibleSearch(slot, s.clock()) {
+	if !eligibleEpisodeSearch(slot, s.clock(), true) {
 		return "", problem(http.StatusConflict, "conflict", "Search requires a wanted, aired standard or daily TV episode with verified numbering.")
 	}
 	if err := checkDailyIdentity(ctx, tx.Catalog, slot); errors.Is(err, ErrDailyAmbiguous) {
@@ -139,7 +150,7 @@ func (work searchAttempt) episode(ctx context.Context) error {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
 	slot := search.Edges.ItemSlot
-	if !EligibleSearch(slot, work.service.clock()) || time.Since(search.CreatedAt) > managed.IndexerSearchTTL {
+	if !eligibleEpisodeSearch(slot, work.service.clock(), !work.Job.Args.Automatic && work.Job.Args.TVRequestScope == nil) || time.Since(search.CreatedAt) > managed.IndexerSearchTTL {
 		return work.failTVSearch(ctx, search.ID, nil)
 	}
 	if scope := work.Job.Args.TVRequestScope; scope != nil {
@@ -165,7 +176,8 @@ func (work searchAttempt) episode(ctx context.Context) error {
 		return err
 	}
 	criteria := episodeCriteria(slot, series.Edges.Entity.Title, tvdbID)
-	eval, err := loadEpisodeEvaluation(ctx, work.service.engine, catalog, slot, criteria)
+	criteria.AllowSpecial = criteria.Season == 0
+	eval, err := loadEpisodeEvaluation(ctx, work.service.engine, catalog, slot, criteria, valueOf(series.Edges.Entity.Year))
 	if err != nil {
 		return err
 	}
@@ -344,7 +356,7 @@ func (s *Search) searchIndexer(ctx context.Context, row *ent.Indexer, episode ac
 	return result
 }
 
-func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, slot *ent.ItemSlot, episode acquisition.TVEpisode) (*episodeEvaluation, error) {
+func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, slot *ent.ItemSlot, episode acquisition.TVEpisode, year int) (*episodeEvaluation, error) {
 	now := time.Now()
 	profile, err := catalog.QualityProfile.Get(ctx, slot.Edges.TitleSlot.QualityProfileID)
 	if err != nil {
@@ -359,8 +371,8 @@ func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, cat
 		return nil, err
 	}
 	target := evaluate.Target{
-		Episode: &evaluate.EpisodeTarget{SeriesTitle: episode.Title, Aliases: aliases, Season: episode.Season, Episode: episode.Episode,
-			Daily: episode.Daily, AirDate: episode.AirDate},
+		Episode: &evaluate.EpisodeTarget{SeriesTitle: episode.Title, SeriesYear: year, Aliases: aliases, Season: episode.Season, Episode: episode.Episode,
+			Daily: episode.Daily, AirDate: episode.AirDate, AllowSpecial: slot.Monitored && episode.Season == 0},
 		Monitored: slot.Monitored, RuntimeMinutes: valueOf(slot.Edges.Item.RuntimeMin),
 	}
 	target.SizeDefinitions, err = profiles.MovieSizeDefinitions(ctx, catalog) // Both slots use the video quality family.

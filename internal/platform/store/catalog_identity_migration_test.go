@@ -10,7 +10,7 @@ import (
 func TestCatalogIdentityPopulatedUpgrade(t *testing.T) {
 	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
 		ctx, state := t.Context(), t.TempDir()
-		db, closeDB := openBeforeVersion(t, config, state, "20261231200300")
+		db, closeDB := openBeforeVersion(t, config, state, "20261231200400")
 		now := time.Now().UTC()
 		for _, statement := range []string{
 			`INSERT INTO entities (id,created_at,updated_at,kind,title,sort_title,clean_title,catalog_state)

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { minimumAvailabilityLabels, movieAvailabilityText } from '$lib/movie-availability';
   import { base } from '$app/paths';
+  import { holdAnchor } from '$lib/hold-anchor';
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
   import { connectivity } from '$lib/connectivity.svelte';
@@ -53,6 +54,7 @@
     adoptionMatchTone,
     downloadPhases,
     extraKindLabels,
+    releaseUnavailableLabel,
     settingsSourceLabels,
     settingsStatusLabels
   } from '$lib/workflow-labels';
@@ -136,13 +138,15 @@
   // The naming page is a hash view, so it loads nothing until it is opened and
   // the dashboard anchors keep working. Moving between views focuses the heading
   // or scrolls to the anchor once the target view has rendered.
+  let releaseAnchor = () => {};
   async function syncView() {
     const before = view;
+    releaseAnchor();
     hash = location.hash;
     if (before === view) return;
     await tick();
     const target = hash && view === 'dashboard' ? document.getElementById(hash.slice(1)) : undefined;
-    if (target) target.scrollIntoView();
+    if (target) releaseAnchor = holdAnchor(target);
     else heading?.focus();
   }
 
@@ -159,6 +163,7 @@
     window.addEventListener('hashchange', syncView);
     return () => {
       window.removeEventListener('hashchange', syncView);
+      releaseAnchor();
       dashboard.dispose();
     };
   });
@@ -526,13 +531,21 @@
                       <span class="subtle">Revision {download.version}</span>
                     </div>
                     <strong>{download.releaseTitle}</strong>
-                    {#if download.detail}<p class="detail"><code>{download.detail}</code></p>{/if}
+                    {#if download.detail === 'release_unavailable'}
+                      <p class="detail">{releaseUnavailableLabel}</p>
+                    {:else if download.detail}<p class="detail"><code>{download.detail}</code></p>{/if}
                     <TorrentState {download} />
                     {#if can(security.principal, 'activity:delete') && !['imported', 'failed', 'abandoned'].includes(download.phase)}
                       <DownloadActions {download} {busy}
                         onfail={(options) => dashboard.failDownload(download, options)}
                         onremove={(options) => dashboard.removeDownload(download, options)}
                         onignore={() => dashboard.ignoreDownload(download)} />
+                    {/if}
+                    {#if can(security.principal, 'library:execute:import') &&
+                      (download.phase === 'import_blocked' || (download.phase === 'imported' && download.detail === 'library_cleanup_conflict'))}
+                      <button class="button secondary" disabled={busy} onclick={() => dashboard.retryMovieImport(download)}>
+                        {download.phase === 'imported' ? 'Retry cleanup' : 'Retry import'}
+                      </button>
                     {/if}
                     {#if download.clientId || download.heldClientId}
                       <dl class="facts">

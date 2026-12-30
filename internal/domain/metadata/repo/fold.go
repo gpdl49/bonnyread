@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
@@ -176,6 +178,29 @@ func attachTitle(ctx context.Context, row *ent.Title, kind string, id int64) err
 	return update.SetEntityID(id).Exec(ctx)
 }
 
+// PreserveFoldTitle keeps the former canonical title available to release
+// matching. It is distinct from an unreviewed provider-supplied alias.
+func PreserveFoldTitle(ctx context.Context, tx *store.Tx, kind string, to int64, oldName, name string) error {
+	key := catalogrow.CleanTitle(oldName)
+	if key == "" || key == catalogrow.CleanTitle(name) {
+		return nil
+	}
+	create := tx.Catalog.AltTitle.Create().SetTitle(oldName).SetCleanTitle(key).SetSource(alttitle.SourceMerged).SetUsage(alttitle.UsageAll)
+	query := tx.Catalog.AltTitle.Query().Where(alttitle.CleanTitleEQ(key), alttitle.SourceEQ(alttitle.SourceMerged), alttitle.SeasonScopeIsNil())
+	if kind == "movie" {
+		create.SetItemID(to)
+		query.Where(alttitle.ItemIDEQ(to))
+	} else {
+		create.SetEntityID(to)
+		query.Where(alttitle.EntityIDEQ(to))
+	}
+	exists, err := query.Exist(ctx)
+	if err != nil || exists {
+		return err
+	}
+	return create.Exec(ctx)
+}
+
 // FoldItem moves an item and its operational references. The caller chooses
 // the surviving catalogue item before invoking it.
 func FoldItem(ctx context.Context, tx *store.Tx, from, to int64, at time.Time) error {
@@ -247,23 +272,33 @@ func foldItem(ctx context.Context, tx *store.Tx, from, to int64, at time.Time, s
 		SELECT download_id FROM download_targets WHERE item_id IN (?, ?)) AND phase NOT IN ('imported','failed','abandoned')`, from, to); err != nil {
 		return err
 	}
+	if err := foldGrabSlots(ctx, tx, from, to); err != nil {
+		return err
+	}
 	if err := moveReferences(ctx, tx, from, to,
 		keyReference{table: "alt_titles", column: "item_id"},
 		keyReference{table: "editions", column: "item_id"},
 		keyReference{table: "item_slots", column: "item_id"},
 		keyReference{table: "download_targets", column: "item_id"},
 		keyReference{table: "pending_grabs", column: "item_id", keys: []string{"slot", "release_key"}, timestamp: true},
-		keyReference{table: "grab_slots", column: "item_id", keys: []string{"slot"}},
 		keyReference{table: "grab_decisions", column: "item_id"},
 		keyReference{table: "release_decisions", column: "item_id"},
 		keyReference{table: "searches", column: "item_id"},
 		keyReference{table: "unmapped_files", column: "item_id"},
-		keyReference{table: "search_intents", column: "item_id"},
+
 		keyReference{table: "search_ledgers", column: "item_id", keys: []string{"slot_definition_id"}, timestamp: true},
 		keyReference{table: "blocklists", column: "item_id"},
 		keyReference{table: "issues", column: "item_id"},
 		keyReference{table: "exclusions", column: "item_id", unique: true, timestamp: true},
 	); err != nil {
+		return err
+	}
+	if err := foldSearchWork(ctx, tx, from, to, at); err != nil {
+		return err
+	}
+	// No placement journal is active. A replacement chosen for the old
+	// incumbents may now name an unmapped file, so plan retirement again.
+	if _, err := foldExec(ctx, tx, "UPDATE download_targets SET retire = NULL WHERE item_id = ? AND outcome = 'pending'", to); err != nil {
 		return err
 	}
 	if err := moveSnapshotIDs(ctx, tx, from, to, []snapshotIDs{{"release_decisions", "item_ids"}, {"release_decisions", "gain_item_ids"}}); err != nil {
@@ -321,6 +356,58 @@ func keepTVSlotFile(ctx context.Context, tx *store.Tx, losing, kept int64) error
 		}
 	}
 	return nil
+}
+
+// One GrabSlot serializes arbitration for a logical slot. The older lock
+// row represents the combined slot, with a version above both prior claims.
+// Each live reservation is a separate DownloadTarget and moves independently.
+func foldGrabSlots(ctx context.Context, tx *store.Tx, from, to int64) error {
+	if _, err := foldExec(ctx, tx, `UPDATE grab_slots AS g SET version = 1 + (SELECT max(other.version)
+		FROM grab_slots other WHERE other.item_id IN (?, ?) AND other.slot = g.slot)
+		WHERE g.item_id IN (?, ?)`, from, to, from, to); err != nil {
+		return err
+	}
+	return moveReferences(ctx, tx, from, to, keyReference{table: "grab_slots", column: "item_id", keys: []string{"slot"}})
+}
+
+func foldSearchWork(ctx context.Context, tx *store.Tx, from, to int64, at time.Time) error {
+	if _, err := foldExec(ctx, tx, `UPDATE search_intents AS q SET state = 'dropped', dedupe_key = NULL, finished_at = ?,
+		outcome = '{"result":"dropped","reason":"catalogue_merged"}'
+		WHERE q.item_id IN (?, ?) AND q.state IN ('queued','dispatched') AND EXISTS (
+			SELECT 1 FROM search_intents AS other WHERE other.item_id IN (?, ?) AND other.item_id <> q.item_id
+			AND other.slot_definition_id = q.slot_definition_id AND other.state IN ('queued','dispatched')
+			AND (other.created_at < q.created_at OR (other.created_at = q.created_at AND other.id < q.id)))`, at, from, to, from, to); err != nil {
+		return err
+	}
+	// Move both the target and its unique open key in the same statement.
+	if _, err := foldExec(ctx, tx, `UPDATE search_intents SET item_id = ?, dedupe_key = CASE
+		WHEN dedupe_key IS NOT NULL THEN CAST(? AS text) || ':' || slot_definition_id || ':' || lane ELSE NULL END
+		WHERE item_id = ?`, to, to, from); err != nil {
+		return err
+	}
+	_, err := foldExec(ctx, tx, `UPDATE search_intents SET not_before = NULL WHERE item_id = ? AND state = 'queued'`, to)
+	return err
+}
+
+// FenceTVFoldDownloads invalidates plans read before either series changed,
+// including packs and episodes that move without a slot collision.
+func FenceTVFoldDownloads(ctx context.Context, tx *store.Tx, from, to int64) error {
+	_, err := foldExec(ctx, tx, `UPDATE downloads SET version = version + 1
+		WHERE phase NOT IN ('imported','failed','abandoned') AND id IN (
+			SELECT d.download_id FROM download_targets d JOIN items i ON i.id = d.item_id
+			JOIN entities s ON s.id = i.container_id WHERE s.parent_id IN (?, ?)
+			UNION
+			SELECT p.download_id FROM tv_pack_downloads p JOIN entities s ON s.id = p.season_id
+			WHERE s.parent_id IN (?, ?))`, from, to, from, to)
+	return err
+}
+
+// ReanchorTVHolds moves held candidates to their episode's canonical season.
+func ReanchorTVHolds(ctx context.Context, tx *store.Tx, seriesID int64) error {
+	_, err := foldExec(ctx, tx, `UPDATE pending_grabs AS p SET season_id = (SELECT season_id FROM episode_infos WHERE id = p.item_id)
+		WHERE p.season_id IS NOT NULL AND p.item_id IN (SELECT e.id FROM episode_infos e JOIN entities s ON s.id = e.season_id WHERE s.parent_id = ?)`,
+		seriesID)
+	return err
 }
 
 func moveIntents(ctx context.Context, tx *store.Tx, column, oldKey, newKey string, from, to int64) error {
