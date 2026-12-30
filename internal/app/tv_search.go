@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"errors"
 	"net/http"
@@ -314,16 +316,16 @@ func (work attempt) finishTVSearch(ctx context.Context, tx *store.Tx, id string,
 		if result.outcome.Outcome == "skipped" {
 			continue
 		}
-		if err := currentIndexer(ctx, tx.Catalog, result.row); errors.Is(err, errIndexerChanged) {
+		if err := managed.CurrentIndexer(ctx, tx.Catalog, result.row); errors.Is(err, managed.ErrIndexerChanged) {
 			continue
 		} else if err != nil {
 			return err
 		}
-		state, err := indexerState(ctx, tx.Catalog, result.row.ID)
+		state, err := managed.IndexerState(ctx, tx.Catalog, result.row.ID)
 		if err != nil {
 			return err
 		}
-		if err := work.app.recordIndexerOutcome(ctx, tx, state.ID, "search", result.err); err != nil {
+		if err := work.app.managed.RecordIndexerOutcome(ctx, tx, state.ID, "search", result.err); err != nil {
 			return err
 		}
 		if status == tvsearch.StateSucceeded {
@@ -348,12 +350,12 @@ func (work attempt) finishTVSearch(ctx context.Context, tx *store.Tx, id string,
 func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode acquisition.TVEpisode, eval *movieEvaluation, automatic bool) indexerSearchResult {
 	const purpose = "interactive"
 	result := indexerSearchResult{row: row, releases: []model.Release{}}
-	if state := row.Edges.State; state != nil && indexerFacetBlocked(state.Facets["search"], time.Now()) {
+	if state := row.Edges.State; state != nil && managed.IndexerFacetBlocked(state.Facets["search"], time.Now()) {
 		facet := state.Facets["search"]
 		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_unavailable", Class: facet.Class, RetryAt: facet.Until}
 		return result
 	}
-	caps, err := app.indexerCaps(ctx, row, purpose, false)
+	caps, err := app.managed.IndexerCaps(ctx, row, purpose, false)
 	if err != nil {
 		result.outcome, result.err = indexerOutcome(err, 0), err
 		return result
@@ -364,7 +366,7 @@ func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode a
 		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "unsupported_tv_search"}
 		return result
 	}
-	client, err := app.outboundIndexer(ctx, row, purpose)
+	client, err := app.managed.OutboundIndexer(ctx, row, purpose)
 	if err != nil {
 		result.outcome, result.err = indexerOutcome(err, 0), err
 		return result

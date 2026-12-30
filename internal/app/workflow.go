@@ -189,7 +189,7 @@ func (work attempt) search(ctx context.Context) error {
 	if len(indexers) > 0 || work.job.Args.Automatic {
 		return work.searchManaged(ctx, movie, indexers)
 	}
-	found, err := work.app.acquisition.Search(ctx, acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year})
+	found, err := work.app.managed.LegacyIndexer().Search(ctx, acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year})
 	if err != nil {
 		return err
 	}

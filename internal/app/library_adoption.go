@@ -95,7 +95,7 @@ func (app *App) scanLibraryAdoption(ctx context.Context) (httpapi.Reply, error) 
 func (app *App) resolveAdoptionProposals(ctx context.Context, candidates []gen.LibraryAdoptionCandidate) {
 	lookup, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	catalog, err := app.acquisition.CatalogMovie(lookup)
+	catalog, err := app.managed.LegacyIndexer().CatalogMovie(lookup)
 	if err != nil {
 		return
 	}

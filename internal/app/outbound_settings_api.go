@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"errors"
 
@@ -11,7 +13,6 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition/egress"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -228,35 +229,22 @@ func indexerAssignment(row *ent.Indexer) gen.OutboundIndexerAssignment {
 }
 
 func (app *App) GetIndexerOutboundAssignment(ctx context.Context, id string) (gen.OutboundIndexerAssignment, error) {
-	row, err := readIndexer(ctx, app.store.Catalog, id)
+	row, err := managed.ReadIndexer(ctx, app.store.Catalog, id)
 	if err != nil {
-		return gen.OutboundIndexerAssignment{}, err
+		return gen.OutboundIndexerAssignment{}, httpapi.ManagedProblem(err)
 	}
 	return indexerAssignment(row), nil
 }
 
-func (app *App) UpdateIndexerOutboundAssignment(ctx context.Context, id, tag string, input gen.OutboundIndexerAssignmentUpdate) (out gen.OutboundIndexerAssignment, err error) {
-	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
-		row, err := readIndexer(ctx, tx.Catalog, id)
-		if err != nil {
-			return err
-		}
-		if err := checkOutboundVersion(tag, row.Version); err != nil {
-			return err
-		}
+func (app *App) UpdateIndexerOutboundAssignment(ctx context.Context, id, tag string, input gen.OutboundIndexerAssignmentUpdate) (gen.OutboundIndexerAssignment, error) {
+	row, err := app.managed.AssignOutbound(ctx, id, tag, func(row *ent.Indexer) {
 		applyOutboundID(&row.ProxyID, input.ProxyId)
 		applyOutboundID(&row.SolverID, input.SolverId)
-		saved, err := egress.AssignOutbound(ctx, tx, row, func(ctx context.Context, tx *store.Tx, saved *ent.Indexer) error {
-			_, err := app.store.Queue.InsertTx(ctx, tx.SQL, indexerCapsArgs{ID: id, Version: saved.Version}, nil)
-			return err
-		})
-		if err != nil {
-			return outboundProblem(err)
-		}
-		out = indexerAssignment(saved)
-		return publishIndexerChange(ctx, tx, audit, id, "outbound_assigned")
 	})
-	return out, err
+	if row == nil {
+		return gen.OutboundIndexerAssignment{}, outboundProblem(httpapi.ManagedProblem(err))
+	}
+	return indexerAssignment(row), outboundProblem(httpapi.ManagedProblem(err))
 }
 
 func notificationAssignment(row *ent.NotificationTarget) gen.OutboundNotificationAssignment {

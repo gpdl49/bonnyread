@@ -1,8 +1,9 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -17,7 +18,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
 // Schedule keys of the platform scheduler (PLT-046).
@@ -25,26 +25,7 @@ const (
 	housekeepingScheduleKey = "system:housekeeping"
 	// retiredAutomaticScheduleKey was the 15-minute automatic movie search.
 	retiredAutomaticScheduleKey = "system:indexer.automatic"
-	rssJitterPct                = 20
 )
-
-func rssScheduleKey(indexerID string) string { return "rss:indexer:" + indexerID }
-
-// ircRSSMultiplier stretches an indexer's RSS interval while its IRC facet is
-// ok, because announces already deliver new releases (ACQ-095, OPN-004).
-const ircRSSMultiplier = 4
-
-func rssSchedule(row *ent.Indexer, ircOK bool) schedule.Def {
-	minutes := row.RssIntervalMinutes
-	if ircOK {
-		minutes *= ircRSSMultiplier
-	}
-	return schedule.Def{
-		Key: rssScheduleKey(row.ID), Kind: indexerRSSArgs{}.Kind(), Args: indexerRSSArgs{ID: row.ID},
-		SpecKind: schedule.Interval, Spec: fmt.Sprintf("%dm", minutes), JitterPct: rssJitterPct,
-		Overlap: schedule.Skip, OwnerType: "indexer", OwnerID: row.ID,
-	}
-}
 
 // newScheduler registers the job kinds this build schedules, with their
 // bounds (PLT-053).
@@ -60,7 +41,7 @@ func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
 
 func scheduledJobKinds() []schedule.Kind {
 	return []schedule.Kind{
-		{Name: indexerRSSArgs{}.Kind(), MinInterval: 10 * time.Minute},
+		{Name: managed.IndexerRSSArgs{}.Kind(), MinInterval: 10 * time.Minute},
 		{Name: housekeeping.ParentKind, Priority: schedule.PriorityBackground},
 		notify.AlertsScheduleKind(),
 		health.ScheduleKind(),
@@ -185,7 +166,7 @@ func (app *App) reconcileRSSSchedules(ctx context.Context, tx *store.Tx) error {
 		return err
 	}
 	for _, row := range rows {
-		if err := app.syncIndexerSchedule(ctx, tx, row); err != nil {
+		if err := app.managed.SyncIndexerSchedule(ctx, tx, row); err != nil {
 			return err
 		}
 	}

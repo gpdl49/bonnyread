@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"context"
@@ -16,35 +16,35 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
 )
 
-var errIndexerChanged = errors.New("indexer settings changed")
+var ErrIndexerChanged = errors.New("indexer settings changed")
 
-func indexerState(ctx context.Context, catalog *ent.Client, id string) (*ent.IndexerState, error) {
+func IndexerState(ctx context.Context, catalog *ent.Client, id string) (*ent.IndexerState, error) {
 	return catalog.IndexerState.Query().Where(indexerstate.IndexerIDEQ(id)).Only(ctx)
 }
 
-func currentIndexer(ctx context.Context, catalog *ent.Client, row *ent.Indexer) error {
+func CurrentIndexer(ctx context.Context, catalog *ent.Client, row *ent.Indexer) error {
 	current, err := catalog.Indexer.Get(ctx, row.ID)
 	switch {
 	case ent.IsNotFound(err):
-		return errIndexerChanged
+		return ErrIndexerChanged
 	case err != nil:
 		return err
 	case current.Version != row.Version:
-		return errIndexerChanged
+		return ErrIndexerChanged
 	default:
 		return nil
 	}
 }
 
-// appLimiter holds the node's rate limiter. It is rebuilt if the store is
+// indexerLimiter holds the node's rate limiter. It is rebuilt if the store is
 // replaced.
-type appLimiter struct {
+type indexerLimiter struct {
 	mu      sync.Mutex
 	db      *sql.DB
 	limiter *ratelimit.Limiter
 }
 
-func (app *App) rateLimiter() *ratelimit.Limiter {
+func (app *Service) RateLimiter() *ratelimit.Limiter {
 	app.limits.mu.Lock()
 	defer app.limits.mu.Unlock()
 	if db := app.store.State.DB; app.limits.db != db {
@@ -68,12 +68,12 @@ const (
 // does not reset recent usage.
 var indexerWindows = map[string]time.Duration{"hour": time.Hour, "day": ratelimit.Day}
 
-func indexerRateKey(id string) string { return "acq:indexer:" + id }
+func IndexerRateKey(id string) string { return "acq:indexer:" + id }
 
 // indexerRateConfig describes an indexer's spacing, query and grab budgets and
 // the queries reserved for RSS polls (ACQ-064 to ACQ-066).
-func indexerRateConfig(row *ent.Indexer) ratelimit.KeyConfig {
-	config := ratelimit.KeyConfig{Key: indexerRateKey(row.ID), Scope: ratelimit.Global,
+func IndexerRateConfig(row *ent.Indexer) ratelimit.KeyConfig {
+	config := ratelimit.KeyConfig{Key: IndexerRateKey(row.ID), Scope: ratelimit.Global,
 		Interval: nativeMinInterval(row, time.Duration(row.Limits.MinIntervalSeconds)*time.Second)}
 	for _, budget := range []struct {
 		kind, window string
@@ -138,17 +138,17 @@ func indexerLane(purpose string) (lane, kind string) {
 // class (interactive, rss, automatic, backlog or grab) the indexer's budget
 // admits now, and when it next frees capacity. n is -1 when no budget limits
 // the class. It consumes nothing.
-func (app *App) IndexerBudget(ctx context.Context, indexerID, class string) (int, time.Time, error) {
+func (app *Service) IndexerBudget(ctx context.Context, indexerID, class string) (int, time.Time, error) {
 	row, err := app.store.Catalog.Indexer.Get(ctx, indexerID)
 	if err != nil {
 		return 0, time.Time{}, err
 	}
-	limiter := app.rateLimiter()
-	if err := limiter.Register(ctx, indexerRateConfig(row)); err != nil {
+	limiter := app.RateLimiter()
+	if err := limiter.Register(ctx, IndexerRateConfig(row)); err != nil {
 		return 0, time.Time{}, err
 	}
 	lane, kind := indexerLane(class)
-	return limiter.Available(ctx, indexerRateKey(row.ID), lane, kind+".hour", kind+".day")
+	return limiter.Available(ctx, IndexerRateKey(row.ID), lane, kind+".hour", kind+".day")
 }
 
 // indexerBudgetClasses are the budget classes of IndexerBudget.
@@ -157,20 +157,20 @@ var indexerBudgetClasses = []string{"interactive", "rss", "automatic", "backlog"
 // indexerBudgets reads every indexer's remaining budget by class for
 // bonnyread_acquisition_budget_remaining (ACQ-070). It consumes nothing; a
 // class without a limit is left out.
-func (app *App) indexerBudgets(ctx context.Context) (map[metrics.BudgetKey]int, error) {
+func (app *Service) IndexerBudgets(ctx context.Context) (map[metrics.BudgetKey]int, error) {
 	rows, err := app.store.Catalog.Indexer.Query().All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	limiter := app.rateLimiter()
+	limiter := app.RateLimiter()
 	budgets := map[metrics.BudgetKey]int{}
 	for _, row := range rows {
-		if err := limiter.Register(ctx, indexerRateConfig(row)); err != nil {
+		if err := limiter.Register(ctx, IndexerRateConfig(row)); err != nil {
 			return nil, err
 		}
 		for _, class := range indexerBudgetClasses {
 			lane, kind := indexerLane(class)
-			n, _, err := limiter.Available(ctx, indexerRateKey(row.ID), lane, kind+".hour", kind+".day")
+			n, _, err := limiter.Available(ctx, IndexerRateKey(row.ID), lane, kind+".hour", kind+".day")
 			if err != nil {
 				return nil, err
 			}
@@ -191,15 +191,15 @@ func budgetWindow(window string) int64 {
 
 // reserveIndexerRequest takes a slot and budget from the shared rate limiter
 // and waits for the slot.
-func (app *App) reserveIndexerRequest(ctx context.Context, row *ent.Indexer, purpose string) (time.Time, error) {
-	if err := currentIndexer(ctx, app.store.Catalog, row); err != nil {
+func (app *Service) ReserveIndexerRequest(ctx context.Context, row *ent.Indexer, purpose string) (time.Time, error) {
+	if err := CurrentIndexer(ctx, app.store.Catalog, row); err != nil {
 		return time.Time{}, err
 	}
-	limiter := app.rateLimiter()
+	limiter := app.RateLimiter()
 	// SQLite keeps the limiter's cooldown in memory (PLT-132), so the indexer
 	// state is what carries it over a restart. PostgreSQL uses its own clock.
 	if !app.store.IsPostgres() {
-		state, err := indexerState(ctx, app.store.Catalog, row.ID)
+		state, err := IndexerState(ctx, app.store.Catalog, row.ID)
 		if err != nil {
 			return time.Time{}, err
 		}
@@ -211,11 +211,11 @@ func (app *App) reserveIndexerRequest(ctx context.Context, row *ent.Indexer, pur
 			return time.Time{}, &acquisition.RequestError{Class: "rate_limited", RetryAt: time.UnixMilli(state.CooldownMs)}
 		}
 	}
-	if err := limiter.Register(ctx, indexerRateConfig(row)); err != nil {
+	if err := limiter.Register(ctx, IndexerRateConfig(row)); err != nil {
 		return time.Time{}, err
 	}
 	lane, kind := indexerLane(purpose)
-	reservation, err := limiter.AcquireQuotas(ctx, indexerRateKey(row.ID), lane, kind+".hour", kind+".day")
+	reservation, err := limiter.AcquireQuotas(ctx, IndexerRateKey(row.ID), lane, kind+".hour", kind+".day")
 	return reservation.Slot, indexerDenial(err)
 }
 
@@ -240,7 +240,7 @@ func indexerDenial(err error) error {
 
 // cooldownIndexer stops every node's requests after the indexer answered that
 // it is rate limited (ACQ-064, PLT-131).
-func (app *App) cooldownIndexer(ctx context.Context, row *ent.Indexer, outcome error) error {
+func (app *Service) CooldownIndexer(ctx context.Context, row *ent.Indexer, outcome error) error {
 	var upstream *acquisition.RequestError
 	var ours *ratelimit.ErrCooldown
 	if !errors.As(outcome, &upstream) || upstream.Class != "rate_limited" || errors.As(outcome, &ours) {
@@ -250,25 +250,25 @@ func (app *App) cooldownIndexer(ctx context.Context, row *ent.Indexer, outcome e
 	if !upstream.RetryAt.IsZero() {
 		length = time.Until(upstream.RetryAt)
 	}
-	return app.rateLimiter().Cooldown(context.WithoutCancel(ctx), indexerRateKey(row.ID), length, "indexer rate limit")
+	return app.RateLimiter().Cooldown(context.WithoutCancel(ctx), IndexerRateKey(row.ID), length, "indexer rate limit")
 }
 
-func (app *App) indexerRequest(ctx context.Context, row *ent.Indexer, purpose string, request func() error) error {
+func (app *Service) IndexerRequest(ctx context.Context, row *ent.Indexer, purpose string, request func() error) error {
 	for attempt := range 3 {
-		if err := app.awaitIndexerSlot(ctx, row, purpose); err != nil {
+		if err := app.AwaitIndexerSlot(ctx, row, purpose); err != nil {
 			return err
 		}
 		started := time.Now()
 		err := request()
-		observeIndexerRequest(row.ID, purpose, err, time.Since(started))
-		if cooldownErr := app.cooldownIndexer(ctx, row, err); cooldownErr != nil {
+		ObserveIndexerRequest(row.ID, purpose, err, time.Since(started))
+		if cooldownErr := app.CooldownIndexer(ctx, row, err); cooldownErr != nil {
 			return errors.Join(err, cooldownErr)
 		}
 		var upstream *acquisition.RequestError
 		if !errors.As(err, &upstream) || upstream.Class != "transient" || attempt == 2 {
 			return err
 		}
-		if err := waitIndexer(ctx, time.Duration(100<<attempt)*time.Millisecond); err != nil {
+		if err := WaitIndexer(ctx, time.Duration(100<<attempt)*time.Millisecond); err != nil {
 			return err
 		}
 	}
@@ -279,7 +279,7 @@ func (app *App) indexerRequest(ctx context.Context, row *ent.Indexer, purpose st
 // bonnyread_acquisition_requests_total and _request_seconds (ACQ-117). A
 // failure that is not a classified tracker error counts as transient, as
 // recordIndexerOutcome treats a deadline.
-func observeIndexerRequest(indexerID, purpose string, err error, elapsed time.Duration) {
+func ObserveIndexerRequest(indexerID, purpose string, err error, elapsed time.Duration) {
 	class := ""
 	if err != nil {
 		class = "transient"
@@ -288,11 +288,11 @@ func observeIndexerRequest(indexerID, purpose string, err error, elapsed time.Du
 			class = upstream.Class
 		}
 	}
-	series.AcquisitionRequest(indexerID, indexerFacet(purpose), class, elapsed)
+	series.AcquisitionRequest(indexerID, IndexerFacet(purpose), class, elapsed)
 }
 
 // indexerFacet is the facet a request purpose uses (ACQ glossary).
-func indexerFacet(purpose string) string {
+func IndexerFacet(purpose string) string {
 	switch purpose {
 	case "rss":
 		return "rss"
@@ -303,15 +303,15 @@ func indexerFacet(purpose string) string {
 	}
 }
 
-func (app *App) awaitIndexerSlot(ctx context.Context, row *ent.Indexer, purpose string) error {
-	if _, err := app.reserveIndexerRequest(ctx, row, purpose); err != nil {
+func (app *Service) AwaitIndexerSlot(ctx context.Context, row *ent.Indexer, purpose string) error {
+	if _, err := app.ReserveIndexerRequest(ctx, row, purpose); err != nil {
 		return err
 	}
 	// A configuration edit can occur while a queued slot is waiting.
-	return currentIndexer(ctx, app.store.Catalog, row)
+	return CurrentIndexer(ctx, app.store.Catalog, row)
 }
 
-func waitIndexer(ctx context.Context, delay time.Duration) error {
+func WaitIndexer(ctx context.Context, delay time.Duration) error {
 	if delay <= 0 {
 		return ctx.Err()
 	}

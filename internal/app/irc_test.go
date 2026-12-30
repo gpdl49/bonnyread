@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"encoding/json"
 	"slices"
@@ -177,7 +179,7 @@ func TestIRCNetworkLifecycle(t *testing.T) {
 		return err == nil && n.State == string(irc.StateConnected) && n.HolderNode != ""
 	})
 	waitForIRC(t, func() bool {
-		ix, err := readIndexer(ctx, app.store.Catalog, row.Id.String())
+		ix, err := managed.ReadIndexer(ctx, app.store.Catalog, row.Id.String())
 		return err == nil && ix.Edges.State.Facets["irc"].State == "ok"
 	})
 	srv.Say(channel.Name, channel.Announcers[0], ircAnnounceLine("555001", "Another Invented Show S01E01 720p WEB H264-GRP"))
@@ -217,7 +219,7 @@ func TestIRCNetworkLifecycle(t *testing.T) {
 	if err != nil || n.State != string(irc.StateStopped) || n.HolderNode != "" {
 		t.Fatalf("network after stop %+v %v", n, err)
 	}
-	ix, _ := readIndexer(ctx, app.store.Catalog, row.Id.String())
+	ix, _ := managed.ReadIndexer(ctx, app.store.Catalog, row.Id.String())
 	if _, ok := ix.Edges.State.Facets["irc"]; ok {
 		t.Fatalf("irc facet after stop %+v", ix.Edges.State.Facets)
 	}

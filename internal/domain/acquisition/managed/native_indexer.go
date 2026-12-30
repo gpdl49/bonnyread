@@ -1,4 +1,4 @@
-package app
+package managed
 
 import (
 	"context"
@@ -7,8 +7,6 @@ import (
 	"net/url"
 	"time"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/native"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/native/drivers"
@@ -34,7 +32,7 @@ type nativeIndexer struct {
 
 var _ acquisition.IndexerDriver = (*nativeIndexer)(nil)
 
-func (app *App) nativeIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, beforeReplay func(context.Context) error) (*nativeIndexer, error) {
+func (app *Service) nativeIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, beforeReplay func(context.Context) error) (*nativeIndexer, error) {
 	driver, ok := drivers.Lookup(row.DefinitionID)
 	if !ok {
 		return nil, &acquisition.RequestError{Class: "definition"}
@@ -109,19 +107,19 @@ func (n *nativeIndexer) CloseIdleConnections() {
 
 // testNativeIndexer checks the credentials with the driver's own test call,
 // as caps come from code (ACQ-072).
-func (app *App) testNativeIndexer(ctx context.Context, row *ent.Indexer) error {
-	driver, err := app.outboundIndexer(ctx, row, "interactive")
+func (app *Service) testNativeIndexer(ctx context.Context, row *ent.Indexer) error {
+	driver, err := app.OutboundIndexer(ctx, row, "interactive")
 	if err != nil {
 		return nativeTestProblem(err)
 	}
 	defer driver.CloseIdleConnections()
 	n := driver.(*nativeIndexer)
-	testErr := app.indexerRequest(ctx, row, "interactive", func() error { return n.tracker.Test(ctx) })
+	testErr := app.IndexerRequest(ctx, row, "interactive", func() error { return n.tracker.Test(ctx) })
 	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
 		if row.Edges.State == nil {
 			return nil
 		}
-		return app.recordIndexerOutcome(ctx, tx, row.Edges.State.ID, "api", testErr)
+		return app.RecordIndexerOutcome(ctx, tx, row.Edges.State.ID, "api", testErr)
 	}); err != nil {
 		return err
 	}
@@ -138,7 +136,7 @@ func nativeTestProblem(err error) error {
 	case errors.As(err, &upstream) && upstream.Class == "definition":
 		return problem(422, "definition_error", "The native driver cannot use these settings.")
 	case errors.As(err, &upstream) && (upstream.Class == "rate_limited" || upstream.Class == "budget_denied" || upstream.Class == "spacing"):
-		return &httpapi.IndexerTestLimited{RetryAt: upstream.RetryAt}
+		return &IndexerTestLimited{RetryAt: upstream.RetryAt}
 	default:
 		return problem(503, "provider_unavailable", "Could not reach the indexer.")
 	}
@@ -167,30 +165,11 @@ func validateNativeIndexer(row *ent.Indexer) error {
 	return nil
 }
 
-func (app *App) ListNativeIndexerDrivers(context.Context) ([]gen.NativeIndexerDriver, error) {
-	result := []gen.NativeIndexerDriver{}
-	for _, d := range drivers.All() {
-		item := gen.NativeIndexerDriver{Id: d.ID, Name: d.Name, BaseUrl: d.BaseURL, Protocol: "torrent",
-			Supersedes: append([]string{}, d.Supersedes...), Assumptions: append([]string{}, d.Assumptions...),
-			RequestDelaySeconds: float32(d.Delay().Seconds()), Settings: []gen.NativeIndexerSetting{}}
-		for _, s := range d.Settings {
-			setting := gen.NativeIndexerSetting{Name: s.Name, Label: s.Label, Secret: s.Secret, Required: s.Required}
-			if s.Help != "" {
-				help := s.Help
-				setting.Help = &help
-			}
-			item.Settings = append(item.Settings, setting)
-		}
-		result = append(result, item)
-	}
-	return result, nil
-}
-
 // nativeSession stores a native driver's login token in the indexer's shared
 // IndexerSession row, so every node reuses it (ACQ-011, ACQ-118). The token
 // is kept as a sensitive session cookie named "token".
 type nativeSession struct {
-	app         *App
+	app         *Service
 	indexerID   string
 	fingerprint string
 }

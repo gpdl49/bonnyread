@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"errors"
 	"time"
@@ -55,8 +57,8 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 		appModule{"acquisition", func(r *registry.Registrar) error {
 			return errors.Join(
 				registry.Job(r, &indexerDispatchWorker{app: app}, scheduledJob(indexerDispatchArgs{})),
-				registry.Job(r, &indexerRSSWorker{app: app}, scheduledJob(indexerRSSArgs{})),
-				registry.Job(r, &indexerCapsWorker{app: app}, unscheduled),
+				registry.Job(r, &indexerRSSWorker{app: app}, scheduledJob(managed.IndexerRSSArgs{})),
+				app.managed.RegisterCaps(r),
 				registry.Job(r, &indexerEvaluateWorker{app: app}, unscheduled),
 				registry.Job(r, &indexerAutomaticWorker{app: app}, scheduledJob(indexerAutomaticArgs{})),
 				registry.Job(r, &pendingResolveWorker{app: app}, unscheduled),
@@ -110,7 +112,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 			}},
 			registry.ScheduleFamily{Prefix: "dlclient.poll:", Kind: (downloadClientPollArgs{}).Kind(), Reconcile: app.syncDownloadClientPoll},
 			registry.ScheduleFamily{Prefix: "backlog:rule:", Kind: (backlogRuleArgs{}).Kind(), Reconcile: app.reconcileBacklogSchedules},
-			registry.ScheduleFamily{Prefix: "rss:indexer:", Kind: (indexerRSSArgs{}).Kind(), Reconcile: app.reconcileRSSSchedules},
+			registry.ScheduleFamily{Prefix: "rss:indexer:", Kind: (managed.IndexerRSSArgs{}).Kind(), Reconcile: app.reconcileRSSSchedules},
 		),
 		metricsregistration.New(metrics.Default, cluster),
 	}

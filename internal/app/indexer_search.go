@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"errors"
 	"net/url"
@@ -29,48 +31,6 @@ const (
 	indexerSearchTTL  = time.Hour
 	maxIndexerResults = 1000
 )
-
-func (app *App) indexerCaps(ctx context.Context, row *ent.Indexer, purpose string, force bool) (acquisition.Caps, error) {
-	state, err := indexerState(ctx, app.store.Catalog, row.ID)
-	if err != nil {
-		return acquisition.Caps{}, err
-	}
-	if !force && state.CapsFetchedAt != nil && time.Since(*state.CapsFetchedAt) < 24*time.Hour {
-		return state.Caps, nil
-	}
-	client, err := app.outboundIndexer(ctx, row, purpose)
-	if err != nil {
-		return acquisition.Caps{}, err
-	}
-	defer client.CloseIdleConnections()
-	var caps acquisition.Caps
-	probeErr := app.indexerRequest(ctx, row, purpose, func() error {
-		var err error
-		caps, err = client.Capabilities(ctx)
-		return err
-	})
-	err = app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := currentIndexer(ctx, tx.Catalog, row); err != nil {
-			return err
-		}
-		if probeErr == nil {
-			update := tx.Catalog.IndexerState.UpdateOneID(state.ID).SetCaps(caps).SetCapsFetchedAt(time.Now().UTC())
-			if force {
-				// An explicit connection test can recover facets disabled by credentials.
-				// Budget and transport cooldown are enforced independently.
-				update.SetFacets(map[string]acquisition.FacetState{})
-			}
-			if err := update.Exec(ctx); err != nil {
-				return err
-			}
-		}
-		return app.recordIndexerOutcome(ctx, tx, state.ID, "api", probeErr)
-	})
-	if err != nil {
-		return acquisition.Caps{}, err
-	}
-	return caps, probeErr
-}
 
 func movieCriteria(movie *store.Movie) acquisition.Movie {
 	criteria := acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year, ExternalIDs: movie.ExternalIds}
@@ -123,7 +83,7 @@ func (work attempt) searchManaged(ctx context.Context, movie *store.Movie, rows 
 	if len(criteria.ExternalIDs) == 0 {
 		// First-live rows store the fixture catalog key. Resolve it to the
 		// external IDs advertised by that catalog before planning the queries.
-		if metadata, err := work.app.acquisition.Metadata(ctx, movie.MetadataID); err == nil {
+		if metadata, err := work.app.managed.LegacyIndexer().Metadata(ctx, movie.MetadataID); err == nil {
 			criteria.ExternalIDs = metadata.ExternalIDs
 		}
 	}
@@ -159,20 +119,20 @@ func (work attempt) searchManaged(ctx context.Context, movie *store.Movie, rows 
 			if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 				return err
 			}
-			if err := currentIndexer(ctx, tx.Catalog, result.row); errors.Is(err, errIndexerChanged) {
+			if err := managed.CurrentIndexer(ctx, tx.Catalog, result.row); errors.Is(err, managed.ErrIndexerChanged) {
 				result.releases, result.candidates = []model.Release{}, nil
 				result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "settings_changed"}
 				result.err = nil
 			} else if err != nil {
 				return err
 			}
-			state, err := indexerState(ctx, tx.Catalog, result.row.ID)
+			state, err := managed.IndexerState(ctx, tx.Catalog, result.row.ID)
 			if err != nil && !ent.IsNotFound(err) {
 				return err
 			}
 			if state != nil {
 				if result.outcome.Outcome != "skipped" {
-					if err := work.app.recordIndexerOutcome(ctx, tx, state.ID, "search", result.err); err != nil {
+					if err := work.app.managed.RecordIndexerOutcome(ctx, tx, state.ID, "search", result.err); err != nil {
 						return err
 					}
 				}
@@ -234,17 +194,17 @@ func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria ac
 		return result
 	}
 	state := row.Edges.State
-	if state != nil && indexerFacetBlocked(state.Facets["search"], time.Now()) {
+	if state != nil && managed.IndexerFacetBlocked(state.Facets["search"], time.Now()) {
 		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_unavailable",
 			Class: state.Facets["search"].Class, RetryAt: state.Facets["search"].Until}
 		return result
 	}
-	caps, err := app.indexerCaps(ctx, row, purpose, false)
+	caps, err := app.managed.IndexerCaps(ctx, row, purpose, false)
 	if err != nil {
 		result.outcome, result.err = indexerOutcome(err, 0), err
 		return result
 	}
-	client, err := app.outboundIndexer(ctx, row, purpose)
+	client, err := app.managed.OutboundIndexer(ctx, row, purpose)
 	if err != nil {
 		result.outcome, result.err = indexerOutcome(err, 0), err
 		return result
@@ -285,7 +245,7 @@ func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client acqui
 		limit := min(caps.MaxPage, maxIndexerResults-offset)
 		fetch := func() (acquisition.Page, error) {
 			var page acquisition.Page
-			err := app.indexerRequest(ctx, row, purpose, func() error {
+			err := app.managed.IndexerRequest(ctx, row, purpose, func() error {
 				var err error
 				page, err = client.Query(ctx, query, offset, limit)
 				return err
@@ -298,7 +258,7 @@ func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client acqui
 			page, err = fetch()
 		} else {
 			now := app.clock()
-			page, err = app.queryMemo.do(ctx, indexerQueryKey(row, query, offset, limit), now, fetch)
+			page, err = app.managed.QueryMemo(ctx, row, query, offset, limit, now, fetch)
 		}
 		if err != nil {
 			return releases, false, err
@@ -311,7 +271,7 @@ func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client acqui
 				continue
 			}
 			seen[release.Key] = true
-			release.Protocol = indexerProtocol(row)
+			release.Protocol = managed.IndexerProtocol(row)
 			release.Priority = row.Priority
 			if release.Protocol != model.ProtocolTorrent && qbittorrent.Magnet(release.Download) {
 				release.Download = ""
@@ -408,14 +368,14 @@ func managedSearchResultsAt(ctx context.Context, catalog *ent.Client, searchID, 
 
 func (app *App) fetchIndexerNZB(ctx context.Context, download *ent.Download) ([]byte, error) {
 	if managedResultIndexer(download.ReleaseID) == "" {
-		return app.acquisition.Fetch(ctx, download.NzbURL)
+		return app.managed.LegacyIndexer().Fetch(ctx, download.NzbURL)
 	}
 	return app.fetchManagedPayload(ctx, download, false)
 }
 
 func (app *App) fetchManagedPayload(ctx context.Context, download *ent.Download, torrent bool) ([]byte, error) {
 	id := managedResultIndexer(download.ReleaseID)
-	row, err := readIndexer(ctx, app.store.Catalog, id)
+	row, err := managed.ReadIndexer(ctx, app.store.Catalog, id)
 	if err != nil {
 		return nil, err
 	}
@@ -423,20 +383,20 @@ func (app *App) fetchManagedPayload(ctx context.Context, download *ent.Download,
 }
 
 func (app *App) fetchIndexerPayload(ctx context.Context, row *ent.Indexer, rawURL string, torrent bool) ([]byte, error) {
-	if torrent != (indexerProtocol(row) == model.ProtocolTorrent) {
+	if torrent != (managed.IndexerProtocol(row) == model.ProtocolTorrent) {
 		return nil, errTorrentClientUnavailable
 	}
 	facet := row.Edges.State.Facets["grab"]
-	if indexerFacetBlocked(facet, time.Now()) {
+	if managed.IndexerFacetBlocked(facet, time.Now()) {
 		return nil, &acquisition.RequestError{Class: facet.Class, RetryAt: facet.Until}
 	}
-	client, err := app.outboundIndexer(ctx, row, "grab")
+	client, err := app.managed.OutboundIndexer(ctx, row, "grab")
 	if err != nil {
 		return nil, err
 	}
 	defer client.CloseIdleConnections()
 	var data []byte
-	fetchErr := app.indexerRequest(ctx, row, "grab", func() error {
+	fetchErr := app.managed.IndexerRequest(ctx, row, "grab", func() error {
 		var err error
 		if torrent {
 			data, err = client.FetchTorrent(ctx, rawURL)
@@ -446,10 +406,10 @@ func (app *App) fetchIndexerPayload(ctx context.Context, row *ent.Indexer, rawUR
 		return err
 	})
 	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := currentIndexer(ctx, tx.Catalog, row); err != nil {
+		if err := managed.CurrentIndexer(ctx, tx.Catalog, row); err != nil {
 			return err
 		}
-		return app.recordIndexerOutcome(ctx, tx, row.Edges.State.ID, "grab", fetchErr)
+		return app.managed.RecordIndexerOutcome(ctx, tx, row.Edges.State.ID, "grab", fetchErr)
 	}); err != nil {
 		return nil, err
 	}

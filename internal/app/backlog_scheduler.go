@@ -303,7 +303,7 @@ func (app *App) searchBudget() budgetFunc {
 	if app.budgetOverride != nil {
 		return app.budgetOverride
 	}
-	return app.IndexerBudget
+	return app.managed.IndexerBudget
 }
 
 // searchKinds are the (search kind, budget class) pairs searchKind returns.

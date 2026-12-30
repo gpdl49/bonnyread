@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"context"
 	"io/fs"
 	"path/filepath"
@@ -162,7 +164,7 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 // this pack is ignored only as an incumbent of its own authorized slots.
 func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row *ent.Download, current *tvSeasonEvaluation) error {
 	pack := row.Edges.TvPack
-	source, err := readIndexer(ctx, catalog, valueOf(row.IndexerID))
+	source, err := managed.ReadIndexer(ctx, catalog, valueOf(row.IndexerID))
 	if err != nil {
 		return err
 	}

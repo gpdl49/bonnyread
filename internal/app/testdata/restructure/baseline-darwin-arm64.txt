@@ -273,6 +273,8 @@
   TestTorrentFeedHeuristics
   TestUsenetFeed
   TestValidate
+[internal/domain/acquisition/managed]
+  TestIndexerQueryMemo
 [internal/domain/acquisition]
   TestIndexerClassifiesErrorsWithoutCredentials
   TestIndexerProtocols
@@ -454,7 +456,6 @@
   TestIndexerFanoutRSSAndAutomaticSearch
   TestIndexerHTTPCRUDAndSecret
   TestIndexerIRCStretchesRSS
-  TestIndexerQueryMemo
   TestIndexerRateBudgetsKeepUsageAndPrune
   TestIndexerRequestMetric
   TestIssuesOverHTTP

@@ -53,7 +53,7 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 				return err
 			}
 			if err := register("platform.rate_limit_usage", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
-				deleted, err := app.rateLimiter().Prune(ctx, time.Time{})
+				deleted, err := app.managed.RateLimiter().Prune(ctx, time.Time{})
 				return housekeeping.Result{Deleted: int(deleted)}, err
 			}); err != nil {
 				return err

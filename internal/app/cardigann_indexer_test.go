@@ -4,6 +4,8 @@ package app
 // project-authored, never taken from a real tracker (ACQ-036/038).
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"bytes"
 	"errors"
 	"fmt"
@@ -200,15 +202,15 @@ func TestCardigannIndexerSearchRSSAndGrab(t *testing.T) {
 		t.Fatalf("test connection = %+v, %v", tested.Capabilities, err)
 	}
 
-	row, err := readIndexer(ctx, app.store.Catalog, created.Id.String())
+	row, err := managed.ReadIndexer(ctx, app.store.Catalog, created.Id.String())
 	if err != nil {
 		t.Fatal(err)
 	}
-	caps, err := app.indexerCaps(ctx, row, "interactive", false)
+	caps, err := app.managed.IndexerCaps(ctx, row, "interactive", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := app.outboundIndexer(ctx, row, "interactive")
+	client, err := app.managed.OutboundIndexer(ctx, row, "interactive")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +252,7 @@ func TestCardigannIndexerSearchRSSAndGrab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	badRow, err := readIndexer(ctx, app.store.Catalog, bad.Id.String())
+	badRow, err := managed.ReadIndexer(ctx, app.store.Catalog, bad.Id.String())
 	if err != nil {
 		t.Fatal(err)
 	}

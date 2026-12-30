@@ -321,7 +321,7 @@ func runClusterChild(t *testing.T, node, dsn string) {
 	leases := &lease.Manager{DB: child.store.State.DB, Node: node, TTL: time.Minute}
 	var held lease.Lease
 	titles := map[string]jobkey.Slot{}
-	limiter := child.rateLimiter()
+	limiter := child.managed.RateLimiter()
 	if err := limiter.Register(ctx, ratelimit.KeyConfig{Key: clusterRateKey, Scope: ratelimit.Global, Interval: clusterRateInterval,
 		Quotas: []ratelimit.Quota{{Name: "hour", Limit: clusterRateLimit, Window: time.Hour}},
 		Lanes:  []ratelimit.Lane{{Name: ratelimit.LaneInteractive, Reserve: 0.25}, {Name: "background"}}}); err != nil {

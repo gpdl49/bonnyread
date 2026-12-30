@@ -4,6 +4,8 @@ package app
 // (ACQ-118, ACQ-120, ACQ-122). Definitions and pages are project-authored.
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"bytes"
 	"errors"
 	"fmt"
@@ -171,11 +173,11 @@ func cardigannSearch(t *testing.T, app *App, id string) (int, error) {
 
 func cardigannQuery(t *testing.T, app *App, id string) (acquisition.Page, error) {
 	t.Helper()
-	row, err := readIndexer(t.Context(), app.store.Catalog, id)
+	row, err := managed.ReadIndexer(t.Context(), app.store.Catalog, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	driver, err := app.outboundIndexer(t.Context(), row, "interactive")
+	driver, err := app.managed.OutboundIndexer(t.Context(), row, "interactive")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +305,7 @@ func TestCardigannCaptchaFlow(t *testing.T) {
 
 func facetState(t *testing.T, app *App, id, facet string) acquisition.FacetState {
 	t.Helper()
-	row, err := readIndexer(t.Context(), app.store.Catalog, id)
+	row, err := managed.ReadIndexer(t.Context(), app.store.Catalog, id)
 	if err != nil || row.Edges.State == nil {
 		t.Fatalf("indexer state: %v", err)
 	}

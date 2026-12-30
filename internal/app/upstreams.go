@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 )
@@ -52,7 +51,7 @@ func (app *App) setupUpstreams(config Config) error {
 		return err
 	}
 	if indexer {
-		if app.acquisition, err = acquisition.New(config.IndexerOrigin, config.IndexerKey); err != nil {
+		if err = app.managed.ConfigureLegacyIndexer(config.IndexerOrigin, config.IndexerKey); err != nil {
 			return err
 		}
 	}
@@ -101,7 +100,7 @@ func (check upstreamsCheck) Run(ctx context.Context) ([]health.Issue, error) {
 	if err != nil {
 		return nil, err
 	}
-	if check.app.acquisition == nil && !managed {
+	if check.app.managed.LegacyIndexer() == nil && !managed {
 		issues = append(issues, health.Issue{Code: "indexer_not_configured", Severity: health.SeverityWarning, Subject: "indexer"})
 	}
 	if _, ok := check.app.downloader.(unconfiguredDownloader); ok {

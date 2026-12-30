@@ -4,6 +4,8 @@ package app
 // feed: the feed is a project-authored fixture, not a recording.
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+
 	"bytes"
 	"errors"
 	"fmt"
@@ -81,11 +83,11 @@ func TestRSSIndexerPollAndGrab(t *testing.T) {
 		t.Fatalf("test connection = %+v, %v", tested.Capabilities, err)
 	}
 
-	row, err := readIndexer(ctx, app.store.Catalog, created.Id.String())
+	row, err := managed.ReadIndexer(ctx, app.store.Catalog, created.Id.String())
 	if err != nil {
 		t.Fatal(err)
 	}
-	caps, err := app.indexerCaps(ctx, row, "interactive", false)
+	caps, err := app.managed.IndexerCaps(ctx, row, "interactive", false)
 	if err != nil {
 		t.Fatal(err)
 	}
