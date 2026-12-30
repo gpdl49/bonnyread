@@ -10,6 +10,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"github.com/riverqueue/river"
@@ -578,4 +580,10 @@ func MinimumFreeBytes(ctx context.Context, catalog *ent.Client) (int64, error) {
 		return 0, err
 	}
 	return row.MinimumFreeBytes, nil
+}
+
+func (staging *Staging) Register(register housekeeping.RegisterTask) error {
+	return register("downloads.staging", 10*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		return housekeeping.Result{}, staging.Sweep(ctx)
+	})
 }

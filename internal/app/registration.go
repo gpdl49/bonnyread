@@ -64,7 +64,10 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 				app.managed.RegisterSearchQueue(r),
 			)
 		}},
-		app.downloadWorkers(),
+		appModule{"downloads", func(r *registry.Registrar) error {
+			app.torrent.Register()
+			return app.downloadWorkers().Register(r)
+		}},
 		app.managed.DefinitionModule(),
 		refresh.NewModule(app.mappingService(), app.metadataRefreshJobs()),
 		app.profileService(),

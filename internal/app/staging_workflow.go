@@ -129,9 +129,8 @@ func (app *App) downloadStaging() *downloads.Staging {
 	return downloads.NewStaging(app.store, app.downloadDir)
 }
 
-func (app *App) staging() extract.Staging               { return app.downloadStaging().Layout() }
-func (app *App) staged(path string) bool                { return app.downloadStaging().Contains(path) }
-func (app *App) sweepStaging(ctx context.Context) error { return app.downloadStaging().Sweep(ctx) }
+func (app *App) staging() extract.Staging { return app.downloadStaging().Layout() }
+func (app *App) staged(path string) bool  { return app.downloadStaging().Contains(path) }
 
 // R7b supplies classification and import handoff; R8 supplies kind facts,
 // the existing workflow arguments and the completion fence.

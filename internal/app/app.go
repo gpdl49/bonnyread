@@ -356,7 +356,6 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.managed.ImportIRCBaseline(ctx); err != nil {
 		return err
 	}
-	app.torrent.Register()
 	app.downloadJobs = app.newDownloadWorkers()
 	app.setupNotifications(config)
 	if app.plugins, err = pluginservice.New(app.store, app.stateDir, config.PluginsAllow, config.PluginMaxMemoryMiB, app.pluginOutbound, app.pluginParseRelease); err != nil {
