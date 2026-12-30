@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -261,32 +262,41 @@ func TestFirstLiveMovieReplay(t *testing.T) {
 }
 
 func TestNZBFastPackCleanupVerifiesPlacements(t *testing.T) {
-	for _, missing := range []bool{false, true} {
-		t.Run(fmt.Sprintf("missing=%t", missing), func(t *testing.T) {
-			f, ctx := readyPackFixture(t, store.DatabaseConfig{}, 2)
-			f.finish("Harbor.Signal.S01E02.mkv")
+	for _, scenario := range []string{"verified", "missing", "changed"} {
+		t.Run(scenario, func(t *testing.T) {
+			f, ctx := readyPackFixture(t, store.DatabaseConfig{}, 4)
+			f.finish(packShared)
+			f.finish(packLast)
 			s := f.app.store
 			jobID := queueImportPack(t, f.app, ctx, f.pack.ID)
 			f.must((tv.NewPackImportWorker(f.app.tvPacks)).Work(f.workCtx, startPackImport(t, s, jobID, f.pack.ID)))
 			f.row = s.Catalog.Download.GetX(ctx, f.pack.ID)
 			f.want(download.PhaseImported, "library_files_recorded")
 			deleteData := 1
-			if missing {
+			if scenario != "verified" {
 				journal, err := tv.ReadPackJournal(ctx, s.Catalog, f.pack.ID)
 				f.must(err)
-				if len(journal) != 1 {
-					t.Fatalf("import recorded %d placements, want one", len(journal))
+				if len(journal) != 2 {
+					t.Fatalf("import recorded %d placements, want two", len(journal))
 				}
-				f.must(os.Remove(filepath.Join(f.library, filepath.FromSlash(journal[0].LibraryPath))))
+				path := filepath.Join(f.library, filepath.FromSlash(journal[1].LibraryPath))
+				if scenario == "missing" {
+					f.must(os.Remove(path))
+				} else {
+					f.must(os.WriteFile(path, []byte(strings.Repeat("x", len(tvImportContent))), 0600))
+					// Also force a different mtime on filesystems with coarse
+					// timestamp granularity.
+					f.must(os.Chtimes(path, time.Unix(2, 0), time.Unix(2, 0)))
+				}
 				deleteData = 0
 			}
 			f.run(downloads.ClientCleanupAction)
 			f.wantDeletes(fmt.Sprintf("delete:history:NZB-tv:%d", deleteData))
 			row := s.Catalog.Download.GetX(ctx, f.pack.ID)
-			if row.Retention != download.RetentionRemoved || row.DataDeleted != !missing {
+			if row.Retention != download.RetentionRemoved || row.DataDeleted != (scenario == "verified") {
 				t.Fatalf("retention %s, data deleted %t", row.Retention, row.DataDeleted)
 			}
-			if missing && row.RetentionDetail != downloads.RetentionKeptUnverified {
+			if scenario != "verified" && row.RetentionDetail != downloads.RetentionKeptUnverified {
 				t.Fatalf("retention detail %q, want %q", row.RetentionDetail, downloads.RetentionKeptUnverified)
 			}
 		})
