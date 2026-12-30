@@ -400,7 +400,7 @@ func (work *DownloadAttempt) ImportFile(ctx context.Context) error {
 	effect := placement.Effect{
 		ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
-		Mode:        importing.ImportMode(work.Job.Args.TorrentTarget != "" || work.keepCompleted),
+		Mode:        importing.ImportMode(row.TorrentTarget != "" || work.Job.Args.TorrentTarget != "" || work.keepCompleted),
 	}
 	reserve, err := downloads.MinimumFreeBytes(ctx, work.db.Catalog)
 	if err != nil {

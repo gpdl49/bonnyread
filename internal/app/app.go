@@ -440,6 +440,9 @@ func (app *App) Start(ctx context.Context) error {
 	app.node.Start(ctx)
 	// An api-only node does not claim jobs or hold leases (ARC-029).
 	if app.isWorker() {
+		if err := app.namingService().RecoverRenames(ctx); err != nil {
+			return err
+		}
 		if err := app.store.Queue.Start(ctx); err != nil {
 			return err
 		}

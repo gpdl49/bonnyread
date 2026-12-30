@@ -10,6 +10,8 @@
 package recycle
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +20,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 )
 
 // DefaultRetention is the default time a retired file stays in the bin
@@ -227,10 +231,35 @@ func move(from *os.Root, name string, to *os.Root, target string, info os.FileIn
 		if statErr != nil || !os.SameFile(info, linked) {
 			return errors.Join(errors.New("the retired file changed while it was linked"), statErr)
 		}
-		return from.Remove(name)
 	case errors.Is(err, fs.ErrExist):
 		return fs.ErrExist
 	case !linkUnsupported(err):
+		return err
+	default:
+		if err := copyForRecycle(from, name, to, target, info); err != nil {
+			return err
+		}
+	}
+	if err := syncRecycleParent(to, target); err != nil {
+		return err
+	}
+	return removeRecycleSource(from, name, info)
+}
+
+func copyForRecycle(from *os.Root, name string, to *os.Root, target string, info os.FileInfo) error {
+	sum := sha256.Sum256([]byte(name + "\x00" + target))
+	stage := filepath.Join(filepath.Dir(target), ".bonnyread-recycle-"+hex.EncodeToString(sum[:16])+".part")
+	// Discard only this operation's unpublished partial. An overlapping
+	// attempt can lose its private name here, while the source stays intact
+	// until a complete bin file has been published.
+	if previous, err := to.Lstat(stage); err == nil {
+		if !previous.Mode().IsRegular() {
+			return ErrConflict
+		}
+		if err := to.Remove(stage); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	reader, err := from.Open(name)
@@ -239,24 +268,80 @@ func move(from *os.Root, name string, to *os.Root, target string, info os.FileIn
 	}
 	defer reader.Close()
 	opened, err := reader.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		return errors.Join(ErrConflict, err)
+	}
+	writer, err := to.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
 	if err != nil {
 		return err
 	}
-	if !os.SameFile(info, opened) {
-		return errors.New("the retired file changed while it was opened")
-	}
-	writer, err := to.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
+	staged, err := writer.Stat()
 	if err != nil {
-		return err
+		return errors.Join(err, writer.Close())
 	}
-	copied, copyErr := io.Copy(writer, reader)
+	defer func() {
+		if current, err := to.Lstat(stage); err == nil && os.SameFile(staged, current) {
+			_ = to.Remove(stage)
+		}
+	}()
+	hash := sha256.New()
+	copied, copyErr := io.Copy(io.MultiWriter(writer, hash), reader)
 	if err := errors.Join(copyErr, writer.Sync(), writer.Close()); err != nil || copied != info.Size() {
-		return errors.Join(err, fmt.Errorf("copied %d of %d bytes", copied, info.Size()), to.Remove(target))
+		return errors.Join(err, fmt.Errorf("copied %d of %d bytes", copied, info.Size()))
 	}
-	if err := os.Chtimes(dst, info.ModTime(), info.ModTime()); err != nil {
-		return errors.Join(err, to.Remove(target))
+	content, err := recycleFingerprint(to, stage)
+	if err != nil || content != hex.EncodeToString(hash.Sum(nil)) {
+		return errors.Join(ErrConflict, err)
 	}
-	return from.Remove(name)
+	if err := os.Chtimes(filepath.Join(to.Name(), stage), info.ModTime(), info.ModTime()); err != nil {
+		return err
+	}
+	if err := to.Link(stage, target); err != nil {
+		return err
+	}
+	final, err := to.Lstat(target)
+	if err != nil || !os.SameFile(staged, final) {
+		return errors.Join(ErrConflict, err)
+	}
+	return nil
+}
+
+func recycleFingerprint(root *os.Root, path string) (string, error) {
+	if _, err := regularFile(root, path); err != nil {
+		return "", err
+	}
+	file, err := root.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func removeRecycleSource(root *os.Root, name string, expected os.FileInfo) error {
+	current, err := root.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil || !os.SameFile(current, expected) || current.Size() != expected.Size() || !current.ModTime().Equal(expected.ModTime()) {
+		return errors.Join(ErrConflict, err)
+	}
+	if err := root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return syncRecycleParent(root, name)
+}
+
+func syncRecycleParent(root *os.Root, path string) error {
+	dir, err := root.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	return errors.Join(placement.SyncDirectory(dir), dir.Close())
 }
 
 // Plan picks the bin path of rootPath-relative rel for an import's Clean
@@ -325,12 +410,22 @@ func MoveTo(rootPath, rel, binPath, target string) error {
 		return err
 	}
 	if moved, err := bin.Lstat(binRel); err == nil {
-		if os.SameFile(info, moved) {
-			return root.Remove(rel) // the link was made; finish the move
+		if !moved.Mode().IsRegular() || moved.Size() != info.Size() {
+			return ErrConflict
 		}
-		// An occupied bin path may be from a different operation. Keep
-		// both files until we can prove which copy is safe to remove.
-		return ErrConflict
+		if !os.SameFile(info, moved) {
+			source, err := recycleFingerprint(root, rel)
+			if err != nil {
+				return err
+			}
+			destination, err := recycleFingerprint(bin, binRel)
+			if err != nil || source != destination {
+				return errors.Join(ErrConflict, err)
+			}
+		}
+		return removeRecycleSource(root, rel, info)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 	if err := bin.MkdirAll(filepath.Dir(binRel), 0o755); err != nil {
 		return err

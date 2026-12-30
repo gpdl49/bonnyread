@@ -192,7 +192,7 @@ func (work *DownloadAttempt) Import(ctx context.Context) error {
 			return err
 		}
 		if dir != nil {
-			if err := libraryscan.ApplyCatalogSubtitles(ctx, tx, dir, file, subtitles, false); err != nil {
+			if err := libraryscan.RecordImportedSubtitles(ctx, tx, file, subtitles); err != nil {
 				return err
 			}
 		}

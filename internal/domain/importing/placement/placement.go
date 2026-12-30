@@ -88,11 +88,12 @@ type StagedTransfer struct {
 var ErrStageUnselected = errors.New("import journal did not select the stage")
 
 type TransferJournal struct {
-	Retired   bool
-	KeepStage bool
-	Selected  *StagedTransfer
-	Select    func(StagedTransfer) error
-	Published func() error
+	Retired     bool
+	KeepStage   bool
+	Selected    *StagedTransfer
+	Select      func(StagedTransfer) error
+	Transformed func() error
+	Published   func() error
 }
 
 // skipMethod lets tests force a fallback. It is nil in production.
@@ -298,6 +299,9 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 			if err := effect.Journal.Select(StagedTransfer{Transfer: transfer}); err != nil {
 				return Transfer{}, err
 			}
+			if err := effect.Journal.Transformed(); err != nil {
+				return Transfer{}, err
+			}
 			return transfer, effect.Journal.Published()
 		}
 		return replayedTransfer(effect, original, published), nil
@@ -305,6 +309,11 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 		return Transfer{}, err
 	}
 	publish := func() error {
+		if effect.Journal != nil {
+			if err := effect.Journal.Transformed(); err != nil {
+				return err
+			}
+		}
 		if err := publishStage(ctx, target, destination, stage, effect.Fingerprint, effect.BeforePublish, effect.Journal != nil); err != nil {
 			return err
 		}

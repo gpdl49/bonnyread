@@ -51,6 +51,7 @@ type tvWorkerFixture struct {
 	nzbfastOrigin string
 	workCtx       context.Context // River's context for a running worker
 
+	stopQueue           func()
 	mu                  sync.Mutex
 	requests            []string // every request that reached either service
 	category            string   // the TV category directory in the live settings
@@ -162,15 +163,17 @@ func (f *tvWorkerFixture) holdQueue(extraQueues ...string) {
 	f.must(f.app.store.ConfigureQueue(workers, extraQueues...))
 	_, err := f.app.store.Queue.Insert(f.Context(), tvGateArgs{}, nil)
 	f.must(err)
-	f.must(f.app.store.Queue.Start(context.Background()))
-	f.Cleanup(func() {
+	queue := f.app.store.Queue
+	f.must(queue.Start(context.Background()))
+	f.stopQueue = sync.OnceFunc(func() {
 		close(gate.release)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if err := f.app.store.Queue.StopAndCancel(ctx); err != nil {
+		if err := queue.StopAndCancel(ctx); err != nil {
 			f.Error(err)
 		}
 	})
+	f.Cleanup(f.stopQueue)
 	select {
 	case f.workCtx = <-gate.running:
 	case <-time.After(10 * time.Second):

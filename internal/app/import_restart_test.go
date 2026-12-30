@@ -30,14 +30,50 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 type interruptedPlacement struct {
 	mediaRoots
 	afterPublication bool
+	checkpoint       string
+	method           placement.Method
 }
 
 func (roots interruptedPlacement) Commit(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
+	if roots.method != "" {
+		effect.Methods = []placement.Method{roots.method}
+	}
+	if roots.checkpoint == "staged" {
+		selectStage := effect.Journal.Select
+		effect.Journal.Select = func(stage placement.StagedTransfer) error {
+			if err := selectStage(stage); err != nil {
+				return err
+			}
+			return syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		}
+		return roots.mediaRoots.Commit(ctx, effect)
+	}
+	if roots.checkpoint == "transformed" {
+		checkpoint := effect.Journal.Transformed
+		effect.Journal.Transformed = func() error {
+			if err := checkpoint(); err != nil {
+				return err
+			}
+			return syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		}
+		return roots.mediaRoots.Commit(ctx, effect)
+	}
+	if roots.checkpoint == "retired" {
+		before := effect.BeforePublish
+		effect.BeforePublish = func(published bool) error {
+			if err := before(published); err != nil {
+				return err
+			}
+			return syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		}
+		return roots.mediaRoots.Commit(ctx, effect)
+	}
 	if !roots.afterPublication {
 		// Model the bytes left by a worker interrupted during its exclusive copy.
 		dir := filepath.Dir(filepath.Join(effect.RootPath, effect.Destination))
@@ -69,16 +105,57 @@ func TestHardRestartAfterImportPublication(t *testing.T) {
 	testImportRestart(t, true)
 }
 
+func TestHardRestartAfterSelectingMovieStage(t *testing.T) {
+	testMovieImportCheckpoints(t, "staged")
+}
+
+func TestHardRestartAfterMovieTransformCheckpoint(t *testing.T) {
+	testMovieImportCheckpoints(t, "transformed")
+}
+
+func TestHardRestartAfterMovieRetirementCheckpoint(t *testing.T) {
+	testMovieImportCheckpoints(t, "retired")
+}
+
 func testImportRestart(t *testing.T, afterPublication bool) {
 	t.Helper()
+	if afterPublication {
+		testMovieImportCheckpoints(t, "committed")
+	} else {
+		testMovieImportCheckpoints(t, "planned")
+	}
+}
+
+func testMovieImportCheckpoints(t *testing.T, checkpoint string) {
+	t.Helper()
 	if childConfig := os.Getenv("BONNYREAD_IMPORT_TEST_CHILD_CONFIG"); childConfig != "" {
-		importCrashChild(t, childConfig, afterPublication)
+		importCrashChild(t, childConfig, checkpoint)
 		return
 	}
 	if os.Getenv("BONNYREAD_TEST_PROCESS_REPLAY") == "" {
 		t.Skip("set BONNYREAD_TEST_PROCESS_REPLAY=1 to exercise River's real rescue interval")
 	}
 	t.Parallel()
+	for _, engine := range []string{"sqlite", "postgres"} {
+		t.Run(engine, func(t *testing.T) {
+			t.Parallel()
+			for _, method := range []placement.Method{placement.MethodRename, placement.MethodHardlink, placement.MethodCopy} {
+				t.Run(string(method), func(t *testing.T) {
+					t.Parallel()
+					dsn := ""
+					if engine == "postgres" {
+						dsn = storetest.PostgresDSN(t)
+					}
+					testMovieImportRestart(t, checkpoint, method, dsn)
+				})
+			}
+		})
+	}
+}
+
+func testMovieImportRestart(t *testing.T, checkpoint string, method placement.Method, dsn string) {
+	t.Helper()
+	afterPublication := checkpoint == "committed"
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -90,6 +167,10 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 		IndexerOrigin: "http://127.0.0.1:1", IndexerKey: "fixture-indexer",
 		NZBFastOrigin: "http://127.0.0.1:1", NZBFastKey: "fixture-downloader",
 		OwnerName: "fixture-owner", OwnerPasswordFile: filepath.Join(root, "owner"),
+	}
+	config.Database, err = store.ParseDatabaseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if err := os.WriteFile(config.OwnerPasswordFile, []byte("fixture testing password"), 0600); err != nil {
 		t.Fatal(err)
@@ -169,7 +250,8 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 		t.Fatal(err)
 	}
 	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+t.Name()+"$")
-	command.Env = append(os.Environ(), "BONNYREAD_IMPORT_TEST_CHILD_CONFIG="+configPath)
+	command.Env = append(os.Environ(), "BONNYREAD_IMPORT_TEST_CHILD_CONFIG="+configPath,
+		"BONNYREAD_IMPORT_TEST_DSN="+dsn, "BONNYREAD_IMPORT_TEST_METHOD="+string(method))
 	output, err := command.CombinedOutput()
 	var exited *exec.ExitError
 	if !errors.As(err, &exited) || exited.ProcessState.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
@@ -188,6 +270,7 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 		t.Fatal(err)
 	}
 	defer restored.Close()
+	restored.files = methodRoots{mediaRoots: restored.files, methods: []placement.Method{method}}
 	if count := len(testMovieFiles(t, restored.store, 0)); count != 0 {
 		t.Fatalf("unexpected catalog commit before restart: %d", count)
 	}
@@ -242,7 +325,7 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 	}
 }
 
-func importCrashChild(t *testing.T, path string, afterPublication bool) {
+func importCrashChild(t *testing.T, path string, checkpoint string) {
 	t.Helper()
 	ctx := context.Background()
 	raw, err := os.ReadFile(path)
@@ -253,11 +336,16 @@ func importCrashChild(t *testing.T, path string, afterPublication bool) {
 	if err := json.Unmarshal(raw, &config); err != nil {
 		t.Fatal(err)
 	}
+	config.Database, err = store.ParseDatabaseConfig(os.Getenv("BONNYREAD_IMPORT_TEST_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	app, err := Open(ctx, config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.files = interruptedPlacement{mediaRoots: app.files, afterPublication: afterPublication}
+	app.files = interruptedPlacement{mediaRoots: app.files, afterPublication: checkpoint == "committed", checkpoint: checkpoint,
+		method: placement.Method(os.Getenv("BONNYREAD_IMPORT_TEST_METHOD"))}
 	if err := app.Start(ctx); err != nil {
 		t.Fatal(err)
 	}

@@ -33,6 +33,7 @@ type ImportListFollowPolicy struct {
 type RetiredFile struct {
 	// FileID is the replaced MediaFile.
 	FileID int64 `json:"fileId"`
+	Extra  bool  `json:"extra,omitempty"`
 	// RootID and RelPath locate the file before it was retired.
 	RootID  string `json:"rootId"`
 	RelPath string `json:"relPath"`

@@ -563,3 +563,35 @@ func TestTVPackImportRefusalFails(t *testing.T) {
 		}
 	})
 }
+
+func TestTVPackImportAdoptsLegacyPublishedStage(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		t.Parallel()
+		f, ctx := readyPackFixture(t, database, 2)
+		f.finish("Harbor.Signal.S01E02.mkv")
+		jobID := queueImportPack(t, f.app, ctx, f.pack.ID)
+		_, plan := f.planPackImport(jobID)
+		op := plan[0]
+		final := filepath.Join(f.library, filepath.FromSlash(op.LibraryPath))
+		stage := filepath.Join(filepath.Dir(final), ".bonnyread-import-"+op.ID.String()+".pack.part")
+		f.must(os.MkdirAll(filepath.Dir(final), 0755))
+		f.must(os.WriteFile(stage, []byte(tvImportContent), 0600))
+		f.must(os.Link(stage, final))
+		published, err := os.Stat(final)
+		f.must(err)
+
+		f.app.keepCompleted = true
+		f.must(tv.NewPackImportWorker(f.app.tvPacks).Work(f.workCtx, startPackImport(t, f.app.store, jobID, f.pack.ID)))
+		stored := f.app.store.Catalog.TVPackPlacement.GetX(ctx, op.ID)
+		if stored.FileID == nil || !stored.Cleaned {
+			t.Fatalf("legacy pack placement remains unfinished: %v", stored)
+		}
+		replayed, err := os.Stat(final)
+		if err != nil || !os.SameFile(published, replayed) {
+			t.Fatalf("legacy published file changed: %v", err)
+		}
+		if _, err := os.Stat(stage); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("legacy witness remains after Record: %v", err)
+		}
+	})
+}

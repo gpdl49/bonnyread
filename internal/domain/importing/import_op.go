@@ -33,6 +33,9 @@ type ImportOpPlan struct {
 	Methods     []placement.Method
 	Private     bool
 	Retire      []model.RetiredFile
+	Moves       []LibraryMove
+	MovieID     int64
+	KeepDir     string
 }
 
 type ImportFence func(context.Context, *store.Tx) error
@@ -145,9 +148,6 @@ func (op *importOperation) transferJournal(ctx context.Context, effect *placemen
 			}
 			return nil
 		}
-		if err := op.advance(ctx, importop.StateStaged, importop.StateTransformed); err != nil {
-			return err
-		}
 		if retire != nil {
 			if err := op.db.Transact(ctx, func(tx *store.Tx) error { return op.fence(ctx, tx) }); err != nil {
 				return err
@@ -169,12 +169,12 @@ func (op *importOperation) transferJournal(ctx context.Context, effect *placemen
 			}
 			return err
 		},
+		Transformed: func() error {
+			return op.advance(ctx, importop.StateStaged, importop.StateTransformed)
+		},
 		Published: func() error {
 			// An already published legacy file has no selected staging name.
 			if op.evidence.Stage.Name == "" {
-				if err := op.advance(ctx, importop.StateStaged, importop.StateTransformed); err != nil {
-					return err
-				}
 				if err := op.advance(ctx, importop.StateTransformed, importop.StateRetired); err != nil {
 					return err
 				}
