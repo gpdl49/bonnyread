@@ -175,7 +175,7 @@ func TestTorrentArchiveIsExtractedIntoStagingAndImported(t *testing.T) {
 			t.Fatalf("client archive changed: %v", err)
 		}
 		// Housekeeping removes the staging directory of a terminal download.
-		if err := s.app.sweepStaging(t.Context()); err != nil {
+		if err := s.app.downloadStaging().Sweep(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := os.Stat(row.StagingPath); !errors.Is(err, os.ErrNotExist) {
