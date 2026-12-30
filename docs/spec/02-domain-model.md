@@ -6,7 +6,7 @@ This file defines the shared domain entities of bonnyread: the metadata-owned **
 
 - DOM-101 to DOM-103 (after P1, D41): no `Tag`, `TitleTag` or `AutoTagRule` tables, so nothing is scoped by tag.
 - DOM-107: `ItemLink`, `EntityLink` and `ItemRelation` are missing. `Edition` and `Track` exist as schema only.
-- DOM-019: movies have no `MovieInfo` dates or status and no collections. `TitleSlot.minimum_availability` is missing too, so movie availability rests on the item's one release date (`internal/domain/library/wanted/wanted.go`).
+- DOM-019: movie dates and release status are projected from TMDb. Collections and person links follow the later-phase scope in this requirement.
 - DOM-073: a Follow admits `all` and monitors `all` or `none`; the other policies are missing.
 - DOM-083: `search_hold` is not modelled. DOM-085: there is no `library.unmonitor_on_delete` setting.
 - DOM-091: the `caught_up` notice has no setting, so it is never sent.
@@ -76,6 +76,8 @@ Term aliases kept once: `library.md` `ExternalID.status current|alias` is writte
 **DOM-010** (MUST) Only the kind's structure-authority source (defined in `08-metadata.md`) **MAY** create, delete or renumber catalog children. Catalog writes **MUST** arrive as a `CatalogDelta{added, updated, renumbered, tombstoned, merged}` applied by the library in one transaction per refreshed node (Flow 4.3). _Source: design/metadata-and-subtitles.md §A2; design/library.md §3.9 (2)._
 
 **DOM-011** (MUST) Catalog fields copied from TMDb count as cached TMDb data. When they cannot be refreshed within 180 days, TMDb-only descriptive fields (overview, tagline, images, ratings) **MUST** be purged and TMDb ids **MUST** be kept; enforcement is specified in `08-metadata.md`. _Source: D20 (TMDb 180-day rule); B11._
+
+_Status._ The TMDb terms sweep purges expired projected descriptions, ratings and images while preserving IDs and library state. See `TestMovieMetadataNotFoundAnd200DayOutage` and MET-065–067.
 
 ### 2.3 Media kinds and hierarchies
 
@@ -147,6 +149,8 @@ _Source: design/metadata-and-subtitles.md §A5–A6; O17._
 
 **DOM-029** (MUST) Every lookup by an external reference (indexer `tvdbid`, list entry, request TMDb id, file tag MBID, media-server GUID) **MUST** resolve through the `ExternalID` map regardless of state, and a `merged` hit **MUST** resolve to the node the row points at. _Source: design/metadata-and-subtitles.md §A6._
 
+_Status._ Movie and TV lookup and reconciliation resolve retired provider IDs to the survivor. `TestMovieIdentityFoldAndRelink` and `internal/kinds/tv/catalog/identity_test.go` cover identity lookup and folds. Universal resolution across later media kinds and media-server GUIDs remains unverified.
+
 **DOM-030** (MUST) Alternate titles (metadata aliases, translations, scene mappings, XEM names, user search overrides) **MUST** be `AltTitle` rows with `source` (`metadata`, `scene_mapping`, `xem`, `user`), `usage` (`display`, `search`, `parse`, `all`), optional `language` and optional `season_scope`, attached to exactly one entity or item. Metadata refresh **MUST NOT** modify rows with `source=user`. XEM and scene mappings are after P1 (D38). _Source: design/library.md §3.2, §5._
 
 **DOM-031** Withdrawn (D34).
@@ -168,6 +172,8 @@ _Source: design/metadata-and-subtitles.md §A5–A6; O17._
 _Source: design/metadata-and-subtitles.md §A6; design/library.md §3.6._
 
 **DOM-037** (MUST) When a fold collides on a unique key, the survivor **MUST** be the **older** row, except that the survivor's `ItemSlot.monitored` **MUST** be `true` if either row was monitored, and its coverage **MUST** be recomputed from the moved FileLinks. [OPN-126] _Source: design/library.md §3.6 ("older ItemSlot"); design/metadata-and-subtitles.md §A6 ("union monitoring") — reconciled._
+
+_Status._ G1 re-keys or folds in one transaction, preserves files and references, and unites slot monitoring with the older slot as survivor. A referenced upstream deletion is tombstoned; a confirmed unreferenced TV child can be purged. Refresh-root tombstones stay available for re-linking. `TestTVIdentityFold`, `TestTVIdentityDeletionAndRekey` and `TestMovieIdentityFoldAndRelink` cover DOM-032 and DOM-034–037. See MET-056–062 for the episode confirmation rules.
 
 ### 2.6 Slots (D4, A13, D20)
 
@@ -206,6 +212,8 @@ _Source: design/metadata-and-subtitles.md §A6; design/library.md §3.6._
 **DOM-053** (MUST) `Title.include_specials` (default `false`) **MUST** govern, for TV: whether presets monitor season-0 episodes, whether specials count in `missing` and in availability totals. The same flag **MUST** be settable per request (`Intent.include_specials`), and fulfilling an intent with `include_specials=true` **MUST** set it on the Title. [OPN-047] _Source: O2; design/library.md §6 Q10; Group C (Library)._
 
 **DOM-054** (MUST) A special monitored by hand on a title with `include_specials=false` **MUST** be grabbable by RSS and interactive search, but **MUST NOT** appear in `missing` or be backlog-searched. [OPN-128] _Source: design/library.md §4.1 (reconciled with O2); new._
+
+_Status._ `TestTVRSSSpecialOutsideWanted` covers RSS grabbing of a hand-monitored special excluded from wanted counts. Interactive special-title searches use the TV planner in `internal/domain/acquisition`.
 
 **DOM-055** (MUST) Removing a Title **MUST** delete its TitleSlots, ItemSlots, Follows and non-request Intents, withdraw its request Intents, and either delete its files or keep them as unmapped MediaFiles (FileLinks removed, `title` cleared), as the user chooses. The user **MAY** add an `Exclusion(applies_to=both)` in the same action. _Source: design/library.md §3.7 ("removed with exclusion")._
 
@@ -258,6 +266,8 @@ _Source: design/library.md §3.7; O15._
 **DOM-067** (MUST) Intent status **MUST** follow `pending → approved | declined`, `pending | approved → withdrawn`. There **MUST NOT** be a failed state. `fulfilled_at` records when the preset and monitoring were applied. _Source: design/library.md §3.6; §2.2 #11._
 
 **DOM-068** (MUST) Fulfilment **MUST** run in the approval transaction when the target is `complete`, otherwise as a durable job keyed by intent id that runs when the stub completes. Fulfilment **MUST**: ensure the Title and TitleSlot (resolving root folder and profile as slot defaults → routing rules → intent overrides), create the follows and ItemSlots, apply the preset once, and enqueue a search if `search_on_fulfil`. Errors **MUST** be retried, not surfaced as a request failure. _Source: design/library.md §3.6–3.7._
+
+_Status._ When a TV request is fulfilled with immediate search enabled, its queued search can reserve and start an eligible episode or season download. `TestRequestTVSearchImmediate` and `TestRequestTVSearchDeferred` cover both fulfilment paths.
 
 **DOM-069** (MUST) At most one `import_list` or `watchlist` Intent **MAY** exist per (import list, target, slot); a re-appearing list entry **MUST** re-activate the withdrawn row. _New; needed for retraction (DOM-094)._
 
@@ -349,6 +359,8 @@ cutoff_unmet(i,s) := monitored ∧ coverage = complete ∧ upgradeable(profile(T
 `grabbable(i,s)` (early grabs such as TV RSS for unaired monitored episodes) is owned by `04-evaluation.md`. _Source: design/library.md §3.5._
 
 **DOM-089** (MUST) [P1, D41] Movie `is_available` **MUST** follow Radarr: `announced` = always (TBA included); `in_cinemas` = `in_cinemas_at ≤ now`; `released` = min(`physical_at`, `digital_at`) ≤ now, else `in_cinemas_at + 90 days` ≤ now, else never; each shifted by the availability delay. The delay **MUST** be a global library setting `library.movie_availability_delay_days` (default 0). [OPN-130] _Source: O3; `R/Movies/Movie.cs:77-118`._
+
+_Status._ M2 stores TMDb theatrical, digital and physical dates, a slot default and TitleSlot override, and the global delay (default 0). The automatic-search and RSS gates use the effective slot availability. See `TestMovieAvailabilityGatesAutomaticSearchAndRSS` and `TestMovieAvailabilityHTTP` (DOM-019, DOM-043, EVL-076 and OPN-130).
 
 _Status (2026-12-29):_ Movie release dates and minimum-availability enforcement are decided, not built yet (D41).
 

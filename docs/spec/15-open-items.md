@@ -814,6 +814,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DOM-037.
 - Used by: 02-domain-model.md, 08-metadata.md.
+- Status: the default is implemented for movie and TV folds (`TestMovieIdentityFoldAndRelink`, `TestTVIdentityFold`). A TV fold waits for every unresolved mapping; an administrator confirms each proposed replacement pair that needs confirmation.
 
 **OPN-127** (MUST) Default slot definitions on first boot. First boot creates one default slot per media kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `comic/Digital`.
 - Question: are these the right default slots and names?
@@ -839,7 +840,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DOM-089 (O3; Radarr `Movie.cs`).
 - Used by: 02-domain-model.md.
-- Status (2026-12-26): partial. The movie `released` predicate (`internal/domain/library/wanted`) takes the delay as a parameter, currently always 0 because the `library.movie_availability_delay_days` setting is not stored yet. `MovieInfo` (in-cinemas, digital and physical dates, status) and `TitleSlot.minimum_availability` are not modelled either, so a movie counts as released on the date of its catalog `release_at`, and one without a date counts as announced. DOM-089 is met only once those fields exist.
+- Status: the global setting and zero default are implemented. `TestMovieAvailabilityHTTP` covers the settings and per-slot override, and `TestMovieAvailabilityGatesAutomaticSearchAndRSS` covers the effective delay.
 
 #### 10.7 Metadata
 

@@ -165,58 +165,12 @@ Read `App.setup`, `indexer_jobs.addIndexerWorkers` and its nested `addAutograbWo
 
 Fixed keys (in current insertion order) are `system:housekeeping`, `system:notify.alerts`, `system:indexer.dispatch`, `system:tv.import_recovery`, `system:library.scan`, `system:audit.prune`, `system:login_throttle.prune`, `system:pcd.schedule`, `system:search_queue.dispatch`, `system:import_lists.sync`, `definitions.update:autobrr`, `system:definitions_follow`, `system:mapping_datasets_follow`, `system:metadata.refresh_plan`, `system:downloads.orphans`, `system:pcd.defaults`, and conditionally `system:backup`. Fixed definitions include disabled rows (profile defaults off and PostgreSQL backup) where currently emitted. Dynamic definitions are `health:<checkID>`, `dlclient.poll:<id>`, `backlog:rule:<id>`, and `rss:indexer:<id>`. Keep the retired key deletion for `system:indexer.automatic`. Preserve registration for the full `newScheduler` kind list even where a worker has no seeded schedule. For each definition copy `SpecKind`, `Spec`, `TZ`, `Args`, `RunOnStart`, `JitterPct`, `Overlap`, `OwnerType/ID`, `NodeID`, and effective queue/priority/attempts/uniqueness. Verify the RSS IRC multiplier and the backlog minimum interval. Test idempotent boot and clean node-schedule deletion on both DB backends.
 
-## Dependency test and initial exceptions
+## Dependency test
 
-**RST-005** (MUST) Add a Go test in `internal/app` with checked-in sorted exception data. It shells out to `go list -deps -test -json ./...` at the module root, reports errors, and checks direct imports from `Imports`, `TestImports`, and `XTestImports`. Resolve `ImportMap` and synthetic test variants to their actual source importers. Keep the edge class (production or test), check outgoing edges of external test packages against the tested package's layer, and omit test mains and self-edges. Derive this from package metadata rather than grepping source at CI runtime. Walk the nested evaluator module explicitly. Run under Check with Linux test and race variants, and a platform/tag matrix using `go list` for Linux, macOS, Windows and supported feature tags including `webui`. Add a `!p3` feature-tag lane when the first phase-3 module exists. Use the union of edge sets when checking for stale exceptions. Add fixture cases for each prohibited direction, generated imports, same-kind subpackages, test imports and the cmd/app exceptions.
+**RST-005** (MUST) The Go test in `internal/app/dependency_graph_test.go` checks production and test imports using `go list -deps -test -json ./...`, including the nested evaluator module. The test checks supported platforms and build tags. `TestDependencyGraphDirections` and `TestDependencyGraphPackageMetadata` cover prohibited directions, generated imports and test imports. The dependency exception list, flat-package aliases and `scripts/check-dependency-exceptions` have been removed. Add an excluding build test when the first phase-3 module is registered.
 
-During transition resolve flat names to the layer in the package inventory, then to actual current names after each move. Normalise exception identity to the target package pair and edge class, with canonical old-name aliases explicitly removed once a move lands. Platform includes handwritten and generated ent, and has no outgoing domain/kind/API/app edges. Domain cannot import API/kinds/app, and Go enforces acyclicity. Kinds can import their own subpackages but cannot import other kinds or the concrete API/app. API must consume kind behaviour through input interfaces and cannot import a concrete kind package. Internal API packages can import each other and the top-level schema embed. Only command/app composition roots can import API; only command roots can import app. External modules and stdlib are outside the layer graph. Treat new unknown flat packages as failures rather than as permissive roots. Keep the existing app package as a composition exception during extraction; require each extraction's exported service to satisfy the destination rules on entry. Temporary flat-to-moved imports resolve through the explicit alias table.
+Platform packages cannot import domain, kind, API or app packages. Domain cannot import kinds, API or app. Each kind can import its own subpackages. The API consumes kind behaviour through interfaces. Only command and app composition roots can import API at the composition boundary, and command roots can import app. See ARC-021 for the full rules.
 
-Compare observed violations with the checked-in list both ways. Report missing entries as a failure until removed. Add a Check step comparing exception IDs to the target branch (or dispatch baseline) and failing on any addition, independent of count. Keep exceptions as exact triples, not path prefixes. Capture and review all test-only additions from target OS before sealing R1 and reconcile against T03's final tree. A removed edge cannot be reintroduced by moving either endpoint or changing a test import to production. End R8 with zero. For a revert that would restore a violation, revert the whole dependent stack in a single rollback with the matching historical architectural gate and completed Check; never extend the active exception list as routine forward work.
-
-The list below is from the target projection of package-level imports at the pinned commit. A package with both test and production entries declares the import in both. Raw Go-list graph and all-source AST results were compared to identify the separate eval module and tagged sources. Splitting App is enforced at extraction by the adapter rule (its composition imports are outside the exception list).
-
-| Source | Import | Class |
-|---|---|---|
-| `internal/credentials` | `internal/metadata/tvdb` | test |
-| `internal/health` | `internal/nzbfast` | test |
-| `internal/housekeeping` | `internal/metadata/tmdb` | production |
-| `internal/housekeeping` | `internal/metadata/tmdb` | test |
-| `internal/httpx/settings` | `internal/acquisition` | test |
-| `internal/metrics` | `internal/acquisition` | test |
-| `internal/plugins` | `internal/releaseparser/movie` | production |
-| `internal/plugins` | `internal/releaseparser/tv` | production |
-| `internal/requestapi` | `internal/app` | production |
-| `internal/requestapi` | `internal/app` | test |
-| `internal/settingspreview` | `internal/httpapi/gen` | production |
-| `internal/settingspreview` | `internal/httpapi/gen` | test |
-| `internal/store` | `internal/acquisition` | test |
-| `internal/store` | `internal/app` | test |
-| `internal/store` | `internal/downloads/blackhole` | production |
-| `internal/store` | `internal/downloads/blackhole` | test |
-| `internal/store` | `internal/downloads/policy` | test |
-| `internal/store` | `internal/evaluation/cftest` | production |
-| `internal/store` | `internal/evaluation/cond` | production |
-| `internal/store` | `internal/evaluation/cond` | test |
-| `internal/store` | `internal/httpapi` | test |
-| `internal/store` | `internal/httpapi/gen` | test |
-| `internal/store` | `internal/library` | production |
-| `internal/store` | `internal/library` | test |
-| `internal/store` | `internal/metadata/xem` | production |
-| `internal/store` | `internal/metadata/xem` | test |
-| `internal/store` | `internal/placement` | test |
-| `internal/store` | `internal/profiles/merge` | production |
-| `internal/store` | `internal/profiles/merge` | test |
-| `internal/store` | `internal/profiles/pcdcodec` | production |
-| `internal/store` | `internal/profiles/validate` | production |
-| `internal/store` | `internal/profiles/validate` | test |
-| `internal/store` | `internal/request` | production |
-| `internal/store` | `internal/request` | test |
-| `internal/store/ent` | `internal/acquisition` | production |
-| `internal/store/ent` | `internal/acquisition/cardigann/feed` | production |
-| `internal/store/ent` | `internal/downloads/blackhole` | production |
-| `internal/store/ent/schema` | `internal/acquisition` | production |
-| `internal/store/ent/schema` | `internal/acquisition/cardigann/feed` | production |
-| `internal/store/ent/schema` | `internal/downloads/blackhole` | production |
 ## D37 parser contract
 
 **RST-006** (MUST) Introduce one engine interface in `internal/domain/releaseparser`. Keep the Arr implementations under `arr/movie` and `arr/tv`, with `arr.Engine` as the only production adapter importing both. Composition constructs one engine and passes it to evaluation, scan/TV import planning, naming, backlog and the plug-in ABI adapter. Preserve the typed errors, result shapes and zero/nil distinctions that callers rely on. Keep test corpus projections in their harness and use the same interface there. A new engine can implement the same contract without selecting an engine by media kind at every caller.
@@ -317,10 +271,10 @@ _Result (2026-12-30):_ injection has no measurable cost. Medians of five runs wi
 
 ### R8. Movie and TV
 
-- **R8a.** Extract shared `first_live` envelope, worker dispatcher and common attempt state ahead of either kind. Keep all current actions, health timeout and queue option dispatch. Composition injects existing actions, then switches each one at cutover. Own `commands.go/workflow.go/library_keys.go` together. Verify pre-existing serialized jobs in every queue dispatch to the same handler. _Merged:_ [#481](https://github.com/gpdl49/bonnyread/pull/481). The code is in `internal/domain/downloads/workflow`. R8b and R8c replace the movie and TV actions that `internal/app` still binds to it; R8d removes the remaining bindings.
-- **R8b.** Movie catalogue/monitor, search/grab and download/import/scan/adoption/fulfil in two or three PRs (6 primary app files, about 1.6k lines plus split declarations and store repo). Verify first-live replay and imports against real integration fixtures. _Merged:_ [#484](https://github.com/gpdl49/bonnyread/pull/484), [#485](https://github.com/gpdl49/bonnyread/pull/485), [#488](https://github.com/gpdl49/bonnyread/pull/488). The code is in `internal/kinds/movie` and `internal/kinds/movie/catalog`; row reads that platform code needs are in `internal/platform/store/catalogrow`. R8d moves the remaining movie bindings in `internal/app`. The two tests that kill the process during a movie import run on SQLite only.
-- **R8c.** TV catalogue/monitor/metadata, episode/season search and grabs, ordinary downloads+import, and pack workflows as at least four review units (34 primary files, about 8.4k lines plus repo and shared splits). Independent prep for catalog/metadata and pack worker files fits existing dependencies. Land in that order with one coordinator for shared workflow switch, API wiring, and kind ports. Verify standard/daily/search, TV visibility/follow/request scope, pack retry/lock/restart, and timestamps/keys across restart.
-- **R8d.** Explicit `movie.Module` and `tv.Module` bind actions, worker/schedule/check contributions and kind services. Remove all temporary app callbacks, old paths/aliases, and retired exception entries. Keep still-durable compatibility workers/keys. Add a structural test that API gets both kinds via interface and no kind imports another. The first phase-3 module will be included by explicit build-tag-specific composition files, and will ship an excluding build test. Revert kind slices with their app bindings in reverse order. Any rollback uses the matching pre-cutover binaries and the unchanged database/schema. Also add the transfer method that the monitored-movie API lacks.
+- **R8a.** Extract shared `first_live` envelope, worker dispatcher and common attempt state ahead of either kind. Keep all current actions, health timeout and queue option dispatch. Composition injects existing actions, then switches each one at cutover. Own `commands.go/workflow.go/library_keys.go` together. Verify pre-existing serialized jobs in every queue dispatch to the same handler. _Merged:_ [#481](https://github.com/gpdl49/bonnyread/pull/481). The code is in `internal/domain/downloads/workflow`. Movie and TV modules contribute their actions directly.
+- **R8b.** Movie catalogue/monitor, search/grab and download/import/scan/adoption/fulfil in two or three PRs (6 primary app files, about 1.6k lines plus split declarations and store repo). Verify first-live replay and imports against real integration fixtures. _Merged:_ [#484](https://github.com/gpdl49/bonnyread/pull/484), [#485](https://github.com/gpdl49/bonnyread/pull/485), [#488](https://github.com/gpdl49/bonnyread/pull/488). The code is in `internal/kinds/movie` and `internal/kinds/movie/catalog`; row reads that platform code needs are in `internal/platform/store/catalogrow`. The movie HTTP bindings are in `internal/api`. The two tests that kill the process during a movie import run on SQLite only.
+- **R8c.** TV catalogue, monitoring, metadata, episode and season acquisition and pack imports are in `internal/kinds/tv`. _Merged:_ [#490](https://github.com/gpdl49/bonnyread/pull/490), [#492](https://github.com/gpdl49/bonnyread/pull/492), [#493](https://github.com/gpdl49/bonnyread/pull/493), [#494](https://github.com/gpdl49/bonnyread/pull/494).
+- **R8d.** Movie and TV modules register workflow actions and runtime services through `internal/app/kinds.go`. Media handlers live at the API boundary in `internal/api/media_commands.go`, `internal/api/movie_bindings.go` and `internal/api/movie_adoption_bindings.go`. `TestDependencyGraph` enforces the kind boundaries and `TestMonitoredMovieFileTransfer` verifies that monitored movie files expose the recorded transfer method. The migration lint command lives at `cmd/migration-lint` and `scripts/check-migrations` invokes it. _Merged:_ [#495](https://github.com/gpdl49/bonnyread/pull/495), [#496](https://github.com/gpdl49/bonnyread/pull/496), [#497](https://github.com/gpdl49/bonnyread/pull/497), [#498](https://github.com/gpdl49/bonnyread/pull/498), [#499](https://github.com/gpdl49/bonnyread/pull/499).
 
 ## Risks and coordination
 
@@ -335,7 +289,7 @@ _Result (2026-12-30):_ injection has no measurable cost. Medians of five runs wi
 | Adult-removal, chart, parser attribution and later default-policy work overlap tooling/docs. | Pin R1 to the post-T01/T03 merge, keep D35/D36 coordination tests, and reconcile T02 spec text. Leave D38–D41 changes to their own delivery tasks. Make no licence, default, runtime provider or new-kind decisions here. |
 | A future engine passes aggregate agreement but breaks a specific release, path or workflow. | Accept deviations only via explicit case evidence and review before switching. Do not set a new performance threshold as part of the mechanical move. |
 
-After approval, the coordinator should link the Stage 2 rows to these substeps and gates, update ARC-021 rule 4 and PLT-023 as above, add path/status references for ARC-020–028 and D37/EVL parser, and keep PLT-024 as-built status and D34–D42 in sync with T02. Record implementation status when each corresponding step lands.
+The [delivery plan](../delivery-plan.md#stage-2-restructure) links the completed restructure to these substeps.
 
 ## Inventory verification
 

@@ -193,6 +193,8 @@ _Source: design/runtime.md §3.13._
 
 **PLT-041** (MUST) The platform **MUST** request cancellation through River, propagate it to child jobs and distinguish cancellation requests from confirmed terminal outcomes. _Source: D22; design/runtime.md §3.4._
 
+_Status._ Partial. River cancellation reports requested and terminal outcomes, but child jobs do not inherit cancellation. A running parent that starts other work is refused by the cancel action. See `internal/app/jobs_access.go` and `internal/app/jobs_api_test.go`.
+
 **PLT-042** (MUST) Progress updates **MUST** be throttled to one write per second per job and published as ephemeral changes (§7). Keep a bounded 200-line job log. River metadata or a Bonnyread-owned job detail record may hold app-specific data. _Source: D22; design/runtime.md §3.4._
 
 **PLT-043** (MUST) Bulk actions **MUST** be expressible as a parent job with child jobs; the parent's progress aggregates its children's. _Source: design/runtime.md §3.4._
@@ -433,9 +435,9 @@ The check **MUST** run on the resolved IP at dial time and on every redirect hop
 
 **PLT-121** (MUST) Egress **MUST** be configurable as named proxies (`http` CONNECT or `socks5`, with optional credentials), plus a default egress setting; each provider **MAY** select an egress. [P1, D43] The default egress **MUST** apply only to the kinds of request selected for it: `trackers`, `download_clients`, `metadata`, `sign_in`, `notifications` and `feeds`. Only `trackers` is selected by default. A kind that is not selected connects directly. An egress selected on a provider always applies. A failing proxy **MUST NOT** fall back to a direct connection. _Source: design/acquisition.md §3.10; D43._
 
-_Status (2026-12-30):_ Built. The kinds are in `internal/platform/httpx/settings/settings.go`. Two limits:
+_Status, PLT-121 and PLT-123._ `internal/platform/httpx/settings/settings.go` selects request kinds for the default proxy. `TestTrackerEgress` covers explicit and default routes and solver replay. Tracker HTTP honours the process proxy only if neither a configured proxy nor a solver is selected.
 
-- `download_clients` covers NZBFast only. Requests to qBittorrent, Transmission, Deluge and rTorrent never use the default proxy.
+- Trackers are selected by default. `download_clients` optionally enables NZBFast via the proxy. NZBFast has no custom CA setting. Torrent clients do not use this default proxy.
 - Email through a proxy requires TLS. Plaintext SMTP is allowed only directly to a loopback address.
 
 **PLT-122** (MUST) The default User-Agent **MUST** be `bonnyread/<version> (+<project URL>)`. Areas **MAY** override it per provider where a source requires a browser-like agent. _Source: design/metadata-and-subtitles.md §A9; design/acquisition.md §3.10._

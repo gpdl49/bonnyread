@@ -34,6 +34,8 @@ Entity names for the library (`Title`, `Item`, `SlotDefinition`, `TitleSlot`, `I
 
 **DLD-002** (MUST) All download state that affects behaviour (phase, retention, clocks, targets, attempt counters, blocklist, search ledger) **MUST** be persisted in the database and survive restarts and HA failover exactly. In-memory state **MAY** exist only as a performance cache (for example the qBittorrent `rid`). _Source: design/downloads.md I2, §3.13._
 
+_Status._ Pack placement and refusal state survive restart, including exhausted retries becoming blocked and cancellation remaining with the queue. See `TestTVPackImportStartupRecovery` and `TestTVPackImportRefusalFails`. Exact replay of every policy clock and HA failover remain unverified.
+
 **DLD-003** (MUST) Exactly one component decides when a client item bonnyread manages is removed from its client: the failure handler while the download is before `imported`/`failed`, and the seeding manager (DLD-095) afterwards. Other code paths **MUST NOT** remove a managed client item. _Source: design/downloads.md I3._
 
 Implementation (DLD-003, DLD-009, DLD-014, DLD-030, DLD-119; [#477](https://github.com/gpdl49/bonnyread/pull/477)): the grab saves the identity of the chosen download client with the Download (`torrent_target` or `usenet_target`) and, for torrents, the seeding obligation. Every managed client change, including publishing to a blackhole, first compares the saved client with the configured one. A new password, NZBFast API key, category or seeding setting keeps the same client. A new address, a new Qui proxy key or new blackhole folders make it a different client.
@@ -61,6 +63,8 @@ Implementation (DLD-003, DLD-009, DLD-014, DLD-030, DLD-119; [#477](https://gith
 **DLD-011** (MUST) For torrents, the seed obligation (minimum ratio, minimum seeding seconds, and pack seeding seconds when the release is a pack) **MUST** be captured into `Download.seed_obligation` at grab time from the indexer's seed policy returned with the fetched payload (`03-acquisition.md`). It **MUST NOT** be looked up again later. Seed policy and download-client routing are owned by the download lifecycle; the indexer supplies hints only. [OPN-006] _Source: design/downloads.md §3.4 notes; design/acquisition.md §3.11; open-issues C (Acquisition)._
 
 **DLD-012** (MUST) `Download.private` **MUST** be set from the indexer definition at grab and OR'd with the client's reported private flag when the adapter reports one (`Caps.ReportsPrivate`). Once true it **MUST NOT** revert to false. _Source: design/downloads.md §4.4 step 1._
+
+_Status._ `TestTVAutograbTorrentCommit` and `TestTorrentSeedObligationCapturedAtGrab` check the stored torrent privacy and seeding snapshot. Client observations preserve a previously true private flag (`internal/domain/downloads/torrent_seeding.go`). The pack grab path currently accepts only Usenet, so DLD-011’s pack seeding section is not implemented.
 
 **DLD-013** (MUST) The `download.submit` job **MUST**, in order:
 1. fetch the payload through acquisition's `Fetch` (which takes a grab budget ticket);
@@ -250,6 +254,8 @@ The time for unresolved NZBFast work and pending removals is `BONNYREAD_DOWNLOAD
 
 **DLD-050** (MUST) After import, each slot's file **MUST** be upgraded, deleted and unlinked independently. A later upgrade in slot A **MUST NOT** affect slot B's file or the payload's link from slot B. _Source: D20 ("upgrades independently")._
 
+_Status._ `TestTVEpisodeUpgradePreservesSharedFile` covers independent replacement for a single episode. Pack upgrades remain V10.
+
 ### 8. Time-based policies
 
 **DLD-051** (MUST) On each poll with a complete snapshot, for each download in `downloading` the poll job **MUST** update the condition clocks as follows:
@@ -412,6 +418,8 @@ _Source: design/downloads.md §3.9.1 Payload rules._
 
 **DLD-084** (MUST) Each import rejection code (`06-import.md` IMP-030) **MUST** map to a reason class. The default map **MUST** be the importer's class (`transient → transient`, `permanent → permanent`, `needs_user → needs_user`) with these exceptions:
 
+_Status._ Pack content and sample refusals flow through the download reason policy (DLD-084–086). Tests: `TestTVPackContentChecks`, `TestTVPackImportRefusals` and `TestTVPackRetryRefusalsHTTP`. A separate sample can be excluded while the remaining pack imports.
+
 | Reason class | Codes |
 |---|---|
 | `content_blocked` | `DangerousFile`, `ExecutableFile`, `UserRejectedExtension`, `NoMediaFiles` (including samples-only payloads) |
@@ -523,6 +531,8 @@ _Source: design/downloads.md §3.10; I5._
 
 **DLD-104** (MUST) For Usenet, after import or failure the client history item **MUST** be removed per the client's `remove_completed` / `remove_failed` settings, and `retention` set to `removed`. For `client_done` payloads, data **MUST** be deleted only after the importer has moved or copied every placement. NZBFast deletes data after successful verified import by default (D41). _Source: design/downloads.md §3.10 Usenet and blackhole._
 
+_Status._ `TestNZBFastPackCleanupVerifiesPlacements` covers source retention when a recorded pack destination is missing or changed. Completed data is also preserved when removal is disabled.
+
 **DLD-105** (MUST) The seeding evaluation **MUST** run every 5 min for all owned downloads and immediately, as a single-download job, after a link change or a phase change. _Source: design/downloads.md §3.10._
 
 ### 15. Housekeeping
@@ -561,6 +571,8 @@ Lanes **MUST** be served round-robin, with `user` first. Intents for several slo
 **DLD-112** (MUST) Before dispatch the scheduler **MUST** ask acquisition `Budget.Available(indexer set, class=search)`. With no budget it **MUST** wait until the reported reset without consuming an attempt or raising an error. _Source: design/downloads.md §3.12 Rate; A3._
 
 **DLD-113** (MUST) A BacklogRule's candidate set **MUST** be the `(item, slot)` pairs that are monitored, have no non-terminal Download targeting them, are past `post_release_grace` (default 6 h) since release or air date, are not excluded by DLD-093, and are `missing`, `cutoff_unmet` (quality), or `cf_below_cutoff` (stored file custom-format score below the profile's cutoff score; per file, never averaged over a series). _Source: design/downloads.md §3.12 Backlog rules._
+
+_Status._ Single episodes can enter backlog search on unmet quality or custom-format cutoff through `internal/domain/library/wanted`. `TestTVEpisodeUpgrade` and `TestTVEpisodeUpgradeFormat` exercise the quality and format paths.
 
 **DLD-114** (MUST) BacklogRules **MUST** filter candidates with Profilarr's filter DSL (nested AND/OR groups over library fields such as monitored, genres, tags, year, ratings, dates, status, release group, custom-format names, size), with fields generalised per media kind over the library entities of `02-domain-model.md`. The same evaluator **MUST** back the UI preview. _Source: design/downloads.md §3.12; profilarr upgrades filters._
 

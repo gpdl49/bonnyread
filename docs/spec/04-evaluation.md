@@ -68,7 +68,7 @@ _Source: design/evaluation.md §3.2._
 
 **EVL-004** (MUST) [P1, D37] Callers **MUST** use one release parser interface that accepts a title and kind hints and returns a `ParsedRelease`. The ported Arr parsers remain the initial implementation. P1 **MUST** measure parsing time on a full RSS page.
 
-_Status (2026-12-29):_ The ported parsers are built. The single interface and full-page measurement are decided, not built yet.
+_Status, EVL-004._ The Arr adapter implements the shared interface in `internal/domain/releaseparser`. `BenchmarkRSSPageParse` exercises a full RSS page; current performance measurements are not part of this status.
 
 ### 3.2 Parser
 
@@ -127,6 +127,8 @@ _Status (2026-12-25):_ the spike is finished (OPN-019). The ported regular-expre
 #### 3.3.1 LibraryIndex
 
 **EVL-018** (MUST) `match` **MUST** hold an in-memory LibraryIndex, rebuilt incrementally from library events and swapped atomically, containing: `clean_title → [TitleEntry{title, source ∈ primary | alternate | translation | scene_mapping{season} | xem | alias, year}]`; external-id maps (tvdb, tmdb, imdb, mbid, isbn, asin, comicvine); and per-Title Item indices: (season, episode), absolute number, scene numbering, air date, issue number. Alternate titles, translations, scene mappings come from the one `AltTitle` store of `02-domain-model.md`. _Source: design/evaluation.md §3.5; design/library.md §5._
+
+_Status._ RSS uses a database-backed lookup prepared before the write transaction. The shared `titlekey` normalizes names and aliases; provider IDs take precedence and a year can disambiguate a name. Remaining multiple owners produce `AmbiguousTitle`, even if only one is monitored. See `TestFeedAndSearchMatchCatalogueTitles` and `TestFeedMatchingScale`. The event-maintained in-memory LibraryIndex and SlotState snapshots remain missing.
 
 #### 3.3.2 Per-kind lookup order
 
@@ -280,6 +282,8 @@ _Source: design/evaluation.md §1.4._
 
 **EVL-063** (MUST) For each Item in its gain (§3.11 for packs), a candidate **MUST** beat **every** incumbent of that ItemSlot: first `CutoffNotMet(incumbent)`, else `CutoffMet{File | InFlight}`; then `Upgrade(p, incumbent, candidate)`. In `overlapping` coverage mode (comics) the File comparison **MUST** use only the best File by profile rank, plus every InFlight incumbent. _Source: design/evaluation.md §3.10; design/library.md §3.2, §4.4._
 
+_Status._ V6 selects and revalidates better single-episode releases through the cutoff, preserving other slots and shared files. `TestTVEpisodeUpgrade`, `TestTVEpisodeUpgradeFormat` and `TestTVEpisodeUpgradePreservesSharedFile` cover the single-episode path. Pack upgrades remain V10.
+
 **EVL-064** (MUST) `Upgrade(p, c, n)` **MUST** be one function returning a reason enum, applying Sonarr `UpgradableSpecification.cs:31-122` in exactly this order:
 1. `n` has a better quality and the quality cutoff is not met → upgrade;
 2. `n` has a worse quality → reject `BetterQuality`;
@@ -310,6 +314,8 @@ _Status (2026-12-29):_ Per-target supersession is P1 (D41), decided, not built y
 
 **EVL-070** (MUST) On RSS and IRC (not search), a proper for a File incumbent added more than 7 days ago **MUST** be rejected `ProperForOldFile`. Under `DoNotUpgrade` a revision-only upgrade **MUST** be rejected `PropersDisabled`. Under `DoNotPrefer` revision **MUST** drop out of both the upgrade rules and ranking. _Source: Sonarr RssSync/ProperSpecification.cs:51-55; DownloadDecisionComparer.cs:73-76._
 
+_Status._ `TestTVEpisodeUpgradePropers` covers the RSS proper-age and preference rules for TV. TV over IRC remains after P1 (D38).
+
 ### 3.11 Season packs and multi-Item releases
 
 **EVL-071** (MUST) A full pack (season pack, discography, TPB) **MUST** be accepted under the pack policy `{Any (≥ 1 Item), All (100%), Threshold (≥ n%)}` computed over its Items, where a missing Item counts as upgradable and an Item with Files counts if `CutoffNotMet ∧ Upgrade = upgrade` for every incumbent (Sonarr `UpgradeDiskSpecification.cs:34-104`); otherwise `PackBelowThreshold{upgradable, total, policy}`. The pack's **gain** is its upgradable Items. The default policy **MUST** be `All` (Sonarr default, threshold 100%). The policy **MUST** be a per-kind media setting with a per-TitleSlot override. [OPN-112] _Source: design/evaluation.md §1.6, §3.10, §6 Q5; Sonarr ConfigService.cs:277-286._
@@ -336,7 +342,7 @@ _D38 (P1):_ Single episodes and season packs **MUST** support quality upgrades. 
 
 **EVL-080** (MUST NOT) Delay **MUST NOT** depend on RSS ticks or in-memory sleeps; holds survive restarts and node failover. _Source: design/evaluation.md §3.14; ACQ-101._
 
-_Status (2026-12-27):_ `PendingGrab` holds exist for movies and TV with the reasons `delay` and `fallback` only. `ClientUnavailable` and `GrabBudget` holds (EVL-077, EVL-096) are not implemented: a candidate with no usable client is refused with a reason code instead.
+_Status, EVL-077 and EVL-096._ TV persists client-unavailable and grab-budget holds alongside delay and fallback holds (`TestTVGrabHoldsSurviveRestart`, `TestTVFailedGrabPromotesFallback`). Movies also resolve stored budget holds (`TestMovieGrabBudgetHoldResolvesFromStoredCandidate`). The every-candidate and shared-resolver contract remains partial.
 
 ### 3.13 Ranking
 
@@ -402,14 +408,12 @@ _Source: design/evaluation.md §3.16; D14; A4._
 
 **EVL-096** (MUST) If no download client can accept the protocol at commit time, the candidate **MUST** become a `ClientUnavailable` hold instead of a grab; if acquisition reports the grab budget exhausted (`Budget.Available` = 0 or `ErrBudget`), it **MUST** become a `GrabBudget` hold due at `retry_at`. _Source: design/evaluation.md §3.11, §1.8; ACQ-127._
 
-_Status (2026-12-27):_ automatic grabbing works as follows.
+_Status, EVL-093 and D38._
 
-- **Movies:** RSS, IRC, automatic and backlog searches grab in the grab transaction (`internal/app/autograb.go`).
-- **TV:** only an episode search dispatched from the search queue grabs (`autograbTVEpisode`, `internal/app/tv_autograb.go`). It can commit an episode, a multi-episode release or a season pack, and jobs for due holds re-run the selection. RSS and IRC do not evaluate TV. Only series of type standard without scene numbering are eligible; a daily episode can be searched but is not grabbed automatically.
-- **TV sources:** `tvIndexers` loads Newznab indexers only, so a candidate from a Torznab, Cardigann, native or RSS indexer is rejected with `IndexerUnavailable`. The torrent branch of `commitTVGrab` is tested but is not reached from a real torrent indexer.
-- **TV season searches** query Newznab indexers and never grab on their own; a user grabs a recommended pack.
-- **Reporting (OPN-209):** the grab runs in the transaction that finishes the search, and `searchCompleted` (`internal/app/backlog_scheduler.go`) sets the SearchIntent outcome to `searched` with the Download IDs that were grabbed or joined. For a movie that is at most one ID; for TV it can include a pack Download. A failed TV search reports `failed`. Later grabs by hold-resolution jobs are not added to the outcome, and there is no separate `SearchEvaluated` signal.
-- The IRC lease fence covers the seen row but not the grab commit (EVL-095).
+- **Movies:** RSS, IRC and automatic and backlog searches use the movie reservation path.
+- **TV:** eligible scheduled and backlog searches, fulfilment searches and RSS can reserve and start downloads. `TestTVAutomaticIndexerImport` and `TestTVDailyAutomaticIndexerImport` exercise Newznab, Torznab, Cardigann and generic RSS fixtures. Standard series use episode numbering and daily series use local air date, one episode at a time. Whole-year packs are unsupported. The current pack grab path accepts Usenet only (`internal/kinds/tv/pack_grab.go)). First-version torrent season-pack scope remains open.
+- **Reservation:** interactive and automatic TV commits serialize on shared slot state (`TestTVInteractiveAndAutomaticGrabRace`, `TestTVRSSRaceAcrossIndexers`). This is partial for EVL-093: the movie and TV implementations do not all use one `grab.Reserve` entry point. TV IRC and the IRC grab lease fence remain separate work (D36, D38).
+- **Reporting (OPN-209):** search completion records its grab or join IDs. Hold resolution later does not append those IDs to the original search.
 
 ### 3.17 Explainability and persistence
 
