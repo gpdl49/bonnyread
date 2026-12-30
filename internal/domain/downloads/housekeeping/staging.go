@@ -19,7 +19,6 @@ import (
 // id, with ".partial" while an attempt runs (extract.Staging); anything else
 // is left alone. live reports whether a Download still
 // needs its directory; an error from it keeps the directory.
-
 func CleanStaging(ctx context.Context, root string, libraries []string, live func(context.Context, string) (bool, error), now time.Time) (int, error) {
 	root, err := safeDirectory(root, libraries)
 	if err != nil {
@@ -32,18 +31,6 @@ func CleanStaging(ctx context.Context, root string, libraries []string, live fun
 	if err != nil {
 		return 0, err
 	}
-	if len(entries) == 0 {
-		return 0, nil
-	}
-	claims, err := symlinkClaims(ctx, append([]string{root}, libraries...))
-	if err != nil {
-		return 0, err
-	}
-	handle, err := os.OpenRoot(root)
-	if err != nil {
-		return 0, err
-	}
-	defer handle.Close()
 	deleted := 0
 	var failures []error
 	for _, entry := range entries {
@@ -56,15 +43,12 @@ func CleanStaging(ctx context.Context, root string, libraries []string, live fun
 			continue
 		}
 		path := filepath.Join(root, entry.Name())
-		if isClaimed(claims, path) {
-			continue
-		}
-		tree, err := scanTree(path)
+		_, newest, err := measure(path)
 		if err != nil {
 			failures = append(failures, err)
 			continue
 		}
-		if tree.protected || now.Sub(tree.newest) < DefaultStagingAge {
+		if now.Sub(newest) < DefaultStagingAge {
 			continue
 		}
 		needed, err := live(ctx, name)
@@ -72,11 +56,10 @@ func CleanStaging(ctx context.Context, root string, libraries []string, live fun
 			failures = append(failures, fmt.Errorf("staging %q: %w", path, err))
 			continue
 		}
-		current, err := scanTree(path)
-		if needed || err != nil || current.protected || !tree.same(current) || resolve(root) != root {
+		if needed {
 			continue
 		}
-		if err := handle.RemoveAll(entry.Name()); err != nil {
+		if err := os.RemoveAll(path); err != nil {
 			failures = append(failures, err)
 			continue
 		}

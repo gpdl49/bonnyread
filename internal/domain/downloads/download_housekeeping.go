@@ -186,7 +186,10 @@ func (jobs *Jobs) claimedDownloadPaths(ctx context.Context, listed []string) ([]
 }
 
 func (jobs *Jobs) otherOrphanClaims(ctx context.Context, own string, listed []string) ([]string, error) {
-	return jobs.orphanClaims(ctx, listed, jobs.store.Catalog.Download.Query().Where(download.IDNEQ(own)), false)
+	others := jobs.store.Catalog.Download.Query().Where(download.IDNEQ(own), download.Or(
+		download.SourcePathNEQ(""), download.OutputPathNEQ(""), download.StagingPathNEQ(""),
+	))
+	return jobs.orphanClaims(ctx, listed, others, false)
 }
 
 func (jobs *Jobs) orphanClaims(ctx context.Context, listed []string, query *ent.DownloadQuery, claimMarkers bool) ([]string, error) {
