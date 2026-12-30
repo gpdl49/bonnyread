@@ -29,7 +29,7 @@ type PackFiles interface {
 	Inspect(context.Context, string) (placement.Fingerprint, error)
 	WalkDownload(string, fs.WalkDirFunc) error
 	OpenPackLibrary(string, uuid.UUID) (*os.Root, error)
-	PreparePack(context.Context, *os.Root, uuid.UUID, placement.Effect) (*placement.PreparedPack, error)
+	Commit(context.Context, placement.Effect) (placement.Transfer, error)
 }
 
 type PackRuntime struct {

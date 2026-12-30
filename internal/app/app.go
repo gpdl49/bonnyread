@@ -226,7 +226,6 @@ type mediaRoots interface {
 	ReleaseSource(placement.Effect) error
 	WalkDownload(string, fs.WalkDirFunc) error
 	OpenPackLibrary(string, uuid.UUID) (*os.Root, error)
-	PreparePack(context.Context, *os.Root, uuid.UUID, placement.Effect) (*placement.PreparedPack, error)
 }
 
 func Open(ctx context.Context, config Config) (*App, error) {

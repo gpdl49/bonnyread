@@ -50,12 +50,16 @@ type importOpEvidence struct {
 	Incomplete []uuid.UUID
 }
 
+func importOperationID(owner, effectID string) string {
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("bonnyread/import/v1/"+owner+"/"+effectID)).String()
+}
+
 func openImportOperation(ctx context.Context, db *store.Store, fence ImportFence, owner string, plan ImportOpPlan) (*importOperation, error) {
 	data, err := json.Marshal(plan)
 	if err != nil {
 		return nil, err
 	}
-	id := uuid.NewSHA1(uuid.NameSpaceOID, []byte("bonnyread/import/v1/"+owner+"/"+plan.EffectID)).String()
+	id := importOperationID(owner, plan.EffectID)
 	op := &importOperation{db: db, fence: fence}
 	err = db.Transact(ctx, func(tx *store.Tx) error {
 		if err := fence(ctx, tx); err != nil {
@@ -155,7 +159,8 @@ func (op *importOperation) transferJournal(ctx context.Context, effect *placemen
 		return op.advance(ctx, importop.StateTransformed, importop.StateRetired)
 	}
 	effect.Journal = &placement.TransferJournal{
-		Retired: op.row.State == importop.StateRetired || op.row.State == importop.StateCommitted,
+		Retired:   op.row.State == importop.StateRetired || op.row.State == importop.StateCommitted,
+		KeepStage: effect.RequireWitness,
 		Select: func(stage placement.StagedTransfer) error {
 			op.evidence.Stage = stage
 			err := op.advance(ctx, importop.StatePlanned, importop.StateStaged)
@@ -195,6 +200,60 @@ func RecordImportOps(ctx context.Context, tx *store.Tx, downloadID string) error
 	_, err := tx.Catalog.ImportOp.Update().Where(importop.OwnerEQ(downloadID), importop.StateEQ(importop.StateCommitted)).
 		SetState(importop.StateRecorded).Save(ctx)
 	return err
+}
+
+// RecordImportOp settles a single placement atomically with the kind's
+// catalogue work. Packs can record each file independently.
+func RecordImportOp(ctx context.Context, tx *store.Tx, owner, effectID string) error {
+	updated, err := tx.Catalog.ImportOp.Update().Where(importop.IDEQ(importOperationID(owner, effectID)),
+		importop.StateEQ(importop.StateCommitted)).SetState(importop.StateRecorded).Save(ctx)
+	if err == nil && updated != 1 {
+		return store.ErrStaleClaim
+	}
+	return err
+}
+
+// CleanPackImportOp accepts recorded legacy evidence, verifies the published
+// file and reconciles the old stage before marking the shared op cleaned.
+func CleanPackImportOp(ctx context.Context, db *store.Store, fence ImportFence, owner string, plan ImportOpPlan, cleanLegacy func() error) error {
+	op, err := openImportOperation(ctx, db, fence, owner, plan)
+	if err != nil {
+		return err
+	}
+	switch op.row.State {
+	case importop.StateDone, importop.StateCleaned:
+		return nil
+	case importop.StateRecorded, importop.StatePlanned:
+	default:
+		return store.ErrStaleClaim
+	}
+	if err := verifyImportPublication(ctx, plan); err != nil {
+		return err
+	}
+	if err := op.advance(ctx, importop.StatePlanned, importop.StateRecorded); err != nil {
+		return err
+	}
+	root, err := placement.OpenLibrary(plan.RootPath)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := placement.VerifyMarker(root, plan.RootMarker); err != nil {
+		return err
+	}
+	if err := placement.CleanSelectedStage(ctx, root, placement.Effect{ID: plan.EffectID, Destination: plan.Destination,
+		Fingerprint: plan.Fingerprint}, op.evidence.Stage.Name); err != nil {
+		return err
+	}
+	if err := cleanLegacy(); err != nil {
+		return err
+	}
+	return op.advance(ctx, importop.StateRecorded, importop.StateCleaned)
+}
+
+func FinishImportOp(ctx context.Context, tx *store.Tx, owner, effectID string) error {
+	return tx.Catalog.ImportOp.Update().Where(importop.IDEQ(importOperationID(owner, effectID)),
+		importop.StateEQ(importop.StateCleaned)).SetState(importop.StateDone).Exec(ctx)
 }
 
 func cleanImportSources(ctx context.Context, catalog *ent.Client, row *ent.Download, keepCompleted bool, files SourceReleaser) error {

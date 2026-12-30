@@ -102,7 +102,7 @@ func (PackEvidence) VerifyImportedPack(ctx context.Context, catalog *ent.Client,
 		if !op.Cleaned || op.FileID == nil || op.RootMarker != root.Marker {
 			return placement.ErrConflict
 		}
-		if err := placement.VerifyPublishedFile(library, filepath.FromSlash(op.LibraryPath), op.SizeBytes); err != nil {
+		if err := placement.VerifyFingerprint(ctx, library, filepath.FromSlash(op.LibraryPath), placement.Fingerprint{Size: op.SizeBytes, SHA256: op.Sha256}); err != nil {
 			return err
 		}
 	}

@@ -326,6 +326,54 @@ func (prepared *PreparedPack) Close() error {
 	return errors.Join(prepared.target.Remove(prepared.name), syncDirectory(prepared.target))
 }
 
+// LegacyPackPublished verifies publication evidence that predates ImportOp.
+func LegacyPackPublished(ctx context.Context, library *os.Root, id uuid.UUID, destination string, fingerprint Fingerprint) (bool, error) {
+	if id == uuid.Nil || !safeRelative(destination) {
+		return false, ErrConflict
+	}
+	target, err := openExistingPackTarget(library, destination)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer target.Close()
+	if _, err := target.Lstat(packStage(id)); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	final := filepath.Base(destination)
+	if _, err := target.Lstat(final); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	if err := VerifyFingerprint(ctx, target, packStage(id), fingerprint); err != nil {
+		return false, err
+	}
+	if err := VerifyFingerprint(ctx, target, final, fingerprint); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// CleanLegacyPack removes a previous schema's stage only after verifying the
+// content at both the stage and recorded destination.
+func CleanLegacyPack(ctx context.Context, library *os.Root, id uuid.UUID, destination string, fingerprint Fingerprint) error {
+	published, err := LegacyPackPublished(ctx, library, id, destination, fingerprint)
+	if err != nil || !published {
+		return err
+	}
+	target, err := openExistingPackTarget(library, destination)
+	if err != nil {
+		return err
+	}
+	defer target.Close()
+	return errors.Join(ignoreMissing(target.Remove(packStage(id))), syncDirectory(target))
+}
+
 // CleanPack removes only the journal's staging link after catalog commit.
 // The destination is never deleted by pack import.
 func CleanPack(library *os.Root, id uuid.UUID, destination string) error {

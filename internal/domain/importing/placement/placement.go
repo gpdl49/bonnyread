@@ -72,6 +72,10 @@ type Effect struct {
 	// Journal selects a verified stage and checkpoints publication. Both
 	// callbacks run after the file work for that checkpoint has finished.
 	Journal *TransferJournal
+	// RequireWitness allows adopting an existing destination only if either
+	// journal provides publication evidence.
+	RequireWitness    bool
+	LegacyPublication bool
 }
 
 // StagedTransfer identifies the selected stage across successive attempts.
@@ -85,6 +89,7 @@ var ErrStageUnselected = errors.New("import journal did not select the stage")
 
 type TransferJournal struct {
 	Retired   bool
+	KeepStage bool
 	Selected  *StagedTransfer
 	Select    func(StagedTransfer) error
 	Published func() error
@@ -262,7 +267,10 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 	switch {
 	case err == nil && effect.Replaces && (got != effect.Fingerprint || effect.Journal != nil && !effect.Journal.Retired):
 		// The replaced file is retired before the link.
-	case err == nil && (got != effect.Fingerprint || effect.Journal != nil && effect.Journal.Selected != nil && !effect.Journal.Retired):
+	case err == nil && got != effect.Fingerprint:
+		return Transfer{}, ErrConflict
+	case err == nil && effect.Journal != nil && !effect.Journal.Retired &&
+		(effect.Journal.Selected != nil || effect.RequireWitness && !effect.LegacyPublication):
 		return Transfer{}, ErrConflict
 	case err == nil:
 		published, err := target.Lstat(destination)
@@ -452,8 +460,15 @@ func finishJournalPublication(ctx context.Context, target *os.Root, destination,
 	if err := syncDirectory(target); err != nil {
 		return err
 	}
-	if err := journal.Published(); err != nil || stage == "" {
+	if err := journal.Published(); err != nil || journal.KeepStage {
 		return err
+	}
+	return removePublishedStage(ctx, target, destination, stage, fingerprint)
+}
+
+func removePublishedStage(ctx context.Context, target *os.Root, destination, stage string, fingerprint Fingerprint) error {
+	if stage == "" {
+		return nil
 	}
 	staged, err := target.Lstat(stage)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -475,6 +490,23 @@ func finishJournalPublication(ctx context.Context, target *os.Root, destination,
 		}
 	}
 	return errors.Join(ignoreMissing(target.Remove(stage)), syncDirectory(target))
+}
+
+// CleanSelectedStage removes the stage chosen by the journal after Record.
+func CleanSelectedStage(ctx context.Context, root *os.Root, effect Effect, stage string) error {
+	if stage == "" {
+		return nil
+	}
+	if !safeRelative(effect.Destination) || !component(stage) ||
+		!strings.HasPrefix(stage, ".bonnyread-import-"+effect.ID+".") || !strings.HasSuffix(stage, ".part") {
+		return ErrConflict
+	}
+	target, err := openDirectory(root, filepath.Dir(effect.Destination), false)
+	if err != nil {
+		return err
+	}
+	defer target.Close()
+	return removePublishedStage(ctx, target, filepath.Base(effect.Destination), stage, effect.Fingerprint)
 }
 
 func publishStage(ctx context.Context, target *os.Root, destination, stage string, fingerprint Fingerprint, before func(bool) error, journaled bool) error {

@@ -10,9 +10,9 @@ import (
 	"context"
 	"errors"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -205,15 +205,12 @@ func (work PackImportAttempt) reservation(ctx context.Context, tx *store.Tx) (*e
 }
 
 func (work PackImportAttempt) Transact(ctx context.Context, callback func(*store.Tx, *ent.Download, *PackImportSnapshot) error) error {
-	// Follow the root configuration writer's lock order. The catalog and
-	// River locks also cover publication, so a superseded attempt cannot write.
+	// Follow the root configuration writer's lock order. Only catalogue work
+	// runs here, so the River and title fences never hold a writer over I/O.
 	work.app.runtime.Roots.RLock()
 	defer work.app.runtime.Roots.RUnlock()
 	return work.app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := work.app.store.CheckFence(ctx, tx, work.Fence, work.Job.JobRow); err != nil {
-			return err
-		}
-		if err := work.keys.Check(ctx, tx.SQL); err != nil {
+		if err := work.checkFence(ctx, tx); err != nil {
 			return err
 		}
 		row, err := work.reservation(ctx, tx)
@@ -226,6 +223,13 @@ func (work PackImportAttempt) Transact(ctx context.Context, callback func(*store
 		}
 		return callback(tx, row, snapshot)
 	})
+}
+
+func (work PackImportAttempt) checkFence(ctx context.Context, tx *store.Tx) error {
+	if err := work.app.store.CheckFence(ctx, tx, work.Fence, work.Job.JobRow); err != nil {
+		return err
+	}
+	return work.keys.Check(ctx, tx.SQL)
 }
 
 func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*ent.TVPackPlacement, error) {
@@ -254,6 +258,7 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 	var journal []*ent.TVPackPlacement
 	var plan tvimportplan.Plan
 	var sampleInputs map[int64]packSampleInput
+	var plannedRoot *ent.RootFolder
 	err = work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
 		journal, err = ReadPackJournal(ctx, tx.Catalog, row.ID)
 		if err != nil || len(journal) != 0 {
@@ -261,6 +266,7 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 		}
 		plan, err = tvimportplan.Build(work.app.runtime.Parser, snapshot.auth, snapshot.current, payload)
 		sampleInputs = snapshot.samples
+		plannedRoot = snapshot.root
 		return err
 	})
 	if err != nil || len(journal) != 0 {
@@ -283,16 +289,18 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 		overrides = append(overrides, accepted...)
 	}
 
+	if err := work.checkPackPaths(ctx, plannedRoot, plan.Placements); err != nil {
+		return nil, err
+	}
+
 	err = work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
 		journal, err = ReadPackJournal(ctx, tx.Catalog, row.ID)
 		if err != nil || len(journal) != 0 {
 			return err
 		}
-		root, err := work.app.runtime.Files.OpenPackLibrary(snapshot.root.Path, snapshot.root.Marker)
-		if err != nil {
-			return err
+		if snapshot.root.ID != plannedRoot.ID || snapshot.root.Path != plannedRoot.Path || snapshot.root.Marker != plannedRoot.Marker {
+			return ErrPackStale
 		}
-		defer root.Close()
 		fresh, err := tvimportplan.Build(work.app.runtime.Parser, snapshot.auth, snapshot.current, payload)
 		if err != nil {
 			return err
@@ -307,7 +315,7 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 		creates := make([]*ent.TVPackPlacementCreate, 0, len(fresh.Placements))
 		for i, op := range fresh.Placements {
 			checked := plan.Placements[i]
-			if checked.Source != op.Source || !slices.Equal(checked.Episodes, op.Episodes) {
+			if checked.Source != op.Source || checked.Destination != op.Destination || !slices.Equal(checked.Episodes, op.Episodes) {
 				return ErrPackStale
 			}
 			ids := make([]int64, 0, len(op.Episodes))
@@ -317,10 +325,7 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 			if err := snapshot.missing(ctx, tx.Catalog, ids); err != nil {
 				return err
 			}
-			if err := work.checkDestination(ctx, snapshot, op.Destination, paths); err != nil {
-				return err
-			}
-			if err := placement.CheckPackDestination(root, filepath.FromSlash(op.Destination)); err != nil {
+			if err := checkPackCatalogDestination(op.Destination, paths); err != nil {
 				return err
 			}
 			source := filepath.Join(directory, filepath.FromSlash(op.Source))
@@ -341,45 +346,87 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 	return journal, err
 }
 
-func (work PackImportAttempt) Apply(ctx context.Context, id uuid.UUID, clean bool) (result error) {
-	if !clean {
-		release, err := libraryroots.HoldRootSlot(ctx, work.keys, work.rootID, work.app.runtime.RootWait)
-		if err != nil {
+func (work PackImportAttempt) checkPackPaths(ctx context.Context, root *ent.RootFolder, placements []tvimportplan.Placement) error {
+	work.app.runtime.Roots.RLock()
+	defer work.app.runtime.Roots.RUnlock()
+	library, err := work.app.runtime.Files.OpenPackLibrary(root.Path, root.Marker)
+	if err != nil {
+		return err
+	}
+	defer library.Close()
+	for _, entry := range placements {
+		if err := work.app.runtime.Roots.Adoption().CheckWrite(ctx, filepath.Join(root.Path, filepath.FromSlash(entry.Destination))); err != nil {
+			return errors.Join(placement.ErrConflict, err)
+		}
+		if err := placement.CheckPackDestination(library, filepath.FromSlash(entry.Destination)); err != nil {
 			return err
 		}
-		defer release()
-		attempt, err := work.PreparePlacement(ctx, id)
-		if err != nil || attempt == nil {
-			return err
-		}
-		defer func() { result = errors.Join(result, attempt.Close()) }()
-		return work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
-			return work.Record(ctx, tx, row, snapshot, attempt)
-		})
+	}
+	return nil
+}
+
+func (work PackImportAttempt) Apply(ctx context.Context, id uuid.UUID, clean bool) error {
+	release, err := libraryroots.HoldRootSlot(ctx, work.keys, work.rootID, work.app.runtime.RootWait)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if clean {
+		return work.cleanPlacement(ctx, id)
+	}
+	attempt, err := work.PreparePlacement(ctx, id)
+	if err != nil || attempt == nil {
+		return err
 	}
 	return work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
-		op, err := packOperation(ctx, tx, row, snapshot, id)
-		if err != nil {
-			return err
-		}
-		if op.FileID == nil {
+		return work.Record(ctx, tx, row, snapshot, attempt)
+	})
+}
+
+func packEffectID(op *ent.TVPackPlacement) string {
+	return op.DownloadID + "-p" + strconv.Itoa(op.Ordinal)
+}
+
+func (work PackImportAttempt) cleanPlacement(ctx context.Context, id uuid.UUID) error {
+	var op *ent.TVPackPlacement
+	var root *ent.RootFolder
+	if err := work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
+		var err error
+		op, err = packOperation(ctx, tx, row, snapshot, id)
+		root = snapshot.root
+		if err == nil && op.FileID == nil {
 			return ErrPackStale
 		}
-		if op.Cleaned {
-			return nil
-		}
-		root, err := work.app.runtime.Files.OpenPackLibrary(snapshot.root.Path, op.RootMarker)
+		return err
+	}); err != nil || op.Cleaned {
+		return err
+	}
+	plan := importing.ImportOpPlan{EffectID: packEffectID(op), RootID: root.ID, RootPath: root.Path, RootMarker: op.RootMarker,
+		Source: filepath.FromSlash(op.SourcePath), Destination: filepath.FromSlash(op.LibraryPath),
+		Fingerprint: placement.Fingerprint{Size: op.SizeBytes, SHA256: op.Sha256}, Mode: placement.ModeRetain, Private: true}
+	err := importing.CleanPackImportOp(ctx, work.app.store, work.checkFence, op.DownloadID, plan, func() error {
+		library, err := work.app.runtime.Files.OpenPackLibrary(root.Path, op.RootMarker)
 		if err != nil {
 			return err
 		}
-		defer root.Close()
-		if err := work.checkDestination(ctx, snapshot, op.LibraryPath, nil); err != nil {
+		defer library.Close()
+		return placement.CleanLegacyPack(ctx, library, op.ID, plan.Destination, plan.Fingerprint)
+	})
+	if err != nil {
+		return err
+	}
+	return work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
+		current, err := packOperation(ctx, tx, row, snapshot, id)
+		if err != nil {
 			return err
 		}
-		if err := placement.CleanPack(root, op.ID, filepath.FromSlash(op.LibraryPath)); err != nil {
+		if snapshot.root.Path != root.Path || current.FileID == nil || *current.FileID != *op.FileID {
+			return ErrPackStale
+		}
+		if err := current.Update().SetCleaned(true).Exec(ctx); err != nil {
 			return err
 		}
-		return op.Update().SetCleaned(true).Exec(ctx)
+		return importing.FinishImportOp(ctx, tx, op.DownloadID, plan.EffectID)
 	})
 }
 
@@ -399,60 +446,56 @@ func packOperation(ctx context.Context, tx *store.Tx, row *ent.Download, snapsho
 type tvPackPlacementAttempt struct {
 	op       *ent.TVPackPlacement
 	rootPath string
-	target   *os.Root
-	prepared *placement.PreparedPack
+	transfer placement.Transfer
 }
 
-func (attempt *tvPackPlacementAttempt) Close() error {
-	return errors.Join(attempt.prepared.Close(), attempt.target.Close())
-}
-
+// PreparePlacement validates the catalogue snapshot and publishes through
+// the shared import executor. Record consumes its verified result.
 func (work PackImportAttempt) PreparePlacement(ctx context.Context, id uuid.UUID) (*tvPackPlacementAttempt, error) {
-	attempt := &tvPackPlacementAttempt{}
+	var op *ent.TVPackPlacement
+	var root *ent.RootFolder
 	var reserve int64
 	err := work.Transact(ctx, func(tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot) error {
-		op, err := packOperation(ctx, tx, row, snapshot, id)
+		var err error
+		op, err = packOperation(ctx, tx, row, snapshot, id)
 		if err != nil || op.FileID != nil {
 			return err
 		}
 		if err := work.checkPackRecord(ctx, tx, snapshot, op); err != nil {
 			return err
 		}
+		root = snapshot.root
 		reserve, err = downloads.MinimumFreeBytes(ctx, tx.Catalog)
-		if err != nil {
-			return err
-		}
-		root, err := work.app.runtime.Files.OpenPackLibrary(snapshot.root.Path, op.RootMarker)
-		if err != nil {
-			return err
-		}
-		defer root.Close()
-		attempt.op, attempt.rootPath = op, snapshot.root.Path
-		attempt.target, err = placement.OpenPackTarget(root, filepath.FromSlash(op.LibraryPath))
 		return err
 	})
-	if err != nil {
-		if attempt.target != nil {
-			err = errors.Join(err, attempt.target.Close())
-		}
+	if err != nil || op.FileID != nil {
 		return nil, err
 	}
-	if attempt.op == nil {
-		return nil, nil // Already recorded.
+	work.app.runtime.Roots.RLock()
+	defer work.app.runtime.Roots.RUnlock()
+	library, err := work.app.runtime.Files.OpenPackLibrary(root.Path, op.RootMarker)
+	if err != nil {
+		return nil, err
 	}
-
-	// Only an attempt-private temporary file can be written here. Recheck all
-	// publication conditions after the long copy or replay verification.
-	op := attempt.op
-	attempt.prepared, err = work.app.runtime.Files.PreparePack(ctx, attempt.target, op.ID, placement.Effect{
-		Source: filepath.FromSlash(op.SourcePath), Destination: filepath.FromSlash(op.LibraryPath),
+	defer library.Close()
+	effect := placement.Effect{
+		ID: packEffectID(op), Source: filepath.FromSlash(op.SourcePath), Destination: filepath.FromSlash(op.LibraryPath),
 		Fingerprint: placement.Fingerprint{Size: op.SizeBytes, SHA256: op.Sha256},
 		BeforeCopy:  downloads.ImportSpaceCheck(work.app.ports.AvailableBytes, op.SizeBytes, reserve),
-	})
-	if err != nil {
-		return nil, errors.Join(err, attempt.target.Close())
+		Mode:        placement.ModeRetain, Mutates: true, RequireWitness: true,
 	}
-	return attempt, nil
+	effect.LegacyPublication, err = placement.LegacyPackPublished(ctx, library, op.ID, effect.Destination, effect.Fingerprint)
+	if err != nil {
+		return nil, err
+	}
+	transfer, err := importing.PlaceImport(ctx, work.app.store, work.app.runtime.StateDir, op.DownloadID, work.checkFence,
+		root, effect, nil, work.app.runtime.Roots.Adoption().CheckWrite, func(context.Context, string) (func(), error) {
+			return func() {}, nil // Apply holds the root slot across placement and Record.
+		}, work.app.ports.SuppressWatch, work.app.runtime.Files.Commit)
+	if err != nil {
+		return nil, err
+	}
+	return &tvPackPlacementAttempt{op: op, rootPath: root.Path, transfer: transfer}, nil
 }
 
 func packCatalogPaths(ctx context.Context, catalog *ent.Client, rootID string) ([]string, error) {
@@ -460,10 +503,7 @@ func packCatalogPaths(ctx context.Context, catalog *ent.Client, rootID string) (
 	return catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID)).Select(catalogfile.FieldPath).Strings(ctx)
 }
 
-func (work PackImportAttempt) checkDestination(ctx context.Context, snapshot *PackImportSnapshot, destination string, paths []string) error {
-	if err := work.app.runtime.Roots.Adoption().CheckWrite(ctx, filepath.Join(snapshot.root.Path, filepath.FromSlash(destination))); err != nil {
-		return placement.ErrConflict
-	}
+func checkPackCatalogDestination(destination string, paths []string) error {
 	for _, other := range paths {
 		a, b := strings.Split(destination, "/"), strings.Split(other, "/")
 		for i := 0; i < min(len(a), len(b)); i++ {
@@ -494,7 +534,7 @@ func (work PackImportAttempt) checkPackRecord(ctx context.Context, tx *store.Tx,
 	if err != nil {
 		return err
 	}
-	return work.checkDestination(ctx, snapshot, op.LibraryPath, paths)
+	return checkPackCatalogDestination(op.LibraryPath, paths)
 }
 
 func (work PackImportAttempt) Record(ctx context.Context, tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot, attempt *tvPackPlacementAttempt) error {
@@ -511,17 +551,10 @@ func (work PackImportAttempt) Record(ctx context.Context, tx *store.Tx, row *ent
 	if err := work.checkPackRecord(ctx, tx, snapshot, op); err != nil {
 		return err
 	}
-	root, err := work.app.runtime.Files.OpenPackLibrary(snapshot.root.Path, op.RootMarker)
-	if err != nil {
+	if err := tvcatalog.RecordTVPackPlacement(ctx, tx, snapshot.root.ID, op, importing.FileTransfer(attempt.transfer)); err != nil {
 		return err
 	}
-	defer root.Close()
-	work.app.ports.SuppressWatch(snapshot.root.ID, op.LibraryPath)
-	if err := attempt.prepared.Publish(ctx, root); err != nil {
-		return err
-	}
-	// Pack sources are kept: a pack file is always a private reflink or copy.
-	if err := tvcatalog.RecordTVPackPlacement(ctx, tx, snapshot.root.ID, op, store.FileTransfer{Method: catalogfile.Transfer(attempt.prepared.Method())}); err != nil {
+	if err := importing.RecordImportOp(ctx, tx, row.ID, packEffectID(op)); err != nil {
 		return err
 	}
 	return work.app.ports.EnqueueMetadata(ctx, tx, importing.TVWriteMetadataAction, 0, row.ID, valueOf(row.Edges.TvPack.RequesterID), snapshot.root.ID)
