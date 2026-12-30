@@ -382,7 +382,8 @@ func checkTVFlowVisibility(t *testing.T, f *scopeFixture, id string) {
 		if body := decode[gen.Job](t, visible); body.Type != args.Action || body.Target.Type != "tv_download" || body.Target.Id != id {
 			t.Errorf("unexpected job body %+v", body)
 		}
-		f.expect(f.call(http.MethodGet, path, "", movies), http.StatusNotFound, "not_found")
+		// A manager's system:read:jobs grant includes jobs across library groups.
+		f.expect(f.call(http.MethodGet, path, "", movies), http.StatusOK, "")
 	}
 	for _, action := range []string{tvSubmitAction, tvImportAction} {
 		if count := len(slices.DeleteFunc(slices.Clone(actions), func(seen string) bool { return seen != action })); count != 1 {

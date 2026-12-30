@@ -196,6 +196,18 @@ func requestListPredicate(p access.Principal, scope access.Scope) (string, []any
 	return "(" + strings.Join(terms, " OR ") + ")", args
 }
 
+// JobTargetIDs selects visible request IDs for a fulfilment job lookup.
+// A nonempty permission also requires the originating action in request scope.
+func JobTargetIDs(p access.Principal, permission string) (string, []any) {
+	filter, args := requestListPredicate(p, access.ScopeFilter(p, "request:read"))
+	if permission != "" {
+		origin, originArgs := requestListPredicate(p, access.ScopeFilter(p, permission))
+		filter += " AND " + origin
+		args = append(args, originArgs...)
+	}
+	return "SELECT CAST(r.id AS TEXT)" + requestFrom + "WHERE r.origin = 'user_request' AND " + filter, args
+}
+
 func (app *Service) ListUserRequests(ctx context.Context, p access.Principal, params ListUserRequestsParams) (RequestPage, error) {
 
 	scope, err := RequestReadScope(p)

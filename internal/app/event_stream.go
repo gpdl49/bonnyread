@@ -40,6 +40,9 @@ func (app *App) EventBounds(ctx context.Context) (int64, int64, error) {
 }
 
 func (app *App) EventVisible(ctx context.Context, principal access.Principal, event httpapi.Event) (bool, error) {
+	if event.Topic == "jobs" && event.Type == "job" {
+		return app.jobEventVisible(ctx, principal, event)
+	}
 	return httpapi.EventVisible(ctx, principal, event, isScanEvent, app.scanEventVisible, app.eventMovieTarget)
 }
 

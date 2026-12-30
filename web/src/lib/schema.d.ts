@@ -1403,6 +1403,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List jobs visible to the caller */
+        get: operations["listJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{jobId}": {
         parameters: {
             query?: never;
@@ -1416,6 +1433,23 @@ export interface paths {
         get: operations["getJob"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{jobId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a job */
+        post: operations["cancelJob"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6806,6 +6840,11 @@ export interface components {
         };
         /** @enum {string} */
         SeedObligationMode: "ratio_or_time" | "ratio_and_time" | "time_only";
+        JobPage: {
+            items: components["schemas"]["Job"][];
+            nextCursor: string | null;
+            totalCount?: number;
+        };
         Job: {
             id: string;
             type: string;
@@ -6822,6 +6861,17 @@ export interface components {
                 type: string;
                 id: string;
             };
+            /** @enum {string} */
+            queueState?: "queued" | "scheduled" | "retrying" | "running" | "succeeded" | "failed" | "cancelled";
+            /** Format: date-time */
+            scheduledAt?: string;
+            attempt?: number;
+            maxAttempts?: number;
+            cancellationRequested?: boolean;
+            canCancel?: boolean;
+            cancelReason?: string;
+            cancelEffect?: string;
+            lastError?: string;
             progress: {
                 current?: number;
                 total?: number;
@@ -12909,6 +12959,35 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listJobs: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                state?: "queued" | "scheduled" | "retrying" | "running" | "succeeded" | "failed" | "cancelled";
+                type?: string;
+                targetId?: string;
+                createdBy?: string;
+                include?: "totalCount";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of visible jobs, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getJob: {
         parameters: {
             query?: never;
@@ -12923,6 +13002,32 @@ export interface operations {
             /** @description Durable work status. */
             200: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    cancelJob: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current job state and whether cancellation was requested. */
+            200: {
+                headers: {
+                    "Idempotent-Replayed"?: boolean;
                     [name: string]: unknown;
                 };
                 content: {

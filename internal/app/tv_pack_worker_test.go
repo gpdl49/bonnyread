@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -133,10 +135,13 @@ func TestTVPackWorkerRecovery(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, ctx := newTVPackWorkerFixture(t, database)
 		jobID := f.queuePack(ctx)
-		_, err := f.app.getJob(ctx, httpapi.Call{JobID: strconv.FormatInt(jobID, 10)})
-		var problem *httpapi.Problem
-		if !errors.As(err, &problem) || problem.Status != 404 {
-			t.Fatalf("private job was visible: %v", err)
+		// The job list exposes pack status to a system jobs reader.
+		visible, err := f.app.getJob(ctx, httpapi.Call{JobID: strconv.FormatInt(jobID, 10)})
+		f.must(err)
+		var body gen.Job
+		f.must(json.Unmarshal(visible.Body, &body))
+		if body.Type != "tv_pack_submission" || body.Target.Id != f.pack.ID {
+			t.Fatalf("unexpected pack job: %+v", body)
 		}
 		worker := &tvPackWorker{app: f.app}
 		f.mu.Lock()
