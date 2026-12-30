@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -355,4 +356,72 @@ func TestTVIdentityDeletionAndRekey(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestTVIdentityChildRedirectPublishesSeriesRekey(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		target     int64
+		keepSecond bool
+	}{{"re-key", 505, true}, {"fold", 503, false}} {
+		t.Run(test.name, func(t *testing.T) {
+			eachTVEngine(t, func(t *testing.T, db *store.Store) {
+				ctx := t.Context()
+				series, _ := seedIdentitySeries(t, db, 500, 2)
+				original := lookupFixtureIdentity(t, db, "episode", "502")
+				season := model.TVCatalogSeason{TVDBID: 501, Number: 1, Title: "Season 1",
+					Episodes: []model.TVCatalogEpisode{{TVDBID: test.target, Number: 1, Title: "Episode 1"}}}
+				if test.keepSecond {
+					season.Episodes = append(season.Episodes, model.TVCatalogEpisode{TVDBID: 503, Number: 2, Title: "Episode 2"})
+				}
+				input := model.TVCatalogSeries{TVDBID: 500, Title: series.Title, Seasons: []model.TVCatalogSeason{season}, FetchStartedAt: time.Now()}
+				verdicts, err := PrepareTVChildVerdicts(ctx, db, series.ID, input, identityLookup(func(ref metadata.Ref) error {
+					if ref.ID != "502" {
+						t.Fatalf("unexpected lookup of %s", ref.ID)
+					}
+					return &metadata.RedirectedError{To: metadata.Ref{Source: "tvdb", Kind: metadata.Episode, ID: strconv.FormatInt(test.target, 10)}}
+				}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				abort := errors.New("simulated subscriber error")
+				db.OnPublish = func(ctx context.Context, tx *store.Tx, published *ent.Event) error {
+					if published.Type != metadatarepo.IdentityRekeyed {
+						return nil
+					}
+					id, err := metadatarepo.FindIdentity(ctx, tx.Catalog, "tvdb", "episode", strconv.FormatInt(test.target, 10))
+					if err != nil || id == nil || *id.ItemID != *original.ItemID {
+						t.Fatalf("subscriber saw an unapplied child redirect: %+v, %v", id, err)
+					}
+					return abort
+				}
+				if _, err := RefreshTVSeriesWithVerdicts(ctx, db, input, verdicts); !errors.Is(err, abort) {
+					t.Fatalf("subscriber error did not abort the refresh: %v", err)
+				}
+				db.OnPublish = nil
+				if id := lookupFixtureIdentity(t, db, "episode", "502"); id.State != "active" {
+					t.Fatal("the child redirect survived a failed publication")
+				}
+				// Applying and replaying the same provider snapshot publishes
+				// one event, even though there is no descriptive delta.
+				for range 2 {
+					if _, err := RefreshTVSeriesWithVerdicts(ctx, db, input, verdicts); err != nil {
+						t.Fatal(err)
+					}
+				}
+				rekey := db.Catalog.Event.Query().Where(event.TypeEQ(metadatarepo.IdentityRekeyed), event.TopicEQ("tv")).OnlyX(ctx)
+				var payload struct{ From, To string }
+				if err := json.Unmarshal(rekey.Data, &payload); err != nil || payload.From != strconv.FormatInt(series.ID, 10) || payload.To != payload.From {
+					t.Fatalf("series re-key payload = %s, %v", rekey.Data, err)
+				}
+				if db.Catalog.Event.Query().Where(event.TypeEQ(TVRefreshedEvent)).ExistX(ctx) {
+					t.Fatal("the redirect changed the descriptive refresh delta")
+				}
+				target := lookupFixtureIdentity(t, db, "episode", strconv.FormatInt(test.target, 10))
+				if *target.ItemID != *original.ItemID {
+					t.Fatal("the child redirect replaced the original episode row")
+				}
+			})
+		})
+	}
 }

@@ -8,10 +8,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
@@ -134,6 +136,11 @@ func RefreshTVSeriesWithVerdicts(ctx context.Context, db *store.Store, input mod
 		}
 		if series, err = refresh.applySeries(ctx, input, fetchedAt); err != nil {
 			return err
+		}
+		if slices.ContainsFunc(verdicts.changes, func(change childVerdict) bool { return change.redirect != "" }) {
+			if err := metadatarepo.PublishRekey(ctx, tx, "tv", series.ID); err != nil {
+				return err
+			}
 		}
 		if delta := refresh.delta; delta.SeriesUpdated || !delta.Seasons.empty() || !delta.Episodes.empty() {
 			return tx.Publish(ctx, "tv", TVRefreshedEvent, delta)
