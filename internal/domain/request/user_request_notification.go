@@ -27,7 +27,7 @@ func FulfilmentNotified(job *rivertype.JobRow) bool {
 // notifyBlockedFulfilment publishes that the running job found its request
 // blocked. The event and the job's record of it commit together, so a crash
 // before River stores the outcome of the run does not repeat the event.
-func (app *Service) notifyBlockedFulfilment(ctx context.Context, job *rivertype.JobRow, id int64, reason model.RequestFulfilmentReason) error {
+func (app *Service) NotifyBlockedFulfilment(ctx context.Context, job *rivertype.JobRow, id int64, reason model.RequestFulfilmentReason) error {
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := app.store.CheckAttempt(ctx, tx, job); err != nil {
 			return err

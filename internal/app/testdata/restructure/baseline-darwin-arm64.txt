@@ -288,6 +288,7 @@
   TestTVAcquisitionBindingRejectsInvalidSearchID
   TestTVAcquisitionContract
 [internal/api/requestadapter]
+  TestRequestQuotaContract
 [internal/api]
   TestAddTVSeriesManualSelectionProblem
   TestAdoptionAndPreviewRoutes
@@ -602,7 +603,6 @@
   TestRequestFulfilmentNotification
   TestRequestNotificationsOverHTTP
   TestRequestPolicyAdministrationOverHTTP
-  TestRequestQuotaContract
   TestRequestRetry
   TestRequestTVSearchDeferred
   TestRequestTVSearchImmediate

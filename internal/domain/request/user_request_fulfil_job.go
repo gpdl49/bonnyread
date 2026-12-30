@@ -115,7 +115,7 @@ func (w *FulfilWorker) Work(ctx context.Context, job *river.Job[FulfilArgs]) err
 	reason, known := model.FulfilmentReason(err)
 	output := requestFulfilOutput{Reason: reason, Notified: FulfilmentNotified(job.JobRow)}
 	if FulfilmentState(reason) == RequestFulfilmentBlocked && !output.Notified {
-		notifyErr := w.service.notifyBlockedFulfilment(ctx, job.JobRow, job.Args.RequestID, reason)
+		notifyErr := w.service.NotifyBlockedFulfilment(ctx, job.JobRow, job.Args.RequestID, reason)
 		if errors.Is(notifyErr, errFulfilmentMoot) {
 			return river.JobCancel(notifyErr)
 		}
