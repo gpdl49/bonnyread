@@ -200,9 +200,9 @@ func slotFiles(ctx context.Context, catalog *ent.Client, itemSlotID int64) ([]*e
 		catalogfile.HasLinksWith(catalogfilelink.ItemSlotIDEQ(itemSlotID))).Order(ent.Asc(catalogfile.FieldID)).All(ctx)
 }
 
-// TvFileEvidenceName follows the imported file ID so a rename never hides
+// TVFileEvidenceName follows the imported file ID so a rename never hides
 // the original release name or associates it with a different file.
-func TvFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, filePath string) (string, error) {
+func TVFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, filePath string) (string, error) {
 	imported, err := client.Download.Query().Where(download.PhaseEQ(download.PhaseImported),
 		download.ReleaseTitleNEQ(""), download.HasTargetsWith(downloadtarget.MediaFileIDEQ(fileID))).
 		Order(ent.Desc(download.FieldID)).First(ctx)
@@ -220,7 +220,7 @@ func TvFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, f
 func FileHolder(ctx context.Context, engine releaseparser.Engine, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
 	id := strconv.FormatInt(f.ID, 10)
 	if mediaKind == "tv" {
-		name, err := TvFileEvidenceName(ctx, client, f.ID, f.Path)
+		name, err := TVFileEvidenceName(ctx, client, f.ID, f.Path)
 		if err != nil {
 			return evaluate.Incumbent{}, err
 		}
