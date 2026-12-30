@@ -172,6 +172,9 @@ func (work attempt) cleanupClient(ctx context.Context) error {
 	cleanup := downloads.NewCleanupAttempt(work.app.store, work.app.downloadDir, work.job.Args.Target,
 		work.job.Args.ItemID == 0, work.job.CreatedAt, observationDelay, work.complete, work.app.torrentClient,
 		work.job.Args.TorrentTarget, work.job.Args.UsenetTarget, work.app.nzbfastTarget,
+		func(ctx context.Context, tx *store.Tx) error {
+			return work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow)
+		},
 		func() (downloads.UsenetRemover, bool) {
 			remover, ok := work.app.downloader.(downloads.UsenetRemover)
 			return remover, ok

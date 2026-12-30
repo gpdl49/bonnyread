@@ -89,7 +89,7 @@ func (work attempt) downloadTVTorrent(ctx context.Context, row *ent.Download) er
 		return err
 	}
 	if err := downloads.VerifyTorrentTarget(ctx, work.app.store.Catalog, row.TorrentTarget); errors.Is(err, downloads.ErrClientTargetChanged) {
-		return work.blockClientSubmission(ctx, row)
+		return work.deferClientSubmission(ctx, row, true)
 	} else if err != nil {
 		return err
 	}

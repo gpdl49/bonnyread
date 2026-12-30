@@ -2,6 +2,8 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"encoding/json"
 	"fmt"
@@ -9,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/riverqueue/river"
 
@@ -86,12 +89,24 @@ func TestTVTorrentDownloadToJournaledImport(t *testing.T) {
 		f.must(os.WriteFile(filepath.Join(dir, tvImportFile), []byte(tvImportContent), 0600))
 		fake.SetContentPath(dir)
 		fake.SetState("uploading", 1, 0)
-		f.must(f.work(f.startTorrent(tvObserveAction, claim.Target)))
+		observe := f.startTorrent(tvObserveAction, claim.Target)
+		f.app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL("http://127.0.0.1:1").ExecX(ctx)
+		for range 3 {
+			if got := requirePackSnooze(t, f.work(observe)).Duration; got != time.Minute {
+				t.Fatalf("target check snoozed for %s", got)
+			}
+		}
+		f.want(download.PhaseDownloading, downloads.DetailClientTargetChanged)
+		assertClientTargetEvents(t, f.app, f.row.ID, 1)
+		f.app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL(fake.URL).ExecX(ctx)
+		f.must(f.work(observe))
 		row := f.want(download.PhaseImporting, "torrent_complete")
 		if row.LibraryPath != "shows/tvdb-101/Season 1/"+tvImportName || row.SourcePath != qbittorrent.Category+"/"+row.ID+"/"+tvImportFile {
 			t.Fatalf("journal = %+v", row)
 		}
 		f.wantLibraryUntouched()
+		f.run(tvImportAction)
+		f.want(download.PhaseImported, "library_file_recorded")
 		if _, adds, _ := fake.Counts(); adds != 1 {
 			t.Fatalf("adds = %d", adds)
 		}

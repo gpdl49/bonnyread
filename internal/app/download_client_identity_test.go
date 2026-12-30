@@ -1,17 +1,21 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertest"
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -20,7 +24,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent/qbtest"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	"github.com/gpdl49/bonnyread/internal/platform/fixture"
+	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
@@ -161,7 +168,7 @@ func TestQueuedTorrentActionsRequireCapturedClient(t *testing.T) {
 
 func TestQueuedNZBFastAddAndCleanupRequireCapturedClient(t *testing.T) {
 	for _, mutation := range []string{"submit", "cleanup"} {
-		for _, variant := range []string{"unchanged", "key", "replacement", "legacy_unbound"} {
+		for _, variant := range []string{"unchanged", "key", "replacement", "legacy"} {
 			t.Run(mutation+"/"+variant, func(t *testing.T) {
 				checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
 					var f *tvWorkerFixture
@@ -178,7 +185,7 @@ func TestQueuedNZBFastAddAndCleanupRequireCapturedClient(t *testing.T) {
 					if f.row.UsenetTarget == "" || f.row.TorrentTarget != "" {
 						t.Fatal("NZBFast grab did not capture a Usenet target")
 					}
-					before := len(f.requests)
+					before := downloadIdentityRequestCount(f)
 					var replacement atomic.Int32
 					switch variant {
 					case "key":
@@ -196,22 +203,31 @@ func TestQueuedNZBFastAddAndCleanupRequireCapturedClient(t *testing.T) {
 						f.must(err)
 						f.app.downloader = client
 						f.app.nzbfastTarget = torrenttransport.NZBFastTarget(server.URL)
-					case "legacy_unbound":
+					case "legacy":
 						f.app.store.Catalog.Download.UpdateOneID(f.row.ID).ClearUsenetTarget().ExecX(ctx)
+						work.job.Args.UsenetTarget = ""
 					}
-					f.must(f.work(work))
-					if variant == "replacement" || variant == "legacy_unbound" {
-						if len(f.requests) != before || replacement.Load() != 0 {
+					err := f.work(work)
+					if variant == "replacement" && mutation == "submit" {
+						requirePackSnooze(t, err)
+					} else {
+						f.must(err)
+					}
+					if variant == "replacement" {
+						if downloadIdentityRequestCount(f) != before || replacement.Load() != 0 {
 							t.Fatal("a blocked job contacted a download client")
 						}
-						events, err := f.app.ListDownloadEvents(ctx, f.row.ID)
-						f.must(err)
-						for _, event := range events.Items {
-							if event.Reason != nil && *event.Reason == downloads.DetailClientTargetChanged {
-								return
-							}
+						assertClientTargetEvents(t, f.app, f.row.ID, 1)
+						if mutation == "submit" {
+							return
 						}
-						t.Fatal("no durable client refusal")
+						client, err := nzbfast.New(f.nzbfastOrigin, "fixture-key")
+						f.must(err)
+						f.app.downloader = client
+						f.app.nzbfastTarget = torrenttransport.NZBFastTarget(f.nzbfastOrigin)
+						runDownloadIdentityHousekeeper(t, f.app, "downloads.client_cleanup")
+						recovered := startIdentityTestJob(t, f.app, f.row.ID, downloads.ClientCleanupAction)
+						f.must(f.work(recovered))
 					}
 					if mutation == "submit" {
 						f.want(download.PhaseDownloading, "add_acknowledged")
@@ -231,6 +247,7 @@ func startIdentityTestJob(t *testing.T, app *App, target, action string) attempt
 	t.Helper()
 	ctx := t.Context()
 	jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()).
+		States(rivertype.JobStateAvailable, rivertype.JobStateScheduled, rivertype.JobStateRetryable).
 		Where("args ->> 'target' = @target AND args ->> 'action' = @action",
 			river.NamedArgs{"target": target, "action": action}))
 	if err != nil {
@@ -282,7 +299,7 @@ func TestQueuedTorrentAddAndRemovalRequireCapturedClient(t *testing.T) {
 					submit := startIdentityTestJob(t, app, row.ID, "submit")
 					work := submit
 					if action != "submit" {
-						if err := submit.run(ctx); err != nil {
+						if err := submit.run(rivertest.WorkContext(ctx, app.store.Queue)); err != nil {
 							t.Fatal(err)
 						}
 						fake.SetSeeding(10, 360000)
@@ -317,7 +334,11 @@ func TestQueuedTorrentAddAndRemovalRequireCapturedClient(t *testing.T) {
 						defer replacement.Close()
 						app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL(replacement.URL).ExecX(ctx)
 					}
-					if err := work.run(ctx); err != nil {
+					workCtx := rivertest.WorkContext(ctx, app.store.Queue)
+					err := work.run(workCtx)
+					if variant == "replacement" && action == "submit" {
+						requirePackSnooze(t, err)
+					} else if err != nil {
 						t.Fatal(err)
 					}
 					_, adds, removes := fake.Counts()
@@ -331,10 +352,20 @@ func TestQueuedTorrentAddAndRemovalRequireCapturedClient(t *testing.T) {
 						if calls.Load() != 0 || removes != 0 || stops != 0 || code != downloads.DetailClientTargetChanged {
 							t.Fatalf("replacement handled unsafe action: calls=%d removes=%d stops=%d detail=%s", calls.Load(), removes, stops, code)
 						}
+						assertClientTargetEvents(t, app, row.ID, 1)
 						if action == "submit" && (adds != 0 || updated.AddIntent) {
 							t.Fatal("blocked submission spent its add intent")
 						}
-						return
+						app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL(fake.URL).ExecX(ctx)
+						if action != "submit" {
+							runDownloadIdentityHousekeeper(t, app, "downloads.torrent_seeding")
+							work = startIdentityTestJob(t, app, row.ID, "seed")
+						}
+						if err := work.run(workCtx); err != nil {
+							t.Fatal(err)
+						}
+						_, adds, removes = fake.Counts()
+						stops, _, _, _ = fake.Actions()
 					}
 					if adds != 1 || action == "seed_remove" && removes != 1 || action == "seed_stop" && stops != 1 {
 						t.Fatalf("successful %s had adds=%d removes=%d stops=%d", action, adds, removes, stops)
@@ -362,16 +393,14 @@ func TestQueuedBlackholePublicationRequiresCapturedFolders(t *testing.T) {
 						t.Fatal(err)
 					}
 					assertFile(t, filepath.Join(newWatch, id+".magnet"), false)
-					if err := work.run(t.Context()); err != nil {
-						t.Fatal(err)
-					}
+					requirePackSnooze(t, work.run(rivertest.WorkContext(t.Context(), app.store.Queue)))
 					assertFile(t, filepath.Join(watch, id+".magnet"), false)
 					assertFile(t, filepath.Join(newWatch, id+".magnet"), false)
 					if got := app.store.Catalog.Download.GetX(t.Context(), id).Detail; got != downloads.DetailClientTargetChanged {
 						t.Fatalf("detail = %s", got)
 					}
 				} else {
-					if err := work.run(t.Context()); err != nil {
+					if err := work.run(rivertest.WorkContext(t.Context(), app.store.Queue)); err != nil {
 						t.Fatal(err)
 					}
 					assertFile(t, filepath.Join(watch, id+".magnet"), true)
@@ -379,4 +408,350 @@ func TestQueuedBlackholePublicationRequiresCapturedFolders(t *testing.T) {
 			})
 		})
 	}
+}
+
+func assertClientTargetEvents(t *testing.T, app *App, id string, want int) {
+	t.Helper()
+	events, err := app.ListDownloadEvents(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got int
+	for _, event := range events.Items {
+		if event.Reason != nil && *event.Reason == downloads.DetailClientTargetChanged {
+			got++
+		}
+	}
+	if got != want {
+		t.Fatalf("client-target events = %d, want %d", got, want)
+	}
+}
+
+func runDownloadIdentityHousekeeper(t *testing.T, app *App, name string) {
+	t.Helper()
+	found := false
+	err := app.housekeepingHooks(time.Now).AfterMaintenance(func(task string, _ time.Duration, run func(context.Context) (housekeeping.Result, error)) error {
+		if task != name {
+			return nil
+		}
+		found = true
+		_, err := run(t.Context())
+		return err
+	})
+	if err != nil || !found {
+		t.Fatalf("housekeeper %s = %v, found %t", name, err, found)
+	}
+}
+
+func TestNZBFastEpisodeResumesAfterClientRestore(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+		f := newTVWorkerFixture(t, db)
+		f.run(tvSubmitAction)
+		f.finish(tvImportFile)
+		work := f.start(tvObserveAction)
+		original, target := f.app.downloader, f.app.nzbfastTarget
+		f.app.nzbfastTarget = torrenttransport.NZBFastTarget("https://replacement.invalid")
+		before := downloadIdentityRequestCount(f)
+		for range 3 {
+			if got := requirePackSnooze(t, f.work(work)).Duration; got != time.Minute {
+				t.Fatalf("target check snoozed for %s", got)
+			}
+		}
+		if downloadIdentityRequestCount(f) != before {
+			t.Fatal("a blocked observation contacted NZBFast")
+		}
+		f.want(download.PhaseDownloading, downloads.DetailClientTargetChanged)
+		assertClientTargetEvents(t, f.app, f.row.ID, 1)
+		f.app.downloader, f.app.nzbfastTarget = original, target
+		f.must(f.work(work))
+		f.want(download.PhaseImporting, "history_settled")
+		f.run(tvImportAction)
+		f.want(download.PhaseImported, "library_file_recorded")
+		if f.count("addfile") != 1 {
+			t.Fatal("episode recovery must preserve the single add")
+		}
+	})
+}
+
+func TestNZBFastPackResumesAfterClientRestore(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+		f, ctx := newTVPackWorkerFixture(t, db)
+		jobID := f.queuePack(ctx)
+		worker := &tvPackWorker{app: f.app}
+		requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID)))
+		f.wantPack(download.PhaseDownloading, "add_acknowledged", true)
+		target := f.app.nzbfastTarget
+		f.app.nzbfastTarget = torrenttransport.NZBFastTarget("https://replacement.invalid")
+		before := downloadIdentityRequestCount(f)
+		for range 3 {
+			if got := requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(jobID))).Duration; got != time.Minute {
+				t.Fatalf("target check snoozed for %s", got)
+			}
+		}
+		f.wantPack(download.PhaseDownloading, downloads.DetailClientTargetChanged, true)
+		assertClientTargetEvents(t, f.app, f.pack.ID, 1)
+		if downloadIdentityRequestCount(f) != before {
+			t.Fatal("a blocked pack observation contacted NZBFast")
+		}
+		f.app.nzbfastTarget = target
+		f.finish("Harbor.Signal.S01E02.mkv")
+		f.must(worker.Work(f.workCtx, f.startPack(jobID)))
+		f.wantPack(download.PhaseImporting, "history_settled", true)
+		importID := queueImportPack(t, f.app, ctx, f.pack.ID)
+		importer := &tvPackImportWorker{app: f.app}
+		f.must(importer.Work(f.workCtx, startPackImport(t, f.app.store, importID, f.pack.ID)))
+		if got := f.app.store.Catalog.Download.GetX(ctx, f.pack.ID).Phase; got != download.PhaseImported {
+			t.Fatalf("recovered pack phase = %s", got)
+		}
+		if f.count("addfile") != 1 {
+			t.Fatal("pack recovery must preserve the single add")
+		}
+	})
+}
+
+func TestLegacyNZBFastObservationBindsOnlyAnExactMarker(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+		f := newTVWorkerFixture(t, db)
+		f.run(tvSubmitAction)
+		f.app.store.Catalog.Download.UpdateOneID(f.row.ID).ClearUsenetTarget().ExecX(f.Context())
+		f.setPackClientState(tvAbsent)
+		f.run(tvObserveAction)
+		if row := f.want(download.PhaseSubmissionUnknown, "marker_absent"); row.UsenetTarget != "" || !row.AddIntent {
+			t.Fatal("an absent marker supplied ownership or cleared the spent intent")
+		}
+		f.setPackClientState(tvQueued)
+		f.run(tvObserveAction)
+		if row := f.want(download.PhaseDownloading, "queue_observed"); row.UsenetTarget != f.app.nzbfastTarget || !row.AddIntent {
+			t.Fatal("an exact marker did not restore endpoint ownership")
+		}
+		if f.count("addfile") != 1 {
+			t.Fatal("legacy reconciliation sent a second add")
+		}
+	})
+}
+
+func TestHousekeepingRecoversUnacknowledgedTorrentOnRestoredClient(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+		ctx := t.Context()
+		config := indexerTestConfig(t)
+		config.Database = db
+		app := openTestApp(t, config)
+		h := newAutograbHarnessFor(t, app)
+		fake := qbtest.New(app.downloadDir, qbittorrent.Cookie)
+		defer fake.Close()
+		configureFakeTorrent(t, app, fake)
+		release := h.candidate(webAlpha, h.now)
+		release.release.Protocol = model.ProtocolTorrent
+		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+		row := h.run(grabdecision.SourceRss, h.now, release).Grabbed
+		if row == nil {
+			t.Fatal("no reserved Download")
+		}
+		workCtx := rivertest.WorkContext(ctx, app.store.Queue)
+		if err := startIdentityTestJob(t, app, row.ID, "submit").run(workCtx); err != nil {
+			t.Fatal(err)
+		}
+		row = app.store.Catalog.Download.UpdateOneID(row.ID).SetPhase(download.PhaseAbandoned).
+			SetRetention(download.RetentionActive).ClearClientID().SaveX(ctx)
+		if err := app.store.Transact(ctx, func(tx *store.Tx) error { return app.enqueueCleanup(ctx, tx, row) }); err != nil {
+			t.Fatal(err)
+		}
+		cleanup := startIdentityTestJob(t, app, row.ID, downloads.ClientCleanupAction)
+		app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL("http://127.0.0.1:1").ExecX(ctx)
+		if err := cleanup.run(workCtx); err != nil {
+			t.Fatal(err)
+		}
+		assertClientTargetEvents(t, app, row.ID, 1)
+		app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL(fake.URL).ExecX(ctx)
+		runDownloadIdentityHousekeeper(t, app, "downloads.client_cleanup")
+		if err := startIdentityTestJob(t, app, row.ID, downloads.ClientCleanupAction).run(workCtx); err != nil {
+			t.Fatal(err)
+		}
+		row = app.store.Catalog.Download.GetX(ctx, row.ID)
+		if row.Retention != download.RetentionSeeding || row.ClientID != qbtest.Hash {
+			t.Fatalf("restored client did not take seeding ownership: %+v", row)
+		}
+	})
+}
+
+func downloadIdentityRequestCount(f *tvWorkerFixture) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.requests)
+}
+
+type movieIdentityDownloader struct {
+	fakeDownloader
+	reads int
+}
+
+func (client *movieIdentityDownloader) Add(_ context.Context, marker string, _ []byte) (nzbfast.AddReceipt, error) {
+	client.adds++
+	client.marker = marker
+	return nzbfast.AddReceipt{ClientID: "NZB-fixture"}, nil
+}
+
+func (client *movieIdentityDownloader) Observe(ctx context.Context, marker, known string) (nzbfast.Observation, error) {
+	client.reads++
+	return client.fakeDownloader.Observe(ctx, marker, known)
+}
+
+func TestMovieResumesAfterClientRestore(t *testing.T) {
+	for _, protocol := range []model.ReleaseProtocol{model.ProtocolTorrent, model.ProtocolUsenet} {
+		t.Run(string(protocol), func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+				ctx := t.Context()
+				config := indexerTestConfig(t)
+				config.Database = db
+				app := openTestApp(t, config)
+				h := newAutograbHarnessFor(t, app)
+				if protocol == model.ProtocolUsenet {
+					indexer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						_, _ = w.Write([]byte("<nzb><file><segments><segment>fixture</segment></segments></file></nzb>"))
+					}))
+					defer indexer.Close()
+					settings, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "Movie fixture", Driver: gen.IndexerDriver("newznab"),
+						BaseUrl: indexer.URL, ApiKey: nullable.NewNullableWithValue(syntheticIndexerKey)})
+					if err != nil {
+						t.Fatal(err)
+					}
+					h.indexer = settings.Id.String()
+					release := h.candidate(webAlpha, h.now)
+					release.release.Download = indexer.URL + "/api?t=get&id=fixture"
+					runMovieIdentityRecovery(t, app, h, release, protocol)
+					return
+				}
+				release := h.candidate(webAlpha, h.now)
+				runMovieIdentityRecovery(t, app, h, release, protocol)
+			})
+		})
+	}
+}
+
+func runMovieIdentityRecovery(t *testing.T, app *App, h *autograbHarness, release grabCandidate, protocol model.ReleaseProtocol) {
+	t.Helper()
+	ctx := t.Context()
+	release.release.Protocol = protocol
+	torrent := qbtest.New(app.downloadDir, qbittorrent.Cookie)
+	defer torrent.Close()
+	client := &movieIdentityDownloader{fakeDownloader: fakeDownloader{root: app.downloadDir}}
+	if protocol == model.ProtocolTorrent {
+		configureFakeTorrent(t, app, torrent)
+		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+	} else {
+		app.downloader = client
+	}
+	row := h.run(grabdecision.SourceRss, h.now, release).Grabbed
+	if row == nil {
+		t.Fatal("no reserved Download")
+	}
+	workCtx := rivertest.WorkContext(ctx, app.store.Queue)
+	if err := startIdentityTestJob(t, app, row.ID, "submit").run(workCtx); err != nil {
+		t.Fatal(err)
+	}
+	payload := filepath.Join(app.downloadDir, nzbfast.MovieCategory, row.ID)
+	if protocol == model.ProtocolTorrent {
+		payload = torrent.LastAdd().SavePath
+		torrent.SetState("uploading", 1, 0)
+		torrent.SetContentPath(filepath.Join(payload, fixture.MediaName))
+	}
+	if err := os.MkdirAll(payload, 0700); err != nil {
+		t.Fatal(err)
+	}
+	media, err := os.ReadFile("../platform/fixture/lantern-harbor.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(payload, fixture.MediaName), media, 0600); err != nil {
+		t.Fatal(err)
+	}
+	observe := startIdentityTestJob(t, app, row.ID, "observe")
+	originalUsenet := app.nzbfastTarget
+	if protocol == model.ProtocolTorrent {
+		app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL("http://127.0.0.1:1").ExecX(ctx)
+	} else {
+		app.nzbfastTarget = torrenttransport.NZBFastTarget("https://replacement.invalid")
+	}
+	before := client.reads
+	for range 3 {
+		requirePackSnooze(t, observe.run(workCtx))
+	}
+	if client.reads != before {
+		t.Fatal("the blocked job read from NZBFast")
+	}
+	assertClientTargetEvents(t, app, row.ID, 1)
+	if protocol == model.ProtocolTorrent {
+		app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL(torrent.URL).ExecX(ctx)
+	} else {
+		app.nzbfastTarget = originalUsenet
+	}
+	if err := observe.run(workCtx); err != nil {
+		t.Fatal(err)
+	}
+	if err := startIdentityTestJob(t, app, row.ID, "import").run(workCtx); err != nil {
+		t.Fatal(err)
+	}
+	updated := app.store.Catalog.Download.GetX(ctx, row.ID)
+	_, torrentAdds, _ := torrent.Counts()
+	if updated.Phase != download.PhaseImported || client.adds+torrentAdds != 1 {
+		t.Fatalf("recovered movie phase=%s, adds=%d", updated.Phase, client.adds+torrentAdds)
+	}
+}
+
+func TestTorrentTargetChangeAfterIntentBeforeAdd(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+		ctx := t.Context()
+		config := indexerTestConfig(t)
+		config.Database = db
+		app := openTestApp(t, config)
+		h := newAutograbHarnessFor(t, app)
+		fake := qbtest.New(app.downloadDir, qbittorrent.Cookie)
+		defer fake.Close()
+		configureFakeTorrent(t, app, fake)
+		release := h.candidate(webAlpha, h.now)
+		release.release.Protocol = model.ProtocolTorrent
+		release.release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+		row := h.run(grabdecision.SourceRss, h.now, release).Grabbed
+		if row == nil {
+			t.Fatal("no reserved Download")
+		}
+		work := startIdentityTestJob(t, app, row.ID, "submit")
+		originalPublish := app.store.OnPublish
+		var changed bool
+		app.store.OnPublish = func(ctx context.Context, tx *store.Tx, event *ent.Event) error {
+			if originalPublish != nil {
+				if err := originalPublish(ctx, tx, event); err != nil {
+					return err
+				}
+			}
+			if changed || event.Topic != "activity" {
+				return nil
+			}
+			current, err := tx.Catalog.Download.Get(ctx, row.ID)
+			if err != nil || current.Detail != "add_intent_persisted" {
+				return err
+			}
+			changed = true
+			return tx.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL("http://127.0.0.1:1").Exec(ctx)
+		}
+		workCtx := rivertest.WorkContext(ctx, app.store.Queue)
+		requirePackSnooze(t, work.run(workCtx))
+		if _, adds, _ := fake.Counts(); !changed || adds != 0 {
+			t.Fatalf("target changed=%t, adds before restoration=%d", changed, adds)
+		}
+		if current := app.store.Catalog.Download.GetX(ctx, row.ID); current.AddIntent || current.Detail != downloads.DetailClientTargetChanged {
+			t.Fatalf("the proven unsent add was not released: %s, intent=%t", current.Detail, current.AddIntent)
+		}
+		app.store.OnPublish = originalPublish
+		app.store.Catalog.TorrentClient.UpdateOneID(torrenttransport.MovieClientID).SetURL(fake.URL).ExecX(ctx)
+		if err := work.run(workCtx); err != nil {
+			t.Fatal(err)
+		}
+		if err := startIdentityTestJob(t, app, row.ID, "observe").run(workCtx); err != nil {
+			t.Fatal(err)
+		}
+		if _, adds, _ := fake.Counts(); adds != 1 {
+			t.Fatalf("add and reconciliation sent %d requests, want one", adds)
+		}
+	})
 }
