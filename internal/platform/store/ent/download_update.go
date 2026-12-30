@@ -81,6 +81,26 @@ func (_u *DownloadUpdate) SetNillablePhase(v *download.Phase) *DownloadUpdate {
 	return _u
 }
 
+// SetPhaseEnteredAt sets the "phase_entered_at" field.
+func (_u *DownloadUpdate) SetPhaseEnteredAt(v time.Time) *DownloadUpdate {
+	_u.mutation.SetPhaseEnteredAt(v)
+	return _u
+}
+
+// SetNillablePhaseEnteredAt sets the "phase_entered_at" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillablePhaseEnteredAt(v *time.Time) *DownloadUpdate {
+	if v != nil {
+		_u.SetPhaseEnteredAt(*v)
+	}
+	return _u
+}
+
+// ClearPhaseEnteredAt clears the value of the "phase_entered_at" field.
+func (_u *DownloadUpdate) ClearPhaseEnteredAt() *DownloadUpdate {
+	_u.mutation.ClearPhaseEnteredAt()
+	return _u
+}
+
 // SetDetail sets the "detail" field.
 func (_u *DownloadUpdate) SetDetail(v string) *DownloadUpdate {
 	_u.mutation.SetDetail(v)
@@ -434,6 +454,26 @@ func (_u *DownloadUpdate) SetNillableRemoval(v *download.Removal) *DownloadUpdat
 // ClearRemoval clears the value of the "removal" field.
 func (_u *DownloadUpdate) ClearRemoval() *DownloadUpdate {
 	_u.mutation.ClearRemoval()
+	return _u
+}
+
+// SetCleanupPendingSince sets the "cleanup_pending_since" field.
+func (_u *DownloadUpdate) SetCleanupPendingSince(v time.Time) *DownloadUpdate {
+	_u.mutation.SetCleanupPendingSince(v)
+	return _u
+}
+
+// SetNillableCleanupPendingSince sets the "cleanup_pending_since" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableCleanupPendingSince(v *time.Time) *DownloadUpdate {
+	if v != nil {
+		_u.SetCleanupPendingSince(*v)
+	}
+	return _u
+}
+
+// ClearCleanupPendingSince clears the value of the "cleanup_pending_since" field.
+func (_u *DownloadUpdate) ClearCleanupPendingSince() *DownloadUpdate {
+	_u.mutation.ClearCleanupPendingSince()
 	return _u
 }
 
@@ -1202,6 +1242,12 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Phase(); ok {
 		_spec.SetField(download.FieldPhase, field.TypeEnum, value)
 	}
+	if value, ok := _u.mutation.PhaseEnteredAt(); ok {
+		_spec.SetField(download.FieldPhaseEnteredAt, field.TypeTime, value)
+	}
+	if _u.mutation.PhaseEnteredAtCleared() {
+		_spec.ClearField(download.FieldPhaseEnteredAt, field.TypeTime)
+	}
 	if value, ok := _u.mutation.Detail(); ok {
 		_spec.SetField(download.FieldDetail, field.TypeString, value)
 	}
@@ -1309,6 +1355,12 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.RemovalCleared() {
 		_spec.ClearField(download.FieldRemoval, field.TypeEnum)
+	}
+	if value, ok := _u.mutation.CleanupPendingSince(); ok {
+		_spec.SetField(download.FieldCleanupPendingSince, field.TypeTime, value)
+	}
+	if _u.mutation.CleanupPendingSinceCleared() {
+		_spec.ClearField(download.FieldCleanupPendingSince, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DataDeleted(); ok {
 		_spec.SetField(download.FieldDataDeleted, field.TypeBool, value)
@@ -1693,6 +1745,26 @@ func (_u *DownloadUpdateOne) SetNillablePhase(v *download.Phase) *DownloadUpdate
 	return _u
 }
 
+// SetPhaseEnteredAt sets the "phase_entered_at" field.
+func (_u *DownloadUpdateOne) SetPhaseEnteredAt(v time.Time) *DownloadUpdateOne {
+	_u.mutation.SetPhaseEnteredAt(v)
+	return _u
+}
+
+// SetNillablePhaseEnteredAt sets the "phase_entered_at" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillablePhaseEnteredAt(v *time.Time) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetPhaseEnteredAt(*v)
+	}
+	return _u
+}
+
+// ClearPhaseEnteredAt clears the value of the "phase_entered_at" field.
+func (_u *DownloadUpdateOne) ClearPhaseEnteredAt() *DownloadUpdateOne {
+	_u.mutation.ClearPhaseEnteredAt()
+	return _u
+}
+
 // SetDetail sets the "detail" field.
 func (_u *DownloadUpdateOne) SetDetail(v string) *DownloadUpdateOne {
 	_u.mutation.SetDetail(v)
@@ -2046,6 +2118,26 @@ func (_u *DownloadUpdateOne) SetNillableRemoval(v *download.Removal) *DownloadUp
 // ClearRemoval clears the value of the "removal" field.
 func (_u *DownloadUpdateOne) ClearRemoval() *DownloadUpdateOne {
 	_u.mutation.ClearRemoval()
+	return _u
+}
+
+// SetCleanupPendingSince sets the "cleanup_pending_since" field.
+func (_u *DownloadUpdateOne) SetCleanupPendingSince(v time.Time) *DownloadUpdateOne {
+	_u.mutation.SetCleanupPendingSince(v)
+	return _u
+}
+
+// SetNillableCleanupPendingSince sets the "cleanup_pending_since" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableCleanupPendingSince(v *time.Time) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetCleanupPendingSince(*v)
+	}
+	return _u
+}
+
+// ClearCleanupPendingSince clears the value of the "cleanup_pending_since" field.
+func (_u *DownloadUpdateOne) ClearCleanupPendingSince() *DownloadUpdateOne {
+	_u.mutation.ClearCleanupPendingSince()
 	return _u
 }
 
@@ -2844,6 +2936,12 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	if value, ok := _u.mutation.Phase(); ok {
 		_spec.SetField(download.FieldPhase, field.TypeEnum, value)
 	}
+	if value, ok := _u.mutation.PhaseEnteredAt(); ok {
+		_spec.SetField(download.FieldPhaseEnteredAt, field.TypeTime, value)
+	}
+	if _u.mutation.PhaseEnteredAtCleared() {
+		_spec.ClearField(download.FieldPhaseEnteredAt, field.TypeTime)
+	}
 	if value, ok := _u.mutation.Detail(); ok {
 		_spec.SetField(download.FieldDetail, field.TypeString, value)
 	}
@@ -2951,6 +3049,12 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	}
 	if _u.mutation.RemovalCleared() {
 		_spec.ClearField(download.FieldRemoval, field.TypeEnum)
+	}
+	if value, ok := _u.mutation.CleanupPendingSince(); ok {
+		_spec.SetField(download.FieldCleanupPendingSince, field.TypeTime, value)
+	}
+	if _u.mutation.CleanupPendingSinceCleared() {
+		_spec.ClearField(download.FieldCleanupPendingSince, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DataDeleted(); ok {
 		_spec.SetField(download.FieldDataDeleted, field.TypeBool, value)

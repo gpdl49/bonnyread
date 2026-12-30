@@ -24,8 +24,10 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -433,10 +435,32 @@ func TestTVLostAddResponseIsObserved(t *testing.T) {
 		f := newTVWorkerFixture(t, database)
 		f.loseReply = true
 		f.run(tvSubmitAction)
-		if row := f.want(download.PhaseSubmissionUnknown, "add_response_unknown"); !row.AddIntent || row.ClientID != "" {
+		row := f.want(download.PhaseSubmissionUnknown, "add_response_unknown")
+		if !row.AddIntent || row.ClientID != "" || row.PhaseEnteredAt == nil {
 			t.Fatalf("unexpected row after a lost response %+v", row)
 		}
 		f.wantNext(tvObserveAction)
+		now := row.PhaseEnteredAt.Add(time.Hour)
+		check := downloads.HealthCheck{Store: f.app.store, Now: func() time.Time { return now }}
+		runCheck := func() []*ent.HealthIssue {
+			service, err := health.NewService(f.app.store, []health.Check{check}, health.Options{NodeID: "local"})
+			f.must(err)
+			f.must(service.RunCheck(f.Context(), check.ID()))
+			issues, err := service.ListActive(f.Context())
+			f.must(err)
+			return slices.DeleteFunc(issues, func(issue *ent.HealthIssue) bool { return issue.CheckID != check.ID() })
+		}
+		if issues := runCheck(); len(issues) != 0 {
+			t.Fatalf("before the alert threshold: %+v", issues)
+		}
+		now = now.Add(time.Second)
+		opened := runCheck()
+		if len(opened) != 1 || opened[0].Code != downloads.CodeUnresolved {
+			t.Fatalf("after the alert threshold: %+v", opened)
+		}
+		if issues := runCheck(); len(issues) != 1 || issues[0].ID != opened[0].ID {
+			t.Fatalf("the same condition opened a different issue: %+v", issues)
+		}
 		// Even a repeated submit job may only observe.
 		f.run(tvSubmitAction)
 		if row := f.want(download.PhaseDownloading, "queue_observed"); row.ClientID != "NZB-tv" {
@@ -444,6 +468,9 @@ func TestTVLostAddResponseIsObserved(t *testing.T) {
 		}
 		if f.count("addfile") != 1 || f.count("nzb") != 1 {
 			t.Fatalf("requests = %v, want one fetch and one add", f.requests)
+		}
+		if issues := runCheck(); len(issues) != 0 {
+			t.Fatalf("after reconciliation: %+v", issues)
 		}
 	})
 }

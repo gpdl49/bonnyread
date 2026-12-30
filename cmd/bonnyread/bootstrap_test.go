@@ -175,6 +175,33 @@ func TestBootstrapValidationAndWiring(t *testing.T) {
 	}
 }
 
+func TestBootstrapDownloadUnresolvedAfter(t *testing.T) {
+	const name = "BONNYREAD_DOWNLOAD_UNRESOLVED_AFTER"
+	for _, test := range []struct {
+		value string
+		want  time.Duration
+	}{
+		{"", time.Hour},
+		{"90m", 90 * time.Minute},
+		{"1m", time.Minute},
+	} {
+		cfg, err := loadBootstrap(envLookup(map[string]string{name: test.value}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		appConfig, err := serverConfig(cfg, nil)
+		if err != nil || appConfig.DownloadUnresolvedAfter != test.want {
+			t.Fatalf("unresolved duration = %v, want %v (%v)", appConfig.DownloadUnresolvedAfter, test.want, err)
+		}
+	}
+	for _, invalid := range []string{"1ns", "59s", "0s", "-1s", "later"} {
+		_, err := loadBootstrap(envLookup(map[string]string{name: invalid}))
+		if err == nil || !strings.Contains(err.Error(), name) {
+			t.Fatalf("accepted invalid unresolved duration %q: %v", invalid, err)
+		}
+	}
+}
+
 func TestBootstrapShutdownGrace(t *testing.T) {
 	for _, test := range []struct {
 		value    string

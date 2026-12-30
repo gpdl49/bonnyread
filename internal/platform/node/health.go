@@ -60,13 +60,15 @@ type WaitingQueue struct {
 // job in each capability queue whose run time has passed. River keeps such
 // a job scheduled until a running client's maintenance makes it available.
 func WaitingCapabilityJobs(ctx context.Context, db *sql.DB) ([]WaitingQueue, error) {
+	// The SQLite queue range uses River's (state, queue, priority, scheduled_at)
+	// index. ASCII 96 is the byte after the underscore.
 	query := `SELECT queue, (julianday('now') - julianday(min(scheduled_at))) * 86400.0 FROM river_job
 		WHERE state IN ('available', 'scheduled', 'retryable') AND julianday(scheduled_at) <= julianday('now')
-			AND substr(queue, 1, 5) = 'tool_' GROUP BY queue`
+			AND queue >= 'tool_' AND queue < ('tool' || char(96)) GROUP BY queue`
 	if store.IsPostgresDB(db) {
 		query = `SELECT queue, extract(epoch FROM now() - min(scheduled_at))::float8 FROM river_job
 			WHERE state IN ('available', 'scheduled', 'retryable') AND scheduled_at <= now()
-				AND left(queue, 5) = 'tool_' GROUP BY queue`
+				AND queue LIKE 'tool!_%' ESCAPE '!' GROUP BY queue`
 	}
 	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
@@ -128,7 +130,7 @@ func (check ToolMissingCheck) Run(ctx context.Context) ([]health.Issue, error) {
 	missing := map[string][]string{}
 	for _, queue := range waiting {
 		tools, ok := QueueTools(queue.Queue)
-		if !ok || queue.Age < ToolWait {
+		if !ok || queue.Age <= ToolWait {
 			continue
 		}
 		served := false

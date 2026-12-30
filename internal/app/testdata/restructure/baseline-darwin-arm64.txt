@@ -2290,10 +2290,12 @@
 {"section":"schedule.health","value":{"Key":"health:credentials","Kind":"health.run","Args":{"checkId":"credentials"},"SpecKind":"interval","Spec":"15m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
 {"section":"schedule.health","value":{"Key":"health:definitions","Kind":"health.run","Args":{"checkId":"definitions"},"SpecKind":"interval","Spec":"15m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
 {"section":"schedule.health","value":{"Key":"health:download_client","Kind":"health.run","Args":{"checkId":"download_client"},"SpecKind":"interval","Spec":"2m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:download_workflow","Kind":"health.run","Args":{"checkId":"download_workflow"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
 {"section":"schedule.health","value":{"Key":"health:event_log_lag","Kind":"health.run","Args":{"checkId":"event_log_lag"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
 {"section":"schedule.health","value":{"Key":"health:indexer","Kind":"health.run","Args":{"checkId":"indexer"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
 {"section":"schedule.health","value":{"Key":"health:irc","Kind":"health.run","Args":{"checkId":"irc"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
 {"section":"schedule.health","value":{"Key":"health:jobs","Kind":"health.run","Args":{"checkId":"jobs"},"SpecKind":"interval","Spec":"1m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
+{"section":"schedule.health","value":{"Key":"health:library_root_markers","Kind":"health.run","Args":{"checkId":"library_root_markers"},"SpecKind":"interval","Spec":"5m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
 {"section":"schedule.health","value":{"Key":"health:library_scan","Kind":"health.run","Args":{"checkId":"library_scan"},"SpecKind":"interval","Spec":"15m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
 {"section":"schedule.health","value":{"Key":"health:mapping_datasets","Kind":"health.run","Args":{"checkId":"mapping_datasets"},"SpecKind":"interval","Spec":"1h0m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
 {"section":"schedule.health","value":{"Key":"health:metadata_sources","Kind":"health.run","Args":{"checkId":"metadata_sources"},"SpecKind":"interval","Spec":"15m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
@@ -2312,8 +2314,10 @@
 {"section":"schedule.health","value":{"Key":"health:tv_root","Kind":"health.run","Args":{"checkId":"tv_root"},"SpecKind":"interval","Spec":"5m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
 {"section":"schedule.health","value":{"Key":"health:upstreams","Kind":"health.run","Args":{"checkId":"upstreams"},"SpecKind":"interval","Spec":"10m0s","TZ":"","JitterPct":0,"Overlap":"skip","Disabled":false,"OwnerType":"","OwnerID":"","NodeID":"","RunOnStart":false}}
 {"section":"health.id","value":"network"}
+{"section":"health.id","value":"download_workflow"}
 {"section":"health.id","value":"state"}
 {"section":"health.id","value":"roots"}
+{"section":"health.id","value":"library_root_markers"}
 {"section":"health.id","value":"jobs"}
 {"section":"health.id","value":"credentials"}
 {"section":"health.id","value":"indexer"}

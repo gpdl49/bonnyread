@@ -119,30 +119,62 @@ func ChangeDownload(ctx context.Context, catalog *ent.Client, id string, version
 	return row, err
 }
 
-// PhaseHook rejects every phase write that DLD-042 does not allow,
-// whichever writer makes it. Rewriting a Download's current phase is not a
-// transition and passes.
+// PhaseHook validates and timestamps phase transitions, including staged
+// work that does not go through ChangeDownload. It also starts the cleanup
+// clock when a removal is requested and preserves it on retries.
 func PhaseHook(next ent.Mutator) ent.Mutator {
 	return hook.DownloadFunc(func(ctx context.Context, m *ent.DownloadMutation) (ent.Value, error) {
-		to, ok := m.Phase()
-		if !ok || !m.Op().Is(ent.OpUpdate|ent.OpUpdateOne) {
+		now := time.Now().UTC()
+		if m.Op().Is(ent.OpCreate) {
+			if _, set := m.PhaseEnteredAt(); !set {
+				m.SetPhaseEnteredAt(now)
+			}
+			if _, removal := m.Removal(); removal {
+				m.SetCleanupPendingSince(now)
+			}
+			return next.Mutate(ctx, m)
+		}
+		to, phaseSet := m.Phase()
+		_, removalSet := m.Removal()
+		retention, _ := m.Retention()
+		if m.RemovalCleared() || retention == download.RetentionRemoved || retention == download.RetentionVanished {
+			m.ClearCleanupPendingSince()
+			removalSet = false
+		}
+		if !m.Op().Is(ent.OpUpdate|ent.OpUpdateOne) || !phaseSet && !removalSet {
 			return next.Mutate(ctx, m)
 		}
 		ids, err := m.IDs(ctx)
 		if err != nil {
 			return nil, err
 		}
-		if len(ids) > 0 {
-			rows, err := m.Client().Download.Query().Where(download.IDIn(ids...)).
-				Select(download.FieldID, download.FieldPhase).All(ctx)
-			if err != nil {
-				return nil, err
-			}
-			for _, row := range rows {
-				if row.Phase != to && !DownloadPhaseAllowed(row.Phase, to) {
+		if len(ids) == 0 {
+			return next.Mutate(ctx, m)
+		}
+		rows, err := m.Client().Download.Query().Where(download.IDIn(ids...)).
+			Select(download.FieldID, download.FieldPhase, download.FieldCleanupPendingSince).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		var phaseChanged, cleanupStarted bool
+		for _, row := range rows {
+			if phaseSet && row.Phase != to {
+				if !DownloadPhaseAllowed(row.Phase, to) {
 					return nil, fmt.Errorf("%w: download %s %s → %s", ErrDownloadTransition, row.ID, row.Phase, to)
 				}
+				phaseChanged = true
 			}
+			if removalSet && row.CleanupPendingSince == nil {
+				cleanupStarted = true
+			}
+		}
+		// A bulk builder uses one timestamp. Keep mixed bulk writes legal;
+		// a row already in the phase or already pending may alert later.
+		if phaseChanged {
+			m.SetPhaseEnteredAt(now)
+		}
+		if cleanupStarted {
+			m.SetCleanupPendingSince(now)
 		}
 		return next.Mutate(ctx, m)
 	})

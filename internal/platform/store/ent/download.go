@@ -39,6 +39,8 @@ type Download struct {
 	RootFolderID *string `json:"root_folder_id,omitempty"`
 	// Phase holds the value of the "phase" field.
 	Phase download.Phase `json:"phase,omitempty"`
+	// PhaseEnteredAt holds the value of the "phase_entered_at" field.
+	PhaseEnteredAt *time.Time `json:"phase_entered_at,omitempty"`
 	// Detail holds the value of the "detail" field.
 	Detail string `json:"detail,omitempty"`
 	// AddIntent holds the value of the "add_intent" field.
@@ -77,6 +79,8 @@ type Download struct {
 	ProgressMarkBytes int64 `json:"progress_mark_bytes,omitempty"`
 	// Removal holds the value of the "removal" field.
 	Removal *download.Removal `json:"removal,omitempty"`
+	// CleanupPendingSince holds the value of the "cleanup_pending_since" field.
+	CleanupPendingSince *time.Time `json:"cleanup_pending_since,omitempty"`
 	// DataDeleted holds the value of the "data_deleted" field.
 	DataDeleted bool `json:"data_deleted,omitempty"`
 	// RetentionDetail holds the value of the "retention_detail" field.
@@ -197,7 +201,7 @@ func (*Download) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullInt64)
 		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldIndexerID, download.FieldRootFolderID, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldUsenetTarget, download.FieldRemoval, download.FieldRetentionDetail, download.FieldOutputPath, download.FieldStagingPath, download.FieldProcessingRuleID:
 			values[i] = new(sql.NullString)
-		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt, download.FieldAbsentSince, download.FieldReannouncedAt, download.FieldUnlinkedAt, download.FieldBlockedSince, download.FieldProcessingAt, download.FieldProcessingDeadline:
+		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldPhaseEnteredAt, download.FieldObservedAt, download.FieldCleanupPendingSince, download.FieldFailedAt, download.FieldAbsentSince, download.FieldReannouncedAt, download.FieldUnlinkedAt, download.FieldBlockedSince, download.FieldProcessingAt, download.FieldProcessingDeadline:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -278,6 +282,13 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field phase", values[i])
 			} else if value.Valid {
 				_m.Phase = download.Phase(value.String)
+			}
+		case download.FieldPhaseEnteredAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field phase_entered_at", values[i])
+			} else if value.Valid {
+				_m.PhaseEnteredAt = new(time.Time)
+				*_m.PhaseEnteredAt = value.Time
 			}
 		case download.FieldDetail:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -399,6 +410,13 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Removal = new(download.Removal)
 				*_m.Removal = download.Removal(value.String)
+			}
+		case download.FieldCleanupPendingSince:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field cleanup_pending_since", values[i])
+			} else if value.Valid {
+				_m.CleanupPendingSince = new(time.Time)
+				*_m.CleanupPendingSince = value.Time
 			}
 		case download.FieldDataDeleted:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -651,6 +669,11 @@ func (_m *Download) String() string {
 	builder.WriteString("phase=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Phase))
 	builder.WriteString(", ")
+	if v := _m.PhaseEnteredAt; v != nil {
+		builder.WriteString("phase_entered_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
 	builder.WriteString("detail=")
 	builder.WriteString(_m.Detail)
 	builder.WriteString(", ")
@@ -712,6 +735,11 @@ func (_m *Download) String() string {
 	if v := _m.Removal; v != nil {
 		builder.WriteString("removal=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.CleanupPendingSince; v != nil {
+		builder.WriteString("cleanup_pending_since=")
+		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")
 	builder.WriteString("data_deleted=")

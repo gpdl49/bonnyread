@@ -103,11 +103,17 @@ func TestHealthAndMetricsEndToEnd(t *testing.T) {
 	if unreachable.CheckId != "download_client" || unreachable.NodeId != nil || unreachable.DocsUrl == nil {
 		t.Fatalf("client issue %+v in %s", unreachable, w.Body)
 	}
+	marker := found[health.CodeRootUnavailable]
+	if marker.CheckId != "library_root_markers" || marker.Subject != library.Subject ||
+		marker.NodeId == nil || *marker.NodeId != "node-test" || marker.Args["reason"] != "root_unavailable" {
+		t.Fatalf("root marker health issue %+v", marker)
+	}
 
 	cluster := get("/metrics/cluster", true).Body.String()
 	for _, want := range []string{
 		`bonnyread_health_issues{check="download_client",severity="error"} 1`,
 		`bonnyread_health_issues{check="roots",severity="error"} 1`,
+		`bonnyread_health_issues{check="library_root_markers",severity="error"} 1`,
 		`bonnyread_health_issues{check="state",severity="error"} 0`,
 		`bonnyread_jobs{queue="default",state="available"} 0`,
 		"bonnyread_movies ",
@@ -128,8 +134,8 @@ func TestHealthAndMetricsEndToEnd(t *testing.T) {
 		}
 	}
 
-	events, err := core.store.Catalog.Event.Query().Where(event.Topic(health.EventTopic)).All(ctx)
-	if err != nil || len(events) != 2 {
+	events, err := core.store.Catalog.Event.Query().Where(event.Topic(health.EventTopic)).Order(event.ByID()).All(ctx)
+	if err != nil || len(events) != 3 {
 		t.Fatalf("health events %d (%v)", len(events), err)
 	}
 	if err := os.Mkdir(filepath.Join(base, "library"), 0o755); err != nil {
@@ -138,7 +144,7 @@ func TestHealthAndMetricsEndToEnd(t *testing.T) {
 	if err := core.observability.health.RunCheck(ctx, "roots"); err != nil {
 		t.Fatal(err)
 	}
-	streamed, err := core.EventsAfter(ctx, int64(events[1].ID), 10)
+	streamed, err := core.EventsAfter(ctx, int64(events[len(events)-1].ID), 10)
 	if err != nil || len(streamed) != 1 || streamed[0].Type != health.EventRestored || streamed[0].Topic != "health" {
 		t.Fatalf("restored event %+v (%v)", streamed, err)
 	}

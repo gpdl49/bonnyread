@@ -90,16 +90,16 @@ func CheckSample(ctx context.Context, db *store.Store, probeSource func(context.
 
 // probeWaitingImports reports imports waiting for ffprobe to the
 // tool_missing health check as one capability queue (IMP-015). Their age is
-// the oldest such Download's last change.
+// the oldest such Download's entry into the import phase.
 func ProbeWaitingImports(ctx context.Context, db *store.Store) ([]node.WaitingQueue, error) {
 	oldest, err := db.Catalog.Download.Query().
-		Where(download.PhaseEQ(download.PhaseImporting), download.DetailEQ(ProbeToolMissingDetail), download.UpdatedAtNotNil()).
-		Order(download.ByUpdatedAt()).First(ctx)
+		Where(download.PhaseEQ(download.PhaseImporting), download.DetailEQ(ProbeToolMissingDetail), download.PhaseEnteredAtNotNil()).
+		Order(download.ByPhaseEnteredAt()).First(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return []node.WaitingQueue{{Queue: node.ToolQueue("import", "ffprobe"), Age: time.Since(*oldest.UpdatedAt)}}, nil
+	return []node.WaitingQueue{{Queue: node.ToolQueue("import", "ffprobe"), Age: time.Since(*oldest.PhaseEnteredAt)}}, nil
 }

@@ -204,6 +204,7 @@ type PlatformOptions struct {
 	DB              *sql.DB
 	Postgres        bool
 	Download        string
+	Staging         string
 	ListRoots       func(context.Context) ([]Root, error)
 	Subscribed      func() bool
 	ExternalBackup  func(context.Context) (bool, error)
@@ -213,8 +214,7 @@ type PlatformOptions struct {
 
 // PlatformChecks constructs the PLT-094 checks that depend on the database dialect.
 func PlatformChecks(opts PlatformOptions) []Check {
-	// No extraction staging directory is configurable yet (ARC-058).
-	checks := []Check{ColocationCheck{List: opts.ListRoots, Download: opts.Download}}
+	checks := []Check{ColocationCheck{List: opts.ListRoots, Download: opts.Download, Staging: opts.Staging}}
 	if opts.Postgres {
 		return append(checks,
 			ClockSkewCheck{DB: opts.DB},

@@ -200,6 +200,13 @@ func TestPlatformCapabilityRouting(t *testing.T) {
 			}
 		}
 		start(a, "node-a", map[string]string{})
+		check := node.ToolMissingCheck{DB: a.State.DB}
+		if _, err := a.Queue.Insert(ctx, probeArgs{N: 2}, &river.InsertOpts{Queue: queue, ScheduledAt: time.Now().Add(-time.Minute)}); err != nil {
+			t.Fatal(err)
+		}
+		if issues, err := check.Run(ctx); err != nil || len(issues) != 0 {
+			t.Fatalf("job waiting less than five minutes: %+v, %v", issues, err)
+		}
 		// The job waits more than five minutes before any node serves it.
 		if _, err := a.Queue.Insert(ctx, probeArgs{N: 1}, &river.InsertOpts{Queue: queue, ScheduledAt: time.Now().Add(-6 * time.Minute)}); err != nil {
 			t.Fatal(err)
@@ -208,7 +215,7 @@ func TestPlatformCapabilityRouting(t *testing.T) {
 		if err != nil || len(waiting) != 1 || waiting[0].Queue != queue || waiting[0].Age < 5*time.Minute {
 			t.Fatalf("waiting = %+v, %v", waiting, err)
 		}
-		issues, err := (node.ToolMissingCheck{DB: a.State.DB}).Run(ctx)
+		issues, err := check.Run(ctx)
 		if err != nil || len(issues) != 1 || issues[0].Code != "platform.tool_missing" || issues[0].Subject != "ffprobe" {
 			t.Fatalf("tool missing = %+v, %v", issues, err)
 		}
@@ -225,7 +232,7 @@ func TestPlatformCapabilityRouting(t *testing.T) {
 			default:
 			}
 			start(b, "node-b", map[string]string{"ffprobe": "7.1"})
-			if issues, err := (node.ToolMissingCheck{DB: a.State.DB}).Run(ctx); err != nil || len(issues) != 0 {
+			if issues, err := check.Run(ctx); err != nil || len(issues) != 0 {
 				t.Fatalf("served queue still reported: %+v, %v", issues, err)
 			}
 			if err := b.Queue.Start(ctx); err != nil {
@@ -239,6 +246,9 @@ func TestPlatformCapabilityRouting(t *testing.T) {
 				t.Fatal(err)
 			}
 			start(a, "node-a", map[string]string{"ffprobe": "7.1"})
+			if issues, err := check.Run(ctx); err != nil || len(issues) != 0 {
+				t.Fatalf("served queue still reported: %+v, %v", issues, err)
+			}
 			if err := a.Queue.Start(ctx); err != nil {
 				t.Fatal(err)
 			}
@@ -255,7 +265,7 @@ func TestPlatformCapabilityRouting(t *testing.T) {
 		deadline := time.Now().Add(20 * time.Second)
 		for {
 			job, err := a.Queue.JobList(ctx, river.NewJobListParams().Queues(queue).States(rivertype.JobStateCompleted))
-			if err == nil && len(job.Jobs) == 1 {
+			if err == nil && len(job.Jobs) == 2 {
 				break
 			}
 			if time.Now().After(deadline) {
