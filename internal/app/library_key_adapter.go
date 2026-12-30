@@ -71,19 +71,12 @@ func (work *attempt) holdKey(ctx context.Context, key string, busy func() error)
 	return ctx, err
 }
 
-// releaseKeys frees the attempt's keys after it ends.
 func (work attempt) releaseKeys(ctx context.Context) {
-	if work.keys != nil {
-		work.keys.Close(ctx)
-	}
+	libraryroots.ReleaseKeys(ctx, work.keys)
 }
 
-// checkKeys fences a completion transaction by the attempt's keys.
 func (work attempt) checkKeys(ctx context.Context, tx *store.Tx) error {
-	if work.keys == nil {
-		return nil
-	}
-	return work.keys.Check(ctx, tx.SQL)
+	return libraryroots.CheckKeys(ctx, work.keys, tx)
 }
 
 // holdRoot takes one of the root's I/O slots for the heavy part of an

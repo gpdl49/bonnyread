@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -18,8 +17,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
@@ -37,44 +34,27 @@ func (app *App) enqueueMetadata(ctx context.Context, tx *store.Tx, action string
 	return err
 }
 
-// importedFiles returns the catalog files of the job's download or season pack.
+// R8c supplies the TV pack file lookup and R8a supplies the job envelope.
 func (work attempt) importedFiles(ctx context.Context) ([]int64, error) {
-	catalog := work.app.store.Catalog
-	targets, err := catalog.DownloadTarget.Query().
-		Where(downloadtarget.DownloadIDEQ(work.job.Args.Target), downloadtarget.MediaFileIDNotNil()).All(ctx)
+	args := work.job.Args
+	var packFiles func(context.Context, *ent.Client, string) ([]int64, error)
+	if args.Action == importing.TVWriteMetadataAction {
+		packFiles = metadataPackFiles
+	}
+	return importing.ImportedFiles(ctx, work.app.store.Catalog, args.Target, args.RootID, packFiles)
+}
+
+func metadataPackFiles(ctx context.Context, catalog *ent.Client, target string) ([]int64, error) {
+	placements, err := catalog.TVPackPlacement.Query().
+		Where(tvpackplacement.DownloadIDEQ(target), tvpackplacement.FileIDNotNil()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var ids []int64
-	for _, target := range targets {
-		ids = append(ids, *target.MediaFileID)
+	for _, placed := range placements {
+		ids = append(ids, *placed.FileID)
 	}
-	if work.job.Args.Action == importing.TVWriteMetadataAction {
-		placements, err := catalog.TVPackPlacement.Query().
-			Where(tvpackplacement.DownloadIDEQ(work.job.Args.Target), tvpackplacement.FileIDNotNil()).All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, placed := range placements {
-			ids = append(ids, *placed.FileID)
-		}
-	} else if len(ids) == 0 {
-		// A download from before targets were kept names only its path.
-		row, err := catalog.Download.Query().Where(download.IDEQ(work.job.Args.Target)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return nil, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		ids, err = catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(work.job.Args.RootID),
-			catalogfile.PathEQ(filepath.ToSlash(row.LibraryPath))).IDs(ctx)
-		if err != nil {
-			return nil, err
-		}
-	}
-	slices.Sort(ids)
-	return slices.Compact(ids), nil
+	return ids, nil
 }
 
 // loadSidecarSubject reads the ids, titles and dates of a file's movie or

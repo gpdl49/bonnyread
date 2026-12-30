@@ -6,6 +6,8 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -74,4 +76,19 @@ func HoldRootSlot(ctx context.Context, ring *jobkey.Ring, rootID string, wait ti
 		}
 		backoff = min(backoff*2, 500*time.Millisecond)
 	}
+}
+
+// releaseKeys frees the attempt's keys after it ends.
+func ReleaseKeys(ctx context.Context, ring *jobkey.Ring) {
+	if ring != nil {
+		ring.Close(ctx)
+	}
+}
+
+// checkKeys fences a completion transaction by the attempt's keys.
+func CheckKeys(ctx context.Context, ring *jobkey.Ring, tx *store.Tx) error {
+	if ring == nil {
+		return nil
+	}
+	return ring.Check(ctx, tx.SQL)
 }

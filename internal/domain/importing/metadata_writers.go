@@ -11,6 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/metadatawriter"
@@ -272,4 +275,42 @@ type WriterSetting struct {
 
 func MetadataWritingEnabled(ctx context.Context, tx *store.Tx) (bool, error) {
 	return tx.Catalog.MetadataWriterSettings.Query().Where(metadatawritersettings.Enabled(true)).Exist(ctx)
+}
+
+// importedFiles returns the catalog files of the job's download or season pack.
+func ImportedFiles(ctx context.Context, catalog *ent.Client, target, rootID string,
+	packFiles func(context.Context, *ent.Client, string) ([]int64, error),
+) ([]int64, error) {
+	targets, err := catalog.DownloadTarget.Query().
+		Where(downloadtarget.DownloadIDEQ(target), downloadtarget.MediaFileIDNotNil()).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ids []int64
+	for _, target := range targets {
+		ids = append(ids, *target.MediaFileID)
+	}
+	if packFiles != nil {
+		placed, err := packFiles(ctx, catalog, target)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, placed...)
+	} else if len(ids) == 0 {
+		// A download from before targets were kept names only its path.
+		row, err := catalog.Download.Query().Where(download.IDEQ(target)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		ids, err = catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID),
+			catalogfile.PathEQ(filepath.ToSlash(row.LibraryPath))).IDs(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids), nil
 }
