@@ -92,7 +92,7 @@ func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *identit
 	}, downloads.ActionHooks{
 		ImportRunning: app.importRunning,
 		Fail: func(ctx context.Context, tx *store.Tx, row *ent.Download, torrent, untouched bool, options policy.ActionParams) error {
-			return app.failDownload(ctx, tx, row, failureClient{torrent: torrent, blackhole: untouched}, downloads.DetailUserFailed, options)
+			return app.failDownload(ctx, tx, row, downloads.FailureClient{Torrent: torrent, Blackhole: untouched}, downloads.DetailUserFailed, options)
 		},
 		PlanUsenet:       app.planUsenetCleanup,
 		PlanFailedUsenet: app.planFailedUsenetCleanup,

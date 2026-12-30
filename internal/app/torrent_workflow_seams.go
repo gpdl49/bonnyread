@@ -30,13 +30,6 @@ import (
 // movie's subject; the housekeeping registry re-enqueues seeding jobs that
 // were lost. Nothing is timed in memory.
 
-// Retention detail codes (DLD-004).
-const (
-	retentionFailureRemoval = "failure_disposition"
-
-	retentionKeptFailure = "kept_private_failure"
-)
-
 // observeTorrent polls a submitted torrent. The policy engine updates the
 // condition clocks in its own fenced write (DLD-051), then the phase
 // observation is recorded. A torrent a policy fails, or that the client
@@ -113,15 +106,15 @@ func (work attempt) torrentFailed(ctx context.Context, tx *store.Tx, failed *ent
 		update.SetRetention(download.RetentionSeeding)
 		switch {
 		case reason == "missing_files":
-			update.SetRemoval(download.RemovalRemove).SetRetentionDetail(retentionFailureRemoval)
+			update.SetRemoval(download.RemovalRemove).SetRetentionDetail(downloads.RetentionFailureRemoval)
 		case fromPolicy && downloads.RemovalFor(options.ClientDisposition) != nil:
-			update.SetRemoval(*downloads.RemovalFor(options.ClientDisposition)).SetRetentionDetail(retentionFailureRemoval)
+			update.SetRemoval(*downloads.RemovalFor(options.ClientDisposition)).SetRetentionDetail(downloads.RetentionFailureRemoval)
 		case fromPolicy:
-			update.SetRetentionDetail(retentionKeptFailure)
+			update.SetRetentionDetail(downloads.RetentionKeptFailure)
 		case downloads.KnownPublic(row.Private):
-			update.SetRemoval(download.RemovalRemoveData).SetRetentionDetail(retentionFailureRemoval)
+			update.SetRemoval(download.RemovalRemoveData).SetRetentionDetail(downloads.RetentionFailureRemoval)
 		default:
-			update.SetRetentionDetail(retentionKeptFailure)
+			update.SetRetentionDetail(downloads.RetentionKeptFailure)
 		}
 	}
 	if err := update.Exec(ctx); err != nil {

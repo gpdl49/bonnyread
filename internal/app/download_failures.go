@@ -12,7 +12,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
@@ -24,63 +23,15 @@ import (
 func (work attempt) policyFailed(ctx context.Context, tx *store.Tx, row *ent.Download, subject downloads.PolicySubject, reason string, options policy.ActionParams) error {
 	// Automatic grabs search again if the policy asks for it.
 	options.Search = options.Search && work.job.Args.Requester == ""
-	return work.app.failDownload(ctx, tx, row, failureClient{
-		torrent: subject.Caps.Protocol == dlclient.Torrent, blackhole: subject.Blackhole,
-		torrentTarget: work.job.Args.TorrentTarget,
+	return work.app.failDownload(ctx, tx, row, downloads.FailureClient{
+		Torrent: subject.Caps.Protocol == dlclient.Torrent, Blackhole: subject.Blackhole,
+		TorrentTarget: work.job.Args.TorrentTarget,
 	}, reason, options)
 }
 
-// failureClient says which client holds a failed Download.
-type failureClient struct {
-	torrent, blackhole bool
-	// torrentTarget fills in a torrent row that does not record its client.
-	torrentTarget string
-}
-
-// failDownload applies the DLD-089 options to a Download that the caller has
-// moved to failed, in the same transaction: the blocklist entry, the torrent
-// client disposition and the redownload. NZBFast removal is planned by
-// planFailedUsenetCleanup (DLD-104).
-func (app *App) failDownload(ctx context.Context, tx *store.Tx, row *ent.Download, client failureClient, reason string, options policy.ActionParams) error {
-	now := time.Now().UTC()
-	if options.Blocklist {
-		protocol := blocklist.ProtocolUsenet
-		if client.torrent {
-			protocol = blocklist.ProtocolTorrent
-		}
-		if err := downloads.BlocklistRelease(ctx, tx, row, reason, protocol, downloads.KnownPublic(row.Private), now); err != nil {
-			return err
-		}
-	}
-	update := tx.Catalog.Download.UpdateOneID(row.ID).SetFailedAt(now)
-	seed := false
-	if client.torrent && row.ClientID != "" && !client.blackhole {
-		// The torrent stays with the seeding manager, which applies any
-		// removal (DLD-058, DLD-089 step 3).
-		update.SetRetention(download.RetentionSeeding)
-		if removal := downloads.RemovalFor(options.ClientDisposition); removal != nil {
-			update.SetRemoval(*removal).SetRetentionDetail(retentionFailureRemoval)
-		} else {
-			update.SetRetentionDetail(retentionKeptFailure)
-		}
-		if row.TorrentTarget == "" && client.torrentTarget != "" {
-			update.SetTorrentTarget(client.torrentTarget)
-		}
-		seed = true
-	}
-	updated, err := update.Save(ctx)
-	if err != nil {
-		return err
-	}
-	if seed {
-		if err := app.enqueueSeed(ctx, tx, updated, 0); err != nil {
-			return err
-		}
-	}
-	if options.Search {
-		return app.requestTargetRedownloads(ctx, tx, row.ID, now)
-	}
-	return nil
+// R8 supplies queue dispatch and any kind-specific fallback.
+func (app *App) failDownload(ctx context.Context, tx *store.Tx, row *ent.Download, client downloads.FailureClient, reason string, options policy.ActionParams) error {
+	return downloads.FailDownload(ctx, tx, row, client, reason, options, app.enqueueSeed, app.requestTargetRedownloads)
 }
 
 // requestTargetRedownloads upserts a redownload-lane SearchIntent per

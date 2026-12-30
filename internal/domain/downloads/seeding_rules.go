@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"regexp"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seedingrule"
@@ -34,4 +36,26 @@ func LoadSeedingRules(ctx context.Context, client *ent.Client) ([]seeding.Rule, 
 		rules = append(rules, rule)
 	}
 	return rules, nil
+}
+
+func ReplaceSeedingRules(ctx context.Context, tx *store.Tx, rules []seeding.Rule) error {
+
+	if _, err := tx.Catalog.SeedingRule.Delete().Exec(ctx); err != nil {
+		return err
+	}
+	for position, rule := range rules {
+		scope, err := json.Marshal(rule.Scope)
+		if err != nil {
+			return err
+		}
+		if err := tx.Catalog.SeedingRule.Create().SetID(rule.ID).SetName(rule.Name).SetEnabled(rule.Enabled).
+			SetPriority(rule.Priority).SetScope(scope).SetNillableMaxRatio(rule.MaxRatio).SetMinSeedSeconds(rule.MinSeedSeconds).
+			SetNillableMaxSeedSeconds(rule.MaxSeedSeconds).SetNillableMaxInactiveSeconds(rule.MaxInactiveSeconds).
+			SetUnlinkedMode(seedingrule.UnlinkedMode(rule.UnlinkedMode)).SetWhenUnlinked(seedingrule.WhenUnlinked(rule.WhenUnlinked)).
+			SetNillableMinSeeders(rule.MinSeeders).SetUnregisteredAfterSeconds(rule.UnregisteredAfter).
+			SetAction(seedingrule.Action(rule.Action)).SetPosition(position).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }

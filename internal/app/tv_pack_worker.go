@@ -209,7 +209,7 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client 
 			return err
 		}
 		if short, _ := evaluate.SpaceShortfall(space, valueOf(row.ReleaseSizeBytes), reserve); short {
-			return errMinimumFreeSpace
+			return downloads.ErrMinimumFreeSpace
 		}
 		// The intent is claimed in submitting, as for an episode, so that
 		// every client answer is an allowed transition (DLD-042).
@@ -265,7 +265,7 @@ func (work tvPackAttempt) validationFailure(ctx context.Context, row *ent.Downlo
 	switch {
 	case errors.Is(err, managed.ErrIndexerChanged):
 		return work.retrySubmit(ctx, row, "indexer_settings_changed", observationDelay)
-	case errors.Is(err, errMinimumFreeSpace):
+	case errors.Is(err, downloads.ErrMinimumFreeSpace):
 		return work.retrySubmit(ctx, row, "download_space_insufficient", time.Minute)
 	case errors.Is(err, errTVPackStale), errors.Is(err, errTVPackUnavailable),
 		errors.Is(err, store.ErrTVMonitoringPathInvalid), errors.Is(err, store.ErrTVMonitoringRootUnavailable),

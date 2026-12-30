@@ -591,15 +591,15 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	upgrade.apply(root.ID, &effect)
-	effect.BeforeCopy = importSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
+	effect.BeforeCopy = downloads.ImportSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
 	transfer, err := work.placeImport(ctx, root, work.app.adoption, effect)
 	if err != nil {
 		if err := work.restoreUpgrade(upgrade); err != nil {
 			return err
 		}
 	}
-	if errors.Is(err, errMinimumFreeSpace) {
-		return work.refuseMovieImport(ctx, row, errMinimumFreeSpace.Error(), true)
+	if errors.Is(err, downloads.ErrMinimumFreeSpace) {
+		return work.refuseMovieImport(ctx, row, downloads.ErrMinimumFreeSpace.Error(), true)
 	}
 	if errors.Is(err, placement.ErrConflict) {
 		return work.refuseMovieImport(ctx, row, "library_path_conflict", false)

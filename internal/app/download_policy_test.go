@@ -199,7 +199,7 @@ func TestDownloadPolicyFailAppliesActionParams(t *testing.T) {
 	setPolicies(t, s, false, fail)
 	s.fake.SetState("stalledDL", 0.4, 600)
 	row := s.waitFor(func(row *ent.Download) bool { return row.Phase == download.PhaseFailed })
-	if row.Detail != "no_progress" || row.Removal != nil || row.RetentionDetail != retentionKeptFailure {
+	if row.Detail != "no_progress" || row.Removal != nil || row.RetentionDetail != downloads.RetentionKeptFailure {
 		t.Fatalf("failed row = %s removal %v detail %s", row.Detail, row.Removal, row.RetentionDetail)
 	}
 	if n, _ := s.app.store.Catalog.Blocklist.Query().Where(blocklist.DownloadIDEQ(s.id)).Count(s.ctx); n != 0 {

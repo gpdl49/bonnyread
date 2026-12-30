@@ -3,9 +3,15 @@ package downloads
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/pathmap"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpolicy"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
@@ -156,4 +162,112 @@ func (work *Submission) blackholeRetry(ctx context.Context, row *ent.Download, d
 		action = "submit"
 	}
 	return work.record(ctx, row, nzbfast.Observation{Phase: string(row.Phase), Detail: detail}, action, work.poll)
+}
+
+const DefaultBlackholeMaxAge = 7 * 24 * 60 * 60
+const maxBlackholeMaxAge = 365 * 24 * 60 * 60
+
+type BlackholeInput struct {
+	WatchDir, CompletedDir       string
+	SettleSeconds, MaxAgeSeconds *int64
+	MaxAgeAction                 *string
+	SaveMagnetFiles              *bool
+}
+
+type BlackholeValidationError string
+
+func (err BlackholeValidationError) Error() string { return string(err) }
+
+// blackholeMaxAge is the max_age threshold in seconds; zero is off.
+func BlackholeMaxAge(hole *model.BlackholeClient) int64 {
+	if hole == nil || hole.MaxAgeSeconds == nil {
+		return DefaultBlackholeMaxAge
+	}
+	return *hole.MaxAgeSeconds
+}
+
+func BlackholeMaxAgeAction(hole *model.BlackholeClient) string {
+	if hole == nil || hole.MaxAgeAction == "" {
+		return "notify"
+	}
+	return hole.MaxAgeAction
+}
+
+// validateBlackhole pins both folders on this node and records this node's
+// blackhole identity as the owner.
+func ValidateBlackhole(owner model.BlackholeOwner, root string, input BlackholeInput) (*model.BlackholeClient, error) {
+	invalid := func(detail string) error { return BlackholeValidationError(detail) }
+	if !owner.Valid() {
+		return nil, invalid("This node has no blackhole identity.")
+	}
+	maxAge := int64(DefaultBlackholeMaxAge)
+	if input.MaxAgeSeconds != nil {
+		maxAge = *input.MaxAgeSeconds
+	}
+	if maxAge < 0 || maxAge > maxBlackholeMaxAge {
+		return nil, invalid("Enter a maximum age from 0 (off) to 31536000 seconds.")
+	}
+	action := "notify"
+	if input.MaxAgeAction != nil {
+		action = *input.MaxAgeAction
+	}
+	if action != "notify" && action != "fail" {
+		return nil, invalid("Choose notify or fail for the maximum age.")
+	}
+	settle := int64(DefaultBlackholeSettle)
+	if input.SettleSeconds != nil {
+		settle = *input.SettleSeconds
+	}
+	if settle < 1 || settle > 86400 {
+		return nil, invalid("Enter a settle time from 1 to 86400 seconds.")
+	}
+	watch, completed := strings.TrimSpace(input.WatchDir), strings.TrimSpace(input.CompletedDir)
+	watchPin, err := repo.PinBlackholeRoot(watch)
+	if err != nil {
+		return nil, invalid("The watch folder must be an existing directory, given as an absolute path without symlinks.")
+	}
+	completedPin, err := repo.PinBlackholeRoot(completed)
+	if err != nil {
+		return nil, invalid("The completed folder must be an existing directory, given as an absolute path without symlinks.")
+	}
+	if completed == root || !pathmap.Within(root, completed) {
+		return nil, invalid("The completed folder must be inside the download folder.")
+	}
+	if watchPin == completedPin || pathmap.Within(watch, completed) || pathmap.Within(completed, watch) {
+		return nil, invalid("The watch and completed folders must not overlap.")
+	}
+	return &model.BlackholeClient{
+		WatchDir: watch, CompletedDir: completed, SettleSeconds: settle,
+		MaxAgeSeconds: &maxAge, MaxAgeAction: string(action), SaveMagnetFiles: input.SaveMagnetFiles != nil && *input.SaveMagnetFiles,
+		Node: owner.Node, Namespace: owner.Namespace,
+		WatchPin:     model.FileID{Device: watchPin.Device, Inode: watchPin.Inode},
+		CompletedPin: model.FileID{Device: completedPin.Device, Inode: completedPin.Inode},
+	}, nil
+}
+
+// SyncBlackholeAgePolicy writes the blackhole's max_age setting onto the
+// default max_age policy (DLD-059): 0 disables it; fail blocklists and
+// searches again.
+func SyncBlackholeAgePolicy(ctx context.Context, tx *store.Tx, hole *model.BlackholeClient) error {
+	if hole == nil {
+		return nil
+	}
+	maxAge, action := BlackholeMaxAge(hole), policy.Notify
+	params, err := json.Marshal(policy.ActionParams{})
+	if err != nil {
+		return err
+	}
+	if BlackholeMaxAgeAction(hole) == "fail" {
+		action = policy.Fail
+		if params, err = json.Marshal(policy.ActionParams{Blocklist: true, Search: true}); err != nil {
+			return err
+		}
+	}
+	update := tx.Catalog.DownloadPolicy.Update().Where(downloadpolicy.IDEQ(policy.DefaultBlackholeAgeID)).
+		SetEnabled(maxAge > 0).SetAction(downloadpolicy.Action(action)).SetActionParams(params)
+	if maxAge > 0 {
+		update.SetAfterSeconds(maxAge)
+	}
+	_, err = update.Save(ctx)
+	return err
 }

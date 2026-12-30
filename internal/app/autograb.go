@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
@@ -151,7 +153,7 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int64, sourc
 		opt.Mode, opt.Explain, opt.Now = evaluate.Mode(c.source), true, now
 		opt.PreferTorrent = policy.PreferTorrent()
 		r := evaluation.EvaluateRelease(c.key, c.indexerID, c.release)
-		target := torrentEvaluationTarget(ctx, eval.target, r.Protocol)
+		target := downloads.TorrentEvaluationTarget(ctx, eval.target, r.Protocol)
 		j := &judged{grabCandidate: c, decision: eval.compiled.Evaluate(ctx, r, target, opt)}
 		j.matched = matched(j.decision)
 		switch {

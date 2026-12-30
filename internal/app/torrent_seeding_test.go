@@ -388,11 +388,11 @@ func TestTorrentFailuresBlocklistAndSearchAgain(t *testing.T) {
 		{name: "public stall", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("stalledDL", 0.4, 600) },
 			reason: "no_progress", expiring: true, removal: ptr(download.RemovalRemoveData), detail: downloads.RetentionRemovedData},
 		{name: "private stall", private: boolPointer(true), fail: func(s *seedingHarness) { s.fake.SetState("stalledDL", 0.4, 600) },
-			reason: "no_progress", detail: retentionKeptFailure},
+			reason: "no_progress", detail: downloads.RetentionKeptFailure},
 		{name: "public errored torrent", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("error", 0.4, 600) },
 			reason: "torrent_error", removal: ptr(download.RemovalRemoveData), detail: downloads.RetentionRemovedData},
 		{name: "unknown privacy errored torrent", fail: func(s *seedingHarness) { s.fake.SetState("error", 0.4, 600) },
-			reason: "torrent_error", detail: retentionKeptFailure},
+			reason: "torrent_error", detail: downloads.RetentionKeptFailure},
 		{name: "missing files", private: boolPointer(false), fail: func(s *seedingHarness) { s.fake.SetState("missingFiles", 0.4, 600) },
 			reason: "missing_files", removal: ptr(download.RemovalRemove), detail: downloads.RetentionRemoved},
 	} {

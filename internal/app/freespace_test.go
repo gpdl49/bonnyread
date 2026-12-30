@@ -51,8 +51,8 @@ func TestImportSpaceRefusalAndPublishedReplay(t *testing.T) {
 		return &free, nil
 	}
 	effect := placement.Effect{AttemptID: uuid.New(), ID: "test-space", Source: source, Destination: destination, Fingerprint: fingerprint,
-		BeforeCopy: importSpaceCheck(readSpace, fingerprint.Size, reserve), Methods: []placement.Method{placement.MethodCopy}}
-	if _, err := roots.Commit(ctx, effect); !errors.Is(err, errMinimumFreeSpace) {
+		BeforeCopy: downloads.ImportSpaceCheck(readSpace, fingerprint.Size, reserve), Methods: []placement.Method{placement.MethodCopy}}
+	if _, err := roots.Commit(ctx, effect); !errors.Is(err, downloads.ErrMinimumFreeSpace) {
 		t.Fatalf("space refusal=%v", err)
 	}
 	if files, err := os.ReadDir(library); err != nil || len(files) != 0 {

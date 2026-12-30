@@ -145,10 +145,6 @@ func policyFromGen(in gen.DownloadPolicy) policy.Policy {
 	return p
 }
 
-func encodeJSON(value any) (json.RawMessage, error) {
-	return json.Marshal(value)
-}
-
 // GetDownloadPolicies serves GET /settings/download-policies.
 func (app *App) GetDownloadPolicies(ctx context.Context) (gen.DownloadPolicies, error) {
 	policies, simulate, err := downloads.LoadPolicies(ctx, app.store.Catalog)
@@ -233,20 +229,15 @@ func (app *App) ReplaceFileContentPolicies(ctx context.Context, input gen.FileCo
 		}
 	}
 	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
+		items := make([]downloads.FileContentSettings, 0, len(input.Items))
 		for _, item := range input.Items {
-			create := tx.Catalog.FileContentPolicy.Create().SetID(string(item.MediaKind)).SetMode(filecontentpolicy.Mode(item.Mode)).
-				SetRules(item.Rules).SetOnBlocked(filecontentpolicy.OnBlocked(item.OnBlocked)).SetPushToClient(item.PushToClient).
-				SetRefreshSeconds(valueOf(item.RefreshSeconds))
-			if source, err := item.SourceUrl.Get(); err == nil && source != "" {
-				create.SetSourceURL(source)
-			}
-			// Replace the row so that a cleared source URL is cleared.
-			if _, err := tx.Catalog.FileContentPolicy.Delete().Where(filecontentpolicy.IDEQ(string(item.MediaKind))).Exec(ctx); err != nil {
-				return err
-			}
-			if err := create.Exec(ctx); err != nil {
-				return err
-			}
+			source, _ := item.SourceUrl.Get()
+			items = append(items, downloads.FileContentSettings{MediaKind: string(item.MediaKind), Mode: string(item.Mode),
+				Rules: item.Rules, OnBlocked: string(item.OnBlocked), PushToClient: item.PushToClient,
+				SourceURL: source, RefreshSeconds: valueOf(item.RefreshSeconds)})
+		}
+		if err := downloads.ReplaceFileContentPolicies(ctx, tx, items); err != nil {
+			return err
 		}
 		return outboundSettingsChange(audit, "file_content_policies", "updated", "file_content_policies")
 	})
