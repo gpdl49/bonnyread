@@ -18,19 +18,21 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
 )
 
 // IndexerQuery is the builder for querying Indexer entities.
 type IndexerQuery struct {
 	config
-	ctx             *QueryContext
-	order           []indexer.OrderOption
-	inters          []Interceptor
-	predicates      []predicate.Indexer
-	withState       *IndexerStateQuery
-	withReleases    *IndexerDiscoveredReleaseQuery
-	withSearches    *IndexerSearchQuery
-	withIrcChannels *IrcChannelQuery
+	ctx              *QueryContext
+	order            []indexer.OrderOption
+	inters           []Interceptor
+	predicates       []predicate.Indexer
+	withState        *IndexerStateQuery
+	withHintedClient *TorrentClientQuery
+	withReleases     *IndexerDiscoveredReleaseQuery
+	withSearches     *IndexerSearchQuery
+	withIrcChannels  *IrcChannelQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -82,6 +84,28 @@ func (_q *IndexerQuery) QueryState() *IndexerStateQuery {
 			sqlgraph.From(indexer.Table, indexer.FieldID, selector),
 			sqlgraph.To(indexerstate.Table, indexerstate.FieldID),
 			sqlgraph.Edge(sqlgraph.O2O, false, indexer.StateTable, indexer.StateColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryHintedClient chains the current query on the "hinted_client" edge.
+func (_q *IndexerQuery) QueryHintedClient() *TorrentClientQuery {
+	query := (&TorrentClientClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexer.Table, indexer.FieldID, selector),
+			sqlgraph.To(torrentclient.Table, torrentclient.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, indexer.HintedClientTable, indexer.HintedClientColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -342,15 +366,16 @@ func (_q *IndexerQuery) Clone() *IndexerQuery {
 		return nil
 	}
 	return &IndexerQuery{
-		config:          _q.config,
-		ctx:             _q.ctx.Clone(),
-		order:           append([]indexer.OrderOption{}, _q.order...),
-		inters:          append([]Interceptor{}, _q.inters...),
-		predicates:      append([]predicate.Indexer{}, _q.predicates...),
-		withState:       _q.withState.Clone(),
-		withReleases:    _q.withReleases.Clone(),
-		withSearches:    _q.withSearches.Clone(),
-		withIrcChannels: _q.withIrcChannels.Clone(),
+		config:           _q.config,
+		ctx:              _q.ctx.Clone(),
+		order:            append([]indexer.OrderOption{}, _q.order...),
+		inters:           append([]Interceptor{}, _q.inters...),
+		predicates:       append([]predicate.Indexer{}, _q.predicates...),
+		withState:        _q.withState.Clone(),
+		withHintedClient: _q.withHintedClient.Clone(),
+		withReleases:     _q.withReleases.Clone(),
+		withSearches:     _q.withSearches.Clone(),
+		withIrcChannels:  _q.withIrcChannels.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -365,6 +390,17 @@ func (_q *IndexerQuery) WithState(opts ...func(*IndexerStateQuery)) *IndexerQuer
 		opt(query)
 	}
 	_q.withState = query
+	return _q
+}
+
+// WithHintedClient tells the query-builder to eager-load the nodes that are connected to
+// the "hinted_client" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *IndexerQuery) WithHintedClient(opts ...func(*TorrentClientQuery)) *IndexerQuery {
+	query := (&TorrentClientClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withHintedClient = query
 	return _q
 }
 
@@ -479,8 +515,9 @@ func (_q *IndexerQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Inde
 	var (
 		nodes       = []*Indexer{}
 		_spec       = _q.querySpec()
-		loadedTypes = [4]bool{
+		loadedTypes = [5]bool{
 			_q.withState != nil,
+			_q.withHintedClient != nil,
 			_q.withReleases != nil,
 			_q.withSearches != nil,
 			_q.withIrcChannels != nil,
@@ -507,6 +544,12 @@ func (_q *IndexerQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Inde
 	if query := _q.withState; query != nil {
 		if err := _q.loadState(ctx, query, nodes, nil,
 			func(n *Indexer, e *IndexerState) { n.Edges.State = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withHintedClient; query != nil {
+		if err := _q.loadHintedClient(ctx, query, nodes, nil,
+			func(n *Indexer, e *TorrentClient) { n.Edges.HintedClient = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -558,6 +601,38 @@ func (_q *IndexerQuery) loadState(ctx context.Context, query *IndexerStateQuery,
 			return fmt.Errorf(`unexpected referenced foreign-key "indexer_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
+	}
+	return nil
+}
+func (_q *IndexerQuery) loadHintedClient(ctx context.Context, query *TorrentClientQuery, nodes []*Indexer, init func(*Indexer), assign func(*Indexer, *TorrentClient)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*Indexer)
+	for i := range nodes {
+		if nodes[i].DownloadClientHint == nil {
+			continue
+		}
+		fk := *nodes[i].DownloadClientHint
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(torrentclient.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "download_client_hint" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
 	}
 	return nil
 }
@@ -676,6 +751,9 @@ func (_q *IndexerQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != indexer.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withHintedClient != nil {
+			_spec.Node.AddColumnOnce(indexer.FieldDownloadClientHint)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

@@ -4423,6 +4423,79 @@ paths:
                   $ref: '#/components/schemas/NativeIndexerDriver'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/indexer-catalogue:
+    get:
+      operationId: listIndexerCatalogue
+      summary: Search the active Prowlarr tracker catalogue
+      description: Lists definitions in the enabled Prowlarr feed, including unsupported definitions and their reasons.
+      x-permission: indexer:create
+      parameters:
+        - name: q
+          in: query
+          description: Case-insensitive substring of the tracker name.
+          schema:
+            type: string
+            maxLength: 120
+        - name: language
+          in: query
+          description: A language tag or its primary language, such as en.
+          schema:
+            type: string
+            maxLength: 32
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum:
+              - public
+              - semi-private
+              - private
+            x-enum-varnames:
+              - CatalogueTypePublic
+              - CatalogueTypeSemiPrivate
+              - CatalogueTypePrivate
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum:
+              - movie
+              - tv
+            x-enum-varnames:
+              - CatalogueKindMovie
+              - CatalogueKindTV
+        - name: category
+          in: query
+          description: A parent or leaf Torznab category ID.
+          schema:
+            type: integer
+            minimum: 1
+        - name: supported
+          in: query
+          schema:
+            type: boolean
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: A name-ordered page of definitions. Feed availability is independent of the filters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexerCataloguePage'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/indexers:
     get:
       operationId: listIndexers
@@ -5107,7 +5180,8 @@ paths:
           application/json:
             schema:
               type: object
-              required: [minimumAvailability]
+              required:
+                - minimumAvailability
               properties:
                 slotId:
                   type: string
@@ -10761,7 +10835,10 @@ components:
             - 'null'
     MovieMinimumAvailability:
       type: string
-      enum: [announced, in_cinemas, released]
+      enum:
+        - announced
+        - in_cinemas
+        - released
     MonitorMovie:
       type: object
       additionalProperties: false
@@ -13663,6 +13740,23 @@ components:
           items:
             type: integer
             minimum: 1
+        tvCategories:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          description: TV categories. Defaults to 5000 and its subcategories. An empty list disables the TV scope.
+          items:
+            type: integer
+            minimum: 1
+        torrentPolicy:
+          $ref: '#/components/schemas/IndexerTorrentPolicy'
+        downloadClientHint:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 128
+          description: Optional torrent client ID. Send null to clear it. Removing the client clears this hint.
         tags:
           type: array
           maxItems: 50
@@ -13697,6 +13791,36 @@ components:
         enableIrc:
           type: boolean
           description: Take announces from the indexer's IRC channels.
+    IndexerTorrentPolicy:
+      type:
+        - object
+        - 'null'
+      description: Optional torrent policy. Send null to clear it. Missing fields retain the default behaviour.
+      additionalProperties: false
+      properties:
+        minSeeders:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        seedRatio:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        seedSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 31536000
+        packSeedSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 31536000
+        preferMagnet:
+          type: boolean
+        rejectBlockedExtensions:
+          type: boolean
     IndexerDriver:
       type: string
       enum:
@@ -13780,6 +13904,16 @@ components:
               - year
               - imdbid
               - tmdbid
+        tv:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - q
+              - season
+              - ep
+              - tvdbid
         search:
           type: array
           uniqueItems: true
@@ -13822,6 +13956,73 @@ components:
           type: integer
           minimum: 0
           maximum: 60
+    IndexerCataloguePage:
+      type: object
+      required:
+        - feedAvailable
+        - feedEnabled
+        - items
+        - totalCount
+      properties:
+        feedAvailable:
+          type: boolean
+          description: Whether the enabled Prowlarr feed has an active set.
+        feedEnabled:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IndexerCatalogueEntry'
+        totalCount:
+          type: integer
+          minimum: 0
+    IndexerCatalogueEntry:
+      type: object
+      required:
+        - id
+        - name
+        - language
+        - type
+        - categories
+        - supported
+        - requiredSettings
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        language:
+          type: string
+        type:
+          type: string
+        categories:
+          type: array
+          items:
+            type: integer
+        supported:
+          type: boolean
+        unsupportedReason:
+          type: string
+        baseUrl:
+          type: string
+          format: uri
+        requiredSettings:
+          type: array
+          items:
+            $ref: '#/components/schemas/IndexerCatalogueSetting'
+    IndexerCatalogueSetting:
+      type: object
+      required:
+        - name
+        - label
+        - secret
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        secret:
+          type: boolean
     IndexerCreate:
       allOf:
         - $ref: '#/components/schemas/IndexerFields'

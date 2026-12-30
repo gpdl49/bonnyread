@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent/qbtest"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
@@ -23,6 +25,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -361,19 +364,21 @@ func TestAutograbSkipsWhenCutoffMet(t *testing.T) {
 	}
 }
 
-func TestAutograbNeverGrabsTorrents(t *testing.T) {
+func TestAutograbHoldsTorrentWithoutClient(t *testing.T) {
 	h := newAutograbHarness(t)
 	torrent := h.candidate(webAlpha, h.now.Add(-48*time.Hour))
+	torrent.FirstSeen = h.now
 	torrent.Release.Protocol = model.ProtocolTorrent
-	torrent.Release.Download = "magnet:?xt=urn:btih:synthetic"
+	torrent.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
 	noLink := h.candidate(webBeta, h.now.Add(-48*time.Hour))
 	noLink.Release.Download = ""
 	unrelated := h.candidate("Another.Film.2023.1080p.WEB-DL.H264-Alpha", h.now)
 	result := h.run(grabdecision.SourceRss, h.now, torrent, noLink, unrelated)
-	if result.Grabbed != nil || len(h.downloads()) != 0 || len(h.holds()) != 0 {
-		t.Fatalf("grabbed: %+v", result)
+	holds := h.holds()
+	if result.Grabbed != nil || len(h.downloads()) != 0 || len(holds) != 1 || holds[webAlpha] == nil || holds[webAlpha].Reason != pendinggrab.ReasonClientUnavailable {
+		t.Fatalf("result: %+v; holds: %+v", result, holds)
 	}
-	if d := h.latest(webAlpha); d.Verdict != grabdecision.VerdictRejected || !slices.Contains(d.Codes, acquisition.TorrentClientUnavailable) {
+	if d := h.latest(webAlpha); d.Verdict != grabdecision.VerdictHeld || !slices.Contains(d.Codes, acquisition.TorrentClientUnavailable) {
 		t.Fatalf("torrent decision: %s %v", d.Verdict, d.Codes)
 	}
 	if d := h.latest(webBeta); !slices.Contains(d.Codes, evaluation.UntrustedNZBOrigin) {
@@ -382,6 +387,13 @@ func TestAutograbNeverGrabsTorrents(t *testing.T) {
 	// Unmatched releases keep no decision (EVL-099).
 	if n, _ := h.app.store.Catalog.GrabDecision.Query().Count(h.ctx); n != 2 {
 		t.Fatalf("%d decisions", n)
+	}
+	fake := qbtest.New(h.app.downloadDir, qbittorrent.Cookie)
+	t.Cleanup(fake.Close)
+	configureFakeTorrent(t, h.app, fake)
+	resolved := h.run(grabdecision.SourceResolve, result.DueAt.Add(time.Second))
+	if resolved.Grabbed == nil || resolved.Grabbed.TorrentTarget == "" || len(h.holds()) != 0 {
+		t.Fatalf("client hold resolution = %+v", resolved)
 	}
 }
 
@@ -417,4 +429,65 @@ func TestAutograbResolveJobReleasesHoldThroughRiver(t *testing.T) {
 	if time.Since(now) < 2*time.Second {
 		t.Fatal("released before the delay")
 	}
+}
+
+func TestMovieGrabBudgetHoldResolvesFromStoredCandidate(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		config := indexerTestConfig(t)
+		config.Database = database
+		h := newAutograbHarnessFor(t, openTestApp(t, config))
+		indexer, _, err := h.app.CreateIndexer(h.ctx, gen.IndexerCreate{Name: "Movie hold fixture", Driver: "newznab",
+			BaseUrl: "http://indexer.invalid", Limits: &gen.IndexerLimits{GrabLimit: 1, GrabWindow: "hour"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.indexer = indexer.Id.String()
+		row := h.app.store.Catalog.Indexer.GetX(h.ctx, h.indexer)
+		if _, err := h.app.managed.ReserveIndexerRequest(h.ctx, row, "grab"); err != nil {
+			t.Fatal(err)
+		}
+		result := h.run(grabdecision.SourceRss, h.now, h.candidate(webAlpha, h.now))
+		hold := h.holds()[webAlpha]
+		if result.Grabbed != nil || hold == nil || hold.Reason != pendinggrab.ReasonGrabBudget || !hold.DueAt.After(h.now) {
+			t.Fatalf("budget hold = %+v; result = %+v", hold, result)
+		}
+		h.app.store.Catalog.Indexer.UpdateOneID(h.indexer).SetLimits(model.Limits{GrabLimit: 2, GrabWindow: "hour"}).ExecX(h.ctx)
+		resolved := h.run(grabdecision.SourceResolve, hold.DueAt.Add(time.Second))
+		if resolved.Grabbed == nil || resolved.Grabbed.ReleaseID != hold.ReleaseKey || len(h.holds()) != 0 {
+			t.Fatalf("budget hold resolution = %+v", resolved)
+		}
+	})
+}
+
+func TestUnavailableFeedHoldsExpireFromFirstSeen(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		config := indexerTestConfig(t)
+		config.Database = database
+		h := newAutograbHarnessFor(t, openTestApp(t, config))
+		const perPage = 50
+		for page := range 3 {
+			at := h.now.Add(time.Duration(page) * 24 * time.Hour)
+			var candidates []moviework.Candidate
+			for n := range perPage {
+				candidate := h.candidate(fmt.Sprintf("Lantern.Harbor.2024.1080p.WEB-DL.H264-G%d", page*perPage+n), at)
+				candidate.Release.Protocol = model.ProtocolTorrent
+				candidate.Release.Download = "magnet:?xt=urn:btih:" + qbtest.Hash
+				candidates = append(candidates, candidate)
+			}
+			h.run(grabdecision.SourceRss, at, candidates...)
+			holds := h.holds()
+			if len(holds) != perPage {
+				t.Fatalf("page %d left %d holds, want %d", page, len(holds), perPage)
+			}
+			for _, hold := range holds {
+				if hold.Reason != pendinggrab.ReasonClientUnavailable || hold.ExpiresAt == nil || !hold.ExpiresAt.Equal(at.Add(24*time.Hour)) {
+					t.Fatalf("unexpected hold: %+v", hold)
+				}
+			}
+		}
+		h.run(grabdecision.SourceResolve, h.now.Add(72*time.Hour))
+		if len(h.holds()) != 0 || len(h.downloads()) != 0 {
+			t.Fatal("expired holds must clear without grabbing a release")
+		}
+	})
 }

@@ -5,6 +5,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"net/url"
+	"slices"
 
 	"context"
 	"errors"
@@ -29,9 +30,8 @@ func (IndexerDispatchArgs) Kind() string { return "indexer_dispatch" }
 
 type IndexerEvaluateArgs struct {
 	IDs []int `json:"ids"`
-	// Links carries each new Usenet release's NZB link, API key removed, by
-	// discovered release ID. The discovered rows stay link-free audit
-	// records; automatic grab needs the link (EVL-093).
+	// Links carries payload URLs by discovered release ID for evaluation
+	// and holds. The discovery audit rows stay link-free (EVL-093).
 	Links map[string]string `json:"links,omitempty"`
 }
 
@@ -83,11 +83,11 @@ func (w *indexerRSSWorker) Work(ctx context.Context, job *river.Job[IndexerRSSAr
 	if ent.IsNotFound(err) {
 		return nil
 	}
-	if err != nil || !row.EnableRss || len(row.MovieCategories) == 0 {
+	if err != nil || !row.EnableRss || len(row.MovieCategories) == 0 && len(acquisition.TVCategories(row)) == 0 {
 		return err
 	}
 	state := row.Edges.State
-	if IndexerFacetBlocked(state.Facets["rss"], time.Now()) {
+	if state == nil || IndexerFacetBlocked(state.Facets["rss"], time.Now()) {
 		return nil
 	}
 	fence, err := w.app.store.Claim(ctx, "indexer:rss:"+row.ID, job.JobRow)
@@ -123,7 +123,7 @@ func (app *Service) PollIndexerRSS(ctx context.Context, row *ent.Indexer) ([]acq
 		return nil, false, err
 	}
 	defer client.CloseIdleConnections()
-	categories := acquisition.ExpandCategories(row.MovieCategories, caps)
+	categories := acquisition.ExpandCategories(append(slices.Clone(row.MovieCategories), acquisition.TVCategories(row)...), caps)
 	state := row.Edges.State
 	reached, capped := false, false
 	cutoff := time.Now().Add(-24 * time.Hour)
@@ -139,10 +139,6 @@ func (app *Service) PollIndexerRSS(ctx context.Context, row *ent.Indexer) ([]acq
 }
 
 func (app *Service) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.Indexer, releases []acquisition.Release, gap bool) error {
-	torrentEnabled, err := app.torrentConfigured(ctx, tx.Catalog)
-	if err != nil {
-		return err
-	}
 	state := row.Edges.State
 	update := tx.Catalog.IndexerState.UpdateOneID(state.ID).SetRssGap(gap)
 	var ids []int
@@ -175,7 +171,7 @@ func (app *Service) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.
 			return err
 		}
 		ids = append(ids, saved.ID)
-		if link != "" && (release.Protocol != model.ProtocolTorrent || torrentEnabled) {
+		if link != "" {
 			links[strconv.Itoa(saved.ID)] = link
 		}
 	}
@@ -201,20 +197,37 @@ func (app *Service) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.
 type indexerEvaluateWorker struct {
 	river.WorkerDefaults[IndexerEvaluateArgs]
 	app     *Service
-	prepare PrepareDiscovered
+	prepare []PrepareDiscovered
 }
 
 func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[IndexerEvaluateArgs]) error {
+	ids := indexerdiscoveredrelease.IDIn(job.Args.IDs...)
+	exists, err := w.app.store.Catalog.IndexerDiscoveredRelease.Query().Where(ids).Exist(ctx)
+	if err != nil || !exists {
+		return err
+	}
 	fence, err := w.app.store.Claim(ctx, "indexer:rss-evaluate", job.JobRow)
 	if err != nil {
 		return err
 	}
-	ctx, evaluate := w.prepare(ctx)
+	evaluators := make([]EvaluateDiscovered, 0, len(w.prepare))
+	for _, prepare := range w.prepare {
+		var evaluate EvaluateDiscovered
+		ctx, evaluate = prepare(ctx)
+		evaluators = append(evaluators, evaluate)
+	}
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		load := func() ([]*ent.IndexerDiscoveredRelease, error) {
-			return tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IDIn(job.Args.IDs...)).WithIndexer().All(ctx)
+		rows, err := tx.Catalog.IndexerDiscoveredRelease.Query().Where(ids).WithIndexer().All(ctx)
+		if err != nil || len(rows) == 0 {
+			return err
 		}
-		return evaluate(ctx, tx, load, job.Args.Links)
+		load := func() ([]*ent.IndexerDiscoveredRelease, error) { return rows, nil }
+		for _, evaluate := range evaluators {
+			if err := evaluate(ctx, tx, load, job.Args.Links); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
@@ -231,10 +244,17 @@ func (w *indexerAutomaticWorker) Work(context.Context, *river.Job[IndexerAutomat
 
 func (app *Service) IndexerPages(ctx context.Context, row *ent.Indexer, client acquisition.IndexerDriver, purpose string,
 	caps acquisition.Caps, query url.Values, categories []int, stop func(acquisition.Release) bool) ([]acquisition.Release, bool, error) {
+	if row.Driver == indexer.DriverNewznab || row.Driver == indexer.DriverTorznab {
+		query = acquisition.SupportedIndexerQuery(caps, row.SearchParameters, query)
+	}
 	var releases []acquisition.Release
 	seen := map[string]bool{}
-	for offset := 0; offset < MaxIndexerResults; {
-		limit := min(caps.MaxPage, MaxIndexerResults-offset)
+	pageSize := caps.MaxPage
+	if pageSize <= 0 {
+		pageSize = acquisition.DefaultIndexerPageSize
+	}
+	for pageNumber, offset := 0, 0; pageNumber < maxIndexerPages && offset < MaxIndexerResults; pageNumber++ {
+		limit := min(pageSize, MaxIndexerResults-offset)
 		fetch := func() (acquisition.Page, error) {
 			var page acquisition.Page
 			err := app.IndexerRequest(ctx, row, purpose, func() error {
@@ -255,14 +275,19 @@ func (app *Service) IndexerPages(ctx context.Context, row *ent.Indexer, client a
 		if err != nil {
 			return releases, false, err
 		}
+		newKeys := 0
 		for _, release := range page.Releases[:min(len(page.Releases), limit)] {
 			if stop != nil && stop(release) {
 				return releases, true, nil
 			}
-			if seen[release.Key] || !acquisition.MatchesCategory(release.Categories, categories) {
+			if seen[release.Key] {
 				continue
 			}
 			seen[release.Key] = true
+			newKeys++
+			if !acquisition.MatchesCategory(release.Categories, categories) {
+				continue
+			}
 			release.Protocol = IndexerProtocol(row)
 			release.Priority = row.Priority
 			if release.Protocol != model.ProtocolTorrent && qbittorrent.Magnet(release.Download) {
@@ -270,9 +295,16 @@ func (app *Service) IndexerPages(ctx context.Context, row *ent.Indexer, client a
 			}
 			releases = append(releases, release)
 		}
-		offset += page.Count
-		if page.Count < limit || (page.Total != nil && offset >= *page.Total) {
-			return releases, offset < MaxIndexerResults, nil
+		offset += min(page.Count, limit)
+		if page.Count == 0 || (page.Total != nil && offset >= *page.Total) {
+			return releases, true, nil
+		}
+		if newKeys == 0 {
+			// A repeated page did not establish that RSS reached its cursor.
+			return releases, false, nil
+		}
+		if page.Total == nil && page.Count < limit {
+			return releases, true, nil
 		}
 	}
 	return releases, false, nil
@@ -283,6 +315,7 @@ func ManagedResultID(id, key string) string {
 }
 
 const MaxIndexerResults = 1000
+const maxIndexerPages = 20
 
 type LoadDiscovered func() ([]*ent.IndexerDiscoveredRelease, error)
 type EvaluateDiscovered func(context.Context, *store.Tx, LoadDiscovered, map[string]string) error
@@ -296,7 +329,7 @@ func (app *Service) RSSWorker() river.Worker[IndexerRSSArgs] {
 	return &indexerRSSWorker{app: app}
 }
 
-func (app *Service) EvaluateWorker(prepare PrepareDiscovered) river.Worker[IndexerEvaluateArgs] {
+func (app *Service) EvaluateWorker(prepare ...PrepareDiscovered) river.Worker[IndexerEvaluateArgs] {
 	return &indexerEvaluateWorker{app: app, prepare: prepare}
 }
 
@@ -304,13 +337,13 @@ func (*Service) AutomaticWorker() river.Worker[IndexerAutomaticArgs] {
 	return &indexerAutomaticWorker{}
 }
 
-func (app *Service) RegisterIndexerJobs(r *registry.Registrar, prepare PrepareDiscovered) error {
+func (app *Service) RegisterIndexerJobs(r *registry.Registrar, prepare ...PrepareDiscovered) error {
 	dispatch, rss, automatic := IndexerDispatchKind(), IndexerRSSKind(), IndexerAutomaticKind()
 	return errors.Join(
 		registry.Job(r, app.DispatchWorker(), registry.JobOptions{Schedule: &dispatch}),
 		registry.Job(r, app.RSSWorker(), registry.JobOptions{Schedule: &rss}),
 		app.RegisterCaps(r),
-		registry.Job(r, app.EvaluateWorker(prepare), registry.JobOptions{}),
+		registry.Job(r, app.EvaluateWorker(prepare...), registry.JobOptions{}),
 		registry.Job(r, app.AutomaticWorker(), registry.JobOptions{Schedule: &automatic}),
 	)
 }

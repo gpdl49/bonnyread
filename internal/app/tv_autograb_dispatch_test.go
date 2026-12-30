@@ -10,8 +10,10 @@ import (
 	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +21,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -111,7 +114,8 @@ func newTVGrabFixture(t *testing.T, database store.DatabaseConfig, upstream stri
 }
 
 func (f *tvGrabFixture) offer(name string, protocol model.ReleaseProtocol, link string, now time.Time) tv.Candidate {
-	key := hex.EncodeToString([]byte(name))
+	sum := sha256.Sum256([]byte(name))
+	key := hex.EncodeToString(sum[:])
 	return tv.NewCandidate(managed.ManagedResultID(f.indexerID, key), f.indexerID, acquisition.Release{
 		Key: key, Title: name, Size: 1_500_000_000, Download: link, Protocol: protocol, PublishedAt: now,
 	}, pendinggrab.SourceAutomatic, now)
@@ -151,6 +155,7 @@ func TestTVAutograbTorrentCommit(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Second)
 		magnet := "magnet:?xt=urn:btih:" + qbtest.Hash
 		torrent := f.offer("Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Test", model.ProtocolTorrent, magnet, now)
+		torrent.Release.Attributes = map[string]string{"private": "true"}
 
 		if result := f.grab(t, 1, grabdecision.SourceAutomatic, now, torrent); len(result.Grabbed) != 0 {
 			t.Fatalf("grabbed without a torrent client: %+v", result)
@@ -180,6 +185,14 @@ func TestTVAutograbTorrentCommit(t *testing.T) {
 		}
 		if got := f.decision(t, torrent); got.Verdict != grabdecision.VerdictGrabbed || got.DownloadID == nil || *got.DownloadID != row.ID {
 			t.Fatalf("decision = %+v", got)
+		}
+		f.app.store.Catalog.TorrentClient.Update().SetSeedRatio(8).SetSeedSeconds(99).ExecX(f.ctx)
+		f.app.store.Catalog.Indexer.UpdateOneID(f.indexerID).SetPriority(12).ExecX(f.ctx)
+		f.h.reopen()
+		f.app = f.h.core
+		reloaded := f.app.store.Catalog.Download.GetX(f.ctx, row.ID)
+		if reloaded.SeedObligation == nil || *reloaded.SeedObligation != *row.SeedObligation || reloaded.Private == nil || !*reloaded.Private {
+			t.Fatalf("persisted torrent policy = %+v, private = %v", reloaded.SeedObligation, reloaded.Private)
 		}
 	})
 }
@@ -345,4 +358,144 @@ func tvSubmitJobs(t *testing.T, app *App, ctx context.Context) []workflow.Args {
 		}
 	}
 	return out
+}
+
+func TestTVGrabHoldsSurviveRestart(t *testing.T) {
+	for _, reason := range []pendinggrab.Reason{pendinggrab.ReasonClientUnavailable, pendinggrab.ReasonGrabBudget} {
+		t.Run(string(reason), func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+				upstream := httptest.NewServer(http.NotFoundHandler())
+				t.Cleanup(upstream.Close)
+				f := newTVGrabFixture(t, database, upstream.URL)
+				now := time.Now().UTC().Truncate(time.Microsecond)
+				name := "Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Test"
+				protocol, link := model.ProtocolUsenet, upstream.URL+"/api?t=get&id=episode"
+				if reason == pendinggrab.ReasonClientUnavailable {
+					f.app.store.Catalog.Indexer.UpdateOneID(f.indexerID).SetDriver("torznab").ExecX(f.ctx)
+					protocol, link = model.ProtocolTorrent, "magnet:?xt=urn:btih:"+qbtest.Hash
+				} else {
+					row := f.app.store.Catalog.Indexer.UpdateOneID(f.indexerID).SetLimits(model.Limits{GrabLimit: 1, GrabWindow: "hour"}).SaveX(f.ctx)
+					if _, err := f.app.managed.ReserveIndexerRequest(f.ctx, row, "grab"); err != nil {
+						t.Fatal(err)
+					}
+				}
+				candidate := f.offer(name, protocol, link, now)
+				if protocol == model.ProtocolTorrent {
+					ratio, seconds := 3.0, int64(80)
+					f.app.store.Catalog.Indexer.UpdateOneID(f.indexerID).
+						SetTorrentPolicy(&model.TorrentPolicy{SeedRatio: &ratio, SeedSeconds: &seconds}).ExecX(f.ctx)
+					candidate.Release.Attributes = map[string]string{
+						"minimumratio": "2.5", "minimumseedtime": "123", "private": "true",
+					}
+				}
+				result := f.grab(t, 1, grabdecision.SourceAutomatic, now, candidate)
+				held := f.app.store.Catalog.PendingGrab.Query().OnlyX(f.ctx)
+				if len(result.Grabbed) != 0 || held.Reason != reason || !held.DueAt.After(now) ||
+					held.ExpiresAt == nil || !held.ExpiresAt.Equal(now.Add(24*time.Hour)) || len(tvResolveJobs(t, f.app, f.ctx)) != 1 {
+					t.Fatalf("hold = %+v, result = %+v", held, result)
+				}
+				f.h.reopen()
+				f.app = f.h.core
+				if got := f.app.store.Catalog.PendingGrab.GetX(f.ctx, held.ID); got.Reason != reason || !got.DueAt.Equal(held.DueAt) {
+					t.Fatalf("hold after restart = %+v", got)
+				}
+				var fake *qbtest.Server
+				if reason == pendinggrab.ReasonClientUnavailable {
+					fake = qbtest.New(f.app.downloadDir, qbittorrent.Cookie)
+					t.Cleanup(fake.Close)
+					configureFakeTorrent(t, f.app, fake)
+					f.app.store.Catalog.Indexer.UpdateOneID(f.indexerID).SetDownloadClientHint("movie").ExecX(f.ctx)
+				} else {
+					f.app.store.Catalog.Indexer.UpdateOneID(f.indexerID).SetLimits(model.Limits{GrabLimit: 2, GrabWindow: "hour"}).ExecX(f.ctx)
+				}
+				gate := &tvWorkerFixture{tvImportFixture: tvImportFixture{T: t, app: f.app}}
+				gate.holdQueue()
+				resolveID := queuedTVAutomationJob(gate, tv.ResolveArgs{}.Kind(), "")
+				runTVAutomationJob(gate, resolveID, f.app.tvSearch().ResolveWorker())
+				row := f.app.store.Catalog.Download.Query().OnlyX(f.ctx)
+				if row.ReleaseID != candidate.Key || f.app.store.Catalog.PendingGrab.Query().CountX(f.ctx) != 0 ||
+					len(tvSubmitJobs(t, f.app, f.ctx)) != 1 {
+					t.Fatalf("download after resolving held release = %+v", row)
+				}
+				if protocol == model.ProtocolTorrent {
+					seed := row.SeedObligation
+					if seed == nil || seed.MinRatio != 3 || seed.MinSeconds != 123 ||
+						row.Private == nil || !*row.Private {
+						t.Fatalf("seed obligation = %+v, private = %v", seed, row.Private)
+					}
+					public := false
+					fake.SetPrivate(&public)
+					runTVAutomationJob(gate, queuedTVAutomationJob(gate, workflow.Args{}.Kind(), workflow.TVSubmitAction), &worker{app: f.app})
+					runTVAutomationJob(gate, queuedTVAutomationJob(gate, workflow.Args{}.Kind(), workflow.TVObserveAction), &worker{app: f.app})
+					reloaded := f.app.store.Catalog.Download.GetX(f.ctx, row.ID)
+					if reloaded.Private == nil || !*reloaded.Private || reloaded.SeedObligation == nil || *reloaded.SeedObligation != *seed {
+						t.Fatalf("observation changed the seed obligation or privacy: %+v", reloaded)
+					}
+				}
+			})
+		})
+	}
+}
+
+func TestTVInteractiveAndAutomaticGrabRace(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		upstream := httptest.NewServer(http.NotFoundHandler())
+		t.Cleanup(upstream.Close)
+		f := newTVGrabFixture(t, database, upstream.URL)
+		now := time.Now().UTC()
+		auto := f.offer("Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Automatic", model.ProtocolUsenet, upstream.URL+"/auto.nzb", now)
+		release := model.Release{ID: managed.ManagedResultID(f.indexerID, strings.Repeat("a", 64)),
+			Title: "Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Interactive", Protocol: model.ProtocolUsenet,
+			NZBURL: upstream.URL + "/interactive.nzb", SizeBytes: auto.Release.Size, Accepted: true}
+		var searchID string
+		if err := f.app.store.Transact(f.ctx, func(tx *store.Tx) error {
+			search, err := tvcatalog.QueueTVSearch(f.ctx, tx, f.slots[1])
+			if err != nil {
+				return err
+			}
+			searchID = search.ID
+			if err := tx.Catalog.TVSearch.UpdateOneID(searchID).SetState(tvsearch.StateSucceeded).Exec(f.ctx); err != nil {
+				return err
+			}
+			return tx.Catalog.IndexerSearch.Create().SetSearchID(searchID).SetIndexerID(f.indexerID).SetExpiresAt(now.Add(time.Hour)).
+				SetReleases([]model.Release{release}).SetOutcome(acquisition.Outcome{Outcome: "ok", Count: 1}).Exec(f.ctx)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		start := make(chan struct{})
+		errs := make(chan error, 2)
+		go func() {
+			<-start
+			errs <- f.app.store.Transact(f.ctx, func(tx *store.Tx) error {
+				search, err := tv.LoadSearch(f.ctx, tx.Catalog, searchID)
+				if err != nil {
+					return err
+				}
+				_, err = f.app.tvSearch().GrabRelease(f.ctx, tx, search, release.ID, "fixture-owner")
+				var refusal *tv.Problem
+				if errors.As(err, &refusal) && refusal.Status == http.StatusConflict {
+					return nil
+				}
+				return err
+			})
+		}()
+		go func() {
+			<-start
+			errs <- f.app.store.Transact(f.ctx, func(tx *store.Tx) error {
+				_, err := f.app.tvSearch().AutograbEpisode(f.ctx, tx, f.slots[1], grabdecision.SourceAutomatic, []tv.Candidate{auto}, now)
+				return err
+			})
+		}()
+		close(start)
+		for range 2 {
+			if err := <-errs; err != nil {
+				t.Fatal(err)
+			}
+		}
+		if f.app.store.Catalog.Download.Query().CountX(f.ctx) != 1 ||
+			f.app.store.Catalog.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDEQ(f.slots[1])).CountX(f.ctx) != 1 ||
+			len(tvSubmitJobs(t, f.app, f.ctx)) != 1 {
+			t.Fatal("the episode must have exactly one reservation, target and submit job")
+		}
+	})
 }

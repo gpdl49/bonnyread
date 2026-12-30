@@ -144,7 +144,7 @@ func (t *tracker) post(ctx context.Context, body map[string]any) (response, erro
 	}
 	var result response
 	if err := json.Unmarshal(raw, &result); err != nil {
-		return response{}, native.Fail(native.ClassTransient)
+		return response{}, native.Fail(native.ClassDefinition)
 	}
 	switch result.Status {
 	case 0:
@@ -155,7 +155,7 @@ func (t *tracker) post(ctx context.Context, body map[string]any) (response, erro
 		return response{}, native.Fail(native.ClassDefinition)
 	}
 	if strings.Contains(strings.ToLower(result.Message), "too many") {
-		return response{}, &acquisition.RequestError{Class: native.ClassRateLimited}
+		return response{}, &acquisition.RequestError{Class: native.ClassRateLimited, RetryAt: time.Now().Add(time.Hour)}
 	}
 	return response{}, native.Fail(native.ClassTransient)
 }

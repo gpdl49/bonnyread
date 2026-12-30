@@ -33,7 +33,10 @@ func PolicyFromAttributes(attributes map[string]string) *model.SeedPolicy {
 	if seconds, err := strconv.ParseInt(attributes["minimumseedtime"], 10, 64); err == nil && seconds >= 0 {
 		policy.MinSeconds = &seconds
 	}
-	if policy.MinRatio == nil && policy.MinSeconds == nil {
+	if private, err := strconv.ParseBool(attributes["private"]); err == nil {
+		policy.Private = &private
+	}
+	if policy.MinRatio == nil && policy.MinSeconds == nil && policy.Private == nil {
 		return nil
 	}
 	return &policy
@@ -54,6 +57,7 @@ func Capture(policy *model.SeedPolicy, defaults Defaults) model.SeedObligation {
 		if policy.MinSeconds != nil {
 			obligation.MinSeconds, obligation.Source = *policy.MinSeconds, "indexer"
 		}
+
 	}
 	return obligation
 }

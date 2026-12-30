@@ -36,6 +36,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
@@ -286,6 +287,27 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	if sources["search"] != 2 || sources["rss"] != 2 {
 		t.Fatalf("decision history lacks search or RSS evaluations: %v", sources)
 	}
+	// The earlier payload fetch consumed the Newznab limit. RSS must hold
+	// its candidate, then grab it from that hold when the quota is raised.
+	holds := func(tx *store.Tx) *ent.PendingGrabQuery {
+		return tx.Catalog.PendingGrab.Query().Where(pendinggrab.IndexerIDEQ(first.Id.String()),
+			pendinggrab.ReasonEQ(pendinggrab.ReasonGrabBudget))
+	}
+	if !app.store.Catalog.PendingGrab.Query().Where(pendinggrab.IndexerIDEQ(first.Id.String()),
+		pendinggrab.ReasonEQ(pendinggrab.ReasonGrabBudget)).ExistX(ctx) || app.store.Catalog.Download.Query().ExistX(ctx) {
+		t.Fatal("the exhausted indexer quota must hold the RSS release before download")
+	}
+	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := tx.Catalog.Indexer.UpdateOneID(first.Id.String()).
+			SetLimits(model.Limits{GrabLimit: 2, GrabWindow: "day"}).Exec(ctx); err != nil {
+			return err
+		}
+		return app.movieSearch().ResolveHolds(ctx, tx, holds(tx))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, ctx, func() bool { return app.store.Catalog.Download.Query().ExistX(ctx) })
+
 	// The backlog lane's search repeats the interactive queries; forget the
 	// memo (ACQ-085) so that it fans out to the indexers again (DLD-110).
 	app.managed.ResetQueryMemoForTest()
@@ -315,8 +337,8 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	if err != nil || len(automaticResults) != 2 || automaticResults[0].Protocol != model.ProtocolTorrent {
 		t.Fatalf("automatic search results: %+v (%v)", automaticResults, err)
 	}
-	// RSS automatically grabbed the Newznab release (never the torrent), so
-	// the automatic search finds the slot held by that InFlight Download.
+	// The RSS hold resolved into a Newznab grab. The search sees its
+	// InFlight download in the same slot.
 	grabbed, err := app.store.Catalog.Download.Query().All(ctx)
 	if err != nil || len(grabbed) != 1 || !strings.HasPrefix(grabbed[0].ReleaseID, "managed:"+first.Id.String()) {
 		t.Fatalf("RSS automatic grab: %+v (%v)", grabbed, err)

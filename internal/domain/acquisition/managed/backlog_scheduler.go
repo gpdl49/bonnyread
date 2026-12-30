@@ -380,11 +380,7 @@ type budgetState struct {
 // none, it reports the earliest reset.
 func (app *Service) checkBudget(ctx context.Context, catalog *ent.Client, route DispatchRoute) (budgetState, error) {
 	q := catalog.Indexer.Query()
-	if route.Interactive {
-		q = q.Where(indexer.EnableInteractiveSearchEQ(true))
-	} else {
-		q = q.Where(indexer.EnableAutoSearchEQ(true))
-	}
+	q = q.Where(indexer.EnableAutoSearchEQ(true), indexer.DriverNEQ(indexer.DriverRss))
 	ids, err := q.IDs(ctx)
 	if err != nil {
 		return budgetState{}, err
@@ -576,7 +572,6 @@ const RetiredAutomaticScheduleKey = "system:indexer.automatic"
 
 type DispatchRoute struct {
 	ID, BudgetClass string
-	Interactive     bool
 	Start           func(context.Context, *store.Tx, *ent.SearchIntent, *ent.ItemSlot, time.Time) (searchID, dropReason string, err error)
 }
 
@@ -597,14 +592,15 @@ func (app *Service) ConfigureSearchQueue(candidates BacklogCandidates, changed B
 	app.dispatchRoutes = []DispatchRoute{
 		{ID: "movie:automatic", BudgetClass: "automatic", Start: movie.StartAutomaticSearch},
 		{ID: "movie:backlog", BudgetClass: "backlog", Start: movie.StartBacklogSearch},
-		{ID: "tv:interactive", BudgetClass: "interactive", Interactive: true, Start: tv.StartQueuedSearch},
+		{ID: "tv:automatic", BudgetClass: "automatic", Start: tv.StartQueuedSearch},
+		{ID: "tv:backlog", BudgetClass: "backlog", Start: tv.StartQueuedSearch},
 	}
 }
 
 func (app *Service) routeSearch(it *ent.Item, lane searchintent.Lane) DispatchRoute {
-	automatic, backlog, interactive := app.dispatchRoutes[0], app.dispatchRoutes[1], app.dispatchRoutes[2]
+	automatic, backlog := app.dispatchRoutes[0], app.dispatchRoutes[1]
 	if it.Kind == item.KindEpisode {
-		return interactive
+		automatic, backlog = app.dispatchRoutes[2], app.dispatchRoutes[3]
 	}
 	if lane == searchintent.LaneBacklog {
 		return backlog

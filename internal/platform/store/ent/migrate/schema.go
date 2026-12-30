@@ -1784,6 +1784,8 @@ var (
 		{Name: "enable_rss", Type: field.TypeBool, Default: false},
 		{Name: "priority", Type: field.TypeInt, Default: 25},
 		{Name: "movie_categories", Type: field.TypeJSON},
+		{Name: "tv_categories", Type: field.TypeJSON, Nullable: true},
+		{Name: "torrent_policy", Type: field.TypeJSON, Nullable: true},
 		{Name: "tags", Type: field.TypeJSON},
 		{Name: "search_parameters", Type: field.TypeJSON},
 		{Name: "limits", Type: field.TypeJSON},
@@ -1795,12 +1797,21 @@ var (
 		{Name: "irc_definition_id", Type: field.TypeString, Default: ""},
 		{Name: "enable_irc", Type: field.TypeBool, Default: false},
 		{Name: "irc_settings", Type: field.TypeJSON, Nullable: true},
+		{Name: "download_client_hint", Type: field.TypeString, Nullable: true},
 	}
 	// IndexersTable holds the schema information for the "indexers" table.
 	IndexersTable = &schema.Table{
 		Name:       "indexers",
 		Columns:    IndexersColumns,
 		PrimaryKey: []*schema.Column{IndexersColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "indexers_torrent_clients_hinted_client",
+				Columns:    []*schema.Column{IndexersColumns[25]},
+				RefColumns: []*schema.Column{TorrentClientsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 	}
 	// IndexerDiscoveredReleasesColumns holds the columns for the "indexer_discovered_releases" table.
 	IndexerDiscoveredReleasesColumns = []*schema.Column{
@@ -3329,7 +3340,7 @@ var (
 		{Name: "title", Type: field.TypeString},
 		{Name: "release", Type: field.TypeJSON},
 		{Name: "source", Type: field.TypeEnum, Enums: []string{"rss", "automatic"}},
-		{Name: "reason", Type: field.TypeEnum, Enums: []string{"delay", "fallback"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"delay", "fallback", "client_unavailable", "grab_budget"}},
 		{Name: "reason_params", Type: field.TypeJSON, Nullable: true},
 		{Name: "first_seen_at", Type: field.TypeTime},
 		{Name: "window_start", Type: field.TypeTime},
@@ -5022,6 +5033,7 @@ func init() {
 	ImportListsTable.Annotation.Checks = map[string]string{
 		"import_list_interval": "sync_interval_s > 0",
 	}
+	IndexersTable.ForeignKeys[0].RefTable = TorrentClientsTable
 	IndexerDiscoveredReleasesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSearchesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerStatesTable.ForeignKeys[0].RefTable = IndexersTable

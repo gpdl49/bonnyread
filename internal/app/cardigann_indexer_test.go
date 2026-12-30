@@ -227,9 +227,9 @@ func TestCardigannIndexerSearchRSSAndGrab(t *testing.T) {
 		t.Fatalf("logins = %d", logins.Load())
 	}
 
-	// RSS reuses the stored session and filters to movie categories.
+	// RSS reuses the stored session and reads movie and TV categories.
 	rss, _, err := app.managed.PollIndexerRSS(ctx, row)
-	if err != nil || len(rss) != 1 || rss[0].Key != releases[0].Key {
+	if err != nil || len(rss) != 2 || rss[0].Key != releases[0].Key || !strings.HasPrefix(rss[1].Title, "Other.Show.S01E01") {
 		t.Fatalf("rss = %+v, %v", rss, err)
 	}
 	if logins.Load() != 1 || searches.Load() != 2 {

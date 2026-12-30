@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -204,6 +205,56 @@ func (_u *IndexerUpdate) AppendMovieCategories(v []int) *IndexerUpdate {
 	return _u
 }
 
+// SetTvCategories sets the "tv_categories" field.
+func (_u *IndexerUpdate) SetTvCategories(v []int) *IndexerUpdate {
+	_u.mutation.SetTvCategories(v)
+	return _u
+}
+
+// AppendTvCategories appends value to the "tv_categories" field.
+func (_u *IndexerUpdate) AppendTvCategories(v []int) *IndexerUpdate {
+	_u.mutation.AppendTvCategories(v)
+	return _u
+}
+
+// ClearTvCategories clears the value of the "tv_categories" field.
+func (_u *IndexerUpdate) ClearTvCategories() *IndexerUpdate {
+	_u.mutation.ClearTvCategories()
+	return _u
+}
+
+// SetTorrentPolicy sets the "torrent_policy" field.
+func (_u *IndexerUpdate) SetTorrentPolicy(v *model.TorrentPolicy) *IndexerUpdate {
+	_u.mutation.SetTorrentPolicy(v)
+	return _u
+}
+
+// ClearTorrentPolicy clears the value of the "torrent_policy" field.
+func (_u *IndexerUpdate) ClearTorrentPolicy() *IndexerUpdate {
+	_u.mutation.ClearTorrentPolicy()
+	return _u
+}
+
+// SetDownloadClientHint sets the "download_client_hint" field.
+func (_u *IndexerUpdate) SetDownloadClientHint(v string) *IndexerUpdate {
+	_u.mutation.SetDownloadClientHint(v)
+	return _u
+}
+
+// SetNillableDownloadClientHint sets the "download_client_hint" field if the given value is not nil.
+func (_u *IndexerUpdate) SetNillableDownloadClientHint(v *string) *IndexerUpdate {
+	if v != nil {
+		_u.SetDownloadClientHint(*v)
+	}
+	return _u
+}
+
+// ClearDownloadClientHint clears the value of the "download_client_hint" field.
+func (_u *IndexerUpdate) ClearDownloadClientHint() *IndexerUpdate {
+	_u.mutation.ClearDownloadClientHint()
+	return _u
+}
+
 // SetTags sets the "tags" field.
 func (_u *IndexerUpdate) SetTags(v []string) *IndexerUpdate {
 	_u.mutation.SetTags(v)
@@ -377,6 +428,25 @@ func (_u *IndexerUpdate) SetState(v *IndexerState) *IndexerUpdate {
 	return _u.SetStateID(v.ID)
 }
 
+// SetHintedClientID sets the "hinted_client" edge to the TorrentClient entity by ID.
+func (_u *IndexerUpdate) SetHintedClientID(id string) *IndexerUpdate {
+	_u.mutation.SetHintedClientID(id)
+	return _u
+}
+
+// SetNillableHintedClientID sets the "hinted_client" edge to the TorrentClient entity by ID if the given value is not nil.
+func (_u *IndexerUpdate) SetNillableHintedClientID(id *string) *IndexerUpdate {
+	if id != nil {
+		_u = _u.SetHintedClientID(*id)
+	}
+	return _u
+}
+
+// SetHintedClient sets the "hinted_client" edge to the TorrentClient entity.
+func (_u *IndexerUpdate) SetHintedClient(v *TorrentClient) *IndexerUpdate {
+	return _u.SetHintedClientID(v.ID)
+}
+
 // AddReleaseIDs adds the "releases" edge to the IndexerDiscoveredRelease entity by IDs.
 func (_u *IndexerUpdate) AddReleaseIDs(ids ...int) *IndexerUpdate {
 	_u.mutation.AddReleaseIDs(ids...)
@@ -430,6 +500,12 @@ func (_u *IndexerUpdate) Mutation() *IndexerMutation {
 // ClearState clears the "state" edge to the IndexerState entity.
 func (_u *IndexerUpdate) ClearState() *IndexerUpdate {
 	_u.mutation.ClearState()
+	return _u
+}
+
+// ClearHintedClient clears the "hinted_client" edge to the TorrentClient entity.
+func (_u *IndexerUpdate) ClearHintedClient() *IndexerUpdate {
+	_u.mutation.ClearHintedClient()
 	return _u
 }
 
@@ -617,6 +693,23 @@ func (_u *IndexerUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			sqljson.Append(u, indexer.FieldMovieCategories, value)
 		})
 	}
+	if value, ok := _u.mutation.TvCategories(); ok {
+		_spec.SetField(indexer.FieldTvCategories, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedTvCategories(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, indexer.FieldTvCategories, value)
+		})
+	}
+	if _u.mutation.TvCategoriesCleared() {
+		_spec.ClearField(indexer.FieldTvCategories, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.TorrentPolicy(); ok {
+		_spec.SetField(indexer.FieldTorrentPolicy, field.TypeJSON, value)
+	}
+	if _u.mutation.TorrentPolicyCleared() {
+		_spec.ClearField(indexer.FieldTorrentPolicy, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.Tags(); ok {
 		_spec.SetField(indexer.FieldTags, field.TypeJSON, value)
 	}
@@ -689,6 +782,35 @@ func (_u *IndexerUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(indexerstate.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.HintedClientCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   indexer.HintedClientTable,
+			Columns: []string{indexer.HintedClientColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(torrentclient.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HintedClientIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   indexer.HintedClientTable,
+			Columns: []string{indexer.HintedClientColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(torrentclient.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -1022,6 +1144,56 @@ func (_u *IndexerUpdateOne) AppendMovieCategories(v []int) *IndexerUpdateOne {
 	return _u
 }
 
+// SetTvCategories sets the "tv_categories" field.
+func (_u *IndexerUpdateOne) SetTvCategories(v []int) *IndexerUpdateOne {
+	_u.mutation.SetTvCategories(v)
+	return _u
+}
+
+// AppendTvCategories appends value to the "tv_categories" field.
+func (_u *IndexerUpdateOne) AppendTvCategories(v []int) *IndexerUpdateOne {
+	_u.mutation.AppendTvCategories(v)
+	return _u
+}
+
+// ClearTvCategories clears the value of the "tv_categories" field.
+func (_u *IndexerUpdateOne) ClearTvCategories() *IndexerUpdateOne {
+	_u.mutation.ClearTvCategories()
+	return _u
+}
+
+// SetTorrentPolicy sets the "torrent_policy" field.
+func (_u *IndexerUpdateOne) SetTorrentPolicy(v *model.TorrentPolicy) *IndexerUpdateOne {
+	_u.mutation.SetTorrentPolicy(v)
+	return _u
+}
+
+// ClearTorrentPolicy clears the value of the "torrent_policy" field.
+func (_u *IndexerUpdateOne) ClearTorrentPolicy() *IndexerUpdateOne {
+	_u.mutation.ClearTorrentPolicy()
+	return _u
+}
+
+// SetDownloadClientHint sets the "download_client_hint" field.
+func (_u *IndexerUpdateOne) SetDownloadClientHint(v string) *IndexerUpdateOne {
+	_u.mutation.SetDownloadClientHint(v)
+	return _u
+}
+
+// SetNillableDownloadClientHint sets the "download_client_hint" field if the given value is not nil.
+func (_u *IndexerUpdateOne) SetNillableDownloadClientHint(v *string) *IndexerUpdateOne {
+	if v != nil {
+		_u.SetDownloadClientHint(*v)
+	}
+	return _u
+}
+
+// ClearDownloadClientHint clears the value of the "download_client_hint" field.
+func (_u *IndexerUpdateOne) ClearDownloadClientHint() *IndexerUpdateOne {
+	_u.mutation.ClearDownloadClientHint()
+	return _u
+}
+
 // SetTags sets the "tags" field.
 func (_u *IndexerUpdateOne) SetTags(v []string) *IndexerUpdateOne {
 	_u.mutation.SetTags(v)
@@ -1195,6 +1367,25 @@ func (_u *IndexerUpdateOne) SetState(v *IndexerState) *IndexerUpdateOne {
 	return _u.SetStateID(v.ID)
 }
 
+// SetHintedClientID sets the "hinted_client" edge to the TorrentClient entity by ID.
+func (_u *IndexerUpdateOne) SetHintedClientID(id string) *IndexerUpdateOne {
+	_u.mutation.SetHintedClientID(id)
+	return _u
+}
+
+// SetNillableHintedClientID sets the "hinted_client" edge to the TorrentClient entity by ID if the given value is not nil.
+func (_u *IndexerUpdateOne) SetNillableHintedClientID(id *string) *IndexerUpdateOne {
+	if id != nil {
+		_u = _u.SetHintedClientID(*id)
+	}
+	return _u
+}
+
+// SetHintedClient sets the "hinted_client" edge to the TorrentClient entity.
+func (_u *IndexerUpdateOne) SetHintedClient(v *TorrentClient) *IndexerUpdateOne {
+	return _u.SetHintedClientID(v.ID)
+}
+
 // AddReleaseIDs adds the "releases" edge to the IndexerDiscoveredRelease entity by IDs.
 func (_u *IndexerUpdateOne) AddReleaseIDs(ids ...int) *IndexerUpdateOne {
 	_u.mutation.AddReleaseIDs(ids...)
@@ -1248,6 +1439,12 @@ func (_u *IndexerUpdateOne) Mutation() *IndexerMutation {
 // ClearState clears the "state" edge to the IndexerState entity.
 func (_u *IndexerUpdateOne) ClearState() *IndexerUpdateOne {
 	_u.mutation.ClearState()
+	return _u
+}
+
+// ClearHintedClient clears the "hinted_client" edge to the TorrentClient entity.
+func (_u *IndexerUpdateOne) ClearHintedClient() *IndexerUpdateOne {
+	_u.mutation.ClearHintedClient()
 	return _u
 }
 
@@ -1465,6 +1662,23 @@ func (_u *IndexerUpdateOne) sqlSave(ctx context.Context) (_node *Indexer, err er
 			sqljson.Append(u, indexer.FieldMovieCategories, value)
 		})
 	}
+	if value, ok := _u.mutation.TvCategories(); ok {
+		_spec.SetField(indexer.FieldTvCategories, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedTvCategories(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, indexer.FieldTvCategories, value)
+		})
+	}
+	if _u.mutation.TvCategoriesCleared() {
+		_spec.ClearField(indexer.FieldTvCategories, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.TorrentPolicy(); ok {
+		_spec.SetField(indexer.FieldTorrentPolicy, field.TypeJSON, value)
+	}
+	if _u.mutation.TorrentPolicyCleared() {
+		_spec.ClearField(indexer.FieldTorrentPolicy, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.Tags(); ok {
 		_spec.SetField(indexer.FieldTags, field.TypeJSON, value)
 	}
@@ -1537,6 +1751,35 @@ func (_u *IndexerUpdateOne) sqlSave(ctx context.Context) (_node *Indexer, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(indexerstate.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.HintedClientCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   indexer.HintedClientTable,
+			Columns: []string{indexer.HintedClientColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(torrentclient.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HintedClientIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   indexer.HintedClientTable,
+			Columns: []string{indexer.HintedClientColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(torrentclient.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

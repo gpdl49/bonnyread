@@ -284,3 +284,42 @@ func TestRowClaimGuardAndSetColumns(t *testing.T) {
 		}
 	})
 }
+
+func TestRowClaimDoesNotRecreateDeletedRow(t *testing.T) {
+	testNodes(t, func(t *testing.T, first, second *sql.DB) {
+		ctx := t.Context()
+		if _, err := first.ExecContext(ctx, "INSERT INTO claim_test_rows (name, kind) VALUES ('login', 'test')"); err != nil {
+			t.Fatal(err)
+		}
+		row := testRow("node-a", "login")
+		row.ExistingOnly = true
+		checks := 0
+		err := claim.Do(ctx, first, row, 5*time.Second, func(ctx context.Context) (bool, error) {
+			checks++
+			if checks == 1 {
+				// Delete between the caller's initial check and the claim.
+				_, err := second.ExecContext(ctx, "DELETE FROM claim_test_rows WHERE name = 'login'")
+				return false, err
+			}
+			var ignored string
+			return false, first.QueryRowContext(ctx, "SELECT name FROM claim_test_rows WHERE name = 'login'").Scan(&ignored)
+		}, func(context.Context, claim.Claim) error {
+			t.Error("work claimed a deleted row")
+			return nil
+		})
+		if !errors.Is(err, sql.ErrNoRows) {
+			t.Fatalf("claim of deleted row: %v", err)
+		}
+		// Also exercise a stale caller first arriving after deletion.
+		err = claim.Do(ctx, second, row, 5*time.Second, func(ctx context.Context) (bool, error) {
+			var ignored string
+			return false, second.QueryRowContext(ctx, "SELECT name FROM claim_test_rows WHERE name = 'login'").Scan(&ignored)
+		}, func(context.Context, claim.Claim) error {
+			t.Error("work recreated a deleted row")
+			return nil
+		})
+		if !errors.Is(err, sql.ErrNoRows) {
+			t.Fatalf("claim of already deleted row: %v", err)
+		}
+	})
+}

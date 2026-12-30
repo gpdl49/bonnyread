@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -71,8 +72,11 @@ func (memo *indexerQueryMemo) do(ctx context.Context, key string, now time.Time,
 	call.page, call.err = fetch()
 
 	memo.mu.Lock()
-	delete(memo.inflight, key)
-	if call.err == nil {
+	current := memo.inflight[key] == call
+	if current {
+		delete(memo.inflight, key)
+	}
+	if current && call.err == nil {
 		if len(memo.pages) >= indexerQueryMemoEntries {
 			for stale, entry := range memo.pages {
 				if !now.Before(entry.expires) {
@@ -91,4 +95,20 @@ func (memo *indexerQueryMemo) do(ctx context.Context, key string, now time.Time,
 	memo.mu.Unlock()
 	close(call.done)
 	return call.page, call.err
+}
+
+func (memo *indexerQueryMemo) deleteIndexer(id string) {
+	memo.mu.Lock()
+	defer memo.mu.Unlock()
+	prefix := id + "\x00"
+	for key := range memo.pages {
+		if strings.HasPrefix(key, prefix) {
+			delete(memo.pages, key)
+		}
+	}
+	for key := range memo.inflight {
+		if strings.HasPrefix(key, prefix) {
+			delete(memo.inflight, key)
+		}
+	}
 }
