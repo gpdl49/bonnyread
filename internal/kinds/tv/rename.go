@@ -22,9 +22,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
+type Naming struct{}
+
 // RenameEntries adds the TV episode files, each rendered below its
 // TitleSlot's series folder with the slot's resolved scheme (DOM-044).
-func RenameEntries(ctx context.Context, tx *store.Tx, plan *namingsvc.RenamePlan) error {
+func (Naming) RenameEntries(ctx context.Context, tx *store.Tx, plan *namingsvc.RenamePlan) error {
 	files, err := libraryrepo.TVFiles(ctx, tx.Catalog)
 	if err != nil || len(files) == 0 {
 		return err

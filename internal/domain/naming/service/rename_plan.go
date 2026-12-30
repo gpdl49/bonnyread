@@ -50,10 +50,10 @@ func (svc *Service) renamePlan(ctx context.Context) (RenamePlan, error) {
 		for _, row := range rows {
 			roots[row.ID] = row
 		}
-		if plan.SchemeId, err = svc.movieEntries(ctx, tx, &plan); err != nil {
+		if plan.SchemeId, err = svc.movie.RenameEntries(ctx, tx, &plan); err != nil {
 			return err
 		}
-		return svc.tvEntries(ctx, tx, &plan)
+		return svc.tv.RenameEntries(ctx, tx, &plan)
 	})
 	if err != nil {
 		return RenamePlan{}, err

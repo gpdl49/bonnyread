@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"slices"
 
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
@@ -60,3 +62,11 @@ func (app *App) eventMovieTarget(ctx context.Context, id int64) (access.Target, 
 	target, err := moviecatalog.Target(ctx, client, movie)
 	return target, true, err
 }
+
+// scanEventTypes are the events filtered by root scope (EventVisible).
+var scanEventTypes = []string{
+	string(gen.ScanCompletedEvent), string(gen.UnmappedFoundEvent), string(gen.FileMovedEvent), string(gen.FileDeletedEvent),
+	string(gen.SlotMovedEvent), string(gen.RecyclePurgedEvent),
+}
+
+func isScanEvent(kind string) bool { return slices.Contains(scanEventTypes, kind) }

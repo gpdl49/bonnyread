@@ -11,7 +11,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackplacement"
 )
 
@@ -40,11 +39,12 @@ func metadataPackFiles(ctx context.Context, catalog *ent.Client, target string) 
 	return ids, nil
 }
 
-func SidecarSubject(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile, placed *ent.TitleSlot, items []*ent.Item,
-	sidecarItem func(context.Context, *ent.Client, metadatawriter.ItemType, *ent.Item) (metadatawriter.Item, error),
-	externalIDs func(context.Context, *ent.Client, predicate.ExternalID) (metadatawriter.IDs, error)) (importing.SidecarSubject, bool, error) {
+type Sidecar struct{}
+
+func (Sidecar) SidecarSubject(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile, items []*ent.Item) (importing.SidecarSubject, bool, error) {
 	var none importing.SidecarSubject
 
+	placed := file.Edges.TitleSlot
 	entityID := placed.Edges.Title.EntityID
 	if entityID == nil {
 		return none, false, nil
@@ -53,7 +53,7 @@ func SidecarSubject(ctx context.Context, catalog *ent.Client, file *ent.CatalogF
 	if err != nil {
 		return none, false, err
 	}
-	ids, err := externalIDs(ctx, catalog, externalid.EntityIDEQ(row.ID))
+	ids, err := importing.SidecarExternalIDs(ctx, catalog, externalid.EntityIDEQ(row.ID))
 	if err != nil {
 		return none, false, err
 	}
@@ -70,7 +70,7 @@ func SidecarSubject(ctx context.Context, catalog *ent.Client, file *ent.CatalogF
 		if node.Kind != item.KindEpisode || info == nil {
 			continue
 		}
-		episode, err := sidecarItem(ctx, catalog, metadatawriter.ItemEpisode, node)
+		episode, err := importing.SidecarItem(ctx, catalog, metadatawriter.ItemEpisode, node)
 		if err != nil {
 			return none, false, err
 		}

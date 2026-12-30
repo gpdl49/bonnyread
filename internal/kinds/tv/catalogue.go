@@ -170,6 +170,19 @@ func (s *Catalogue) TrackSeries(ctx context.Context, seriesID int64, snapshot tv
 	}
 }
 
+// MetadataRefresh resolves the current catalogue for each refresh.
+type MetadataRefresh struct {
+	catalogue func() *Catalogue
+}
+
+func NewMetadataRefresh(catalogue func() *Catalogue) *MetadataRefresh {
+	return &MetadataRefresh{catalogue: catalogue}
+}
+
+func (s *MetadataRefresh) ApplyMetadataRoot(ctx context.Context, root *ent.MetadataRefresh) (refresh.Result, error) {
+	return s.catalogue().ApplyMetadataRoot(ctx, root)
+}
+
 func (s *Catalogue) ApplyMetadataRoot(ctx context.Context, root *ent.MetadataRefresh) (refresh.Result, error) {
 	return s.refresher().Refresh(ctx, root, func(ctx context.Context, snapshot tvassemble.Snapshot, at time.Time) (*ent.Entity, error) {
 		return tvassemble.Refresh(ctx, snapshot, at, func(ctx context.Context, input model.TVCatalogSeries) (*ent.Entity, error) {

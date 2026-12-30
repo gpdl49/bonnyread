@@ -49,12 +49,12 @@ func (svc *Service) PreviewNaming(ctx context.Context, input NamingPreviewReques
 	}, "Lantern.Harbor.2024.1080p-Example.mkv", Sample)
 	add(naming.Movie{Title: "Café & Cinema: Part 2?", Year: 2011}, "Cafe.And.Cinema.2011.mp4", Sample)
 
-	catalog, err := svc.moviePreviews.Movies(ctx, svc.store.Catalog)
+	catalog, err := svc.movie.Movies(ctx, svc.store.Catalog)
 	if err != nil || len(catalog) == 0 {
 		return result, err
 	}
 	catalog = catalog[:min(len(catalog), 20)]
-	inputs, err := svc.moviePreviews.Inputs(ctx, svc.store.Catalog, catalog)
+	inputs, err := svc.movie.MoviePreviewInputs(ctx, svc.store.Catalog, catalog)
 	if err != nil {
 		return NamingPreview{}, err
 	}

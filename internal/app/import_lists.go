@@ -20,9 +20,8 @@ func (app *App) importListClient(ctx context.Context) (library.HTTPDoer, error) 
 	return librarylists.HTTPClient(ctx, app.store.Catalog)
 }
 
-// R8d composes list fulfilment in the caller's transaction.
 func (app *App) importListService() *librarylists.Service {
-	return librarylists.New(app.store, app.clock, app.importListClient, app.movieSearch().FulfilListMovie, app.tvSearch().FulfilListSeries)
+	return librarylists.New(app.store, app.clock, app.importListClient, app.movieSearch(), app.tvSearch())
 }
 
 func (app *App) SyncImportLists(ctx context.Context, force bool) (librarylists.ImportListSyncReport, error) {

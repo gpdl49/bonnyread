@@ -81,7 +81,7 @@ type SidecarSubject struct {
 
 func WriteFileMetadata(ctx context.Context, db *store.Store, stateDir string,
 	fileID int64, writers []metadatawriter.MetadataWriter,
-	loadSubject func(context.Context, *ent.Client, *ent.CatalogFile) (SidecarSubject, bool, error),
+	subjects SidecarSubjects,
 	checkWrite func(context.Context, string) error, suppressWatch func(string, string),
 ) error {
 	catalog := db.Catalog
@@ -97,7 +97,7 @@ func WriteFileMetadata(ctx context.Context, db *store.Store, stateDir string,
 	if file.Edges.TitleSlot == nil || root.ReadOnly || placement.OverlappingRoots(root.Path, stateDir) {
 		return nil
 	}
-	subject, ok, err := loadSubject(ctx, catalog, file)
+	subject, ok, err := subjects.Load(ctx, catalog, file)
 	if err != nil || !ok {
 		return err
 	}

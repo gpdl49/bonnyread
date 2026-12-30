@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
+	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 
 	"context"
 	"encoding/json"
@@ -42,7 +43,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	scanrow "github.com/gpdl49/bonnyread/internal/platform/store/ent/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
@@ -299,11 +299,11 @@ func TestFileQualityPrefersProbeResolution(t *testing.T) {
 		{"Lantern.Harbor.2024.2160p.BluRay.REMUX-Beta", &libraryscan.MediaInfo{Width: 1920, Height: 1080}, "Remux-1080p"},
 		{"Lantern Harbor (2024)", nil, ""},
 	} {
-		if got := fileQuality(arr.Engine{}, rootfolder.MediaKindMovie, tc.name, "", tc.info); got != tc.want {
+		if got := (moviework.Scanner{}).FileQuality(arr.Engine{}, tc.name, "", tc.info); got != tc.want {
 			t.Errorf("fileQuality(%q, %+v) = %q, want %q", tc.name, tc.info, got, tc.want)
 		}
 	}
-	if got := fileQuality(arr.Engine{}, rootfolder.MediaKindTv, "Harbor.Signal.S01.2160p.COMPLETE.UHD.BluRay.HEVC-QUAY", "", nil); got != "Bluray-2160p" {
+	if got := (tv.Scanner{}).FileQuality(arr.Engine{}, "Harbor.Signal.S01.2160p.COMPLETE.UHD.BluRay.HEVC-QUAY", "", nil); got != "Bluray-2160p" {
 		t.Errorf("TV file quality = %q, want Bluray-2160p", got)
 	}
 }

@@ -38,7 +38,11 @@ func fileKey(key *string) string {
 	return *key
 }
 
-func (service *Service) ScanAdoption(ctx context.Context, scope func(context.Context, *ent.Client) (bool, []string, error), resolve func(context.Context, []libraryadoption.Candidate)) (libraryadoption.Result, error) {
+type AdoptionResolver interface {
+	ResolveAdoptionProposals(context.Context, []libraryadoption.Candidate)
+}
+
+func (service *Service) ScanAdoption(ctx context.Context, scope func(context.Context, *ent.Client) (bool, []string, error), resolver AdoptionResolver) (libraryadoption.Result, error) {
 	service.state.RLock()
 	defer service.state.RUnlock()
 	scan, err := service.state.Adoption().Scan(ctx)
@@ -83,7 +87,7 @@ func (service *Service) ScanAdoption(ctx context.Context, scope func(context.Con
 		result.Candidates = append(result.Candidates, item)
 	}
 	if len(result.Candidates) > 0 {
-		resolve(ctx, result.Candidates)
+		resolver.ResolveAdoptionProposals(ctx, result.Candidates)
 	}
 	return result, nil
 }

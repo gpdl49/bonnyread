@@ -33,21 +33,14 @@ func (app *App) scanService() *scanning.Service {
 	return app.newScanService()
 }
 
-// R8d composes kind callbacks for scans with the shared root lock.
 func (app *App) newScanService() *scanning.Service {
 	return scanning.New(app.store, app.rootMu.RLocker(), app.auditTransact, scanGrace, scanning.Hooks{
-		Parser: func() releaseparser.Engine { return app.releaseParser },
-		MovieCatalog: func(ctx context.Context, root *ent.RootFolder, input *libraryscan.Input) error {
-			return moviework.ScanCatalog(ctx, app.store.Catalog, root, input)
-		}, TVCatalog: func(ctx context.Context, root *ent.RootFolder, input *libraryscan.Input) error {
-			return tv.ScanCatalog(ctx, app.store.Catalog, root, input)
-		}, Subtitles: app.subtitleObserver,
-		EvidenceName: scanEvidenceName, ProbeFile: app.probeFile, FileQuality: fileQuality, FollowSlotPath: moviework.FollowSlotPath, FileDeletedNotice: fileDeletedNotice,
-		LinkTV: tv.LinkScannedFile, LinkMovie: moviework.LinkScannedFile, PublishTVCoverage: tv.PublishCoverage, PublishFiles: moviework.PublishFiles,
+		Parser:    func() releaseparser.Engine { return app.releaseParser },
+		Subtitles: app.subtitleObserver, ProbeFile: app.probeFile,
 		ExtraDeleted: func(ctx context.Context, tx *store.Tx, row *ent.CatalogFileExtra, rootID string) error {
 			return importing.NotifyExtra(ctx, tx, contract.ExtraDeleted, "library_scan", row, rootID)
 		},
-	})
+	}, moviework.Scanner{}, tv.Scanner{})
 }
 
 func (app *App) setupScans(nodeID string) {

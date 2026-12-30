@@ -27,9 +27,11 @@ func movieFolder(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile
 	return folder, nil
 }
 
-func SidecarSubject(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile, node *ent.Item, readItem func(context.Context, *ent.Client, metadatawriter.ItemType, *ent.Item) (metadatawriter.Item, error)) (importing.SidecarSubject, bool, error) {
+type Sidecar struct{}
+
+func (Sidecar) SidecarSubject(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile, items []*ent.Item) (importing.SidecarSubject, bool, error) {
 	var none importing.SidecarSubject
-	movie, err := readItem(ctx, catalog, metadatawriter.ItemMovie, node)
+	movie, err := importing.SidecarItem(ctx, catalog, metadatawriter.ItemMovie, items[0])
 	if err != nil {
 		return none, false, err
 	}

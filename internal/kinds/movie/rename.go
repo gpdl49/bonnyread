@@ -11,7 +11,6 @@ import (
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
-	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -20,7 +19,8 @@ import (
 
 // RenameEntries adds the movie files, rendered with the default movie
 // root's scheme, and returns that scheme's id.
-func RenameEntries(ctx context.Context, engine releaseparser.Engine, tx *store.Tx, plan *namingsvc.RenamePlan) (string, error) {
+func (n *Naming) RenameEntries(ctx context.Context, tx *store.Tx, plan *namingsvc.RenamePlan) (string, error) {
+	engine := n.parser()
 	library, err := libraryroots.DefaultMovieRoot(ctx, tx.Catalog)
 	if err != nil && !ent.IsNotFound(err) {
 		return "", err

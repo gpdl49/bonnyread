@@ -70,20 +70,22 @@ var PlanSchedule = schedule.Def{
 	SpecKind: schedule.Interval, Spec: time.Minute.String(), Overlap: schedule.Skip, RunOnStart: true,
 }
 
-// ApplyRoot applies a kind-specific refresh through the application's catalogue adapter.
-type ApplyRoot func(context.Context, *ent.MetadataRefresh) (Result, error)
-
-type Jobs struct {
-	db    *store.Store
-	tvdb  metadata.ChangeFeed
-	tmdb  metadata.ChangeFeed
-	gate  func(metadata.SourceID) *cooldown.Gate
-	now   func() time.Time
-	apply ApplyRoot
+// Kind applies the refresh to the owning catalogue.
+type Kind interface {
+	ApplyMetadataRoot(context.Context, *ent.MetadataRefresh) (Result, error)
 }
 
-func NewJobs(db *store.Store, tvdb, tmdb metadata.ChangeFeed, gate func(metadata.SourceID) *cooldown.Gate, now func() time.Time, apply ApplyRoot) *Jobs {
-	return &Jobs{db: db, tvdb: tvdb, tmdb: tmdb, gate: gate, now: now, apply: apply}
+type Jobs struct {
+	db   *store.Store
+	tvdb metadata.ChangeFeed
+	tmdb metadata.ChangeFeed
+	gate func(metadata.SourceID) *cooldown.Gate
+	now  func() time.Time
+	kind Kind
+}
+
+func NewJobs(db *store.Store, tvdb, tmdb metadata.ChangeFeed, gate func(metadata.SourceID) *cooldown.Gate, now func() time.Time, kind Kind) *Jobs {
+	return &Jobs{db: db, tvdb: tvdb, tmdb: tmdb, gate: gate, now: now, kind: kind}
 }
 
 func PlanKind() schedule.Kind {
@@ -190,7 +192,7 @@ func (jobs *Jobs) Run(ctx context.Context, root *ent.MetadataRefresh) (Result, e
 	if root.RootSource != string(tvdb.SourceID) {
 		return Result{}, fmt.Errorf("no refresh worker for source %q", root.RootSource)
 	}
-	result, err := jobs.apply(ctx, root)
+	result, err := jobs.kind.ApplyMetadataRoot(ctx, root)
 	metrics.ObserveMetadataRefresh(root.RootSource, string(result.Outcome))
 	if result.Err != nil {
 		slog.WarnContext(ctx, "metadata refresh failed", "root", refreshKey(root), "outcome", result.Outcome, "error", result.Err)

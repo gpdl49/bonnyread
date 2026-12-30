@@ -28,10 +28,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 )
 
-// tvScanCatalog loads a TV root's catalogued episode files and its series
+type Scanner struct{}
+
+// ScanCatalog loads a TV root's catalogued episode files and its series
 // placements with their episodes (IMP-079 for TV). A known file's ItemID is
 // its TitleSlot.
-func ScanCatalog(ctx context.Context, catalog *ent.Client, root *ent.RootFolder, input *libraryscan.Input) error {
+func (Scanner) ScanCatalog(ctx context.Context, catalog *ent.Client, root *ent.RootFolder, input *libraryscan.Input) error {
 	input.TV = true
 	files, err := libraryrepo.TVFiles(ctx, catalog, catalogfile.RootFolderIDEQ(root.ID))
 	if err != nil {
@@ -95,11 +97,19 @@ func FileDeletedNotice(ctx context.Context, tx *store.Tx, file *ent.CatalogFile,
 	}, nil
 }
 
-func FileQuality(engine releaseparser.Engine, name, stored string, info *libraryscan.MediaInfo) string {
+func (Scanner) FileQuality(engine releaseparser.Engine, name, stored string, info *libraryscan.MediaInfo) string {
 	holder := evaluate.NewIncumbent(engine, "tv", evaluate.File, "", name, time.Time{}, facts.Item{})
 	importing.ApplyTVFileQuality(&holder, stored, info)
 	if holder.Quality.Quality == quality.Unknown {
 		return ""
 	}
 	return holder.Quality.Quality
+}
+
+func (Scanner) ScanEvidenceName(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile, rel string) (string, error) {
+	return importing.TVFileEvidenceName(ctx, catalog, file.ID, rel)
+}
+
+func (Scanner) DeletedNotice(ctx context.Context, tx *store.Tx, file *ent.CatalogFile, _ int64, reason string) (func() error, error) {
+	return FileDeletedNotice(ctx, tx, file, reason)
 }

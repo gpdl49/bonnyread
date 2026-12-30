@@ -183,7 +183,7 @@ func (service *Service) FulfilIntent(ctx context.Context, tx *store.Tx, id int64
 		if !ent.IsNotFound(err) {
 			return err
 		}
-		return service.movie(ctx, tx, in)
+		return service.movie.FulfilList(ctx, tx, in)
 	case in.EntityID != nil:
 		existing, err := placed(title.EntityIDEQ(*in.EntityID))
 		if err == nil {
@@ -192,12 +192,14 @@ func (service *Service) FulfilIntent(ctx context.Context, tx *store.Tx, id int64
 		if !ent.IsNotFound(err) {
 			return err
 		}
-		return service.series(ctx, tx, in)
+		return service.series.FulfilList(ctx, tx, in)
 	}
 	return WaitFulfilment("intent has no target")
 }
 
-type Fulfiller func(context.Context, *store.Tx, *ent.Intent) error
+type Fulfiller interface {
+	FulfilList(context.Context, *store.Tx, *ent.Intent) error
+}
 
 type Service struct {
 	store  *store.Store

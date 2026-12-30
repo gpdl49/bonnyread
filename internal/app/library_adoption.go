@@ -21,7 +21,7 @@ import (
 func (app *App) scanLibraryAdoption(ctx context.Context) (httpapi.Reply, error) {
 	result, err := app.rootService().ScanAdoption(ctx, func(ctx context.Context, catalog *ent.Client) (bool, []string, error) {
 		return moviecatalog.RootsInScope(ctx, catalog, access.ScopeFilter(requestPrincipal(ctx), "library:read"))
-	}, app.movieCatalogue().ResolveAdoptionProposals)
+	}, app.movieCatalogue())
 	if err != nil {
 		return httpapi.Reply{}, httpapi.RootProblem(err)
 	}

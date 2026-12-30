@@ -34,8 +34,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
+type Scanner struct{}
+
 // ScanCatalog loads a movie root's catalogued files and their movies.
-func ScanCatalog(ctx context.Context, catalog *ent.Client, root *ent.RootFolder, input *libraryscan.Input) error {
+func (Scanner) ScanCatalog(ctx context.Context, catalog *ent.Client, root *ent.RootFolder, input *libraryscan.Input) error {
 	files, err := catalogrow.MovieFiles(ctx, catalog, catalogfile.RootFolderIDEQ(root.ID))
 	if err != nil {
 		return err
@@ -61,7 +63,7 @@ func ScanCatalog(ctx context.Context, catalog *ent.Client, root *ent.RootFolder,
 // and this one is skipped. The change is audited and published as
 // slot.moved. A slot whose old folder still holds another file of the
 // movie, or whose new folder is another movie's slot, is left alone.
-func FollowSlotPath(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, root *ent.RootFolder, move libraryscan.Move) error {
+func (Scanner) FollowSlotPath(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, root *ent.RootFolder, move libraryscan.Move) error {
 	fromFolder, toFolder := path.Dir(move.From), path.Dir(move.To)
 	if fromFolder == toFolder {
 		return nil
@@ -171,7 +173,7 @@ func notifyScanImport(ctx context.Context, tx *store.Tx, movieID int64, file *en
 	})
 }
 
-func ScanEvidenceName(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile, rel string) (string, error) {
+func (Scanner) ScanEvidenceName(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile, rel string) (string, error) {
 	name := strings.TrimSuffix(path.Base(rel), path.Ext(rel))
 	// The release a download imported into this file names it.
 	imported, err := catalog.Download.Query().Where(download.PhaseEQ(download.PhaseImported),
@@ -182,7 +184,7 @@ func ScanEvidenceName(ctx context.Context, catalog *ent.Client, file *ent.Catalo
 	return name, nil
 }
 
-func FileQuality(engine releaseparser.Engine, name string, info *libraryscan.MediaInfo) string {
+func (Scanner) FileQuality(engine releaseparser.Engine, name, _ string, info *libraryscan.MediaInfo) string {
 	parsed, err := engine.ParseMovie(name)
 	attrs := parsed.Attributes
 	resolution := attrs.Resolution
@@ -202,7 +204,7 @@ func FileQuality(engine releaseparser.Engine, name string, info *libraryscan.Med
 }
 
 // LinkScannedFile records a movie link and notice in the scan transaction.
-func LinkScannedFile(ctx context.Context, tx *store.Tx, rootID string, link libraryscan.Link, key string) (bool, error) {
+func (Scanner) LinkScannedFile(ctx context.Context, tx *store.Tx, rootID string, link libraryscan.Link, key string) (bool, error) {
 	file, err := moviecatalog.AddMovieFile(ctx, tx, link.ItemID, moviecatalog.MovieFileInput{RootID: rootID, Path: link.Path,
 		SizeBytes: link.Size, MtimeNs: link.MtimeNs, FileKey: key, Source: catalogfile.SourceRescan, Transfer: catalogfile.TransferInPlace})
 	if errors.Is(err, moviecatalog.ErrMovieHasNoSlot) {
@@ -251,4 +253,12 @@ func MissingFiles(ctx context.Context, catalog *ent.Client, roots []string, grac
 		result = append(result, item)
 	}
 	return result, nil
+}
+
+func (Scanner) DeletedNotice(ctx context.Context, tx *store.Tx, file *ent.CatalogFile, owner int64, reason string) (func() error, error) {
+	return MovieDeletedNotice(ctx, tx, file, owner, reason)
+}
+
+func (Scanner) PublishFiles(ctx context.Context, tx *store.Tx, id int64) error {
+	return PublishFiles(ctx, tx, id)
 }

@@ -15,22 +15,30 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 )
 
+type Kind interface {
+	ScanCatalog(context.Context, *ent.Client, *ent.RootFolder, *libraryscan.Input) error
+	ScanEvidenceName(context.Context, *ent.Client, *ent.CatalogFile, string) (string, error)
+	FileQuality(releaseparser.Engine, string, string, *libraryscan.MediaInfo) string
+	DeletedNotice(context.Context, *store.Tx, *ent.CatalogFile, int64, string) (func() error, error)
+	LinkScannedFile(context.Context, *store.Tx, string, libraryscan.Link, string) (bool, error)
+}
+
+type MovieKind interface {
+	Kind
+	FollowSlotPath(context.Context, *store.Tx, *identity.AuditSink, *ent.RootFolder, libraryscan.Move) error
+	PublishFiles(context.Context, *store.Tx, int64) error
+}
+
+type TVKind interface {
+	Kind
+	PublishCoverage(context.Context, *store.Tx, map[int64]bool) error
+}
+
 type Hooks struct {
 	Parser       func() releaseparser.Engine
-	MovieCatalog func(context.Context, *ent.RootFolder, *libraryscan.Input) error
-	TVCatalog    func(context.Context, *ent.RootFolder, *libraryscan.Input) error
 	Subtitles    func() libraryscan.SubtitleObserver
-
-	EvidenceName      func(context.Context, *ent.Client, *ent.RootFolder, *ent.CatalogFile, string) (string, error)
-	ProbeFile         func(context.Context, *ent.RootFolder, libraryscan.Entry) (libraryscan.MediaInfo, error)
-	FileQuality       func(releaseparser.Engine, rootfolder.MediaKind, string, string, *libraryscan.MediaInfo) string
-	FollowSlotPath    func(context.Context, *store.Tx, *identity.AuditSink, *ent.RootFolder, libraryscan.Move) error
-	FileDeletedNotice func(context.Context, *store.Tx, *ent.CatalogFile, bool, int64, string) (func() error, error)
-	LinkTV            func(context.Context, *store.Tx, string, libraryscan.Link, string) (bool, error)
-	LinkMovie         func(context.Context, *store.Tx, string, libraryscan.Link, string) (bool, error)
-	PublishTVCoverage func(context.Context, *store.Tx, map[int64]bool) error
-	PublishFiles      func(context.Context, *store.Tx, int64) error
-	ExtraDeleted      func(context.Context, *store.Tx, *ent.CatalogFileExtra, string) error
+	ProbeFile    func(context.Context, *ent.RootFolder, libraryscan.Entry) (libraryscan.MediaInfo, error)
+	ExtraDeleted func(context.Context, *store.Tx, *ent.CatalogFileExtra, string) error
 }
 
 // Service owns scan reconciliation and the node's optional watcher state.
@@ -40,6 +48,8 @@ type Service struct {
 	transact   identity.AuditTransaction
 	grace      time.Duration
 	hooks      Hooks
+	movie      MovieKind
+	tv         TVKind
 	leases     *libraryscan.Leases
 	supervisor *libraryscan.Supervisor
 	suppressor *libraryscan.Suppressor
@@ -53,8 +63,15 @@ type Service struct {
 	done   chan struct{}
 }
 
-func New(db *store.Store, rootLock sync.Locker, transact identity.AuditTransaction, grace time.Duration, hooks Hooks) *Service {
-	return &Service{store: db, rootLock: rootLock, transact: transact, grace: grace, hooks: hooks}
+func New(db *store.Store, rootLock sync.Locker, transact identity.AuditTransaction, grace time.Duration, hooks Hooks, movie MovieKind, tv TVKind) *Service {
+	return &Service{store: db, rootLock: rootLock, transact: transact, grace: grace, hooks: hooks, movie: movie, tv: tv}
+}
+
+func (service *Service) kind(mediaKind rootfolder.MediaKind) Kind {
+	if mediaKind == rootfolder.MediaKindTv {
+		return service.tv
+	}
+	return service.movie
 }
 
 type WatchOptions struct {
