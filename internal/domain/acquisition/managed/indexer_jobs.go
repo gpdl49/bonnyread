@@ -338,7 +338,7 @@ func (app *Service) ReconcileRSSSchedules(ctx context.Context, tx *store.Tx) err
 		return err
 	}
 	for _, row := range rows {
-		if err := SyncIndexerSchedule(ctx, tx, row); err != nil {
+		if err := app.SyncIndexerSchedule(ctx, tx, row); err != nil {
 			return err
 		}
 	}
