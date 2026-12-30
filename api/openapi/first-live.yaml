@@ -14893,7 +14893,12 @@ components:
         includeSpecials: {type: boolean, description: Applies only to TV requests.}
         bypassQuota: {type: boolean}
         preset: {$ref: '#/components/schemas/RequestPreset'}
-        searchOnFulfil: {type: boolean, description: Queue exact episode searches for eligible episodes in scope when the request is fulfilled.}
+        searchOnFulfil:
+          type: boolean
+          description: >
+            When true, queue a search after the request is approved and fulfilled.
+            For TV requests, each missing, aired regular episode in scope gets an exact search
+            that can automatically grab a release that meets the slot's quality profile.
     RequestPreset:
       type: string
       description: One-shot monitoring selection applied at fulfilment (DOM-082). TV requests must state it.

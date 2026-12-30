@@ -193,7 +193,8 @@ func testTrackerSolver(t *testing.T, app *App, tc trackerEgressCase, route track
 		fmt.Fprintf(w, `{"status":"ok","solution":{"url":%q,"userAgent":"fixture-solved","cookies":[{"name":"cf_clearance","value":"route-%d"}]}}`, origin, index)
 	}))
 	t.Cleanup(solverBackend.Close)
-	s, err := app.store.Catalog.Solver.Create().SetID(uuid.NewString()).SetName(t.Name()).SetKind(solver.KindFlaresolverr).
+	solverID := uuid.NewString()
+	s, err := app.store.Catalog.Solver.Create().SetID(solverID).SetName(solverID).SetKind(solver.KindFlaresolverr).
 		SetURL("http://" + solverTarget).SetMaxSessions(2).SetTimeoutSeconds(3).Save(ctx)
 	checkEgressError(t, err)
 	targets := map[string]string{target: backend.Listener.Addr().String(), solverTarget: solverBackend.Listener.Addr().String()}

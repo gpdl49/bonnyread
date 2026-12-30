@@ -27,8 +27,8 @@
     <div>
       <label><input type="checkbox" bind:checked={searchOnFulfil} aria-describedby="tv-provider-search-scope" /> Search when fulfilled</label>
       <p class="detail" id="tv-provider-search-scope">
-        When the request is fulfilled, search indexers once for each regular episode that has already aired.
-        Results are listed for review; nothing is downloaded automatically.
+        When the request is approved and fulfilled, the app searches for aired regular episodes that are still missing.
+        If a release meets the quality profile, the app downloads it automatically.
       </p>
     </div>
     {#if book.quota && book.quota.limit !== null}<p class="detail">{quotaSummary(book.quota)}.</p>{/if}

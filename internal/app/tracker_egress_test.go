@@ -223,7 +223,8 @@ func testTrackerEgressCase(t *testing.T, app *App, tc trackerEgressCase, route t
 
 func createEgressTestProxy(t *testing.T, app *App, kind string, auth bool, address string, isDefault bool, kinds []string) string {
 	t.Helper()
-	create := app.store.Catalog.EgressProxy.Create().SetID(uuid.NewString()).SetName(address).SetKind(egressproxy.Kind(kind)).
+	id := uuid.NewString()
+	create := app.store.Catalog.EgressProxy.Create().SetID(id).SetName(id).SetKind(egressproxy.Kind(kind)).
 		SetURL(address).SetIsDefault(isDefault).SetDefaultKinds(kinds)
 	if auth {
 		create.SetUsername(egressUser).SetPassword(egressPassword)

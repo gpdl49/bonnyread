@@ -10455,7 +10455,7 @@ export interface components {
             includeSpecials?: boolean;
             bypassQuota?: boolean;
             preset?: components["schemas"]["RequestPreset"];
-            /** @description Queue exact episode searches for eligible episodes in scope when the request is fulfilled. */
+            /** @description When true, queue a search after the request is approved and fulfilled. For TV requests, each missing, aired regular episode in scope gets an exact search that can automatically grab a release that meets the slot's quality profile. */
             searchOnFulfil?: boolean;
         };
         /**
