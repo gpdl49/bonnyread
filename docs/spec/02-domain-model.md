@@ -9,7 +9,7 @@ This file defines the shared domain entities of bonnyread: the metadata-owned **
 - DOM-019: movies have no `MovieInfo` dates or status and no collections. `TitleSlot.minimum_availability` is missing too, so movie availability rests on the item's one release date (`internal/domain/library/wanted/wanted.go`).
 - DOM-073: a Follow admits `all` and monitors `all` or `none`; the other policies are missing.
 - DOM-083: `search_hold` is not modelled. DOM-085: there is no `library.unmonitor_on_delete` setting.
-- DOM-091: `AvailabilityChanged` is not emitted, so requesters are not told when a request becomes available.
+- DOM-091: the `caught_up` notice has no setting, so it is never sent.
 - DOM-111: a `MediaServer` can only be `plex`, `jellyfin` or `emby`. Kodi refresh is a notification target instead.
 
 Phases: the schema applies from **P1** for every media kind (D2, A17). TV and movies are populated in P1, music in P2, books and comics in P3.
@@ -356,7 +356,7 @@ _Status (2026-12-29):_ Movie release dates and minimum-availability enforcement 
 
 **DOM-091** (MUST) [P1, D41] Transactions that change coverage or catalog membership **MUST** recompute availability for the approved intents touching the changed items and emit `AvailabilityChanged{intent, slot, old, new}`. Requesters **MUST** be notified on the transition to `complete`; notification on `caught_up` **MUST** be an option (default off). A transition from `complete`/`caught_up` back to `none`/`partial` replaces Seerr's DELETED. [OPN-039] Deliver one availability notification per request, only to its requester. _Source: design/library.md §3.8; Group C (Library)._
 
-_Status (2026-12-30):_ Built for `complete` (`internal/domain/request/availability.go`, event `request.available`). `intents.availability_notified` allows one notice per request. Requests that were already complete at the upgrade send none. The `caught_up` option has no setting yet, so that notice is never sent. A requester receives the notice only through a notification connection that an administrator has created with the requester as its owner.
+_Status (2026-12-30):_ Built for `complete` (`internal/domain/request/availability.go`, event `request.available`). `intents.availability_notified` allows one notice per request. Requests that were already complete at the upgrade send none. The `caught_up` option has no setting yet, so that notice is never sent. A requester receives the notice only through a notification connection that an administrator has created with the requester as its owner. Requesters setting up their own connections is P2 (D41).
 
 **DOM-092** (MUST) Media-server presence ("visible in Plex/Jellyfin") **MAY** be recorded as a separate signal but **MUST NOT** change library availability. _Source: design/library.md §3.8._
 
