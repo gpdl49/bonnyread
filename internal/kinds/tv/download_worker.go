@@ -316,12 +316,10 @@ func (work *DownloadAttempt) applyTV(ctx context.Context, tx *store.Tx, row *ent
 		if err := PublishDownload(ctx, tx, updated, "updated"); err != nil {
 			return err
 		}
-		if row.Phase != updated.Phase || updated.Phase == download.PhaseImportBlocked && row.Detail != updated.Detail {
+		if row.Phase != updated.Phase {
 			if err := NotifyObservation(ctx, tx, updated, work.Job.Args.Requester); err != nil {
 				return err
 			}
-		}
-		if row.Phase != updated.Phase {
 			if updated.Phase == download.PhaseFailed {
 				if err := work.policyFailure(ctx, tx, updated); err != nil {
 					return err

@@ -65,7 +65,7 @@ func PublishNotice(ctx context.Context, tx *store.Tx, kind, owner, severity stri
 }
 
 func PublishObservation(ctx context.Context, tx *store.Tx, row *ent.Download, owner, phase, detail, slot string) error {
-	if string(row.Phase) == phase && (phase != "import_blocked" || row.Detail == detail) {
+	if string(row.Phase) == phase {
 		// A blackhole download past max_age keeps its phase; the first
 		// observation of the condition notifies once (DLD-057 notify).
 		if detail == "max_age" && row.Detail != detail {
