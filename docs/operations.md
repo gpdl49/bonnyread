@@ -130,6 +130,11 @@ together. When upgrading across the naming change, upgrade the chart and image
 together and replace any retired names in `extraEnv`. Startup errors identify
 the replacement names. Rollback requires the corresponding chart and image.
 
+On shutdown, running imports get up to 25 seconds to finish. Docker stops a
+container after 10 seconds by default, so set `stop_grace_period: 30s` in
+Compose or `--stop-timeout 30` for `docker run`. The Helm chart already sets
+matching values. An import that is cut off resumes after the restart.
+
 <!-- bootstrap reference -->
 | Variable | Default | Secret | File support | Description |
 | --- | --- | --- | --- | --- |

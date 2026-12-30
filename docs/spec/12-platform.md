@@ -6,11 +6,11 @@ This file specifies the runtime kernel under `internal/platform/`: the database 
 
 - PLT-005 (outside P1, D35): SQLite uses one connection for reads and writes, with `synchronous=FULL` (`internal/platform/storage/sqlite.go`).
 - PLT-008: `internal/app/metadata_writers.go` also takes a transaction advisory lock, for sidecar rows.
-- PLT-014 to PLT-016, PLT-021: bootstrap keys come only from environment variables: no `config.toml`, flags or environment pinning, and `_FILE` for a few keys only. `13-deployment.md` DEP-061 lists the differences.
+- PLT-014 to PLT-016, PLT-021: bootstrap keys come only from environment variables, declared in one table in `cmd/bonnyread/bootstrap.go`. There is no configuration file, flag or environment pinning.
 - PLT-018 to PLT-020, PLT-023: no Registrar and no typed settings namespaces. Each area stores its own settings.
-- PLT-026: no `POST /system/shutdown`. On shutdown, running jobs are cancelled at once and River runs them again later.
+- PLT-026: built for SIGTERM, SIGINT and a service-manager stop. There is no `POST /system/shutdown`. A second signal exits at once, and recovery handles the rest.
 - PLT-032 (P2, D36): pools are fixed at one worker per queue and two for `io` (`internal/platform/store/store.go`).
-- PLT-100 to PLT-102: logs use Go's default `slog` text output. Structured logging with secrets removed is P1. The log viewer is after P1 (D41).
+- PLT-100, PLT-101: built in `internal/platform/logging`. The log file is not rotated. PLT-102, the log viewer, is after P1 (D41).
 - PLT-117: NZBFast, OIDC, media-server sign-in and the settings preview build their own `http.Client`.
 
 ## Concepts
@@ -370,11 +370,11 @@ _Source: design/runtime.md §3.2, §3.8, §3.14–3.15; open-issues A5, A6._
 
 ### 13. Logging
 
-**PLT-100** (MUST) Logging **MUST** use `log/slog`, JSON when not on a TTY and text on a TTY, to stdout, plus an optional size-rotated `BONNYREAD_LOG_FILE` for desktop installs after P1 (D35). Records **MUST** carry `node` and, where relevant, `job_id`, `job_kind`, `attempt`, `request_id`, `user_id`, `trace_id` and `span_id`. _Source: design/runtime.md §3.11._
+**PLT-100** (MUST) Logging **MUST** use `log/slog`, JSON when not on a TTY and text on a TTY, to stdout for the server and `migrate up` and to stderr for other commands, plus an optional size-rotated `BONNYREAD_LOG_FILE` for desktop installs after P1 (D35). Records **MUST** carry `node` and, where relevant, `job_id`, `job_kind`, `attempt`, `request_id`, `user_id`, `trace_id` and `span_id`. _Source: design/runtime.md §3.11._
 
 _D41 (P1):_ Structured logging with secret removal is decided, not built yet.
 
-**PLT-101** (MUST) A redacting `slog.Handler` **MUST** replace values of the secret type (and `secret`-tagged settings) with a fixed marker. _Source: design/runtime.md §3.11; D16._
+**PLT-101** (MUST) A redacting `slog.Handler` **MUST** replace values of the secret type (and `secret`-tagged settings) with a fixed marker. The API-100 setup line for the operator is the sole exception. Application log records redact the bootstrap secret and the `/setup#t=…` URL shape. _Source: design/runtime.md §3.11; D16._
 
 **PLT-102** (MUST) [After P1, D41] The UI log viewer **MUST** be served from the per-job run logs (cluster-wide, persisted) and a per-node in-memory ring buffer of the last 10,000 records at or above the configured level, labelled with the node it came from [OPN-068]. _Source: design/runtime.md §3.11; open-issues Group C (runtime)._
 
