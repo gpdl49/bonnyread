@@ -182,8 +182,15 @@ func (app *App) cancelJob(ctx context.Context, call httpapi.Call) (httpapi.Reply
 			if prior.RequestHash != call.RequestHash {
 				return refuse(call.JobID, problem(422, "idempotency_key_reused", "This idempotency key was used for another request."))
 			}
-			reply = httpapi.Reply{Status: prior.Status, Body: prior.Response, Replayed: true}
-			return nil
+			// PostgreSQL JSONB changes whitespace and key order. Serialize the
+			// stored resource the same way as the original success response.
+			var body map[string]any
+			if err := json.Unmarshal(prior.Response, &body); err != nil {
+				return err
+			}
+			reply, err = response(prior.Status, body)
+			reply.Replayed = true
+			return err
 		case err == nil:
 			if err := tx.Catalog.Operation.DeleteOneID(prior.ID).Exec(ctx); err != nil {
 				return err
