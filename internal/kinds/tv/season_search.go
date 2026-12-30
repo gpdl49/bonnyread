@@ -3,7 +3,6 @@ package tv
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
-	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 
 	"cmp"
 	"context"
@@ -169,8 +168,8 @@ func SeasonQueries(season *evaluate.SeasonTarget, tvdbID int64, caps acquisition
 func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer, release acquisition.Release) evaluate.Decision {
 	id := managed.ManagedResultID(row.ID, release.Key)
 	if rawID := release.Attributes["tvdbid"]; rawID != "" {
-		id, err := metadatarepo.FindIdentity(ctx, snapshot.catalog, "tvdb", "series", rawID)
-		if err != nil || id == nil || id.EntityID == nil || *id.EntityID != snapshot.seriesID {
+		value, err := strconv.ParseInt(rawID, 10, 64)
+		if err != nil || !slices.Contains(snapshot.providerIDs, strconv.FormatInt(value, 10)) {
 			return evaluate.Decision{ReleaseID: id, Verdict: evaluate.Reject, Findings: []evaluate.Finding{{
 				Stage: evaluate.StageMatch, Code: evaluate.SearchMismatch, Outcome: evaluate.Fail,
 				Params: map[string]any{"reason": "series_tvdb_id"},

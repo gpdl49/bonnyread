@@ -111,7 +111,7 @@ func (state *localSeries) unchanged(ctx context.Context, tx *store.Tx) error {
 	if err != nil {
 		return err
 	}
-	if !current.series.UpdatedAt.Equal(state.series.UpdatedAt) ||
+	if !current.series.UpdatedAt.Equal(state.series.UpdatedAt) || !equalPtr(current.series.RefreshedAt, state.series.RefreshedAt) ||
 		!reflect.DeepEqual(current.episodeStamp, state.episodeStamp) || !reflect.DeepEqual(current.seasonStamp, state.seasonStamp) {
 		return metadatarepo.ErrIdentityChanged
 	}
@@ -177,12 +177,17 @@ func PrepareTVFold(ctx context.Context, db *store.Store, from *ent.ExternalID, s
 		if _, listed := byID[ref.Value]; !listed {
 			info := row.Edges.EpisodeInfo
 			pos := episodePosition{info.SeasonNumber, info.EpisodeNumber}
-			if byNumber[pos] == "" {
+			if current := byNumber[pos]; current != "" {
+				plan.Blocked = true
+				plan.Episodes = append(plan.Episodes, metadata.RelinkEpisode{
+					EpisodePair: metadata.EpisodePair{From: ref.Value, To: current},
+					Season:      pos.Season, Number: pos.Number, Title: row.Title, Verdict: "unknown",
+				})
+			} else {
 				byNumber[pos] = ref.Value
 			}
 		}
 	}
-	usedTargets := map[string]bool{}
 	usedConfirmations := map[metadata.EpisodePair]bool{}
 	slices.SortFunc(plan.old.rows.Episodes, func(a, b *ent.Item) int { return int(a.ID - b.ID) })
 	for _, row := range plan.old.rows.Episodes {
@@ -234,10 +239,6 @@ func PrepareTVFold(ctx context.Context, db *store.Store, from *ent.ExternalID, s
 		}
 		if move.target != "" {
 			summary.To = move.target
-			if usedTargets[move.target] {
-				summary.Verdict = "conflict"
-			}
-			usedTargets[move.target] = true
 		}
 		if summary.Verdict == "unknown" || summary.Verdict == "conflict" {
 			plan.Blocked = true
@@ -273,9 +274,24 @@ func (plan *TVFoldPlan) Apply(ctx context.Context, tx *store.Tx, at time.Time) e
 		if err := metadatarepo.Rekey(ctx, tx, plan.fromID, plan.To, at); err != nil {
 			return err
 		}
-		return metadatarepo.IdentityIssue(ctx, tx, metadatarepo.RemovedUpstream, metadatarepo.IdentitySubject(plan.fromID), nil, at)
+		if err := plan.clearIssues(ctx, tx, at); err != nil {
+			return err
+		}
+		return metadatarepo.PublishRekey(ctx, tx, "tv", plan.old.series.ID)
 	}
 	from, to := plan.old.series.ID, plan.target.series.ID
+	for _, side := range []*localSeries{plan.old, plan.target} {
+		impact := store.AvailabilityImpact{}
+		for _, season := range side.rows.Seasons {
+			impact.Seasons = append(impact.Seasons, store.AvailabilitySeason{ID: season.ID, SeriesID: side.series.ID, Specials: *season.Number == 0})
+		}
+		if err := tx.BeforeAvailabilityChange(ctx, impact); err != nil {
+			return err
+		}
+	}
+	if err := metadatarepo.PreserveTVPackTitle(ctx, tx, from, plan.old.series.Title); err != nil {
+		return err
+	}
 	if err := metadatarepo.FoldTitles(ctx, tx, "tv", from, to); err != nil {
 		return err
 	}
@@ -297,12 +313,19 @@ func (plan *TVFoldPlan) Apply(ctx context.Context, tx *store.Tx, at time.Time) e
 	if err := tx.Catalog.Entity.DeleteOneID(from).Exec(ctx); err != nil {
 		return err
 	}
+	if err := plan.clearIssues(ctx, tx, at); err != nil {
+		return err
+	}
+	return metadatarepo.PublishMerge(ctx, tx, "tv", from, to)
+}
+
+func (plan *TVFoldPlan) clearIssues(ctx context.Context, tx *store.Tx, at time.Time) error {
 	for _, code := range []string{metadatarepo.RemovedUpstream, metadatarepo.MergeBlocked} {
 		if err := metadatarepo.IdentityIssue(ctx, tx, code, metadatarepo.IdentitySubject(plan.fromID), nil, at); err != nil {
 			return err
 		}
 	}
-	return metadatarepo.PublishMerge(ctx, tx, "tv", from, to)
+	return nil
 }
 
 func (plan *TVFoldPlan) check(ctx context.Context, tx *store.Tx) error {
@@ -372,7 +395,10 @@ func (plan *TVFoldPlan) foldSeasons(ctx context.Context, tx *store.Tx, at time.T
 		}
 	}
 	for _, season := range plan.snapshot.Seasons {
-		if seasons[season.Number] != nil {
+		if row := seasons[season.Number]; row != nil {
+			if err := promoteTVID(ctx, tx, "season", season.Ref.ID, row.ID, at); err != nil {
+				return nil, nil, err
+			}
 			continue
 		}
 		id, err := strconv.ParseInt(season.Ref.ID, 10, 64)
@@ -413,12 +439,16 @@ func (plan *TVFoldPlan) foldEpisodes(ctx context.Context, tx *store.Tx, seasons 
 	}
 	for _, move := range plan.moves {
 		row, target := move.row, localTargets[move.target]
+		if move.target != "" && target == nil {
+			localTargets[move.target] = row
+			continue
+		}
 		if target != nil && target.ID != row.ID {
 			loser := row
 			if row.CreatedAt.Before(target.CreatedAt) || row.CreatedAt.Equal(target.CreatedAt) && row.ID < target.ID {
 				loser, target = target, row
 			}
-			if err := metadatarepo.FoldItem(ctx, tx, loser.ID, target.ID, at); err != nil {
+			if err := metadatarepo.FoldEpisode(ctx, tx, loser.ID, target.ID, at); err != nil {
 				return err
 			}
 			losers[loser.ID] = true
@@ -494,7 +524,7 @@ func promoteTVID(ctx context.Context, tx *store.Tx, namespace, value string, own
 		return err
 	}
 	if from.Value == value {
-		return from.Update().SetState(externalid.StateActive).ClearMergedIntoValue().SetConfirmedAt(at).Exec(ctx)
+		return tx.Catalog.ExternalID.UpdateOneID(from.ID).SetState(externalid.StateActive).ClearMergedIntoValue().SetConfirmedAt(at).Exec(ctx)
 	}
 	return metadatarepo.Rekey(ctx, tx, from, value, at)
 }

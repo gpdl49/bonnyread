@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
@@ -246,8 +247,8 @@ type ListSyncCounts struct {
 }
 
 // ApplyImportListEntries creates or re-activates one intent per entry and
-// slot template (DOM-069, Flow 4.6 step 1). Entries the catalog does not know
-// are counted as unresolved; entries with an auto_adds exclusion are skipped
+// slot template (DOM-069, Flow 4.6 step 1). New authoritative references get
+// a catalogue stub. Entries with an auto_adds exclusion are skipped
 // (DOM-097). It returns the approved intents that still need fulfilment.
 func ApplyImportListEntries(ctx context.Context, tx *store.Tx, list *ent.ImportList, entries []library.ListEntry, now time.Time) (ListSyncCounts, []*ent.Intent, error) {
 	counts := ListSyncCounts{Entries: len(entries)}
@@ -261,10 +262,6 @@ func ApplyImportListEntries(ctx context.Context, tx *store.Tx, list *ent.ImportL
 		if err != nil {
 			return counts, nil, err
 		}
-		if entityID == 0 && itemID == 0 {
-			counts.Unresolved++
-			continue
-		}
 		excluded, err := Excluded(ctx, tx, entityID, itemID, []library.ExternalRef{entry.Ref}, library.AppliesToAutoAdds)
 		if err != nil {
 			return counts, nil, err
@@ -272,6 +269,17 @@ func ApplyImportListEntries(ctx context.Context, tx *store.Tx, list *ent.ImportL
 		if excluded {
 			counts.Excluded++
 			continue
+		}
+		if entityID == 0 && itemID == 0 {
+			entityID, itemID, err = metadatarepo.EnsureAuthorityStub(ctx, tx, string(list.MediaKind), entry.Ref.Provider,
+				entry.Ref.Namespace, entry.Ref.Value, entry.Title, now)
+			if err != nil {
+				return counts, nil, err
+			}
+			if entityID == 0 && itemID == 0 {
+				counts.Unresolved++
+				continue
+			}
 		}
 		owned, err := titleOf(ctx, tx, entityID, itemID)
 		if err != nil {

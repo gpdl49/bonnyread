@@ -36,6 +36,14 @@ func EnsureRequestedMovieItem(ctx context.Context, tx *store.Tx, in MovieInput) 
 		found, err := tx.Catalog.ExternalID.Query().Where(catalogrow.ExternalIdentity(id[0], id[1], id[2]), externalid.ItemIDNotNil()).
 			QueryItem().Where(item.KindEQ(item.KindMovie)).First(ctx)
 		if err == nil {
+			if found.CatalogState == item.CatalogStateStub && in.Year > 0 {
+				release := time.Date(in.Year, time.January, 1, 0, 0, 0, 0, time.UTC)
+				if err := found.Update().SetTitle(in.Title).SetCleanTitle(catalogrow.CleanTitle(in.Title)).
+					SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(in.RuntimeMinutes).
+					SetCatalogState(item.CatalogStateComplete).Exec(ctx); err != nil {
+					return 0, err
+				}
+			}
 			return found.ID, addMovieExternalIDs(ctx, tx, found.ID, ids)
 		}
 		if !ent.IsNotFound(err) {

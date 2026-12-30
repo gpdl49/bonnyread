@@ -176,6 +176,15 @@ func (t *TV) Refresh(ctx context.Context, root *ent.MetadataRefresh, apply func(
 	ref := metadata.Ref{Source: tvdb.SourceID, Kind: metadata.Series, ID: root.RootID}
 	snapshot, err := t.Assembler.Assemble(ctx, ref)
 	if t.Reconcile != nil {
+		if err == nil {
+			foundEpisodes := false
+			for _, season := range snapshot.Seasons {
+				foundEpisodes = foundEpisodes || len(season.Episodes) != 0
+			}
+			if !foundEpisodes {
+				return t.failed(ctx, root, started, errors.New("TVDB returned no episodes for an existing series"))
+			}
+		}
 		handled, result, reconcileErr := t.Reconcile(ctx, root, snapshot, started, err)
 		if handled {
 			return result, reconcileErr
@@ -183,14 +192,8 @@ func (t *TV) Refresh(ctx context.Context, root *ent.MetadataRefresh, apply func(
 		if reconcileErr != nil {
 			return t.failed(ctx, root, started, reconcileErr)
 		}
-		foundEpisodes := false
-		for _, season := range snapshot.Seasons {
-			foundEpisodes = foundEpisodes || len(season.Episodes) != 0
-		}
-		if err == nil && !foundEpisodes {
-			return t.failed(ctx, root, started, errors.New("TVDB returned no episodes for an existing series"))
-		}
 	}
+
 	if err != nil {
 		return t.failed(ctx, root, started, err)
 	}

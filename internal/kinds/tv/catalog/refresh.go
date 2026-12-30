@@ -105,7 +105,8 @@ func RefreshTVSeriesWithVerdicts(ctx context.Context, db *store.Store, input mod
 		if fetchedAt.Before(tvFetchTime(applied)) {
 			return fmt.Errorf("%w: TVDB series %d", model.ErrTVRefreshStale, input.TVDBID)
 		}
-		if err := verdicts.apply(ctx, tx, fetchedAt); err != nil {
+		retiredSeasons := map[int64]int64{}
+		if err := verdicts.apply(ctx, tx, retiredSeasons, fetchedAt); err != nil {
 			return err
 		}
 		refresh, err := loadTVRefresh(ctx, tx, row)
@@ -126,6 +127,9 @@ func RefreshTVSeriesWithVerdicts(ctx context.Context, db *store.Store, input mod
 			return err
 		}
 		if err := refresh.applyEpisodes(ctx, seasons, rows); err != nil {
+			return err
+		}
+		if err := finishSeasonRedirects(ctx, tx, retiredSeasons); err != nil {
 			return err
 		}
 		if series, err = refresh.applySeries(ctx, input, fetchedAt); err != nil {

@@ -221,6 +221,7 @@
   TestIndexerPolicyAndTVCapsSettings
   TestIndexerRateBudgetsKeepUsageAndPrune
   TestIndexerRequestMetric
+  TestInitialMovieRefreshPassesBackfill
   TestIssuesOverHTTP
   TestJobsCancelMovieSearchAndGrab
   TestJobsCancelRacesWithCompletion
@@ -272,6 +273,8 @@
   TestMissingSlotProfileRejectsEveryRelease
   TestMonitorTMDbMovie
   TestMonitoredMovieFileTransfer
+  TestMovieAvailabilityGatesAutomaticSearchAndRSS
+  TestMovieAvailabilityHTTP
   TestMovieEvaluationReadsTheTitleSlot
   TestMovieGrabBudgetHoldResolvesFromStoredCandidate
   TestMovieImportNamingAndConflicts
@@ -1295,6 +1298,8 @@
   TestSingleMovieSidecars
   TestTVHints
 [internal/domain/library/lists]
+[internal/domain/library/movieavailability]
+  TestMovieAvailabilityReleaseDatesAndFallback
 [internal/domain/library/probe]
 [internal/domain/library/repo]
   TestApplyImportListEntries
@@ -1383,6 +1388,7 @@
   TestLiveTMDb
   TestLiveValidateTMDb
   TestMalformedResponse
+  TestMovieReplacementIsReportedWithoutFollowing
   TestMovieSearchExcludesAdult
   TestPurgeDocumentDropsTVContentRatings
   TestPurgeDocumentKeepsIdentityAndDropsDescriptions
@@ -1714,8 +1720,9 @@
   TestUnsupportedFieldsCarryNoValueOrTarget
 [internal/kinds/movie]
   TestMovieChangePlannerWith5000Movies
+  TestMovieIdentityFoldAndRelink
   TestMovieMetadataNotFoundAnd200DayOutage
-  TestMovieRefreshKeepsAdoptionTitleAndYear
+  TestMovieRefreshFollowsAdoptionTitleAndYearOnceTheyMatchTMDb
 [internal/kinds/movie/catalog]
   TestCreateMovie
   TestCreateMovieWithoutRoot
@@ -1777,6 +1784,9 @@
   TestTVAcquisitionEligibility
   TestTVAddPathsRecordIntents
   TestTVFileLinksSeveralEpisodes
+  TestTVIdentityDeletionAndRekey
+  TestTVIdentityFold
+  TestTVIdentityFold1000EpisodesSQLite
   TestTVImportJournalIsWrittenOnce
   TestTVLibraryAndScopedTitles
   TestTVObservationSharesFenceAndQueue
@@ -2111,6 +2121,7 @@
   TestBlackholeUpgradeOldDownload
   TestCatalogFileConstraints
   TestCatalogFilesMigrationIsExpandOnly
+  TestCatalogIdentityPopulatedUpgrade
   TestCatalogSubtitleUpgrade
   TestChangeCursorRoundTrip
   TestChangeLogSQLiteOrderAuditAndBounds
@@ -2144,6 +2155,7 @@
   TestMigrationRefusesUnknownRevision
   TestMigrationsAndAtomicWorker
   TestMigrationsOff
+  TestMovieAvailabilityPopulatedUpgrade
   TestMovieCatalogFilesMigrationIsExpandOnly
   TestMovieCatalogMigrationIsExpandOnly
   TestMovieItemIDsMigrationIsPrereleaseException

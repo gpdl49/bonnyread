@@ -130,7 +130,7 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 		return err
 	}
 	owner, err := tx.Catalog.Title.Query().Where(title.ItemIDEQ(itemID)).Only(ctx)
-	if err != nil {
+	if err != nil && !ent.IsNotFound(err) {
 		return err
 	}
 	var previous tmdb.Movie
@@ -141,13 +141,13 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 	}
 	// Only a disk import can initially supply a local title or year.
 	var adopted bool
-	if previous.Title == "" {
+	if previous.Title == "" && owner != nil {
 		adopted, err = tx.Catalog.Intent.Query().Where(intent.TitleIDEQ(owner.ID), intent.OriginEQ(intent.OriginDiskImport)).Exist(ctx)
 		if err != nil {
 			return err
 		}
 	}
-	update := row.Update().SetTmdbMetadata(projection)
+	update := row.Update().SetTmdbMetadata(projection).SetCatalogState(item.CatalogStateComplete)
 	name := strings.TrimSpace(movie.Title)
 	cleanName := catalogrow.CleanTitle(name)
 	titleMatches := row.CleanTitle == catalogrow.CleanTitle(previous.Title)
@@ -185,6 +185,9 @@ func applyMovieFields(ctx context.Context, tx *store.Tx, itemID int64, movie *tm
 		if err := addMovieExternalIDs(ctx, tx, itemID, movieExternalIDs([]string{"imdb:" + imdb})); err != nil {
 			return err
 		}
+	}
+	if owner == nil {
+		return nil
 	}
 	return tx.Publish(ctx, "movie", MovieRefreshedEvent, MovieRefreshDelta{
 		Type: MovieRefreshedEvent, TitleID: owner.ID, ItemID: itemID, MovieUpdated: true,

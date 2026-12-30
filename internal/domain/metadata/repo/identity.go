@@ -171,16 +171,26 @@ func MoveIdentities(ctx context.Context, tx *store.Tx, kind string, from, to int
 	return err
 }
 
-const EntityMerged = "catalog.entity_merged"
+const (
+	EntityMerged    = "catalog.entity_merged"
+	IdentityRekeyed = "catalog.identity_rekeyed"
+)
 
 func PublishMerge(ctx context.Context, tx *store.Tx, kind string, from, to int64) error {
-	return tx.Publish(ctx, kind, EntityMerged, struct {
+	return publishIdentityChange(ctx, tx, kind, EntityMerged, from, to)
+}
+
+func PublishRekey(ctx context.Context, tx *store.Tx, kind string, retained int64) error {
+	return publishIdentityChange(ctx, tx, kind, IdentityRekeyed, retained, retained)
+}
+
+func publishIdentityChange(ctx context.Context, tx *store.Tx, kind, event string, from, to int64) error {
+	return tx.Publish(ctx, kind, event, struct {
 		Type string `json:"type"`
 		From int64  `json:"from,string"`
 		To   int64  `json:"to,string"`
-	}{EntityMerged, from, to})
+	}{event, from, to})
 }
-
 func (repo *Repository) RecordTVMergeHints(ctx context.Context, hints map[string]string) error {
 	if len(hints) == 0 {
 		return nil

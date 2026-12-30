@@ -19,10 +19,16 @@ func MergeMovie(ctx context.Context, tx *store.Tx, from *ent.ExternalID, value s
 		if err := metadatarepo.Rekey(ctx, tx, from, value, at); err != nil {
 			return err
 		}
-		return metadatarepo.TrackMovieRefresh(ctx, tx, *from.ItemID, at)
+		if err := metadatarepo.TrackMovieRefresh(ctx, tx, *from.ItemID, at); err != nil {
+			return err
+		}
+		return metadatarepo.PublishRekey(ctx, tx, "movie", *from.ItemID)
 	}
 	if to.State != externalid.StateActive {
 		return metadatarepo.ErrIdentityChanged
+	}
+	if err := tx.BeforeAvailabilityChange(ctx, store.AvailabilityImpact{ItemIDs: []int64{*from.ItemID, *to.ItemID}}); err != nil {
+		return err
 	}
 	if err := metadatarepo.FoldTitles(ctx, tx, "movie", *from.ItemID, *to.ItemID); err != nil {
 		return err

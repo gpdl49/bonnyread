@@ -86,13 +86,17 @@ func testImportListSync(t *testing.T, config store.DatabaseConfig) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !report.Retracted || report.Fulfilled != 1 || report.Waiting != 0 || report.Lists[list] != (libraryrepo.ListSyncCounts{Entries: 2, Intents: 1, Unresolved: 1}) {
+	if !report.Retracted || report.Fulfilled != 1 || report.Waiting != 1 || report.Lists[list] != (libraryrepo.ListSyncCounts{Entries: 2, Intents: 2}) {
 		t.Fatalf("first sync = %+v", report)
 	}
 	owner := c.Title.Query().Where(title.EntityIDEQ(series.ID)).OnlyX(ctx)
-	row := c.Intent.Query().Where(intent.ImportListIDEQ(list)).OnlyX(ctx)
+	row := c.Intent.Query().Where(intent.ImportListIDEQ(list), intent.ListEntryRefEQ("tvdb:series:510")).OnlyX(ctx)
 	if row.Status != intent.StatusApproved || row.FulfilledAt == nil || row.TitleID == nil || *row.TitleID != owner.ID {
 		t.Fatalf("list intent = %+v", row)
+	}
+	waiting := c.Intent.Query().Where(intent.ImportListIDEQ(list), intent.ListEntryRefEQ("tvdb:series:99999")).OnlyX(ctx)
+	if waiting.FulfilledAt != nil || waiting.TitleID != nil || c.Entity.GetX(ctx, *waiting.EntityID).CatalogState != "stub" {
+		t.Fatalf("unknown series did not wait on a stub: %+v", waiting)
 	}
 	if n := c.Intent.Query().Where(intent.TitleIDEQ(owner.ID), intent.OriginEQ(intent.OriginManual)).CountX(ctx); n != 0 {
 		t.Errorf("list fulfilment recorded %d manual intents", n)

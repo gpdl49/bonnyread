@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -92,7 +93,7 @@ func PrepareTVChildVerdicts(ctx context.Context, db *store.Store, seriesID int64
 	return result, nil
 }
 
-func (verdicts TVChildVerdicts) apply(ctx context.Context, tx *store.Tx, at time.Time) error {
+func (verdicts TVChildVerdicts) apply(ctx context.Context, tx *store.Tx, retiredSeasons map[int64]int64, at time.Time) error {
 	if len(verdicts.changes) == 0 {
 		return nil
 	}
@@ -116,7 +117,13 @@ func (verdicts TVChildVerdicts) apply(ctx context.Context, tx *store.Tx, at time
 			}
 			continue
 		}
-		if change.id.ItemID == nil || verdicts.prior.episodeIDs[*to.ItemID] == nil {
+		if change.id.EntityID != nil {
+			if err := verdicts.stageSeasonRedirect(ctx, tx, change.id, to, retiredSeasons, at); err != nil {
+				return err
+			}
+			continue
+		}
+		if to.ItemID == nil || verdicts.prior.episodeIDs[*to.ItemID] == nil {
 			return ErrTVFoldBlocked
 		}
 		from, kept := metadatarepo.OwnerID(change.id), metadatarepo.OwnerID(to)
@@ -131,10 +138,58 @@ func (verdicts TVChildVerdicts) apply(ctx context.Context, tx *store.Tx, at time
 		if source.CreatedAt.Before(target.CreatedAt) || source.CreatedAt.Equal(target.CreatedAt) && source.ID < target.ID {
 			from, kept = kept, from
 		}
-		if err := metadatarepo.FoldItem(ctx, tx, from, kept, at); err != nil {
+		if err := metadatarepo.FoldEpisode(ctx, tx, from, kept, at); err != nil {
 			return err
 		}
 		if err := promoteTVID(ctx, tx, "episode", change.redirect, kept, at); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (verdicts TVChildVerdicts) stageSeasonRedirect(ctx context.Context, tx *store.Tx, from, to *ent.ExternalID, retired map[int64]int64, at time.Time) error {
+	old := verdicts.prior.rows.SeasonByRow[*from.EntityID]
+	kept := verdicts.prior.rows.SeasonByRow[*to.EntityID]
+	if old == nil || kept == nil {
+		return ErrTVFoldBlocked
+	}
+	if old.CreatedAt.Before(kept.CreatedAt) || old.CreatedAt.Equal(kept.CreatedAt) && old.ID < kept.ID {
+		old, kept = kept, old
+	}
+	if err := metadatarepo.FoldEntityRows(ctx, tx, old.ID, kept.ID, at); err != nil {
+		return err
+	}
+	if err := tx.Catalog.Entity.UpdateOneID(old.ID).SetCatalogState("tombstoned").Exec(ctx); err != nil {
+		return err
+	}
+	retired[old.ID] = kept.ID
+	return promoteTVID(ctx, tx, "season", to.Value, kept.ID, at)
+}
+
+func finishSeasonRedirects(ctx context.Context, tx *store.Tx, retired map[int64]int64) error {
+	for old, replacement := range retired {
+		for retired[replacement] != 0 {
+			replacement = retired[replacement]
+		}
+		season, err := tx.Catalog.Entity.Get(ctx, replacement)
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Catalog.Item.Query().Where(item.ContainerIDEQ(old)).WithEpisodeInfo().All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			info := row.Edges.EpisodeInfo
+			if err := positionTVEpisode(ctx, tx, row, season, info.EpisodeNumber, info.ProviderDeleted); err != nil {
+				if ent.IsConstraintError(err) {
+					return ErrTVFoldBlocked
+				}
+				return err
+			}
+		}
+		if err := tx.Catalog.Entity.DeleteOneID(old).Exec(ctx); err != nil {
 			return err
 		}
 	}

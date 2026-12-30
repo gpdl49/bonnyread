@@ -96,12 +96,11 @@ func CreateMovie(ctx context.Context, tx *store.Tx, in MovieInput) (*catalogrow.
 		row, err = tx.Catalog.Item.Create().SetKind(item.KindMovie).SetTitle(in.Title).SetCleanTitle(catalogrow.CleanTitle(in.Title)).
 			SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(in.RuntimeMinutes).
 			SetSortKey(0).SetCatalogState(item.CatalogStateComplete).Save(ctx)
-	} else {
-		if row.CatalogState == item.CatalogStateTombstoned {
-			if err := tx.BeforeAvailabilityChange(ctx, store.AvailabilityImpact{ItemIDs: []int64{row.ID}}); err != nil {
-				return nil, err
-			}
+	} else if row.CatalogState == item.CatalogStateTombstoned {
+		if monitored {
+			return nil, ErrMovieExists
 		}
+	} else {
 		row, err = row.Update().SetTitle(in.Title).SetCleanTitle(catalogrow.CleanTitle(in.Title)).SetReleaseAt(release).
 			SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(in.RuntimeMinutes).
 			SetCatalogState(item.CatalogStateComplete).Save(ctx)

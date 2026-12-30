@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
@@ -67,6 +68,9 @@ func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *e
 	if err != nil {
 		return nil, err
 	}
+	if err := work.app.search.rebaseReservedPack(ctx, catalog, evaluation, offer, row.ID, work.app.ports.Clock()); err != nil {
+		return nil, err
+	}
 	current := evaluation.Offer
 	current.FullSeason, current.Targets = offer.FullSeason, offer.Targets
 	if !SamePackOffer(*offer, current) || offer.FullSeason && len(evaluation.ByNumber) != len(offer.Targets) {
@@ -79,7 +83,17 @@ func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *e
 	if err != nil {
 		return nil, err
 	}
-	root := slot.Edges.RootFolder
+	root, folder := slot.Edges.RootFolder, slot.Path
+	if offer.IdentityFolded {
+		root, err = catalog.RootFolder.Get(ctx, pack.RootFolderID)
+		if err != nil {
+			return nil, err
+		}
+		folder = pack.PlacementPath
+		if root.Path != offer.RootPath {
+			return nil, ErrImportRoot
+		}
+	}
 	if root.Marker == uuid.Nil ||
 		placement.OverlappingRoots(root.Path, work.app.runtime.StateDir) || placement.OverlappingRoots(root.Path, work.app.runtime.DownloadDir) {
 		return nil, ErrImportRoot
@@ -108,7 +122,7 @@ func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *e
 	snapshot.current = tvimportplan.Snapshot{
 		Series:   naming.Series{Type: seriesType, Title: series.Title, Year: valueOf(series.Year)},
 		SeasonID: pack.SeasonID, Season: offer.SeasonNumber, TitleSlotID: slot.ID,
-		RootID: root.ID, SeriesPath: slot.Path, SeasonFolder: preference == nil || *preference,
+		RootID: root.ID, SeriesPath: folder, SeasonFolder: preference == nil || *preference,
 		Templates: namingsvc.TVSchemeTemplates(scheme), Options: namingsvc.RendererOptions(scheme.Options), KeepFilename: !scheme.Options.Rename,
 	}
 	aliases, err := catalog.AltTitle.Query().Where(alttitle.EntityIDEQ(series.ID),
@@ -124,14 +138,38 @@ func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *e
 			snapshot.current.Aliases = append(snapshot.current.Aliases, name+" "+strconv.Itoa(*series.Year))
 		}
 	}
-	episodes, err := catalog.Item.Query().Where(item.ContainerIDEQ(pack.SeasonID), item.KindEQ(item.KindEpisode)).WithEpisodeInfo().All(ctx)
+	episodeQuery := catalog.Item.Query().Where(item.KindEQ(item.KindEpisode), item.CatalogStateNEQ(item.CatalogStateTombstoned))
+	payloadNumbers := map[int64]int{}
+	if offer.IdentityFolded {
+		ids := make([]int64, 0, len(offer.Targets))
+		for _, target := range offer.Targets {
+			id := evaluation.itemByNumber[target.Episode]
+			payloadNumbers[id] = target.Episode
+			ids = append(ids, id)
+		}
+		episodeQuery.Where(item.IDIn(ids...))
+		if offer.IdentityTitle != "" {
+			snapshot.current.Aliases = append(snapshot.current.Aliases, offer.IdentityTitle)
+		}
+	} else {
+		episodeQuery.Where(item.ContainerIDEQ(pack.SeasonID))
+	}
+	episodes, err := episodeQuery.WithEpisodeInfo().All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, episode := range episodes {
 		info := episode.Edges.EpisodeInfo
+		number := info.EpisodeNumber
+		if offer.IdentityFolded {
+			var pinned bool
+			number, pinned = payloadNumbers[episode.ID]
+			if !pinned {
+				continue
+			}
+		}
 		snapshot.current.Episodes = append(snapshot.current.Episodes, tvimportplan.Episode{
-			EpisodeRef: tvimportplan.EpisodeRef{ItemID: episode.ID, Number: info.EpisodeNumber}, Title: episode.Title,
+			EpisodeRef: tvimportplan.EpisodeRef{ItemID: episode.ID, Number: number}, Title: episode.Title,
 			Absolute: info.AbsoluteNumber, AirDate: valueOf(info.AirDate),
 		})
 	}
@@ -160,6 +198,64 @@ func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *e
 		}
 	}
 	return snapshot, nil
+}
+
+// A pack describes the numbering of the payload when it was grabbed. The
+// fold may change those numbers locally, but the slots remain authoritative.
+func (s *Search) rebaseReservedPack(ctx context.Context, client *ent.Client, evaluation *SeasonEvaluation, offer *model.TVPackOffer, grabID string, now time.Time) error {
+	if slices.Contains(evaluation.providerIDs, strconv.FormatInt(offer.TVDBID, 10)) {
+		evaluation.Offer.TVDBID = offer.TVDBID
+	}
+	if !offer.IdentityFolded {
+		return nil
+	}
+	seasonViews := map[int64]*SeasonEvaluation{offer.SeasonID: evaluation}
+	episodes := make([]evaluate.SeasonEpisode, 0, len(offer.Targets))
+	byNumber, slotByNumber := make(map[int]int), make(map[int]int64)
+	runtime, items := make(map[int]int), make(map[int]int64)
+	for _, target := range offer.Targets {
+		slot, err := client.ItemSlot.Query().Where(itemslot.IDEQ(target.ItemSlotID)).
+			WithItem(func(q *ent.ItemQuery) { q.WithEpisodeInfo() }).Only(ctx)
+		if err != nil {
+			return err
+		}
+		info := slot.Edges.Item.Edges.EpisodeInfo
+		if slot.TitleSlotID != offer.TitleSlotID || info == nil || info.ProviderDeleted {
+			return ErrPackStale
+		}
+		view := seasonViews[info.SeasonID]
+		if view == nil {
+			view, err = s.ReadSeasonEvaluation(ctx, client, offer.TitleSlotID, info.SeasonID, now, grabID)
+			if err != nil {
+				return err
+			}
+			seasonViews[info.SeasonID] = view
+		}
+		current := info.EpisodeNumber
+		index, ok := view.ByNumber[current]
+		if !ok || view.SlotByNumber[current] != slot.ID {
+			return ErrPackStale
+		}
+		episode := view.Target.Season.Episodes[index]
+		episode.Episode = target.Episode
+		byNumber[target.Episode] = len(episodes)
+		slotByNumber[target.Episode] = target.ItemSlotID
+		runtime[target.Episode] = view.runtime[current]
+		items[target.Episode] = slot.ItemID
+		episodes = append(episodes, episode)
+	}
+	evaluation.Target.Season.Episodes = episodes
+	evaluation.Target.Season.Season = offer.SeasonNumber
+	if offer.IdentityTitle != "" {
+		evaluation.Target.Season.Aliases = append(evaluation.Target.Season.Aliases, offer.IdentityTitle)
+	}
+	// Preserve the original import destination while using the surviving
+	// slot's permissions, eligibility and current evaluation profile.
+	evaluation.Offer.RootID, evaluation.Offer.RootPath, evaluation.Offer.Path = offer.RootID, offer.RootPath, offer.Path
+	evaluation.Offer.SeasonNumber, evaluation.Offer.QualityProfileID = offer.SeasonNumber, offer.QualityProfileID
+	evaluation.ByNumber, evaluation.SlotByNumber = byNumber, slotByNumber
+	evaluation.runtime, evaluation.itemByNumber = runtime, items
+	return nil
 }
 
 // Re-evaluate with the current profile and blocklist. A file recorded by

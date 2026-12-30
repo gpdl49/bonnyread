@@ -53,7 +53,8 @@ func (request RelinkRequest) Validate() error {
 		id, err := strconv.ParseInt(value, 10, 64)
 		return err == nil && id > 0 && strconv.FormatInt(id, 10) == value
 	}
-	if request.From == request.To || !valid(request.From) || !valid(request.To) {
+	if request.From == request.To || !valid(request.From) || !valid(request.To) ||
+		len(request.Confirmed) > 0 && (request.Kind != "tv" || request.Preview == "") {
 		return ErrInvalidRelink
 	}
 	return nil

@@ -1,6 +1,7 @@
 package movie
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -121,6 +122,38 @@ func TestMovieIdentityFoldAndRelink(t *testing.T) {
 				t.Fatalf("file %d changed: %+v, %v", id, file, err)
 			}
 		}
+		const path = "finished.mkv"
+		if err := os.WriteFile(filepath.Join(root, path), []byte("fixture file"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		err = db.Transact(ctx, func(tx *store.Tx) error {
+			row, err := tx.Catalog.Download.Get(ctx, "active-movie")
+			if err != nil {
+				return err
+			}
+			current, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, download.PhaseImporting,
+				func(update *ent.DownloadUpdateOne) {
+					update.SetLibraryPath(path).SetSourcePath("fixture/finished.mkv").SetSizeBytes(12).SetSha256("fixture-fingerprint")
+				})
+			if err != nil {
+				return err
+			}
+			movieID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID)
+			if err != nil {
+				return err
+			}
+			file, err := writeImportedFile(ctx, tx, "fold-root", movieID, path, current.SizeBytes, store.FileTransfer{})
+			if err != nil {
+				return err
+			}
+			if err := importMovieTargets(ctx, tx, row.ID, file); err != nil {
+				return err
+			}
+			return downloadrow.TransitionDownload(ctx, tx.Catalog, row.ID, current.Version, current.Phase, download.PhaseImported, "library_file_recorded")
+		})
+		if err != nil {
+			t.Fatalf("the movie import did not finish on its surviving target: %v", err)
+		}
 		target = "3"
 		doRefresh(to, refresh.OutcomeApplied)
 		ref := func(value string) *ent.ExternalID {
@@ -130,6 +163,11 @@ func TestMovieIdentityFoldAndRelink(t *testing.T) {
 				t.Fatalf("resolve %s: %+v, %v", value, id, err)
 			}
 			return id
+		}
+		rekey := db.Catalog.Event.Query().Where(event.TypeEQ(metadatarepo.IdentityRekeyed)).OnlyX(ctx)
+		var delta struct{ From, To string }
+		if err := json.Unmarshal(rekey.Data, &delta); err != nil || delta.From != fmt.Sprint(to) || delta.To != delta.From {
+			t.Fatalf("re-key event: %s, %v", rekey.Data, err)
 		}
 		if ref("1").State != "merged" || ref("2").State != "merged" || ref("3").State != "active" {
 			t.Fatal("external identity chain was lost")

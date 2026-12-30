@@ -73,12 +73,16 @@ func (worker MetadataRefresh) ApplyMetadataRoot(ctx context.Context, root *ent.M
 		FetchedAt: now, HardMaxAge: tmdb.HardMaxAge}
 	if redirect, ok := errors.AsType[*metadata.RedirectedError](err); ok &&
 		redirect.To.Source == ref.Source && redirect.To.Kind == ref.Kind && redirect.To.ID != ref.ID {
+		target, targetErr := worker.confirmedMovieTarget(ctx, ref, redirect.To)
+		if targetErr != nil {
+			return worker.failed(ctx, root, now, targetErr)
+		}
 		err := worker.Store.Transact(ctx, func(tx *store.Tx) error {
 			from, err := metadatarepo.RefreshIdentity(ctx, tx, root, now)
 			if err != nil {
 				return err
 			}
-			return catalog.MergeMovie(ctx, tx, from, redirect.To.ID, now)
+			return catalog.MergeMovie(ctx, tx, from, target, now)
 		})
 		if errors.Is(err, metadatarepo.ErrIdentityChanged) {
 			return refresh.Result{Outcome: refresh.OutcomeStale}, nil
@@ -186,6 +190,28 @@ func movieReleaseDates(record *tmdb.Movie) []time.Time {
 		}
 	}
 	return dates
+}
+
+func (worker MetadataRefresh) confirmedMovieTarget(ctx context.Context, from, to metadata.Ref) (string, error) {
+	seen := map[string]bool{from.ID: true}
+	for len(seen) < 20 && to.Source == from.Source && to.Kind == from.Kind && to.ID != "" && !seen[to.ID] {
+		seen[to.ID] = true
+		doc, err := worker.Source.Fetch(ctx, to, metadata.FetchOpts{})
+		if redirect, ok := errors.AsType[*metadata.RedirectedError](err); ok {
+			to = redirect.To
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("could not confirm the TMDb merge target: %v", err)
+		}
+		result, _ := doc.(metadata.FetchResult)
+		movie, _ := result.Record.(*tmdb.Movie)
+		if movie == nil || strings.TrimSpace(movie.Title) == "" {
+			return "", metadata.ErrRelinkTarget
+		}
+		return to.ID, nil
+	}
+	return "", errors.New("invalid TMDb merge chain")
 }
 
 func (worker MetadataRefresh) RelinkMetadata(ctx context.Context, request metadata.RelinkRequest) (metadata.RelinkImpact, error) {

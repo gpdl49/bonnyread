@@ -11,6 +11,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
@@ -122,6 +124,9 @@ func FoldTitles(ctx context.Context, tx *store.Tx, kind string, from, to int64) 
 				return err
 			}
 		}
+		if err := movePackOfferField(ctx, tx, "title_slot_id", "TitleSlotID", row.ID, kept.ID); err != nil {
+			return err
+		}
 		if err := moveReferences(ctx, tx, row.ID, kept.ID,
 			keyReference{table: "catalog_files", column: "title_slot_id"},
 			keyReference{table: "item_slots", column: "title_slot_id"},
@@ -148,6 +153,21 @@ func FoldTitles(ctx context.Context, tx *store.Tx, kind string, from, to int64) 
 	return attachTitle(ctx, target, kind, to)
 }
 
+// PreserveTVPackTitle keeps the original release-matching context on existing
+// reservations before their catalogue title changes.
+func PreserveTVPackTitle(ctx context.Context, tx *store.Tx, seriesID int64, name string) error {
+	value := "json_set(offer_snapshot, '$.IdentityTitle', ?, '$.IdentityFolded', json('true'))"
+	unset := "json_extract(offer_snapshot, '$.IdentityTitle') IS NULL"
+	if tx.IsPostgres() {
+		value = "jsonb_set(jsonb_set(offer_snapshot, '{IdentityTitle}', to_jsonb(?::text)), '{IdentityFolded}', 'true'::jsonb)"
+		unset = "offer_snapshot->>'IdentityTitle' IS NULL"
+	}
+	_, err := foldExec(ctx, tx, `UPDATE tv_pack_downloads SET offer_snapshot = `+value+`
+		WHERE offer_snapshot IS NOT NULL AND `+unset+` AND title_slot_id IN (
+			SELECT s.id FROM title_slots s JOIN titles t ON s.title_id = t.id WHERE t.entity_id = ?)`, name, seriesID)
+	return err
+}
+
 func attachTitle(ctx context.Context, row *ent.Title, kind string, id int64) error {
 	update := row.Update()
 	if kind == "movie" {
@@ -159,6 +179,14 @@ func attachTitle(ctx context.Context, row *ent.Title, kind string, id int64) err
 // FoldItem moves an item and its operational references. The caller chooses
 // the surviving catalogue item before invoking it.
 func FoldItem(ctx context.Context, tx *store.Tx, from, to int64, at time.Time) error {
+	return foldItem(ctx, tx, from, to, at, false)
+}
+
+func FoldEpisode(ctx context.Context, tx *store.Tx, from, to int64, at time.Time) error {
+	return foldItem(ctx, tx, from, to, at, true)
+}
+
+func foldItem(ctx context.Context, tx *store.Tx, from, to int64, at time.Time, singleFile bool) error {
 	slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDIn(from, to)).All(ctx)
 	if err != nil {
 		return err
@@ -195,6 +223,11 @@ func FoldItem(ctx context.Context, tx *store.Tx, from, to int64, at time.Time) e
 				return err
 			}
 		}
+		if singleFile {
+			if err := keepTVSlotFile(ctx, tx, row.ID, kept.ID); err != nil {
+				return err
+			}
+		}
 		if err := moveReferences(ctx, tx, row.ID, kept.ID,
 			keyReference{table: "catalog_file_links", column: "item_slot_id", keys: []string{"file_id"}, timestamp: true},
 			keyReference{table: "download_targets", column: "item_slot_id", keys: []string{"download_id"}, timestamp: true},
@@ -223,12 +256,17 @@ func FoldItem(ctx context.Context, tx *store.Tx, from, to int64, at time.Time) e
 		keyReference{table: "grab_slots", column: "item_id", keys: []string{"slot"}},
 		keyReference{table: "grab_decisions", column: "item_id"},
 		keyReference{table: "release_decisions", column: "item_id"},
+		keyReference{table: "searches", column: "item_id"},
+		keyReference{table: "unmapped_files", column: "item_id"},
 		keyReference{table: "search_intents", column: "item_id"},
 		keyReference{table: "search_ledgers", column: "item_id", keys: []string{"slot_definition_id"}, timestamp: true},
 		keyReference{table: "blocklists", column: "item_id"},
 		keyReference{table: "issues", column: "item_id"},
 		keyReference{table: "exclusions", column: "item_id", unique: true, timestamp: true},
 	); err != nil {
+		return err
+	}
+	if err := moveSnapshotIDs(ctx, tx, from, to, []snapshotIDs{{"release_decisions", "item_ids"}, {"release_decisions", "gain_item_ids"}}); err != nil {
 		return err
 	}
 	if err := moveIntents(ctx, tx, "item_id", model.ItemTargetKey(from), model.ItemTargetKey(to), from, to); err != nil {
@@ -246,6 +284,45 @@ func FoldItem(ctx context.Context, tx *store.Tx, from, to int64, at time.Time) e
 	return tx.Catalog.Item.DeleteOneID(from).Exec(ctx)
 }
 
+// A TV episode slot accepts one present file. Prefer the file already tied
+// to the older slot, and keep every displaced file row as unmapped media.
+func keepTVSlotFile(ctx context.Context, tx *store.Tx, losing, kept int64) error {
+	c := tx.Catalog
+	links, err := c.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(losing, kept),
+		catalogfilelink.HasFileWith(catalogfile.StateEQ(catalogfile.StatePresent))).
+		Order(catalogfilelink.ByCreatedAt(), catalogfilelink.ByID()).All(ctx)
+	if err != nil || len(links) <= 1 {
+		return err
+	}
+	best := links[0]
+	for _, link := range links {
+		if link.ItemSlotID == kept {
+			best = link
+			break
+		}
+	}
+	var discard, files []int64
+	for _, link := range links {
+		if link.FileID != best.FileID {
+			discard = append(discard, link.ID)
+			files = append(files, link.FileID)
+		}
+	}
+	if len(discard) == 0 {
+		return nil
+	}
+	if _, err := c.CatalogFileLink.Delete().Where(catalogfilelink.IDIn(discard...)).Exec(ctx); err != nil {
+		return err
+	}
+	for _, file := range files {
+		if _, err := foldExec(ctx, tx, `UPDATE catalog_files SET title_slot_id = NULL WHERE id = ?
+			AND NOT EXISTS (SELECT 1 FROM catalog_file_links WHERE file_id = catalog_files.id)`, file); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func moveIntents(ctx context.Context, tx *store.Tx, column, oldKey, newKey string, from, to int64) error {
 	if _, err := foldExec(ctx, tx, `DELETE FROM intents AS losing WHERE losing.target_key IN (?, ?) AND EXISTS (
 		SELECT 1 FROM intents AS kept WHERE kept.target_key IN (?, ?) AND kept.target_key <> losing.target_key
@@ -259,10 +336,45 @@ func moveIntents(ctx context.Context, tx *store.Tx, column, oldKey, newKey strin
 }
 
 func moveSlotSnapshots(ctx context.Context, tx *store.Tx, from, to int64) error {
-	for _, target := range []struct{ table, column string }{
+	if err := moveSnapshotIDs(ctx, tx, from, to, []snapshotIDs{
 		{"pending_grabs", "item_slot_ids"}, {"grab_decisions", "item_slot_ids"},
 		{"grab_decisions", "gain_item_slot_ids"}, {"tv_pack_placements", "item_slot_ids"},
-	} {
+	}); err != nil {
+		return err
+	}
+	// Original episode numbers still describe the payload. Only its durable
+	// slot references change when the corresponding catalog rows fold.
+	var query string
+	if tx.IsPostgres() {
+		query = `UPDATE tv_pack_downloads AS p SET offer_snapshot = jsonb_set(jsonb_set(offer_snapshot, '{IdentityFolded}', 'true'::jsonb), '{Targets}',
+			(SELECT jsonb_agg(CASE WHEN (entry->>'ItemSlotID')::bigint = ?
+				THEN jsonb_set(entry, '{ItemSlotID}', to_jsonb(?::bigint)) ELSE entry END ORDER BY position)
+			 FROM jsonb_array_elements(p.offer_snapshot->'Targets') WITH ORDINALITY t(entry, position)))
+			WHERE offer_snapshot->'Targets' @> jsonb_build_array(jsonb_build_object('ItemSlotID', ?::bigint))`
+	} else {
+		query = `UPDATE tv_pack_downloads AS p SET offer_snapshot = json_set(offer_snapshot, '$.IdentityFolded', json('true'), '$.Targets',
+			json((SELECT json_group_array(json(value)) FROM (SELECT CASE WHEN json_extract(e.value, '$.ItemSlotID') = ?
+				THEN json_set(e.value, '$.ItemSlotID', ?) ELSE e.value END value
+				FROM json_each(p.offer_snapshot, '$.Targets') e ORDER BY e.key))))
+			WHERE EXISTS (SELECT 1 FROM json_each(p.offer_snapshot, '$.Targets') e WHERE json_extract(e.value, '$.ItemSlotID') = ?)`
+	}
+	_, err := foldExec(ctx, tx, query, from, to, from)
+	return err
+}
+
+func movePackOfferField(ctx context.Context, tx *store.Tx, column, field string, from, to int64) error {
+	value := fmt.Sprintf("json_set(offer_snapshot, '$.%s', ?, '$.IdentityFolded', json('true'))", field)
+	if tx.IsPostgres() {
+		value = fmt.Sprintf("jsonb_set(jsonb_set(offer_snapshot, '{IdentityFolded}', 'true'::jsonb), '{%s}', to_jsonb(?::bigint))", field)
+	}
+	_, err := foldExec(ctx, tx, "UPDATE tv_pack_downloads SET offer_snapshot = "+value+" WHERE "+column+" = ? AND offer_snapshot IS NOT NULL", to, from)
+	return err
+}
+
+type snapshotIDs struct{ table, column string }
+
+func moveSnapshotIDs(ctx context.Context, tx *store.Tx, from, to int64, columns []snapshotIDs) error {
+	for _, target := range columns {
 		// Preserve the order of the coverage snapshot while replacing and
 		// deduplicating only the affected slot.
 		var expr, contains string
@@ -301,6 +413,9 @@ func LockFoldSlots(ctx context.Context, tx *store.Tx, ids []int64) error {
 // FoldEntityRows transfers references for a series or season. Its caller moves
 // the catalogue children before removing the old node.
 func FoldEntityRows(ctx context.Context, tx *store.Tx, from, to int64, at time.Time) error {
+	if err := movePackOfferField(ctx, tx, "season_id", "SeasonID", from, to); err != nil {
+		return err
+	}
 	if err := moveReferences(ctx, tx, from, to,
 		keyReference{table: "alt_titles", column: "entity_id"},
 		keyReference{table: "intent_scope_entities", column: "entity_id", keys: []string{"intent_id"}},

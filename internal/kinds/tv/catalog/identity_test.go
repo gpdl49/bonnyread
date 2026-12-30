@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
@@ -77,6 +78,7 @@ func TestTVIdentityFold(t *testing.T) {
 			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("tv").ExecX(ctx)
 		paths := map[int64]string{}
 		slots := map[int64]*ent.ItemSlot{}
+		importSlots := map[int64]*ent.ItemSlot{}
 		for i, pair := range []struct {
 			id  int64
 			doc tvassemble.Snapshot
@@ -87,6 +89,9 @@ func TestTVIdentityFold(t *testing.T) {
 			episode := lookupFixtureIdentity(t, db, "episode", pair.doc.Seasons[0].Episodes[0].Ref.ID)
 			slot := db.Catalog.ItemSlot.Create().SetItemID(*episode.ItemID).SetTitleSlotID(layout.ID).
 				SetSlotDefinitionID("fold-slot").SetMonitored(i == 1).SaveX(ctx)
+			next := lookupFixtureIdentity(t, db, "episode", pair.doc.Seasons[0].Episodes[1].Ref.ID)
+			importSlots[pair.id] = db.Catalog.ItemSlot.Create().SetItemID(*next.ItemID).SetTitleSlotID(layout.ID).
+				SetSlotDefinitionID("fold-slot").SetMonitored(true).SaveX(ctx)
 			path := fmt.Sprintf("episode-%d.mkv", i)
 			if err := os.WriteFile(filepath.Join(root, path), []byte(path), 0600); err != nil {
 				t.Fatal(err)
@@ -104,10 +109,22 @@ func TestTVIdentityFold(t *testing.T) {
 		follow := db.Catalog.Follow.Create().SetEntityID(from.ID).SetSlotDefinitionID("fold-slot").SetAdmission("all").
 			SetMonitor("all").SetSearchOnAdd(false).SaveX(ctx)
 		db.Catalog.Download.Create().SetID("active-episode").SetReleaseTitle("Fixture series").SetReleaseID("fixture").
-			SetNzbURL("https://example.invalid/nzb").SetPhase(download.PhaseDownloading).ExecX(ctx)
-		if _, err := downloadrow.AddDownloadTargets(ctx, db.Catalog, "active-episode", slots[from.ID].ID); err != nil {
+			SetNzbURL("https://example.invalid/nzb").SetPhase(download.PhaseImporting).
+			SetRootFolderID("fold-root").SetLibraryPath("finished.mkv").SetSourcePath("fixture/finished.mkv").
+			SetSizeBytes(12).SetSha256("fixture-fingerprint").ExecX(ctx)
+		if _, err := downloadrow.AddDownloadTargets(ctx, db.Catalog, "active-episode", importSlots[from.ID].ID); err != nil {
 			t.Fatal(err)
 		}
+		db.Catalog.Download.Create().SetID("recorded-pack").SetReleaseTitle("Fixture pack").SetReleaseID("fixture-pack").
+			SetNzbURL("https://example.invalid/nzb").SetPhase(download.PhaseImported).ExecX(ctx)
+		pack := db.Catalog.TVPackDownload.Create().SetDownloadID("recorded-pack").SetReleaseID("fixture-pack").
+			SetTitleSlotID(slots[to.ID].TitleSlotID).SetSeasonID(*lookupFixtureIdentity(t, db, "season", "201").EntityID).
+			SetRootFolderID("fold-root").SetPlacementPath("series1").SetFullSeason(true).
+			SetOfferSnapshot(&model.TVPackOffer{TitleSlotID: slots[to.ID].TitleSlotID,
+				SeasonID:     *lookupFixtureIdentity(t, db, "season", "201").EntityID,
+				SeasonNumber: 1, TVDBID: 200, RootID: "fold-root", Path: "series1", FullSeason: true,
+				Targets: []model.TVPackTarget{{ItemSlotID: slots[to.ID].ID, Episode: 1, Gain: true},
+					{ItemSlotID: importSlots[to.ID].ID, Episode: 2, Gain: true}}}).SaveX(ctx)
 		makePlan := func(fetch identityLookup, confirmed []metadata.EpisodePair) *TVFoldPlan {
 			t.Helper()
 			plan, err := PrepareTVFold(ctx, db, fromID, current, fetch, confirmed)
@@ -137,6 +154,14 @@ func TestTVIdentityFold(t *testing.T) {
 				t.Fatalf("%s incorrectly allowed a fold", tc.name)
 			}
 		}
+		live := identityLookup(func(metadata.Ref) error { return nil })
+		pairs := []metadata.EpisodePair{{From: "102", To: "202"}, {From: "103", To: "203"}}
+		if !makePlan(live, pairs[:1]).Blocked {
+			t.Fatal("one manual confirmation cleared another episode's conflict")
+		}
+		if manual := makePlan(live, pairs); manual.Blocked || manual.Episodes[0].Verdict != "confirmed" || manual.Episodes[1].Verdict != "confirmed" {
+			t.Fatalf("individual confirmations did not resolve their own pairs: %+v", manual.Episodes)
+		}
 		lookup := func(ref metadata.Ref) error {
 			if ref.ID == "102" {
 				return &metadata.RedirectedError{To: current.Seasons[0].Episodes[0].Ref}
@@ -165,8 +190,16 @@ func TestTVIdentityFold(t *testing.T) {
 			!got.Monitored || got.Coverage != itemslot.CoverageComplete {
 			t.Fatalf("surviving episode slot: %+v", got)
 		}
-		if id, err := downloadrow.DownloadItemID(ctx, db.Catalog, "active-episode"); err != nil || id != *episode.ItemID {
+		if id, err := downloadrow.DownloadItemID(ctx, db.Catalog, "active-episode"); err != nil || id != *lookupFixtureIdentity(t, db, "episode", "203").ItemID {
 			t.Fatalf("active episode target: %d, %v", id, err)
+		}
+		recorded := db.Catalog.TVPackDownload.GetX(ctx, pack.ID)
+		if recorded.TitleSlotID != slots[from.ID].TitleSlotID || recorded.SeasonID != *seasonFrom.EntityID ||
+			recorded.OfferSnapshot.TitleSlotID != recorded.TitleSlotID || recorded.OfferSnapshot.SeasonID != recorded.SeasonID ||
+			recorded.OfferSnapshot.Targets[0].ItemSlotID != slots[from.ID].ID ||
+			recorded.OfferSnapshot.Targets[1].ItemSlotID != importSlots[from.ID].ID ||
+			recorded.OfferSnapshot.Path != "series1" {
+			t.Fatalf("pack reservation lost its targets or pinned path: %+v", recorded.OfferSnapshot)
 		}
 		if got := db.Catalog.Intent.GetX(ctx, intent.ID); *got.EntityID != to.ID || got.TargetKey != model.EntityTargetKey(to.ID) {
 			t.Fatalf("request after fold: %+v", got)
@@ -180,9 +213,33 @@ func TestTVIdentityFold(t *testing.T) {
 				t.Fatalf("file %d changed: %q, %v", id, data, err)
 			}
 		}
-		if db.Catalog.CatalogFileLink.Query().CountX(ctx) != 2 {
-			t.Fatal("a file link was lost")
+		if db.Catalog.CatalogFileLink.Query().CountX(ctx) != 1 {
+			t.Fatal("the episode slot must keep exactly one present file")
 		}
+		kept := db.Catalog.CatalogFileLink.Query().OnlyX(ctx)
+		if paths[kept.FileID] != "episode-0.mkv" || db.Catalog.CatalogFile.Query().Where(catalogfile.TitleSlotIDIsNil()).CountX(ctx) != 1 {
+			t.Fatal("the older slot should keep its file and leave the other unmapped")
+		}
+		if err := os.WriteFile(filepath.Join(root, "finished.mkv"), []byte("fixture file"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Transact(ctx, func(tx *store.Tx) error {
+			_, _, err := CompleteTVImport(ctx, tx, "active-episode", 1, store.FileTransfer{})
+			return err
+		}); !errors.Is(err, store.ErrTVDownloadStale) {
+			t.Fatalf("pre-fold import version: %v", err)
+		}
+		version := db.Catalog.Download.GetX(ctx, "active-episode").Version
+		if err := db.Transact(ctx, func(tx *store.Tx) error {
+			_, _, err := CompleteTVImport(ctx, tx, "active-episode", version, store.FileTransfer{})
+			return err
+		}); err != nil {
+			t.Fatalf("import did not record on the surviving episode: %v", err)
+		}
+		if got := db.Catalog.Download.GetX(ctx, "active-episode"); got.Phase != download.PhaseImported {
+			t.Fatalf("download phase after import: %s", got.Phase)
+		}
+
 	})
 }
 
@@ -213,4 +270,89 @@ func TestTVIdentityFold1000EpisodesSQLite(t *testing.T) {
 	if got := lookupFixtureIdentity(t, db, "series", "10000"); *got.EntityID != to.ID {
 		t.Fatalf("alias: %+v", got)
 	}
+}
+
+func TestTVIdentityDeletionAndRekey(t *testing.T) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
+		ctx := t.Context()
+		series, snapshot := seedIdentitySeries(t, db, 500, 3)
+		kept := lookupFixtureIdentity(t, db, "episode", "502")
+		purged := lookupFixtureIdentity(t, db, "episode", "503")
+		db.Catalog.SlotDefinition.Create().SetID("delete-slot").SetName("Delete slot").SetMediaKind(slotdefinition.MediaKindTv).
+			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("tv").ExecX(ctx)
+		db.Catalog.Intent.Create().SetOrigin("user_request").SetStatus("approved").SetItemID(*kept.ItemID).
+			SetTargetKey(model.ItemTargetKey(*kept.ItemID)).SetSlotDefinitionID("delete-slot").ExecX(ctx)
+		input := model.TVCatalogSeries{TVDBID: 500, Title: "Series 500", FetchStartedAt: time.Now(),
+			Seasons: []model.TVCatalogSeason{{TVDBID: 501, Number: 1, Title: "Season 1",
+				Episodes: []model.TVCatalogEpisode{{TVDBID: 504, Number: 1, Title: "Episode 3"}}}}}
+		if _, err := PrepareTVChildVerdicts(ctx, db, series.ID, input, identityLookup(func(metadata.Ref) error {
+			return context.DeadlineExceeded
+		})); err == nil {
+			t.Fatal("provider outage did not block stale catalogue changes")
+		}
+		empty := input
+		empty.Seasons = nil
+		if verdicts, err := PrepareTVChildVerdicts(ctx, db, series.ID, empty, identityLookup(func(metadata.Ref) error {
+			t.Fatal("empty list caused a child lookup")
+			return nil
+		})); err != nil || len(verdicts.changes) != 0 {
+			t.Fatalf("empty list: %+v, %v", verdicts, err)
+		}
+		verdicts, err := PrepareTVChildVerdicts(ctx, db, series.ID, input, identityLookup(func(metadata.Ref) error { return metadata.ErrNotFound }))
+		if err != nil {
+			t.Fatal(err)
+		}
+		input.FetchStartedAt = time.Now()
+		if _, err := RefreshTVSeriesWithVerdicts(ctx, db, input, verdicts); err != nil {
+			t.Fatal(err)
+		}
+		if got := db.Catalog.Item.GetX(ctx, *kept.ItemID); got.CatalogState != "tombstoned" {
+			t.Fatalf("referenced episode was not tombstoned: %+v", got)
+		}
+		if _, err := db.Catalog.Item.Get(ctx, *purged.ItemID); !ent.IsNotFound(err) {
+			t.Fatalf("unreferenced episode survived deletion: %v", err)
+		}
+		if got := tvEpisode(t, db, 504); got.EpisodeNumber != 1 {
+			t.Fatalf("surviving episode did not reuse the number: %+v", got)
+		}
+		root := lookupFixtureIdentity(t, db, "series", "500")
+		if err := db.Transact(ctx, func(tx *store.Tx) error { return DeleteUpstreamTV(ctx, tx, root, time.Now()) }); err != nil {
+			t.Fatal(err)
+		}
+		snapshot.Series.Ref.ID = "600"
+		root = lookupFixtureIdentity(t, db, "series", "500")
+		plan, err := PrepareTVFold(ctx, db, root, snapshot, identityLookup(func(metadata.Ref) error {
+			t.Fatal("a re-key queried child episodes")
+			return nil
+		}), nil)
+		if err != nil || plan.Blocked {
+			t.Fatalf("re-link plan: %v", err)
+		}
+		if err := db.Transact(ctx, func(tx *store.Tx) error { return plan.Apply(ctx, tx, time.Now()) }); err != nil {
+			t.Fatal(err)
+		}
+		if key := lookupFixtureIdentity(t, db, "series", "600"); *key.EntityID != series.ID || key.State != "active" {
+			t.Fatalf("re-link did not re-key the original series: %+v", key)
+		}
+		for _, next := range []string{"700", "800"} {
+			from := lookupFixtureIdentity(t, db, "series", snapshot.Series.Ref.ID)
+			snapshot.Series.Ref.ID = next
+			plan, err := PrepareTVFold(ctx, db, from, snapshot, identityLookup(func(metadata.Ref) error { return nil }), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Transact(ctx, func(tx *store.Tx) error { return plan.Apply(ctx, tx, time.Now()) }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := db.Catalog.Event.Query().Where(event.TypeEQ(metadatarepo.IdentityRekeyed)).CountX(ctx); got != 3 {
+			t.Fatalf("re-key events: %d", got)
+		}
+		for _, oldValue := range []string{"500", "600", "700"} {
+			id := lookupFixtureIdentity(t, db, "series", oldValue)
+			if id.State != "merged" || *id.EntityID != series.ID || *id.MergedIntoValue != "800" {
+				t.Fatalf("historical identity did not follow the chain: %+v", id)
+			}
+		}
+	})
 }
