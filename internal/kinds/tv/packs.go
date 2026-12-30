@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
@@ -41,6 +42,7 @@ type PackRuntime struct {
 }
 
 type PackPorts struct {
+	ProbeSource               func(context.Context, string) (libraryscan.MediaInfo, error)
 	Clock                     func() time.Time
 	DownloadSpace             func(context.Context) evaluate.Space
 	FetchIndexerPayload       func(context.Context, *ent.Indexer, string, bool) ([]byte, error)
