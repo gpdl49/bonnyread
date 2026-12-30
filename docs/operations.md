@@ -38,17 +38,13 @@ Open the app through your configured ingress or a loopback port-forward on that 
 
 Run the command from your operator shell. The image runs the binary directly through container exec. For Docker set `container` to the running container name. For Kubernetes set `namespace` and `deployment` to the Bonnyread namespace and Deployment name.
 
-```fish
-docker exec -it "$container" /bonnyread admin reset-password
-kubectl -n "$namespace" exec -it "deployment/$deployment" -c bonnyread -- /bonnyread admin reset-password
-```
+- Docker — `docker exec -it "$container" /bonnyread admin reset-password`
+- Kubernetes — `kubectl -n "$namespace" exec -it "deployment/$deployment" -c bonnyread -- /bonnyread admin reset-password`
 
 Enter the new password twice. If more than one enabled human Owner exists, the command lists their names. Rerun with `--username NAME`. For non-interactive use, pass `--password-file PATH` for a private file inside the container, or drop `-t` and pipe a private file from your shell.
 
-```fish
-docker exec -i "$container" /bonnyread admin reset-password --password-file - < "$password_file"
-kubectl -n "$namespace" exec -i "deployment/$deployment" -c bonnyread -- /bonnyread admin reset-password --password-file - < "$password_file"
-```
+- Docker — `docker exec -i "$container" /bonnyread admin reset-password --password-file - < "$password_file"`
+- Kubernetes — `kubectl -n "$namespace" exec -i "deployment/$deployment" -c bonnyread -- /bonnyread admin reset-password --password-file - < "$password_file"`
 
 PostgreSQL connects directly to the configured database. For a running SQLite development container, set `BONNYREAD_LOCAL_ENDPOINT=default` when creating it, for example with `docker run -e BONNYREAD_LOCAL_ENDPOINT=default`. The state directory and its ancestors must meet the local endpoint's ownership and write-permission checks. With the SQLite core stopped, run the command against its state directory directly.
 
