@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"time"
 
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
+
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -141,11 +143,11 @@ func (work attempt) importTV(ctx context.Context) error {
 	}
 	// Probe the published file outside the catalog transaction. If the
 	// process stops here, replay verifies placement and repeats discovery.
-	var subtitles catalogSubtitleObservation
+	var subtitles libraryscan.SubtitleObservation
 	dir, unavailable := openScanRoot(root)
 	if unavailable == "" {
 		defer dir.Close()
-		subtitles = work.app.observeImportedSubtitles(ctx, root, dir, row.LibraryPath, row.SizeBytes)
+		subtitles = work.app.subtitleObserver().ObserveImportedSubtitles(ctx, root, dir, row.LibraryPath, row.SizeBytes)
 	}
 	var refused string
 	err = work.complete(ctx, func(tx *store.Tx) error {
@@ -186,7 +188,7 @@ func (work attempt) importTV(ctx context.Context) error {
 			return err
 		}
 		if dir != nil {
-			if err := applyCatalogSubtitles(ctx, tx, dir, file, subtitles, false); err != nil {
+			if err := libraryscan.ApplyCatalogSubtitles(ctx, tx, dir, file, subtitles, false); err != nil {
 				return err
 			}
 		}

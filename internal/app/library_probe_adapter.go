@@ -25,3 +25,10 @@ func (app *App) probeSource(ctx context.Context, source string) (libraryscan.Med
 		return app.scans.importProber
 	}, app.downloadDir, source)
 }
+
+func (app *App) subtitleObserver() libraryscan.SubtitleObserver {
+	return libraryscan.SubtitleObserver{
+		HasProber: func() bool { return app.scans != nil && app.scans.prober != nil },
+		ProbeFile: app.probeFile,
+	}
+}

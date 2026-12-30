@@ -353,7 +353,7 @@ type scanOutcome struct {
 	// MediaFile ID (IMP-079 item 2).
 	qualities map[int]string
 	// subtitles are keyed by canonical CatalogFile ID.
-	subtitles map[int64]catalogSubtitleObservation
+	subtitles map[int64]libraryscan.SubtitleObservation
 }
 
 // runScan scans one root and applies the result to the catalog in one
@@ -393,7 +393,7 @@ func (app *App) runScan(ctx context.Context, args scanArgs) error {
 	input, err := app.scanInput(ctx, root, dir, args)
 	var files []*ent.CatalogFile
 	if err == nil {
-		files, err = app.catalogScanFiles(ctx, root, dir, &input)
+		files, err = libraryscan.CatalogScanFiles(ctx, app.store.Catalog, root, dir, &input)
 	}
 	if err != nil {
 		if ctx.Err() != nil {
@@ -403,7 +403,7 @@ func (app *App) runScan(ctx context.Context, args scanArgs) error {
 		_ = app.finishScan(ctx, root, args, outcome, nil, nil)
 		return err
 	}
-	outcome.subtitles = app.observeScannedSubtitles(ctx, root, input.Listing, files)
+	outcome.subtitles = app.subtitleObserver().ObserveScannedSubtitles(ctx, root, input.Listing, files)
 	outcome.result = libraryscan.Reconcile(app.releaseParser, input)
 	outcome.qualities = app.examineChanged(ctx, root, outcome.result)
 	if outcome.result.RootEmpty {
@@ -556,7 +556,7 @@ func (app *App) finishScan(ctx context.Context, root *ent.RootFolder, args scanA
 		counts := outcome.result.Counts
 		changed := false
 		if dir != nil {
-			if err := applyScannedSubtitles(ctx, tx, root.ID, dir, outcome.subtitles, args.Mode != string(libraryscan.ModeLight)); err != nil {
+			if err := libraryscan.ApplyScannedSubtitles(ctx, tx, root.ID, dir, outcome.subtitles, args.Mode != string(libraryscan.ModeLight)); err != nil {
 				return err
 			}
 		}
