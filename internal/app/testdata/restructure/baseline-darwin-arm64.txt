@@ -1132,6 +1132,8 @@
   TestSidecarSymlinksStayOutsideAssociation
   TestSingleMovieSidecars
   TestTVHints
+[internal/domain/library/probe]
+[internal/domain/library/roots]
 [internal/domain/library/scan]
   TestClassifyAndSubtitleTags
   TestContainer
