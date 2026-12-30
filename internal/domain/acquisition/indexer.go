@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/egress"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
@@ -79,10 +80,10 @@ func NewIndexerWithEgress(baseURL, key string, proxy *httpx.Proxy, solver *httpx
 		base.User != nil || base.Fragment != "" || base.RawQuery != "" || base.ForceQuery {
 		return nil, errors.New("indexer base URL must be an HTTP or HTTPS URL without credentials, query or fragment")
 	}
-	client, err := httpx.New(httpx.Policy{
+	client, err := egress.NewTrackerHTTP(httpx.Policy{
 		Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured,
 		Timeout: 10 * time.Second, MaxResponseBytes: maxDocument, DisableRetries: true,
-		Proxy: proxy, EnvironmentProxy: proxy == nil && solver == nil,
+		Proxy:     proxy,
 		UserAgent: "bonnyread (+https://github.com/gpdl49/bonnyread)",
 	})
 	if err != nil {
