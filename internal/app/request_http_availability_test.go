@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
+
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
@@ -20,6 +22,9 @@ func testRequestAvailableDelivery(t *testing.T, db store.DatabaseConfig) {
 	s := newRequestServer(t, db)
 	k := newSinks(s)
 	owner := s.login("owner")
+	spec, err := openapi3.NewLoader().LoadFromData(s.send(owner, "GET", "/api/v1/openapi.json", "").body)
+	s.must(err)
+	s.spec = spec
 	s.must(s.db.QueryRowContext(s.Context(), "SELECT id FROM users WHERE username = 'owner'").Scan(&owner.id))
 	alice := s.user(owner, "alice", "requester", "")
 	bob := s.user(owner, "bob", "requester", "")
@@ -72,6 +77,9 @@ func testRequestAvailableDelivery(t *testing.T, db store.DatabaseConfig) {
 			}
 			var data contract.RequestAvailabilityData
 			s.must(json.Unmarshal(envelope.Data, &data))
+			var payload map[string]any
+			s.must(json.Unmarshal(envelope.Data, &payload))
+			s.must(spec.Components.Schemas["NotificationRequestAvailabilityData"].Value.VisitJSON(payload))
 			if name != "alice" || envelope.Subject.ID != aliceRequest.Id || envelope.Subject.Kind != "request" ||
 				data.RequestID != aliceRequest.Id || data.Status != "complete" || data.SlotID != "tv-hd" {
 				t.Fatalf("unexpected availability delivery to %s: %+v / %+v", name, envelope.Subject, data)
