@@ -78,7 +78,7 @@ func (state *SQLite) Close() error {
 	if state.DB != nil {
 		err = state.DB.Close()
 	}
-	return errors.Join(err, state.lock.Close())
+	return errors.Join(err, UnlockStateDir(state.lock))
 }
 
 // Backup writes a consistent database to a new file using SQLite's live

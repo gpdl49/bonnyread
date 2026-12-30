@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 func TestSQLiteWriterLockAndRestore(t *testing.T) {
@@ -69,4 +71,28 @@ func TestSQLiteWriterLockAndRestore(t *testing.T) {
 	}
 	defer reopened.Close()
 	assertSnapshot(reopened, 2)
+}
+
+// A program started while the state closes briefly inherits the lock's file.
+func TestSQLiteCloseUnlocksInheritedFile(t *testing.T) {
+	directory := t.TempDir()
+	state, err := Open(t.Context(), directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inherited, err := unix.Dup(int(state.lock.Fd()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(inherited)
+	if err := state.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(t.Context(), directory)
+	if err != nil {
+		t.Fatalf("reopen while the old file is still inherited: %v", err)
+	}
+	if err := reopened.Close(); err != nil {
+		t.Fatal(err)
+	}
 }
