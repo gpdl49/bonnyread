@@ -13,7 +13,7 @@ func (app *App) probeFile(ctx context.Context, root *ent.RootFolder, entry libra
 		if app.scans == nil {
 			return nil
 		}
-		return app.scans.prober
+		return app.scans.Prober()
 	}, root, entry)
 }
 
@@ -22,13 +22,13 @@ func (app *App) probeSource(ctx context.Context, source string) (libraryscan.Med
 		if app.scans == nil {
 			return nil
 		}
-		return app.scans.importProber
+		return app.scans.ImportProber()
 	}, app.downloadDir, source)
 }
 
 func (app *App) subtitleObserver() libraryscan.SubtitleObserver {
 	return libraryscan.SubtitleObserver{
-		HasProber: func() bool { return app.scans != nil && app.scans.prober != nil },
+		HasProber: func() bool { return app.scans != nil && app.scans.Prober() != nil },
 		ProbeFile: app.probeFile,
 	}
 }

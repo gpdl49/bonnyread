@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
+
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -158,7 +160,7 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 	}
 	scan := func(mode libraryscan.Mode, scope string) *ent.LibraryScan {
 		t.Helper()
-		if err := core.runScan(ctx, scanArgs{RootID: root.ID, Mode: string(mode), Scope: scope, Trigger: scanTriggerManual}); err != nil {
+		if err := core.scanService().Run(ctx, scanning.Args{RootID: root.ID, Mode: string(mode), Scope: scope, Trigger: scanning.TriggerManual}); err != nil {
 			t.Fatal(err)
 		}
 		row, err := catalog.LibraryScan.Get(ctx, root.ID)
@@ -295,7 +297,7 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 	if row = scan(libraryscan.ModeLight, ""); row.Status != scanrow.StatusRootEmpty || counts(row).Deleted != 0 {
 		t.Fatalf("empty root after grace = %s %+v", row.Status, counts(row))
 	}
-	issues, err := libraryScanCheck{app: core}.Run(ctx)
+	issues, err := scanning.HealthCheck{Store: core.store}.Run(ctx)
 	if err != nil || len(issues) != 1 || issues[0].Code != "library.root_empty" || issues[0].Subject != "root_folder:"+root.ID {
 		t.Fatalf("health = %+v %v", issues, err)
 	}
@@ -305,7 +307,7 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 	if row = scan(libraryscan.ModeFull, ""); row.Status != scanrow.StatusCompleted || counts(row).Reappeared != 1 {
 		t.Fatalf("restored root = %s %+v", row.Status, counts(row))
 	}
-	if issues, _ := (libraryScanCheck{app: core}).Run(ctx); len(issues) != 0 {
+	if issues, _ := (scanning.HealthCheck{Store: core.store}).Run(ctx); len(issues) != 0 {
 		t.Fatalf("health after restore = %+v", issues)
 	}
 
@@ -396,7 +398,7 @@ func TestLibraryScanScopes(t *testing.T) {
 	f.expect(f.call("POST", "/api/v1/root-folders/root-b/scan", "", f.owner), 202, "")
 
 	for _, id := range []string{"root-a", "root-b"} {
-		if err := f.core.runScan(ctx, scanArgs{RootID: id, Mode: "full", Trigger: scanTriggerManual}); err != nil {
+		if err := f.core.scanService().Run(ctx, scanning.Args{RootID: id, Mode: "full", Trigger: scanning.TriggerManual}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -435,7 +437,7 @@ func TestLibraryScanScopes(t *testing.T) {
 	}
 	all := roots(f.owner)
 	if len(all) != 3 || all["root-a"].Status != gen.ScanCompleted || all["root-a"].MissingFiles != 1 || all["root-a"].Counts == nil ||
-		all["root-a"].Counts.Missing != 1 || *all["root-a"].Trigger != scanTriggerManual {
+		all["root-a"].Counts.Missing != 1 || *all["root-a"].Trigger != scanning.TriggerManual {
 		t.Fatalf("owner scans = %+v", all)
 	}
 	scoped := roots(viewer)
@@ -502,8 +504,8 @@ func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig)
 		}
 		n := 0
 		for _, job := range jobs.Jobs {
-			var args scanArgs
-			if json.Unmarshal(job.EncodedArgs, &args) == nil && args.Trigger == scanTriggerTakeover {
+			var args scanning.Args
+			if json.Unmarshal(job.EncodedArgs, &args) == nil && args.Trigger == scanning.TriggerTakeover {
 				n++
 			}
 		}
@@ -511,10 +513,10 @@ func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig)
 	}
 	core.startScans(ctx)
 	waitUntil(t, ctx, func() bool {
-		node, live, _ := core.scans.leases.Holder(ctx, lease)
+		node, live, _ := core.scans.LeaseHolder(ctx, lease)
 		return node == "node-a" && live && takeovers() == 1
 	})
-	held, ok, err := core.scans.leases.Acquire(ctx, lease)
+	held, ok, err := core.scans.AcquireLease(ctx, lease)
 	if err != nil || !ok {
 		t.Fatalf("holder re-acquire = %v %v", ok, err)
 	}
@@ -536,7 +538,7 @@ func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig)
 		},
 		Follow: scanLeaseFollow,
 		Acquired: func(ctx context.Context, root libraryscan.WatchRoot, lease libraryscan.Lease) {
-			peer.watcherAcquired(ctx, root, lease)
+			peer.scanService().WatcherAcquired(ctx, root, lease)
 			acquired <- lease
 		},
 		Schedule: peer.watcherSchedule,
@@ -550,7 +552,7 @@ func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig)
 	}
 
 	// Drain the queued takeover scan so node-b's takeover queues a new one.
-	if err := core.runScan(ctx, scanArgs{RootID: root.ID, Mode: "light", Trigger: scanTriggerTakeover}); err != nil {
+	if err := core.scanService().Run(ctx, scanning.Args{RootID: root.ID, Mode: "light", Trigger: scanning.TriggerTakeover}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := core.store.Catalog.LibraryScan.Delete().Exec(ctx); err != nil {
@@ -581,7 +583,7 @@ func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig)
 		return node == "node-b" && live && takeovers() == 1
 	})
 	// node-a's stale lease no longer fences writes: its watcher scans are dropped.
-	core.watcherSchedule(ctx, libraryscan.WatchRoot{ID: root.ID, Path: root.Path}, held, []string{"Stale (2000)"})
+	core.scanService().WatcherSchedule(ctx, libraryscan.WatchRoot{ID: root.ID, Path: root.Path}, held, []string{"Stale (2000)"})
 	jobs, err = core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds("library_scan").States(pendingJobStates...).First(100))
 	if err != nil {
 		t.Fatal(err)
@@ -591,7 +593,7 @@ func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig)
 			t.Fatal("a stale lease holder queued a scan")
 		}
 	}
-	peer.watcherSchedule(ctx, libraryscan.WatchRoot{ID: root.ID, Path: root.Path}, next, []string{"Fresh (2001)"})
+	peer.scanService().WatcherSchedule(ctx, libraryscan.WatchRoot{ID: root.ID, Path: root.Path}, next, []string{"Fresh (2001)"})
 	jobs, err = core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds("library_scan").States(pendingJobStates...).First(100))
 	if err != nil {
 		t.Fatal(err)
@@ -599,4 +601,8 @@ func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig)
 	if !slices.ContainsFunc(jobs.Jobs, func(job *rivertype.JobRow) bool { return strings.Contains(string(job.EncodedArgs), "Fresh (2001)") }) {
 		t.Fatal("the current holder could not queue a scan")
 	}
+}
+
+var pendingJobStates = []rivertype.JobState{
+	rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled,
 }

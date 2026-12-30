@@ -1,4 +1,4 @@
-package store
+package repo
 
 import (
 	"context"
@@ -6,6 +6,10 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -41,7 +45,7 @@ type ExclusionInput struct {
 }
 
 // CreateExclusion validates and stores an exclusion.
-func (tx *Tx) CreateExclusion(ctx context.Context, in ExclusionInput) (*ent.Exclusion, error) {
+func CreateExclusion(ctx context.Context, tx *store.Tx, in ExclusionInput) (*ent.Exclusion, error) {
 	keys := 0
 	for _, set := range []bool{in.Ref != nil, in.EntityID > 0, in.ItemID > 0} {
 		if set {
@@ -64,7 +68,7 @@ func (tx *Tx) CreateExclusion(ctx context.Context, in ExclusionInput) (*ent.Excl
 	if len(in.Note) > 1024 {
 		return nil, fmt.Errorf("%w: note must be at most 1024 characters", ErrExclusionInvalid)
 	}
-	existing, err := tx.exclusionFor(ctx, in)
+	existing, err := exclusionFor(ctx, tx, in)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +102,7 @@ func (tx *Tx) CreateExclusion(ctx context.Context, in ExclusionInput) (*ent.Excl
 	return create.Save(ctx)
 }
 
-func (tx *Tx) exclusionFor(ctx context.Context, in ExclusionInput) (*ent.Exclusion, error) {
+func exclusionFor(ctx context.Context, tx *store.Tx, in ExclusionInput) (*ent.Exclusion, error) {
 	var where predicate.Exclusion
 	switch {
 	case in.Ref != nil:
@@ -117,7 +121,7 @@ func (tx *Tx) exclusionFor(ctx context.Context, in ExclusionInput) (*ent.Exclusi
 
 // lineage returns the node and its catalog ancestors: an item's container
 // and the container's parents, or an entity's parents.
-func (tx *Tx) lineage(ctx context.Context, entityID, itemID int64) (entities, items []int64, err error) {
+func lineage(ctx context.Context, tx *store.Tx, entityID, itemID int64) (entities, items []int64, err error) {
 	if itemID > 0 {
 		items = append(items, itemID)
 		row, err := tx.Catalog.Item.Get(ctx, itemID)
@@ -147,7 +151,7 @@ func (tx *Tx) lineage(ctx context.Context, entityID, itemID int64) (entities, it
 // requests). It matches exclusions on the node, on its containers, on their
 // active external ids and on refs (DOM-078, DOM-097). Exclusions are
 // predicates: nothing is materialised per item.
-func (tx *Tx) Excluded(ctx context.Context, entityID, itemID int64, refs []library.ExternalRef, purpose library.AppliesTo) (bool, error) {
+func Excluded(ctx context.Context, tx *store.Tx, entityID, itemID int64, refs []library.ExternalRef, purpose library.AppliesTo) (bool, error) {
 	scopes := []exclusion.AppliesTo{exclusion.AppliesToBoth}
 	switch purpose {
 	case library.AppliesToAutoAdds:
@@ -157,7 +161,7 @@ func (tx *Tx) Excluded(ctx context.Context, entityID, itemID int64, refs []libra
 	default:
 		return false, fmt.Errorf("exclusion purpose %q", purpose)
 	}
-	entities, items, err := tx.lineage(ctx, entityID, itemID)
+	entities, items, err := lineage(ctx, tx, entityID, itemID)
 	if err != nil {
 		return false, err
 	}
@@ -212,7 +216,7 @@ const titleInUse = `SELECT 1 FROM title_slots ts WHERE ts.title_id = ? AND (
 // keeps its files as unmapped files (FileLinks removed, TitleSlot cleared),
 // and optionally adds an exclusion. It returns ErrTitleInUse while download
 // history references the Title's slots.
-func (tx *Tx) RemoveTitle(ctx context.Context, titleID int64, opts RemoveTitleOptions) error {
+func RemoveTitle(ctx context.Context, tx *store.Tx, titleID int64, opts RemoveTitleOptions) error {
 	if !opts.KeepFiles {
 		return ErrFileDeletionUnsupported
 	}
@@ -221,7 +225,7 @@ func (tx *Tx) RemoveTitle(ctx context.Context, titleID int64, opts RemoveTitleOp
 		return err
 	}
 	var used int
-	err = tx.SQL.QueryRowContext(ctx, Bind(tx.postgres, "SELECT count(*) FROM ("+titleInUse+") AS used"), titleID).Scan(&used)
+	err = tx.SQL.QueryRowContext(ctx, store.Bind(tx.IsPostgres(), "SELECT count(*) FROM ("+titleInUse+") AS used"), titleID).Scan(&used)
 	if err != nil {
 		return err
 	}
@@ -237,7 +241,7 @@ func (tx *Tx) RemoveTitle(ctx context.Context, titleID int64, opts RemoveTitleOp
 		entities = append(append(entities, *owner.EntityID), children...)
 	}
 	// User requests on the Title, its seasons or episodes are withdrawn.
-	requests, err := tx.activeTitleRequests(ctx, owner)
+	requests, err := activeTitleRequests(ctx, tx, owner)
 	if err != nil {
 		return err
 	}
@@ -293,7 +297,7 @@ func (tx *Tx) RemoveTitle(ctx context.Context, titleID int64, opts RemoveTitleOp
 		} else if owner.ItemID != nil {
 			in.ItemID = *owner.ItemID
 		}
-		row, err := tx.CreateExclusion(ctx, in)
+		row, err := CreateExclusion(ctx, tx, in)
 		if errors.Is(err, ErrExclusionExists) {
 			err = nil
 			if row.AppliesTo != scope {
@@ -311,9 +315,9 @@ func (tx *Tx) RemoveTitle(ctx context.Context, titleID int64, opts RemoveTitleOp
 
 // activeTitleRequests returns pending and approved user requests whose
 // target lies under the Title.
-func (tx *Tx) activeTitleRequests(ctx context.Context, owner *ent.Title) ([]int64, error) {
-	rows, err := tx.SQL.QueryContext(ctx, Bind(tx.postgres, `SELECT r.id FROM intents r, titles t
-		WHERE t.id = ? AND r.origin = 'user_request' AND r.status IN ('pending','approved') AND `+intentTargetsTitle), owner.ID)
+func activeTitleRequests(ctx context.Context, tx *store.Tx, owner *ent.Title) ([]int64, error) {
+	rows, err := tx.SQL.QueryContext(ctx, store.Bind(tx.IsPostgres(), `SELECT r.id FROM intents r, titles t
+		WHERE t.id = ? AND r.origin = 'user_request' AND r.status IN ('pending','approved') AND `+catalogrow.IntentTargetsTitle), owner.ID)
 	if err != nil {
 		return nil, err
 	}

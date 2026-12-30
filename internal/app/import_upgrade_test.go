@@ -49,7 +49,7 @@ func (f *tvWorkerFixture) seedEpisodeFile(rel, quality string) *ent.CatalogFile 
 func TestTVFileHolderQualityEvidence(t *testing.T) {
 	f := newTVWorkerFixture(t, store.DatabaseConfig{})
 	if f.app.scans != nil {
-		f.app.scans.prober = nil
+		f.app.scans.SetProber(nil)
 	}
 	ctx, catalog := t.Context(), f.app.store.Catalog
 	root := catalog.RootFolder.GetX(ctx, f.place.RootFolderID)

@@ -6,6 +6,8 @@ import (
 	"path"
 	"path/filepath"
 
+	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
+
 	namingsvc "github.com/gpdl49/bonnyread/internal/domain/naming/service"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
@@ -101,7 +103,7 @@ func movieRenameEntries(ctx context.Context, engine releaseparser.Engine, tx *st
 // tvRenameEntries adds the TV episode files, each rendered below its
 // TitleSlot's series folder with the slot's resolved scheme (DOM-044).
 func tvRenameEntries(ctx context.Context, tx *store.Tx, plan *namingsvc.RenamePlan) error {
-	files, err := store.TVFiles(ctx, tx.Catalog)
+	files, err := libraryrepo.TVFiles(ctx, tx.Catalog)
 	if err != nil || len(files) == 0 {
 		return err
 	}
@@ -214,7 +216,7 @@ func tvRenameEntries(ctx context.Context, tx *store.Tx, plan *namingsvc.RenamePl
 
 // namingTVFile builds the naming context of a TV file from its series and
 // linked episodes. Every episode must be complete and in the series.
-func namingTVFile(slot *ent.TitleSlot, series *ent.Entity, file store.TVFile, episodes map[int64]*ent.Item) (naming.TV, bool) {
+func namingTVFile(slot *ent.TitleSlot, series *ent.Entity, file libraryrepo.TVFile, episodes map[int64]*ent.Item) (naming.TV, bool) {
 	if series == nil || len(file.EpisodeIDs) == 0 {
 		return naming.TV{}, false
 	}

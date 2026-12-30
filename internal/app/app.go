@@ -17,6 +17,7 @@ import (
 	"time"
 
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
+	"github.com/gpdl49/bonnyread/internal/domain/library/scanning"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
@@ -188,7 +189,7 @@ type App struct {
 	federation  *identity.Federation
 	localSignIn *identity.LocalSignIn
 
-	scans           *scanService // library scan and watch (scan.go)
+	scans           *scanning.Service
 	metadataSources *sources.Sources
 	tailer          *store.ChangeTailer
 	events          *httpapi.StoreEventLog

@@ -1,2 +1,0 @@
-internal/platform/store internal/domain/library production
-internal/platform/store internal/domain/library test

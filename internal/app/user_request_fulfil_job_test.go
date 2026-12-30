@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -20,7 +22,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-	"github.com/gpdl49/bonnyread/internal/domain/library"
 	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -368,7 +369,7 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 			}
 		}
 		c.SlotDefinition.Create().SetID("tv-uhd").SetName("UHD").SetMediaKind("tv").SetQualityFamily("video").SetScoreDomain("tv").SetDiscriminator("UHD").SaveX(ctx)
-		uhd := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("alice").SetEntityID(four[0]).SetTargetKey(library.EntityTargetKey(four[0])).SetSlotDefinitionID("tv-uhd").SetIncludeSpecials(false).SetQuotaUnits(2).
+		uhd := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("alice").SetEntityID(four[0]).SetTargetKey(model.EntityTargetKey(four[0])).SetSlotDefinitionID("tv-uhd").SetIncludeSpecials(false).SetQuotaUnits(2).
 			SetPreset(intent.PresetAll).SetSearchOnFulfil(false).SetStatus("pending").SaveX(ctx)
 		h.refused(uhd.ID)
 
