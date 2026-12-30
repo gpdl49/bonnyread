@@ -44,6 +44,9 @@ type Row struct {
 	Key   []Column
 	// Defaults are written only when the row does not exist yet.
 	Defaults []Column
+	// ExistingOnly lets a caller create the row under its own transaction.
+	// Its done callback must handle a missing row.
+	ExistingOnly bool
 	// Node identifies this node in lock_holder. Empty uses a per-process ID.
 	Node string
 	// Set columns are written by the claim and set to NULL on release.
@@ -62,7 +65,7 @@ type Claim struct{ Holder string }
 
 // Do runs fn while this caller alone holds the row's claim, waiting with
 // backoff while another caller holds it until ctx ends. The row is inserted
-// first if it is missing.
+// first if it is missing and ExistingOnly is false.
 //
 // done re-reads the row and reports that the work is no longer needed, in
 // which case fn does not run and Do returns nil. It is called after claiming,
@@ -82,8 +85,10 @@ func Do(ctx context.Context, db *sql.DB, row Row, maxHold time.Duration,
 	}
 	held := Claim{Holder: node + ":" + uuid.NewString()}
 	postgres := store.IsPostgresDB(db)
-	if err := insert(ctx, db, postgres, row); err != nil {
-		return contextError(ctx, err)
+	if !row.ExistingOnly {
+		if err := insert(ctx, db, postgres, row); err != nil {
+			return contextError(ctx, err)
+		}
 	}
 	finished := func() (bool, error) {
 		if done == nil {

@@ -13,7 +13,9 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/platform/claim"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/platform/store/schema"
 )
@@ -91,8 +93,38 @@ func (s *cardigannSession) restore(client *engine.Client, row *ent.IndexerSessio
 	}
 }
 
-func (s *cardigannSession) claimRow() claim.Row {
-	return claim.Row{Table: "indexer_sessions", Key: []claim.Column{{Name: "indexer_id", Value: s.indexerID}}}
+// withClaim makes session creation mutually exclusive with deleting the
+// indexer. A subsequent claim can only update the row created here.
+func (s *cardigannSession) withClaim(ctx context.Context, done func(context.Context) (bool, error), work func(context.Context, claim.Claim) error) error {
+	if err := s.app.store.Transact(ctx, func(tx *store.Tx) error {
+		exists, err := tx.Catalog.Indexer.Query().Where(indexer.IDEQ(s.indexerID)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return ErrIndexerChanged
+		}
+		_, err = tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(),
+			"INSERT INTO indexer_sessions (indexer_id) VALUES (?) ON CONFLICT (indexer_id) DO NOTHING"), s.indexerID)
+		return err
+	}); err != nil {
+		return err
+	}
+	row := claim.Row{Table: "indexer_sessions", ExistingOnly: true,
+		Key: []claim.Column{{Name: "indexer_id", Value: s.indexerID}}}
+	return claim.Do(ctx, s.app.store.State.DB, row, cardigannLoginHold, func(ctx context.Context) (bool, error) {
+		exists, err := s.app.store.Catalog.IndexerSession.Query().Where(indexersession.IndexerIDEQ(s.indexerID)).Exist(ctx)
+		if err != nil {
+			return false, err
+		}
+		if !exists {
+			return false, ErrIndexerChanged
+		}
+		if done != nil {
+			return done(ctx)
+		}
+		return false, nil
+	}, work)
 }
 
 // gate makes login single-flight across nodes: the claim holder logs in and
@@ -100,7 +132,7 @@ func (s *cardigannSession) claimRow() claim.Row {
 // captcha stops further logins until the user answers it (ACQ-122).
 func (s *cardigannSession) gate(client *engine.Client) func(context.Context, func(context.Context) error) error {
 	return func(ctx context.Context, login func(context.Context) error) error {
-		return claim.Do(ctx, s.app.store.State.DB, s.claimRow(), cardigannLoginHold, func(ctx context.Context) (bool, error) {
+		return s.withClaim(ctx, func(ctx context.Context) (bool, error) {
 			row, err := s.read(ctx)
 			if err != nil || row == nil {
 				return false, err

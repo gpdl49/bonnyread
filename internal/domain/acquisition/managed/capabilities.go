@@ -70,7 +70,7 @@ func (w *indexerCapsWorker) Work(ctx context.Context, job *river.Job[IndexerCaps
 	}
 	_, err = w.app.IndexerCaps(ctx, row, "automatic", false)
 	var upstream *acquisition.RequestError
-	if errors.As(err, &upstream) || errors.Is(err, ErrIndexerChanged) {
+	if errors.As(err, &upstream) || errors.Is(err, ErrIndexerChanged) || ent.IsNotFound(err) {
 		return nil
 	}
 	return err

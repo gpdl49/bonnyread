@@ -118,7 +118,7 @@ func (app *Service) SolveIndexerCaptcha(ctx context.Context, id, answer string) 
 	}
 	session := c.session
 	var outcome error
-	err = claim.Do(ctx, app.store.State.DB, session.claimRow(), cardigannLoginHold, nil, func(ctx context.Context, held claim.Claim) error {
+	err = session.withClaim(ctx, nil, func(ctx context.Context, held claim.Claim) error {
 		stored, challenge, err := app.pendingCaptcha(ctx, c)
 		if err != nil {
 			return err

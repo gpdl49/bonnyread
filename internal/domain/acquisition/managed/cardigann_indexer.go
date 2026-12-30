@@ -151,7 +151,8 @@ func cardigannError(err error) error {
 		return nil
 	}
 	var requestErr *acquisition.RequestError
-	if errors.As(err, &requestErr) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if errors.As(err, &requestErr) || errors.Is(err, ErrIndexerChanged) ||
+		errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
 	var definitionErr *engine.DefinitionError

@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersession"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 )
 
 func ReadIndexer(ctx context.Context, catalog *ent.Client, id string) (*ent.Indexer, error) {
@@ -180,6 +181,7 @@ func (app *Service) DeleteIndexer(ctx context.Context, id, tag string) error {
 	if err := app.deleteIndexer(ctx, id, tag); err != nil {
 		return err
 	}
+	app.queryMemo.deleteIndexer(id)
 	// The indexer's spacing, budgets and cooldown go with it.
 	if err := app.RateLimiter().DeleteKey(context.WithoutCancel(ctx), IndexerRateKey(id)); err != nil {
 		slog.WarnContext(ctx, "Could not delete the rate key of a deleted indexer", "indexer", id, "error", err)
@@ -197,6 +199,9 @@ func (app *Service) deleteIndexer(ctx context.Context, id, tag string) error {
 			return err
 		}
 		if _, err := tx.Catalog.IndexerSession.Delete().Where(indexersession.IndexerIDEQ(id)).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.Catalog.PendingGrab.Delete().Where(pendinggrab.IndexerIDEQ(id)).Exec(ctx); err != nil {
 			return err
 		}
 		if err := tx.Catalog.Indexer.DeleteOneID(id).Exec(ctx); err != nil {

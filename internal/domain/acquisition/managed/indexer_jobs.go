@@ -87,7 +87,7 @@ func (w *indexerRSSWorker) Work(ctx context.Context, job *river.Job[IndexerRSSAr
 		return err
 	}
 	state := row.Edges.State
-	if IndexerFacetBlocked(state.Facets["rss"], time.Now()) {
+	if state == nil || IndexerFacetBlocked(state.Facets["rss"], time.Now()) {
 		return nil
 	}
 	fence, err := w.app.store.Claim(ctx, "indexer:rss:"+row.ID, job.JobRow)
@@ -205,15 +205,22 @@ type indexerEvaluateWorker struct {
 }
 
 func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[IndexerEvaluateArgs]) error {
+	ids := indexerdiscoveredrelease.IDIn(job.Args.IDs...)
+	exists, err := w.app.store.Catalog.IndexerDiscoveredRelease.Query().Where(ids).Exist(ctx)
+	if err != nil || !exists {
+		return err
+	}
 	fence, err := w.app.store.Claim(ctx, "indexer:rss-evaluate", job.JobRow)
 	if err != nil {
 		return err
 	}
 	ctx, evaluate := w.prepare(ctx)
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		load := func() ([]*ent.IndexerDiscoveredRelease, error) {
-			return tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IDIn(job.Args.IDs...)).WithIndexer().All(ctx)
+		rows, err := tx.Catalog.IndexerDiscoveredRelease.Query().Where(ids).WithIndexer().All(ctx)
+		if err != nil || len(rows) == 0 {
+			return err
 		}
+		load := func() ([]*ent.IndexerDiscoveredRelease, error) { return rows, nil }
 		return evaluate(ctx, tx, load, job.Args.Links)
 	})
 }
