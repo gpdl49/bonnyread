@@ -2,28 +2,28 @@ package api
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
-	"github.com/gpdl49/bonnyread/internal/domain/request"
+	requestpolicy "github.com/gpdl49/bonnyread/internal/domain/request"
 )
 
 // AuthorizeRequestHandoff checks, before any catalog lookup, that some
 // assignment grants request:create for the kind.
 func AuthorizeRequestHandoff(p access.Principal, kind string) error {
-	return requestAccessProblem(request.AuthorizeRequestHandoff(p, kind))
+	return requestAccessProblem(requestpolicy.AuthorizeRequestHandoff(p, kind))
 }
 
 func AuthorizeDiscover(p access.Principal, kind string) error {
-	return requestAccessProblem(request.AuthorizeDiscover(p, kind))
+	return requestAccessProblem(requestpolicy.AuthorizeDiscover(p, kind))
 }
 
-type RequestProbe = request.RequestProbe
+type RequestProbe = requestpolicy.RequestProbe
 
 const (
-	RequestHidden      = request.RequestHidden
-	RequestSlotRefused = request.RequestSlotRefused
-	RequestCreatable   = request.RequestCreatable
+	RequestHidden      = requestpolicy.RequestHidden
+	RequestSlotRefused = requestpolicy.RequestSlotRefused
+	RequestCreatable   = requestpolicy.RequestCreatable
 )
 
 func ProbeRequestCreate(p access.Principal, target *access.Target, rights RequestSlotRights) (RequestProbe, error) {
-	probe, err := request.ProbeRequestCreate(p, target, rights)
+	probe, err := requestpolicy.ProbeRequestCreate(p, target, rights)
 	return probe, requestAccessProblem(err)
 }

@@ -18,7 +18,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 )
 
-func fulfilmentNotified(job *rivertype.JobRow) bool {
+// FulfilmentNotified reports whether this job already published its blocked event.
+func FulfilmentNotified(job *rivertype.JobRow) bool {
 	var output requestFulfilOutput
 	return json.Unmarshal(job.Output(), &output) == nil && output.Notified
 }

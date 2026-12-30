@@ -108,7 +108,7 @@ func TestRequestFulfilmentNotification(t *testing.T) {
 			t.Fatal("expected the outbox failure")
 		}
 		h.notified(id)
-		if stored, err := h.core.store.Queue.JobGet(ctx, job.ID); err != nil || fulfilmentNotified(stored) {
+		if stored, err := h.core.store.Queue.JobGet(ctx, job.ID); err != nil || requestpolicy.FulfilmentNotified(stored) {
 			t.Fatalf("a rolled back event was recorded: %v", err)
 		}
 		h.core.store.OnPublish = publish

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/domain/request/repo"
 	"log/slog"
 	"time"
 
@@ -266,7 +267,7 @@ func (app *App) fulfilListSeries(ctx context.Context, tx *store.Tx, in *ent.Inte
 	if len(plan.Seasons) == 0 {
 		return waitFulfilment("the series has no known seasons")
 	}
-	root, err := requestSeriesRoot(ctx, tx, plan.SeriesID, in.SlotDefinitionID)
+	root, err := repo.SeriesRoot(ctx, tx, plan.SeriesID, in.SlotDefinitionID)
 	if err != nil {
 		return err
 	}
