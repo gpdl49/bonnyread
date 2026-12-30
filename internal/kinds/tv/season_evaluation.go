@@ -38,6 +38,8 @@ import (
 
 type SeasonEvaluation struct {
 	engine       releaseparser.Engine
+	daily        dailyDates
+	dailyAired   map[int]bool
 	rootID       string
 	tvdbID       int64
 	compiled     *evaluate.Compiled
@@ -84,7 +86,12 @@ func (s *Search) ReadSeasonEvaluation(ctx context.Context, catalog *ent.Client, 
 		return nil, notFound(err, "TV season not found in this placement.")
 	}
 	number := valueOf(season.Number)
-	if !placement.Monitored || number < 0 || number == 0 && !AutomaticEvaluation(ctx) || valueOf(libraryTitle.SeriesType) != title.SeriesTypeStandard || valueOf(libraryTitle.UseSceneNumbering) {
+	seriesType := valueOf(libraryTitle.SeriesType)
+	if seriesType == title.SeriesTypeDaily && !AutomaticEvaluation(ctx) {
+		return nil, problem(http.StatusConflict, "conflict", "Search for a daily episode by its air date. A season search does not search each date of the year.")
+	}
+	if !placement.Monitored || number < 0 || number == 0 && !AutomaticEvaluation(ctx) ||
+		(seriesType != title.SeriesTypeStandard && seriesType != title.SeriesTypeDaily) || valueOf(libraryTitle.UseSceneNumbering) {
 		return nil, SeasonSearchConflict()
 	}
 	series, err := SeriesRecord(ctx, catalog, seriesID)
@@ -204,12 +211,21 @@ func (snapshot *SeasonEvaluation) loadEpisodes(ctx context.Context, catalog *ent
 	snapshot.SlotByNumber = make(map[int]int64, len(slots))
 	snapshot.itemByNumber = make(map[int]int64, len(rows))
 	var eligible bool
+	var dates []string
+	daily := valueOf(placement.Edges.Title.SeriesType) == title.SeriesTypeDaily
+	if daily {
+		snapshot.dailyAired = make(map[int]bool, len(rows))
+	}
 	var totalRuntime, knownRuntimes int
 	for _, row := range rows {
 		info := row.Edges.EpisodeInfo
 		if row.CatalogState != item.CatalogStateComplete || info == nil || info.SeasonID != seasonID ||
 			info.SeasonNumber != season.Season || info.EpisodeNumber <= 0 || info.UnverifiedScene {
 			return SeasonSearchConflict()
+		}
+		if airDate, ok := dailyAirDate(info); daily && ok {
+			snapshot.dailyAired[info.EpisodeNumber] = true
+			dates = append(dates, airDate)
 		}
 		number := info.EpisodeNumber
 		if _, duplicate := snapshot.ByNumber[number]; duplicate {
@@ -238,6 +254,12 @@ func (snapshot *SeasonEvaluation) loadEpisodes(ctx context.Context, catalog *ent
 	}
 	if knownRuntimes > 0 {
 		snapshot.Target.RuntimeMinutes = totalRuntime / knownRuntimes
+	}
+	if daily {
+		snapshot.daily, err = loadDailyDates(ctx, catalog, valueOf(placement.Edges.Title.EntityID), dates...)
+		if err != nil {
+			return err
+		}
 	}
 	return snapshot.loadIncumbents(ctx, catalog, slotEpisodes, ownGrabID)
 }

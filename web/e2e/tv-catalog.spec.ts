@@ -242,10 +242,12 @@ test.describe('TV episode monitoring', () => {
       const releases = region(page, `Releases for ${morningLedger.name} · ${morningLedger.opening.airDate} · ${morningLedger.opening.name}`);
       const exact = releases.getByRole('listitem').filter({ has: page.getByText(tvDailyReleaseTitles['daily-exact'], { exact: true }) });
       await expect(exact.getByText('Accepted', { exact: true })).toBeVisible();
-      for (const title of [tvDailyReleaseTitles['daily-next'], tvDailyReleaseTitles['daily-numbered']]) {
-        const rejected = releases.getByRole('listitem').filter({ has: page.getByText(title, { exact: true }) });
-        await expect(rejected.getByText('Rejected', { exact: true })).toBeVisible();
-      }
+      const numbered = releases.getByRole('listitem').filter({ has: page.getByText(tvDailyReleaseTitles['daily-numbered'], { exact: true }) });
+      await expect(numbered.getByText('Accepted', { exact: true })).toBeVisible();
+      const tomorrow = releases.getByRole('listitem').filter({ has: page.getByText(tvDailyReleaseTitles['daily-next'], { exact: true }) });
+      await expect(tomorrow.getByText('Rejected', { exact: true })).toBeVisible();
+      const wanted = region(page, 'Wanted episodes').getByRole('listitem').filter({ hasText: morningLedger.opening.name });
+      await expect(wanted.locator('time')).toHaveText(morningLedger.opening.airDate);
       expect(indexer.searches).toEqual([[String(morningLedger.id), '2025', '01/01', '5000']]);
       await releases.getByRole('button', { name: `Grab release ${tvDailyReleaseTitles['daily-exact']}` }).click();
       await expect.poll(() => stack.nzbfast.adds.length).toBe(1);

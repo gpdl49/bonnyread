@@ -1,18 +1,23 @@
 package catalog
 
 import (
-	"github.com/gpdl49/bonnyread/internal/platform/store"
-
 	"context"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
-	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-
+	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // A series type suggestion is catalog metadata (DOM-016). It is shown to the
@@ -97,8 +102,7 @@ func (suggestion TVSeriesTypeSuggestion) stored(info *ent.SeriesInfo) bool {
 
 // SetTVSeriesType stores the user's series type choice on the series' TV
 // Title, creating the Title if the series has none (DOM-016, MET-021). It
-// only writes the Title: no file is moved or renamed, so published files keep
-// their names and only later imports render with the new type (IMP-097).
+// clears acquisition state tied to the old numbering mode without moving files.
 // changed reports whether the stored type differs from before.
 func SetTVSeriesType(ctx context.Context, tx *store.Tx, seriesID int64, choice title.SeriesType) (changed bool, err error) {
 	catalog := tx.Catalog
@@ -123,5 +127,35 @@ func SetTVSeriesType(ctx context.Context, tx *store.Tx, seriesID int64, choice t
 	if libraryTitle.SeriesType != nil && *libraryTitle.SeriesType == choice {
 		return false, nil
 	}
-	return true, libraryTitle.Update().SetSeriesType(choice).Exec(ctx)
+	placements, err := catalog.TitleSlot.Query().Where(titleslot.TitleIDEQ(libraryTitle.ID)).IDs(ctx)
+	if err != nil {
+		return false, err
+	}
+	slots, err := catalog.ItemSlot.Query().Where(itemslot.TitleSlotIDIn(placements...)).IDs(ctx)
+	if err != nil {
+		return false, err
+	}
+	if err := downloadrow.LockItemSlots(ctx, catalog, slots...); err != nil {
+		return false, err
+	}
+	if err := libraryTitle.Update().SetSeriesType(choice).Exec(ctx); err != nil {
+		return false, err
+	}
+	if _, err := catalog.PendingGrab.Delete().Where(pendinggrab.TitleSlotIDIn(placements...)).Exec(ctx); err != nil {
+		return false, err
+	}
+	searches, err := catalog.TVSearch.Query().Where(tvsearch.ItemSlotIDIn(slots...)).IDs(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, id := range searches {
+		if err := managed.SearchCompleted(ctx, tx, id, "series_type_changed"); err != nil {
+			return false, err
+		}
+	}
+	if _, err := catalog.IndexerSearch.Delete().Where(indexersearch.SearchIDIn(searches...)).Exec(ctx); err != nil {
+		return false, err
+	}
+	_, err = catalog.TVSearch.Delete().Where(tvsearch.ItemSlotIDIn(slots...)).Exec(ctx)
+	return true, err
 }

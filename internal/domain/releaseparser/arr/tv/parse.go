@@ -96,7 +96,10 @@ func Parse(title string) (Release, error) {
 		if len(matches) == 0 {
 			continue
 		}
-		result, ok, err := project(matches, releaseTitle)
+		result, ok, err := project(matches, releaseTitle, simple)
+		if errors.Is(err, releaseparser.ErrAmbiguousTVDate) {
+			return Release{}, err
+		}
 		if errors.Is(err, errInvalidDate) {
 			break
 		}
@@ -159,7 +162,7 @@ func namesQuality(bracket string) bool {
 	return false
 }
 
-func project(matches []*regexp2.Match, releaseTitle string) (Release, bool, error) {
+func project(matches []*regexp2.Match, releaseTitle, simple string) (Release, bool, error) {
 	first := matches[0]
 	seriesName := strings.NewReplacer(".", " ", "_", " ").Replace(value(first, "title"))
 	seriesName = strings.Trim(requestInfoPrefix(seriesName), " ")
@@ -266,13 +269,25 @@ func project(matches []*regexp2.Match, releaseTitle string) (Release, bool, erro
 		if err != nil {
 			return Release{}, false, err
 		}
-		for _, name := range []string{"airyear", "airmonth", "airday"} {
-			last = max(last, end(group(first, name)))
+		start := first.Index + first.Length
+		for _, name := range []string{"airyear", "airmonth", "airday", "shortairmonth", "ambiguousairmonth", "ambiguousairday"} {
+			if dateGroup := group(first, name); dateGroup != nil {
+				start = min(start, dateGroup.Index)
+				switch name {
+				case "airyear", "airmonth", "airday":
+					last = max(last, end(dateGroup))
+				}
+			}
 		}
 		result = Release{AirDate: date, Seasons: []int{0}}
 		if part := value(first, "part"); part != "" {
 			result.AirDatePart, _ = strconv.Atoi(part)
 		}
+		// These indices describe the parser input, including any normalized
+		// short date. Read the suffix there rather than slicing the raw name.
+		simpleRunes := []rune(simple)
+		result.AirDateOffset = len(string(simpleRunes[:start]))
+		result.AirDateSuffix = string(simpleRunes[first.Index+first.Length:])
 	}
 
 	runes := []rune(releaseTitle)
@@ -329,7 +344,7 @@ func airDate(match *regexp2.Match, year int) (string, error) {
 		month, _ = strconv.Atoi(value(match, "ambiguousairmonth"))
 		day, _ = strconv.Atoi(value(match, "ambiguousairday"))
 		if day <= 12 && month <= 12 {
-			return "", errInvalidDate
+			return "", releaseparser.ErrAmbiguousTVDate
 		}
 	case group(match, "shortairmonth") != nil:
 		shortMonth, ok := shortMonths[strings.ToLower(value(match, "shortairmonth"))]

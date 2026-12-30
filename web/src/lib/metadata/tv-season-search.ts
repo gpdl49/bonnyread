@@ -19,6 +19,7 @@ export function aired(episode: Schema['TVEpisode'], now: number) {
  */
 export function seasonSearchBlock(details: Schema['TVSeriesDetails'], season: Schema['TVSeason'], now: number) {
   if (!details.monitoringConfigured) return 'TV monitoring is not configured on this server.';
+  if (details.seriesType.selected === 'daily') return 'Search for a daily episode by its air date.';
   if (details.seriesType.selected !== 'standard') return 'Season search is available for standard numbering only.';
   if (season.number <= 0) return 'Specials cannot be searched as a season.';
   if (!season.episodes.some((episode) => episode.monitored && aired(episode, now))) {

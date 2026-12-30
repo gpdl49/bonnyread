@@ -21,6 +21,8 @@ type EpisodeTarget struct {
 	// local calendar date), never the UTC date of Item.release_at.
 	Daily   bool
 	AirDate string
+	// AirDatePart is set only after the catalogue has resolved that part.
+	AirDatePart int
 }
 
 func (r *run) matchEpisode(title string, target EpisodeTarget) releaseparser.TVReleaseFacts {
@@ -45,6 +47,10 @@ func (r *run) matchEpisode(title string, target EpisodeTarget) releaseparser.TVR
 	parsed, err := timedTVParse(r.c.engine, title)
 	if err != nil {
 		r.unparseable("tv")
+		return releaseparser.TVReleaseFacts{}
+	}
+	if target.Daily && parsed.Structure.AirDatePart != target.AirDatePart {
+		r.add(StageMatch, r.matchCode(), Fail, params)
 		return releaseparser.TVReleaseFacts{}
 	}
 	r.intake(parsed.Attributes)

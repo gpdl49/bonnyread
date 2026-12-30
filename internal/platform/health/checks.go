@@ -93,7 +93,7 @@ func (c StateCheck) Run(ctx context.Context) ([]Issue, error) {
 	switch {
 	case errors.Is(err, storage.ErrWriterActive):
 	case err == nil:
-		_ = lock.Close()
+		_ = storage.UnlockStateDir(lock)
 		issues = append(issues, Issue{Code: CodeWriterLockLost, Severity: SeverityError, Subject: "state",
 			Args: map[string]any{"path": filepath.Join(c.Dir, ".writer.lock")}})
 	default:

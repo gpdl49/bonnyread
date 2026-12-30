@@ -220,8 +220,12 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 			}
 		}
 		opt := tvOptions(base, j.source, now)
+		target, err := snapshot.releaseTarget(j.Release.Title)
+		if err != nil {
+			return result, err
+		}
 		j.decision = snapshot.compiled.Timing(j.decision, evaluation.EvaluateRelease(j.Key, j.IndexerID, j.Release),
-			snapshot.releaseTarget(j.Release.Title), policy, j.window, opt)
+			target, policy, j.window, opt)
 	}
 	for _, j := range judgedAll {
 		j.timed = j.decision
