@@ -212,6 +212,8 @@ type Row struct {
 	MovePending      *bool           `json:"move_pending"`
 	MoveFailed       *string         `json:"move_failed"`
 	MoveSplit        *string         `json:"move_split"`
+	PasswordNeeded   bool            `json:"password_needed"`
+	FailAction       string          `json:"fail_action"`
 	PasswordRequired *bool           `json:"password_required"`
 	UnpackBlockedBy  *string         `json:"unpack_blocked_by"`
 	RetryAt          json.RawMessage `json:"auto_retry_at"`

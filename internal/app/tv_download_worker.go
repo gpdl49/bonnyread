@@ -230,7 +230,7 @@ func (work attempt) observeTV(ctx context.Context, row *ent.Download, client tvO
 	if err != nil {
 		return err
 	}
-	if row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked {
+	if found.Detail != nzbfast.DetailEncrypted && (row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked) {
 		updated, failure, err := work.applyDownloadPolicy(ctx, row, downloads.NZBFastPolicySubject("tv"), nil)
 		if err != nil {
 			return err

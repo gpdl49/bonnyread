@@ -27,7 +27,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/tvimportplan"
 )
 
-var errTVPackPayload = errors.New("TV pack requires the exact settled NZBFast payload")
+var (
+	errTVPackPayload   = errors.New("TV pack requires the exact settled NZBFast payload")
+	errTVPackEncrypted = errors.New("TV pack payload is encrypted")
+)
 
 type tvPackImportArgs struct {
 	GrabID string `json:"grabId" river:"unique"`
@@ -142,7 +145,22 @@ func (worker *tvPackImportWorker) Work(ctx context.Context, job *river.Job[tvPac
 		return err
 	}
 	if len(journal) == 0 {
+		if row.UsenetTarget != "" && row.UsenetTarget != app.nzbfastTarget {
+			return waitForClientTarget(ctx, app.store, fence, job, func(tx *store.Tx) error {
+				if err := work.keys.Check(ctx, tx.SQL); err != nil {
+					return err
+				}
+				return recordBlockedSubmission(ctx, tx, row)
+			})
+		}
 		journal, err = work.plan(ctx, row)
+		if errors.Is(err, errTVPackEncrypted) {
+			return store.Complete(ctx, app.store, fence, job, func(tx *store.Tx) error {
+				return work.changePack(ctx, tx, download.PhaseFailed, nzbfast.DetailEncrypted, func(tx *store.Tx, updated *ent.Download) error {
+					return app.failLockedTVPack(ctx, tx, updated, valueOf(pack.RequesterID))
+				})
+			})
+		}
 		if err != nil {
 			return work.refuseOr(ctx, err)
 		}
@@ -209,6 +227,9 @@ func (work tvPackImportAttempt) plan(ctx context.Context, row *ent.Download) ([]
 	found, err := client.Observe(ctx, row.ID, row.ClientID)
 	if err != nil {
 		return nil, err
+	}
+	if found.Phase == "failed" && found.Detail == nzbfast.DetailEncrypted && found.ClientID == row.ClientID {
+		return nil, errTVPackEncrypted
 	}
 	if found.Phase != "importing" || found.Detail != "history_settled" || found.ClientID != row.ClientID {
 		return nil, errTVPackPayload

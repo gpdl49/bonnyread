@@ -56,6 +56,8 @@ type tvWorkerFixture struct {
 	historyMarker  string
 	historyStorage string
 	historyStatus  string // the finished row's status, Completed by default
+	locked         bool
+	historyDown    bool
 }
 
 func newTVWorkerFixture(t *testing.T, database store.DatabaseConfig) *tvWorkerFixture {
@@ -204,7 +206,7 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 	case "queue":
 		switch f.state {
 		case tvQueued:
-			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading"}],"noofslots":1,"noofslots_total":1}}`, f.marker())
+			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading","password_needed":%t}],"noofslots":1,"noofslots_total":1}}`, f.marker(), f.locked)
 		case tvAmbiguous:
 			fmt.Fprintf(w, `{"queue":{"slots":[{"nzo_id":"NZB-tv","filename":%q,"status":"Downloading"},{"nzo_id":"NZB-other","filename":%q,"status":"Downloading"}],"noofslots":2,"noofslots_total":2}}`, f.marker(), f.marker())
 		case tvHeld:
@@ -215,6 +217,10 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 	case "status":
 		fmt.Fprint(w, `{"status":{"diskspace1":100}}`)
 	case "history":
+		if f.historyDown {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		if f.state != tvFinished {
 			fmt.Fprint(w, `{"history":{"slots":[],"noofslots":0}}`)
 			return
@@ -229,6 +235,9 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 		history := tvNZBFastHistory(marker, storage)
 		if f.historyStatus != "" {
 			history = strings.Replace(history, `"Completed"`, strconv.Quote(f.historyStatus), 1)
+		}
+		if f.locked {
+			history = strings.Replace(history, `"password_required":false`, `"password_required":true,"fail_action":"password"`, 1)
 		}
 		fmt.Fprint(w, history)
 	default:

@@ -193,3 +193,73 @@ func TestIncompleteQueueDoesNotAuthorizeObservation(t *testing.T) {
 		t.Fatal("partial queue was accepted")
 	}
 }
+
+// The source for these synthetic wire rows is NZBFast v1.11.0:
+// api/sabcompat.rs (password_needed, has_password), daemon/history.rs
+// (password_required, fail_action), and daemon/job.rs (finalize_completed_gen).
+func TestNZBFastClassification(t *testing.T) {
+	const marker = "018f29b0-7a50-7afe-aada-7a1bee152001"
+	const absentQueue = `{"queue":{"slots":[],"noofslots":0,"noofslots_total":0}}`
+	const absentHistory = `{"history":{"slots":[],"noofslots":0}}`
+	const queueLock = `{"queue":{"slots":[{"nzo_id":"nzo-a","filename":"` + marker + `","status":"Downloading","password_needed":true}],"noofslots":1,"noofslots_total":1}}`
+	for _, tt := range []struct {
+		name, queue, historyRow, addBody, phase, detail string
+		status                                          int
+		addError                                        error
+	}{
+		{name: "queue locked", queue: queueLock, phase: "failed", detail: DetailEncrypted},
+		{name: "history locked after extraction", historyRow: `"status":"Failed","password_required":true,"fail_action":"password","auto_retry_at":null`, phase: "failed", detail: DetailEncrypted},
+		{name: "older parked lock", historyRow: `"status":"Completed","password_required":true`, phase: "failed", detail: DetailEncrypted},
+		{name: "typed password action", historyRow: `"status":"Failed","fail_action":"password"`, phase: "failed", detail: DetailEncrypted},
+		{name: "generic unpack block", historyRow: `"status":"Completed","has_password":true,"password_required":false,"unpack_blocked_by":"part1.rar","fail_message":"password required to unpack"`, phase: "import_blocked", detail: "unpack_blocked"},
+		{name: "unpack failure", historyRow: `"status":"Failed","fail_kind":"local","fail_action":"path","password_required":false`, phase: "failed", detail: "native_failed"},
+		{name: "native retry pending", historyRow: `"status":"Failed","auto_retry_at":1234,"fail_action":"retry"`, phase: "downloading", detail: "native_retry_pending"},
+		{name: "missing item", phase: "submission_unknown", detail: "marker_absent"},
+		{name: "service unavailable with partial lock evidence", queue: queueLock, status: http.StatusServiceUnavailable},
+		{name: "gateway not found", status: http.StatusNotFound},
+		{name: "unauthorised", status: http.StatusUnauthorized, addError: ErrUncertain},
+		{name: "rejected add", addBody: `{"status":false}`, addError: ErrRejected},
+		{name: "unknown add", addBody: `{"status":true}`, addError: ErrUncertain},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mode := r.URL.Query().Get("mode")
+				if tt.status != 0 && mode != "queue" {
+					w.WriteHeader(tt.status)
+					return
+				}
+				switch mode {
+				case "addfile":
+					_, _ = w.Write([]byte(tt.addBody))
+				case "queue":
+					body := tt.queue
+					if body == "" {
+						body = absentQueue
+					}
+					_, _ = w.Write([]byte(body))
+				case "history":
+					body := absentHistory
+					if tt.historyRow != "" {
+						body = `{"history":{"slots":[{"nzo_id":"nzo-a","name":"` + marker + `",` + tt.historyRow + `}],"noofslots":1}}`
+					}
+					_, _ = w.Write([]byte(body))
+				}
+			}))
+			t.Cleanup(server.Close)
+			client, err := New(server.URL, "fixture")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.addError != nil {
+				if _, err := client.Add(t.Context(), marker, []byte("<nzb/>")); !errors.Is(err, tt.addError) {
+					t.Fatalf("add error = %v, want %v", err, tt.addError)
+				}
+				return
+			}
+			got, err := client.Observe(t.Context(), marker, "")
+			if (err != nil) != (tt.status != 0) || got.Phase != tt.phase || got.Detail != tt.detail {
+				t.Fatalf("observation = %+v, %v, want %s/%s", got, err, tt.phase, tt.detail)
+			}
+		})
+	}
+}
