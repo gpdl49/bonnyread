@@ -985,7 +985,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: PRF-078, PRF-110.
 - Used by: 07-profiles.md.
 
-**OPN-215** (MUST) **Closed 2026-12-29** by the user (D38): P1 uses TVDB numbering only; TheXEM follows after P1. TheXEM wiring and scene-mapping source for P1. D33 decides against a separate scene-mapping repository for P1 because TheXEM and the runtime-fetched datasets cover it. The TheXEM client (`internal/domain/metadata/xem`) and `ApplyXEMMappings` (`internal/platform/store/tv_scene.go`) are tested, but no job or handler calls them, and the scene-mapping dataset has no default repository. A default install therefore parses and searches with TVDB numbering only.
+**OPN-215** (MUST) **Closed 2026-12-29** by the user (D38): P1 uses TVDB numbering only; TheXEM follows after P1. TheXEM wiring and scene-mapping source for P1. D33 decides against a separate scene-mapping repository for P1 because TheXEM and the runtime-fetched datasets cover it. The TheXEM client (`internal/domain/metadata/xem`) and `ApplyXEMMappings` (`internal/domain/metadata/repo/tv_scene.go`) are tested, but no job or handler calls them, and the scene-mapping dataset has no default repository. A default install therefore parses and searches with TVDB numbering only.
 - Question: wire TheXEM before P1 exits, or accept TVDB numbering only for P1?
 - Proposed default: wire it, as RDM-005 and MET-022–024 require.
 - Phase: P1.
