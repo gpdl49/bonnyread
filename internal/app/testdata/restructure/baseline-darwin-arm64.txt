@@ -1515,6 +1515,7 @@
   TestValueEdgesKeepDashAndUnderscore
   TestWrappers
 [internal/domain/naming/service]
+  TestAutomaticRenamePathIndex
 [internal/domain/notifications]
 [internal/domain/profiles]
 [internal/domain/profiles/merge]

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -23,11 +24,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackplacement"
 )
@@ -82,20 +81,30 @@ func (svc *Service) applyAutomaticPlan(ctx context.Context, titleID int64, prefi
 	if err != nil {
 		return err
 	}
-	deferred := false
-	for _, group := range groups {
-		root := svc.openRenameRoot(ctx, group.root)
-		if root == nil {
-			return unavailableRenameRoot(group.root)
+	roots := make(map[string]*automaticRoot)
+	defer func() {
+		for _, root := range roots {
+			_ = root.root.Close()
 		}
-		op, reason, err := svc.planAutomaticGroup(ctx, root, group, plan.Entries, seed)
-		_ = root.Close()
+	}()
+	var retry time.Duration
+	for _, group := range groups {
+		root := roots[group.root]
+		if root == nil {
+			root, err = svc.loadAutomaticRoot(ctx, group.root, plan)
+			if err != nil {
+				return err
+			}
+			roots[group.root] = root
+		}
+		op, reason, wait, err := svc.planAutomaticGroup(ctx, root, group, seed)
 		if err != nil {
 			return err
 		}
 		if reason == "" {
 			owner := prefix + strconv.Itoa(group.entries[0].MediaFileId)
 			err = svc.resumeAutomaticRename(ctx, owner, op, fence)
+			root.applyMoves(op, err == nil)
 			if renameConflict(err) {
 				reason, err = "destination_conflict", nil
 			}
@@ -110,11 +119,13 @@ func (svc *Service) applyAutomaticPlan(ctx context.Context, titleID int64, prefi
 				}
 				reportRenameSkip(ctx, titleID, entry, reason)
 			}
-			deferred = deferred || reason == "seeding" || reason == "import_destination_pending"
+			if wait > 0 && (retry == 0 || wait < retry) {
+				retry = wait
+			}
 		}
 	}
-	if deferred {
-		return river.JobSnooze(time.Minute)
+	if retry > 0 {
+		return river.JobSnooze(retry)
 	}
 	return nil
 }
@@ -149,83 +160,67 @@ func (svc *Service) recordRenameSkip(ctx context.Context, entry RenamePlanEntry,
 	return err
 }
 
-func (svc *Service) planAutomaticGroup(ctx context.Context, root *os.Root, group renameGroup, all []RenamePlanEntry,
-	seed seedFiles) (importing.ImportOpPlan, string, error) {
+func (svc *Service) planAutomaticGroup(ctx context.Context, indexed *automaticRoot, group renameGroup,
+	seed seedFiles) (importing.ImportOpPlan, string, time.Duration, error) {
 	var plan importing.ImportOpPlan
 	catalog := svc.store.Catalog
-	catalogFiles, err := catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(group.root)).
-		Select(catalogfile.FieldID, catalogfile.FieldPath).All(ctx)
-	if err != nil {
-		return plan, "", err
-	}
-	extraPaths, err := catalog.CatalogFileExtra.Query().Where(
-		catalogfileextra.HasFileWith(catalogfile.RootFolderIDEQ(group.root))).
-		Select(catalogfileextra.FieldID, catalogfileextra.FieldPath).All(ctx)
-	if err != nil {
-		return plan, "", err
-	}
-
-	dirs := make(map[string][]fs.DirEntry)
-	moving := make(map[int64]bool, len(group.entries))
-	for _, entry := range group.entries {
-		moving[int64(entry.MediaFileId)] = true
-	}
+	root, dirs := indexed.root, indexed.dirs
 	caseFolder := group.folder.From != "" && placement.LibraryPathKey(group.folder.From) == placement.LibraryPathKey(group.folder.To)
+	if caseFolder {
+		for _, entry := range group.entries {
+			defer indexed.files.hide(int64(entry.MediaFileId))()
+		}
+	}
 	diskDestination := func(proposed string) string {
 		if rest, ok := strings.CutPrefix(proposed, group.folder.To+"/"); caseFolder && ok {
 			return group.folder.From + "/" + rest
 		}
 		return proposed
 	}
+	var retry time.Duration
 	for i, entry := range group.entries {
 		if entry.Folder != nil && *entry.Folder != group.folder {
-			return plan, "folder_conflict", nil
+			return plan, "folder_conflict", 0, nil
 		}
-		for _, other := range all {
-			if other.MediaFileId != entry.MediaFileId && other.RootId == entry.RootId && other.Status == Rename &&
-				conflictingNamingPaths(entry.ProposedPath, other.ProposedPath) {
-				return plan, "destination_conflict", nil
-			}
+		id := int64(entry.MediaFileId)
+		except := id
+		if caseFolder {
+			except = 0 // The group's current paths are already hidden.
 		}
-		for _, other := range catalogFiles {
-			if other.ID != int64(entry.MediaFileId) && (!caseFolder || !moving[other.ID]) &&
-				conflictingNamingPaths(entry.ProposedPath, other.Path) {
-				return plan, "destination_conflict", nil
-			}
+		if indexed.files.conflicts(entry.ProposedPath, except) || indexed.wants.conflicts(entry.ProposedPath, id) {
+			return plan, "destination_conflict", 0, nil
 		}
 		diskEntry := entry
 		diskEntry.ProposedPath = diskDestination(entry.ProposedPath)
 		collision, err := renameDiskCollision(ctx, root.FS(), dirs, diskEntry)
 		if err != nil {
-			return plan, "", err
+			return plan, "", 0, err
 		}
 		if collision {
-			return plan, "destination_conflict", nil
+			return plan, "destination_conflict", 0, nil
 		}
 
 		piece, err := svc.planRenameOperation(ctx, root, entry)
 		if renameConflict(err) || errors.Is(err, fs.ErrNotExist) {
-			return plan, "source_or_destination_conflict", nil
+			return plan, "source_or_destination_conflict", 0, nil
 		}
 		if err != nil {
-			return plan, "", err
+			return plan, "", 0, err
 		}
 		for _, move := range piece.Moves {
 			info, err := root.Lstat(filepath.FromSlash(move.From))
 			if err != nil {
-				return plan, "", err
+				return plan, "", 0, err
 			}
-			if seed.contains(move.FileID, info) {
-				return plan, "seeding", nil
-			}
+			retry = max(retry, seed.retryAfter(move.FileID, info))
 			if move.ExtraID != 0 {
 				extra := RenamePlanEntry{CurrentPath: move.From, ProposedPath: diskDestination(move.To)}
 				collision, err := renameDiskCollision(ctx, root.FS(), dirs, extra)
 				if err != nil {
-					return plan, "", err
+					return plan, "", 0, err
 				}
 				if collision {
-					return plan, "destination_conflict", nil
+					return plan, "destination_conflict", 0, nil
 				}
 			}
 		}
@@ -236,25 +231,29 @@ func (svc *Service) planAutomaticGroup(ctx context.Context, root *os.Root, group
 		}
 	}
 
+	if retry > 0 {
+		return plan, "seeding", retry, nil
+	}
+
 	oldPaths := make([]string, 0, len(plan.Moves))
-	movingExtras := make(map[int64]bool)
-	for _, move := range plan.Moves {
-		if move.ExtraID != 0 {
-			movingExtras[move.ExtraID] = true
+	if caseFolder {
+		for _, move := range plan.Moves {
+			if move.ExtraID != 0 {
+				defer indexed.extras.hide(move.ExtraID)()
+			}
 		}
 	}
-	for i, move := range plan.Moves {
-		for _, prior := range plan.Moves[:i] {
-			if conflictingNamingPaths(move.To, prior.To) || conflictingNamingPaths(move.From, prior.From) {
-				return plan, "destination_conflict", nil
-			}
+	from, to := newNamingPaths(), newNamingPaths()
+	for _, move := range plan.Moves {
+		except := move.ExtraID
+		if caseFolder {
+			except = 0
 		}
-		for _, extra := range extraPaths {
-			if extra.ID != move.ExtraID && (!caseFolder || !movingExtras[extra.ID]) &&
-				conflictingNamingPaths(move.To, extra.Path) {
-				return plan, "destination_conflict", nil
-			}
+		if from.conflicts(move.From) || to.conflicts(move.To) || indexed.extras.conflicts(move.To, except) {
+			return plan, "destination_conflict", 0, nil
 		}
+		from.change(move.From, 1)
+		to.change(move.To, 1)
 		oldPaths = append(oldPaths, move.From)
 	}
 	if group.folder.From != "" {
@@ -268,21 +267,18 @@ func (svc *Service) planAutomaticGroup(ctx context.Context, root *os.Root, group
 				),
 			).Exist(ctx)
 			if err != nil {
-				return plan, "", err
+				return plan, "", 0, err
 			}
 			if pending {
-				return plan, "import_destination_pending", nil
+				return plan, "import_destination_pending", time.Minute, nil
 			}
 		}
-		slots, err := catalog.TitleSlot.Query().Where(titleslot.RootFolderIDEQ(group.root),
-			titleslot.IDNEQ(group.folder.SlotID)).Select(titleslot.FieldPath).All(ctx)
+		folderTaken, err := svc.automaticFolderCollision(ctx, indexed, group)
 		if err != nil {
-			return plan, "", err
+			return plan, "", 0, err
 		}
-		for _, slot := range slots {
-			if slot.Path != "." && conflictingNamingPaths(group.folder.To, slot.Path) {
-				return plan, "folder_conflict", nil
-			}
+		if folderTaken {
+			return plan, "folder_conflict", 0, nil
 		}
 		// Every file in the old folder must be in this journal. Existing
 		// destination folders belong to their current contents or titles.
@@ -295,58 +291,76 @@ func (svc *Service) planAutomaticGroup(ctx context.Context, root *os.Root, group
 			})
 		}
 		if err != nil {
-			return plan, "", err
+			return plan, "", 0, err
 		}
 		if collision {
-			return plan, "folder_conflict", nil
+			return plan, "folder_conflict", 0, nil
 		}
 		if err := placement.VerifyFolderContents(root, group.folder.From, oldPaths); err != nil {
 			if errors.Is(err, placement.ErrConflict) {
-				return plan, "unmanaged_folder_contents", nil
+				return plan, "unmanaged_folder_contents", 0, nil
 			}
-			return plan, "", err
+			return plan, "", 0, err
 		}
 		if caseFolder {
 			plan.RenameFolderKey, err = placement.RenameFolderKey(root, group.folder.From)
 			if err != nil {
-				return plan, "", err
+				return plan, "", 0, err
 			}
 			if plan.RenameFolderKey == "" {
-				return plan, "folder_identity_unavailable", nil
+				return plan, "folder_identity_unavailable", 0, nil
 			}
 		}
 		plan.RenameSlotID, plan.RenameFolderFrom, plan.RenameFolderTo = group.folder.SlotID, group.folder.From, group.folder.To
 		plan.KeepDir = path.Dir(group.folder.From)
 	}
 	plan.EffectID = uuid.NewString()
-	return plan, "", nil
+	return plan, "", 0, nil
+}
+
+type seedPayload struct {
+	info fs.FileInfo
+	wait time.Duration
 }
 
 type seedFiles struct {
-	payloads []fs.FileInfo
-	shared   map[int64]bool
+	payloads []seedPayload
+	shared   map[int64]time.Duration
 }
 
-func (seed seedFiles) contains(id int64, info fs.FileInfo) bool {
-	if seed.shared[id] {
-		return true
-	}
+func (seed seedFiles) retryAfter(id int64, info fs.FileInfo) time.Duration {
+	wait := seed.shared[id]
 	for _, source := range seed.payloads {
-		if os.SameFile(info, source) {
-			return true
+		if os.SameFile(info, source.info) {
+			wait = max(wait, source.wait)
 		}
 	}
-	return false
+	return wait
+}
+
+func seedingRetry(row *ent.Download) time.Duration {
+	if obligation := row.SeedObligation; obligation != nil {
+		observed := value(row.TorrentObservation)
+		if row.TorrentObservation != nil && seeding.Met(*obligation, observed.Ratio, observed.SeedingSeconds) {
+			return 0
+		}
+		left := seeding.Remain(*obligation, observed.Ratio, observed.SeedingSeconds)
+		if left.Seconds > 0 {
+			return time.Duration(min(left.Seconds, int64(math.MaxInt64)/int64(time.Second))) * time.Second
+		}
+	}
+	return time.Hour
 }
 
 func (svc *Service) seedingFiles(ctx context.Context) (seedFiles, error) {
-	result := seedFiles{shared: make(map[int64]bool)}
+	result := seedFiles{shared: make(map[int64]time.Duration)}
 	catalog := svc.store.Catalog
 	rows, err := catalog.Download.Query().Where(download.RetentionIn(download.RetentionActive, download.RetentionSeeding)).All(ctx)
 	if err != nil || len(rows) == 0 {
 		return result, err
 	}
 	var ids []string
+	waits := make(map[string]time.Duration, len(rows))
 	var downloadRoot *os.Root
 	if svc.downloadDir != "" {
 		downloadRoot, err = os.OpenRoot(svc.downloadDir)
@@ -357,7 +371,7 @@ func (svc *Service) seedingFiles(ctx context.Context) (seedFiles, error) {
 			defer downloadRoot.Close()
 		}
 	}
-	addSource := func(name string) error {
+	addSource := func(name string, wait time.Duration) error {
 		if downloadRoot == nil || name == "" {
 			return nil
 		}
@@ -366,17 +380,18 @@ func (svc *Service) seedingFiles(ctx context.Context) (seedFiles, error) {
 			return nil
 		}
 		if err == nil && info.Mode().IsRegular() {
-			result.payloads = append(result.payloads, info)
+			result.payloads = append(result.payloads, seedPayload{info: info, wait: wait})
 		}
 		return err
 	}
 	for _, row := range rows {
-		if row.SeedObligation != nil && row.TorrentObservation != nil &&
-			seeding.Met(*row.SeedObligation, row.TorrentObservation.Ratio, row.TorrentObservation.SeedingSeconds) {
+		wait := seedingRetry(row)
+		if wait == 0 {
 			continue
 		}
+		waits[row.ID] = wait
 		ids = append(ids, row.ID)
-		if err := addSource(row.SourcePath); err != nil {
+		if err := addSource(row.SourcePath, wait); err != nil {
 			return result, err
 		}
 	}
@@ -384,19 +399,20 @@ func (svc *Service) seedingFiles(ctx context.Context) (seedFiles, error) {
 		return result, nil
 	}
 	files, err := catalog.CatalogFile.Query().Where(catalogfile.DownloadIDIn(ids...),
-		catalogfile.TransferIn(catalogfile.TransferInPlace, catalogfile.TransferHardlink)).IDs(ctx)
+		catalogfile.TransferIn(catalogfile.TransferInPlace, catalogfile.TransferHardlink)).
+		Select(catalogfile.FieldID, catalogfile.FieldDownloadID).All(ctx)
 	if err != nil {
 		return result, err
 	}
-	for _, id := range files {
-		result.shared[id] = true
+	for _, file := range files {
+		result.shared[file.ID] = waits[*file.DownloadID]
 	}
 	packs, err := catalog.TVPackPlacement.Query().Where(tvpackplacement.DownloadIDIn(ids...)).All(ctx)
 	if err != nil {
 		return result, err
 	}
 	for _, file := range packs {
-		if err := addSource(file.SourcePath); err != nil {
+		if err := addSource(file.SourcePath, waits[file.DownloadID]); err != nil {
 			return result, err
 		}
 	}

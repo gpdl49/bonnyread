@@ -320,6 +320,7 @@ func TestAutomaticRenameWaitsForSeedingAndHonorsRenameOff(t *testing.T) {
 				writeLibraryFiles(t, root.Path, from)
 				dl := db.Catalog.Download.Create().SetID("seeding-fixture").SetReleaseTitle("Fixture").SetReleaseID("fixture").
 					SetNzbURL("https://fixture.invalid/download").SetPhase(download.PhaseImported).SetRetention(download.RetentionSeeding)
+				wait := time.Hour
 				transfer := catalogfile.TransferCopy
 				if mode == "same inode" {
 					if err := os.Link(filepath.Join(root.Path, from), filepath.Join(f.app.downloadDir, "payload.mkv")); err != nil {
@@ -328,6 +329,9 @@ func TestAutomaticRenameWaitsForSeedingAndHonorsRenameOff(t *testing.T) {
 					dl.SetSourcePath("payload.mkv")
 				} else {
 					transfer = catalogfile.TransferInPlace
+					dl.SetSeedObligation(&model.SeedObligation{Mode: model.SeedTimeOnly, MinSeconds: 4 * 3600}).
+						SetTorrentObservation(&model.TorrentObservation{SeedingSeconds: 3600})
+					wait = 3 * time.Hour
 				}
 				dl.ExecX(ctx)
 				var file *ent.CatalogFile
@@ -353,7 +357,23 @@ func TestAutomaticRenameWaitsForSeedingAndHonorsRenameOff(t *testing.T) {
 					t.Fatalf("jobs = %d", len(jobs))
 				}
 				startRenameQueue(t, db)
-				runRenameJob(t, db, jobs[0].ID, rivertype.JobStateScheduled)
+				for range 2 {
+					started := time.Now()
+					runRenameJob(t, db, jobs[0].ID, rivertype.JobStateScheduled)
+					job, err := db.Queue.JobGet(ctx, jobs[0].ID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if job.AttemptedAt != nil {
+						started = *job.AttemptedAt
+					}
+					if delay := job.ScheduledAt.Sub(started); delay < wait-time.Second || delay > wait+5*time.Second {
+						t.Fatalf("seeding retry delay = %v, want %v", delay, wait)
+					}
+					if job.Attempt != jobs[0].Attempt || job.MaxAttempts != 25 {
+						t.Fatalf("snooze spent an attempt: got %d/%d, started at %d/25", job.Attempt, job.MaxAttempts, jobs[0].Attempt)
+					}
+				}
 				awaitRenameFixture(t, func() bool {
 					return db.Catalog.AuditEvent.Query().Where(auditevent.ActionEQ("library.rename"),
 						auditevent.TargetIDEQ(strconv.FormatInt(file.ID, 10)), auditevent.OutcomeEQ(auditevent.OutcomeDenied)).ExistX(ctx)

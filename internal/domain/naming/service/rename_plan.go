@@ -68,7 +68,7 @@ func (svc *Service) renamePlan(ctx context.Context) (RenamePlan, error) {
 			_ = root.Close()
 		}
 	}()
-	directories := make(map[string]map[string][]fs.DirEntry)
+	directories := make(map[string]renameDirectories)
 	for index := range plan.Entries {
 		entry := &plan.Entries[index]
 		if entry.Status != Rename {
@@ -93,7 +93,7 @@ func (svc *Service) renamePlan(ctx context.Context) (RenamePlan, error) {
 				return RenamePlan{}, problem(503, "source_unavailable", "The library root "+rootID+" is unavailable.")
 			}
 			opened[rootID] = root
-			directories[rootID] = make(map[string][]fs.DirEntry)
+			directories[rootID] = make(renameDirectories)
 		}
 		collision, err := renameDiskCollision(ctx, root.FS(), directories[rootID], *entry)
 		if err != nil {
@@ -164,7 +164,7 @@ func conflictingNamingPaths(left, right string) bool {
 	return true
 }
 
-func renameDiskCollision(ctx context.Context, tree fs.FS, directories map[string][]fs.DirEntry, entry RenamePlanEntry) (bool, error) {
+func renameDiskCollision(ctx context.Context, tree fs.FS, directories renameDirectories, entry RenamePlanEntry) (bool, error) {
 	parts := strings.Split(entry.ProposedPath, "/")
 	parent := "."
 	for index, part := range parts {
@@ -173,27 +173,28 @@ func renameDiskCollision(ctx context.Context, tree fs.FS, directories map[string
 		}
 		entries, cached := directories[parent]
 		if !cached {
-			var err error
-			entries, err = fs.ReadDir(tree, parent)
+			listing, err := fs.ReadDir(tree, parent)
 			if errors.Is(err, fs.ErrNotExist) {
 				return false, nil
 			}
 			if err != nil {
 				return false, err
 			}
+			entries = make(map[string][]renameDirEntry, len(listing))
+			for _, disk := range listing {
+				key := placement.LibraryPathKey(disk.Name())
+				entries[key] = append(entries[key], renameDirEntry{name: disk.Name(), mode: disk.Type()})
+			}
 			directories[parent] = entries
 		}
 		key := placement.LibraryPathKey(part)
 		found := false
-		for _, existing := range entries {
-			if placement.LibraryPathKey(existing.Name()) != key {
-				continue
-			}
+		for _, existing := range entries[key] {
 			if index == len(parts)-1 {
-				if !existing.Type().IsRegular() || filepath.ToSlash(filepath.Join(parent, existing.Name())) != entry.CurrentPath {
+				if !existing.mode.IsRegular() || filepath.ToSlash(filepath.Join(parent, existing.name)) != entry.CurrentPath {
 					return true, nil
 				}
-			} else if existing.Name() != part || !existing.IsDir() {
+			} else if existing.name != part || !existing.mode.IsDir() {
 				return true, nil
 			}
 			found = true
