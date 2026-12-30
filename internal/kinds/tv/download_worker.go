@@ -160,6 +160,9 @@ func (work *DownloadAttempt) submitTV(ctx context.Context, row *ent.Download, cl
 // PermanentFetchFailure returns the failure detail for an error that no
 // retry can clear, or "".
 func PermanentFetchFailure(err error) string {
+	if downloads.ReleaseUnavailable(err) {
+		return downloads.DetailReleaseUnavailable
+	}
 	if errors.Is(err, managed.ErrTorrentClientUnavailable) {
 		return "protocol_unsupported"
 	}

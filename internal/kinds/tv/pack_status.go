@@ -252,7 +252,7 @@ func tvPackRecoveryReason(row *ent.Download, progress tvPackImportProgress) stri
 		"duplicate_acknowledged", "external_or_unresolved_original", "password_required", "unpack_blocked",
 		"move_failed", "incomplete_history", "add_rejected", "native_failed", "submission_revalidation_refused",
 		"downloader_settings_unverified", "indexer_settings_changed", "indexer_budget_denied", "nzb_fetch_unavailable",
-		"download_space_insufficient":
+		"download_space_insufficient", downloads.DetailReleaseUnavailable:
 		return row.Detail
 	}
 	switch row.Phase {

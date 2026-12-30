@@ -2,6 +2,7 @@
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { APIError, createAPI, read, type Schema } from '$lib/api';
+  import { releaseUnavailableLabel } from '$lib/workflow-labels';
   import { acquisitionError, supportsTVOperation, tvCommand } from './tv-acquisition';
   import { episodeList } from './tv-season-search';
 
@@ -80,6 +81,7 @@
     indexer_settings_changed: 'Indexer settings changed after reservation. Ask an administrator to review the current indexer configuration.',
     indexer_budget_denied: 'The indexer request budget blocked submission. Ask an administrator to check the indexer’s budget and reset time.',
     nzb_fetch_unavailable: 'The release could not be retrieved. Ask an administrator to check the indexer’s availability and access.',
+    release_unavailable: releaseUnavailableLabel,
     download_space_insufficient: 'The download destination had insufficient free space. Ask an administrator to check available space.'
   };
 
