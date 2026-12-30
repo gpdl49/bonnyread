@@ -282,8 +282,16 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 		return Transfer{}, ErrConflict
 	case err == nil:
 		var original os.FileInfo
+		var sourceWitness model.FileWitness
 		if source, err := openDirectory(roots.downloads, filepath.Dir(effect.Source), false); err == nil {
 			original, _ = source.Lstat(filepath.Base(effect.Source))
+			if original != nil {
+				sourceWitness, err = ReadWitness(source, filepath.Base(effect.Source))
+				if err != nil {
+					source.Close()
+					return Transfer{}, err
+				}
+			}
 			source.Close()
 		}
 		if effect.BeforePublish != nil {
@@ -300,6 +308,7 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 				return selected.Transfer, finishJournalPublication(ctx, target, destination, selected.Name, effect.Fingerprint, effect.Journal)
 			}
 			transfer := replayedTransfer(effect, original, published)
+			transfer.SourceWitness, transfer.PublishedWitness = sourceWitness, publicationWitness
 			if err := effect.Journal.Select(StagedTransfer{Transfer: transfer}); err != nil {
 				return Transfer{}, err
 			}
@@ -308,7 +317,9 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 			}
 			return transfer, effect.Journal.Published()
 		}
-		return replayedTransfer(effect, original, published), nil
+		transfer := replayedTransfer(effect, original, published)
+		transfer.SourceWitness, transfer.PublishedWitness = sourceWitness, publicationWitness
+		return transfer, nil
 	case !errors.Is(err, fs.ErrNotExist):
 		return Transfer{}, err
 	}
@@ -692,16 +703,22 @@ func inspect(ctx context.Context, root *os.Root, name string) (Fingerprint, erro
 	return copyFingerprint(ctx, io.Discard, reader)
 }
 
+type contentReadCounterKey struct{}
+
 func copyFingerprint(ctx context.Context, target io.Writer, source io.Reader) (Fingerprint, error) {
 	digest := sha256.New()
 	destination := io.MultiWriter(target, digest)
 	buffer := make([]byte, 128<<10)
 	var size int64
+	countRead, _ := ctx.Value(contentReadCounterKey{}).(func(int))
 	for {
 		if err := ctx.Err(); err != nil {
 			return Fingerprint{}, err
 		}
 		count, readErr := source.Read(buffer)
+		if countRead != nil {
+			countRead(count)
+		}
 		written, err := destination.Write(buffer[:count])
 		if err != nil {
 			return Fingerprint{}, err

@@ -44,6 +44,39 @@ func StageLibraryMove(ctx context.Context, root *os.Root, id, from, to string, w
 	return syncDirectory(dir)
 }
 
+// VerifyLibraryMoveSource checks the path about to retire. When a remount
+// changed its identity, the operation's stage can still prove that the old
+// name refers to the same file.
+func VerifyLibraryMoveSource(ctx context.Context, root *os.Root, id, from, to string, want Fingerprint, saved model.FileWitness) error {
+	from, to = filepath.FromSlash(from), filepath.FromSlash(to)
+	if !effectID(id) || !safeRelative(from) || to != "" && !safeRelative(to) {
+		return ErrConflict
+	}
+	retired := RetiredName(from, id)
+	if _, err := root.Lstat(retired); err == nil {
+		return VerifyWitness(ctx, root, retired, want, &saved, true)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	err := VerifyWitness(ctx, root, from, want, &saved, false)
+	if err == nil || !errors.Is(err, ErrConflict) || to == "" {
+		return err
+	}
+	stage := libraryMoveStage(id, to)
+	if err := VerifyWitness(ctx, root, stage, want, &saved, true); err != nil {
+		return err
+	}
+	before, err := root.Lstat(from)
+	if err != nil {
+		return err
+	}
+	selected, err := root.Lstat(stage)
+	if err != nil || !os.SameFile(before, selected) {
+		return errors.Join(ErrConflict, err)
+	}
+	return nil
+}
+
 func PublishLibraryMove(ctx context.Context, root *os.Root, id, to string, want Fingerprint, saved model.FileWitness) error {
 	to = filepath.FromSlash(to)
 	if !effectID(id) || !safeRelative(to) {

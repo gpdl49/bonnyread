@@ -166,14 +166,7 @@ func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, 
 	if op.row.State == importop.StateTransformed {
 		for _, move := range plan.Moves {
 			old := filepath.FromSlash(move.From)
-			retired := placement.RetiredName(old, op.row.ID)
-			if _, err := root.Lstat(retired); errors.Is(err, fs.ErrNotExist) {
-				retired = old
-			} else if err != nil {
-				return err
-			}
-			saved := move.Witness
-			if err := placement.VerifyWitness(ctx, root, retired, move.Fingerprint, &saved, retired != old); err != nil {
+			if err := placement.VerifyLibraryMoveSource(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint, move.Witness); err != nil {
 				return err
 			}
 			suppress(plan.RootID, move.From)
