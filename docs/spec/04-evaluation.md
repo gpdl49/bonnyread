@@ -171,6 +171,8 @@ _Source: design/evaluation.md §1.2, §3.5; D10._
 
 **EVL-029** (MUST) Language aggregation **MUST** follow Sonarr `AggregateLanguages.cs:25-135`: indexer-declared languages win; languages that appear only inside the episode title are dropped; `MULTI` expands through the indexer's `multi_languages` setting; an unknown language falls back to the Item's original language. _Source: design/evaluation.md §1.2._
 
+_Status._ `TestVideoPolicyFacts` covers movie, episode and pack facts: declared languages take precedence, episode-title-only languages are ignored, `MULTI` expands per indexer and unknown language falls back to the original. Stored evidence carries those facts into import.
+
 **EVL-030** (MUST) Every fact **MUST** carry whether it is known separately from its value. A missing Release `size` (null, ACQ-060), an announce field that was not announced, or a flag a plain feed cannot carry **MUST** be `Unknown`, which is distinct from a known empty value. _Source: design/evaluation.md §3.8._
 
 ### 3.5 Canonical quality model
@@ -252,6 +254,8 @@ _Source: design/evaluation.md §1.4._
 
 **EVL-051** (MUST) Evaluation **MUST** read profiles only through the `07-profiles.md` read interface (PRF-088), as a per-kind snapshot keyed by generation, and **MUST** compile it off the hot path into `CompiledRules{generation}` swapped atomically on `profiles.changed` (PRF-087). In-flight evaluations finish on the old generation; every decision **MUST** record the generation used. _Source: design/evaluation.md §3.17._
 
+_Status._ Video decisions record the policy generation. A reservation detects stale evaluation and affected held candidates are re-evaluated (`TestVideoPolicyEditRefusesGrabFromOlderSnapshot`, `TestVideoPolicyEditResolvesTVHolds`). This does not implement a universal atomically swapped CompiledRules cache compiled off the hot path.
+
 **EVL-052** (MUST) The compiled profile for a slot **MUST** contain: family; ordered quality items with group structure (items in one group are equal for upgrade purposes); allowed set; cutoff; `upgrades_allowed`; per-CF scores already resolved for the slot's score domain through the fallback chain (PRF-081 and §3.14 of `07-profiles.md`); `min_cf_score`, `upgrade_until_score`, `upgrade_score_increment`; the language gate; size definitions; the resolved delay policy (§3.12); and the propers policy (§3.10). Evaluation **MUST NOT** interpret PCD `arr_type`. [OPN-059] _Source: design/evaluation.md §3.9; design/profiles.md §3.8.1._
 
 **EVL-053** (MUST) A slot's score **MUST** be the dot product of the shared CF match set with the slot's score vector. CF matching is computed once per Facts; only the dot product is per slot. _Source: design/evaluation.md §3.9._
@@ -304,7 +308,7 @@ _Source: design/evaluation.md §1.6._
 
 **EVL-067** (MUST) When a candidate is accepted as an upgrade over an InFlight incumbent and is committed, the superseded Download's disposition **MUST** be decided by `05-downloads.md`; evaluation emits `GrabSupersedes{download_id}` in the grab transaction. _Source: D41; design/downloads.md §6 Q2; open-issues.md Group C._
 
-_Status (2026-12-29):_ Per-target supersession is P1 (D41), decided, not built yet.
+_Status, EVL-067 and EVL-092–094._ Accepted movie and TV replacements write `grab_supersedes` in the reservation transaction and settle only covered pending targets. A running pack cannot be split. A new pack may still reserve eligible targets if another target is already importing. Published torrent blackhole items cannot be superseded. See `TestSupersessionTVKeepsOtherTarget`, `TestSupersessionPackDropsImportingTarget` and `internal/domain/downloads/supersession.go`. Cross-title pack partitioning and the universal resolver contract for dropped targets remain partial.
 
 ### 3.10 Propers, repacks and anime versions
 
@@ -327,6 +331,8 @@ _D38 (P1):_ Single episodes and season packs **MUST** support quality upgrades. 
 ### 3.12 Delay and pending holds
 
 **EVL-073** (MUST) The delay policy **MUST** be persisted profile data: a `DelayProfile` (PCD `delay_profiles` shape with the extension-schema additions: per-protocol delays in seconds including DDL, preferred protocol, only-protocol, `bypass_if_highest_quality`, `bypass_if_above_custom_format_score` with its minimum), attached to the quality profile with a per-slot override, stored and resolved per `07-profiles.md` PRF-073. Autograb rules carry their own delay reference. [OPN-113] _Source: D20; open-issues.md B3; design/evaluation.md §3.14._
+
+_Status._ Movie, episode and pack evaluation share persisted delay settings and precedence. `TestVideoPolicyFacts` checks the profile, slot and TitleSlot choices and score bypass; `TestVideoPolicyEditResolvesTVHolds` checks policy edits. Tag-scoped matching, DDL delay enforcement and later autograb-rule bindings remain outside the current video path.
 
 **EVL-074** (MUST) Delay semantics **MUST** follow Sonarr `DelaySpecification.cs:32-115`: a user-invoked search skips the delay; the delay is per protocol; it is bypassed (a) for a revision upgrade of an existing File on the preferred protocol when the propers policy is `PreferAndUpgrade`, (b) with `bypass_if_highest_quality` when the quality is ≥ the last allowed quality and the protocol is preferred, (c) with `bypass_if_above_custom_format_score` when score ≥ the minimum and the protocol is preferred. _Source: design/evaluation.md §1.8._
 
@@ -411,7 +417,7 @@ _Source: design/evaluation.md §3.16; D14; A4._
 _Status, EVL-093 and D38._
 
 - **Movies:** RSS, IRC and automatic and backlog searches use the movie reservation path.
-- **TV:** eligible scheduled and backlog searches, fulfilment searches and RSS can reserve and start downloads. `TestTVAutomaticIndexerImport` and `TestTVDailyAutomaticIndexerImport` exercise Newznab, Torznab, Cardigann and generic RSS fixtures. Standard series use episode numbering and daily series use local air date, one episode at a time. Whole-year packs are unsupported. The current pack grab path accepts Usenet only (`internal/kinds/tv/pack_grab.go)). First-version torrent season-pack scope remains open.
+- **TV:** eligible scheduled and backlog searches, fulfilment searches and RSS can reserve and start downloads. `TestTVAutomaticIndexerImport` and `TestTVDailyAutomaticIndexerImport` exercise Newznab, Torznab, Cardigann and generic RSS fixtures. Standard series use episode numbering and daily series use local air date, one episode at a time. Whole-year packs are unsupported. The current pack grab path accepts Usenet only (`internal/kinds/tv/pack_grab.go`). First-version torrent season-pack scope remains open.
 - **Reservation:** interactive and automatic TV commits serialize on shared slot state (`TestTVInteractiveAndAutomaticGrabRace`, `TestTVRSSRaceAcrossIndexers`). This is partial for EVL-093: the movie and TV implementations do not all use one `grab.Reserve` entry point. TV IRC and the IRC grab lease fence remain separate work (D36, D38).
 - **Reporting (OPN-209):** search completion records its grab or join IDs. Hold resolution later does not append those IDs to the original search.
 

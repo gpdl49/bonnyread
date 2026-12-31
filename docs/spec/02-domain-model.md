@@ -8,7 +8,7 @@ This file defines the shared domain entities of bonnyread: the metadata-owned **
 - DOM-107: `ItemLink`, `EntityLink` and `ItemRelation` are missing. `Edition` and `Track` exist as schema only.
 - DOM-019: movie dates and release status are projected from TMDb. Collections and person links follow the later-phase scope in this requirement.
 - DOM-073: a Follow admits `all` and monitors `all` or `none`; the other policies are missing.
-- DOM-083: `search_hold` is not modelled. DOM-085: there is no `library.unmonitor_on_delete` setting.
+- DOM-083 and DOM-085: deliberate file deletion can hold or unmonitor the affected slot, and late TV follow members can enter with a search hold. Single-file deletion and the auto-unmonitor setting are API-only (`TestDeliberateFileDeletion`, `TestLateFollowMembersAreHeld`).
 - DOM-091: the `caught_up` notice has no setting, so it is never sent.
 - DOM-111: a `MediaServer` can only be `plex`, `jellyfin` or `emby`. Kodi refresh is a notification target instead.
 
@@ -217,6 +217,8 @@ _Status._ `TestTVRSSSpecialOutsideWanted` covers RSS grabbing of a hand-monitore
 
 **DOM-055** (MUST) Removing a Title **MUST** delete its TitleSlots, ItemSlots, Follows and non-request Intents, withdraw its request Intents, and either delete its files or keep them as unmapped MediaFiles (FileLinks removed, `title` cleared), as the user chooses. The user **MAY** add an `Exclusion(applies_to=both)` in the same action. _Source: design/library.md §3.7 ("removed with exclusion")._
 
+_Status._ `TestRemoveTitle` verifies slot and follow cleanup, request withdrawal, detached download references, retained unmapped files and optional exclusion. `TestImportListAPI` covers the title-removal API’s `deleteFiles` choice and an exclusion in the same operation.
+
 ### 2.8 Media files and links
 
 **DOM-056** (MUST) A `MediaFile` **MUST** be stored as `(root_folder_id, rel_path)`, unique together, where `rel_path` is relative to the root folder. Absolute paths **MUST NOT** be stored. Moving or remapping a root is one RootFolder row update. _Source: A12; design/import.md §3.3._
@@ -315,6 +317,8 @@ _Source: design/library.md §3.4; O6; O12; O13._
 
 **DOM-081** (MUST) **Invariant M.** `ItemSlot.monitored` **MUST** change only through: (a) a user action; (b) fulfilment of an intent (one-shot preset) or list retraction (DOM-094); (c) a follow's policy applied to **newly appearing** members; (d) auto-unmonitor on file deletion (DOM-085). Metadata refresh **MUST NOT** change an existing flag. Each change **MUST** emit `ItemSlotMonitoringChanged{item, slot, old, new, cause}`. _Source: O7; design/library.md §3.1._
 
+_Status._ Deleting a slot’s last covering file with auto-unmonitor enabled updates monitoring and writes the monitoring change event. Other covered slots stay monitored (`TestDeliberateFileDeletion`). A refresh preserves existing monitoring (`internal/kinds/tv/catalog/tv_refresh_monitor_test.go`).
+
 **DOM-082** (MUST) Add-time presets **MUST** be one-shot predicates over the title's current members for one slot, applied by intent fulfilment or a user bulk action:
 
 | Preset | Predicate P(item) | Follows created |
@@ -334,9 +338,13 @@ Comics support `all`, `missing`, `none`. Setting a season follow and its episode
 
 **DOM-083** (MUST) On a title's first expansion the preset **MUST** govern. On later refreshes of a containment follow (series, artist, author, volume), members with `release_at < now − 14 days` appearing while the title already has members **MUST** get monitoring from the follow as usual, but **MUST** have `search_hold=true` (auto-search suppressed until the user confirms), and a `LateMembersAppeared` event **MUST** be emitted. _Source: O7; design/library.md §3.4._
 
+_Status._ `TestLateFollowMembersAreHeld` and `TestTVStubCompletionExpandsFollowWithoutLateHold` cover late TV members, the event and the first-expansion exception. `TestMovieSearchHoldGatesQueueAndRSS` and `TestTVAutograbCommitsPack` cover suppression of automatic acquisition from held slots. Later containment kinds remain outside these fixtures.
+
 **DOM-084** (MUST) Unmonitoring an ItemSlot **MUST NOT** delete files. Consumers of `ItemSlotMonitoringChanged` (pending grabs in `04-evaluation.md`, active downloads in `05-downloads.md`) decide their own reaction. _New; keeps monitoring a pure want flag._
 
 **DOM-085** (MUST) When the setting `library.unmonitor_on_delete` is on, deleting the last covering file of an ItemSlot **MUST** set `monitored=false`, except when the deletion reason is `upgrade`, `manual_override` or `missing_from_disk`. The setting **MUST** default to off. [OPN-129] _Source: O8._
+
+_Status._ The setting defaults to off and is exposed as `unmonitorOnDelete` on `GET/PUT /api/v1/recycle-bin`. Deleting one file uses `DELETE /api/v1/library/files/{fileId}`. The default sets a search hold when coverage is lost, an explicit search request can clear it, and auto-unmonitor clears monitoring only for slots that lose their last file. See `TestDeliberateFileDeletion`. The web app has no control for either API feature.
 
 **DOM-086** (MUST) `TitleSlot.monitored=false` (pause) **MUST** exclude every ItemSlot of that TitleSlot from automatic acquisition without changing any `ItemSlot.monitored`. Interactive search **MUST** ignore monitoring. _Source: O1._
 

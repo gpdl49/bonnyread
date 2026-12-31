@@ -2,7 +2,7 @@
 
 G3 reuses placement, root verification, catalogue writers and River jobs for ARC-044, ARC-048, IMP-041–045 and IMP-071.
 
-Movie, episode, extra-target and Usenet pack placements share the journal. Manual and metadata-triggered renames also use it. Library-title file deletion remains unavailable. Upgrade retirement and NZBFast source cleanup verify the recorded destinations before removing files.
+Movie, episode, extra-target and Usenet pack placements share the journal. Manual and metadata-triggered renames also use it. Library-title and individual-file deletion use journalled retirement (`TestImportListAPI`, `TestDeletionRecoversEachCheckpoint`). Upgrade retirement and NZBFast source cleanup verify the recorded destinations before removing files.
 
 ## Shared journal
 

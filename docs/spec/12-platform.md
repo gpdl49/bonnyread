@@ -59,6 +59,8 @@ Aliases: the API (`11-api-and-clients.md`) shows job states as `queued|running|s
 
 **PLT-007** (MUST) Every ent edge **MUST** declare its delete behaviour (`ON DELETE CASCADE`, `SET NULL` or `RESTRICT`); schema review **MUST** reject an edge without one. Orphan-cleanup housekeepers **MUST NOT** be used where a foreign key can express the rule. _Source: design/runtime.md §3.9._
 
+_Status._ `TestForeignKeyDeleteActions` checks every owning ent edge declares CASCADE, SET NULL or RESTRICT and that the generated foreign key uses the same action. Title removal applies the relations exercised by `TestRemoveTitle`.
+
 **PLT-008** (MUST) Migrations **MUST** run under a migration lock: `pg_advisory_lock(<constant>)` on a dedicated connection on PostgreSQL; the data-directory lock on SQLite. Advisory locks **MUST NOT** be used for any other purpose (short single-flight sections use row claims, PLT-062). _Source: design/runtime.md §3.2, §3.5._
 
 **PLT-009** (MUST) The migration runner **MUST** record applied versions in the Atlas revision ledger and mark completed expand-only revisions. An older binary **MUST** accept unknown revisions only as a newer, completed, expand-only suffix. A D25 migration carries no expand-only marker and blocks older binaries. The revision ledger and startup check are built (D41).

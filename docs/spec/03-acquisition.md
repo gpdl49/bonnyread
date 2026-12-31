@@ -50,7 +50,7 @@ Shared entities referenced here and owned by `02-domain-model.md`: MediaKind, Ta
 
 **ACQ-007** (MUST) An indexer **MAY** carry seed hints (`torrent_policy`: minimum seeders, seed ratio, seed time, season-pack seed time, prefer magnet, reject blocked extensions) and a download-client hint. Acquisition **MUST** export them (`SeedPolicy(indexer)`, `ClientHint(indexer)`); enforcement of seed goals and client routing **MUST** be owned by `05-downloads.md`. [OPN-006] _Source: design/acquisition.md §6 Q6–Q7; open-issues C (acquisition)._
 
-_Status._ The API stores and exposes the torrent policy and client hint. The grab path persists its effective seeding obligation. `TestIndexerPolicyAndTVCapsSettings` and `TestTVAutograbTorrentCommit` cover the two boundaries. Web editing of the remaining V1b settings is open.
+_Status._ The dashboard edits the torrent policy and client hint. The “edit Torznab parameters and torrent policy” browser test covers both (`web/e2e/indexers.spec.ts`). The client picker targets the singleton `movie` torrent-client setting and preserves a stored hint. There is no per-indexer seed obligation mode. `TestIndexerPolicyAndTVCapsSettings` covers API persistence and `TestTVAutograbTorrentCommit` covers the grab-time snapshot.
 
 **ACQ-008** (MUST) Tags on an indexer **MUST** be usable by the search planner's indexer filter and by `05-downloads.md` client selection. _Source: design/acquisition.md §3.3._
 
@@ -112,7 +112,7 @@ _Status (2026-12-26):_ the native driver contract is implemented in `internal/do
 
 **ACQ-019** (MUST) Torznab attributes (`seeders`, `peers`, `infohash`, `magneturl`, `downloadvolumefactor`, `uploadvolumefactor`, `minimumratio`, `minimumseedtime`, id attributes) and Newznab attributes (`poster`, `group`, `usenetdate`, id attributes) **MUST** be mapped into Release fields (§5). The XML types **MAY** come from `autobrr/pkg/{newznab,torznab}`. _Source: design/acquisition.md §3.2._
 
-_Status._ `TestZnabCapsCache`, `TestZnabPaging`, `TestZnabReleaseAttributes` and `TestIndexerPolicyAndTVCapsSettings` cover ACQ-017–019 for the driver and API, including caps invalidation and per-kind overrides. Remaining web settings are tracked under V1b.
+_Status._ `TestZnabCapsCache`, `TestZnabPaging`, `TestZnabReleaseAttributes` and `TestIndexerPolicyAndTVCapsSettings` cover ACQ-017–019. The dashboard edits TV categories and supported search parameters. The API returns effective categories: restoring the TV default writes `[5000]`, while disabling TV writes `[]`. The “TV scope preserves the default and an explicitly empty list” browser test covers both and preserves the existing setting on unrelated edits (`web/e2e/indexers.spec.ts`).
 
 **ACQ-020** (SHOULD) Newznab/Torznab presets (known public endpoints and default settings) **SHOULD** be a data file, not code. _Source: design/acquisition.md §3.4._
 
