@@ -13010,6 +13010,18 @@ components:
             - profile_entity_unsupported
             - conflict_not_pending
             - captcha_required
+            - file_is_seeding
+            - file_importing
+            - file_changed
+            - local_peer_not_allowed
+            - postgres_external_backup
+            - not_processing
+            - not_redownloadable
+            - recurrence_guard
+            - invalid_metadata_writers
+            - invalid_recycle_bin
+            - tv_series_placed
+            - invalid_release_url
             - captcha_rejected
             - session_needs_user
             - definition_error

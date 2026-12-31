@@ -66,14 +66,14 @@ func (app *App) ListDownloadTargets(ctx context.Context, params gen.ListDownload
 		filters = append(filters, downloadtarget.Or(downloadtarget.OutcomeEQ(downloadtarget.OutcomeSuperseded),
 			downloadtarget.Not(downloadtarget.HasDownloadWith(downloadrow.DownloadNonTerminal()))))
 	default:
-		return result, problem(http.StatusBadRequest, "invalid_request", "view must be queue or history.")
+		return result, problem(http.StatusBadRequest, "validation_failed", "view must be queue or history.")
 	}
 	itemID, slotID := "", ""
 	if params.ItemId != nil {
 		itemID = *params.ItemId
 		id, err := strconv.ParseInt(itemID, 10, 64)
 		if err != nil {
-			return result, problem(http.StatusBadRequest, "invalid_request", "itemId must be an item id.")
+			return result, problem(http.StatusBadRequest, "validation_failed", "itemId must be an item id.")
 		}
 		filters = append(filters, downloadtarget.ItemIDEQ(id))
 	}
