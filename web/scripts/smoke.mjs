@@ -120,6 +120,7 @@ function dashboardReads(principal) {
     '/api/v1/notification-templates': [grant('notification:read'), { items: [] }],
     '/api/v1/settings/proxies': [grant('settings:read'), []],
     '/api/v1/settings/solvers': [grant('settings:read'), []],
+    // Shared by Download client settings and the torrent indexer’s preferred-client picker.
     '/api/v1/settings/download-client': [grant('settings:read'), { configured: false }],
     '/api/v1/settings/download-client/path-mappings': [grant('settings:read'), { items: [] }],
     '/api/v1/settings/identity': [owner, { breachedPasswordOnlineCheck: false, bundledBreachedPasswords: 100_000, version: 1 }],
@@ -661,6 +662,18 @@ try {
     await page.goto(entry);
     await signIn(page, 'owner');
     await expectDashboard(page, ownerPhone);
+    const indexers = page.getByRole('region', { name: 'Indexers' });
+    await indexers.getByRole('button', { name: 'Add indexer' }).click();
+    assert.equal(await indexers.getByText('Torrent settings', { exact: true }).count(), 0);
+    const [clientSettings] = await Promise.all([
+      page.waitForResponse((response) => response.request().method() === 'GET' &&
+        new URL(response.url()).pathname.endsWith('/api/v1/settings/download-client')),
+      indexers.getByLabel('Protocol', { exact: true }).selectOption('torznab')
+    ]);
+    assert.equal(clientSettings.status(), 200);
+    await indexers.getByText('Torrent settings', { exact: true }).click();
+    const preferredClient = indexers.getByLabel('Preferred download client');
+    assert.deepEqual(await preferredClient.getByRole('option').allTextContents(), ['No preference']);
     const audit = page.getByRole('region', { name: 'Audit events' });
     await audit.getByText('auth.login', { exact: true }).waitFor();
     await expectReflow(page);

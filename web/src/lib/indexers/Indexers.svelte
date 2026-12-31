@@ -2,6 +2,8 @@
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import TrackerCatalogue from './TrackerCatalogue.svelte';
+  import SearchParameters from './SearchParameters.svelte';
+  import TorrentSettings from './TorrentSettings.svelte';
   import { APIError, createAPI, describe, read, readPages, request, type Schema } from '$lib/api';
   import { can } from '$lib/security/permissions';
 
@@ -34,6 +36,13 @@
   let automatic = $state(true);
   let rss = $state(false);
   let categories = $state('2000');
+  let tvCategories = $state('');
+  let tvDisabled = $state(false);
+  let tvError = $state('');
+  let tvInput = $state<HTMLInputElement>();
+  let searchParameters = $state<Schema['IndexerSearchParameters']>({});
+  let torrentPolicy = $state<NonNullable<Schema['IndexerTorrentPolicy']>>({});
+  let downloadClientHint = $state('');
   let tags = $state('');
   let interval = $state(15);
   let limits = $state<Schema['IndexerLimits']>({ ...defaults });
@@ -53,6 +62,8 @@
   let enableIrc = $state(false);
   let ircSettings = $state<{ name: string; value: string }[]>([]);
   let replaceIrcSettings = $state(false);
+  const znab = $derived(driver === 'newznab' || driver === 'torznab');
+  const torrent = $derived(driver === 'rss' ? feedProtocol === 'torrent' : driver !== 'newznab');
 
   // The Cardigann login captcha being answered (ACQ-122).
   let captchaFor = $state<Schema['Indexer']>();
@@ -102,6 +113,13 @@
     rss = row?.enableRss ?? false;
     interval = row?.rssIntervalMinutes ?? 15;
     categories = (row?.movieCategories ?? [2000]).join(', ');
+    const tv = row?.tvCategories ?? [5000];
+    tvDisabled = tv.length === 0;
+    tvCategories = tv.length === 1 && tv[0] === 5000 ? '' : tv.join(', ');
+    tvError = '';
+    searchParameters = { ...row?.searchParameters };
+    torrentPolicy = { ...row?.torrentPolicy };
+    downloadClientHint = row?.downloadClientHint ?? '';
     tags = (row?.tags ?? []).join(', ');
     limits = { ...(row?.limits ?? defaults) };
     key = '';
@@ -131,6 +149,15 @@
     if (movieCategories.some((value) => !Number.isSafeInteger(value) || value < 1)) {
       throw new Error('Enter comma-separated category numbers.');
     }
+    const tvValues = tvDisabled ? [] : (tvCategories.trim() || '5000').split(',').map((value) => value.trim());
+    const tv = tvValues.map(Number);
+    if (tv.length > 100 || tvValues.some((value) => !/^\d+$/.test(value))
+      || tv.some((value) => !Number.isSafeInteger(value) || value < 1) || new Set(tv).size !== tv.length) {
+      tvError = 'Enter up to 100 distinct positive category numbers, separated by commas.';
+      await tick();
+      tvInput?.focus();
+      return;
+    }
     const cardigann = driver === 'cardigann';
     const feed = driver === 'rss';
     const definition = cardigann || driver === 'native';
@@ -139,25 +166,43 @@
       : feed
         ? { url: feedUrl.trim(), protocol: feedProtocol, ...(feedCookie.trim() ? { cookie: feedCookie.trim() } : {}) }
         : Object.fromEntries(settings.filter((entry) => entry.name.trim()).map((entry) => [entry.name.trim(), entry.value]));
-    const body = {
+    const fields: Schema['IndexerCreate'] = {
       name, driver, baseUrl: endpoint, priority, enableInteractiveSearch: interactive, enableAutoSearch: automatic,
       enableRss: rss, rssIntervalMinutes: interval, limits: { ...limits },
       movieCategories: [...new Set(movieCategories)],
       tags: [...new Set(tags.split(',').map((value) => value.trim()).filter(Boolean))],
-      ...(definition ? { definitionId } : feed ? {} : clearKey ? { apiKey: null } : key ? { apiKey: key } : {}),
-      ...((definition || feed) && replaceSettings ? { settings: values } : {}),
+      ...(definition ? { definitionId } : {}),
       ircDefinitionId: ircDefinitionId.trim(), enableIrc: enableIrc && ircDefinitionId.trim() !== '',
+      // The API returns the effective default and accepts only arrays on update.
+      ...(changed(tv, selected?.tvCategories ?? [5000]) ? { tvCategories: tv } : {}),
+    };
+    const patch: Schema['IndexerUpdate'] = {
+      // The server replaces each object when it is present.
+      ...(znab && changed(searchParameters, selected?.searchParameters ?? {}) ? { searchParameters } : {}),
+      ...(torrent && changed(torrentPolicy, selected?.torrentPolicy ?? {})
+        ? { torrentPolicy: Object.values(torrentPolicy).some((value) => value !== undefined) ? torrentPolicy : null } : {}),
+      ...(torrent && downloadClientHint !== (selected?.downloadClientHint ?? '')
+        ? { downloadClientHint: downloadClientHint || null } : {}),
+      ...(znab ? clearKey ? { apiKey: null } : key ? { apiKey: key } : {} : {}),
+      ...((definition || feed) && replaceSettings ? { settings: values } : {}),
       ...(replaceIrcSettings ? {
         ircSettings: Object.fromEntries(ircSettings.filter((entry) => entry.name.trim()).map((entry) => [entry.name.trim(), entry.value]))
       } : {})
     };
     if (selected) {
+      const before: Schema['Indexer'] = { ...selected, ircDefinitionId: selected.ircDefinitionId ?? '', enableIrc: selected.enableIrc ?? false };
+      const edits = Object.fromEntries(Object.entries(fields).filter(([key, value]) => changed(value, before[key as keyof typeof before])));
+      const body = { ...edits, ...patch };
+      if (Object.keys(body).length === 0) {
+        editing = false;
+        return;
+      }
       await read(api.PATCH('/api/v1/indexers/{indexerId}', {
         body, headers: { 'Content-Type': 'application/merge-patch+json' },
         params: { path: { indexerId: selected.id }, header: { 'If-Match': tag } }
       }));
     } else {
-      await read(api.POST('/api/v1/indexers', { body }));
+      await read(api.POST('/api/v1/indexers', { body: { ...fields, ...patch } }));
     }
     key = '';
     settings = [];
@@ -168,6 +213,10 @@
     editing = false;
     await refresh();
     notice = 'Indexer saved.';
+  }
+
+  function changed(value: unknown, original: unknown) {
+    return JSON.stringify(value) !== JSON.stringify(original);
   }
 
   async function testConnection(id: string) {
@@ -354,6 +403,18 @@
       {/if}
       <label>Priority <input type="number" min="1" max="50" bind:value={priority} required /></label>
       <label>Movie categories <input bind:value={categories} placeholder="2000, 2040" /></label>
+      <div class="tv-categories">
+        <label>TV categories
+          <input bind:this={tvInput} bind:value={tvCategories} disabled={tvDisabled} placeholder="5000"
+            aria-describedby={tvError ? 'tv-category-help tv-category-error' : 'tv-category-help'}
+            aria-invalid={tvError ? true : undefined} oninput={() => { tvError = ''; }} />
+        </label>
+        <p id="tv-category-help" class="subtle">Leave blank to use category 5000 and its subcategories.</p>
+        <label class="check">
+          <input type="checkbox" bind:checked={tvDisabled} onchange={() => { tvError = ''; }} /> Disable targeted TV searches
+        </label>
+        {#if tvError}<p id="tv-category-error" class="banner error" role="alert">{tvError}</p>{/if}
+      </div>
       <label>Tags <input bind:value={tags} /></label>
       <label class="check"><input type="checkbox" bind:checked={interactive} /> Interactive search</label>
       <label class="check"><input type="checkbox" bind:checked={automatic} /> Automatic search</label>
@@ -361,6 +422,14 @@
       {#if rss}
         <label>RSS interval (minutes) <input type="number" min="10" max="1440" bind:value={interval} required /></label>
       {/if}
+      {#key selected?.id}
+        {#if znab}
+          <SearchParameters reported={selected?.driver === driver ? selected?.capabilities?.modes : undefined} bind:overrides={searchParameters} />
+        {/if}
+        {#if torrent}
+          <TorrentSettings {principal} bind:policy={torrentPolicy} bind:clientHint={downloadClientHint} />
+        {/if}
+      {/key}
       <details open={!!ircDefinitionId}>
         <summary>IRC announces</summary>
         <label>IRC definition <input bind:value={ircDefinitionId} maxlength="128" pattern="[A-Za-z0-9_.\-]*" placeholder="autobrr identifier, for example torrentleech" /></label>
@@ -472,6 +541,8 @@
   .indexer-form, label { display: grid; gap: 0.4rem; }
   .indexer-form { gap: 0.8rem; margin-bottom: 1rem; }
   label.check { display: flex; align-items: center; }
+  .tv-categories { display: grid; gap: 0.4rem; }
+  .tv-categories p { margin: 0; }
   input:not([type='checkbox']), select { width: 100%; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   details label { margin-block: 0.5rem; }
