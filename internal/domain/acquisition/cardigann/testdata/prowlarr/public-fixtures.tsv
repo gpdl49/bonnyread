@@ -55,6 +55,7 @@ showrss	The all-shows RSS feed lacks a keyword filter for isolating a redistribu
 skidrowrepack	The game repack cards need a redistributable game sample.
 sosulki	The search and last-news pages list adult media, outside the P1 recording corpus (D34).
 sukebeinyaasi	The results table lists adult media, outside the P1 recording corpus (D34).
+thepiratebay	recorded fixture
 tokyotosho	The front page and search table need a redistributable Japanese release with both torrent and magnet links.
 torrent-pirat	The search catalogue is adult media, outside the P1 recording corpus (D34).
 torrent9	The French keyword and home result tables need a redistributable release sample.
@@ -76,4 +77,5 @@ vsttorrents	The audio software and sample posts need a redistributable result wi
 world-torrent	A redistributable French release has yet to be curated for the separate search and recent detail-link tables.
 xxxclub	The browse and search lists cover adult media, outside the P1 recording corpus (D34).
 xxxtor	The result table lists adult media, outside the P1 recording corpus (D34).
+yts	synthetic fixture: No recorded YTS response exists for this pin. Generated offline from a project-authored movie and an off-site torrent URL to exercise the info-hash magnet fallback.
 zamundalife	A redistributable release has yet to be curated for the api/torrents JSON response and magnet field.

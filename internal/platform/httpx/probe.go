@@ -5,7 +5,6 @@ import (
 	"crypto/tls"
 	"errors"
 	"net"
-	"net/http"
 	"net/netip"
 	"net/url"
 	"strings"
@@ -43,36 +42,19 @@ func NewProbeTarget(raw string, policy Policy, route string) (ProbeTarget, bool)
 	if err != nil || u.Opaque != "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return ProbeTarget{}, false
 	}
-	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
-	// Exclude obvious local names even before resolving a destination.
-	if ip, err := netip.ParseAddr(host); err == nil {
-		if !publicIP(ip.Unmap()) {
-			return ProbeTarget{}, false
-		}
-	} else if !strings.Contains(host, ".") || strings.HasSuffix(host, ".localhost") ||
-		strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") ||
-		strings.HasSuffix(host, ".lan") || host == "home.arpa" || strings.HasSuffix(host, ".home.arpa") {
+	if !PublicHostname(u.Hostname()) {
 		return ProbeTarget{}, false
 	}
 	origin := &url.URL{Scheme: u.Scheme, Host: u.Host}
 	if policy.Proxy == nil && policy.allowsPrivate() && policy.EnvironmentProxy {
-		p, err := http.ProxyFromEnvironment(&http.Request{URL: origin})
+		proxy, err := EnvironmentProxyFor(origin)
 		if err != nil {
 			return ProbeTarget{}, false
 		}
-		if p != nil {
-			kind := "http"
-			if p.Scheme == "socks5" || p.Scheme == "socks5h" {
-				kind, p.Scheme = "socks5", "socks5"
-			}
-			value := &Proxy{Kind: kind}
-			if p.User != nil {
-				value.Username = p.User.Username()
-				value.Password, _ = p.User.Password()
-			}
-			p.User = nil
-			value.URL = p.String()
-			policy.Proxy, route = value, "environment:"+p.Host
+		if proxy != nil {
+			policy.Proxy = proxy
+			u, _ := url.Parse(proxy.URL) // serialized by EnvironmentProxyFor
+			route = "environment:" + u.Host
 		}
 	}
 	if policy.Proxy == nil {

@@ -63,14 +63,14 @@
   }
 
   async function choose(entry: Schema['IndexerCatalogueEntry']) {
-    if (entry.requiredSettings.length === 0) {
+    if (entry.requiredSettings.length === 0 && !entry.extraSearchOrigin) {
       await run(() => add(entry));
       return;
     }
     selected = entry;
     values = {};
     await tick();
-    document.getElementById('tracker-setting-0')?.focus();
+    document.getElementById(entry.requiredSettings.length ? 'tracker-setting-0' : 'tracker-confirm-add')?.focus();
   }
 
   async function refreshFeed() {
@@ -117,6 +117,7 @@
         event.preventDefault();
         void run(() => add(entry, values));
       }}>
+        {#if entry.extraSearchOrigin}<p>Searches also contact {entry.extraSearchOrigin}.</p>{/if}
         {#each entry.requiredSettings as setting, index (setting.name)}
           <label for={`tracker-setting-${index}`}>{setting.label}
             <input id={`tracker-setting-${index}`} type={setting.secret ? 'password' : 'text'}
@@ -124,7 +125,7 @@
           </label>
         {/each}
         <div class="catalogue-actions">
-          <button type="submit" class="button" disabled={busy}>Add {entry.name}</button>
+          <button id="tracker-confirm-add" type="submit" class="button" disabled={busy}>Add {entry.name}</button>
           <button type="button" class="button secondary" disabled={busy} onclick={() => {
             selected = undefined;
             values = {};
@@ -142,12 +143,13 @@
             <div>
               <strong>{entry.name}</strong>
               {#if entry.language}<p class="subtle">{entry.language}</p>{/if}
+              {#if entry.extraSearchOrigin}<p>Extra search origin: {entry.extraSearchOrigin}</p>{/if}
               {#if !entry.supported}<p>Unsupported: {entry.unsupportedReason}.</p>{/if}
             </div>
             {#if entry.supported}
               <button type="button" class="button secondary" disabled={busy || !!selected}
                 onclick={() => void choose(entry)}>
-                {entry.requiredSettings.length ? 'Configure' : 'Add'} {entry.name}
+                {entry.requiredSettings.length || entry.extraSearchOrigin ? 'Configure' : 'Add'} {entry.name}
               </button>
             {/if}
           </li>

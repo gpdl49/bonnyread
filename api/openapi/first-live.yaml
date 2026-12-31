@@ -4499,6 +4499,10 @@ paths:
           in: query
           description: Case-insensitive substring of the tracker name.
           schema: {type: string, maxLength: 120}
+        - name: id
+          in: query
+          description: Exact definition identifier.
+          schema: {type: string, maxLength: 120}
         - name: language
           in: query
           description: A language tag or its primary language, such as en.
@@ -11108,6 +11112,10 @@ components:
         supported: {type: boolean}
         unsupportedReason: {type: string}
         baseUrl: {type: string, format: uri}
+        extraSearchOrigin:
+          type: string
+          format: uri
+          description: Additional HTTPS origin contacted for credential-free searches.
         requiredSettings:
           type: array
           items: {$ref: '#/components/schemas/IndexerCatalogueSetting'}

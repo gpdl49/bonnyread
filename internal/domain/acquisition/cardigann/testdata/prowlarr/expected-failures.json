@@ -45,12 +45,6 @@
     "puntotorrent.yml": [
       "blocker:unsupported-selector:syntax"
     ],
-    "thepiratebay.yml": [
-      "request:movie:off-site-url",
-      "request:rss:off-site-url",
-      "request:search:off-site-url",
-      "request:tv:off-site-url"
-    ],
     "v3x.yml": [
       "request:movie:off-site-url",
       "request:rss:off-site-url",
@@ -62,11 +56,6 @@
       "request:rss:off-site-url",
       "request:search:off-site-url",
       "request:tv:off-site-url"
-    ],
-    "yts.yml": [
-      "request:movie:off-site-url",
-      "request:rss:off-site-url",
-      "request:search:off-site-url"
     ]
   }
 }

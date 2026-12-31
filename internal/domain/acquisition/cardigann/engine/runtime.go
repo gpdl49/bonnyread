@@ -26,9 +26,17 @@ import (
 var ErrUnsupported = errors.New("cardigann: unsupported definition construct")
 
 // DefinitionError carries the fixed failure code of the extractor.
-type DefinitionError struct{ Code string }
+type DefinitionError struct {
+	Code string
+	Host string
+}
 
-func (e *DefinitionError) Error() string { return "cardigann definition: " + e.Code }
+func (e *DefinitionError) Error() string {
+	if e.Host != "" {
+		return "cardigann definition: " + e.Code + " (" + e.Host + ")"
+	}
+	return "cardigann definition: " + e.Code
+}
 
 func definitionError(code string) error { return &DefinitionError{Code: code} }
 
@@ -392,6 +400,17 @@ type SearchRequest struct {
 	follow bool
 }
 
+func (d *Definition) searchPaths() []*yaml.Node {
+	if paths := field(d.search, "paths"); paths != nil && paths.Kind == yaml.SequenceNode {
+		return paths.Content
+	}
+	if path := field(d.search, "path"); path != nil {
+		return []*yaml.Node{{Kind: yaml.MappingNode, Content: []*yaml.Node{
+			{Kind: yaml.ScalarNode, Value: "path", Tag: "!!str"}, path}}}
+	}
+	return nil
+}
+
 // SearchRequests renders the search paths that apply to q (03-acquisition
 // §3.2). A path with categories applies only when the query selects one of
 // them; the query's own categories are otherwise passed unchanged.
@@ -400,21 +419,16 @@ func (d *Definition) SearchRequests(base *url.URL, q Query, config map[string]st
 	if err != nil {
 		return nil, err
 	}
-	paths := field(d.search, "paths")
-	if paths == nil || paths.Kind != yaml.SequenceNode {
-		if p := field(d.search, "path"); p != nil {
-			paths = &yaml.Node{Kind: yaml.SequenceNode, Content: []*yaml.Node{{Kind: yaml.MappingNode, Content: []*yaml.Node{
-				{Kind: yaml.ScalarNode, Value: "path", Tag: "!!str"}, p}}}}
-		} else {
-			return nil, definitionError("search-path")
-		}
+	paths := d.searchPaths()
+	if paths == nil {
+		return nil, definitionError("search-path")
 	}
 	headers, err := renderHeaders(field(d.search, "headers"), values)
 	if err != nil {
 		return nil, err
 	}
 	var out []SearchRequest
-	for i, path := range paths.Content {
+	for i, path := range paths {
 		if cats := field(path, "categories"); cats != nil && cats.Kind == yaml.SequenceNode && len(values.Categories) > 0 {
 			// A leading "!" negates the list.
 			list := cats.Content

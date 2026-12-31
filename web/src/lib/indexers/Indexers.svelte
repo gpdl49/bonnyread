@@ -47,6 +47,7 @@
   let interval = $state(15);
   let limits = $state<Schema['IndexerLimits']>({ ...defaults });
   let definitionId = $state('');
+  let searchOriginPreview = $state<{ id: string; origin: string }>();
   let settings = $state<{ name: string; value: string }[]>([]);
   let replaceSettings = $state(false);
   // Native tracker drivers and the credentials typed for one (03-acquisition §2.3).
@@ -125,6 +126,7 @@
     key = '';
     clearKey = false;
     definitionId = row?.definitionId ?? '';
+    searchOriginPreview = undefined;
     settings = [];
     nativeValues = {};
     feedUrl = '';
@@ -159,6 +161,16 @@
       return;
     }
     const cardigann = driver === 'cardigann';
+    if (cardigann && !selected) {
+      const id = definitionId;
+      const catalogue = await read(api.GET('/api/v1/indexer-catalogue', { params: { query: { id, limit: 1 } } }));
+      if (driver !== 'cardigann' || definitionId !== id) return;
+      const origin = catalogue.items[0]?.extraSearchOrigin;
+      if (origin && (searchOriginPreview?.id !== id || searchOriginPreview.origin !== origin)) {
+        searchOriginPreview = { id, origin };
+        return;
+      }
+    }
     const feed = driver === 'rss';
     const definition = cardigann || driver === 'native';
     const values = driver === 'native'
@@ -375,7 +387,10 @@
           </fieldset>
         {/if}
       {:else if driver === 'cardigann'}
-        <label>Definition <input bind:value={definitionId} required pattern="[a-z0-9][a-z0-9._\-]*" placeholder="Definition file name without .yml" /></label>
+        <label>Definition <input bind:value={definitionId} oninput={() => { searchOriginPreview = undefined; }} required pattern="[a-z0-9][a-z0-9._\-]*" placeholder="Definition file name without .yml" /></label>
+        {#if !selected && searchOriginPreview?.id === definitionId}
+          <p role="status">Searches also contact {searchOriginPreview.origin}.</p>
+        {/if}
         {#if selected?.settingsSet?.length}
           <p class="subtle">Stored settings: {selected.settingsSet.join(', ')}. Values are never shown.</p>
         {/if}
@@ -471,7 +486,9 @@
         <p class="subtle">A limit of zero allows unlimited requests.</p>
       </details>
       <div class="actions">
-        <button class="button primary" disabled={busy}>Save indexer</button>
+        <button class="button primary" disabled={busy}>
+          {driver === 'cardigann' && !selected && searchOriginPreview?.id === definitionId ? 'Confirm and save indexer' : 'Save indexer'}
+        </button>
         <button class="button secondary" type="button" disabled={busy} onclick={() => { editing = false; key = ''; }}>Cancel</button>
       </div>
     </form>

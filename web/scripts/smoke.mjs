@@ -106,6 +106,12 @@ function dashboardReads(principal) {
     '/api/v1/plugins': [grant('system:manage'), { policy: 'signed', plugins: [] }],
     '/api/v1/plugin-trust-keys': [grant('system:manage'), []],
     '/api/v1/indexers': [grant('indexer:read'), { items: [], nextCursor: null }],
+    '/api/v1/indexer-catalogue': [grant('indexer:create'), {
+      feedAvailable: true, feedEnabled: true, totalCount: 1,
+      items: [{ id: 'harbor-fixture', name: 'Harbor Fixture', language: 'en-US', type: 'public',
+        supported: true, baseUrl: 'https://tracker.invalid/', extraSearchOrigin: 'https://search.tracker.invalid',
+        categories: [2000], requiredSettings: [] }]
+    }],
     '/api/v1/indexer-drivers': [grant('indexer:read'), []],
     '/api/v1/irc/networks': [grant('indexer:read'), { items: [] }],
     '/api/v1/irc/definitions': [grant('indexer:read'), { items: [] }],
@@ -673,6 +679,12 @@ try {
     await signIn(page, 'owner');
     await expectDashboard(page, ownerPhone);
     const indexers = page.getByRole('region', { name: 'Indexers' });
+    await indexers.getByRole('button', { name: 'Browse public trackers' }).click();
+    const catalogue = indexers.getByRole('region', { name: 'Public tracker catalogue' });
+    await catalogue.getByText('Extra search origin: https://search.tracker.invalid').waitFor();
+    await catalogue.getByRole('button', { name: 'Configure Harbor Fixture' }).click();
+    await catalogue.getByText('Searches also contact https://search.tracker.invalid.').waitFor();
+    await catalogue.getByRole('button', { name: 'Close catalogue' }).click();
     await indexers.getByRole('button', { name: 'Add indexer' }).click();
     assert.equal(await indexers.getByText('Torrent settings', { exact: true }).count(), 0);
     const [clientSettings] = await Promise.all([

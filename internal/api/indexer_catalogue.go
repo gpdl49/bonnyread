@@ -23,7 +23,7 @@ func (s *server) ListIndexerCatalogue(ctx context.Context, req gen.ListIndexerCa
 
 func ListManagedIndexerCatalogue(ctx context.Context, service *managed.Service, params gen.ListIndexerCatalogueParams) (gen.IndexerCataloguePage, error) {
 	page, err := service.ListIndexerCatalogue(ctx, managed.CatalogueFilter{
-		Name: deref(params.Q), Language: deref(params.Language), Type: string(deref(params.Type)), Kind: string(deref(params.Kind)),
+		ID: deref(params.Id), Name: deref(params.Q), Language: deref(params.Language), Type: string(deref(params.Type)), Kind: string(deref(params.Kind)),
 		Category: deref(params.Category), Supported: params.Supported, Offset: deref(params.Offset), Limit: valueOr(params.Limit, 25),
 	})
 	result := gen.IndexerCataloguePage{
@@ -40,6 +40,9 @@ func ListManagedIndexerCatalogue(ctx context.Context, service *managed.Service, 
 		}
 		if item.Supported {
 			item.BaseUrl = &entry.BaseURL
+			if entry.ExtraSearchOrigin != "" {
+				item.ExtraSearchOrigin = &entry.ExtraSearchOrigin
+			}
 			for _, setting := range entry.RequiredSettings {
 				item.RequiredSettings = append(item.RequiredSettings, gen.IndexerCatalogueSetting{
 					Name: setting.Name, Label: cmp.Or(setting.Label, setting.Name), Secret: setting.Secret(),

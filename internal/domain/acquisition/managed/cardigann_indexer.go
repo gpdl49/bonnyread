@@ -3,6 +3,7 @@ package managed
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"time"
@@ -19,11 +20,12 @@ import (
 
 // cardigannIndexer adapts the Cardigann engine client to acquisition.IndexerDriver.
 type cardigannIndexer struct {
-	client  *engine.Client
-	http    *httpx.Client
-	solver  *httpx.Solver
-	session *cardigannSession
-	redact  func(string) string
+	client     *engine.Client
+	http       *httpx.Client
+	searchHTTP *httpx.Client
+	solver     *httpx.Solver
+	session    *cardigannSession
+	redact     func(string) string
 }
 
 func (app *Service) cardigannIndexer(ctx context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, beforeReplay func(context.Context) error) (*cardigannIndexer, error) {
@@ -45,11 +47,12 @@ func (app *Service) cardigannIndexer(ctx context.Context, row *ent.Indexer, prox
 	if err != nil {
 		return nil, &acquisition.RequestError{Class: "definition"}
 	}
-	client, err := egress.NewTrackerHTTP(httpx.Policy{
+	policy := httpx.Policy{
 		Purpose: "indexer", Host: base.Hostname(), Class: httpx.AdminConfigured, Timeout: 30 * time.Second,
 		MaxResponseBytes: 8 << 20, DisableRetries: true, Proxy: proxy,
 		UserAgent: "Mozilla/5.0 (compatible; bonnyread)",
-	}, solver)
+	}
+	client, err := egress.NewTrackerHTTP(policy, solver)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +70,7 @@ func (app *Service) cardigannIndexer(ctx context.Context, row *ent.Indexer, prox
 	engineClient, err := engine.NewClient(def, base, row.Settings, doer)
 	if err != nil {
 		client.CloseIdleConnections()
-		return nil, &acquisition.RequestError{Class: "definition"}
+		return nil, cardigannError(err)
 	}
 	session := &cardigannSession{app: app, indexerID: row.ID, fingerprint: cardigannFingerprint(row, resolved.SHA256)}
 	if err := session.load(ctx, engineClient); err != nil {
@@ -82,7 +85,16 @@ func (app *Service) cardigannIndexer(ctx context.Context, row *ent.Indexer, prox
 		}
 	}
 	metrics.Secrets.Add(secrets...)
-	return &cardigannIndexer{client: engineClient, http: client, solver: solver, session: session,
+	var searchHTTP *httpx.Client
+	if extra := def.ExtraSearchOrigin(); extra != nil {
+		searchHTTP, err = egress.NewTrackerSearchHTTP(policy, base, solver)
+		if err != nil {
+			client.CloseIdleConnections()
+			return nil, err
+		}
+		engineClient.SearchHTTP = searchHTTP
+	}
+	return &cardigannIndexer{client: engineClient, http: client, searchHTTP: searchHTTP, solver: solver, session: session,
 		redact: httpx.Redactor(secrets...)}, nil
 }
 
@@ -149,6 +161,9 @@ func (c *cardigannIndexer) FetchNZB(context.Context, string) ([]byte, error) {
 
 func (c *cardigannIndexer) CloseIdleConnections() {
 	c.http.CloseIdleConnections()
+	if c.searchHTTP != nil {
+		c.searchHTTP.CloseIdleConnections()
+	}
 	if c.solver != nil {
 		c.solver.CloseIdleConnections()
 	}
@@ -166,7 +181,10 @@ func cardigannError(err error) error {
 		return err
 	}
 	var definitionErr *engine.DefinitionError
-	if errors.As(err, &definitionErr) || errors.Is(err, engine.ErrUnsupported) {
+	if errors.As(err, &definitionErr) && definitionErr.Host != "" {
+		return fmt.Errorf("%w: %s", &acquisition.RequestError{Class: "definition"}, definitionErr.Error())
+	}
+	if definitionErr != nil || errors.Is(err, engine.ErrUnsupported) {
 		return &acquisition.RequestError{Class: "definition"}
 	}
 	return &acquisition.RequestError{Class: "transient"}
