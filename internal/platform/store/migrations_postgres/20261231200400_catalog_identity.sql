@@ -7,4 +7,4 @@ DROP INDEX entity_season_number;
 CREATE UNIQUE INDEX entity_season_number ON entities (parent_id, number) WHERE kind = 'season' AND catalog_state <> 'tombstoned';
 DROP INDEX tvpackdownload_title_slot_id_release_id;
 CREATE INDEX tvpackdownload_title_slot_id_release_id ON tv_pack_downloads (title_slot_id, release_id);
-ALTER TABLE metadata_refreshes ADD COLUMN merge_target text NULL;
+ALTER TABLE metadata_refreshes ADD COLUMN merge_target character varying NULL;

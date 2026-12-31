@@ -121,7 +121,8 @@ func TestVideoPolicyEditTenThousandHolds(t *testing.T) {
 			t.Fatalf("policy write touched holds: %d left", count)
 		}
 
-		ctx, cancel := context.WithTimeout(h.ctx, 90*time.Second)
+		// A hang guard: SQLite needs about 90 seconds under the race detector.
+		ctx, cancel := context.WithTimeout(h.ctx, 4*time.Minute)
 		defer cancel()
 		if err := h.app.Start(ctx); err != nil {
 			t.Fatal(err)
