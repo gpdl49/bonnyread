@@ -25,7 +25,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -67,11 +69,25 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	if row.Retention != download.RetentionSeeding || !downloadrow.DownloadTerminal(row.Phase) || row.ClientID == "" {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
+	pack, err := work.store.Catalog.TVPackDownload.Query().Where(tvpackdownload.DownloadIDEQ(row.ID)).Exist(ctx)
+	if err != nil {
+		return err
+	}
 	settings, err := torrenttransport.ReadSettings(ctx, work.store.Catalog)
 	if err != nil {
 		return err
 	}
 	poll := seedPoll(settings)
+	if pack {
+		pending, err := work.store.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID),
+			downloadtarget.OutcomeEQ(downloadtarget.OutcomePending)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if pending {
+			return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, poll) })
+		}
+	}
 	connection, err := work.connection(ctx)
 	if err != nil {
 		return err
@@ -112,20 +128,21 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 		return work.recordSeedAbsence(ctx, row, min(poll, time.Minute))
 	}
 	private := MergePrivate(row.Private, match.Private)
-	if row.Removal != nil {
-		if row.Detail == DetailSuperseded && !KnownPublic(private) {
-			return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
-				update.ClearRemoval().SetNillablePrivate(private)
-			}, 0)
-		}
-		return work.removeTorrent(ctx, row, connection, settings, *match)
-	}
 	obligation := CaptureSeedObligation(nil, settings)
 	if row.SeedObligation != nil {
 		obligation = *row.SeedObligation
 	}
 	observed := ObservationOf(*match)
 	now := work.clock().UTC()
+	packCanRemove := !pack || seeding.Met(obligation, match.Ratio, observed.SeedingSeconds)
+	if row.Removal != nil && packCanRemove {
+		if !pack && row.Detail == DetailSuperseded && !KnownPublic(private) {
+			return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
+				update.ClearRemoval().SetNillablePrivate(private)
+			}, 0)
+		}
+		return work.removeTorrent(ctx, row, connection, settings, *match, pack || removalNeedsNetworkHealth(row))
+	}
 	caps := connection.Adapter.Caps()
 	policyPrivate := private
 	if row.Detail == DetailSuperseded && policyPrivate == nil {
@@ -172,6 +189,9 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	unregistered, eligible := seedingUnregisteredTime(row, *match, caps, now, poll, healthState)
 	state.UnregisteredSeconds = eligible
 	verdict := seeding.Evaluate(rule, state)
+	if !packCanRemove {
+		verdict = seeding.Verdict{}
+	}
 	if healthState.Degraded() {
 		verdict = seeding.Verdict{}
 		poll = min(poll, health.NetworkRefresh)
@@ -398,7 +418,7 @@ func (work *SeedingAttempt) recordSeedAbsence(ctx context.Context, row *ent.Down
 // to remove (DLD-100) while a library file shares the data (unless the
 // client policy allows it), and while another torrent in the client lists an
 // overlapping content path (cross-seed).
-func (work *SeedingAttempt) removeTorrent(ctx context.Context, row *ent.Download, connection *torrenttransport.Connection, settings *ent.TorrentClient, observed dlclient.Observation) error {
+func (work *SeedingAttempt) removeTorrent(ctx context.Context, row *ent.Download, connection *torrenttransport.Connection, settings *ent.TorrentClient, observed dlclient.Observation, requireHealthy bool) error {
 	deleteData := *row.Removal == download.RemovalRemoveData
 	detail := RemovalDetail(deleteData)
 	if deleteData {
@@ -438,7 +458,7 @@ func (work *SeedingAttempt) removeTorrent(ctx context.Context, row *ent.Download
 	if verified, err := work.verifySeedTarget(ctx, row); !verified {
 		return err
 	}
-	if removalNeedsNetworkHealth(row) {
+	if requireHealthy {
 		subject := TorrentPolicySubject(connection.Adapter, "")
 		status, _ := work.snapshots.policyHealth(ctx, work.clock().UTC(), row, subject, work.network, health.NetworkAction)
 		if verified, err := work.verifySeedTarget(ctx, row); !verified {

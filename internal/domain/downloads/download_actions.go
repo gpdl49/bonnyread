@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 )
 
@@ -95,6 +96,17 @@ func ApplyUserAction(ctx context.Context, tx *store.Tx, call ActionInput, hooks 
 		return ActionResult{}, err
 	}
 
+	if updated.TorrentTarget != "" {
+		pack, err := tx.Catalog.Download.Query().Where(download.IDEQ(updated.ID), download.HasTvPack()).Exist(ctx)
+		if err != nil {
+			return ActionResult{}, err
+		}
+		if pack {
+			if err := SettleTorrentPackClaims(ctx, tx, updated.ID, detail); err != nil {
+				return ActionResult{}, err
+			}
+		}
+	}
 	return ActionResult{Download: updated, Event: event, Data: data}, nil
 }
 
@@ -176,4 +188,9 @@ func disposeForUser(ctx context.Context, tx *store.Tx, row *ent.Download, call A
 		return err
 	}
 	return hooks.EnqueueSeed(ctx, tx, updated)
+}
+
+func SettleTorrentPackClaims(ctx context.Context, tx *store.Tx, id, detail string) error {
+	return tx.Catalog.DownloadTarget.Update().Where(downloadtarget.DownloadIDEQ(id), downloadtarget.OutcomeEQ(downloadtarget.OutcomePending)).
+		SetOutcome(downloadtarget.OutcomeRejected).SetReason(detail).Exec(ctx)
 }

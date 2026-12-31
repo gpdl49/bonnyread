@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/rtorrent/rtorrenttest"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
@@ -34,15 +35,21 @@ func TestTVRSSPackAndRange(t *testing.T) {
 	}{
 		{"pack", "S01", "newznab", 3},
 		{"range", "S01E01-E02", "newznab", 2},
-		{"torrent pack", "S01", "torznab", 0},
+		{"torrent pack", "S01", "torznab", 3},
+		{"torrent range", "S01E01-E02", "torznab", 2},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 				f, upstream := newTVRSSFixture(t, database, test.driver)
 				db := f.app.store.Catalog
-				size := int64(1_500_000_000 * max(1, test.targets))
-				if test.targets == 0 {
-					size = 4_500_000_000
+				size := int64(1_500_000_000 * test.targets)
+				if test.driver == "torznab" {
+					client := rtorrenttest.New(f.h.config.DownloadDir)
+					t.Cleanup(client.Close)
+					_, err := f.app.ReplaceTorrentClient(t.Context(), (rtorrentFake{client}).input(nil))
+					if err != nil {
+						t.Fatal(err)
+					}
 				}
 				row := db.Indexer.GetX(f.ctx, f.indexerID)
 				pack, url := tvRSSOffer(row, 1, "Quiet.Harbor."+test.coords+".1080p.WEB-DL.H264-Test", size, upstream)
@@ -58,16 +65,7 @@ func TestTVRSSPackAndRange(t *testing.T) {
 				if got := db.DownloadTarget.Query().CountX(f.ctx); got != test.targets {
 					t.Fatalf("targets = %d, want %d; decisions %v", got, test.targets, db.GrabDecision.Query().AllX(f.ctx))
 				}
-				if test.targets == 0 {
-					for _, d := range db.GrabDecision.Query().AllX(f.ctx) {
-						if d.Verdict != grabdecision.VerdictRejected || !slices.Contains(d.Codes, tv.TVTorrentPackUnsupported) {
-							t.Fatalf("torrent pack decision = %+v", d)
-						}
-					}
-					if db.GrabDecision.Query().CountX(f.ctx) != 2 {
-						t.Fatal("both unsupported releases need a decision")
-					}
-				} else if db.TVPackDownload.Query().CountX(f.ctx) != 1 {
+				if db.TVPackDownload.Query().CountX(f.ctx) != 1 {
 					t.Fatal("one pack download must own the selected targets")
 				}
 			})

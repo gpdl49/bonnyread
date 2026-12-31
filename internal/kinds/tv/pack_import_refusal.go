@@ -154,12 +154,14 @@ func (work PackImportAttempt) refuse(ctx context.Context, detail string) error {
 				if err := importing.SettleTargets(ctx, tx, updated.ID, l); err != nil {
 					return err
 				}
-				if err := app.ports.FailDownload(ctx, tx, updated, downloads.FailureClient{}, detail,
+				if err := app.ports.FailDownload(ctx, tx, updated, downloads.FailureClient{Torrent: updated.TorrentTarget != ""}, detail,
 					policy.ActionParams{Blocklist: true}); err != nil {
 					return err
 				}
-				if err := app.ports.PlanFailedUsenetCleanup(ctx, tx, updated.ID, detail); err != nil {
-					return err
+				if updated.TorrentTarget == "" {
+					if err := app.ports.PlanFailedUsenetCleanup(ctx, tx, updated.ID, detail); err != nil {
+						return err
+					}
 				}
 				// This is a settled payload with unverified placements. The
 				// remove-failed setting can still remove its history entry.
@@ -170,7 +172,7 @@ func (work PackImportAttempt) refuse(ctx context.Context, detail string) error {
 				if err := app.search.ResolveDownloadHolds(ctx, tx, updated.ID); err != nil {
 					return err
 				}
-				return app.requestPackRedownloads(ctx, tx, updated, string(l.Code))
+				return app.search.requestPackRedownloads(ctx, tx, updated, string(l.Code))
 			})
 		case importpipeline.NextImported:
 			if recorded {
@@ -179,6 +181,11 @@ func (work PackImportAttempt) refuse(ctx context.Context, detail string) error {
 				return work.changePack(ctx, tx, download.PhaseImported, "partial_library_files_recorded", func(tx *store.Tx, updated *ent.Download) error {
 					if err := importing.SettleTargets(ctx, tx, updated.ID, l); err != nil {
 						return err
+					}
+					if updated.TorrentTarget != "" {
+						if err := app.startPackSeeding(ctx, tx, updated); err != nil {
+							return err
+						}
 					}
 					return app.search.ResolveDownloadHolds(ctx, tx, updated.ID)
 				})
@@ -192,6 +199,11 @@ func (work PackImportAttempt) refuse(ctx context.Context, detail string) error {
 			}
 			if err := PublishDownload(ctx, tx, updated, "updated"); err != nil {
 				return err
+			}
+			if updated.TorrentTarget != "" {
+				if err := app.startPackSeeding(ctx, tx, updated); err != nil {
+					return err
+				}
 			}
 			if err := notifyPack(ctx, tx, row.ID, contract.DownloadImported, ""); err != nil {
 				return err

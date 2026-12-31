@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -75,6 +76,16 @@ func (work *DownloadAttempt) Download(ctx context.Context) error {
 		}
 		// Jobs without a captured target use the one stored with the grab.
 		work.Job.Args.TorrentTarget = row.TorrentTarget
+		pack, err := torrentPack(ctx, work.search.db.Catalog, row)
+		if err != nil {
+			return err
+		}
+		if pack != nil {
+			if row.Phase == download.PhaseImporting {
+				return work.complete(ctx, func(*store.Tx) error { return nil })
+			}
+			row = pack
+		}
 		return work.downloadTVTorrent(ctx, row)
 	}
 	if (row.UsenetTarget != "" && row.UsenetTarget != work.usenetTarget) ||
@@ -182,15 +193,29 @@ func PermanentFetchFailure(err error) string {
 
 // ClaimIntent commits the download's only add request before the caller
 // sends it.
-func (work *DownloadAttempt) ClaimIntent(ctx context.Context, row *ent.Download) (*ent.Download, error) {
+func (work *DownloadAttempt) ClaimIntent(ctx context.Context, row *ent.Download, capture ...func(context.Context, *store.Tx, *ent.Download) error) (*ent.Download, error) {
 	var updated *ent.Download
 	err := work.search.db.Transact(ctx, func(tx *store.Tx) error {
 		if err := work.search.db.CheckFence(ctx, tx, work.Fence, work.Job.JobRow); err != nil {
 			return err
 		}
+		if row.Edges.TvPack != nil {
+			source, err := managed.ReadIndexer(ctx, tx.Catalog, valueOf(row.IndexerID))
+			if err != nil {
+				return err
+			}
+			if err := work.search.validatePackSubmission(ctx, tx, row, source); err != nil {
+				return err
+			}
+		}
 		var err error
 		if updated, err = tvcatalog.ClaimTVAddIntent(ctx, tx, row.ID, row.Version); err != nil {
 			return err
+		}
+		for _, apply := range capture {
+			if err := apply(ctx, tx, updated); err != nil {
+				return err
+			}
 		}
 		if row.TorrentTarget == "" && updated.UsenetTarget == "" {
 			if err := work.search.captureNZBFastTarget(ctx, tx, updated); err != nil {
@@ -242,6 +267,17 @@ func (work *DownloadAttempt) recordTVClient(ctx context.Context, row *ent.Downlo
 	case download.PhaseFailed:
 		return work.RecordObservation(ctx, row, next, "", 0)
 	case download.PhaseImporting:
+		if row.Edges.TvPack != nil {
+			if _, err := work.torrentPackDirectory(row.ID, found.Storage); err != nil {
+				return work.blockPackPayload(ctx, row, next)
+			}
+			// A direct completion can arrive before the first acknowledged
+			// observation. Staging uses the persisted client identity.
+			if next.ClientID != "" && (row.ClientID == "" || row.Phase == download.PhaseSubmitting || row.Phase == download.PhaseSubmissionUnknown) {
+				next.Phase = download.PhaseDownloading
+				return work.RecordObservation(ctx, row, next, workflow.TVObserveAction, 0)
+			}
+		}
 		// Extraction and the processing hold come first (DLD-068, DLD-076).
 		if handled, err := work.ports.SettleCompletion(ctx, row, found.Storage); handled {
 			return err
@@ -255,6 +291,28 @@ func (work *DownloadAttempt) recordTVClient(ctx context.Context, row *ent.Downlo
 // RecordPayload journals the import of a finished payload and hands it to
 // the import worker. A payload that cannot be planned blocks the import.
 func (work *DownloadAttempt) RecordPayload(ctx context.Context, row *ent.Download, next store.TVObservation, storage string) error {
+	pack, err := torrentPack(ctx, work.search.db.Catalog, row)
+	if err != nil {
+		return err
+	}
+	if pack != nil {
+		directory, err := work.torrentPackDirectory(row.ID, storage)
+		if err != nil {
+			return work.blockPackPayload(ctx, row, next)
+		}
+		return work.complete(ctx, func(tx *store.Tx) error {
+			updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, download.PhaseImporting, func(update *ent.DownloadUpdateOne) {
+				update.SetDetail(next.Detail).SetClientID(next.ClientID).SetOutputPath(filepath.ToSlash(directory))
+			})
+			if err != nil {
+				return err
+			}
+			if err := handOffTVPackImport(ctx, tx, work.search.db, pack, updated); err != nil {
+				return err
+			}
+			return PublishDownload(ctx, tx, updated, "updated")
+		})
+	}
 	payload, err := work.InspectImport(ctx, row, storage)
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -308,6 +366,10 @@ func (work *DownloadAttempt) RecordObservation(ctx context.Context, row *ent.Dow
 // applyTV commits the state change, its event and the follow-up job with the
 // completion of the current job. A stale row rolls all of them back.
 func (work *DownloadAttempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.Download, next store.TVObservation, action string, delay time.Duration) error {
+	pack, err := torrentPack(ctx, tx.Catalog, row)
+	if err != nil {
+		return err
+	}
 	updated, changed, err := tvcatalog.RecordTVObservation(ctx, tx, row.ID, row.Version, next)
 	if err != nil {
 		return err
@@ -317,12 +379,21 @@ func (work *DownloadAttempt) applyTV(ctx context.Context, tx *store.Tx, row *ent
 			return err
 		}
 		if row.Phase != updated.Phase {
-			if err := NotifyObservation(ctx, tx, updated, work.Job.Args.Requester); err != nil {
-				return err
+			packFailed := pack != nil && updated.Phase == download.PhaseFailed
+			if !packFailed {
+				if err := NotifyObservation(ctx, tx, updated, work.Job.Args.Requester); err != nil {
+					return err
+				}
 			}
 			if updated.Phase == download.PhaseFailed {
-				if err := work.policyFailure(ctx, tx, updated); err != nil {
+				fromPolicy, err := work.policyFailure(ctx, tx, updated)
+				if err != nil {
 					return err
+				}
+				if packFailed && !fromPolicy {
+					if err := work.startSeeding(ctx, tx, updated); err != nil {
+						return err
+					}
 				}
 				if work.Job.Args.TorrentTarget == "" {
 					if err := work.ports.PlanFailedUsenetCleanup(ctx, tx, updated.ID, updated.Detail); err != nil {
@@ -332,6 +403,15 @@ func (work *DownloadAttempt) applyTV(ctx context.Context, tx *store.Tx, row *ent
 			}
 			if err := work.search.GrabEnded(ctx, tx, updated); err != nil {
 				return err
+			}
+			if packFailed {
+				if err := work.search.redownloadPack(ctx, tx, updated, valueOf(pack.Edges.TvPack.RequesterID)); err != nil {
+					return err
+				}
+				if err := downloads.SettleTorrentPackClaims(ctx, tx, row.ID, updated.Detail); err != nil {
+					return err
+				}
+				return NotifyObservation(ctx, tx, updated, work.Job.Args.Requester)
 			}
 			if err := work.search.Redownload(ctx, tx, updated, work.Job.Args.Requester); err != nil {
 				return err
@@ -398,7 +478,7 @@ func (app *Search) Redownload(ctx context.Context, tx *store.Tx, after *ent.Down
 
 // tvConfigurationFailures are failure details that say nothing about the
 // release: a missing or misconfigured client, or an unreachable indexer.
-var tvConfigurationFailures = []string{"protocol_unsupported", "nzb_fetch_unavailable", "torrent_fetch_unavailable",
+var tvConfigurationFailures = []string{"submission_revalidation_refused", "protocol_unsupported", "nzb_fetch_unavailable", "torrent_fetch_unavailable",
 	"downloader_settings_unverified"}
 
 // ResolveDownloadHolds re-evaluates the TV holds covering a Download's

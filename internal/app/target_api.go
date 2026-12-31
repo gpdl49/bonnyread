@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -32,6 +33,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
 )
 
 const redownloadPermission = "library:execute:search"
@@ -59,7 +61,7 @@ func (app *App) ListDownloadTargets(ctx context.Context, params gen.ListDownload
 	filters := []predicate.DownloadTarget{}
 	switch view {
 	case gen.DownloadTargetsViewQueue:
-		filters = append(filters, downloadtarget.HasDownloadWith(downloadrow.DownloadNonTerminal()))
+		filters = append(filters, downloadtarget.HasDownloadWith(downloads.TargetQueueDownloads()))
 	case gen.DownloadTargetsViewHistory:
 		filters = append(filters, downloadtarget.Or(downloadtarget.OutcomeEQ(downloadtarget.OutcomeSuperseded),
 			downloadtarget.Not(downloadtarget.HasDownloadWith(downloadrow.DownloadNonTerminal()))))
@@ -100,7 +102,10 @@ func (app *App) ListDownloadTargets(ctx context.Context, params gen.ListDownload
 	rows, err := app.store.Catalog.DownloadTarget.Query().Where(filters...).Order(ent.Desc(downloadtarget.FieldID)).Limit(limit + 1).
 		WithDownload(func(query *ent.DownloadQuery) {
 			query.Select(download.FieldID, download.FieldReleaseTitle, download.FieldPhase, download.FieldDetail,
-				download.FieldCreatedAt, download.FieldFailedAt)
+				download.FieldCreatedAt, download.FieldFailedAt, download.FieldTorrentTarget, download.FieldSeedObligation,
+				download.FieldRetention, download.FieldRetentionDetail, download.FieldPrivate, download.FieldDataDeleted,
+				download.FieldRemoval, download.FieldTorrentObservation, download.FieldObservedAt, download.FieldNoProgressSeconds).
+				WithTvPack(func(pack *ent.TVPackDownloadQuery) { pack.Select(tvpackdownload.FieldID) })
 			if view == gen.DownloadTargetsViewHistory {
 				downloads.WithTargetHistory(query)
 			}
@@ -158,7 +163,8 @@ func downloadTargetBody(row *ent.DownloadTarget, state downloads.TargetState) (g
 			}
 		}
 	}
-	return body, nil
+	body.TorrentPack, err = httpapi.DownloadTorrentBody(downloads.TorrentPackTargetBody(d))
+	return body, err
 }
 
 // RedownloadDownloadTarget serves POST /download-targets/{id}/redownload:

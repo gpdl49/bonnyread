@@ -99,7 +99,9 @@
         })));
       if (requests.signal.aborted) return;
       grabbed = { ...grabbed, [candidate.id]: reservation.id };
-      grabNotice = `Season pack grabbed. Its download is queued; follow it under TV pack reservations.`;
+      grabNotice = reservation.torrent
+        ? `Torrent pack queued for ${episodeList(reservation.targetEpisodes ?? candidate.gain)}. Follow it under TV pack reservations.`
+        : 'Season pack grabbed. Its download is queued; follow it under TV pack reservations.';
     } catch (cause) {
       if (requests.signal.aborted) return;
       if (cause instanceof APIError && cause.problem?.code === 'search_expired') return expire();

@@ -9,6 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
 	"github.com/riverqueue/river/rivertype"
 )
 
@@ -35,7 +36,11 @@ func CommitReplacement(ctx context.Context, tx *store.Tx, r downloads.GrabReplac
 			return err
 		}
 		update := tx.Catalog.Download.UpdateOneID(old.ID)
-		if downloads.KnownPublic(old.Private) {
+		pack, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.DownloadIDEQ(old.ID)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !pack && downloads.KnownPublic(old.Private) {
 			update.SetRemoval(download.RemovalRemoveData)
 		}
 		if old.ClientID == "" {

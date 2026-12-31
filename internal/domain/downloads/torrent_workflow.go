@@ -11,6 +11,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/payload"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -135,4 +136,22 @@ func TorrentObservation(found dlclient.Snapshot, marker, hash string) nzbfast.Ob
 		observation.Storage = match.OutputPath
 	}
 	return observation
+}
+
+// TorrentAddIdentityEvent is written with the torrent pack's durable add intent.
+const TorrentAddIdentityEvent = "torrent_add_identity"
+
+func TorrentAddIdentity(ctx context.Context, catalog *ent.Client, id string) (string, error) {
+	event, err := catalog.DownloadEvent.Query().Where(downloadevent.DownloadIDEQ(id),
+		downloadevent.TypeEQ(TorrentAddIdentityEvent)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if event.Reason == nil {
+		return "", nil
+	}
+	return *event.Reason, nil
 }

@@ -32,7 +32,7 @@ func (outage downloadOutage) blocksWorkflow(row *ent.Download, usenet bool) bool
 			return true
 		}
 		switch row.Detail {
-		case "nzb_fetch_unavailable":
+		case "nzb_fetch_unavailable", "torrent_fetch_unavailable":
 			return outage.routes[outage.trackerRoutes[row.ID]]
 		case "client_observation_unavailable":
 			return usenet && outage.routes[outage.nzbfastRoute]
@@ -84,7 +84,7 @@ func (c HealthCheck) trackerHealthRoutes(ctx context.Context, rows []*ent.Downlo
 	byDownload := make(map[string]string)
 	indexerIDs := make(map[string]bool)
 	for _, row := range rows {
-		if row.Detail != "nzb_fetch_unavailable" && (row.TorrentTarget == "" || row.Removal == nil || !removalNeedsNetworkHealth(row)) {
+		if row.Detail != "nzb_fetch_unavailable" && row.Detail != "torrent_fetch_unavailable" && (row.TorrentTarget == "" || row.Removal == nil || !removalNeedsNetworkHealth(row)) {
 			continue
 		}
 		id := managed.ManagedResultIndexer(row.ReleaseID)

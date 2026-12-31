@@ -30,9 +30,19 @@ const ContentAppliedEvent = "content_applied"
 // observation.
 func (work *PolicyAttempt) TorrentContentAfterMetadata(ctx context.Context, row *ent.Download, adapter dlclient.TorrentAdapter, mediaKind string, match *dlclient.Observation) (string, error) {
 	caps := adapter.Caps()
-	if !caps.FileSelection || row.Phase != download.PhaseDownloading || match == nil || match.Ref == "" ||
+	if match == nil || match.Ref == "" ||
 		match.State == dlclient.StateMetadata {
 		return "", nil
+	}
+	pack, err := work.store.Catalog.Download.Query().Where(download.IDEQ(row.ID), download.HasTvPack()).Exist(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !caps.FileSelection || (!pack && row.Phase != download.PhaseDownloading) {
+		return "", nil
+	}
+	if pack {
+		caps.FileSelection = false
 	}
 	done, err := work.store.Catalog.DownloadEvent.Query().
 		Where(downloadevent.DownloadIDEQ(row.ID), downloadevent.TypeIn(ContentAppliedEvent, "content_blocked")).Exist(ctx)
@@ -81,7 +91,7 @@ func (work *PolicyAttempt) TorrentContentAfterMetadata(ctx context.Context, row 
 			SetData(data).Exec(ctx); err != nil {
 			return err
 		}
-		if len(skip) == 0 {
+		if pack || len(skip) == 0 {
 			return nil
 		}
 		// The client skips the files in its own job (DLD-119), which

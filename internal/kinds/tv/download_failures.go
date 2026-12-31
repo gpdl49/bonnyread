@@ -12,14 +12,14 @@ import (
 
 // tvPolicyFailed runs the failure handler when a policy failed a TV
 // download; other TV failures keep their existing handling.
-func (work *DownloadAttempt) policyFailure(ctx context.Context, tx *store.Tx, row *ent.Download) error {
+func (work *DownloadAttempt) policyFailure(ctx context.Context, tx *store.Tx, row *ent.Download) (bool, error) {
 	options, fromPolicy, err := downloads.PolicyFailOptions(ctx, tx, row.ID, row.Detail)
 	if err != nil || !fromPolicy {
-		return err
+		return false, err
 	}
 	subject := downloads.NZBFastPolicySubject("tv")
 	if work.Job.Args.TorrentTarget != "" {
 		subject = downloads.PolicySubject{Caps: dlclient.Caps{Protocol: dlclient.Torrent}, ClientID: downloads.PolicyClientTorrent, MediaKind: "tv"}
 	}
-	return work.ports.PolicyFailed(ctx, tx, row, subject, row.Detail, options)
+	return true, work.ports.PolicyFailed(ctx, tx, row, subject, row.Detail, options)
 }

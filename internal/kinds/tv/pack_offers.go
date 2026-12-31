@@ -10,7 +10,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -29,7 +28,7 @@ func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt 
 		if err != nil {
 			return err
 		}
-		if row.Driver != indexer.DriverNewznab || !row.EnableInteractiveSearch {
+		if !PackIndexerEnabled(ctx, row) {
 			continue
 		}
 		var offers []model.Release
@@ -38,8 +37,8 @@ func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt 
 				continue
 			}
 			release := *candidate.PackRelease
-			link, err := SafeNZBURL(row, release.NZBURL)
-			if err != nil || release.Protocol != model.ProtocolUsenet {
+			link, err := safeTVPackURL(row, release.Protocol, release.NZBURL)
+			if err != nil {
 				continue
 			}
 			release.NZBURL = link

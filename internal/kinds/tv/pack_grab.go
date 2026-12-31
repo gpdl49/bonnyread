@@ -1,6 +1,7 @@
 package tv
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/metainfo"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -180,12 +181,37 @@ func (s *Search) reservePackGrab(ctx context.Context, tx *store.Tx, jobID int64,
 		}
 		offer.DroppedAtGrab = true
 	}
-	row, err := tvcatalog.ClaimTVPackGrab(ctx, tx, jobID, createdAt, requester, release, replacement.TargetIDs()...)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.captureNZBFastTarget(ctx, tx, row); err != nil {
-		return nil, err
+	var row *ent.Download
+	if release.Protocol == model.ProtocolTorrent {
+		claim, err := s.TorrentClaim(ctx, tx.Catalog, release)
+		if err != nil {
+			return nil, err
+		}
+		row, err = tvcatalog.ClaimTVTorrentPackGrab(ctx, tx, jobID, createdAt, requester, release, claim, replacement.TargetIDs()...)
+		if err != nil {
+			return nil, err
+		}
+		hash := packInfoHash(row)
+		if magnetHash, ok := metainfo.MagnetHash(row.NzbURL); ok {
+			if hash != "" && hash != magnetHash {
+				return nil, ErrPackStale
+			}
+			hash = magnetHash
+		}
+		if hash != "" {
+			if err := tx.Catalog.DownloadEvent.Create().SetDownloadID(row.ID).SetType(downloads.TorrentAddIdentityEvent).
+				SetReason(hash).Exec(ctx); err != nil {
+				return nil, err
+			}
+		}
+	} else {
+		row, err = tvcatalog.ClaimTVPackGrab(ctx, tx, jobID, createdAt, requester, release, replacement.TargetIDs()...)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.captureNZBFastTarget(ctx, tx, row); err != nil {
+			return nil, err
+		}
 	}
 	if err := workflow.CommitReplacement(ctx, tx, replacement, row, s.db, 0, s.owner, s.enqueue); err != nil {
 		return nil, err
@@ -257,11 +283,11 @@ func (s *Search) RevalidatePackOffer(ctx context.Context, tx *store.Tx, placemen
 }
 
 func (s *Search) readPackOffer(ctx context.Context, tx *store.Tx, placement, season int64, row *ent.Indexer, release model.Release, ownGrabID string) (*model.TVPackOffer, error) {
-	if !PackIndexerEnabled(ctx, row) || release.Protocol != model.ProtocolUsenet || release.TVPack == nil ||
+	if !PackIndexerEnabled(ctx, row) || release.TVPack == nil ||
 		managed.ManagedResultIndexer(release.ID) != row.ID {
 		return nil, ErrPackStale
 	}
-	link, err := SafeNZBURL(row, release.NZBURL)
+	link, err := safeTVPackURL(row, release.Protocol, release.NZBURL)
 	if err != nil || link != release.NZBURL {
 		return nil, ErrPackStale
 	}
@@ -376,13 +402,35 @@ func packEvaluationRelease(release model.Release, indexer *ent.Indexer) acquisit
 	}
 }
 
-// PackIndexerEnabled reports whether a pack's Usenet indexer may still
-// serve it. An automatic pack came from the server's own search, an
-// interactive one from a user's season search: each needs its indexer's
-// matching use.
+// PackIndexerEnabled checks the same search and RSS uses as episode grabs.
 func PackIndexerEnabled(ctx context.Context, row *ent.Indexer) bool {
-	return row != nil && managed.IndexerProtocol(row) == model.ProtocolUsenet && (row.Driver == indexer.DriverNewznab && row.EnableInteractiveSearch ||
-		AutomaticEvaluation(ctx) && (row.EnableAutoSearch || row.EnableRss))
+	if row == nil || len(acquisition.TVCategories(row)) == 0 {
+		return false
+	}
+	if AutomaticEvaluation(ctx) {
+		return row.EnableAutoSearch || row.EnableRss
+	}
+	return row.EnableInteractiveSearch && (row.Driver == indexer.DriverNewznab || managed.IndexerProtocol(row) == model.ProtocolTorrent)
+}
+
+func safeTVPackURL(row *ent.Indexer, protocol model.ReleaseProtocol, link string) (string, error) {
+	if protocol != managed.IndexerProtocol(row) {
+		return "", ErrPackStale
+	}
+	if protocol == model.ProtocolTorrent {
+		return SafeTorrentURL(row, link)
+	}
+	if protocol == model.ProtocolUsenet {
+		return SafeNZBURL(row, link)
+	}
+	return "", ErrPackStale
+}
+
+func packProtocol(row *ent.Download) model.ReleaseProtocol {
+	if row.TorrentTarget != "" {
+		return model.ProtocolTorrent
+	}
+	return model.ProtocolUsenet
 }
 
 func SamePackOffer(old, current model.TVPackOffer) bool {

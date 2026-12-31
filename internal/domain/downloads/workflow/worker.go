@@ -137,7 +137,8 @@ func (worker *Worker) Work(ctx context.Context, job *river.Job[Args]) error {
 	// external effects and repeat them on retry.
 	subject := Subject(job.Args)
 	if job.Args.Action == downloads.ClientCleanupAction && job.Args.ItemID == 0 {
-		pack, loadErr := worker.db.Catalog.Download.Query().Where(download.IDEQ(job.Args.Target), download.HasTvPack()).Exist(ctx)
+		pack, loadErr := worker.db.Catalog.Download.Query().Where(download.IDEQ(job.Args.Target), download.HasTvPack(),
+			download.Or(download.TorrentTargetIsNil(), download.TorrentTargetEQ(""))).Exist(ctx)
 		if loadErr != nil {
 			return loadErr
 		}
@@ -165,7 +166,7 @@ func Subject(args Args) string {
 		return "tv_season_search:" + args.Requester + ":" + args.TVSeasonPlacement + ":" + args.Target + ":" + args.TVSeasonRoot
 	case TVSubmitAction, TVObserveAction, TVImportAction, TVReleaseSourceAction, importing.TVWriteMetadataAction:
 		return TVDownloadSubject(args.Target)
-	case downloads.ExtractAction, downloads.ProcessingResumeAction, downloads.ProcessingTimeoutAction, downloads.ClientCleanupAction, importing.RetireCleanAction:
+	case "seed", downloads.ExtractAction, downloads.ProcessingResumeAction, downloads.ProcessingTimeoutAction, downloads.ClientCleanupAction, importing.RetireCleanAction:
 		if args.ItemID == 0 {
 			return TVDownloadSubject(args.Target)
 		}

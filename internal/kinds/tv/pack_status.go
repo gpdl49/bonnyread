@@ -78,6 +78,9 @@ func (s *Search) ListPackReservations(ctx context.Context, principal access.Prin
 	rows, err := query.Select(
 		download.FieldID, download.FieldCreatedAt, download.FieldPhase, download.FieldVersion, download.FieldNzbURL,
 		download.FieldAddIntent, download.FieldClientID, download.FieldHeldClientID, download.FieldDetail,
+		download.FieldTorrentTarget, download.FieldSeedObligation, download.FieldRetention, download.FieldRetentionDetail,
+		download.FieldPrivate, download.FieldDataDeleted, download.FieldRemoval, download.FieldTorrentObservation,
+		download.FieldObservedAt, download.FieldNoProgressSeconds,
 	).WithTvPack(func(q *ent.TVPackDownloadQuery) {
 		q.WithTitleSlot(func(q *ent.TitleSlotQuery) { q.Select(titleslot.FieldRootFolderID, titleslot.FieldPath) })
 	}).WithTargets(func(q *ent.DownloadTargetQuery) {
@@ -118,6 +121,16 @@ func projectPackReservation(row *ent.Download, progress tvPackImportProgress) (d
 		SeasonID: pack.SeasonID, RootFolderID: pack.RootFolderID,
 		FullSeason: pack.FullSeason, Phase: tvPackReservationPhase(row), Version: row.Version,
 		HeldClaims: tvPackHeldClaims(row),
+	}
+	if row.TorrentTarget != "" {
+		status.Torrent = downloads.TorrentBody(row, nil)
+		episodes := tvPackEpisodes(pack)
+		for _, target := range row.Edges.Targets {
+			if number := episodes[target.ItemSlotID]; number > 0 {
+				status.TargetEpisodes = append(status.TargetEpisodes, number)
+			}
+		}
+		slices.Sort(status.TargetEpisodes)
 	}
 	if reason := tvPackRecoveryReason(row, progress); reason != "" {
 		status.RecoveryReason = reason
@@ -247,6 +260,12 @@ func tvPackRecoveryReason(row *ent.Download, progress tvPackImportProgress) stri
 	// Historic rows can contain arbitrary detail. Return only exact known
 	// worker codes and use the phase when a persisted detail is unfamiliar.
 	switch row.Detail {
+	case "torrent_error", "missing_files":
+		return "native_failed"
+	case "torrent_fetch_unavailable":
+		return "nzb_fetch_unavailable"
+	case "ambiguous_torrent_marker":
+		return "ambiguous_marker"
 	case "add_intent_persisted", "add_response_unknown", "marker_absent", "client_identity_changed",
 		"conflicting_history", "ambiguous_marker", "unexpected_client_observation", "client_observation_unavailable",
 		"duplicate_acknowledged", "external_or_unresolved_original", "password_required", "unpack_blocked",

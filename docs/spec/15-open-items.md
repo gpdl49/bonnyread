@@ -1001,7 +1001,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: ACQ-003, ACQ-066, ACQ-096; EVL-103; status notes in `03-acquisition.md` and `04-evaluation.md`.
 - Used by: 03-acquisition.md, 04-evaluation.md, 14-roadmap.md.
 
-**OPN-217** (MUST) **Closed 2026-12-29** by the user (D38). Single-episode TV upgrades and parity between supported season packs and singles are P1 work.
+**OPN-217** (MUST) **Closed 2026-12-29** by the user (D38). Single-episode TV upgrades and parity between supported season packs and singles are P1 work. D45 includes torrent season packs. V14 uses one torrent for all gain targets and the existing pack import journal.
 - Status: Usenet season packs support gain-only upgrades and automatic redownload for still-wanted episodes. Non-full ranges must improve every covered episode. `TestTVPackKeepsNonGainFiles`, `TestTVPackFailureQueuesOnlyWantedGains` and `TestTVAutomationE111` cover upgrade, recovery and the end-to-end path. Torrent season packs are P1 work (D45).
 - Question: must all of these close before the P1 exit?
 - Proposed default: yes.

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -20,12 +21,15 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/rtorrent/rtorrenttest"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/pcdtest"
+	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerdiscoveredrelease"
@@ -46,6 +50,7 @@ func TestTVAutomationE111(t *testing.T) {
 		"ops/0.base.sql": `
 INSERT INTO quality_profiles (name, upgrades_allowed, upgrade_score_increment) VALUES ('TV automation', 1, 1);
 INSERT INTO quality_profile_qualities (quality_profile_name, quality_name, position, enabled, upgrade_until) VALUES
+  ('TV automation', 'HDTV-720p', 3, 1, 0),
   ('TV automation', 'HDTV-1080p', 2, 1, 0),
   ('TV automation', 'WEBDL-1080p', 1, 1, 1),
   ('TV automation', 'Bluray-1080p', 0, 1, 0);
@@ -57,6 +62,7 @@ INSERT INTO quality_profile_qualities (quality_profile_name, quality_name, posit
 		{name: "standard-public-torrent", torrent: true},
 		{name: "daily-public-torrent", daily: true, torrent: true},
 		{name: "standard-usenet-pack", pack: true},
+		{name: "standard-public-torrent-pack", pack: true, torrent: true},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			t.Parallel()
@@ -96,13 +102,17 @@ type e111Run struct {
 }
 
 func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenario, tracker e111Tracker, profileURL string) {
-	indexer := &e111Indexer{t: t, record: tracker.record, torrent: scenario.torrent}
+	indexer := &e111Indexer{t: t, record: tracker.record, torrent: scenario.torrent, pack: scenario.pack}
 	indexerURL := e111Server(t, indexer.serve)
 	metadata := e111Server(t, func(w http.ResponseWriter, r *http.Request) {
 		if scenario.pack && r.URL.Path == "/v4/series/101/episodes/default" {
-			fmt.Fprint(w, `{"status":"success","data":{"series":{"id":101},"episodes":[
+			third := ""
+			if scenario.torrent {
+				third = `,{"id":303,"seriesId":101,"name":"Third","seasonNumber":1,"number":3,"aired":"2021-01-17","runtime":42}`
+			}
+			fmt.Fprintf(w, `{"status":"success","data":{"series":{"id":101},"episodes":[
 				{"id":301,"seriesId":101,"name":"Pilot","seasonNumber":1,"number":1,"aired":"2021-01-03","runtime":42},
-				{"id":302,"seriesId":101,"name":"Second","seasonNumber":1,"number":2,"aired":"2021-01-10","runtime":42}]}}`)
+				{"id":302,"seriesId":101,"name":"Second","seasonNumber":1,"number":2,"aired":"2021-01-10","runtime":42}%s]}}`, third)
 			return
 		}
 		(&tvFlowServices{}).serveTVDB(w, r)
@@ -134,6 +144,9 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 		seeding := defaultSeedingSettings()
 		seeding.SeedMode, seeding.SeedRatio, seeding.SeedSeconds = gen.RatioOrTime, 1, 0
 		seeding.Removal, seeding.SeedPollSeconds = gen.TorrentSeedingSettingsRemovalRemoveData, 1
+		if scenario.pack {
+			seeding.RemoveLinkedData = true
+		}
 		input, err := json.Marshal((rtorrentFake{torrent}).input(&seeding))
 		run.must("encode torrent settings", err)
 		run.call("configure torrent client", "PUT", "/api/v1/settings/download-client", string(input), 200)
@@ -186,8 +199,41 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 	wanted := func() int {
 		return len(decode[gen.TVWantedPage](t, run.call("read wanted episodes", "GET", "/api/v1/tv/wanted", "", 200)).Items)
 	}
-	if got := wanted(); got != wantEpisodes {
-		t.Fatalf("monitoring / wanted query: got %d wanted episodes, want %d", got, wantEpisodes)
+	var cutoffFile, improvableFile *ent.CatalogFile
+	wantMissing := wantEpisodes
+	if scenario.torrent && scenario.pack {
+		placement := run.core.store.Catalog.TitleSlot.Query().OnlyX(t.Context())
+		placement.Update().SetPackPolicyOverride(map[string]any{"policy": "any"}).ExecX(t.Context())
+		for _, ep := range episodes() {
+			if ep.Number == 1 {
+				continue
+			}
+			quality := "720p.HDTV"
+			if ep.Number == 3 {
+				quality = "1080p.WEB-DL"
+			}
+			relative := filepath.Join(placement.Path, fmt.Sprintf("Quiet.Harbor.S01E%02d.%s-Test.mkv", ep.Number, quality))
+			run.write(filepath.Join(h.config.TVLibraryDir, relative), e111Payload("incumbent"))
+			episodeID, err := strconv.ParseInt(ep.Id, 10, 64)
+			run.must("parse incumbent episode", err)
+			var file *ent.CatalogFile
+			run.must("record existing episode", run.core.store.Transact(t.Context(), func(tx *store.Tx) error {
+				file, err = tvcatalog.RecordTVFileInPlace(t.Context(), tx, tvcatalog.TVFileInput{
+					RootID: placement.RootFolderID, Path: relative, SizeBytes: int64(len(e111Payload("incumbent"))), TitleSlotID: placement.ID,
+					EpisodeIDs: []int64{episodeID}, Source: catalogfile.SourceRescan,
+				})
+				return err
+			}))
+			if ep.Number == 3 {
+				cutoffFile = file
+			} else {
+				improvableFile = file
+			}
+		}
+		wantMissing = 1
+	}
+	if got := wanted(); got != wantMissing {
+		t.Fatalf("monitoring / wanted query: got %d wanted episodes, want %d", got, wantMissing)
 	}
 
 	config := fmt.Sprintf(`{"name":"Fixture Newznab","driver":"newznab","baseUrl":%q,"apiKey":%q,"enableRss":true,
@@ -236,12 +282,16 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 	}
 
 	type imported struct {
-		row    *ent.Download
-		files  []*ent.CatalogFile
-		source string
+		row     *ent.Download
+		files   []*ent.CatalogFile
+		sources []string
 	}
 	acquire := func(step string, offer e111Offer, count int) imported {
 		t.Helper()
+		loseAdd := scenario.torrent && scenario.pack && count == 1
+		if loseAdd {
+			torrent.LoseLoadResponse()
+		}
 		run.poll(indexer, step, offer)
 		readDownloads := func() *ent.Download {
 			ids := downloadIDs()
@@ -256,6 +306,20 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 			}
 			return nil
 		}
+		if loseAdd {
+			run.wait("lost torrent add response is durable", func() bool {
+				row := readDownloads()
+				return row != nil && row.Phase == download.PhaseSubmissionUnknown && row.AddIntent && row.ClientID == "" && submissions() == 1
+			})
+			pending := readDownloads()
+			hash, err := downloads.TorrentAddIdentity(t.Context(), run.core.store.Catalog, pending.ID)
+			run.must("read captured torrent hash", err)
+			if hash == "" || !torrent.Present(hash) {
+				t.Fatal("the client accepted the captured torrent before dropping the response")
+			}
+			run.restart()
+			torrent.Recover()
+		}
 		var row *ent.Download
 		run.wait(step+" / automatic grab and client submission", func() bool {
 			row = readDownloads()
@@ -267,7 +331,7 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 		if after == nil || after.ID != downloadID || after.ClientID != clientID || submissions() != count {
 			t.Fatalf("%s / restart: lost download %s or repeated the add", step, downloadID)
 		}
-		source := ""
+		var sources []string
 		payload := e111Payload(offer.id)
 		if torrent != nil {
 			dir, ok := torrent.Get(clientID, "d.directory_base").(string)
@@ -275,9 +339,19 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 				t.Fatalf("%s / torrent save directory: %q", step, dir)
 			}
 			name := offer.title + ".mkv"
-			source = filepath.Join(dir, name)
-			run.write(source, payload)
-			size := int64(len(payload))
+			if scenario.pack {
+				name = offer.title
+				for ep := 1; ep <= len(episodes()); ep++ {
+					file := strings.Replace(offer.title, ".S01.", fmt.Sprintf(".S01E%02d.", ep), 1) + ".mkv"
+					sources = append(sources, filepath.Join(dir, name, file))
+				}
+			} else {
+				sources = append(sources, filepath.Join(dir, name))
+			}
+			for _, source := range sources {
+				run.write(source, payload)
+			}
+			size := int64(len(payload) * len(sources))
 			torrent.Set(clientID, rtorrenttest.Torrent{"d.name": name, "d.complete": true, "d.completed_bytes": size,
 				"d.size_bytes": size, "d.left_bytes": int64(0), "d.ratio": int64(500), "d.timestamp.finished": time.Now().Unix()})
 		} else {
@@ -302,6 +376,22 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 		if submissions() != count {
 			t.Fatalf("%s / restart: got %d client submissions, want %d", step, submissions(), count)
 		}
+		if scenario.torrent && scenario.pack {
+			queue := decode[gen.DownloadTargetPage](t, run.call(step+" / seeding pack queue", "GET", "/api/v1/download-targets?view=queue", "", 200))
+			found := 0
+			for _, target := range queue.Items {
+				if target.DownloadId.String() != row.ID {
+					continue
+				}
+				if target.TorrentPack == nil || target.TorrentPack.Retention != gen.DownloadTorrentRetentionSeeding {
+					t.Fatal("queue target lacks the shared torrent seeding state")
+				}
+				found++
+			}
+			if found != wantEpisodes {
+				t.Fatalf("queue has %d pack targets, want %d", found, wantEpisodes)
+			}
+		}
 		if torrent != nil && (row.Private == nil || *row.Private || row.SeedObligation == nil || row.SeedObligation.MinRatio != 1) {
 			t.Fatalf("%s / public torrent classification or seed obligation: private=%v obligation=%+v",
 				step, row.Private, row.SeedObligation)
@@ -325,6 +415,13 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 				t.Fatalf("%s / episode %d coverage: %+v", step, ep.Number, ep)
 			}
 			file := run.core.store.Catalog.CatalogFile.GetX(t.Context(), (*ep.FileIds)[0])
+			if cutoffFile != nil && ep.Number == 3 {
+				if file.ID != cutoffFile.ID {
+					t.Fatal("already good episode was replaced by the pack")
+				}
+				run.wantFile("already good episode", filepath.Join(h.config.TVLibraryDir, file.Path), e111Payload("incumbent"))
+				continue
+			}
 			base := fmt.Sprintf("Quiet Harbor - S01E%02d - %s.mkv", ep.Number, ep.Title)
 			if scenario.daily {
 				base = "Quiet Harbor - 2021-01-03 - Pilot.mkv"
@@ -339,13 +436,24 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 		if got := refreshes.Load(); got != int32(count) {
 			t.Fatalf("%s / Jellyfin refresh: got %d requests, want %d", step, got, count)
 		}
-		return imported{row, files, source}
+		return imported{row, files, sources}
 	}
 
 	original := acquire("first release", first, 1)
 	if scenario.pack {
+		if improvableFile != nil {
+			path := filepath.Join(bin, improvableFile.RootFolderID, improvableFile.Path)
+			run.wait("first pack retires the improvable episode", func() bool {
+				data, err := os.ReadFile(path)
+				return err == nil && bytes.Equal(data, e111Payload("incumbent"))
+			})
+		}
 		run.wait("pack / one import notification", func() bool { return notices.Load() >= 1 })
-		wantDownloadNotice(t, run.core.store.Catalog, original.row.ID, contract.FileImported, "Episode 1: Imported", "Episode 2: Imported")
+		if scenario.torrent {
+			wantDownloadNotice(t, run.core.store.Catalog, original.row.ID, contract.FileImported, "Episode 1: Imported", "Episode 2: Upgraded")
+		} else {
+			wantDownloadNotice(t, run.core.store.Catalog, original.row.ID, contract.FileImported, "Episode 1: Imported", "Episode 2: Imported")
+		}
 		if notices.Load() != 1 {
 			t.Fatalf("pack / delivered %d import notifications, want one", notices.Load())
 		}
@@ -364,6 +472,37 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 		run.wait("pack upgrade / one import notification", func() bool { return notices.Load() >= 2 })
 		if notices.Load() != 2 {
 			t.Fatalf("pack upgrade / delivered %d import notifications in total, want two", notices.Load())
+		}
+		if scenario.torrent {
+			run.restart()
+			for _, pack := range []imported{original, replacement} {
+				if !torrent.Present(pack.row.ClientID) || torrent.Counts().Erases != 0 {
+					t.Fatal("torrent pack was removed before the whole-torrent obligation was met")
+				}
+				for _, source := range pack.sources {
+					id := first.id
+					if pack.row.ID == replacement.row.ID {
+						id = "upgrade"
+					}
+					run.wantFile("unchanged seeding payload", source, e111Payload(id))
+				}
+				current := run.core.store.Catalog.Download.GetX(t.Context(), pack.row.ID)
+				if current.Retention != download.RetentionSeeding || current.OutputPath == "" {
+					t.Fatalf("torrent pack retention after restart: %s", current.Retention)
+				}
+			}
+			torrent.Set(original.row.ClientID, rtorrenttest.Torrent{"d.ratio": int64(1500)})
+			run.wait("remove original pack once its ratio is met", func() bool {
+				for _, source := range original.sources {
+					if _, err := os.Stat(source); !os.IsNotExist(err) {
+						return false
+					}
+				}
+				return !torrent.Present(original.row.ClientID)
+			})
+			if torrent.Counts().Erases != 1 || !torrent.Present(replacement.row.ClientID) {
+				t.Fatal("expected exactly one removal while the replacement still seeds")
+			}
 		}
 		return
 	}
@@ -389,10 +528,10 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 		if !torrent.Present(original.row.ClientID) || torrent.Counts().Erases != 0 {
 			t.Fatal("upgrade / old public torrent was removed before meeting its seed ratio")
 		}
-		run.wantFile("upgrade / old seeding payload", original.source, e111Payload(first.id))
+		run.wantFile("upgrade / old seeding payload", original.sources[0], e111Payload(first.id))
 		torrent.Set(original.row.ClientID, rtorrenttest.Torrent{"d.ratio": int64(1500)})
 		run.wait("seeding / remove old torrent after its ratio is met", func() bool {
-			_, err := os.Stat(original.source)
+			_, err := os.Stat(original.sources[0])
 			return !torrent.Present(original.row.ClientID) && os.IsNotExist(err)
 		})
 		if !torrent.Present(replacement.row.ClientID) || torrent.Counts().Erases != 1 {
