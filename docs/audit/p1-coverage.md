@@ -4,7 +4,7 @@
 
 Coverage applies to the integrated P1 automation stack at [#533](https://github.com/gpdl49/bonnyread/pull/533) (`488e6f3d`), including the [E1.11 fixture #532](https://github.com/gpdl49/bonnyread/pull/532). The [delivery plan](../delivery-plan.md#p1-gaps-from-the-coverage-audit) assigns the remaining work under [D34–D43](../decisions.md#d34-adult-content-removed-from-scope). P1 runs one replica on Kubernetes with PostgreSQL.
 
-**1,374 requirement IDs** are classified below. This includes **137** outside P1. **258** are built without test evidence, partial or missing. **33** are planned. Source and fixture coverage do not establish P1 exit readiness.
+**1,374 requirement IDs** are classified below. This includes **137** outside P1. **257** are built without test evidence, partial or missing. **33** are planned. Source and fixture coverage do not establish P1 exit readiness.
 
 | Spec | Built | Built, untested | Partial | Missing | Planned | Moved or withdrawn | Outside P1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -18,12 +18,12 @@ Coverage applies to the integrated P1 automation stack at [#533](https://github.
 | [07-profiles.md](../spec/07-profiles.md) | 83 | 6 | 10 | 1 | 1 | 2 | 5 |
 | [08-metadata.md](../spec/08-metadata.md) | 46 | 6 | 20 | 0 | 1 | 10 | 21 |
 | [09-subtitles.md](../spec/09-subtitles.md) | 3 | 0 | 1 | 0 | 0 | 0 | 65 |
-| [10-identity-and-access.md](../spec/10-identity-and-access.md) | 61 | 1 | 7 | 1 | 1 | 6 | 0 |
+| [10-identity-and-access.md](../spec/10-identity-and-access.md) | 62 | 1 | 6 | 1 | 1 | 6 | 0 |
 | [11-api-and-clients.md](../spec/11-api-and-clients.md) | 36 | 3 | 11 | 1 | 1 | 23 | 0 |
 | [12-platform.md](../spec/12-platform.md) | 121 | 5 | 9 | 4 | 1 | 12 | 2 |
 | [13-deployment.md](../spec/13-deployment.md) | 19 | 13 | 4 | 0 | 8 | 19 | 0 |
 | [14-roadmap.md](../spec/14-roadmap.md) | 4 | 6 | 4 | 0 | 2 | 4 | 6 |
-| **Total** | 830 | 78 | 162 | 18 | 33 | 116 | 137 |
+| **Total** | 831 | 78 | 161 | 18 | 33 | 116 | 137 |
 
 **Evidence.** **C** means implementation read, including workflow and chart definitions. **T** means a test and its assertions were read. **I** means inferred user impact or a proposal. A named evidence entry supplies its code and test paths. No test inspection is a report of a passing run. **Decision record** identifies an approved scope or historical gate. Planned rows identify work assigned in the delivery plan.
 
@@ -51,7 +51,7 @@ High includes potential loss of the only file, wrong external mutation or close-
 | [DLD-003](../spec/05-downloads.md#L39) | High | P1. Enforce the client identity invariant at each external mutation boundary. | S | R7 | C · CLEAN is the NZBFast mutation path and torrent_seeding.go owns retained torrent removal. The authorization/captured-client issue in DLD-119 remains. I · A queued mutation can resolve through changed configuration. |
 | [DLD-025](../spec/05-downloads.md#L133) | High | P1. Catch import-blocking mount mismatches during setup before source cleanup can run. | M | T04 / P12 | C/T · MAP checks known path prefixes through fixture clients. The full per-mapping reachability and filesystem validation contract is not established. I · Incorrect shared mounts can only show up when a download completes. |
 | [DLD-053](../spec/05-downloads.md#L283) | High | P1. Avoid automatically applying destructive failure policy during unrelated network disruption. | M | R7 / P6 | C · Indexer/client health and state checks exist. The tested failure episodes do not establish the exact network_degraded guard that suspends lifecycle timers. I · A network outage can look like a local client stall. |
-| [IAM-052](../spec/10-identity-and-access.md#L148) | High | P1. Exercise actual deployment security before using an Owner account in the trial. | S | L1 / P12 | C · HTTP probes and auth gating exist. Cleartext-cookie handling across ingress/TLS termination and browser warning was not established. I · An incorrectly configured ingress may let users sign in without a clear warning about the transport. |
+| [IAM-052](../spec/10-identity-and-access.md#L148) | High | Verify sign-in through the trial ingress before using an Owner account. | S | V15 / L1 | V15 has fixture coverage for the configured HTTPS origin behind ingress, plain HTTP and the warning. |
 | [DOM-029](../spec/02-domain-model.md#L150) | High | Verify external-ID resolution at remaining callers. | M | G1 / later kinds | G1 covers retained IDs in movie and TV catalogue folds. |
 | [DLD-009](../spec/05-downloads.md#L59) | High | P1. Store the client and seeding policy needed to reconcile a durable grab. | M | R7 | C · Download and DownloadTarget retain identity, payload and targets, but routing stays singleton and DLD-011 obligation propagation is incomplete. I · Changing a client can change how an older reservation is resolved. |
 | [ARC-048](../spec/01-architecture.md#L256) | Medium | Verify the short-transaction invariant across remaining handlers. | M | G3 / V8 | The pack lock test asserts that catalogue writes can proceed during file I/O. |
@@ -927,7 +927,7 @@ Each link points to the current normative statement. Adjacent IDs with the same 
 | [IAM-049](../spec/10-identity-and-access.md#L132) | Built | OIDC / SEC · Provider mappings and proxy-only request authentication have fixture coverage. |
 | [IAM-050](../spec/10-identity-and-access.md#L136) | Partial | C · Ent keeps the session, device and API key schemas separate. Request authorization resolves them to the same principal machinery. I · Operators lack a unified credential inventory and newer lifecycle policies have to be maintained for several row types. |
 | [IAM-051](../spec/10-identity-and-access.md#L138) | Built | PASS · API-key fixture exercises hash, limited grants and revocation. Session/device authentication use the same principal path. |
-| [IAM-052](../spec/10-identity-and-access.md#L148) | Partial | C · HTTP probes and auth gating exist. Cleartext-cookie handling across ingress/TLS termination and browser warning was not established. I · An incorrectly configured ingress may let users sign in without a clear warning about the transport. |
+| [IAM-052](../spec/10-identity-and-access.md#L148) | Built | V15 · `TestSessionCookieTransport` covers configured HTTPS, proxy TLS termination, loopback, LAN HTTP and spoofed forwarding headers. `web/e2e/auth.spec.ts` exercises the persistent warning and sign-out. |
 | [IAM-053](../spec/10-identity-and-access.md#L150) | Partial | C · internal/app/apikey.go sets expiry and health can flag expiry. No proof covers the 14-day UI warning and rotation workflow end to end. I · A scraper key can expire before the user replaces it. |
 | [IAM-054](../spec/10-identity-and-access.md#L152), [IAM-055](../spec/10-identity-and-access.md#L154) | Built | PASS · API-key fixture exercises hash, limited grants and revocation. Session/device authentication use the same principal path. |
 | [IAM-056](../spec/10-identity-and-access.md#L156) | Moved or withdrawn | D41 · Device/session revocation and custom roles leave P1. API-key revocation remains. |

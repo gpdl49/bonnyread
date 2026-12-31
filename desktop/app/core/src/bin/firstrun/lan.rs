@@ -212,9 +212,13 @@ async fn enrol_totp(base: &str, args: &Args) -> Result<(), String> {
     }
     let cookie = login
         .headers()
-        .get("set-cookie")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.split(';').next())
+        .get_all(reqwest::header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .filter_map(|value| value.split(';').next())
+        .find(|cookie| {
+            matches!(cookie.split_once('='), Some(("__Host-br_session" | "br_session", value)) if !value.is_empty())
+        })
         .ok_or("no session cookie")?
         .to_owned();
     let start = http

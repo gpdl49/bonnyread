@@ -48,6 +48,7 @@
   import { oidcStartURL, takeSignInError } from '$lib/security/oidc';
   import { can, canAccessTV, isOwner } from '$lib/security/permissions';
   import { Security, SignIn } from '$lib/security/security.svelte';
+  import { nativeTransportAvailable } from '$lib/snapshot';
   import type { Schema } from '$lib/api';
   import {
     adoptionMatchLabels,
@@ -152,7 +153,12 @@
 
   // A session that may only enrol TOTP (IAM-024) cannot load the dashboard.
   async function connect() {
-    if (!(await signIn.resume())) await dashboard.connect();
+    if (await signIn.resume()) {
+      // The enrolment screen also needs the server's session-cookie warning.
+      await dashboard.loadMeta().catch(() => {});
+    } else {
+      await dashboard.connect();
+    }
   }
 
   onMount(() => {
@@ -183,6 +189,15 @@
     </div>
   {/if}
   <MediaServerSignIn servers={mediaServers} {signIn} />
+{/snippet}
+
+{#snippet connectionWarning()}
+  {#if dashboard.meta?.insecureSessionCookie && !nativeTransportAvailable()}
+    <p class="banner warning" role="note" aria-label="Connection security">
+      This connection uses HTTP. Anyone who can see your network traffic could read your password or take over your session.
+      Open Bonnyread using HTTPS. If you don't have an HTTPS address, ask the server administrator to set one up.
+    </p>
+  {/if}
 {/snippet}
 
 {#snippet offlineRetry()}
@@ -291,6 +306,7 @@
         </div>
       </header>
 
+      {@render connectionWarning()}
       {#if connectivity.offline}
         <div class="banner offline" role="status">
           <strong>The server is unreachable.</strong>
@@ -837,6 +853,7 @@
   <main class="auth">
     <div class="auth-card">
       <div class="brand">{@render brand()}</div>
+      {@render connectionWarning()}
       {#if signIn.step === 'enrol'}
         <EnrolmentRequired {security} {signIn} />
       {:else if signIn.step === 'totp'}

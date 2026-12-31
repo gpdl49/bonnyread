@@ -273,7 +273,7 @@ func TestLoginAndThrottle(t *testing.T) {
 	}
 	w := login("correct")
 	cookies := w.Result().Cookies()
-	if w.Code != 204 || len(cookies) != 1 {
+	if w.Code != 204 || len(cookies) != 2 {
 		t.Fatalf("login response: %d %s", w.Code, w.Body)
 	}
 	c := cookies[0]

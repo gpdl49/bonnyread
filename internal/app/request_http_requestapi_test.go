@@ -179,7 +179,7 @@ func (s *requestServer) send(who caller, method, path, body string, headers ...s
 		r.Header.Set("Idempotency-Key", fmt.Sprint("submission-", s.keys))
 	}
 	if who.cookie != "" {
-		r.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: who.cookie})
+		r.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: who.cookie})
 	}
 	if who.key != "" {
 		r.Header.Set("X-Api-Key", who.key)
@@ -273,7 +273,7 @@ func (s *requestServer) ok(res reply, status int) gen.UserRequest {
 func (s *requestServer) login(name string) caller {
 	s.Helper()
 	res := s.send(caller{}, "POST", "/api/v1/auth/login", fmt.Sprintf(`{"username":%q,"password":%q}`, name, requestPassword))
-	if res.StatusCode != 204 || len(res.Cookies()) != 1 || res.Cookies()[0].Path != requestMount+"/" {
+	if res.StatusCode != 204 || len(res.Cookies()) != 2 || res.Cookies()[0].Path != "/" || res.Cookies()[1].Path != requestMount+"/" {
 		s.Fatalf("login %s: %d %s %v", name, res.StatusCode, res.body, res.Cookies())
 	}
 	return caller{cookie: res.Cookies()[0].Value}

@@ -25,7 +25,7 @@ function native() {
   return win?.__BR_NATIVE__ && win.__TAURI_INTERNALS__ ? win.__TAURI_INTERNALS__ : undefined;
 }
 
-export function snapshotsSupported() {
+export function nativeTransportAvailable() {
   return native() !== undefined;
 }
 

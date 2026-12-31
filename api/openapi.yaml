@@ -7,6 +7,7 @@ servers:
   - url: /
 security:
   - session: []
+  - plainSession: []
   - bearer: []
   - apiKey: []
 paths:
@@ -8560,7 +8561,13 @@ components:
     session:
       type: apiKey
       in: cookie
-      name: bonnyread_session
+      name: __Host-br_session
+      description: Host-only HttpOnly, Secure, SameSite=Lax session cookie with Path=/ for HTTPS and loopback HTTP.
+    plainSession:
+      type: apiKey
+      in: cookie
+      name: br_session
+      description: HttpOnly, SameSite=Lax session cookie with Path=/ for non-loopback HTTP only.
     bearer:
       type: http
       scheme: bearer
@@ -9801,6 +9808,9 @@ components:
           type: string
         setupComplete:
           type: boolean
+        insecureSessionCookie:
+          type: boolean
+          description: True when browser sessions use a cookie over non-loopback plain HTTP.
         signInMethods:
           type: array
           items:

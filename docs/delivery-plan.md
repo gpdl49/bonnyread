@@ -76,6 +76,7 @@ Tasks in different tracks can run together. Tasks within a track run in order.
 | V12 ([#532](https://github.com/gpdl49/bonnyread/pull/532)) | – | End-to-end fixture for exit criterion E1.11 | V3, V4, V10, V11 | `TestTVAutomationE111` covers standard and daily episodes on Usenet and public torrent, plus a Usenet season pack and its upgrade |
 | V13 | – | One extra search address per tracker definition (D44) | V4 | The pinned The Pirate Bay and YTS definitions search through the indexer's proxy; cookies and credentials never reach the extra address; any other host is still refused |
 | V14 | Packs | Season packs from torrents (D45) | V10 | A torrent season pack is grabbed, imported, upgraded and redownloaded like a Usenet pack, on both databases; the torrent keeps seeding until its obligation is met |
+| V15 **A** | Identity | Session cookie names and persistent plain HTTP warning (IAM-052) | R8 | HTTPS, loopback and LAN HTTP select their specified cookies, and the browser shows the warning only for the fallback mode |
 
 ## Stage 4: Movies and renaming
 

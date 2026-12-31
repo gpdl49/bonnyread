@@ -136,7 +136,7 @@ func (s *server) authenticate(r *http.Request) (access.Principal, string, error)
 	if !asserted {
 		return s.authenticateCredential(r)
 	}
-	cookies := r.CookiesNamed(sessionCookie)
+	cookies := r.CookiesNamed(s.sessionCookieName(r.TLS != nil))
 	hasCredential := headerCredential(r) || len(cookies) > 1 || (len(cookies) == 1 && cookies[0].Value != "")
 	forwarded, err := backend.AuthenticateForwardAuth(r.Context(), assertion)
 	if err != nil {

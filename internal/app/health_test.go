@@ -66,7 +66,7 @@ func TestHealthAndMetricsEndToEnd(t *testing.T) {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodGet, path, nil)
 		if authenticated {
-			r.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: token})
+			r.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: token})
 		}
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)

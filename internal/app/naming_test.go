@@ -88,7 +88,7 @@ func namingRequest(t *testing.T, core *App, config Config) func(string, string, 
 			}
 		}
 		request := httptest.NewRequest(method, "/api/v1/"+path, bytes.NewReader(raw))
-		request.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: session.Token})
+		request.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: session.Token})
 		request.Header.Set("Origin", namingTestOrigin)
 		if body != nil {
 			request.Header.Set("Content-Type", "application/json")
