@@ -86,10 +86,13 @@ func TorrentEvaluationTarget(ctx context.Context, target evaluate.Target, protoc
 	if protocol != "torrent" || len(target.FreeSpace) == 0 {
 		return target
 	}
-	sample, ok := ctx.Value(torrentSpaceKey{}).(evaluate.Space)
-	if !ok {
-		sample = evaluate.Space{Location: "downloadClient"}
-	}
-	target.FreeSpace = append([]evaluate.Space{sample}, target.FreeSpace[1:]...)
+	target.FreeSpace = append([]evaluate.Space{TorrentSpace(ctx)}, target.FreeSpace[1:]...)
 	return target
+}
+
+func TorrentSpace(ctx context.Context) evaluate.Space {
+	if sample, ok := ctx.Value(torrentSpaceKey{}).(evaluate.Space); ok {
+		return sample
+	}
+	return evaluate.Space{Location: "downloadClient"}
 }

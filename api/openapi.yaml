@@ -12196,6 +12196,14 @@ components:
             minimum: 1
         recoveryReason:
           $ref: '#/components/schemas/TVPackRecoveryReason'
+        targetEpisodes:
+          type: array
+          description: Episode numbers of the torrent pack's targets, including settled targets.
+          items:
+            type: integer
+            minimum: 1
+        torrent:
+          $ref: '#/components/schemas/DownloadTorrent'
     RetryTVPackReservation:
       type: object
       additionalProperties: false
@@ -19099,6 +19107,10 @@ components:
         redownloadable:
           type: boolean
           description: Whether redownloadDownloadTarget would accept this target now.
+        torrentPack:
+          description: Shared torrent state for every target of the same TV pack download.
+          allOf:
+            - $ref: '#/components/schemas/DownloadTorrent'
     DownloadTargetRedownload:
       type: object
       required:

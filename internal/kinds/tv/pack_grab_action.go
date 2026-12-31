@@ -10,10 +10,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/riverqueue/river"
 	"net/http"
 	"time"
 
-	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
@@ -77,7 +78,7 @@ func (s *Search) GrabSeasonPack(ctx context.Context, tx *store.Tx, job *rivertyp
 	// A new pack, or one whose add was never committed, needs its submission
 	// job. The job is unique by Download while it is active.
 	if !row.AddIntent && !PackSubmissionDone(row.Phase) {
-		if _, err := s.db.Queue.InsertTx(ctx, tx.SQL, PackArgs{GrabID: row.ID}, &river.InsertOpts{Metadata: origin(ctx, GrabPermission, row.ID)}); err != nil {
+		if _, err := s.enqueuePackSubmission(ctx, tx, row, false, origin(ctx, GrabPermission, row.ID)); err != nil {
 			return downloads.PackReservation{}, err
 		}
 	}
@@ -103,4 +104,24 @@ func packGrabProblem(err error) error {
 	default:
 		return GrabClaimProblem(err)
 	}
+}
+
+func (s *Search) enqueuePackSubmission(ctx context.Context, tx *store.Tx, row *ent.Download, observe bool, metadata []byte) (*rivertype.JobRow, error) {
+	if row.TorrentTarget != "" {
+		action := workflow.TVSubmitAction
+		if observe {
+			action = workflow.TVObserveAction
+		}
+		args := workflow.Args{Action: action, Target: row.ID, Owner: s.owner(),
+			TorrentTarget: row.TorrentTarget, Requester: valueOf(row.Edges.TvPack.RequesterID)}
+		if metadata == nil {
+			return s.enqueue(ctx, tx, args, 0)
+		}
+		return workflow.Enqueue(ctx, s.db, tx, args, 0, func(workflow.Args) []byte { return metadata })
+	}
+	result, err := s.db.Queue.InsertTx(ctx, tx.SQL, PackArgs{GrabID: row.ID, ObserveOnly: observe}, &river.InsertOpts{Metadata: metadata})
+	if err != nil {
+		return nil, err
+	}
+	return result.Job, nil
 }

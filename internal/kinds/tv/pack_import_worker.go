@@ -40,7 +40,7 @@ import (
 )
 
 var (
-	ErrPackPayload     = errors.New("TV pack requires the exact settled NZBFast payload")
+	ErrPackPayload     = errors.New("TV pack requires its exact settled payload")
 	errTVPackEncrypted = errors.New("TV pack payload is encrypted")
 )
 
@@ -288,23 +288,28 @@ func (work PackImportAttempt) Plan(ctx context.Context, row *ent.Download) ([]*e
 	}) {
 		return nil, nil // A previous attempt settled every gain before Finish.
 	}
-	client, ok := work.app.runtime.Downloader.(UsenetClient)
-	if !ok {
+	directory := packPayloadDirectory(row)
+	if row.TorrentTarget == "" {
+		client, ok := work.app.runtime.Downloader.(UsenetClient)
+		if !ok {
+			return nil, ErrPackPayload
+		}
+		found, err := client.Observe(ctx, row.ID, row.ClientID)
+		if err != nil {
+			return nil, err
+		}
+		if found.Phase == "failed" && found.Detail == nzbfast.DetailEncrypted && found.ClientID == row.ClientID {
+			return nil, errTVPackEncrypted
+		}
+		if found.Phase != "importing" || found.Detail != "history_settled" || found.ClientID != row.ClientID {
+			return nil, ErrPackPayload
+		}
+		directory, err = work.app.runtime.Files.DownloadDir(found.Storage, nzbfast.TVCategory, row.ID)
+		if err != nil {
+			return nil, err
+		}
+	} else if !validTorrentPackDirectory(row.ID, row.OutputPath) {
 		return nil, ErrPackPayload
-	}
-	found, err := client.Observe(ctx, row.ID, row.ClientID)
-	if err != nil {
-		return nil, err
-	}
-	if found.Phase == "failed" && found.Detail == nzbfast.DetailEncrypted && found.ClientID == row.ClientID {
-		return nil, errTVPackEncrypted
-	}
-	if found.Phase != "importing" || found.Detail != "history_settled" || found.ClientID != row.ClientID {
-		return nil, ErrPackPayload
-	}
-	directory, err := work.app.runtime.Files.DownloadDir(found.Storage, nzbfast.TVCategory, row.ID)
-	if err != nil {
-		return nil, err
 	}
 	payload, err := listPackPayload(ctx, work.app.runtime.Files, directory)
 	if err != nil {
@@ -493,7 +498,7 @@ func (work PackImportAttempt) recheckPackPlan(ctx context.Context, row *ent.Down
 	// Replay uses the saved source directory without consulting the client.
 	// Missing download files are allowed only through placement's existing
 	// staged or published evidence, which is verified before Record or Clean.
-	directory := filepath.Join(nzbfast.TVCategory, row.ID)
+	directory := packPayloadDirectory(row)
 	payload, err := listPackPayload(ctx, work.app.runtime.Files, directory)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
@@ -626,13 +631,21 @@ func (work PackImportAttempt) cleanPlacement(ctx context.Context, id uuid.UUID) 
 	})
 }
 
+func packPayloadDirectory(row *ent.Download) string {
+	if row.TorrentTarget != "" {
+		return filepath.FromSlash(row.OutputPath)
+	}
+	return filepath.Join(nzbfast.TVCategory, row.ID)
+}
+
 func packOperation(ctx context.Context, tx *store.Tx, row *ent.Download, snapshot *PackImportSnapshot, id uuid.UUID) (*ent.TVPackPlacement, error) {
 	op, err := tx.Catalog.TVPackPlacement.Get(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	sourcePrefix := nzbfast.TVCategory + "/" + row.ID + "/"
-	if op.DownloadID != row.ID || op.RootMarker != snapshot.root.Marker ||
+	sourcePrefix := filepath.ToSlash(packPayloadDirectory(row)) + "/"
+	if row.TorrentTarget != "" && !validTorrentPackDirectory(row.ID, row.OutputPath) ||
+		op.DownloadID != row.ID || op.RootMarker != snapshot.root.Marker ||
 		!strings.HasPrefix(op.SourcePath, sourcePrefix) || !strings.HasPrefix(op.LibraryPath, row.Edges.TvPack.PlacementPath+"/") {
 		return nil, ErrPackStale
 	}
@@ -652,6 +665,7 @@ type tvPackPlacementAttempt struct {
 func (work PackImportAttempt) PreparePlacement(ctx context.Context, id uuid.UUID) (*tvPackPlacementAttempt, error) {
 	var op *ent.TVPackPlacement
 	var root *ent.RootFolder
+	var torrent bool
 	var reserve int64
 	var plan importing.ImportOpPlan
 	var target *ent.DownloadTarget
@@ -673,6 +687,7 @@ func (work PackImportAttempt) PreparePlacement(ctx context.Context, id uuid.UUID
 			return err
 		}
 		root = snapshot.root
+		torrent = row.TorrentTarget != ""
 		reserve, err = downloads.MinimumFreeBytes(ctx, tx.Catalog)
 		return err
 	})
@@ -707,6 +722,9 @@ func (work PackImportAttempt) PreparePlacement(ctx context.Context, id uuid.UUID
 				return work.checkPackRecord(ctx, tx, view, op, plan.Retire)
 			})
 		},
+	}
+	if torrent {
+		effect.Methods = []placement.Method{placement.MethodHardlink, placement.MethodCopy}
 	}
 	effect.LegacyPublication, err = placement.LegacyPackPublished(ctx, library, op.ID, effect.Destination, effect.Fingerprint)
 	if err != nil {

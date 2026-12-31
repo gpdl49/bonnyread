@@ -125,6 +125,9 @@ func notifyPack(ctx context.Context, tx *store.Tx, id, kind, owner string) error
 		"downloadId": row.ID, "releaseTitle": scrub(row.ReleaseTitle), "targets": targets,
 		"pack": map[string]any{"series": scrub(series.Title), "season": valueOf(season.Number), "episodes": episodes},
 	}
+	if row.TorrentTarget != "" {
+		data["torrent"] = downloads.TorrentBody(row, nil)
+	}
 	fresh, err := claimPackRefresh(ctx, tx, row.ID, recorded)
 	if err != nil {
 		return err

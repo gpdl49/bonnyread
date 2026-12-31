@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -27,13 +28,19 @@ func EnqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay tim
 			return err
 		}
 	}
-	items, err := downloadrow.DownloadItemIDs(ctx, tx.Catalog, row.ID)
-	if err != nil && !(errors.Is(err, downloadrow.ErrDownloadTargetsMissing) && row.Detail == model.DownloadTitleRemoved) {
+	pack, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.DownloadIDEQ(row.ID)).Exist(ctx)
+	if err != nil {
 		return err
 	}
 	var itemID int64
-	if len(items) > 0 {
-		itemID = items[0]
+	if !pack {
+		items, err := downloadrow.DownloadItemIDs(ctx, tx.Catalog, row.ID)
+		if err != nil && !(errors.Is(err, downloadrow.ErrDownloadTargetsMissing) && row.Detail == model.DownloadTitleRemoved) {
+			return err
+		}
+		if len(items) > 0 {
+			itemID = items[0]
+		}
 	}
 	_, err = enqueue(ctx, tx, Args{Action: "seed", ItemID: itemID, Target: row.ID,
 		Owner: owner(), TorrentTarget: row.TorrentTarget}, delay)

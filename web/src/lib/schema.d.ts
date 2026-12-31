@@ -6892,6 +6892,9 @@ export interface components {
             /** @description Episode numbers the pack contains that gain nothing, because they are already satisfied (D30). They are not claimed, and their files are skipped at import. Ordered by episode. */
             coveredEpisodes?: number[];
             recoveryReason?: components["schemas"]["TVPackRecoveryReason"];
+            /** @description Episode numbers of the torrent pack's targets, including settled targets. */
+            targetEpisodes?: number[];
+            torrent?: components["schemas"]["DownloadTorrent"];
         };
         RetryTVPackReservation: {
             /**
@@ -9520,6 +9523,8 @@ export interface components {
             recentFailures: number;
             /** @description Whether redownloadDownloadTarget would accept this target now. */
             redownloadable: boolean;
+            /** @description Shared torrent state for every target of the same TV pack download. */
+            torrentPack?: components["schemas"]["DownloadTorrent"];
         };
         DownloadTargetRedownload: {
             queued: boolean;

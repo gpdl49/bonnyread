@@ -77,7 +77,7 @@ func (app *Packs) EnqueueSubmission(ctx context.Context, id string, principal ac
 		if pack.OfferSnapshot == nil && !row.AddIntent {
 			return ErrPackStale
 		}
-		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, PackArgs{GrabID: id}, nil)
+		_, err = app.search.enqueuePackSubmission(ctx, tx, row, row.AddIntent, nil)
 		return err
 	})
 }
@@ -115,6 +115,17 @@ func (worker *PackWorker) Work(ctx context.Context, job *river.Job[PackArgs]) er
 	}
 	if PackSubmissionDone(row.Phase) {
 		return store.Complete(ctx, app.store, fence, job, func(*store.Tx) error { return nil })
+	}
+	if row.TorrentTarget != "" {
+		if job.Args.ObserveOnly {
+			if err := work.checkRecoveryObservation(ctx, row); err != nil {
+				return err
+			}
+		}
+		return store.Complete(ctx, app.store, fence, job, func(tx *store.Tx) error {
+			_, err := app.search.enqueuePackSubmission(ctx, tx, row, row.AddIntent, nil)
+			return err
+		})
 	}
 	if row.UsenetTarget != "" && row.UsenetTarget != app.runtime.UsenetTarget {
 		return workflow.WaitForClientTarget(ctx, app.store, fence, job, func(tx *store.Tx) error {
@@ -261,6 +272,10 @@ func (work packAttempt) submit(ctx context.Context, row *ent.Download, client Us
 }
 
 func (work packAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.Download, source *ent.Indexer) error {
+	return work.app.search.validatePackSubmission(ctx, tx, row, source)
+}
+
+func (s *Search) validatePackSubmission(ctx context.Context, tx *store.Tx, row *ent.Download, source *ent.Indexer) error {
 	if !MatchesPackReservation(row) {
 		return ErrPackStale
 	}
@@ -269,12 +284,12 @@ func (work packAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.Dow
 	if err != nil {
 		return err
 	}
-	ctx, err = work.app.search.PackAuthority(ctx, tx.Catalog, pack, access.Target{Kind: access.KindTV, LibraryGroups: groups})
+	ctx, err = s.PackAuthority(ctx, tx.Catalog, pack, access.Target{Kind: access.KindTV, LibraryGroups: groups})
 	if err != nil {
 		return err
 	}
-	return work.app.search.RevalidatePackOffer(ctx, tx, pack.TitleSlotID, pack.SeasonID, source, model.Release{
-		ID: row.ReleaseID, Title: row.ReleaseTitle, SizeBytes: valueOf(row.ReleaseSizeBytes), Protocol: model.ProtocolUsenet,
+	return s.RevalidatePackOffer(ctx, tx, pack.TitleSlotID, pack.SeasonID, source, model.Release{
+		ID: row.ReleaseID, Title: row.ReleaseTitle, SizeBytes: valueOf(row.ReleaseSizeBytes), Protocol: packProtocol(row),
 		NZBURL: row.NzbURL, Metadata: row.ReleaseMetadata, TVPack: pack.OfferSnapshot,
 	}, row.ID)
 }
@@ -429,7 +444,7 @@ func (work packAttempt) packEnded(ctx context.Context, tx *store.Tx, before, aft
 	}
 	if after.Phase == download.PhaseFailed {
 		requester := valueOf(before.Edges.TvPack.RequesterID)
-		return app.redownloadPack(ctx, tx, after, requester)
+		return app.search.redownloadPack(ctx, tx, after, requester)
 	}
 	return nil
 }
@@ -444,11 +459,11 @@ func (app *Packs) failLockedTVPack(ctx context.Context, tx *store.Tx, row *ent.D
 	if err := app.search.GrabEnded(ctx, tx, row); err != nil {
 		return err
 	}
-	return app.redownloadPack(ctx, tx, row, requester)
+	return app.search.redownloadPack(ctx, tx, row, requester)
 }
 
 // redownloadPack uses the episode lane and the same eligibility as its dispatcher.
-func (app *Packs) redownloadPack(ctx context.Context, tx *store.Tx, row *ent.Download, requester string) error {
+func (s *Search) redownloadPack(ctx context.Context, tx *store.Tx, row *ent.Download, requester string) error {
 	if slices.Contains(tvConfigurationFailures, row.Detail) {
 		return nil
 	}
@@ -463,12 +478,12 @@ func (app *Packs) redownloadPack(ctx context.Context, tx *store.Tx, row *ent.Dow
 			return err
 		}
 	}
-	return app.requestPackRedownloads(ctx, tx, row, "")
+	return s.requestPackRedownloads(ctx, tx, row, "")
 }
 
-func (app *Packs) requestPackRedownloads(ctx context.Context, tx *store.Tx, row *ent.Download, rejectedReason string) error {
-	wantedAt := app.ports.Clock()
-	return downloads.RequestTargetRedownloads(ctx, app.store, tx, row.ID, time.Now().UTC(), func(target *ent.DownloadTarget) (bool, error) {
+func (s *Search) requestPackRedownloads(ctx context.Context, tx *store.Tx, row *ent.Download, rejectedReason string) error {
+	wantedAt := s.clock()
+	return downloads.RequestTargetRedownloads(ctx, s.db, tx, row.ID, time.Now().UTC(), func(target *ent.DownloadTarget) (bool, error) {
 		if target.Outcome == downloadtarget.OutcomeRejected && (rejectedReason == "" || valueOf(target.Reason) != rejectedReason) {
 			return false, nil
 		}
@@ -481,7 +496,7 @@ func (app *Packs) requestPackRedownloads(ctx context.Context, tx *store.Tx, row 
 		if err != nil {
 			return false, err
 		}
-		return app.search.episodeSearchWanted(ctx, tx.Catalog, slot, wantedAt, false)
+		return s.episodeSearchWanted(ctx, tx.Catalog, slot, wantedAt, false)
 	})
 }
 

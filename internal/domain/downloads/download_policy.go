@@ -324,6 +324,22 @@ func (work *PolicyAttempt) Apply(ctx context.Context, row *ent.Download, subject
 				return err
 			}
 		}
+		if subject.Caps.Protocol == dlclient.Torrent && obs != nil && obs.State == dlclient.StateFailed && healthState.Degraded() {
+			pack, err := tx.Catalog.Download.Query().Where(download.IDEQ(row.ID), download.HasTvPack()).Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if pack {
+				reason := network.Reason
+				if reason == "" {
+					reason = "client_observation_unavailable"
+				}
+				if err := RememberNetworkOutage(ctx, tx, row.ID, reason); err != nil {
+					return err
+				}
+			}
+		}
+
 		plan := work.plan(row, sel, subject, obs, now, healthState, reasonClass, simulate)
 		clocks, loop, blocked, result := plan.clocks, plan.loop, plan.blocked, plan.result
 		// Client-action completion can change policy episodes between the

@@ -39,7 +39,11 @@ test('shows holds and recovery guidance, pages by cursor and fits a narrow viewp
   };
   const imported: Schema['TVPackReservation'] = {
     ...held, id: '0193b0c4-0000-7000-8000-000000000002', fullSeason: false, phase: 'imported',
-    recoveryReason: undefined, heldClaims: []
+    recoveryReason: undefined, heldClaims: [], targetEpisodes: [1, 2],
+    torrent: {
+      retention: 'seeding', private: true, ratio: 0.5, seedingSeconds: 60, dataDeleted: false, noProgressSeconds: 0,
+      obligation: { mode: 'time_only', minRatio: 0, minSeconds: 3600, source: 'indexer' }, obligationMet: false, remainingSeconds: 3540
+    }
   };
   const pending: Schema['TVPackReservation'] = {
     ...held, id: '0193b0c4-0000-7000-8000-000000000003', phase: 'payload_ready', recoveryReason: 'import_cleanup_pending'
@@ -73,6 +77,9 @@ test('shows holds and recovery guidance, pages by cursor and fits a narrow viewp
   await expect(cards.nth(1)).toContainText('Library placement was recorded and cleanup is pending.');
   await expect(cards.nth(2)).toContainText('Partial season pack');
   await expect(cards.nth(2)).toContainText('Imported');
+  await expect(cards.nth(2)).toContainText('Torrent');
+  await expect(cards.nth(2)).toContainText('Target episodes: E01, E02');
+  await expect(cards.nth(2).getByRole('group', { name: 'Seeding progress' })).toContainText('from the indexer');
   await expect(cards.nth(2)).toContainText('No episode claims held.');
   await expect(panel.getByRole('status')).toBeFocused();
   // Unfinished packs offer the download actions; the imported one does not.
