@@ -1,0 +1,102 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: headscale
+data:
+  config.yaml: |
+    server_url: https://10.96.0.42:8443
+    listen_addr: 0.0.0.0:8443
+    tls_cert_path: /cert/tls.crt
+    tls_key_path: /cert/tls.key
+    disable_check_updates: true
+    unix_socket: /state/headscale.sock
+    noise:
+      private_key_path: /state/noise.key
+    prefixes:
+      v4: 100.101.0.0/24
+      v6: fd7a:115c:a1e0:1234::/64
+    derp:
+      server:
+        enabled: true
+        region_id: 999
+        region_code: local
+        region_name: CI relay
+        stun_listen_addr: 0.0.0.0:3478
+        private_key_path: /state/derp.key
+        automatically_add_embedded_derp_region: true
+        ipv4: 10.96.0.42
+      urls: []
+      paths: []
+      auto_update_enabled: false
+    database:
+      type: sqlite
+      sqlite:
+        path: /state/db.sqlite
+    dns:
+      magic_dns: true
+      base_domain: vpn-ci.test
+      override_local_dns: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: headscale
+spec:
+  clusterIP: 10.96.0.42
+  selector: {app: headscale}
+  ports:
+    - {name: https, port: 8443, protocol: TCP}
+    - {name: stun, port: 3478, protocol: UDP}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: headscale
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: headscale}
+  template:
+    metadata:
+      labels: {app: headscale}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: headscale
+          image: ghcr.io/juanfont/headscale:0.29.9@sha256:283bc78297214ae91da36c90ac0ee71c81a98afc2d47e0f4bd1eecde049ae1c8
+          args: [serve]
+          readinessProbe:
+            tcpSocket: {port: 8443}
+          volumeMounts:
+            - {name: state, mountPath: /state}
+            - {name: config, mountPath: /etc/headscale, readOnly: true}
+            - {name: cert, mountPath: /cert, readOnly: true}
+      volumes:
+        - {name: state, emptyDir: {}}
+        - {name: config, configMap: {name: headscale}}
+        - {name: cert, secret: {secretName: headscale-identity}}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: test-tun
+spec:
+  selector:
+    matchLabels: {app: test-tun}
+  template:
+    metadata:
+      labels: {app: test-tun}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: plugin
+          image: squat/generic-device-plugin@sha256:53898d86f5924e28739db357e2bfb08c48556cb2a52da1bf43d3a3d0c7b4ca48
+          args:
+            - --domain=devices.example.com
+            - '--device={"name":"tun","groups":[{"count":16,"paths":[{"path":"/dev/net/tun"}]}]}'
+          volumeMounts:
+            - {name: kubelet, mountPath: /var/lib/kubelet/device-plugins}
+            - {name: dev, mountPath: /dev}
+      volumes:
+        - {name: kubelet, hostPath: {path: /var/lib/kubelet/device-plugins, type: Directory}}
+        - {name: dev, hostPath: {path: /dev, type: Directory}}

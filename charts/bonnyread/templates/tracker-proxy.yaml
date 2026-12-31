@@ -1,0 +1,127 @@
+{{- $proxy := .Values.trackerProxy | default dict }}
+{{- if $proxy.enabled }}
+{{- $name := include "bonnyread.trackerProxyName" . }}
+{{- $secret := required "trackerProxy.enabled requires trackerProxy.existingSecret (key: users)" $proxy.existingSecret }}
+{{- if not (regexMatch "@sha256:[0-9a-f]{64}$" $proxy.image) }}
+{{- fail "trackerProxy.image must be pinned by SHA-256 digest." }}
+{{- end }}
+{{- if and $proxy.service.loadBalancerClass (ne $proxy.service.type "LoadBalancer") }}
+{{- fail "trackerProxy.service.loadBalancerClass requires trackerProxy.service.type=LoadBalancer." }}
+{{- end }}
+{{- include "bonnyread.validateCIDRs" (dict "cidrs" $proxy.extraDeniedCIDRs "field" "trackerProxy.extraDeniedCIDRs") }}
+{{- $denied := concat (include "bonnyread.nonPublicCIDRs" . | fromJsonArray) ($proxy.extraDeniedCIDRs | default list) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+data:
+  3proxy.cfg: |
+    log /dev/null
+    logformat "L%N %E"
+    users $/run/tracker-proxy/users
+    auth strong
+    deny * * {{ join "," $denied }}
+    allow * * * * HTTP,HTTP_CONNECT
+    deny *
+    proxy -p3128 -46
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+    app.kubernetes.io/component: tracker-proxy
+  {{- with $proxy.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ $proxy.service.type }}
+  {{- if eq $proxy.service.loadBalancerClass "tailscale" }}
+  allocateLoadBalancerNodePorts: false
+  {{- end }}
+  {{- with $proxy.service.loadBalancerClass }}
+  loadBalancerClass: {{ . | quote }}
+  {{- end }}
+  selector:
+    app.kubernetes.io/name: {{ $name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http-proxy
+      port: 3128
+      targetPort: http-proxy
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+    app.kubernetes.io/component: tracker-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $name }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+      annotations:
+        checksum/config: {{ join "," $denied | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tracker-proxy
+          image: {{ $proxy.image | quote }}
+          command: [/bin/3proxy, /etc/tracker-proxy/3proxy.cfg]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http-proxy
+              containerPort: 3128
+          readinessProbe:
+            tcpSocket: {port: http-proxy}
+          livenessProbe:
+            tcpSocket: {port: http-proxy}
+          {{- with $proxy.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/tracker-proxy
+              readOnly: true
+            - name: credentials
+              mountPath: /run/tracker-proxy
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $name }}
+        - name: credentials
+          secret:
+            secretName: {{ $secret | quote }}
+            defaultMode: 0440
+            items:
+              - key: users
+                path: users
+{{- end }}

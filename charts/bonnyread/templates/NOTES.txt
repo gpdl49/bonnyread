@@ -1,3 +1,4 @@
+{{- if eq (include "bonnyread.coreEnabled" .) "true" }}
 Bonnyread {{ .Chart.AppVersion }} is installed as {{ include "bonnyread.fullname" . }} ({{ .Values.replicaCount }} replica(s), {{ .Values.database.driver }}).
 
 First Owner:
@@ -23,4 +24,21 @@ Reach the web UI:
 
 SQLite is for tests and development only and supports one replica. To keep this
 database on upgrade, explicitly set database.driver=sqlite and database.sqliteForTests=true.
+{{- end }}
+{{- end }}
+{{- if (.Values.trackerProxy | default dict).enabled }}
+
+Tracker proxy:
+  In Settings → Proxies and solvers → Add proxy, choose HTTP CONNECT and enter
+  http://{{ default (include "bonnyread.trackerProxyName" .) .Values.trackerProxy.service.advertisedHost }}:3128
+  Enter the corresponding username and password separately. To set the default,
+  select Trackers under Requests that use the default proxy.
+  The short Service name works in this namespace. For a remote release, set
+  trackerProxy.service.advertisedHost to its reachable host name for these notes.
+{{- end }}
+{{- if ((.Values.qbittorrent | default dict).bundled | default dict).enabled }}
+
+qBittorrent:
+  In Bonnyread's download client settings, enter http://{{ include "bonnyread.qbittorrentName" . }}:8080
+  and use qBittorrent WebUI login with the username and password from the Web API Secret.
 {{- end }}

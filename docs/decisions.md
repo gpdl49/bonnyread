@@ -1,6 +1,6 @@
 # Architecture Decisions
 
-Decisions that inform architecture planning. Each entry records the decision or proposal first, followed by the analysis. D1–D20 were settled with the user on 2026-09-27/28. D21 records the confirmed Usenet scope and D22 the framework and job-queue choices (2026-12-12). D23–D33 were recorded between 2026-12-14 and 2026-12-27, as implementation raised them. D34–D42 record the user's answers to the [architecture review](reviews/2026-12-27-architecture-review.md) (approved 2026-12-29). Where they conflict with an earlier decision, they win. D43 was recorded on 2026-12-30, D44 and D45 on 2026-12-31.
+Decisions that inform architecture planning. Each entry records the decision or proposal first, followed by the analysis. D1–D20 were settled with the user on 2026-09-27/28. D21 records the confirmed Usenet scope and D22 the framework and job-queue choices (2026-12-12). D23–D33 were recorded between 2026-12-14 and 2026-12-27, as implementation raised them. D34–D42 record the user's answers to the [architecture review](reviews/2026-12-27-architecture-review.md) (approved 2026-12-29). Where they conflict with an earlier decision, they win. D43 was recorded on 2026-12-30, D44–D46 on 2026-12-31.
 
 Background: [analysis/comparison.md](analysis/comparison.md). Section references (§) point there unless noted.
 
@@ -53,6 +53,7 @@ The factual premises below were verified on 2026-09-27 and corrected where neede
 | D43 | Which requests use the default proxy | **Decided** |
 | D44 | One extra address per tracker definition | **Decided** |
 | D45 | Season packs from torrents in P1 | **Decided** |
+| D46 | Optional tracker proxy and torrent exit node | **Decided** |
 
 ---
 
@@ -854,3 +855,11 @@ _Status, D38._ `TestTVAutomationE111` covers monitored standard and daily episod
 - Season packs from torrents are part of the first version, with the same policy, upgrade, import and redownload rules as Usenet packs.
 - Seeding rules apply to the whole torrent. Its data is never modified or removed while it still has to seed.
 - Built by task V14, before the live trial (L2).
+
+## D46. Optional tracker proxy and torrent exit node
+
+**Status:** **Decided** (2026-12-31) by the user. DEP-065–067.
+
+- The Helm chart can deploy an authenticated HTTP CONNECT proxy for Bonnyread’s D43 tracker traffic. A dedicated release can run the proxy by itself, including in a different cluster over the tailnet. The Owner sets the proxy in Bonnyread’s database-backed outbound settings.
+- The chart can bundle qBittorrent with its own state and the shared downloads path. An optional Tailscale sidecar uses an exit node for qBittorrent’s tracker, DHT and peer traffic. The pod installs a dual-stack firewall before qBittorrent starts and permits Web API replies to configured cluster addresses.
+- The tracker proxy and torrent VPN are independently disabled by default. Mullvad is an operator choice for the exit node.

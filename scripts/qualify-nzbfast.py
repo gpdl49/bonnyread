@@ -91,6 +91,22 @@ def request(url, *, opener=urllib.request, data=None, method=None, headers=None,
         return None if not body else json.loads(body)
 
 
+class FixtureCookiePolicy(http.cookiejar.DefaultCookiePolicy):
+    """Model a browser's loopback exception only at this fixture's origin."""
+
+    def __init__(self, origin):
+        super().__init__()
+        self.origin = urllib.parse.urlsplit(origin)
+        if self.origin.scheme != "http" or self.origin.hostname != "127.0.0.1":
+            raise ValueError("expected the qualification app's HTTP loopback origin")
+
+    def return_ok_secure(self, cookie, request):
+        target = urllib.parse.urlsplit(request.get_full_url())
+        if (target.scheme, target.netloc) == (self.origin.scheme, self.origin.netloc):
+            return True
+        return super().return_ok_secure(cookie, request)
+
+
 def launch(stack, args, options, log_path, *, cwd=None):
     log = stack.enter_context(log_path.open("wb"))
     process = subprocess.Popen(args, env=options, stdout=log, stderr=log, cwd=cwd)
@@ -269,7 +285,8 @@ def run(args, root):
                 BONNYREAD_BOOTSTRAP_OWNER_USERNAME="owner", BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE=str(root / "owner-password"),
                 BONNYREAD_BASE_URL=origin, BONNYREAD_HTTP_ADDR=f"127.0.0.1:{br_port}")
         app = launch(stack, [args.bonnyread], benv, root / "bonnyread.log")
-        session = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        session = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(
+            http.cookiejar.CookieJar(policy=FixtureCookiePolicy(origin))))
         def endpoint(suffix, *, data=None, key=None, method=None, status=200):
             headers = {"Origin": origin}
             if key:

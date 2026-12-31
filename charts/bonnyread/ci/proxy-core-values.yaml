@@ -1,0 +1,13 @@
+database:
+  driver: sqlite
+image:
+  tag: sha-0000000000000000000000000000000000000000
+indexer:
+  url: http://indexer.example.invalid
+nzbfast:
+  url: http://nzbfast.example.invalid
+secrets:
+  existingSecret: bonnyread-secrets
+trackerProxy:
+  enabled: true
+  existingSecret: tracker-auth

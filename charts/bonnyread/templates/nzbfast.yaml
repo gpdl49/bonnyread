@@ -1,3 +1,4 @@
+{{- if eq (include "bonnyread.coreEnabled" .) "true" }}
 {{- if (.Values.nzbfast.bundled | default dict).enabled }}
 {{- $name := include "bonnyread.nzbfastName" . }}
 {{- $download := include "bonnyread.nzbfastDownloadVolume" . | fromJson }}
@@ -158,4 +159,5 @@ spec:
                   items:
                     - key: {{ .Values.secrets.keys.nzbfastKey }}
                       path: apikey
+{{- end }}
 {{- end }}

@@ -1,3 +1,4 @@
+{{- if eq (include "bonnyread.coreEnabled" .) "true" }}
 {{- if include "bonnyread.scraperKeyGenerated" . }}
 # Registers the generated Metrics scraper key as a service account with the
 # metrics preset (DEP-060, F2 step 3). Idempotent: a registered key is left
@@ -61,4 +62,5 @@ spec:
             secretName: {{ include "bonnyread.fullname" . }}-metrics-scraper
             defaultMode: 0440
         {{- include "bonnyread.databaseVolume" . | nindent 8 }}
+{{- end }}
 {{- end }}

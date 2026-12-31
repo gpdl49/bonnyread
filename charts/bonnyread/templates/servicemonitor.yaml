@@ -1,3 +1,4 @@
+{{- if eq (include "bonnyread.coreEnabled" .) "true" }}
 {{- if .Values.metrics.serviceMonitor.enabled }}
 {{- include "bonnyread.validate" . }}
 # Database-derived cluster gauges, scraped once through the Service (DEP-060, A9).
@@ -23,4 +24,5 @@ spec:
         credentials:
           name: {{ include "bonnyread.metricsSecretName" . }}
           key: {{ include "bonnyread.metricsSecretKey" . }}
+{{- end }}
 {{- end }}

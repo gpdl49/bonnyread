@@ -1,3 +1,4 @@
+{{- if eq (include "bonnyread.coreEnabled" .) "true" }}
 {{- if (.Values.nzbfast.bundled | default dict).enabled }}
 apiVersion: v1
 kind: ConfigMap
@@ -42,4 +43,5 @@ data:
         "bonnyread-tv": {"dir": "bonnyread-tv", "nzb_name": false}
       }
     }
+{{- end }}
 {{- end }}

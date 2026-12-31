@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+# Real chart workloads, synthetic targets and an unauthenticated local daemon.
+set -euo pipefail
+
+ci=$(cd "$(dirname "$0")" && pwd)
+chart=$(dirname "$ci")
+work=$(mktemp -d)
+export KUBECONFIG="$work/kubeconfig"
+cluster=x1-kind
+cleanup() {
+    status=$?
+    if [[ $status != 0 && -s $KUBECONFIG ]]; then
+        kubectl get pods,pvc -o wide || true
+        kubectl logs deployment/bonnyread-qbittorrent -c install-firewall || true
+        kubectl logs deployment/bonnyread-qbittorrent -c configure || true
+        kubectl logs deployment/bonnyread-qbittorrent -c qbittorrent || true
+        kubectl logs deployment/bonnyread-tracker-proxy -c tracker-proxy || true
+        kubectl logs deployment/headscale --tail=35 || true
+        kubectl get events --sort-by=.metadata.creationTimestamp | tail -30 || true
+    fi
+    kind delete cluster --name "$cluster" --kubeconfig "$KUBECONFIG" || true
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+
+cat >"$work/kind.yaml" <<'YAML'
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+networking:
+  ipFamily: dual
+  podSubnet: "10.244.0.0/16,fd00:10:244::/56"
+  serviceSubnet: "10.96.0.0/16,fd00:10:96::/112"
+YAML
+kind create cluster --name "$cluster" --config "$work/kind.yaml" --wait 120s
+kubectl create namespace x1
+kubectl config set-context --current --namespace=x1
+
+vpn_values="$ci/qbittorrent-vpn-values.yaml"
+kubectl create secret generic tracker-auth --from-literal=users=fixture:CL:ci-proxy-password
+kubectl create secret generic qbittorrent-auth --from-literal=username=fixture --from-literal=password=ci-web-password
+kubectl create secret generic tailscale-auth --from-literal=oauthClientSecret=unused-ci-placeholder
+kubectl apply -f - <<'YAML'
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+YAML
+
+# Docker allocates kind's node addresses. Permit the actual kubelet sources.
+cluster_cidrs=$(kubectl get nodes -o json | jq -c '
+    [.items[].status.addresses[] | select(.type == "InternalIP") | .address |
+        if contains(":") then . + "/128" else . + "/32" end]
+    + ["10.244.0.0/16","10.96.0.0/16","fd00:10:244::/56","fd00:10:96::/112"]
+')
+helm template bonnyread "$chart" -n x1 -f "$vpn_values" --set core.enabled=false \
+    --set-json "qbittorrent.bundled.vpn.tailscale.clusterCIDRs=$cluster_cidrs" \
+    --show-only templates/qbittorrent.yaml >"$work/qbit.yaml"
+helm template bonnyread "$chart" -n x1 -f "$ci/proxy-only-values.yaml" \
+    --set trackerProxy.service.type=ClusterIP,trackerProxy.service.loadBalancerClass= \
+    > "$work/proxy.yaml"
+
+# Add fixtures to the rendered pods. The same unprivileged security context
+# and resolver mount are used by the leak probe and by qBittorrent.
+python3 - "$work" "$ci" <<'PY'
+import copy
+from pathlib import Path
+import sys
+
+import yaml
+
+work, ci = map(Path, sys.argv[1:])
+qbit = list(yaml.safe_load_all((work / "qbit.yaml").read_text()))
+proxy = list(yaml.safe_load_all((work / "proxy.yaml").read_text()))
+qbit_pod = next(x for x in qbit if x["kind"] == "Deployment")["spec"]["template"]["spec"]
+fw_image = qbit_pod["initContainers"][0]["image"]
+py_image = qbit_pod["initContainers"][1]["image"]
+client, tailscale = qbit_pod["containers"]
+
+tailscale["resources"].pop("limits")
+tailscale["command"] = ["/bin/sh", "-ec"]
+tailscale["args"] = ["""
+while [ ! -e /tmp/start-tailscaled ]; do sleep 1; done
+tailscaled --tun=userspace-networking --state=mem: --socket=/tmp/fixture.sock --no-logs-no-support &
+pid=$!
+echo "$pid" >/tmp/tailscaled.pid
+wait "$pid" || true
+exec sleep infinity
+"""]
+qbit_pod["containers"].append({
+    "name": "leak-probe", "image": py_image, "command": ["sleep", "infinity"],
+    "securityContext": copy.deepcopy(client["securityContext"]),
+    "volumeMounts": [m for m in client["volumeMounts"] if m["name"] == "vpn-config"],
+})
+next(x for x in qbit if x["kind"] == "Service")["spec"]["ipFamilyPolicy"] = "RequireDualStack"
+
+proxy_pod = next(x for x in proxy if x["kind"] == "Deployment")["spec"]["template"]["spec"]
+proxy_pod["initContainers"] = [{
+    "name": "fixture-addresses", "image": fw_image,
+    "command": ["/bin/sh", "-ec"],
+    # All these addresses terminate in this network namespace. The HTTP fixture
+    # listens on every one of them, including the allowed public address.
+    "args": ["""
+ip address add 93.184.215.254/32 dev lo
+ip address add 10.200.0.2/32 dev lo
+ip address add 100.64.0.2/32 dev lo
+ip address add 44.1.0.2/32 dev lo
+ip -6 address add fd7a:115c:a1e0::2/128 dev lo nodad
+"""],
+    "securityContext": {"runAsUser": 0, "runAsGroup": 0, "runAsNonRoot": False,
+                        "capabilities": {"drop": ["ALL"], "add": ["NET_ADMIN"]}},
+}]
+proxy_pod["containers"].append({
+    "name": "fixture-http", "image": py_image, "command": ["python3", "-c"],
+    "args": ["""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+class Fixture(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b'fixture-ok')
+    def log_message(self, *args):
+        pass
+ThreadingHTTPServer(('0.0.0.0', 18080), Fixture).serve_forever()
+"""],
+    "readinessProbe": {"tcpSocket": {"port": 18080}},
+})
+listener = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "listener"},
+            "spec": {"containers": [{"name": "receiver", "image": py_image,
+                                     "command": ["python3", "-c", (ci / "x1-listener.py").read_text()]}]}}
+caller = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "caller"},
+          "spec": {"containers": [{"name": "caller", "image": fw_image, "command": ["sleep", "infinity"]}]}}
+(work / "test-resources.yaml").write_text(yaml.safe_dump_all([*proxy, *qbit, listener, caller]))
+PY
+
+kubectl -n kube-system get configmap coredns -o json | jq '
+    .data.Corefile |= sub("(?m)^    kubernetes"; "    hosts {\n        10.200.0.2 private.test\n        100.64.0.2 tailnet.test\n        fallthrough\n    }\n    kubernetes")
+' | kubectl apply -f -
+kubectl -n kube-system rollout restart deployment/coredns
+kubectl -n kube-system rollout status deployment/coredns --timeout=120s
+kubectl apply -f "$work/test-resources.yaml"
+kubectl rollout status deployment/bonnyread-tracker-proxy --timeout=180s
+kubectl rollout status deployment/bonnyread-qbittorrent --timeout=240s
+kubectl wait --for=condition=Ready pod/caller pod/listener --timeout=120s
+
+kubectl exec caller -- dig +short private.test A | grep -Fx 10.200.0.2
+kubectl exec caller -- dig +short tailnet.test A | grep -Fx 100.64.0.2
+
+proxy_request() {
+    kubectl exec caller -- curl --silent --noproxy '' --max-time 6 --proxytunnel \
+        --proxy http://bonnyread-tracker-proxy:3128 --output /tmp/proxy-result \
+        --write-out '%{http_connect}' "$@"
+}
+http_status=$(proxy_request --proxy-user fixture:ci-proxy-password http://93.184.215.254:18080/announce)
+[[ $http_status == 200 ]]
+[[ $(kubectl exec caller -- cat /tmp/proxy-result) == fixture-ok ]]
+http_status=$(proxy_request http://93.184.215.254:18080/announce || true)
+[[ $http_status == 407 ]]
+http_status=$(proxy_request --proxy-user fixture:wrong-password http://93.184.215.254:18080/announce || true)
+[[ $http_status == 407 ]]
+for dest in 10.200.0.2 127.0.0.1 100.64.0.2 private.test tailnet.test 44.1.0.2 '[fd7a:115c:a1e0::2]'; do
+    http_status=$(proxy_request --proxy-user fixture:ci-proxy-password "http://$dest:18080/announce" || true)
+    if [[ $http_status != 403 ]]; then
+        echo "Expected a proxy ACL refusal for $dest, got $http_status" >&2
+        exit 1
+    fi
+done
+echo 'Tracker proxy authentication and post-resolution ACLs passed'
+
+mapfile -t target_ips < <(kubectl get pod/listener -o json | jq -r '.status.podIPs[].ip')
+[[ ${#target_ips[@]} == 2 ]]
+qbit=deployment/bonnyread-qbittorrent
+check_web_api() {
+    for family in -4 -6; do
+        kubectl exec caller -- sh -ec '
+            base="http://$2:8080"
+            status=$(curl "$1" -fsS --max-time 5 -c /tmp/qbit-cookie -e "$base/" \
+                -o /tmp/qbit-login -w "%{http_code}" \
+                --data "username=fixture&password=ci-web-password" "$base/api/v2/auth/login")
+            if [ "$status" != 204 ]; then
+                test "$status" = 200
+                test "$(cat /tmp/qbit-login)" = "Ok."
+            fi
+            version=$(curl "$1" -fsS --max-time 5 -b /tmp/qbit-cookie -e "$base/" "$base/api/v2/app/version")
+            printf "%s\n" "$version" | grep -E "^v?[0-9]+\.[0-9]+\.[0-9]+"
+            printf "Web API answered on %s\n" "$1"
+        ' sh "$family" "${1:-bonnyread-qbittorrent}"
+    done
+}
+probe() {
+    kubectl exec -i "$qbit" -c leak-probe -- python3 - "${target_ips[@]}" <"$ci/x1-probe.py"
+}
+check_closed() {
+    probe
+    [[ $(kubectl logs pod/listener) == ready ]]
+    check_web_api
+    echo "$1: zero TCP, UDP or DNS arrivals over IPv4 and IPv6 and Web API reachable"
+}
+
+check_closed 'Before tailscaled starts'
+kubectl exec "$qbit" -c tailscale -- touch /tmp/start-tailscaled
+for attempt in {1..20}; do
+    if kubectl exec "$qbit" -c tailscale -- tailscale --socket=/tmp/fixture.sock status --json |
+        jq -e '.BackendState == "NeedsLogin"' >/dev/null; then
+        break
+    fi
+    if [[ $attempt == 20 ]]; then
+        kubectl logs "$qbit" -c tailscale
+        exit 1
+    fi
+    sleep 1
+done
+check_closed 'With tailscaled unauthenticated'
+kubectl exec "$qbit" -c tailscale -- sh -ec 'kill -STOP "$(cat /tmp/tailscaled.pid)"'
+check_closed 'With tailscaled stopped'
+kubectl exec "$qbit" -c tailscale -- sh -ec 'kill -KILL "$(cat /tmp/tailscaled.pid)"'
+check_closed 'After tailscaled was killed'
+
+# Remove the production table from a test-only ephemeral container with the
+# init's capabilities. The same probes must arrive on both address families.
+pod=$(kubectl get pod -l app.kubernetes.io/name=bonnyread-qbittorrent -o jsonpath='{.items[0].metadata.name}')
+fw_image=$(kubectl get "$qbit" -o jsonpath='{.spec.template.spec.initContainers[0].image}')
+cat >"$work/firewall-debug.yaml" <<'YAML'
+securityContext:
+  runAsNonRoot: false
+  runAsUser: 0
+  runAsGroup: 0
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
+    add: [NET_ADMIN]
+YAML
+kubectl debug "$pod" --container=negative-control --image="$fw_image" --profile=general \
+    --custom="$work/firewall-debug.yaml" --attach=false -- sleep infinity
+for attempt in {1..30}; do
+    if kubectl exec "$pod" -c negative-control -- nft delete table inet bonnyread_vpn; then break; fi
+    if [[ $attempt == 30 ]]; then exit 1; fi
+    sleep 1
+done
+probe
+for family in ipv4 ipv6; do
+    for transport in tcp udp dns-tcp dns-udp; do
+        kubectl logs pod/listener | grep -Fx "$family/$transport"
+    done
+done
+echo 'Removing the firewall made the same probes leak every tested protocol on both families'
+
+# shellcheck source=x1-connected
+source "$ci/x1-connected"

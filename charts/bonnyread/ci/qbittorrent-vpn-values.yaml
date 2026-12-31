@@ -1,0 +1,33 @@
+database:
+  driver: sqlite
+image:
+  tag: sha-0000000000000000000000000000000000000000
+indexer:
+  url: http://indexer.example.invalid
+nzbfast:
+  url: http://nzbfast.example.invalid
+secrets:
+  existingSecret: bonnyread-secrets
+paths:
+  downloads: /media/downloads
+media:
+  volumes:
+    - name: media
+      existingClaim: media
+      mountPath: /media
+      subPath: bonnyread
+qbittorrent:
+  bundled:
+    enabled: true
+    existingSecret: qbittorrent-auth
+    downloadVolume: media
+    vpn:
+      tailscale:
+        enabled: true
+        authSecret: tailscale-auth
+        authMode: oauthClientSecret
+        exitNode: se-test-001
+        hostname: torrent-ci
+        tags: [tag:torrent-ci]
+        clusterCIDRs: [10.244.0.0/16, 10.96.0.0/16, "fd00:10:244::/56", "fd00:10:96::/112"]
+        tunDeviceResource: devices.example.com/tun
