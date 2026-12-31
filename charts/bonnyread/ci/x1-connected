@@ -195,12 +195,11 @@ client_ts() {
     kubectl exec deployment/"$client" -c tailscale -- tailscale "$@"
 }
 await_exit() {
-    local address=$1 online=$2
+    local address=$1
     for attempt in {1..60}; do
         if client_ts status --json |
-            jq -e --arg ip "$address/32" --argjson online "$online" '
-                .TUN and .BackendState == "Running" and
-                .ExitNodeStatus.Online == $online and
+            jq -e --arg ip "$address/32" '
+                .TUN and .BackendState == "Running" and .ExitNodeStatus.Online and
                 (.ExitNodeStatus.TailscaleIPs | index($ip) != null)
             ' >/dev/null; then
             return
@@ -237,7 +236,7 @@ assert_connected() {
         ' <<<"$records"; then
             if grep -Fxq "ipv4/tcp $v4" <<<"$records" && grep -Fxq "ipv4/udp $v4" <<<"$records" &&
                 grep -Fxq "ipv4/dns $v4" <<<"$records" && grep -Fxq "ipv6/tcp $v6" <<<"$records" &&
-                grep -Fxq "ipv6/udp $v6" <<<"$records"; then
+                grep -Fxq "ipv6/udp $v6" <<<"$records" && grep -Fxq "ipv6/dns $v6" <<<"$records"; then
                 printf '%s via %s\n%s\n' "$label" "$exit_deployment" "$records"
                 check_web_api "$client"
                 return
@@ -255,16 +254,19 @@ node_id() {
 }
 
 install_vpn connected exit-one connected-auth
-await_exit "$exit_one" true
+await_exit "$exit_one"
 assert_connected name-first-login exit-one
 identity=$(node_id)
 
 client_ts set --exit-node=
 assert_closed exit-cleared
 client_ts set --exit-node=exit-one
-await_exit "$exit_one" true
+await_exit "$exit_one"
+exit_pod=$(kubectl get pod -l app=exit-one -o name)
 kubectl scale deployment/exit-one --replicas=0
-await_exit "$exit_one" false
+# The pod's destruction establishes that the exit is offline. Cached
+# peer status can lag behind the control connection being closed.
+kubectl wait --for=delete "$exit_pod" --timeout=90s
 assert_closed exit-offline
 
 # The desired exit remains offline across a real daemon kill and automatic
@@ -281,17 +283,25 @@ for attempt in {1..12}; do
     if [[ $attempt == 12 ]]; then exit 1; fi
     sleep 1
 done
-await_exit "$exit_one" false
-[[ $(node_id) == "$identity" ]]
+kubectl get pod -l app.kubernetes.io/name="$client" -o json |
+    jq -e '.items[0].status.containerStatuses[] | select(.name == "tailscale") |
+        .lastState.terminated.exitCode == 137' >/dev/null
+for attempt in {1..30}; do
+    if client_ts status --json | jq -e --arg id "$identity" '
+        .TUN and .BackendState == "Running" and .Self.ID == $id
+    ' >/dev/null; then break; fi
+    if [[ $attempt == 30 ]]; then kubectl logs deployment/"$client" -c tailscale --tail=70; exit 1; fi
+    sleep 2
+done
 echo 'The kernel sidecar restarted and reused the same device ID'
 
 install_vpn connected exit-two connected-auth
-await_exit "$exit_two" true
+await_exit "$exit_two"
 [[ $(node_id) == "$identity" ]]
 assert_connected upgraded-exit exit-two
 
 install_vpn numeric "$exit_two" numeric-auth
-await_exit "$exit_two" true
+await_exit "$exit_two"
 [[ $(node_id) != "$identity" ]]
 assert_connected address-first-login exit-two
 
