@@ -72,15 +72,18 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	db.TitleSlot.UpdateOneID(placement.ID).SetPath("moved").ExecX(ctx)
 	refuse(managerCtx, ref, tv.ErrPackStale)
 	db.TitleSlot.UpdateOneID(placement.ID).SetPath(placement.Path).ExecX(ctx)
-	// The pack still passes Any after this file arrives, but its exact gain
-	// changed. A range must still pass every payload episode.
-	db.TitleSlot.UpdateOneID(placement.ID).SetPackPolicyOverride(map[string]any{"policy": "any"}).ExecX(ctx)
-	file := db.CatalogFile.Create().SetTitleSlotID(placement.ID).SetRootFolderID(placement.RootFolderID).
-		SetPath("Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Test.mkv").SetSizeBytes(1000000).SaveX(ctx)
-	db.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(slot.ID).ExecX(ctx)
-	refuse(managerCtx, ref, tv.ErrPackStale)
-	db.CatalogFile.DeleteOneID(file.ID).ExecX(ctx)
-	db.TitleSlot.UpdateOneID(placement.ID).ClearPackPolicyOverride().ExecX(ctx)
+	// A range must still pass every payload episode. A full season would
+	// continue with the others (TestSupersessionPackDropsImportingTarget).
+	fullSeason := source.Releases[0].TVPack.FullSeason
+	if !fullSeason {
+		db.TitleSlot.UpdateOneID(placement.ID).SetPackPolicyOverride(map[string]any{"policy": "any"}).ExecX(ctx)
+		file := db.CatalogFile.Create().SetTitleSlotID(placement.ID).SetRootFolderID(placement.RootFolderID).
+			SetPath("Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Test.mkv").SetSizeBytes(1000000).SaveX(ctx)
+		db.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(slot.ID).ExecX(ctx)
+		refuse(managerCtx, ref, tv.ErrPackStale)
+		db.CatalogFile.DeleteOneID(file.ID).ExecX(ctx)
+		db.TitleSlot.UpdateOneID(placement.ID).ClearPackPolicyOverride().ExecX(ctx)
+	}
 
 	db.User.UpdateOneID(memberID).SetDisabled(true).ExecX(ctx)
 	refuse(managerCtx, ref, tv.ErrPackUnavailable)
@@ -89,16 +92,23 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 		t.Fatal("a refusal reserved slots")
 	}
 
-	// An upgradable file arrived after search. The old recommendation no
-	// longer grants a claim, even though the pack still ranks above it.
+	// Upgradable files arrived after search. The old recommendation no
+	// longer grants a claim, even though the pack still ranks above them.
 	lower := db.CatalogFile.Create().SetTitleSlotID(placement.ID).SetRootFolderID(placement.RootFolderID).
 		SetPath("Quiet.Harbor.S01E01.720p.WEB-DL.mkv").SetSizeBytes(1000000).SaveX(ctx)
 	db.CatalogFileLink.Create().SetFileID(lower.ID).SetItemSlotID(slot.ID).ExecX(ctx)
-	refuse(managerCtx, ref, tvcatalog.ErrTVPackCoveredGain)
+	refusal, explanation := tvcatalog.ErrTVPackCoveredGain, tvcatalog.ErrTVPackCoveredGain.Error()
+	if fullSeason {
+		for _, other := range db.ItemSlot.Query().Where(itemslot.IDNEQ(slot.ID)).AllX(ctx) {
+			db.CatalogFileLink.Create().SetFileID(lower.ID).SetItemSlotID(other.ID).ExecX(ctx)
+		}
+		refusal, explanation = tv.ErrPackTargetsChanged, "The season pack offer changed."
+	}
+	refuse(managerCtx, ref, refusal)
 	blockedGrab := "/api/v1/tv/season-searches/" + strconv.FormatInt(job.ID, 10) + "/candidates/" + ref.ReleaseID + "/grab"
 	blocked := f.call(http.MethodPost, blockedGrab, "", member)
 	f.expect(blocked, http.StatusConflict, "conflict")
-	if !strings.Contains(blocked.Body.String(), tvcatalog.ErrTVPackCoveredGain.Error()) {
+	if !strings.Contains(blocked.Body.String(), explanation) {
 		t.Fatalf("pack refusal lacked its coverage explanation: %s", blocked.Body)
 	}
 	db.CatalogFile.DeleteOneID(lower.ID).ExecX(ctx)

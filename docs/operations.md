@@ -2,6 +2,10 @@
 
 Use one Bonnyread replica and PostgreSQL 15 or later for P1. Start with a test library and a separate download client. The [chart reference](../charts/bonnyread/README.md) covers the Helm values and the chart's Kubernetes requirements.
 
+## Chart validation
+
+The [Chart workflow](../.github/workflows/chart.yaml) runs on pushes to `main` and on pull requests that change the workflow, `charts/**`, the NZBFast qualification manifest, `scripts/check-chart`, `scripts/qualify-nzbfast.py` or this guide. Pull requests that change `renovate.json` also trigger it. The workflow can be run manually. It checks rendered manifests and runs the chart and operator rehearsals in disposable kind clusters.
+
 ## 1. Prepare storage and credentials
 
 Give downloads, movies and TV separate directories, such as `/media/downloads`, `/media/movies` and `/media/tv`. For hardlinks and atomic moves, create these under **one filesystem mounted once in Bonnyread**. Mounting each directory as a separate volume can prevent linking even on the same storage server. Bonnyread stages extracted files under `<downloads>/.bonnyread-staging`, so keep downloads and libraries together if you want staged files to move by rename. NZBFast unpacks its own downloads. Across filesystems, imports fall back to verified copies. Allow room for both copies and for extraction. Before enabling grabs, check free space on each filesystem and test reads, writes, and a hardlink or rename as the workload user. Check the resulting file from the media server too. See [ARC-058](spec/01-architecture.md#10-storage-assumptions), [DEP-071 and DEP-073](spec/13-deployment.md#storage), [DLD-025](spec/05-downloads.md) and [IMP-056](spec/06-import.md).

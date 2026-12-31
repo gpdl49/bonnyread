@@ -166,9 +166,9 @@ test('edit Torznab parameters and torrent policy with the keyboard at 390 px', a
     await signIn(page, stack);
     const clientPath = '/api/v1/settings/download-client';
     const client = await page.request.put(clientPath, {
-      headers: { Origin: stack.origin }, data: { mode: 'rtorrent', url: endpoint }
+      headers: { Origin: stack.origin }, data: { mode: 'rtorrent', url: `${endpoint}/RPC2` }
     });
-    expect(client.ok()).toBe(true);
+    expect(client.status(), await client.text()).toBe(200);
     const settings = page.getByRole('region', { name: 'Indexers' });
     const tracker = settings.getByRole('listitem').filter({ hasText: 'Torrent settings fixture' });
     const openSearch = settings.locator('summary').filter({ hasText: /^Search parameters$/ });
@@ -184,7 +184,7 @@ test('edit Torznab parameters and torrent policy with the keyboard at 390 px', a
 
     await settings.getByRole('button', { name: 'Add indexer' }).click();
     await settings.getByLabel('Name', { exact: true }).fill('Torrent settings fixture');
-    await settings.getByLabel('Protocol', { exact: true }).selectOption('torznab');
+    await settings.getByRole('combobox', { name: 'Protocol', exact: true }).selectOption('torznab');
     await settings.getByLabel('Base URL').fill(endpoint);
     const created = await saveIndexer(page, settings, 'POST');
     expect(created.body).not.toHaveProperty('torrentPolicy');
