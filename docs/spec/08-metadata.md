@@ -225,7 +225,7 @@ The engine **MUST NOT** infer merges from titles. _Source: design/metadata-and-s
 
 **MET-062** (MUST) Re-linking a tombstoned node to another id **MUST** behave as a merge from the old id to the chosen id (MET-057/058). _Source: design/metadata-and-subtitles.md §A6._
 
-_Status (2026-12-27):_ MET-056–MET-062 are not implemented. The change feed's merge target only marks the local series due for refresh; nothing re-keys, folds or tombstones a node.
+_Status, MET-056–062._ G1 reconciles confirmed TMDb movie redirects and TVDB merge hints, re-keys or folds the local records, preserves files, monitoring and requests, and emits identity events. One confirmed provider 404 on a refresh root marks it deleted upstream when there is no confirmed replacement. The tombstone remains available for re-linking from Health. For a TV fold, any unknown or unresolved episode mapping blocks the entire fold. An administrator confirms each conflicting pair with an available destination; an unknown mapping requires a fresh provider result. Reconciliation leaves files in place. A separate rename job can apply changed names when enabled (IMP-068). See `TestMovieIdentityFoldAndRelink`, `TestTVIdentityFold`, `TestTVIdentityDeletionAndRekey` and `web/src/lib/health/MetadataRelink.svelte`.
 
 ### Document cache and source terms
 
@@ -255,6 +255,8 @@ _Source: design/metadata-and-subtitles.md §A7; verification/metadata-services.m
 **MET-068** (MUST) Where a source returns `ETag` or `Last-Modified`, the SourceClient **MUST** send conditional requests. A 304 **MUST** extend `fetched_at` without re-parsing. A 304 **MUST** reset the TMDb 180-day clock only if TMDb itself answered. _Source: design/metadata-and-subtitles.md §A7._
 
 **MET-069** (MUST) Library entities **MAY** carry denormalised display fields projected from Docs. Those copies **MUST** be covered by MET-065 and MET-066. _Source: design/metadata-and-subtitles.md §A5._
+
+_Status._ `TestMovieMetadataNotFoundAnd200DayOutage` and `TestTMDbTermsDeadlineAndPurge` cover the 180-day terms deadline, purge of copied descriptions and cached images, health reporting, and preservation of IDs and operational fields (MET-065–067, DOM-011).
 
 ### Refresh
 
@@ -286,7 +288,7 @@ Every policy **MUST** be capped by the terms deadline (MET-065). _Source: design
 
 **MET-077** (MUST) Refresh **MUST** also be triggered by: Title creation (stub → complete), Follow creation, fulfilment of an Intent with an unknown reference, and manual refresh. Manual refresh uses the `interactive` lane. _Source: design/library.md §3.9._
 
-_Status (2026-12-27):_ MET-070–MET-076 are implemented for TV series roots (TVDB), and MET-077 for series creation and manual refresh. The code is in `internal/domain/metadata/refresh`; see `internal/domain/metadata/CONFORMANCE.md` "Refresh planner". Tests use fixture feeds and providers on SQLite and PostgreSQL; nothing has run against the live TVDB or TMDb feeds. Movie refresh is P1 (D41), decided, not built yet. Movie roots (`movie` policy) have their interval function but no worker: movies have no TMDb metadata refresh path yet. The music, book and comic policies wait for their phases. Because movies have no refresh path, the TMDb movie change feed is not polled. Follow creation and Intent fulfilment triggers wait for those features. The planner ticks every minute and polls each feed at most every 15 minutes, not every 5 minutes as in MET-104. The P1 part of the change-feed spike is closed (OPN-053).
+_Status, MET-070–077 and MET-104._ TVDB series and TMDb movies have refresh workers. TMDb change IDs make tracked movies due without fully refetching unchanged titles. Newly added and adopted movies are queued for initial refresh. `TestMovieChangePlannerWith5000Movies` and `TestMovieRefreshFollowsAdoptionTitleAndYearOnceTheyMatchTMDb` cover selection and projection; `internal/domain/metadata/refresh` covers TV planning. The planner polls at most every 15 minutes, short of MET-104’s five-minute interval. The manual `POST /api/v1/items/{itemId}/refresh` route with `library:update` is still absent from `api/openapi/first-live.yaml`.
 
 ### Rate limiting and lanes
 
@@ -302,7 +304,7 @@ _Status (2026-12-27):_ MET-070–MET-076 are implemented for TV series roots (TV
 
 **MET-083** (MUST) A 429 or 503 response, or a `Retry-After` header, **MUST** set a cooldown for that source that every node observes. _Source: design/metadata-and-subtitles.md §A9._
 
-_Status (2026-12-26):_ MET-083 is implemented for TVDB and TMDb on the shared rate limiter's global key `metadata:<source>` (`internal/domain/metadata/cooldown`). MET-098's "cooldown longer than 1 h" degraded-source issue is implemented as well. Lanes are carried on the request context, but lane budgets (MET-082) are not enforced, because neither source has a quota.
+_Status, MET-082–083._ The shared limiter applies source cooldowns. TMDb protects interactive requests against background refresh through the lane gate (`TestGateHonoursLane`, `internal/domain/metadata/tmdb/client.go`). This does not establish the full lane contract for every provider.
 
 **MET-084** (MUST) Rate specifications **MUST** be per credential where the source limits per key (ComicVine, Metron, Hardcover), and per source otherwise. _Source: design/metadata-and-subtitles.md §A5 (source_state)._
 
@@ -325,6 +327,8 @@ _Status (2026-12-29), MET-086:_ built for images and packages ([#397](https://gi
 **MET-090** (MUST) The Hardcover refresh token **MUST** be stored in the credential store. Hardcover's yearly key expiry (1 January) and unannounced token resets **MUST** surface as a health issue with a "re-authorise" action. _Source: verification/metadata-services.md E7; design/metadata-and-subtitles.md §A10._
 
 **MET-091** (MUST) Every credential **MUST** have a `Test()` action and a periodic validation job. An `AuthError` **MUST** mark the source degraded and raise a health issue, and **MUST NOT** cause a retry loop. _Source: design/metadata-and-subtitles.md §A10._
+
+_Status._ TMDb credential failures are typed and reported as degraded source health without treating a revoked key as a deletion (`TestCredentialFailure`, `TestMovieMetadataNotFoundAnd200DayOutage`, MET-003). Periodic validation of every configured credential remains unverified.
 
 **MET-092** (MUST) Credentials are stored in the database (D16). The use of AcoustID's non-commercial application key under AGPL **MUST** be in scope of the D5b legal review. _Source: D16; D20; open-issues B12._
 

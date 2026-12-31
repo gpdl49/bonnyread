@@ -59,6 +59,8 @@ Aliases: the API (`11-api-and-clients.md`) shows job states as `queued|running|s
 
 **PLT-007** (MUST) Every ent edge **MUST** declare its delete behaviour (`ON DELETE CASCADE`, `SET NULL` or `RESTRICT`); schema review **MUST** reject an edge without one. Orphan-cleanup housekeepers **MUST NOT** be used where a foreign key can express the rule. _Source: design/runtime.md §3.9._
 
+_Status._ `TestForeignKeyDeleteActions` checks every owning ent edge declares CASCADE, SET NULL or RESTRICT and that the generated foreign key uses the same action. Title removal applies the relations exercised by `TestRemoveTitle`.
+
 **PLT-008** (MUST) Migrations **MUST** run under a migration lock: `pg_advisory_lock(<constant>)` on a dedicated connection on PostgreSQL; the data-directory lock on SQLite. Advisory locks **MUST NOT** be used for any other purpose (short single-flight sections use row claims, PLT-062). _Source: design/runtime.md §3.2, §3.5._
 
 **PLT-009** (MUST) The migration runner **MUST** record applied versions in the Atlas revision ledger and mark completed expand-only revisions. An older binary **MUST** accept unknown revisions only as a newer, completed, expand-only suffix. A D25 migration carries no expand-only marker and blocks older binaries. The revision ledger and startup check are built (D41).
@@ -192,6 +194,8 @@ _Source: design/runtime.md §3.13._
 **PLT-040** (MUST) Each job kind **MUST** declare a timeout and workers **MUST** respect context cancellation. A job that exceeds its grace window **MUST** raise the abandoned-work metric and a health issue. Recovery **MUST** fence a late worker before another worker mutates the same subject. _Source: D22; design/runtime.md §3.4._
 
 **PLT-041** (MUST) The platform **MUST** request cancellation through River, propagate it to child jobs and distinguish cancellation requests from confirmed terminal outcomes. _Source: D22; design/runtime.md §3.4._
+
+_Status._ Partial. River cancellation reports requested and terminal outcomes, but child jobs do not inherit cancellation. A running parent that starts other work is refused by the cancel action. See `internal/app/jobs_access.go` and `internal/app/jobs_api_test.go`.
 
 **PLT-042** (MUST) Progress updates **MUST** be throttled to one write per second per job and published as ephemeral changes (§7). Keep a bounded 200-line job log. River metadata or a Bonnyread-owned job detail record may hold app-specific data. _Source: D22; design/runtime.md §3.4._
 
@@ -433,9 +437,9 @@ The check **MUST** run on the resolved IP at dial time and on every redirect hop
 
 **PLT-121** (MUST) Egress **MUST** be configurable as named proxies (`http` CONNECT or `socks5`, with optional credentials), plus a default egress setting; each provider **MAY** select an egress. [P1, D43] The default egress **MUST** apply only to the kinds of request selected for it: `trackers`, `download_clients`, `metadata`, `sign_in`, `notifications` and `feeds`. Only `trackers` is selected by default. A kind that is not selected connects directly. An egress selected on a provider always applies. A failing proxy **MUST NOT** fall back to a direct connection. _Source: design/acquisition.md §3.10; D43._
 
-_Status (2026-12-30):_ Built. The kinds are in `internal/platform/httpx/settings/settings.go`. Two limits:
+_Status, PLT-121 and PLT-123._ `internal/platform/httpx/settings/settings.go` selects request kinds for the default proxy. `TestTrackerEgress` covers explicit and default routes and solver replay. Tracker HTTP honours the process proxy only if neither a configured proxy nor a solver is selected.
 
-- `download_clients` covers NZBFast only. Requests to qBittorrent, Transmission, Deluge and rTorrent never use the default proxy.
+- Trackers are selected by default. `download_clients` optionally enables NZBFast via the proxy. NZBFast has no custom CA setting. Torrent clients do not use this default proxy.
 - Email through a proxy requires TLS. Plaintext SMTP is allowed only directly to a loopback address.
 
 **PLT-122** (MUST) The default User-Agent **MUST** be `bonnyread/<version> (+<project URL>)`. Areas **MAY** override it per provider where a source requires a browser-like agent. _Source: design/metadata-and-subtitles.md §A9; design/acquisition.md §3.10._

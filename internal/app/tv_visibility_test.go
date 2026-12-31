@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,20 +57,22 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/discover/lists/tv/{list}":                {"GET"},
 }
 
-var tvCatalogOpenAPIFields = map[string]string{
+var tvCatalogOpenAPIFields = map[string][]string{
 	// The indexer catalogue names each driver's search parameters per kind.
-	"#/components/schemas/IndexerSearchParameters": "tv",
-	"#/components/schemas/TVPackHeldClaim":         "episode",
-	"#/components/schemas/TVSeasonCandidate":       "episodes",
-	"#/components/schemas/TVSeriesDetails":         "series",
-	"#/components/schemas/TVSeason":                "episodes",
-	"#/components/schemas/TVWantedEpisode":         "episode",
+	"#/components/schemas/IndexerSearchParameters": {"tv"},
+	"#/components/schemas/TVPackHeldClaim":         {"episode"},
+	"#/components/schemas/TVSeasonCandidate":       {"episodes"},
+	"#/components/schemas/TVSeriesDetails":         {"series"},
+	"#/components/schemas/TVSeason":                {"episodes"},
+	"#/components/schemas/TVWantedEpisode":         {"episode"},
 	// Re-link previews explain how the live TV action maps individual episodes.
-	"#/components/schemas/MetadataRelinkImpact": "episodes",
+	"#/components/schemas/MetadataRelinkImpact": {"episodes"},
 	// A missing TV file names the episodes it held (IMP-080).
-	"#/components/schemas/MissingFile": "episodes",
+	"#/components/schemas/MissingFile": {"episodes"},
+	// A pack notification template names the series and its episodes (DLD-088).
+	"#/components/schemas/NotificationSeasonPack": {"series", "episodes"},
 	// An adopted or unmatched file names the episodes it holds (IMP-084).
-	"#/components/schemas/TVLibraryImportFile": "episodes",
+	"#/components/schemas/TVLibraryImportFile": {"episodes"},
 }
 
 func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {
@@ -159,7 +162,7 @@ func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 				continue
 			}
 			field := location + "/" + key
-			if isTVIdentifier(key) && tvCatalogOpenAPIFields[strings.TrimSuffix(location, "/properties")] != key {
+			if isTVIdentifier(key) && !slices.Contains(tvCatalogOpenAPIFields[strings.TrimSuffix(location, "/properties")], key) {
 				t.Errorf("unreleased TV identifier %q at %s", key, location)
 			}
 			switch key {
@@ -178,7 +181,7 @@ func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 			value == "unsupported_series" && location == "#/components/schemas/RequestFulfilmentReason/enum" {
 			return
 		}
-		if isTVIdentifier(value) && tvCatalogOpenAPIFields[strings.TrimSuffix(location, "/required")] != value {
+		if isTVIdentifier(value) && !slices.Contains(tvCatalogOpenAPIFields[strings.TrimSuffix(location, "/required")], value) {
 			t.Errorf("unreleased TV value %q at %s", value, location)
 		}
 	}
