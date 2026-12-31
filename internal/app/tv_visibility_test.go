@@ -119,8 +119,6 @@ var tvEnumValueLocations = map[string]bool{
 	"#/components/schemas/WantedItem/properties/itemKind/enum":  true,
 	// Backlog rules search the same wanted rows of every media kind.
 	"#/components/schemas/BacklogRuleInput/properties/mediaKind/enum": true,
-	// TV library import refuses a series that is already placed (IMP-084).
-	"#/components/schemas/Problem/properties/code/enum": true,
 	// Library scans and missing files cover TV roots (IMP-079, IMP-080).
 	"#/components/schemas/LibraryMediaKind/enum": true,
 	// Import lists add TV series and movies through the live TV placement
@@ -180,6 +178,8 @@ func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 	case string:
 		if (value == "tv" || value == "episode") && tvEnumValueLocations[location] ||
 			value == "tv_download" && location == "#/components/schemas/ResourceChangedEvent/properties/resource/enum" ||
+			// TV library import refuses a series that is already placed (IMP-084).
+			value == "tv_series_placed" && location == "#/components/schemas/Problem/properties/code/enum" ||
 			value == "unsupported_series" && location == "#/components/schemas/RequestFulfilmentReason/enum" {
 			return
 		}
