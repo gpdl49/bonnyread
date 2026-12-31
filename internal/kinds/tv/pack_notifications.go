@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
@@ -54,7 +55,20 @@ func notifyPack(ctx context.Context, tx *store.Tx, id, kind, owner string) error
 	targets := make([]map[string]string, 0, len(row.Edges.Targets))
 	bySlot := make(map[int64]*ent.DownloadTarget, len(row.Edges.Targets))
 	recorded := map[int64]int64{}
+	replacements := map[string][]packReplacement{}
 	if kind != contract.Grabbed {
+		events, err := tx.Catalog.DownloadEvent.Query().Where(downloadevent.DownloadIDEQ(id),
+			downloadevent.TypeEQ(downloads.TargetUpgradedEvent)).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, event := range events {
+			var upgrade packUpgradeHistory
+			if err := json.Unmarshal(event.Data, &upgrade); err != nil {
+				return err
+			}
+			replacements[valueOf(event.Detail)] = upgrade.Replacements
+		}
 		journal, err := ReadPackJournal(ctx, tx.Catalog, row.ID)
 		if err != nil {
 			return err
@@ -88,6 +102,12 @@ func notifyPack(ctx context.Context, tx *store.Tx, id, kind, owner string) error
 			episode["result"] = "Already in the library"
 		case recorded[entry.ItemSlotID] != 0 || target != nil && target.MediaFileID != nil:
 			episode["result"] = "Imported"
+			if target != nil {
+				if replaced := replacements[strconv.FormatInt(target.ID, 10)]; len(replaced) > 0 {
+					episode["result"] = "Upgraded"
+					episode["replacements"] = replaced
+				}
+			}
 		case kind == contract.Grabbed:
 			episode["result"] = "Grabbed"
 		default:
@@ -96,7 +116,7 @@ func notifyPack(ctx context.Context, tx *store.Tx, id, kind, owner string) error
 				detail = *target.Reason
 			}
 			episode["result"] = "Not imported"
-			episode["reasonCode"], episode["reasonText"] = downloads.NoticeReason(detail)
+			episode["reasonCode"], episode["reasonText"] = packNoticeReason(detail)
 		}
 		episodes = append(episodes, episode)
 	}
@@ -109,7 +129,10 @@ func notifyPack(ctx context.Context, tx *store.Tx, id, kind, owner string) error
 	if err != nil {
 		return err
 	}
-	fileID := fresh
+	var fileID int64
+	if len(fresh) > 0 {
+		fileID = fresh[0]
+	}
 	if kind == contract.DownloadImported && len(recorded) > 0 {
 		fileID = slices.Min(slices.Collect(maps.Values(recorded)))
 	}
@@ -120,7 +143,25 @@ func notifyPack(ctx context.Context, tx *store.Tx, id, kind, owner string) error
 		}
 		fileData := maps.Clone(data)
 		addDownloadFile(fileData, row, file, scrub)
-		if fresh != 0 {
+		if len(fresh) > 0 {
+			var retired []packReplacement
+			seen := map[packReplacement]bool{}
+			for _, entry := range offered {
+				target := bySlot[entry.ItemSlotID]
+				if target == nil || !slices.Contains(fresh, recorded[entry.ItemSlotID]) {
+					continue
+				}
+				for _, old := range replacements[strconv.FormatInt(target.ID, 10)] {
+					if seen[old] {
+						continue
+					}
+					seen[old] = true
+					retired = append(retired, old)
+				}
+			}
+			if len(retired) > 0 {
+				fileData["retired"] = retired
+			}
 			fileData["seriesFolder"] = map[string]string{"rootId": pack.RootFolderID, "path": pack.PlacementPath}
 		}
 		if kind == contract.DownloadImported {
@@ -155,6 +196,28 @@ func notifyPack(ctx context.Context, tx *store.Tx, id, kind, owner string) error
 	return downloads.PublishNotice(ctx, tx, kind, owner, severity, subject, data)
 }
 
+func packNoticeReason(detail string) (string, string) {
+	switch detail {
+	case packMixedGain:
+		return detail, "One video contains both an episode this pack can replace and an episode it cannot replace."
+	case string(evaluate.SameItems):
+		return detail, "The existing file also covers another episode or slot."
+	case "PackIncumbentChanged":
+		return detail, "The library file changed during import."
+	case string(evaluate.CutoffMet):
+		return detail, "The existing file meets the quality profile cutoff."
+	case string(evaluate.RepackGroupMismatch), string(evaluate.RepackGroupUnknown):
+		return detail, "The repack does not have the same known release group as the existing file."
+	case string(evaluate.ProperForOldFile), string(evaluate.PropersDisabled):
+		return detail, "The proper release cannot replace this file under the current profile."
+	case string(evaluate.BetterQuality), string(evaluate.CustomFormatScore), string(evaluate.BetterRevision),
+		string(evaluate.QualityCutoff), string(evaluate.CustomFormatCutoff), string(evaluate.MinCustomFormatScore), string(evaluate.UpgradesNotAllowed):
+		return detail, "The release does not improve on the existing file."
+	default:
+		return downloads.NoticeReason(detail)
+	}
+}
+
 // The latest block notice survives an observation retry that returns the
 // same pack to importing. Compare typed codes, including detail aliases.
 func recordPackBlockNotice(ctx context.Context, tx *store.Tx, row *ent.Download) (bool, error) {
@@ -175,41 +238,39 @@ func recordPackBlockNotice(ctx context.Context, tx *store.Tx, row *ent.Download)
 // claimPackRefresh records which journaled files have a durable refresh
 // event. Releases that share one file across episodes still need one scan.
 // The caller publishes that event in the same transaction as this claim.
-func claimPackRefresh(ctx context.Context, tx *store.Tx, id string, recorded map[int64]int64) (int64, error) {
+func claimPackRefresh(ctx context.Context, tx *store.Tx, id string, recorded map[int64]int64) ([]int64, error) {
 	if len(recorded) == 0 {
-		return 0, nil
+		return nil, nil
 	}
 	const kind = "pack_refresh_queued"
 	last, err := tx.Catalog.DownloadEvent.Query().
 		Where(downloadevent.DownloadIDEQ(id), downloadevent.TypeEQ(kind)).
 		Order(downloadevent.ByID(sql.OrderDesc())).First(ctx)
 	if err != nil && !ent.IsNotFound(err) {
-		return 0, err
+		return nil, err
 	}
 	var covered []int64
 	if last != nil {
 		if err := json.Unmarshal(last.Data, &covered); err != nil {
-			return 0, err
+			return nil, err
 		}
 	}
 	files := slices.Sorted(maps.Values(recorded))
-	var first int64
+	var fresh []int64
 	for _, fileID := range slices.Compact(files) {
 		if !slices.Contains(covered, fileID) {
 			covered = append(covered, fileID)
-			if first == 0 {
-				first = fileID
-			}
+			fresh = append(fresh, fileID)
 		}
 	}
-	if first == 0 {
-		return 0, nil
+	if len(fresh) == 0 {
+		return nil, nil
 	}
 	payload, err := json.Marshal(covered)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return first, tx.Catalog.DownloadEvent.Create().SetDownloadID(id).SetType(kind).SetData(payload).Exec(ctx)
+	return fresh, tx.Catalog.DownloadEvent.Create().SetDownloadID(id).SetType(kind).SetData(payload).Exec(ctx)
 }
 
 // The offer keeps its original episode numbers for payload matching.

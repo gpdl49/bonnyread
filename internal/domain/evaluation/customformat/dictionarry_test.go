@@ -523,7 +523,7 @@ func releaseFacts(t *testing.T, release pcdRelease, original string) (cond.Facts
 		current := incumbent.Facts
 		current.IndexerFlags = base.IndexerFlags
 		if len(languages) > 0 {
-			current.Languages = base.Languages
+			current.Languages, f.Languages = base.Languages, base.Languages
 		}
 		if !reflect.DeepEqual(current, f) || incumbent.Quality.Quality != f.Quality.Value || incumbent.Group != f.ReleaseGroup.Value {
 			t.Fatalf("TV runtime and format tester disagree for release %d", release.ID)
@@ -532,6 +532,12 @@ func releaseFacts(t *testing.T, release pcdRelease, original string) (cond.Facts
 	}
 	if err != nil {
 		t.Fatalf("Bonnyread parser failed on release %d", release.ID)
+	}
+	// Profilarr takes a declared "Unknown" literally. Bonnyread replaces it
+	// with the original language (EVL-029, TestVideoPolicyFacts), so give both
+	// condition engines the same declared languages.
+	if len(languages) > 0 {
+		f.Languages = base.Languages
 	}
 	return f, kind, hasMovieTitle
 }

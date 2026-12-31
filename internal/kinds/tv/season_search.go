@@ -23,7 +23,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
-	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
@@ -198,25 +197,6 @@ func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer
 	if decision.Verdict != evaluate.Accept {
 		return decision
 	}
-	if decision.FullSeason || len(decision.Episodes) > 1 {
-		hasFile := func(number int) bool {
-			episode := season.Episodes[snapshot.ByNumber[number]]
-			return slices.ContainsFunc(episode.Incumbents, func(holder evaluate.Incumbent) bool {
-				return holder.Kind == evaluate.File
-			})
-		}
-		if season.DropUnavailable {
-			decision.Gain = slices.DeleteFunc(slices.Clone(decision.Gain), hasFile)
-			if len(decision.Gain) == 0 {
-				rejectTVSeasonCandidate(&decision, tvcatalog.TVPackCoveredGain, nil)
-				return decision
-			}
-		}
-		if tvcatalog.CheckTVPackGain(decision.Gain, hasFile) != nil {
-			rejectTVSeasonCandidate(&decision, tvcatalog.TVPackCoveredGain, nil)
-			return decision
-		}
-	}
 	var outside, unaired []int
 	for _, number := range decision.Episodes {
 		episode := season.Episodes[snapshot.ByNumber[number]]
@@ -327,9 +307,11 @@ func (snapshot *SeasonEvaluation) PackOffer(decision evaluate.Decision) *model.T
 		if slot == 0 {
 			return nil
 		}
-		offer.Targets = append(offer.Targets, model.TVPackTarget{
-			ItemSlotID: slot, Episode: episode, Gain: slices.Contains(decision.Gain, episode),
-		})
+		target := model.TVPackTarget{ItemSlotID: slot, Episode: episode, Gain: slices.Contains(decision.Gain, episode)}
+		if target.Gain {
+			target.Replaces = snapshot.packFileIDs(episode)
+		}
+		offer.Targets = append(offer.Targets, target)
 	}
 	slices.SortFunc(offer.Targets, func(a, b model.TVPackTarget) int { return cmp.Compare(a.Episode, b.Episode) })
 	return &offer
@@ -372,4 +354,16 @@ func (work searchAttempt) season(ctx context.Context) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
 		return saveTVPackOffers(ctx, tx, work.Job.ID, work.Job.CreatedAt, result)
 	})
+}
+
+func (snapshot *SeasonEvaluation) packFileIDs(episode int) []int64 {
+	var ids []int64
+	for _, holder := range snapshot.Target.Season.Episodes[snapshot.ByNumber[episode]].Incumbents {
+		if holder.Kind == evaluate.File {
+			id, _ := strconv.ParseInt(holder.ID, 10, 64)
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }

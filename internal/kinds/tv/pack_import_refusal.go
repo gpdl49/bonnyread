@@ -155,7 +155,7 @@ func (work PackImportAttempt) refuse(ctx context.Context, detail string) error {
 					return err
 				}
 				if err := app.ports.FailDownload(ctx, tx, updated, downloads.FailureClient{}, detail,
-					policy.ActionParams{Blocklist: true, Search: true}); err != nil {
+					policy.ActionParams{Blocklist: true}); err != nil {
 					return err
 				}
 				if err := app.ports.PlanFailedUsenetCleanup(ctx, tx, updated.ID, detail); err != nil {
@@ -167,7 +167,10 @@ func (work PackImportAttempt) refuse(ctx context.Context, detail string) error {
 					Where(download.RemovalEQ(download.RemovalRemoveData)).SetRemoval(download.RemovalRemove).Exec(ctx); err != nil && !ent.IsNotFound(err) {
 					return err
 				}
-				return app.search.ResolveDownloadHolds(ctx, tx, updated.ID)
+				if err := app.search.ResolveDownloadHolds(ctx, tx, updated.ID); err != nil {
+					return err
+				}
+				return app.requestPackRedownloads(ctx, tx, updated, string(l.Code))
 			})
 		case importpipeline.NextImported:
 			if recorded {

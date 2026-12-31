@@ -23,10 +23,13 @@ import (
 	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	"github.com/gpdl49/bonnyread/internal/platform/notify"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
@@ -125,7 +128,11 @@ func crashAfterRecord(t *testing.T, app *App, config checkpointProcessConfig) {
 			f.must(json.Unmarshal(recorded.Plan, &plan))
 			f.must(importing.CleanPackImportOp(ctx, app.store, func(ctx context.Context, tx *store.Tx) error {
 				return app.store.CheckFence(ctx, tx, fence, job.JobRow)
-			}, row.ID, plan, func() error { return nil }))
+			}, row.ID, plan, func() error {
+				target := app.store.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID),
+					downloadtarget.ItemSlotIDEQ(legacy.ItemSlotIds[0])).OnlyX(ctx)
+				return importing.CleanRetirement(ctx, app.store.Catalog, plan.EffectID, target.Retire)
+			}))
 		}
 	} else {
 		f.row = app.store.Catalog.Download.GetX(ctx, config.DownloadID)
@@ -206,6 +213,22 @@ func TestEpisodeReplacementJournalProcessReplay(t *testing.T) {
 	}
 }
 
+func TestPackUpgradeJournalProcessReplay(t *testing.T) {
+	for _, checkpoint := range []string{"planned", "staged", "transformed", "retired", "committed", "recorded", "cleaned", "done"} {
+		t.Run(checkpoint, func(t *testing.T) {
+			for _, engine := range []string{"sqlite", "postgres"} {
+				t.Run(engine, func(t *testing.T) {
+					dsn := ""
+					if engine == "postgres" {
+						dsn = storetest.PostgresDSN(t)
+					}
+					runEpisodeOrPackCheckpoint(t, dsn, checkpoint, placement.MethodCopy, true, true)
+				})
+			}
+		})
+	}
+}
+
 // The OS can report a subprocess as exited before releasing its writer
 // lock. Wait for that lock alone; any other startup failure is a test error.
 func reopenCheckpointApp(t *testing.T, config Config) *App {
@@ -231,7 +254,7 @@ func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, method pla
 	}
 	var f *tvWorkerFixture
 	var jobID int64
-	var dst string
+	var dst, oldPath, bin string
 	if pack {
 		var ctx context.Context
 		f, ctx = readyPackFixture(t, db, 4)
@@ -240,6 +263,11 @@ func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, method pla
 		}
 		incumbent := f.app.store.Catalog.CatalogFile.Query().OnlyX(t.Context())
 		f.must(os.WriteFile(filepath.Join(f.library, filepath.FromSlash(incumbent.Path)), []byte("existing episode"), 0600))
+		if replaces {
+			bin = f.setRecycleBin()
+			old := f.seedEpisodeFile(filepath.Join(f.place.Path, "Harbor.Signal.S01E02.720p.HDTV.mkv"), "HDTV-720p")
+			oldPath = old.Path
+		}
 		jobID = queueImportPack(t, f.app, ctx, f.pack.ID)
 		_, plan := f.planPackImport(jobID)
 		dst = filepath.Join(f.library, filepath.FromSlash(plan[0].LibraryPath))
@@ -283,7 +311,13 @@ func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, method pla
 	}
 
 	if replaces && (checkpoint == "retired" || checkpoint == "committed") {
-		old := filepath.Join(f.library, placement.RetiredName(filepath.FromSlash(f.app.store.Catalog.Download.GetX(t.Context(), f.marker()).LibraryPath), f.marker()))
+		effectID := f.marker()
+		if pack {
+			effectID += "-p0"
+		} else {
+			oldPath = f.app.store.Catalog.Download.GetX(t.Context(), f.marker()).LibraryPath
+		}
+		old := filepath.Join(f.library, placement.RetiredName(filepath.FromSlash(oldPath), effectID))
 		if content, err := os.ReadFile(old); err != nil || string(content) != upgradeOldContent {
 			t.Fatalf("original payload at %s = %q, %v", checkpoint, content, err)
 		}
@@ -411,7 +445,41 @@ func runEpisodeOrPackCheckpoint(t *testing.T, dsn, checkpoint string, method pla
 		if got := db.CatalogFile.Query().CountX(ctx); got != 4 {
 			t.Fatalf("recorded files = %d, want three pack files and the incumbent", got)
 		}
-		wantPackRefreshPath(t, db, f.pack.ID, filepath.Join(f.library, f.pack.Edges.TvPack.PlacementPath))
+		if replaces {
+			owner := db.User.Query().OnlyX(ctx)
+			principal, err := f.app.credentials.PrincipalFor(ctx, owner, "", "")
+			f.must(err)
+			view := gen.DownloadTargetsViewHistory
+			history, err := f.app.ListDownloadTargets(httpapi.WithPrincipal(ctx, principal), gen.ListDownloadTargetsParams{View: &view})
+			f.must(err)
+			for _, target := range history.Items {
+				wantsUpgrade := target.ItemId == strconv.FormatInt(f.slot.ItemID, 10)
+				if (target.Detail == "library_file_upgraded") != wantsUpgrade {
+					t.Fatalf("unexpected episode history: %+v", target)
+				}
+			}
+			if len(history.Items) != 3 {
+				t.Fatalf("expected history for all three gains, got %v", history.Items)
+			}
+			source := wantDownloadNotice(t, db, f.pack.ID, contract.FileImported, "Episode 2: Upgraded", "HDTV-720p", oldPath)
+			envelope := contract.NewEnvelope(contract.FileImported, contract.Instance{}, source, time.Now())
+			paths, err := notify.RefreshPaths(ctx, db, envelope)
+			f.must(err)
+			if len(paths) != 2 || !paths[0].Folder || !paths[1].Deleted || paths[1].Path != filepath.ToSlash(filepath.Join(f.library, oldPath)) {
+				t.Fatalf("upgrade refresh paths = %+v", paths)
+			}
+			entry := db.RecycleEntry.Query().OnlyX(ctx)
+			if !strings.HasPrefix(entry.BinPath, bin) {
+				t.Fatalf("wrong recycle path %s", entry.BinPath)
+			}
+			content, err := os.ReadFile(entry.BinPath)
+			f.must(err)
+			if string(content) != upgradeOldContent {
+				t.Fatalf("recycled file = %q", content)
+			}
+		} else {
+			wantPackRefreshPath(t, db, f.pack.ID, filepath.Join(f.library, f.pack.Edges.TvPack.PlacementPath))
+		}
 		for episode := 2; episode <= 4; episode++ {
 			source := filepath.Join(f.storage(), fmt.Sprintf("Harbor.Signal.S01E%02d.mkv", episode))
 			if content, err := os.ReadFile(source); err != nil || string(content) != tvImportContent {

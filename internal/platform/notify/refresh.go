@@ -78,8 +78,10 @@ func absolute(p string) bool {
 // Bonnyread paths. An in-place import changed nothing, so it has none.
 func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envelope) ([]contract.RefreshPath, error) {
 	type file struct {
-		RootID string `json:"rootId"`
-		Path   string `json:"path"`
+		RootID    string `json:"rootId"`
+		Path      string `json:"path"`
+		NewRootID string `json:"newRootId"`
+		NewPath   string `json:"newPath"`
 	}
 	var data struct {
 		File           file            `json:"file"`
@@ -114,8 +116,18 @@ func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envel
 			return nil, nil
 		}
 		if data.SeriesFolder.RootID != "" {
-			err := add(data.SeriesFolder, false, true)
-			return changed, err
+			if err := add(data.SeriesFolder, false, true); err != nil {
+				return nil, err
+			}
+			for _, old := range data.Retired {
+				if old.RootID == old.NewRootID && old.Path == old.NewPath {
+					continue
+				}
+				if err := add(old, true, false); err != nil {
+					return nil, err
+				}
+			}
+			return changed, nil
 		}
 		if len(data.Pack) > 0 {
 			return nil, nil // the pack's recorded files were already queued for refresh

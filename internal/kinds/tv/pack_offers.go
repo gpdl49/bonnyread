@@ -2,14 +2,12 @@ package tv
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
@@ -36,10 +34,6 @@ func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt 
 		}
 		var offers []model.Release
 		for _, candidate := range source.Candidates {
-			if slices.Contains(candidate.Decision.Reasons(), tvcatalog.TVPackCoveredGain) {
-				offers = append(offers, model.Release{ID: candidate.Decision.ReleaseID, Reasons: []string{tvcatalog.TVPackCoveredGain}})
-				continue
-			}
 			if candidate.PackRelease == nil || !selected[candidate.Decision.ReleaseID] {
 				continue
 			}

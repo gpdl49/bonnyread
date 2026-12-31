@@ -101,7 +101,7 @@ func TestLateFollowMembersAreHeld(t *testing.T) {
 			t.Fatal(err)
 		}
 		input := ingestFixture()
-		past := time.Now().UTC().AddDate(0, 0, -15)
+		past := time.Now().UTC().AddDate(0, 0, -20) // An air time can move the release a day later.
 		input.Seasons[1].Episodes[0].Number = 4
 		input.Seasons[1].Episodes = append(input.Seasons[1].Episodes, model.TVCatalogEpisode{TVDBID: 939, Title: "Late", Number: 3,
 			AirDate: new(past.Format("2006-01-02"))})

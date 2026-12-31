@@ -361,7 +361,6 @@ func TestTVPackImportRefusals(t *testing.T) {
 		{"wrong history storage", nil, "", ""},
 		{"symlink source", nil, importpipeline.SourceNotAccessible, ""},
 		{"partial payload", nil, importpipeline.PartialSeason, ""},
-		{"mixed gain", nil, importpipeline.AmbiguousMatch, ""},
 		{"invalid library marker", nil, "", importpipeline.RootFolderMissing},
 		{"disabled requester after planning", tv.ErrPackUnavailable, "", ""},
 		{"relocated placement after planning", tv.ErrPackStale, "", ""},
@@ -381,9 +380,6 @@ func TestTVPackImportRefusals(t *testing.T) {
 					f.must(os.WriteFile(path, []byte(tvImportContent), 0600))
 					f.must(os.Symlink(path, filepath.Join(f.storage(), video)))
 				case "partial payload":
-				case "mixed gain":
-					f.must(os.Remove(filepath.Join(f.storage(), packFirst)))
-					f.finish("Harbor.Signal.S01E01E02.mkv")
 				default:
 					f.finish(video)
 				}

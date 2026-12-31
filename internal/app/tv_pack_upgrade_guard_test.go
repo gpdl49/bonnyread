@@ -11,19 +11,18 @@ import (
 	"testing"
 	"time"
 
-	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 const upgradeSingle = "Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Test"
 
-func TestTVUpgradeSearchRejectsPacksWithCoveredGain(t *testing.T) {
+func TestTVUpgradeSearchSelectsPackWithCoveredGain(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
 		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Query().Get("t") {
@@ -60,7 +59,7 @@ func TestTVUpgradeSearchRejectsPacksWithCoveredGain(t *testing.T) {
 			t.Fatal(err)
 		}
 		waitForTVSearch(t, f.app, searchID, tvsearch.StateSucceeded)
-		verifyPackUpgradeSingle(t, f)
+		verifyPackUpgradeGain(t, f, 3)
 	})
 }
 
@@ -70,10 +69,10 @@ func TestTVUpgradeRSSPackGain(t *testing.T) {
 		withSingle                   bool
 		want                         int
 	}{
-		{"pack and single", "S01", "720p", true, 1},
-		{"range and single", "S01E01-E02", "720p", true, 1},
-		{"pack only", "S01", "720p", false, 0},
-		{"range only", "S01E01-E02", "720p", false, 0},
+		{"pack and single", "S01", "720p", true, 3},
+		{"range and single", "S01E01-E02", "720p", true, 2},
+		{"pack only", "S01", "720p", false, 3},
+		{"range only", "S01E01-E02", "720p", false, 2},
 		{"any with only missing gains", "S01", "1080p", false, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -103,18 +102,11 @@ func TestTVUpgradeRSSPackGain(t *testing.T) {
 				if got := c.DownloadTarget.Query().CountX(f.ctx); got != tc.want {
 					t.Fatalf("targets = %d, want %d; decisions %v", got, tc.want, c.GrabDecision.Query().AllX(f.ctx))
 				}
-				if tc.withSingle {
-					verifyPackUpgradeSingle(t, f)
-				} else if tc.want > 0 {
-					if c.TVPackDownload.Query().CountX(f.ctx) != 1 ||
-						c.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDEQ(f.slots[1])).ExistX(f.ctx) {
-						t.Fatal("any pack targeted its already covered episode")
-					}
-				} else {
-					d := c.GrabDecision.Query().OnlyX(f.ctx)
-					if d.Verdict != grabdecision.VerdictRejected || !slices.Contains(d.Codes, tvcatalog.TVPackCoveredGain) {
-						t.Fatalf("pack decision = %v", d)
-					}
+				if tc.incumbent == "720p" {
+					verifyPackUpgradeGain(t, f, tc.want)
+				} else if c.TVPackDownload.Query().CountX(f.ctx) != 1 ||
+					c.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDEQ(f.slots[1])).ExistX(f.ctx) {
+					t.Fatal("any pack targeted its already covered episode")
 				}
 			})
 		})
@@ -141,15 +133,17 @@ func seedPackIncumbent(t *testing.T, f *tvGrabFixture, resolution string) {
 	c.ItemSlot.UpdateOneID(f.slots[1]).SetCoverage(itemslot.CoverageComplete).ExecX(f.ctx)
 }
 
-func verifyPackUpgradeSingle(t *testing.T, f *tvGrabFixture) {
+func verifyPackUpgradeGain(t *testing.T, f *tvGrabFixture, gain int) {
 	t.Helper()
 	c := f.app.store.Catalog
-	d := c.Download.Query().OnlyX(f.ctx)
-	if d.ReleaseTitle != upgradeSingle || c.TVPackDownload.Query().ExistX(f.ctx) {
-		t.Fatalf("single was displaced: %v", d)
+	offer := c.TVPackDownload.Query().OnlyX(f.ctx).OfferSnapshot
+	if got := c.DownloadTarget.Query().CountX(f.ctx); got != gain {
+		t.Fatalf("pack targeted %d slots, want %d", got, gain)
 	}
-	decision := c.GrabDecision.Query().Where(grabdecision.VerdictEQ(grabdecision.VerdictRejected)).OnlyX(f.ctx)
-	if !slices.Contains(decision.Codes, tvcatalog.TVPackCoveredGain) {
-		t.Fatalf("blocked pack decision = %v", decision)
+	file := c.CatalogFile.Query().OnlyX(f.ctx)
+	if !slices.ContainsFunc(offer.Targets, func(target model.TVPackTarget) bool {
+		return target.ItemSlotID == f.slots[1] && target.Gain && slices.Equal(target.Replaces, []int64{file.ID})
+	}) {
+		t.Fatal("pack did not journal the lower-quality incumbent")
 	}
 }

@@ -106,15 +106,24 @@ func downloadFields() []field {
 }
 
 func packDownloadFields() []field {
+	replacement := obj("A replaced file.",
+		f("rootId", str("Old root folder ID.")), f("path", str("Old path relative to the root folder.")),
+		f("quality", str("Old file quality.")), f("newRootId", str("New root folder ID.")),
+		f("newPath", str("New path relative to the root folder.")),
+	)
+	episode := obj("Episode outcome.",
+		f("number", num("Episode number.")), f("result", str("Episode outcome in plain words.")),
+		f("reasonCode", str("Typed reason for an episode that was not imported.")),
+		f("reasonText", str("Display text for the episode reason.")),
+		f("replacements", list("Files replaced for this episode.", replacement)),
+	)
 	return append(downloadFields(),
 		f("reasonCode", str("Typed import-block reason.")),
 		f("reasonText", str("Display text for the typed import-block reason.")),
 		f("pack", obj("Season pack, when the download covers a pack.",
 			f("series", str("Series title.")), f("season", num("Season number.")),
-			f("episodes", list("Episodes in the pack.", obj("Episode outcome.",
-				f("number", num("Episode number.")), f("result", str("Episode outcome in plain words.")),
-				f("reasonCode", str("Typed reason for an episode that was not imported.")),
-				f("reasonText", str("Display text for the episode reason."))))))),
+			f("episodes", list("Episodes in the pack.", episode)),
+		)),
 	)
 }
 

@@ -93,6 +93,7 @@ type Incumbent struct {
 	Facts   cond.Facts
 	// NamedSource distinguishes a TV source token from a parser default.
 	NamedSource bool
+	LinkedSlots []int64
 }
 
 // NewIncumbent parses name into an incumbent. The first slice keeps no
@@ -207,10 +208,11 @@ type Decision struct {
 	// Season and Episodes identify the full payload of a matched TV release.
 	// FullSeason marks a season pack. Gain is the subset that fills or
 	// upgrades a slot (EVL-071, EVL-072).
-	Season     int
-	Episodes   []int
-	FullSeason bool
-	Gain       []int
+	Season       int
+	Episodes     []int
+	FullSeason   bool
+	Gain         []int
+	GainRefusals map[int]Code `json:"-"`
 	// SelectionFallback records that the component exhausted its exact search budget.
 	SelectionFallback bool
 }
@@ -394,7 +396,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		r.add(StageIncumbent, SameItems, Fail, nil)
 	}
 	if target.Season != nil {
-		if gain := c.seasonIncumbents(ctx, r, d, *target.Season, season, opt); !r.rejected {
+		if gain := c.seasonIncumbents(ctx, r, &d, *target.Season, season, opt); !r.rejected {
 			d.Gain = gain
 		}
 	} else {

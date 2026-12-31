@@ -90,8 +90,8 @@ func (s *Search) GrabSeasonPack(ctx context.Context, tx *store.Tx, job *rivertyp
 
 func packGrabProblem(err error) error {
 	switch {
-	case errors.Is(err, tvcatalog.ErrTVPackCoveredGain):
-		return problem(http.StatusConflict, "conflict", tvcatalog.ErrTVPackCoveredGain.Error())
+	case errors.Is(err, tvcatalog.ErrTVPackFilesChanged):
+		return problem(http.StatusConflict, "conflict", tvcatalog.ErrTVPackFilesChanged.Error())
 	case errors.Is(err, ErrPackUnavailable):
 		return problem(http.StatusNotFound, "not_found", "Season pack candidate not found.")
 	case errors.Is(err, ErrPackStale), errors.Is(err, ErrPackTargetsChanged):
