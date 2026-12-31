@@ -305,6 +305,9 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 		}
 	}
 	offer := pack.OfferSnapshot
+	if offer.DroppedAtGrab {
+		current.limitPackGains(offer, false)
+	}
 	decision := current.Evaluate(ctx, source, acquisition.Release{
 		Key: strings.TrimPrefix(row.ReleaseID, "managed:"+source.ID+":"), Title: row.ReleaseTitle,
 		Size: valueOf(row.ReleaseSizeBytes), Protocol: model.ProtocolUsenet, Download: link, Priority: source.Priority,

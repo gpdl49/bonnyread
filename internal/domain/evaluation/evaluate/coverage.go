@@ -59,6 +59,10 @@ type SeasonTarget struct {
 	// every release unmatched.
 	Episodes []SeasonEpisode
 	Pack     PackPolicy
+	// GrabTargets limits revalidation to the gains of an already selected
+	// pack. Its full payload still has to match the season footprint.
+	GrabTargets     map[int]bool
+	DropUnavailable bool
 }
 
 // covered is the episode set one release maps to.
@@ -184,6 +188,9 @@ func (c *Compiled) seasonIncumbents(ctx context.Context, r *run, d Decision, tar
 	var gain, blocked []int
 	holders := 0
 	for _, e := range cov.episodes {
+		if target.GrabTargets != nil && !target.GrabTargets[e.Episode] {
+			continue
+		}
 		upgradable := true
 		for _, holder := range e.Incumbents {
 			code, params := c.beat(ctx, holder, d, opt)
@@ -191,7 +198,7 @@ func (c *Compiled) seasonIncumbents(ctx context.Context, r *run, d Decision, tar
 				continue
 			}
 			upgradable = false
-			if !cov.full {
+			if !cov.full && !target.DropUnavailable {
 				params["episode"] = e.Episode
 				r.add(StageIncumbent, code, Fail, params)
 			}
@@ -204,7 +211,12 @@ func (c *Compiled) seasonIncumbents(ctx context.Context, r *run, d Decision, tar
 		gain = append(gain, e.Episode)
 	}
 
-	if cov.full {
+	if target.GrabTargets != nil {
+		if len(gain) == 0 || !target.DropUnavailable && len(blocked) != 0 {
+			r.add(StageIncumbent, PackBelowThreshold, Fail, nil)
+			return nil
+		}
+	} else if cov.full {
 		policy := target.Pack
 		if policy.Kind == "" {
 			policy.Kind = PackAll

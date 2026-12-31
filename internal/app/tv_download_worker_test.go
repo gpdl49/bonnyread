@@ -688,7 +688,9 @@ func TestTVFinishedPayloadCanBeBlocked(t *testing.T) {
 	f.want(download.PhaseImporting, "history_settled")
 	f.wantLibraryUntouched()
 	blocked := wantTVNotifications(t, f.app, f.row.NzbURL, contract.ManualInteraction)[contract.ManualInteraction]
-	if blocked.Source.Severity != "warning" || blocked.Data.Reason != "unsafe_or_missing_payload" {
+	if blocked.Source.Severity != "warning" || blocked.Data.Reason != "unsafe_or_missing_payload" ||
+		blocked.Data.ReasonCode != "UnmatchedFiles" || blocked.Data.ReasonText != "Unmatched files." ||
+		!slices.Equal(blocked.Data.Actions, []string{"fail", "ignore"}) {
 		t.Fatalf("incorrect blocked import notification: %+v", blocked.Data)
 	}
 	if !slices.Contains(f.requests, "history") || f.count("addfile") != 1 {

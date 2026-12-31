@@ -114,10 +114,8 @@ func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *identit
 				if err := tvkind.PublishDownload(ctx, tx, row, "updated"); err != nil {
 					return err
 				}
-				if phase == download.PhaseFailed {
-					if err := tvkind.NotifyObservation(ctx, tx, row, actor); err != nil {
-						return err
-					}
+				if err := tvkind.NotifyObservation(ctx, tx, row, actor); err != nil {
+					return err
 				}
 				return app.tvSearch().ResolveDownloadHolds(ctx, tx, row.ID)
 			}

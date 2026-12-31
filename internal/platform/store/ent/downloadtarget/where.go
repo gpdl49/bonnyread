@@ -80,6 +80,11 @@ func Reason(v string) predicate.DownloadTarget {
 	return predicate.DownloadTarget(sql.FieldEQ(FieldReason, v))
 }
 
+// ReplacementTitle applies equality check predicate on the "replacement_title" field. It's identical to ReplacementTitleEQ.
+func ReplacementTitle(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldEQ(FieldReplacementTitle, v))
+}
+
 // MediaFileID applies equality check predicate on the "media_file_id" field. It's identical to MediaFileIDEQ.
 func MediaFileID(v int64) predicate.DownloadTarget {
 	return predicate.DownloadTarget(sql.FieldEQ(FieldMediaFileID, v))
@@ -363,6 +368,81 @@ func ReasonEqualFold(v string) predicate.DownloadTarget {
 // ReasonContainsFold applies the ContainsFold predicate on the "reason" field.
 func ReasonContainsFold(v string) predicate.DownloadTarget {
 	return predicate.DownloadTarget(sql.FieldContainsFold(FieldReason, v))
+}
+
+// ReplacementTitleEQ applies the EQ predicate on the "replacement_title" field.
+func ReplacementTitleEQ(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldEQ(FieldReplacementTitle, v))
+}
+
+// ReplacementTitleNEQ applies the NEQ predicate on the "replacement_title" field.
+func ReplacementTitleNEQ(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNEQ(FieldReplacementTitle, v))
+}
+
+// ReplacementTitleIn applies the In predicate on the "replacement_title" field.
+func ReplacementTitleIn(vs ...string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldIn(FieldReplacementTitle, vs...))
+}
+
+// ReplacementTitleNotIn applies the NotIn predicate on the "replacement_title" field.
+func ReplacementTitleNotIn(vs ...string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNotIn(FieldReplacementTitle, vs...))
+}
+
+// ReplacementTitleGT applies the GT predicate on the "replacement_title" field.
+func ReplacementTitleGT(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldGT(FieldReplacementTitle, v))
+}
+
+// ReplacementTitleGTE applies the GTE predicate on the "replacement_title" field.
+func ReplacementTitleGTE(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldGTE(FieldReplacementTitle, v))
+}
+
+// ReplacementTitleLT applies the LT predicate on the "replacement_title" field.
+func ReplacementTitleLT(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldLT(FieldReplacementTitle, v))
+}
+
+// ReplacementTitleLTE applies the LTE predicate on the "replacement_title" field.
+func ReplacementTitleLTE(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldLTE(FieldReplacementTitle, v))
+}
+
+// ReplacementTitleContains applies the Contains predicate on the "replacement_title" field.
+func ReplacementTitleContains(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldContains(FieldReplacementTitle, v))
+}
+
+// ReplacementTitleHasPrefix applies the HasPrefix predicate on the "replacement_title" field.
+func ReplacementTitleHasPrefix(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldHasPrefix(FieldReplacementTitle, v))
+}
+
+// ReplacementTitleHasSuffix applies the HasSuffix predicate on the "replacement_title" field.
+func ReplacementTitleHasSuffix(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldHasSuffix(FieldReplacementTitle, v))
+}
+
+// ReplacementTitleIsNil applies the IsNil predicate on the "replacement_title" field.
+func ReplacementTitleIsNil() predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldIsNull(FieldReplacementTitle))
+}
+
+// ReplacementTitleNotNil applies the NotNil predicate on the "replacement_title" field.
+func ReplacementTitleNotNil() predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNotNull(FieldReplacementTitle))
+}
+
+// ReplacementTitleEqualFold applies the EqualFold predicate on the "replacement_title" field.
+func ReplacementTitleEqualFold(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldEqualFold(FieldReplacementTitle, v))
+}
+
+// ReplacementTitleContainsFold applies the ContainsFold predicate on the "replacement_title" field.
+func ReplacementTitleContainsFold(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldContainsFold(FieldReplacementTitle, v))
 }
 
 // MediaFileIDEQ applies the EQ predicate on the "media_file_id" field.

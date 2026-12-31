@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"slices"
 	"strings"
 
@@ -180,6 +181,9 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 		return err
 	}
 	if err := PublishDownload(ctx, tx, imported, "updated"); err != nil {
+		return err
+	}
+	if err := notifyPack(ctx, tx, imported.ID, contract.DownloadImported, ""); err != nil {
 		return err
 	}
 	// NZBFast removal re-verifies every published file when it runs (DLD-104).

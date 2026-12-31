@@ -201,7 +201,7 @@ func (worker *PackImportWorker) Work(ctx context.Context, job *river.Job[PackImp
 	if errors.Is(err, errTVPackEncrypted) {
 		return store.Complete(ctx, app.store, fence, job, func(tx *store.Tx) error {
 			return work.changePack(ctx, tx, download.PhaseFailed, nzbfast.DetailEncrypted, func(tx *store.Tx, updated *ent.Download) error {
-				return app.failLockedTVPack(ctx, tx, updated, valueOf(pack.RequesterID))
+				return app.failLockedTVPack(ctx, tx, updated, valueOf(row.Edges.TvPack.RequesterID))
 			})
 		})
 	}

@@ -241,6 +241,13 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 		switch {
 		case errors.Is(err, s.refusals.TorrentNotConfigured):
 			j.extra = append(j.extra, acquisition.TorrentClientUnavailable)
+		case errors.Is(err, downloads.ErrIncumbentChanged):
+			j.extra = append(j.extra, "IncumbentChanged")
+			if source != grabdecision.SourceResolve {
+				if err := s.ScheduleResolve(ctx, tx, movie.ID, slot, now); err != nil {
+					return result, err
+				}
+			}
 		case errors.Is(err, s.refusals.DownloadExists):
 			j.extra = append(j.extra, DownloadExists)
 		case errors.Is(err, s.refusals.ReleaseBlocked):

@@ -378,14 +378,20 @@ func (app *Search) GrabEnded(ctx context.Context, tx *store.Tx, after *ent.Downl
 
 // Redownload requests a redownload of the targets of a TV Download that
 // failed for a reason other than a policy's (DLD-089 step 4); a policy fail
-// follows its own search parameter. Interactive grabs do not redownload, and
-// a configuration gap is not the release's fault.
+// follows its own search parameter. A failed replacement can redownload
+// even if it was grabbed interactively.
 func (app *Search) Redownload(ctx context.Context, tx *store.Tx, after *ent.Download, requester string) error {
-	if after.Phase != download.PhaseFailed || requester != "" || slices.Contains(tvConfigurationFailures, after.Detail) {
+	if after.Phase != download.PhaseFailed || slices.Contains(tvConfigurationFailures, after.Detail) {
 		return nil
 	}
 	if _, fromPolicy, err := downloads.PolicyFailOptions(ctx, tx, after.ID, after.Detail); err != nil || fromPolicy {
 		return err
+	}
+	if requester != "" {
+		replacement, err := downloads.IsReplacement(ctx, tx, after.ID)
+		if err != nil || !replacement {
+			return err
+		}
 	}
 	return downloads.RequestTargetRedownloads(ctx, app.db, tx, after.ID, time.Now().UTC())
 }
@@ -398,7 +404,8 @@ var tvConfigurationFailures = []string{"protocol_unsupported", "nzb_fetch_unavai
 // ResolveDownloadHolds re-evaluates the TV holds covering a Download's
 // target ItemSlots (EVL-079).
 func (app *Search) ResolveDownloadHolds(ctx context.Context, tx *store.Tx, id string) error {
-	targets, err := tx.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(id)).All(ctx)
+	targets, err := tx.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(id),
+		downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded)).All(ctx)
 	if err != nil {
 		return err
 	}

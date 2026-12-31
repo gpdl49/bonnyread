@@ -105,21 +105,36 @@ func downloadFields() []field {
 	}
 }
 
+func packDownloadFields() []field {
+	return append(downloadFields(),
+		f("reasonCode", str("Typed import-block reason.")),
+		f("reasonText", str("Display text for the typed import-block reason.")),
+		f("pack", obj("Season pack, when the download covers a pack.",
+			f("series", str("Series title.")), f("season", num("Season number.")),
+			f("episodes", list("Episodes in the pack.", obj("Episode outcome.",
+				f("number", num("Episode number.")), f("result", str("Episode outcome in plain words.")),
+				f("reasonCode", str("Typed reason for an episode that was not imported.")),
+				f("reasonText", str("Display text for the episode reason."))))))),
+	)
+}
+
 // The data schema follows the payload contract in the OpenAPI document
 // (Notification*Data). Fields that backup sanitisation strips are left out:
 // a download `reason` is copied from the download detail, which backups
 // replace because it can quote upstream URLs and credentials.
 var dataSchemas = map[string]*node{
-	contract.Grabbed:           obj("Download data.", downloadFields()...),
-	contract.DownloadFailed:    obj("Download data.", downloadFields()...),
-	contract.ManualInteraction: obj("Download data.", downloadFields()...),
-	contract.DownloadImported:  obj("Download data.", downloadFields()...),
-	contract.Attention: obj("Download data.", append(downloadFields(),
+	contract.Grabbed:           obj("Download data.", packDownloadFields()...),
+	contract.DownloadFailed:    obj("Download data.", packDownloadFields()...),
+	contract.ManualInteraction: obj("Download data.", packDownloadFields()...),
+	contract.DownloadImported:  obj("Download data.", packDownloadFields()...),
+	contract.Attention: obj("Download data.", append(packDownloadFields(),
 		f("condition", str("The download policy condition that holds (DLD-057).")))...),
-	contract.FileImported: obj("Import data.", append(downloadFields(),
+	contract.FileImported: obj("Import data.", append(packDownloadFields(),
 		f("file", obj("The imported media file.",
 			f("id", str("Media file ID.")), f("rootId", str("Root folder ID.")),
 			f("path", str("Path relative to the root folder.")), f("sizeBytes", num("File size in bytes.")))),
+		f("seriesFolder", obj("Series folder changed by a pack import.",
+			f("rootId", str("Root folder ID.")), f("path", str("Path relative to the root folder.")))),
 		f("source", str("Import source: download or rescan.")), f("sourcePath", str("Path the file was imported from.")),
 		f("inode", str("Source inode, when known.")), f("transferMethod", str("How the file was placed.")),
 		f("fromScan", boolean("True when a library scan found the file in place; the download fields are then empty.")),
@@ -164,7 +179,7 @@ var dataSchemas = map[string]*node{
 	),
 	contract.ExtraWritten:        extraSchema(),
 	contract.ExtraDeleted:        extraSchema(),
-	contract.ExtractionFailed:    obj("Download data.", downloadFields()...),
+	contract.ExtractionFailed:    obj("Download data.", packDownloadFields()...),
 	contract.ProcessingRequested: processingSchema(),
 	contract.ProcessingTimedOut:  processingSchema(),
 	contract.IRCDisconnected: obj("IRC network data.",

@@ -14,6 +14,7 @@ import (
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 )
 
 // Action runs with the original claimed attempt and its library keys.
@@ -134,7 +135,17 @@ func (worker *Worker) Work(ctx context.Context, job *river.Job[Args]) error {
 	// jobs on the same subject (IMP-093). A job waits for a running holder
 	// instead of taking its fence, which would fail the holder after its
 	// external effects and repeat them on retry.
-	work.Fence, err = worker.db.ClaimIdle(ctx, Subject(job.Args), job.JobRow)
+	subject := Subject(job.Args)
+	if job.Args.Action == downloads.ClientCleanupAction && job.Args.ItemID == 0 {
+		pack, loadErr := worker.db.Catalog.Download.Query().Where(download.IDEQ(job.Args.Target), download.HasTvPack()).Exist(ctx)
+		if loadErr != nil {
+			return loadErr
+		}
+		if pack {
+			subject = PackSubmissionSubject(job.Args.Target)
+		}
+	}
+	work.Fence, err = worker.db.ClaimIdle(ctx, subject, job.JobRow)
 	if errors.Is(err, store.ErrSubjectBusy) {
 		return libraryroots.KeyBusySnooze()
 	}
@@ -205,3 +216,6 @@ func (worker *Worker) Run(ctx context.Context, work Attempt) error {
 
 // TVDownloadSubject is the fence that every job for one TV download claims.
 func TVDownloadSubject(id string) string { return "tv_download:" + id }
+
+// PackSubmissionSubject also fences removal against the pack's first add.
+func PackSubmissionSubject(id string) string { return "tv_pack:" + id }

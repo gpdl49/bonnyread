@@ -61,7 +61,8 @@ func (app *App) ListDownloadTargets(ctx context.Context, params gen.ListDownload
 	case gen.DownloadTargetsViewQueue:
 		filters = append(filters, downloadtarget.HasDownloadWith(downloadrow.DownloadNonTerminal()))
 	case gen.DownloadTargetsViewHistory:
-		filters = append(filters, downloadtarget.Not(downloadtarget.HasDownloadWith(downloadrow.DownloadNonTerminal())))
+		filters = append(filters, downloadtarget.Or(downloadtarget.OutcomeEQ(downloadtarget.OutcomeSuperseded),
+			downloadtarget.Not(downloadtarget.HasDownloadWith(downloadrow.DownloadNonTerminal()))))
 	default:
 		return result, problem(http.StatusBadRequest, "invalid_request", "view must be queue or history.")
 	}
@@ -142,7 +143,7 @@ func downloadTargetBody(row *ent.DownloadTarget, state downloads.TargetState) (g
 	}
 	body := gen.DownloadTargetRow{Id: row.ID, DownloadId: id, Kind: gen.DownloadTargetKindMovie,
 		ItemId: strconv.FormatInt(row.ItemID, 10), SlotId: row.SlotDefinitionID, Outcome: gen.DownloadTargetRowOutcome(row.Outcome),
-		Reason: row.Reason, Phase: gen.DownloadTargetRowPhase(d.Phase), Detail: d.Detail, ReleaseTitle: d.ReleaseTitle,
+		Reason: row.Reason, Phase: gen.DownloadTargetRowPhase(d.Phase), Detail: downloads.TargetDetail(row), ReleaseTitle: d.ReleaseTitle,
 		CreatedAt: d.CreatedAt, FailedAt: d.FailedAt, RecentFailures: state.RecentFailures,
 		Redownloadable: downloads.RedownloadRefusal(row, state) == nil}
 	if row.Edges.Item != nil && row.Edges.Item.Kind == item.KindEpisode {

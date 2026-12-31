@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -172,6 +173,9 @@ func TestTVPackBlockedRetryAcrossFold(t *testing.T) {
 			finished.Edges.Targets[0].Outcome != downloadtarget.OutcomeImported {
 			t.Fatalf("folded pack did not complete at its pinned path: %+v, %v", finished, journal)
 		}
+		source := wantDownloadNotice(t, db.Catalog, f.pack.ID, contract.FileImported,
+			"Surviving Signal", "Season 1", "Episode 3: Imported")
+		wantSeriesRefresh(t, db.Catalog, source, filepath.Join(f.library, pinned.PlacementPath))
 		data, err := os.ReadFile(filepath.Join(f.library, filepath.FromSlash(journal[0].LibraryPath)))
 		if err != nil || string(data) != tvImportContent || f.count("addfile") != 0 {
 			t.Fatalf("retried pack changed its payload or resubmitted: %q, %v", data, err)

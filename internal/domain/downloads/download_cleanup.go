@@ -246,13 +246,19 @@ func (work *CleanupAttempt) findUnacknowledgedTorrent(ctx context.Context, row *
 		return done()
 	}
 	found, err := connection.Adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Marker: row.ID})
-	if err != nil {
+	if err != nil || !found.OK || !found.Complete {
 		return river.JobSnooze(cleanupRetry)
 	}
 	match, ambiguous := found.Match("", row.ID)
+	if ambiguous && row.Detail == DetailSuperseded {
+		return river.JobSnooze(cleanupRetry)
+	}
 	if match == nil || ambiguous {
 		if time.Since(work.createdAt) < cleanupAbsentGrace {
 			return river.JobSnooze(work.pollDelay * 5)
+		}
+		if row.Detail == DetailSuperseded && row.Removal != nil {
+			return work.recordCleanup(ctx, row, func(update *ent.DownloadUpdateOne) { update.ClearRemoval() })
 		}
 		if row.RetentionDetail == DetailClientTargetChanged {
 			return work.recordCleanup(ctx, row, func(update *ent.DownloadUpdateOne) { update.ClearRetentionDetail() })
@@ -262,6 +268,13 @@ func (work *CleanupAttempt) findUnacknowledgedTorrent(ctx context.Context, row *
 	return work.complete(ctx, func(tx *store.Tx) error {
 		updated, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
 			update.SetClientID(string(match.Ref)).SetRetention(download.RetentionSeeding).SetRetentionDetail(RetentionSeeding)
+			if row.Detail == DetailSuperseded {
+				private := MergePrivate(row.Private, match.Private)
+				update.SetNillablePrivate(private)
+				if !KnownPublic(private) {
+					update.ClearRemoval()
+				}
+			}
 		})
 		if err != nil {
 			return err

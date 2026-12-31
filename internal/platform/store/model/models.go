@@ -209,6 +209,9 @@ type TVPackOffer struct {
 	QualityProfileID int64
 	FullSeason       bool
 	Targets          []TVPackTarget
+	// Some originally selected gains became unavailable at reservation.
+	// Revalidation still checks the footprint and every retained gain.
+	DroppedAtGrab bool `json:",omitempty"`
 	// IdentityFolded means the catalogue rewired a reservation after its grab.
 	IdentityFolded bool   `json:",omitempty"`
 	IdentityTitle  string `json:",omitempty"`

@@ -12,10 +12,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -23,6 +26,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 func TestMapPath(t *testing.T) {
@@ -188,6 +192,8 @@ func TestRefreshBatchedThroughRoute(t *testing.T) {
 	publish(contract.FileImported, `{"file":{"id":"2","rootId":"movies","path":"B (2024)/B.mkv"},"source":"download","transferMethod":"move"}`)
 	publish(contract.FileUpgraded, `{"file":{"id":"1","rootId":"movies","path":"A (2024)/A.mkv"},"retired":[{"id":"0","rootId":"movies","path":"A (2024)/A.old.mkv"}]}`)
 	publish(contract.FileImported, `{"file":{"id":"3","rootId":"movies","path":"C (2024)/C.mkv"},"source":"rescan","transferMethod":"in_place","fromScan":true}`)
+	// This pack completed after an earlier refresh claimed all its files.
+	publish(contract.FileImported, `{"file":{"id":"4","rootId":"movies","path":"Earlier/Season 01/E01.mkv"},"pack":{"series":"Earlier"},"source":"download","transferMethod":"hardlink"}`)
 	await(t, func() bool {
 		rows, err := db.Catalog.NotificationDelivery.Query().All(ctx)
 		if err != nil || len(rows) != 3 {
@@ -223,5 +229,96 @@ func TestRefreshBatchedThroughRoute(t *testing.T) {
 	requireOK(t, err)
 	if sent != 3 {
 		t.Fatalf("sent deliveries = %d, want 3", sent)
+	}
+}
+
+func TestPackRefreshRetriesAfterRestart(t *testing.T) {
+	for _, engine := range []string{"sqlite", "postgres"} {
+		t.Run(engine, func(t *testing.T) {
+			database := store.DatabaseConfig{}
+			if engine == "postgres" {
+				database = store.PostgreSQL(storetest.PostgresDSN(t))
+			}
+			const folder = "/media/Harbor Signal"
+			var unavailable atomic.Bool
+			unavailable.Store(true)
+			var attempts, refreshed, messages atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/hook":
+					messages.Add(1)
+				case "/Library/Media/Updated":
+					attempts.Add(1)
+					var body struct {
+						Updates []struct{ Path, UpdateType string }
+					}
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Updates) != 1 ||
+						body.Updates[0].Path != folder || body.Updates[0].UpdateType != "Modified" {
+						t.Errorf("pack refresh payload = %+v, %v", body, err)
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					if unavailable.Load() {
+						w.WriteHeader(http.StatusServiceUnavailable)
+						return
+					}
+					refreshed.Add(1)
+				default:
+					t.Errorf("unexpected refresh request %s", r.URL.Path)
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			t.Cleanup(server.Close)
+			ctx, dir := t.Context(), t.TempDir()
+			options := Options{Instance: contract.Instance{Name: "fixture"}, NodeID: "pack-notify-test"}
+			db, service, stop := openNotificationStoreConfigured(t, dir, options, database)
+			service.debounce = time.Millisecond
+			requireOK(t, db.Catalog.RootFolder.Create().SetID("tv").SetPath("/library").SetMediaKind(rootfolder.MediaKindTv).SetMarker(uuid.New()).Exec(ctx))
+			requireOK(t, db.Catalog.NotificationTarget.Create().SetID("jf").SetName("Jellyfin").SetImpl(notificationtarget.ImplJellyfin).
+				SetUrls([]string{server.URL}).SetScriptArgs([]string{}).SetAccessToken("fixture-key").
+				SetMessage(contract.Message{PathMappings: []contract.PathMapping{{From: "/library", To: "/media"}}}).Exec(ctx))
+			requireOK(t, db.Catalog.NotificationSubscription.Create().SetTargetID("jf").SetEventPattern("file.*").SetFilter(contract.Filter{}).Exec(ctx))
+			createWebhook(t, db, "hook", server.URL+"/hook", "fixture-secret", "*")
+			source := contract.Source{
+				Actor:   contract.Actor{Type: "system", ID: "download"},
+				Subject: contract.Subject{Kind: "tv", ID: "1"},
+				Data:    json.RawMessage(`{"file":{"rootId":"tv","path":"Harbor Signal/Season 01/E01.mkv"},"seriesFolder":{"rootId":"tv","path":"Harbor Signal"},"transferMethod":"hardlink"}`),
+			}
+			requireOK(t, db.Transact(ctx, func(tx *store.Tx) error {
+				return tx.Publish(ctx, "notifications", contract.FileImported, source)
+			}))
+			if attempts.Load() != 0 {
+				t.Fatal("publishing the import called the media server")
+			}
+			requireOK(t, db.Queue.Start(ctx))
+			var deliveryJob int64
+			await(t, func() bool {
+				row, err := db.Catalog.NotificationDelivery.Query().Where(notificationdelivery.TargetIDEQ("jf")).Only(ctx)
+				if err != nil || row.Status != notificationdelivery.StatusRetrying {
+					return false
+				}
+				jobs, err := db.Queue.JobList(ctx, river.NewJobListParams().Kinds(deliverArgs{}.Kind()).States(rivertype.JobStateScheduled))
+				requireOK(t, err)
+				if len(jobs.Jobs) == 1 {
+					deliveryJob = jobs.Jobs[0].ID
+				}
+				return deliveryJob != 0 && messages.Load() == 1
+			})
+			stop()
+			unavailable.Store(false)
+			db, service, stop = openNotificationStoreConfigured(t, dir, options, database)
+			service.now = func() time.Time { return time.Now().Add(61 * time.Second) }
+			_, err := db.Queue.JobRetry(ctx, deliveryJob)
+			requireOK(t, err)
+			requireOK(t, db.Queue.Start(ctx))
+			await(t, func() bool {
+				row, err := db.Catalog.NotificationDelivery.Query().Where(notificationdelivery.TargetIDEQ("jf")).Only(ctx)
+				return err == nil && row.Status == notificationdelivery.StatusSent && row.Attempt == 2
+			})
+			stop()
+			if attempts.Load() != 2 || refreshed.Load() != 1 || messages.Load() != 1 {
+				t.Fatalf("refresh attempts/successes = %d/%d, messages = %d", attempts.Load(), refreshed.Load(), messages.Load())
+			}
+		})
 	}
 }

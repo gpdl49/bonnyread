@@ -30,6 +30,8 @@ func (DownloadTarget) Fields() []ent.Field {
 		field.Enum("outcome").Values("pending", "imported", "not_wanted", "rejected", "skipped", "superseded").Default("pending"),
 		// The typed rejection reason when the outcome is rejected.
 		field.String("reason").NotEmpty().Optional().Nillable(),
+		// Snapshot the replacement's title so history survives its removal.
+		field.String("replacement_title").Optional().Nillable(),
 		// The library file an imported target produced (DLD-047).
 		field.Int64("media_file_id").Optional().Nillable(),
 		// The import journal of a target other than the Download's first

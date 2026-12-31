@@ -3,6 +3,7 @@ package tv
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 
@@ -36,20 +37,31 @@ func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *S
 	offer.PublishedAt = j.Release.PublishedAt
 	offer.Seeders = j.Release.Attributes["seeders"]
 	offer.Peers = j.Release.Attributes["peers"]
-	pack, err := tvcatalog.ClaimTVPackGrab(ctx, tx, 0, time.Time{}, "", model.Release{
+	pack, err := s.reservePackGrab(ctx, tx, 0, time.Time{}, "", model.Release{
 		ID: j.Key, Title: j.Release.Title, SizeBytes: j.Release.Size, Protocol: model.ProtocolUsenet,
 		NZBURL: link, Matched: true, Accepted: true, Reasons: j.decision.Reasons(), TVPack: offer,
 	})
+	if errors.Is(err, ErrPackTargetsChanged) {
+		return nil, "IncumbentChanged", nil
+	}
 	if errors.Is(err, tvcatalog.ErrTVPackCoveredGain) {
 		return nil, tvcatalog.TVPackCoveredGain, nil
 	}
 	if code, err := ClaimRefusal(err, true); code != "" || err != nil {
 		return nil, code, err
 	}
-	if err := s.captureNZBFastTarget(ctx, tx, pack); err != nil {
-		return nil, "", err
+	if offer.DroppedAtGrab {
+		j.decision.Gain = nil
+		for _, target := range offer.Targets {
+			if target.Gain {
+				j.decision.Gain = append(j.decision.Gain, target.Episode)
+			}
+		}
 	}
 	if err := PublishDownload(ctx, tx, pack, "created"); err != nil {
+		return nil, "", err
+	}
+	if err := notifyPack(ctx, tx, pack.ID, contract.Grabbed, ""); err != nil {
 		return nil, "", err
 	}
 	if _, err := s.db.Queue.InsertTx(ctx, tx.SQL, PackArgs{GrabID: pack.ID}, nil); err != nil {

@@ -111,7 +111,13 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 		// check comes sooner.
 		return work.recordSeedAbsence(ctx, row, min(poll, time.Minute))
 	}
+	private := MergePrivate(row.Private, match.Private)
 	if row.Removal != nil {
+		if row.Detail == DetailSuperseded && !KnownPublic(private) {
+			return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
+				update.ClearRemoval().SetNillablePrivate(private)
+			}, 0)
+		}
 		return work.removeTorrent(ctx, row, connection, settings, *match)
 	}
 	obligation := CaptureSeedObligation(nil, settings)
@@ -121,8 +127,12 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	observed := ObservationOf(*match)
 	now := work.clock().UTC()
 	caps := connection.Adapter.Caps()
-	private := MergePrivate(row.Private, match.Private)
-	rule, err := work.seedingRuleFor(ctx, row, private, settings)
+	policyPrivate := private
+	if row.Detail == DetailSuperseded && policyPrivate == nil {
+		assumePrivate := true
+		policyPrivate = &assumePrivate
+	}
+	rule, err := work.seedingRuleFor(ctx, row, policyPrivate, settings)
 	if err != nil {
 		return err
 	}
@@ -135,7 +145,7 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	// evaluated while seeding.
 	subject := TorrentPolicySubject(connection.Adapter, "")
 	_, eligible := seedingUnregisteredTime(row, *match, caps, now, poll, policy.Health{})
-	state := seeding.State{Obligation: obligation, Private: private != nil && *private, Ratio: match.Ratio,
+	state := seeding.State{Obligation: obligation, Private: policyPrivate != nil && *policyPrivate, Ratio: match.Ratio,
 		SeedingSeconds: int64(match.SeedingTime / time.Second), InactiveSeconds: -1, UnregisteredSeconds: eligible,
 		Seeders: -1, Unlinked: unlinked}
 	if caps.LastActivity && !match.LastActivity.IsZero() {
@@ -431,6 +441,9 @@ func (work *SeedingAttempt) removeTorrent(ctx context.Context, row *ent.Download
 }
 
 func removalNeedsNetworkHealth(row *ent.Download) bool {
+	if row.Detail == DetailSuperseded && KnownPublic(row.Private) {
+		return false
+	}
 	switch row.RetentionDetail {
 	case retentionGoalMet, retentionUnregistered:
 		return true

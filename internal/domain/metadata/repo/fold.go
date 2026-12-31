@@ -126,6 +126,16 @@ func FoldTitles(ctx context.Context, tx *store.Tx, kind string, from, to int64) 
 				return err
 			}
 		}
+		// The same pack release can have independent reservations before a
+		// title fold. Preserve both histories and their pinned destinations.
+		// The Downloads retain the canonical release ID used for replay.
+		if _, err := foldExec(ctx, tx, `UPDATE tv_pack_downloads AS losing
+			SET release_id = losing.release_id || '@' || losing.download_id
+			WHERE losing.title_slot_id = ? AND EXISTS (
+				SELECT 1 FROM tv_pack_downloads AS surviving
+				WHERE surviving.title_slot_id = ? AND surviving.release_id = losing.release_id)`, row.ID, kept.ID); err != nil {
+			return err
+		}
 		if err := movePackOfferField(ctx, tx, "title_slot_id", "TitleSlotID", row.ID, kept.ID); err != nil {
 			return err
 		}
