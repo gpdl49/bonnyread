@@ -232,7 +232,7 @@ func (s *requestServer) stream(who caller, after string) string {
 	defer headerTimeout.Stop()
 	r, err := http.NewRequestWithContext(ctx, "GET", s.http.URL+requestMount+"/api/v1/events", nil)
 	s.must(err)
-	r.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: who.cookie})
+	r.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: who.cookie})
 	r.Header.Set("Last-Event-ID", after)
 	res, err := s.http.Client().Do(r)
 	headerTimeout.Stop()

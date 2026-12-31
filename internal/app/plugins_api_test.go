@@ -42,7 +42,7 @@ func TestPluginAdminAPI(t *testing.T) {
 			r.Header.Set("Content-Type", contentType)
 		}
 		r.Header.Set("Origin", "http://127.0.0.1:7979")
-		r.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: session.Token})
+		r.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: session.Token})
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		var out map[string]any

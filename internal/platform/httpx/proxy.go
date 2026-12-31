@@ -28,6 +28,29 @@ type Proxy struct {
 	Password string
 }
 
+// EnvironmentProxyFor resolves the process proxy for a configured URL.
+func EnvironmentProxyFor(target *url.URL) (*Proxy, error) {
+	u, err := http.ProxyFromEnvironment(&http.Request{URL: target})
+	if err != nil {
+		return nil, errors.New("outbound environment proxy is unavailable")
+	}
+	if u == nil {
+		return nil, nil
+	}
+	copyURL := *u
+	p := &Proxy{Kind: "http"}
+	if copyURL.Scheme == "socks5" || copyURL.Scheme == "socks5h" {
+		p.Kind, copyURL.Scheme = "socks5", "socks5"
+	}
+	if copyURL.User != nil {
+		p.Username = copyURL.User.Username()
+		p.Password, _ = copyURL.User.Password()
+		copyURL.User = nil
+	}
+	p.URL = copyURL.String()
+	return p, nil
+}
+
 func (p Proxy) Validate() error {
 	_, err := p.url()
 	return err

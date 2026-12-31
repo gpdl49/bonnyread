@@ -4,6 +4,7 @@
   import { createAPI, describe, read, request, type Schema } from '$lib/api';
   import { can } from '$lib/security/permissions';
   import { downloadPhases } from '$lib/workflow-labels';
+  import TorrentState from './TorrentState.svelte';
 
   // DLD-048: the queue and history per (item, slot) target. A download that
   // feeds two slots is listed once for each, and a failed target is
@@ -24,6 +25,17 @@
   let error = $state('');
   let status = $state('');
   const mayRedownload = $derived(can(principal, 'library:execute:search'));
+
+  const groups = $derived.by(() => {
+    const grouped = new Map<string, [Row, ...Row[]]>();
+    for (const row of rows ?? []) {
+      const key = row.torrentPack ? row.downloadId : String(row.id);
+      const targets = grouped.get(key);
+      if (targets) targets.push(row);
+      else grouped.set(key, [row]);
+    }
+    return [...grouped.entries()];
+  });
 
   onMount(() => void load());
 
@@ -85,22 +97,32 @@
   {#if status}<p role="status">{status}</p>{/if}
   {#if rows?.length}
     <ul class="records">
-      {#each rows as row (row.id)}
+      {#each groups as [id, targets] (id)}
+        {@const row = targets[0]}
         <li class="record">
           <div class="record-top">
             <span class="pill" data-tone={row.outcome === 'imported' ? 'good' : row.phase === 'failed' || row.outcome === 'rejected' ? 'warn' : 'neutral'}>
               {downloadPhases[row.phase]}
             </span>
-            <span class="subtle">{row.kind === 'tv' ? 'Episode' : 'Movie'} {row.itemId} · slot <code>{row.slotId}</code></span>
+            {#if row.torrentPack}
+              <span class="subtle">TV torrent pack</span>
+            {:else}
+              <span class="subtle">{row.kind === 'tv' ? 'Episode' : 'Movie'} {row.itemId} · slot <code>{row.slotId}</code></span>
+            {/if}
           </div>
           <strong>{row.releaseTitle}</strong>
-          <dl class="facts">
-            <dt>Target</dt><dd>{outcomeLabels[row.outcome]}{#if row.reason} (<code>{row.reason}</code>){/if}</dd>
-            {#if row.detail}<dt>Detail</dt><dd>{#if row.outcome === 'superseded'}{row.detail}{:else}<code>{row.detail}</code>{/if}</dd>{/if}
-            <dt>Failures in 24 h</dt><dd>{row.recentFailures}</dd>
-          </dl>
-          {#if mayRedownload && row.redownloadable}
-            <button class="button secondary" disabled={busy} onclick={() => void redownload(row)}>Redownload for slot {row.slotId}</button>
+          {#if row.torrentPack}
+            <TorrentState download={{ torrent: row.torrentPack, phase: row.phase, detail: row.detail }} />
+            <ul aria-label="Episode targets">
+              {#each targets as target (target.id)}
+                <li>
+                  <span class="subtle">Episode {target.itemId} · slot <code>{target.slotId}</code></span>
+                  {@render targetStatus(target)}
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            {@render targetStatus(row)}
           {/if}
         </li>
       {/each}
@@ -110,3 +132,14 @@
     <p class="empty">{view === 'queue' ? 'No download is in progress for any slot.' : 'No finished downloads yet.'}</p>
   {/if}
 </section>
+
+{#snippet targetStatus(row: Row)}
+  <dl class="facts">
+    <dt>Target</dt><dd>{outcomeLabels[row.outcome]}{#if row.reason} (<code>{row.reason}</code>){/if}</dd>
+    {#if row.detail}<dt>Detail</dt><dd>{#if row.outcome === 'superseded'}{row.detail}{:else}<code>{row.detail}</code>{/if}</dd>{/if}
+    <dt>Failures in 24 h</dt><dd>{row.recentFailures}</dd>
+  </dl>
+  {#if mayRedownload && row.redownloadable}
+    <button class="button secondary" disabled={busy} onclick={() => void redownload(row)}>Redownload for slot {row.slotId}</button>
+  {/if}
+{/snippet}

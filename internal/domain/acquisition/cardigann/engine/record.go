@@ -46,6 +46,7 @@ func RecordMain() {
 	name := flag.String("definition", "", "definition filename, such as linuxtracker.yml")
 	kind := flag.String("t", "search", "query type: search, tvsearch or movie")
 	base := flag.String("base", "", "site base URL (default: the definition's first link)")
+	bodyPath := flag.String("body", "", "offline response body to use for a synthetic fixture")
 	maxPaths := flag.Int("paths", 1, "maximum search paths to record per query")
 	var queries queryList
 	flag.Var(&queries, "q", "search keywords; repeat for several cases")
@@ -56,7 +57,18 @@ func RecordMain() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	fixture, err := record(ctx, http.DefaultTransport, *dir, *tree, *name, *kind, *base, queries, *maxPaths, time.Now().UTC().Truncate(time.Second))
+	transport := http.DefaultTransport
+	now := time.Now().UTC().Truncate(time.Second)
+	if *bodyPath != "" {
+		body, err := os.ReadFile(*bodyPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "read fixture:", err)
+			os.Exit(1)
+		}
+		transport = fixtureTransport(body)
+		now = suiteNow
+	}
+	fixture, err := record(ctx, transport, *dir, *tree, *name, *kind, *base, queries, *maxPaths, now)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "record:", err)
 		os.Exit(1)
@@ -68,6 +80,15 @@ func RecordMain() {
 	for i, c := range fixture.Cases {
 		fmt.Fprintf(os.Stderr, "case %d: path %d, %d Releases\n", i+1, c.PathIndex, len(c.WantReleases))
 	}
+}
+
+type fixtureTransport []byte
+
+func (body fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusOK, Request: req, Header: make(http.Header),
+		Body: io.NopCloser(bytes.NewReader(body)),
+	}, nil
 }
 
 func record(ctx context.Context, transport http.RoundTripper, dir, tree, name, kind, baseURL string, queries []string,

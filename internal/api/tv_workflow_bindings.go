@@ -60,12 +60,16 @@ func (api *TVAPI) ListPackReservations(ctx context.Context, call Call) (Reply, e
 		result.NextCursor = nullable.NewNullableWithValue(page.NextCursor)
 	}
 	for _, reservation := range page.Items {
-		result.Items = append(result.Items, TVPackReservationBody(reservation))
+		body, err := TVPackReservationBody(reservation)
+		if err != nil {
+			return Reply{}, err
+		}
+		result.Items = append(result.Items, body)
 	}
 	return Response(http.StatusOK, result)
 }
 
-func TVPackReservationBody(row downloads.PackReservation) gen.TVPackReservation {
+func TVPackReservationBody(row downloads.PackReservation) (gen.TVPackReservation, error) {
 	body := gen.TVPackReservation{
 		Id: row.ID, CreatedAt: row.CreatedAt, TitleSlotId: strconv.FormatInt(row.TitleSlotID, 10),
 		SeasonId: strconv.FormatInt(row.SeasonID, 10), RootFolderId: row.RootFolderID,
@@ -84,8 +88,29 @@ func TVPackReservationBody(row downloads.PackReservation) gen.TVPackReservation 
 	if row.CoveredEpisodes != nil {
 		body.CoveredEpisodes = &row.CoveredEpisodes
 	}
-	return body
+	if row.TargetEpisodes != nil {
+		body.TargetEpisodes = &row.TargetEpisodes
+	}
+	var err error
+	body.Torrent, err = DownloadTorrentBody(row.Torrent)
+	return body, err
 }
+
+func DownloadTorrentBody(state map[string]any) (*gen.DownloadTorrent, error) {
+	if state == nil {
+		return nil, nil
+	}
+	encoded, err := json.Marshal(state)
+	if err != nil {
+		return nil, err
+	}
+	var body gen.DownloadTorrent
+	if err := json.Unmarshal(encoded, &body); err != nil {
+		return nil, err
+	}
+	return &body, nil
+}
+
 func (api *TVAPI) AuthorizePackGrabJob(ctx context.Context, tx *store.Tx, jobID string) (*rivertype.JobRow, error) {
 	job, err := api.search().AuthorizePackGrabJob(ctx, tx, jobID, RequestPrincipal(ctx).UserID)
 	return job, api.problem(err)
@@ -96,7 +121,11 @@ func (api *TVAPI) GrabSeasonPack(ctx context.Context, tx *store.Tx, job *riverty
 	if err != nil {
 		return Reply{}, api.problem(err)
 	}
-	return Response(http.StatusAccepted, TVPackReservationBody(reservation))
+	body, err := TVPackReservationBody(reservation)
+	if err != nil {
+		return Reply{}, err
+	}
+	return Response(http.StatusAccepted, body)
 }
 func (api *TVAPI) ScopeSeasonReplay(call Call, args workflow.Args) Call {
 	call.IdempotencyKey, call.RequestHash = api.search().ScopeSeasonReplay(call.IdempotencyKey, call.RequestHash, args)

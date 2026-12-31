@@ -2,7 +2,7 @@
   import type { Schema } from '$lib/api';
   import { duration, obligationModeLabels, obligationProgress, retentionLabels, torrentReasonLabels } from './torrent-labels';
 
-  let { download }: { download: Schema['Download'] } = $props();
+  let { download }: { download: Pick<Schema['Download'], 'torrent'> & { phase: string; detail: string } } = $props();
   const torrent = $derived(download.torrent);
   const reason = $derived(download.phase === 'failed' ? torrentReasonLabels[download.detail] : undefined);
   const summary = $derived(torrent ? [retentionLabels[torrent.retention],
@@ -35,7 +35,7 @@
         No progress for {duration(torrent.noProgressSeconds)}; fails at {duration(torrent.stallAfterSeconds)}
       </p>
     {/if}
-    {#if torrent.retention === 'seeding' && !torrent.removal && torrent.obligation}
+    {#if torrent.retention === 'seeding' && (!torrent.removal || !torrent.obligationMet) && torrent.obligation}
       {@const o = torrent.obligation}
       <div role="group" aria-label="Seeding progress">
         <progress max="1" value={obligationProgress(torrent)} aria-label="Seed obligation progress"></progress>
@@ -51,7 +51,7 @@
     {/if}
     {#if torrent.retentionDetail && torrent.retention !== 'seeding'}
       <p class="subtle">{torrentReasonLabels[torrent.retentionDetail] ?? torrent.retentionDetail}</p>
-    {:else if torrent.removal}
+    {:else if torrent.removal && torrent.obligationMet !== false}
       <p class="subtle">{torrent.removal === 'remove_data' ? 'Removing the torrent and its data' : 'Removing the torrent'}</p>
     {/if}
   </div>

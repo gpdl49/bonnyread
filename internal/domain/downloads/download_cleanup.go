@@ -256,7 +256,11 @@ func (work *CleanupAttempt) findUnacknowledgedTorrent(ctx context.Context, row *
 	if err != nil || !found.OK || !found.Complete {
 		return river.JobSnooze(cleanupRetry)
 	}
-	match, ambiguous := found.Match("", row.ID)
+	expected, err := TorrentAddIdentity(ctx, work.store.Catalog, row.ID)
+	if err != nil {
+		return err
+	}
+	match, ambiguous := found.Match(dlclient.ClientRef(expected), row.ID)
 	if ambiguous && row.Detail == DetailSuperseded {
 		return river.JobSnooze(cleanupRetry)
 	}

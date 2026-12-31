@@ -664,7 +664,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: ACQ-152 (design/downloads.md §6 Q8).
 - Used by: 03-acquisition.md.
 
-**OPN-142** (MUST) **Closed 2026-12-31** by the user (D44): a definition may contact one extra HTTPS origin that it names, for searches without credentials. Cardigann requests to other hosts. Every Cardigann request (login, search, details pages and downloads) stays on the indexer's configured host and port, as Torznab downloads do. A request to another host fails as a definition error, and a redirect to another host is not followed. Definitions whose download links point at another host (a CDN or a separate download domain) therefore cannot grab.
+**OPN-142** (MUST) **Closed 2026-12-31** by the user (D44), implemented in V13. A Cardigann definition may name one extra HTTPS origin for searches without credentials. The catalogue shows the origin before saving. Login, details and torrent downloads use the configured site. Redirects from the extra origin stay there, and extra-origin requests use the indexer’s proxy with a separate HTTP client that carries no tracker session. The client rejects local IP literals and hostnames and checks DNS answers when it resolves locally. When the proxy resolves the hostname, the client verifies the requested origin and TLS identity, and the proxy controls the resolved address.
 - Question: should a definition be allowed to fetch downloads from other hosts, for example hosts listed in its `links`, or any host after a confirmation, and should cookies and the indexer egress apply to them?
 - Phase: P1.
 - Source: raised while implementing the Cardigann runtime; 03-acquisition.md says nothing on which hosts a definition may reach.
@@ -1001,7 +1001,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: ACQ-003, ACQ-066, ACQ-096; EVL-103; status notes in `03-acquisition.md` and `04-evaluation.md`.
 - Used by: 03-acquisition.md, 04-evaluation.md, 14-roadmap.md.
 
-**OPN-217** (MUST) **Closed 2026-12-29** by the user (D38). Single-episode TV upgrades and parity between supported season packs and singles are P1 work.
+**OPN-217** (MUST) **Closed 2026-12-29** by the user (D38). Single-episode TV upgrades and parity between supported season packs and singles are P1 work. D45 includes torrent season packs. V14 uses one torrent for all gain targets and the existing pack import journal.
 - Status: Usenet season packs support gain-only upgrades and automatic redownload for still-wanted episodes. Non-full ranges must improve every covered episode. `TestTVPackKeepsNonGainFiles`, `TestTVPackFailureQueuesOnlyWantedGains` and `TestTVAutomationE111` cover upgrade, recovery and the end-to-end path. Torrent season packs are P1 work (D45).
 - Question: must all of these close before the P1 exit?
 - Proposed default: yes.

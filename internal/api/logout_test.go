@@ -47,7 +47,7 @@ func TestLogout(t *testing.T) {
 	} {
 		w := logout(mutate)
 		checkProblem(t, w, 401, "unauthenticated")
-		checkExpiredCookie(t, w, "/", true)
+		checkExpiredCookie(t, w, "/")
 	}
 	// Cross-origin and header-less unsafe requests are rejected before authentication.
 	for _, headers := range []struct{ origin, fetch string }{
@@ -80,7 +80,7 @@ func TestLogout(t *testing.T) {
 	if calls.Load() != 1 || revokedToken.Load() != "session-token" {
 		t.Fatalf("backend calls %d", calls.Load())
 	}
-	checkExpiredCookie(t, w, "/", true)
+	checkExpiredCookie(t, w, "/")
 
 	// Replaying the revoked cookie is rejected and changes nothing.
 	checkProblem(t, logout(nil), 401, "unauthenticated")
@@ -102,7 +102,7 @@ func TestLogoutCookieScopeAndFailure(t *testing.T) {
 	if w.Code != 204 {
 		t.Fatalf("mounted logout: %d %s", w.Code, w.Body)
 	}
-	checkExpiredCookie(t, w, "/media/bonnyread/", false)
+	checkExpiredCookie(t, w, "/media/bonnyread/")
 
 	b := &fakeBackend{logout: func(context.Context, string) error { return errors.New("private database detail") }}
 	w = serve(handlerFor(t, b), request("POST", "/api/v1/auth/logout", ""))
@@ -153,17 +153,21 @@ func TestLogoutClosesSessionStreams(t *testing.T) {
 	}
 }
 
-func checkExpiredCookie(t *testing.T, w *httptest.ResponseRecorder, path string, secure bool) {
+func checkExpiredCookie(t *testing.T, w *httptest.ResponseRecorder, legacyPath string) {
 	t.Helper()
 	cookies := w.Result().Cookies()
-	if len(cookies) != 1 {
+	if len(cookies) != 2 {
 		t.Fatalf("Set-Cookie %q", w.Header().Values("Set-Cookie"))
 	}
 	c := cookies[0]
 	raw := w.Header().Get("Set-Cookie")
 	if c.Name != sessionCookie || c.Value != "" || c.MaxAge != -1 || !strings.Contains(raw, "Max-Age=0") ||
-		!c.Expires.Before(time.Now()) || c.Path != path || c.Domain != "" || !c.HttpOnly ||
-		c.Secure != secure || c.SameSite != http.SameSiteLaxMode {
+		!c.Expires.Before(time.Now()) || c.Path != "/" || c.Domain != "" || !c.HttpOnly ||
+		!c.Secure || c.SameSite != http.SameSiteLaxMode {
 		t.Fatalf("expired cookie attributes %q", raw)
+	}
+	legacy := cookies[1]
+	if legacy.Name != legacySessionCookie || legacy.Value != "" || legacy.MaxAge != -1 || legacy.Path != legacyPath {
+		t.Fatalf("legacy expiration attributes %q", legacy)
 	}
 }

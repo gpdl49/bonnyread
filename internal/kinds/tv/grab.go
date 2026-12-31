@@ -296,7 +296,7 @@ func (s *Search) TorrentClaim(ctx context.Context, catalog *ent.Client, candidat
 	if clients[0].Settings.Mode == torrentclient.Mode(torrenttransport.BlackholeMode) {
 		return tvcatalog.TVTorrentClaim{}, s.refusals.TorrentNotConfigured
 	}
-	policy := acquisition.ApplySeedPolicy(indexer, candidate.Seed, false)
+	policy := acquisition.ApplySeedPolicy(indexer, candidate.Seed, candidate.TVPack != nil)
 	claim := tvcatalog.TVTorrentClaim{Target: clients[0].Target, Obligation: downloads.CaptureSeedObligation(policy, clients[0].Settings)}
 	if policy != nil {
 		claim.Private = policy.Private

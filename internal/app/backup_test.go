@@ -70,7 +70,7 @@ func TestBackupImportOversizedUpload(t *testing.T) {
 		r.ContentLength = length
 		r.Header.Set("Content-Type", "application/octet-stream")
 		r.Header.Set("Origin", "http://127.0.0.1:7979")
-		r.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: session.Token})
+		r.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: session.Token})
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		if w.Code != 413 || !strings.Contains(w.Body.String(), "configured import size limit") {
@@ -154,7 +154,7 @@ func TestRiverBackupScheduleAndSanitisedImport(t *testing.T) {
 	}
 	for _, confirm := range []bool{false, true} {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/backups/import?confirmSanitised="+strconv.FormatBool(confirm), bytes.NewReader(payload))
-		req.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: session.Token})
+		req.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: session.Token})
 		req.Header.Set("Content-Type", "application/octet-stream")
 		req.Header.Set("Origin", "http://127.0.0.1:7979")
 		response := httptest.NewRecorder()

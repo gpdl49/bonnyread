@@ -111,7 +111,7 @@ func testSetupURLCreatesFirstOwner(t *testing.T, database store.DatabaseConfig) 
 	cleared := false
 	for _, c := range w.Result().Cookies() {
 		switch c.Name {
-		case "bonnyread_session":
+		case "__Host-br_session":
 			session = c
 		case "bonnyread_setup":
 			cleared = c.MaxAge < 0
@@ -220,7 +220,7 @@ func TestSetupURLRequiresTOTPOffLoopback(t *testing.T) {
 	}
 	var session *http.Cookie
 	for _, c := range w.Result().Cookies() {
-		if c.Name == "bonnyread_session" {
+		if c.Name == "__Host-br_session" {
 			session = c
 		}
 	}

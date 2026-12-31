@@ -23,5 +23,13 @@ export default defineConfig({
     // Same override as `npm run smoke`: use an installed Chromium instead of Playwright's download.
     launchOptions: { executablePath: process.env.CHROMIUM_EXECUTABLE || undefined }
   },
-  projects: [{ name: 'chromium' }]
+  projects: [
+    { name: 'chromium' },
+    ...(process.env.BONNYREAD_E2E_WEBKIT ? [{
+      name: 'webkit',
+      testMatch: 'auth.spec.ts',
+      grep: /Owner bootstrap shows sign-in/,
+      use: { ...devices['Desktop Safari'], launchOptions: {} }
+    }] : [])
+  ]
 });

@@ -8,8 +8,6 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-const separateSearchAddress = "searches through a separate address"
-
 // UnsupportedReason checks the constructs the engine needs to run a
 // definition using its advertised default site. This makes no HTTP requests.
 func (d *Definition) UnsupportedReason() string {
@@ -23,6 +21,10 @@ func (d *Definition) UnsupportedReason() string {
 	if blockers := definitionBlockers(d.root, nil); !blockers.Ready {
 		return blockers.Blockers[0].description()
 	}
+	plan, err := d.extraSearchOrigins()
+	if err != nil {
+		return searchOriginReason(err)
+	}
 	for _, probe := range suiteQueries {
 		if _, ok := d.caps.Modes[probe.Mode]; probe.Mode != "" && !ok {
 			continue
@@ -32,12 +34,31 @@ func (d *Definition) UnsupportedReason() string {
 			return "cannot build a search request with the definition's defaults"
 		}
 		for _, request := range requests {
-			if !sameHost(request.URL, base) {
-				return separateSearchAddress
+			if err := plan.check(base, request); err != nil {
+				return searchOriginReason(err)
 			}
 		}
 	}
 	return ""
+}
+
+func searchOriginReason(err error) string {
+	reasons := map[string]string{
+		"multiple-search-origins":   "names more than one extra search origin",
+		"search-origin-dynamic":     "uses a search path whose origin is variable",
+		"search-origin-default":     "does not declare a usable default search origin",
+		"search-origin-https":       "requires HTTPS for its extra search origin",
+		"search-origin-public":      "names a non-public extra search origin",
+		"search-origin-credentials": "requires credentials for its extra search origin",
+	}
+	reason := reasons[definitionCode(err)]
+	if reason == "" {
+		reason = "searches through a separate address that is unavailable for this definition"
+	}
+	if e, ok := err.(*DefinitionError); ok && e.Host != "" {
+		reason += " (" + e.Host + ")"
+	}
+	return reason
 }
 
 func loginMethod(login *yaml.Node) string {

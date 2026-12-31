@@ -28,11 +28,19 @@ func TestIndexerCatalogueHTTP(t *testing.T) {
 		return strings.NewReplacer("id: sandpiper", "id: "+id, "name: Sandpiper", "name: "+name,
 			"type: private", "type: "+kind+"\nlanguage: "+language).Replace(sandpiperDefinition)
 	}
+	yts := tracker("yts", "YTS", "public", "en-US")
+	login := strings.Index(yts, "login:")
+	search := strings.Index(yts, "search:\n  paths:")
+	yts = strings.NewReplacer(
+		"path: browse", "path: 'https://{{ .Config.apiurl }}/search'",
+		"settings:", "settings:\n  - {name: apiurl, type: text, default: separate.invalid}",
+		`    - {id: 8, cat: TV/HD, desc: "Series"}`+"\n", "",
+	).Replace(yts[:login] + yts[search:])
 	storeTestDefinitions(t, h.core, map[string]string{
 		"a.yml":   tracker("a", "Albatross", "public", "en-US"),
 		"b.yml":   tracker("b", "Bluebird", "semi-private", "fr-FR"),
 		"c.yml":   tracker("c", "Curlew", "private", "en-GB"),
-		"yts.yml": strings.Replace(tracker("yts", "YTS", "public", "en-US"), "path: browse", "path: https://separate.invalid/search", 1),
+		"yts.yml": yts,
 	})
 	for _, tc := range []struct {
 		query string
@@ -42,7 +50,7 @@ func TestIndexerCatalogueHTTP(t *testing.T) {
 		{"?q=baTR", 1, []string{"a"}},
 		{"?language=en&kind=tv&category=2040&supported=true", 2, []string{"a", "c"}},
 		{"?language=FR-fr&type=semi-private", 1, []string{"b"}},
-		{"?type=public&supported=false", 1, []string{"yts"}},
+		{"?type=public&supported=false", 0, []string{}},
 		{"?limit=2", 4, []string{"a", "b"}},
 		{"?limit=2&offset=2", 4, []string{"c", "yts"}},
 		{"?limit=2&offset=200", 4, []string{}},
@@ -59,10 +67,10 @@ func TestIndexerCatalogueHTTP(t *testing.T) {
 			}
 		})
 	}
-	unsupported := get("?q=YTS").Items[0]
-	if unsupported.Supported || unsupported.BaseUrl != nil || unsupported.UnsupportedReason == nil ||
-		*unsupported.UnsupportedReason != "searches through a separate address" {
-		t.Fatalf("unsupported definition = %+v", unsupported)
+	external := get("?id=yts").Items[0]
+	if !external.Supported || external.BaseUrl == nil || external.UnsupportedReason != nil ||
+		external.ExtraSearchOrigin == nil || *external.ExtraSearchOrigin != "https://separate.invalid" {
+		t.Fatalf("external search definition = %+v", external)
 	}
 	supported := get("?q=Albatross").Items[0]
 	if !supported.Supported || supported.BaseUrl == nil || len(supported.RequiredSettings) != 2 ||
@@ -70,11 +78,14 @@ func TestIndexerCatalogueHTTP(t *testing.T) {
 		t.Fatalf("supported definition = %+v", supported)
 	}
 	rejected := web.call(http.MethodPost, "/api/v1/indexers",
-		`{"name":"YTS","driver":"cardigann","definitionId":"yts","baseUrl":"https://sandpiper.invalid/"}`, web.owner)
+		`{"name":"YTS","driver":"cardigann","definitionId":"yts","baseUrl":"https://sandpiper.invalid/","enabled":false,"settings":{"apiurl":"other.invalid/private?secret=fixture"}}`, web.owner)
 	web.expect(rejected, http.StatusUnprocessableEntity, "validation_failed")
-	if !strings.Contains(rejected.Body.String(), "searches through a separate address") {
-		t.Fatal("unsupported create did not explain the restriction")
+	if !strings.Contains(rejected.Body.String(), "search-origin-setting") || strings.Contains(rejected.Body.String(), "secret=fixture") {
+		t.Fatal("the extra origin override should be rejected without exposing the query")
 	}
+	created := web.call(http.MethodPost, "/api/v1/indexers",
+		`{"name":"YTS","driver":"cardigann","definitionId":"yts","baseUrl":"https://sandpiper.invalid/","enabled":false}`, web.owner)
+	web.expect(created, http.StatusCreated, "")
 
 	storeTestDefinitionsAt(t, h.core, "e", map[string]string{"a.yml": tracker("a", "Avocet", "public", "en-GB")})
 	if page := get("?q=Avocet"); page.TotalCount != 1 || page.Items[0].Name != "Avocet" {

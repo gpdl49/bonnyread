@@ -178,6 +178,8 @@ func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 	case string:
 		if (value == "tv" || value == "episode") && tvEnumValueLocations[location] ||
 			value == "tv_download" && location == "#/components/schemas/ResourceChangedEvent/properties/resource/enum" ||
+			// TV library import refuses a series that is already placed (IMP-084).
+			value == "tv_series_placed" && location == "#/components/schemas/Problem/properties/code/enum" ||
 			value == "unsupported_series" && location == "#/components/schemas/RequestFulfilmentReason/enum" {
 			return
 		}

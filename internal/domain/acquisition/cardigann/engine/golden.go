@@ -1126,6 +1126,13 @@ func isHTTP(u *url.URL) bool {
 
 func toRelease(base *url.URL, fields map[string]string, typed typedFields, c goldenCase) (acquisition.Release, bool) {
 	raw := downloadOf(fields, c.publicMagnets)
+	if site, err := url.Parse(c.Values.Config["sitelink"]); c.publicMagnets && err == nil && isHTTP(site) && !sameHost(base, site) {
+		// Public API results can supply a magnet even when the torrent URL
+		// points at a CDN or redirects there from the configured site.
+		if magnet := magnetOf(fields, true); isMagnet(magnet) {
+			raw = magnet
+		}
+	}
 	download, err := base.Parse(raw)
 	title := strings.TrimSpace(fields["title"])
 	if title == "" || raw == "" || err != nil || !isHTTP(download) && !isMagnet(download.String()) {
@@ -1220,6 +1227,10 @@ func downloadOf(fields map[string]string, publicMagnets bool) string {
 	if download := strings.TrimSpace(fields["download"]); download != "" {
 		return fields["download"]
 	}
+	return magnetOf(fields, publicMagnets)
+}
+
+func magnetOf(fields map[string]string, publicMagnets bool) string {
 	if magnet := strings.TrimSpace(fields["magnet"]); magnet != "" {
 		return magnet
 	}

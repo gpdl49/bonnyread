@@ -21,7 +21,21 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/logging"
 )
 
-const sessionCookie = "bonnyread_session"
+const (
+	sessionCookie       = "__Host-br_session"
+	plainSessionCookie  = "br_session"
+	legacySessionCookie = "bonnyread_session"
+)
+
+// The configured browser-facing origin covers TLS terminated by an ingress.
+// Direct TLS also counts because the LAN listener serves HTTP and HTTPS on
+// the same port. Forwarded headers and the request Host cannot change this.
+func (s *server) sessionCookieName(tls bool) string {
+	if s.secure || s.loopback || tls {
+		return sessionCookie
+	}
+	return plainSessionCookie
+}
 
 func (s *server) guard(next http.Handler, mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -59,9 +73,6 @@ func (s *server) guard(next http.Handler, mux *http.ServeMux) http.Handler {
 		if fallback, pattern := mux.Handler(r); pattern == "" {
 			fallback.ServeHTTP(&routingProblemWriter{ResponseWriter: w, ctx: ctx}, r)
 			return
-		}
-		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/auth/logout" {
-			w = logoutCookieWriter{ResponseWriter: w, value: s.expiredSessionCookie(ctx)}
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/setup/complete" {
 			if cookies := r.CookiesNamed(setupCookie); len(cookies) == 1 {
@@ -106,7 +117,7 @@ func (w *routingProblemWriter) Write(p []byte) (int, error) {
 
 func queryCredential(name string, values []string) bool {
 	switch strings.ToLower(name) {
-	case "apikey", "api_key", "access_token", "token", "session", "password", "plextoken", "x-plex-token", sessionCookie, setupCookie, oidcCookie:
+	case "apikey", "api_key", "access_token", "token", "session", "password", "plextoken", "x-plex-token", "__host-br_session", plainSessionCookie, legacySessionCookie, setupCookie, oidcCookie:
 		return true
 	}
 	if credentialPrefix(name) {
@@ -196,7 +207,7 @@ func (s *server) authenticateCredential(r *http.Request) (access.Principal, stri
 		}
 		return s.resolve(r.Context(), access.CredentialAPIKey, secret, unauthenticated)
 	}
-	cookies := r.CookiesNamed(sessionCookie)
+	cookies := r.CookiesNamed(s.sessionCookieName(r.TLS != nil))
 	if len(cookies) == 1 && cookies[0].Value != "" {
 		return s.resolve(r.Context(), access.CredentialSession, cookies[0].Value, unauthenticated)
 	}
@@ -341,9 +352,11 @@ func invalidCredentials(err error) error {
 }
 
 func (s *server) sessionCookie(ctx context.Context, session identity.LoginSession) (string, error) {
+	info, _ := ctx.Value(requestInfoKey).(requestInfo)
+	name := s.sessionCookieName(info.tls)
 	cookie := &http.Cookie{
-		Name: sessionCookie, Value: session.Token, Path: mountPath(ctx) + "/", Expires: session.ExpiresAt.UTC(),
-		HttpOnly: true, Secure: s.secureCookies(ctx), SameSite: http.SameSiteLaxMode,
+		Name: name, Value: session.Token, Path: "/", Expires: session.ExpiresAt.UTC(),
+		HttpOnly: true, Secure: name == sessionCookie, SameSite: http.SameSiteLaxMode,
 	}
 	if cookie.Value == "" || !cookie.Expires.After(time.Now()) || cookie.Valid() != nil {
 		return "", errors.New("backend returned an invalid login session")
@@ -367,7 +380,8 @@ func (s *server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.Log
 		return nil, err
 	}
 	s.streams.revoke(info.token)
-	value := s.expiredSessionCookie(ctx)
+	name := s.sessionCookieName(info.tls)
+	value := expiredSessionCookie(name, "/", name == sessionCookie)
 	if endSession != "" {
 		return gen.Logout200JSONResponse{Body: gen.LogoutResult{EndSessionUrl: endSession},
 			Headers: gen.Logout200ResponseHeaders{SetCookie: &value}}, nil
@@ -375,22 +389,50 @@ func (s *server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.Log
 	return gen.Logout204Response{Headers: gen.Logout204ResponseHeaders{SetCookie: &value}}, nil
 }
 
-func (s *server) expiredSessionCookie(ctx context.Context) string {
+func expiredSessionCookie(name, path string, secure bool) string {
 	return (&http.Cookie{
-		Name: sessionCookie, Path: mountPath(ctx) + "/", MaxAge: -1, Expires: time.Unix(0, 0).UTC(),
-		HttpOnly: true, Secure: s.secureCookies(ctx), SameSite: http.SameSiteLaxMode,
+		Name: name, Path: path, MaxAge: -1, Expires: time.Unix(0, 0).UTC(),
+		HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode,
 	}).String()
 }
 
-// The contract middleware can reject an expired session before Logout runs.
-type logoutCookieWriter struct {
-	http.ResponseWriter
-	value string
+func (s *server) sessionCookieResponse(w http.ResponseWriter, r *http.Request, operation string) http.ResponseWriter {
+	switch operation {
+	case "logout", "login", "loginTotp", "completeSetup", "completeOidcSignIn", "signInWithMediaServer":
+	default:
+		return w
+	}
+	name := s.sessionCookieName(r.TLS != nil)
+	writer := sessionCookieWriter{
+		ResponseWriter: w,
+		session:        name + "=",
+		legacy:         expiredSessionCookie(legacySessionCookie, mountPath(r.Context())+"/", s.secure || r.TLS != nil),
+	}
+	if operation == "logout" {
+		// The contract middleware can reject an expired session before Logout runs.
+		writer.expired = expiredSessionCookie(name, "/", name == sessionCookie)
+	}
+	return writer
 }
 
-func (w logoutCookieWriter) WriteHeader(status int) {
-	if status == http.StatusUnauthorized {
-		w.Header().Add("Set-Cookie", w.value)
+type sessionCookieWriter struct {
+	http.ResponseWriter
+	session string
+	legacy  string
+	expired string
+}
+
+func (w sessionCookieWriter) WriteHeader(status int) {
+	if status == http.StatusUnauthorized && w.expired != "" {
+		w.Header().Add("Set-Cookie", w.expired)
+	}
+	// The generated visitors set a single cookie header. Append the legacy
+	// deletion after they have set the new cookie and before sending headers.
+	for _, value := range w.Header().Values("Set-Cookie") {
+		if strings.HasPrefix(value, w.session) {
+			w.Header().Add("Set-Cookie", w.legacy)
+			break
+		}
 	}
 	w.ResponseWriter.WriteHeader(status)
 }

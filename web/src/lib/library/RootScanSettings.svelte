@@ -82,7 +82,7 @@
 
 <button class="button secondary" type="button" disabled={disabled || busy}
   aria-expanded={open} aria-controls={open ? id : undefined}
-  aria-label={`Scan settings for ${path}`} onclick={toggle}>
+  aria-label={`${busy && !open ? 'Loading…' : 'Scan settings'} for ${path}`} onclick={toggle}>
   {busy && !open ? 'Loading…' : 'Scan settings'}
 </button>
 {#if open}

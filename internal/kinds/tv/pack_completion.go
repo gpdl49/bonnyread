@@ -3,10 +3,12 @@ package tv
 import (
 	"context"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
@@ -193,6 +195,11 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 	if err != nil {
 		return err
 	}
+	if imported.TorrentTarget != "" {
+		if err := work.app.startPackSeeding(ctx, tx, imported); err != nil {
+			return err
+		}
+	}
 	if err := PublishDownload(ctx, tx, imported, "updated"); err != nil {
 		return err
 	}
@@ -200,11 +207,18 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 		return err
 	}
 	// NZBFast removal re-verifies every published file when it runs (DLD-104).
-	if len(claimed) == len(row.Edges.Targets) {
+	if imported.TorrentTarget == "" && len(claimed) == len(row.Edges.Targets) {
 		if err := work.app.ports.PlanImportedUsenetCleanup(ctx, tx, row.ID); err != nil {
 			return err
 		}
 	}
 	// The import changes what the episodes' holds would gain (EVL-079).
 	return work.app.search.ResolveDownloadHolds(ctx, tx, row.ID)
+}
+
+func (app *Packs) startPackSeeding(ctx context.Context, tx *store.Tx, row *ent.Download) error {
+	return workflow.StartSeeding(ctx, tx, row, func() string { return row.TorrentTarget },
+		func(ctx context.Context, tx *store.Tx, row *ent.Download, delay time.Duration) error {
+			return workflow.EnqueueSeed(ctx, tx, row, delay, app.search.owner, app.search.enqueue)
+		})
 }

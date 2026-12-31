@@ -147,6 +147,8 @@ _Source: id §3.3; A15._
 
 **IAM-052** (MUST) When the server is served over plain HTTP on a non-loopback address, the session cookie falls back to name `br_session` without `Secure`, and the UI shows a persistent warning. On loopback plain HTTP the `__Host-` cookie is used (browsers treat loopback as secure).
 
+_Status (2026-12-31), IAM-052._ V15 uses the configured public origin for ingress TLS, the connection for direct TLS, and the public host for loopback HTTP. The sign-in and signed-in web views show an HTTPS warning when the fallback cookie applies. Existing browser sessions require a new sign-in.
+
 **IAM-053** (MUST) The default API-key expiry is 1 year. [OPN-025] The UI warns 14 days before expiry, and an expiring-credential health issue is raised for service-account keys.
 
 **IAM-054** (MUST) Effective permissions of a credential are: the user's effective permissions (IAM-063) intersected with the credential's cap or permission list, recomputed at each request. An API key's permission list is validated at creation to be a subset of the creator's effective permissions; at request time the intersection applies, so a later downgrade of the owner narrows the key.

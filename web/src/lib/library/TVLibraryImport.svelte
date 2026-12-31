@@ -92,9 +92,10 @@
           {:else if canAdopt}
             <div class="actions">
               {#if proposal.match === 'external_id' && proposal.metadataId}
-                <button class="button" type="button" disabled={busy !== ''} aria-label={`Adopt ${proposal.folder}`}
+                {@const action = busy === id ? 'Adopting…' : `Adopt as ${proposal.metadataId}`}
+                <button class="button" type="button" disabled={busy !== ''} aria-label={`${action}: ${proposal.folder}`}
                   onclick={() => adopt(proposal, proposal.metadataId ?? '')}>
-                  {busy === id ? 'Adopting…' : `Adopt as ${proposal.metadataId}`}
+                  {action}
                 </button>
               {/if}
               <form class="lookup" onsubmit={(event) => { event.preventDefault(); void search(proposal); }}>

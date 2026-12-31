@@ -290,7 +290,7 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 	if err != nil {
 		return evaluate.Decision{}, err
 	}
-	link, err := SafeNZBURL(source, row.NzbURL)
+	link, err := safeTVPackURL(source, packProtocol(row), row.NzbURL)
 	if err != nil || link != row.NzbURL || !PackIndexerEnabled(ctx, source) || managed.ManagedResultIndexer(row.ReleaseID) != source.ID {
 		return evaluate.Decision{}, ErrPackStale
 	}
@@ -328,7 +328,7 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 	current.Target.Season.Importing = true
 	decision := current.Evaluate(ctx, source, packEvaluationRelease(model.Release{
 		ID: row.ReleaseID, Title: row.ReleaseTitle, SizeBytes: valueOf(row.ReleaseSizeBytes),
-		Protocol: model.ProtocolUsenet, NZBURL: link, Metadata: row.ReleaseMetadata, TVPack: offer,
+		Protocol: packProtocol(row), NZBURL: link, Metadata: row.ReleaseMetadata, TVPack: offer,
 	}, source))
 	if decision.ReleaseID != row.ReleaseID || decision.Verdict != evaluate.Accept ||
 		decision.FullSeason != offer.FullSeason || len(decision.Episodes) != len(offer.Targets) {

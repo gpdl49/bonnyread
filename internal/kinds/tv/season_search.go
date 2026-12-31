@@ -2,6 +2,7 @@ package tv
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"cmp"
@@ -41,8 +42,7 @@ func (s *Search) SearchSeason(ctx context.Context, titleSlotID, seasonID int64, 
 	if snapshot.rootID != rootID {
 		return evaluation.SeasonSearchResult{}, SeasonSearchNotFound()
 	}
-	indexers, err := catalog.Indexer.Query().Where(indexer.DriverEQ(indexer.DriverNewznab),
-		indexer.EnableInteractiveSearchEQ(true)).WithState().Order(indexer.ByID()).All(ctx)
+	indexers, err := catalog.Indexer.Query().Where(indexer.EnableInteractiveSearchEQ(true)).WithState().Order(indexer.ByID()).All(ctx)
 	if err != nil {
 		return evaluation.SeasonSearchResult{}, err
 	}
@@ -74,7 +74,7 @@ func (s *Search) SearchSeason(ctx context.Context, titleSlotID, seasonID int64, 
 func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, snapshot *SeasonEvaluation) evaluation.SeasonIndexerResult {
 	const purpose = "interactive"
 	result := evaluation.SeasonIndexerResult{IndexerID: row.ID}
-	if len(acquisition.TVCategories(row)) == 0 {
+	if !PackIndexerEnabled(ctx, row) || len(acquisition.TVCategories(row)) == 0 {
 		result.Outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_or_scope_disabled"}
 		return result
 	}
@@ -126,7 +126,7 @@ func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sn
 				offer.Seeders = release.Attributes["seeders"]
 				offer.Peers = release.Attributes["peers"]
 				candidate.PackRelease = &model.Release{ID: decision.ReleaseID, Title: release.Title, SizeBytes: release.Size,
-					Protocol: release.Protocol, NZBURL: release.Download, Accepted: true, Metadata: evaluation.ReleaseMetadata(managed.WithEvaluationIndexer(release, row), decision), ProfileGeneration: snapshot.profileGen, TVPack: offer}
+					Protocol: release.Protocol, NZBURL: release.Download, Accepted: true, Seed: seeding.PolicyFromAttributes(release.Attributes), Metadata: evaluation.ReleaseMetadata(managed.WithEvaluationIndexer(release, row), decision), ProfileGeneration: snapshot.profileGen, TVPack: offer}
 			}
 			result.Candidates = append(result.Candidates, candidate)
 		}
@@ -166,10 +166,6 @@ func SeasonQueries(season *evaluate.SeasonTarget, tvdbID int64, caps acquisition
 	}
 	return queries
 }
-
-// TVTorrentPackUnsupported is recorded for torrent releases covering a
-// season or multiple episodes. Single torrent episodes have a submit path.
-const TVTorrentPackUnsupported = "TorrentPackUnsupported"
 
 func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer, release acquisition.Release) evaluate.Decision {
 	id := managed.ManagedResultID(row.ID, release.Key)
@@ -212,9 +208,6 @@ func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer
 	}
 	if len(unaired) > 0 && (snapshot.options.Mode != evaluate.RSS || target.Episode == nil) {
 		rejectTVSeasonCandidate(&decision, "EpisodeNotAired", map[string]any{"episodes": unaired})
-	}
-	if snapshot.options.Mode == evaluate.RSS && target.Episode == nil && release.Protocol == model.ProtocolTorrent {
-		rejectTVSeasonCandidate(&decision, TVTorrentPackUnsupported, nil)
 	}
 	// A torrent's link is a magnet or the indexer's own URL; the torrent
 	// client's availability is checked when the grab commits.

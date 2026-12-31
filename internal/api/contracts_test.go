@@ -54,7 +54,7 @@ func TestFirstLiveAuthenticationContract(t *testing.T) {
 				}
 				for scheme := range requirement {
 					switch scheme {
-					case "session", "bearer", "apiKey":
+					case "session", "plainSession", "bearer", "apiKey":
 					default:
 						t.Errorf("%s uses unsupported credential scheme %q", route, scheme)
 					}

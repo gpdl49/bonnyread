@@ -7,6 +7,7 @@ servers:
   - url: /
 security:
   - session: []
+  - plainSession: []
   - bearer: []
   - apiKey: []
 paths:
@@ -4549,6 +4550,12 @@ paths:
           schema:
             type: string
             maxLength: 120
+        - name: id
+          in: query
+          description: Exact definition identifier.
+          schema:
+            type: string
+            maxLength: 120
         - name: language
           in: query
           description: A language tag or its primary language, such as en.
@@ -8560,7 +8567,13 @@ components:
     session:
       type: apiKey
       in: cookie
-      name: bonnyread_session
+      name: __Host-br_session
+      description: Host-only HttpOnly, Secure, SameSite=Lax session cookie with Path=/ for HTTPS and loopback HTTP.
+    plainSession:
+      type: apiKey
+      in: cookie
+      name: br_session
+      description: HttpOnly, SameSite=Lax session cookie with Path=/ for non-loopback HTTP only.
     bearer:
       type: http
       scheme: bearer
@@ -9801,6 +9814,9 @@ components:
           type: string
         setupComplete:
           type: boolean
+        insecureSessionCookie:
+          type: boolean
+          description: True when browser sessions use a cookie over non-loopback plain HTTP.
         signInMethods:
           type: array
           items:
@@ -12180,6 +12196,14 @@ components:
             minimum: 1
         recoveryReason:
           $ref: '#/components/schemas/TVPackRecoveryReason'
+        targetEpisodes:
+          type: array
+          description: Episode numbers of the torrent pack's targets, including settled targets.
+          items:
+            type: integer
+            minimum: 1
+        torrent:
+          $ref: '#/components/schemas/DownloadTorrent'
     RetryTVPackReservation:
       type: object
       additionalProperties: false
@@ -12986,6 +13010,18 @@ components:
             - profile_entity_unsupported
             - conflict_not_pending
             - captcha_required
+            - file_is_seeding
+            - file_importing
+            - file_changed
+            - local_peer_not_allowed
+            - postgres_external_backup
+            - not_processing
+            - not_redownloadable
+            - recurrence_guard
+            - invalid_metadata_writers
+            - invalid_recycle_bin
+            - tv_series_placed
+            - invalid_release_url
             - captcha_rejected
             - session_needs_user
             - definition_error
@@ -14241,6 +14277,10 @@ components:
         baseUrl:
           type: string
           format: uri
+        extraSearchOrigin:
+          type: string
+          format: uri
+          description: Additional HTTPS origin contacted for credential-free searches.
         requiredSettings:
           type: array
           items:
@@ -19079,6 +19119,10 @@ components:
         redownloadable:
           type: boolean
           description: Whether redownloadDownloadTarget would accept this target now.
+        torrentPack:
+          description: Shared torrent state for every target of the same TV pack download.
+          allOf:
+            - $ref: '#/components/schemas/DownloadTorrent'
     DownloadTargetRedownload:
       type: object
       required:

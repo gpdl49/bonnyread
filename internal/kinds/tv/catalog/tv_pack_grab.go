@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
@@ -37,11 +38,25 @@ import (
 // (EVL-093) passes none of them. The returned Download has its TVPack and
 // targets loaded.
 func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searchCreatedAt time.Time, requester string, release model.Release, replacing ...int64) (*ent.Download, error) {
+	return claimTVPackGrab(ctx, tx, searchJobID, searchCreatedAt, requester, release, nil, replacing)
+}
+
+func ClaimTVTorrentPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searchCreatedAt time.Time, requester string, release model.Release, torrent TVTorrentClaim, replacing ...int64) (*ent.Download, error) {
+	if torrent.Target == "" {
+		return nil, store.ErrTVReleaseInvalid
+	}
+	return claimTVPackGrab(ctx, tx, searchJobID, searchCreatedAt, requester, release, &torrent, replacing)
+}
+
+func claimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searchCreatedAt time.Time, requester string, release model.Release, torrent *TVTorrentClaim, replacing []int64) (*ent.Download, error) {
 	indexerID, ok := downloadrow.TVReleaseIndexer(release)
+	if torrent != nil {
+		indexerID, ok = tvTorrentReleaseIndexer(release)
+	}
 	offer := release.TVPack
 	automatic := searchJobID == 0 && searchCreatedAt.IsZero() && requester == ""
 	interactive := searchJobID > 0 && !searchCreatedAt.IsZero() && requester != ""
-	if !ok || release.Protocol != model.ProtocolUsenet || offer == nil || len(offer.Targets) == 0 ||
+	if !ok || offer == nil || len(offer.Targets) == 0 ||
 		(!offer.FullSeason && len(offer.Targets) < 2) || automatic == interactive {
 		return nil, store.ErrTVReleaseInvalid
 	}
@@ -106,6 +121,9 @@ func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searc
 		SetReleaseTitle(release.Title).SetNzbURL(release.NZBURL).SetReleaseMetadata(release.Metadata).SetDetail("")
 	if release.SizeBytes > 0 {
 		create.SetReleaseSizeBytes(release.SizeBytes)
+	}
+	if torrent != nil {
+		create.SetTorrentTarget(torrent.Target).SetSeedObligation(&torrent.Obligation).SetNillablePrivate(torrent.Private)
 	}
 	row, err := create.Save(ctx)
 	if err != nil {
@@ -201,6 +219,17 @@ func RetryTVPackJob(ctx context.Context, db *store.Store, tx *store.Tx, row *ent
 	}
 	if len(jobs.Jobs) != 0 {
 		return nil, ErrTVPackJobActive
+	}
+	if row.TorrentTarget != "" {
+		jobs, err := db.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(workflow.Args{}.Kind()).First(1).
+			Where(`args ->> 'target' = @id AND args ->> 'action' IN (@submit, @observe) AND finalized_at IS NULL`,
+				river.NamedArgs{"id": row.ID, "submit": workflow.TVSubmitAction, "observe": workflow.TVObserveAction}))
+		if err != nil {
+			return nil, err
+		}
+		if len(jobs.Jobs) != 0 {
+			return nil, ErrTVPackJobActive
+		}
 	}
 	_, err = downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, row.Version, row.Phase, row.Phase, nil)
 	if errors.Is(err, downloadrow.ErrDownloadMoved) {

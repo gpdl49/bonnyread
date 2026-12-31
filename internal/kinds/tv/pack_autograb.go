@@ -1,6 +1,7 @@
 package tv
 
 import (
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 
@@ -18,18 +19,21 @@ import (
 // commitTVPackGrab commits a season pack or multi-episode release that TV
 // selection chose (EVL-093, D30). The pack becomes one Download whose
 // targets are exactly its gain episodes (EVL-090), with no season search or
-// requester, and its submission is queued in the grab transaction. Packs are
-// Usenet only. A refusal returns a code so selection can fall back.
+// requester, and its submission is queued in the grab transaction. A refusal returns a code so selection can fall back.
 func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *SeasonEvaluation, row *ent.Indexer, j *tvJudged) (*ent.Download, string, error) {
 	// The pack's workers revalidate it by its managed result ID.
-	if j.Release.Protocol != "" && j.Release.Protocol != model.ProtocolUsenet || managed.ManagedResultIndexer(j.Key) != row.ID {
+	if managed.ManagedResultIndexer(j.Key) != row.ID {
 		return nil, TVCommitUnsupported, nil
 	}
 	offer := snapshot.PackOffer(j.decision)
 	if offer == nil {
 		return nil, TVSlotNotAcquirable, nil
 	}
-	link, err := SafeNZBURL(row, j.Release.Download)
+	protocol := j.Release.Protocol
+	if protocol == "" {
+		protocol = model.ProtocolUsenet
+	}
+	link, err := safeTVPackURL(row, protocol, j.Release.Download)
 	if err != nil {
 		return nil, evaluation.UntrustedNZBOrigin, nil
 	}
@@ -37,7 +41,7 @@ func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *S
 	offer.Seeders = j.Release.Attributes["seeders"]
 	offer.Peers = j.Release.Attributes["peers"]
 	pack, err := s.reservePackGrab(ctx, tx, 0, time.Time{}, "", model.Release{
-		ID: j.Key, Title: j.Release.Title, SizeBytes: j.Release.Size, Protocol: model.ProtocolUsenet,
+		ID: j.Key, Title: j.Release.Title, SizeBytes: j.Release.Size, Protocol: protocol, Seed: seeding.PolicyFromAttributes(j.Release.Attributes),
 		NZBURL: link, Matched: true, Accepted: true, Reasons: j.decision.Reasons(), Metadata: evaluation.ReleaseMetadata(managed.WithEvaluationIndexer(j.Release, row), j.decision), TVPack: offer,
 	})
 	if errors.Is(err, ErrPackTargetsChanged) {
@@ -60,7 +64,7 @@ func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *S
 	if err := notifyPack(ctx, tx, pack.ID, contract.Grabbed, ""); err != nil {
 		return nil, "", err
 	}
-	if _, err := s.db.Queue.InsertTx(ctx, tx.SQL, PackArgs{GrabID: pack.ID}, nil); err != nil {
+	if _, err := s.enqueuePackSubmission(ctx, tx, pack, false, nil); err != nil {
 		return nil, "", err
 	}
 	return pack, "", nil

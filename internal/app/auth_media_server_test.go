@@ -38,7 +38,7 @@ func passwordSignInBody(username, password string) string {
 func sessionCookieOf(t *testing.T, w *httptest.ResponseRecorder) *http.Cookie {
 	t.Helper()
 	for _, c := range w.Result().Cookies() {
-		if c.Name == "bonnyread_session" && c.Value != "" {
+		if c.Name == "__Host-br_session" && c.Value != "" {
 			return c
 		}
 	}
@@ -249,7 +249,7 @@ func testMediaServerSignInPlex(t *testing.T, database store.DatabaseConfig) {
 	if h.userNamed("kid").PrincipalVersion <= version {
 		t.Fatal("losing access did not bump principal_version")
 	}
-	h.expect(h.send("GET", "/api/v1/auth/me", "", cookieCredential(&http.Cookie{Name: "bonnyread_session", Value: other.Token})), 200, "")
+	h.expect(h.send("GET", "/api/v1/auth/me", "", cookieCredential(&http.Cookie{Name: "__Host-br_session", Value: other.Token})), 200, "")
 	if last := h.lastAudit("identity.disabled"); last.Diff["reason"] != "access_lost" {
 		t.Fatalf("identity.disabled audit %+v", last.Diff)
 	}

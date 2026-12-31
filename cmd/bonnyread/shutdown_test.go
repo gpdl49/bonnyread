@@ -44,8 +44,8 @@ func TestCommandShutdownStreamsAndSlowHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	login.Body.Close()
-	if login.StatusCode != http.StatusNoContent || len(login.Cookies()) != 1 {
-		t.Fatalf("fixture login returned %d", login.StatusCode)
+	if login.StatusCode != http.StatusNoContent || len(login.Cookies()) != 2 {
+		t.Fatalf("fixture login returned %d with %d cookies", login.StatusCode, len(login.Cookies()))
 	}
 	request, err = http.NewRequestWithContext(process.ctx, http.MethodGet, process.origin+"/api/v1/events?topics=shutdown-fixture", nil)
 	if err != nil {

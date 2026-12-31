@@ -57,6 +57,9 @@ type Policy struct {
 	PluginPrivateNetworks    bool
 	Proxy                    *Proxy
 	EnvironmentProxy         bool // compatibility for existing admin-configured callers
+	// ProxyResolvesPublicNames preserves proxy-side DNS on a public-only route.
+	// The client rejects local names and IP literals, but the proxy owns DNS.
+	ProxyResolvesPublicNames bool
 	RootCAs                  *x509.CertPool
 	SPKIPin                  *[sha256.Size]byte
 	Logger                   *slog.Logger
@@ -135,7 +138,7 @@ func New(policy Policy) (*Client, error) {
 		ExpectContinueTimeout:  time.Second,
 		MaxResponseHeaderBytes: 256 << 10,
 	}
-	if policy.Proxy != nil && !private {
+	if policy.Proxy != nil && !private && !policy.ProxyResolvesPublicNames {
 		// Resolve and validate locally, then tunnel to that IP. HTTP Host and
 		// TLS verification still use the original hostname.
 		dial, err := Dialer(policy.Proxy, policy.RootCAs)
@@ -163,7 +166,8 @@ func New(policy Policy) (*Client, error) {
 		if policy.MaxRedirects == 0 {
 			return http.ErrUseLastResponse
 		}
-		if len(via) > policy.MaxRedirects || !validTarget(req.URL) || !sameOrigin(req.URL, via[0].URL) {
+		if len(via) > policy.MaxRedirects || !validTarget(req.URL) || !sameOrigin(req.URL, via[0].URL) ||
+			(policy.ProxyResolvesPublicNames && !PublicHostname(req.URL.Hostname())) {
 			return ErrRedirect
 		}
 		// The previous URL may carry an API key.
@@ -184,7 +188,7 @@ func sameOrigin(a, b *url.URL) bool {
 }
 
 func (c *Client) Do(request *http.Request) (*http.Response, error) {
-	if !validTarget(request.URL) {
+	if !validTarget(request.URL) || (c.policy.ProxyResolvesPublicNames && !PublicHostname(request.URL.Hostname())) {
 		return nil, ErrDestination
 	}
 	ctx, cancel := context.WithTimeout(request.Context(), c.policy.Timeout)
@@ -366,6 +370,24 @@ func publicDialer(dial dialFunc) dialFunc {
 		}
 		return nil, lastErr
 	}
+}
+
+// PublicHostname rejects IP literals and names reserved for local use.
+// DNS answers must also be checked whenever resolution is local.
+func PublicHostname(host string) bool {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.Zone() == "" && publicIP(ip.Unmap())
+	}
+	// Some proxy resolvers accept legacy numeric IPv4 spellings.
+	lastLabel := host[strings.LastIndexByte(host, '.')+1:]
+	if _, err := strconv.ParseUint(lastLabel, 10, 32); err == nil || strings.HasPrefix(lastLabel, "0x") {
+		return false
+	}
+	return strings.Contains(host, ".") && !strings.ContainsAny(host, "%:") &&
+		!strings.HasSuffix(host, ".localhost") && !strings.HasSuffix(host, ".local") &&
+		!strings.HasSuffix(host, ".internal") && !strings.HasSuffix(host, ".lan") &&
+		host != "home.arpa" && !strings.HasSuffix(host, ".home.arpa")
 }
 
 func publicIP(ip netip.Addr) bool {

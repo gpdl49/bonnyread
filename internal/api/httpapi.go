@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -34,6 +35,7 @@ type server struct {
 	notifications NotificationBackend
 	origin        string
 	secure        bool
+	loopback      bool
 	streams       streamLimiter
 	poll          time.Duration
 	heartbeat     time.Duration
@@ -47,7 +49,7 @@ const (
 )
 
 // AtMount records the validated mount path before it is stripped by the root
-// router so response locations and session cookies retain the public scope.
+// router so response locations and path-scoped cookies retain the public scope.
 func AtMount(handler http.Handler, base string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), mountPathKey, base)
@@ -108,7 +110,14 @@ func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Durat
 	if err != nil {
 		return nil, fmt.Errorf("httpapi: encode OpenAPI: %w", err)
 	}
-	s := &server{backend: backend, origin: origin, secure: strings.HasPrefix(origin, "https://"), poll: poll, heartbeat: heartbeat}
+	u, _ := url.Parse(origin) // canonicalOrigin already validated the URL.
+	host := u.Hostname()
+	ip, _ := netip.ParseAddr(host)
+	s := &server{
+		backend: backend, origin: origin, secure: u.Scheme == "https",
+		loopback: host == "localhost" || ip.Unmap().IsLoopback(),
+		poll:     poll, heartbeat: heartbeat,
+	}
 	mux := &contractMux{ServeMux: http.NewServeMux(), server: s, spec: spec, others: ops != nil}
 	var operations gen.StrictServerInterface = firstLiveOperations{server: s}
 	if ops != nil {
@@ -175,7 +184,7 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 	raw := w
 	recorder := &statusRecorder{ResponseWriter: w}
 	defer observe(recorder, r, route, time.Now())
-	w = recorder
+	w = s.sessionCookieResponse(recorder, r, route.Operation.OperationID)
 	if telemetry.Enabled() {
 		ctx, span := startRequestSpan(r, route)
 		r = r.WithContext(ctx)
@@ -198,7 +207,7 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 		Options: &openapi3filter.Options{
 			AuthenticationFunc: func(_ context.Context, check *openapi3filter.AuthenticationInput) error {
 				switch check.SecuritySchemeName {
-				case "session", "bearer", "apiKey":
+				case "session", "plainSession", "bearer", "apiKey":
 					// Every scheme resolves the same credential once.
 					if !authenticated {
 						authenticated = true

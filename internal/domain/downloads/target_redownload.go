@@ -82,7 +82,7 @@ func RequestTargetRedownloads(ctx context.Context, db *store.Store, tx *store.Tx
 }
 
 func BlocklistNativeFailure(ctx context.Context, tx *store.Tx, id, detail string) (bool, error) {
-	if detail != "native_failed" {
+	if detail != "native_failed" && detail != "torrent_error" && detail != "missing_files" {
 		return true, nil
 	}
 	degraded, err := HadNetworkOutage(ctx, tx.Catalog, id)

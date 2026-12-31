@@ -51,8 +51,12 @@ search:
   const search = catalogue.getByRole('searchbox', { name: 'Search by tracker name' });
   await search.fill('harbor external');
   await search.press('Enter');
-  await expect(catalogue.getByText('Unsupported: searches through a separate address.')).toBeVisible();
-  await expect(catalogue.getByRole('button', { name: 'Add Harbor External' })).toHaveCount(0);
+  await expect(catalogue.getByText('Extra search origin: https://separate.invalid')).toBeVisible();
+  await catalogue.getByRole('button', { name: 'Configure Harbor External' }).click();
+  const confirm = catalogue.getByRole('form', { name: 'Settings for Harbor External' });
+  await expect(confirm.getByText('Searches also contact https://separate.invalid.')).toBeVisible();
+  await expect(confirm.getByRole('button', { name: 'Add Harbor External' })).toBeFocused();
+  await confirm.getByRole('button', { name: 'Cancel settings' }).click();
   await search.fill('harbor public');
   await search.press('Enter');
   const add = catalogue.getByRole('button', { name: 'Add Harbor Public', exact: true });
@@ -73,4 +77,19 @@ search:
   await expect(rootPath).toHaveCSS('overflow-wrap', 'anywhere');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expectAccessible(page, 'public tracker catalogue at phone width');
+
+  await catalogue.getByRole('button', { name: 'Close catalogue' }).click();
+  await indexers.getByRole('button', { name: 'Add indexer' }).click();
+  await indexers.getByLabel('Name', { exact: true }).fill('Harbor manual');
+  await indexers.getByRole('combobox', { name: 'Protocol' }).selectOption('cardigann');
+  await indexers.getByLabel('Base URL', { exact: true }).fill('https://tracker.invalid/');
+  await indexers.getByLabel('Definition', { exact: true }).fill('harbor-external');
+  await indexers.getByRole('button', { name: 'Save indexer', exact: true }).click();
+  await expect(indexers.getByText('Searches also contact https://separate.invalid.')).toBeVisible();
+  await expect(indexers.getByRole('button', { name: 'Confirm and save indexer' })).toBeEnabled();
+  const manual = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/api/v1/indexers' &&
+    response.request().method() === 'POST' && response.status() === 201);
+  await indexers.getByRole('button', { name: 'Confirm and save indexer' }).click();
+  expect(await (await manual).json()).toMatchObject({ definitionId: 'harbor-external' });
 });

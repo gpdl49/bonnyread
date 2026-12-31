@@ -140,6 +140,7 @@ type e111Indexer struct {
 	t       *testing.T
 	record  map[string]json.RawMessage
 	torrent bool
+	pack    bool
 
 	mu     sync.Mutex
 	offers []e111Offer // newest first, including previous results for the RSS cursor
@@ -182,6 +183,9 @@ func (indexer *e111Indexer) serveTracker(w http.ResponseWriter, r *http.Request)
 			doc["title"] = json.RawMessage(fmt.Sprintf("%q", offer.title))
 			doc["publicdate"] = json.RawMessage(fmt.Sprintf("%q", time.Now().Add(time.Duration(-i)*time.Second).UTC().Format(time.RFC3339)))
 			doc["item_size"] = json.RawMessage("1500000000")
+			if indexer.pack {
+				doc["item_size"] = json.RawMessage("4500000000")
+			}
 			delete(doc, "btih")
 			rows = append(rows, doc)
 		}
@@ -192,6 +196,15 @@ func (indexer *e111Indexer) serveTracker(w http.ResponseWriter, r *http.Request)
 		if r.URL.Path == "/download/"+offer.id+"/"+offer.id+"_archive.torrent" {
 			name := offer.title + ".mkv"
 			w.Header().Set("Content-Type", "application/x-bittorrent")
+			if indexer.pack {
+				fmt.Fprint(w, "d4:infod5:filesl")
+				for episode := 1; episode <= 3; episode++ {
+					name := strings.Replace(offer.title, ".S01.", fmt.Sprintf(".S01E%02d.", episode), 1) + ".mkv"
+					fmt.Fprintf(w, "d6:lengthi%de4:pathl%d:%see", len(e111Payload(offer.id)), len(name), name)
+				}
+				fmt.Fprintf(w, "e4:name%d:%s12:piece lengthi2097152e6:pieces20:012345678901234567897:privatei0eee", len(offer.title), offer.title)
+				return
+			}
 			fmt.Fprintf(w, "d4:infod6:lengthi%de4:name%d:%s12:piece lengthi1048576e6:pieces20:012345678901234567897:privatei0eee", len(e111Payload(offer.id)), len(name), name)
 			return
 		}

@@ -95,7 +95,7 @@ func (h *identityHarness) oidcCallback(route string, state *http.Cookie) oidcRes
 		switch {
 		case c.Name == "bonnyread_oidc" && c.MaxAge < 0:
 			result.cleared = true
-		case c.Name == "bonnyread_session" && c.Value != "":
+		case c.Name == "__Host-br_session" && c.Value != "":
 			result.session = c
 		}
 	}

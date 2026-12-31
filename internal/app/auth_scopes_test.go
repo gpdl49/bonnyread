@@ -780,7 +780,7 @@ func TestAssignmentChangeKeepsSessionsWithNewRights(t *testing.T) {
 
 	// Disabling still revokes everything (IAM-015).
 	w = f.call("POST", "/api/v1/auth/login", loginBody("live-viewer", identityPassword+"-new"), nil)
-	if len(w.Result().Cookies()) != 1 {
+	if len(w.Result().Cookies()) != 2 {
 		t.Fatalf("login with the new password: %d %s", w.Code, w.Body)
 	}
 	fresh := w.Result().Cookies()[0]

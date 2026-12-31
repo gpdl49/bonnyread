@@ -38,7 +38,7 @@ func TestPinnedPublicFixtures(t *testing.T) {
 			status[id] = reason
 		}
 	}
-	recorded, missing := 0, 0
+	recorded, synthetic, missing := 0, 0, 0
 	for _, path := range files {
 		body, err := os.ReadFile(path)
 		if err != nil {
@@ -58,7 +58,9 @@ func TestPinnedPublicFixtures(t *testing.T) {
 			t.Errorf("%s has no fixture status (recorded=%v)", def.ID, err == nil)
 		case reason == "recorded fixture" && err == nil:
 			recorded++
-		case reason != "recorded fixture" && os.IsNotExist(err):
+		case strings.HasPrefix(reason, "synthetic fixture: ") && err == nil:
+			synthetic++
+		case reason != "recorded fixture" && !strings.HasPrefix(reason, "synthetic fixture: ") && os.IsNotExist(err):
 			missing++
 		default:
 			t.Errorf("%s fixture status %q disagrees with the recording directory: %v", def.ID, reason, err)
@@ -68,28 +70,7 @@ func TestPinnedPublicFixtures(t *testing.T) {
 	for id := range status {
 		t.Errorf("fixture table lists %s, which is outside the supported public catalogue", id)
 	}
-	t.Logf("%d supported public definitions have a recorded fixture, %d lack one", recorded, missing)
-}
-
-// TestPinnedSeparateSearchAddresses verifies OPN-142 using the feed's
-// definitions and the general search request check, without network I/O.
-func TestPinnedSeparateSearchAddresses(t *testing.T) {
-	dir := os.Getenv("BONNYREAD_CARDIGANN_VERIFIED_DIR")
-	if dir == "" {
-		t.Skip("run scripts/check-cardigann-golden for the pinned feed")
-	}
-	for _, name := range []string{"thepiratebay.yml", "yts.yml"} {
-		t.Run(name, func(t *testing.T) {
-			body, err := os.ReadFile(filepath.Join(dir, name))
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, reason := Inspect(name, body)
-			if reason != separateSearchAddress {
-				t.Errorf("support reason %q, want %q", reason, separateSearchAddress)
-			}
-		})
-	}
+	t.Logf("%d supported public definitions have a recorded fixture, %d have a synthetic fixture, %d lack one", recorded, synthetic, missing)
 }
 
 // The build and image take their application inputs from the checkout. Keep

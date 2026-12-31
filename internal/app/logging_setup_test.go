@@ -57,7 +57,7 @@ func TestSetupOperatorOutputIsOnlyPlainLine(t *testing.T) {
 	h.expect(completed, http.StatusOK, "")
 	var session *http.Cookie
 	for _, cookie := range completed.Result().Cookies() {
-		if cookie.Name == "bonnyread_session" {
+		if cookie.Name == "__Host-br_session" {
 			session = cookie
 		}
 	}

@@ -2,6 +2,7 @@
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { APIError, createAPI, read, type Schema } from '$lib/api';
+  import TorrentState from '$lib/downloads/TorrentState.svelte';
   import { releaseUnavailableLabel } from '$lib/workflow-labels';
   import { acquisitionError, supportsTVOperation, tvCommand } from './tv-acquisition';
   import { episodeList } from './tv-season-search';
@@ -119,7 +120,7 @@
         return read(api.POST('/api/v1/downloads/{downloadId}/ignore', { params, body: { version }, signal: requests.signal }));
       });
       if (requests.signal.aborted) return;
-      notice = `Season pack ${actionDone[action]}.`;
+      notice = item.torrent && action === 'remove' ? 'Torrent pack removal requested.' : `Season pack ${actionDone[action]}.`;
       acting = '';
       await load();
     } catch (cause) {
@@ -194,7 +195,7 @@
           <li class="record">
             <div class="record-top">
               <span class="pill">{Object.hasOwn(phases, item.phase) ? phases[item.phase] : 'Unknown status'}</span>
-              <strong>{item.fullSeason ? 'Full season pack' : 'Partial season pack'}</strong>
+              <strong>{item.fullSeason ? 'Full season pack' : 'Partial season pack'}{item.torrent ? ' · Torrent' : ''}</strong>
             </div>
             <p class="detail">Reservation {item.id}</p>
             <dl class="facts">
@@ -208,6 +209,12 @@
                 {Object.hasOwn(recovery, item.recoveryReason) ? recovery[item.recoveryReason] :
                   'Recovery details are unavailable. Ask an administrator to review the reservation.'}
               </p>
+            {/if}
+            {#if item.torrent}
+              <TorrentState download={{ torrent: item.torrent, phase: item.phase, detail: item.recoveryReason ?? '' }} />
+              {#if item.targetEpisodes?.length}
+                <p class="detail">Target episodes: {episodeList(item.targetEpisodes)}</p>
+              {/if}
             {/if}
             {#if item.heldClaims.length}
               <h3>Held episode claims</h3>

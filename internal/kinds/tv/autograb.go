@@ -477,13 +477,17 @@ func (s *Search) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *Seaso
 		return err
 	}
 	if d.FullSeason || len(d.Episodes) > 1 {
-		if torrent || !PackIndexerEnabled(ctx, row) {
+		if !PackIndexerEnabled(ctx, row) {
 			return nil, TVCommitUnsupported, nil
 		}
 		if err := admit(); err != nil {
 			return nil, "", err
 		}
-		return s.commitTVPackGrab(ctx, tx, snapshot, row, j)
+		pack, code, err := s.commitTVPackGrab(ctx, tx, snapshot, row, j)
+		if errors.Is(err, s.refusals.TorrentNotConfigured) {
+			return nil, "", evaluation.ClientHold(now, acquisition.TorrentClientUnavailable, j.hold)
+		}
+		return pack, code, err
 	}
 	if len(d.Episodes) != 1 || (j.Release.Protocol != "" && j.Release.Protocol != model.ProtocolUsenet && !torrent) {
 		return nil, TVCommitUnsupported, nil

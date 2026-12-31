@@ -28,7 +28,7 @@ import (
 //	render   every compiled candidate executes in the synthetic contexts
 //	parse    the runtime parser accepts the definition (engine.Parse)
 //	request  the runtime builds search requests for the standard queries,
-//	         on the site's own host (OPN-142)
+//	         under the site and extra search origin policy (D44)
 //	blocker  static constructs the recorded extractor cannot run
 //	recorded recorded response fixtures, when a fixture exists
 //	synthetic offline response checks for specific pinned definitions
@@ -213,6 +213,7 @@ func suiteStages(f fileResult, data []byte) suiteFile {
 		add("request", "link")
 		return sf
 	}
+	plan, originErr := def.extraSearchOrigins()
 	caps := def.Caps()
 	for _, q := range suiteQueries {
 		if _, ok := caps.Modes[q.Mode]; q.Mode != "" && !ok {
@@ -225,11 +226,14 @@ func suiteStages(f fileResult, data []byte) suiteFile {
 		case len(requests) == 0:
 			add("request", q.Label+":none")
 		}
-		for _, req := range requests {
-			// The runtime client refuses requests to another host (OPN-142).
-			if !sameHost(req.URL, base) {
-				add("request", q.Label+":off-site-url")
-				break
+		if originErr != nil {
+			add("request", q.Label+":"+definitionCode(originErr))
+		} else {
+			for _, req := range requests {
+				if err := plan.check(base, req); err != nil {
+					add("request", q.Label+":"+definitionCode(err))
+					break
+				}
 			}
 		}
 		sf.Requests += len(requests)

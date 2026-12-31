@@ -1,6 +1,6 @@
 import { APIError, createAPI, describe, followProviderLogout, read, readPages, request, unreachable, type Schema } from './api';
 import { connectivity } from './connectivity.svelte';
-import { loadSnapshot, saveSnapshot, snapshotsSupported } from './snapshot';
+import { loadSnapshot, saveSnapshot, nativeTransportAvailable } from './snapshot';
 import { HealthPanel, healthEventTypes } from './health/health.svelte';
 import { Naming, namingEventTypes } from './naming.svelte';
 
@@ -76,14 +76,18 @@ export class Dashboard {
     this.health = new HealthPanel(base, () => this.signInRequired());
   }
 
+  async loadMeta() {
+    this.meta = await read(this.api.GET('/api/v1/meta'));
+  }
+
   async connect() {
     // A snapshot stays on screen while the live views load.
     if (!this.snapshotAt) this.session = 'loading';
     this.actionError = '';
     try {
-      this.meta = await read(this.api.GET('/api/v1/meta'));
+      await this.loadMeta();
       if (this.disposed) return;
-      if (!this.meta.setupComplete) {
+      if (!this.meta?.setupComplete) {
         this.session = 'sign-in';
         return;
       }
@@ -137,7 +141,7 @@ export class Dashboard {
   }
 
   private persistSnapshot() {
-    if (!snapshotsSupported() || !this.meta || Date.now() - this.lastSnapshot < snapshotInterval) return;
+    if (!nativeTransportAvailable() || !this.meta || Date.now() - this.lastSnapshot < snapshotInterval) return;
     this.lastSnapshot = Date.now();
     const { meta, items, downloads, jobs } = this;
     void saveSnapshot($state.snapshot({ meta, items, downloads, jobs })).catch(() => {
