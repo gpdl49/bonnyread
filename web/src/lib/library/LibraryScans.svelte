@@ -115,9 +115,10 @@
           {#if can(principal, 'library:execute:import') || configurable}
             <div class="actions">
               {#if can(principal, 'library:execute:import')}
+                {@const action = busy === root.rootId ? 'Queuing…' : active(root) ? 'Scanning…' : 'Rescan'}
                 <button class="button secondary" type="button" disabled={busy !== '' || active(root)}
-                  aria-label={`Rescan ${root.path}`} onclick={() => rescan(root, 'full')}>
-                  {busy === root.rootId ? 'Queuing…' : active(root) ? 'Scanning…' : 'Rescan'}
+                  aria-label={`${action} ${root.path}`} onclick={() => rescan(root, 'full')}>
+                  {action}
                 </button>
               {/if}
               {#if configurable && root.mediaKind !== 'tv'}
