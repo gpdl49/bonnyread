@@ -1,0 +1,23 @@
+database:
+  driver: sqlite
+image:
+  tag: sha-0000000000000000000000000000000000000000
+indexer:
+  url: http://indexer.example.invalid
+nzbfast:
+  url: http://nzbfast.example.invalid
+secrets:
+  existingSecret: bonnyread-secrets
+paths:
+  downloads: /media/downloads
+media:
+  volumes:
+    - name: media
+      existingClaim: media
+      mountPath: /media
+      subPath: bonnyread
+qbittorrent:
+  bundled:
+    enabled: true
+    existingSecret: qbittorrent-auth
+    downloadVolume: media

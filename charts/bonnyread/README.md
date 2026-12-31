@@ -37,6 +37,91 @@ Set `nzbfast.bundled.downloadVolume` to the name of the `media.volumes` entry co
 
 For hardlinks into a library, keep the download and library trees on the same filesystem and under the same Bonnyread volume mount. Choose storage that can be mounted by both workloads on the nodes where they run. Use ReadWriteMany storage for cross-node access.
 
+## Tracker proxy on Sinkhole
+
+Deploy this values file as a **separate Helm release**. Kubernetes can run the same proxy as a ClusterIP Service by omitting the service block. 3proxy and Squid both support Basic authentication and HTTP CONNECT. The chart uses the upstream 3proxy BusyBox image for its small footprint and direct numeric destination ACLs. Its SHA-256 index includes Linux amd64 and arm64. The proxy runs without capabilities, disables request logs, and applies its destination ACL to the resolved address used for the upstream connection. Add the cluster's actual internal ranges to `extraDeniedCIDRs` if they use addresses outside the built-in denied ranges, including any site-specific NAT64 prefix or public Service ranges. The built-in rules cover standard private and reserved addresses and both Tailscale ranges.
+
+```yaml
+core:
+  enabled: false
+trackerProxy:
+  enabled: true
+  existingSecret: sinkhole-tracker-proxy-auth
+  service:
+    type: LoadBalancer
+    loadBalancerClass: tailscale
+    advertisedHost: tracker-proxy.example.ts.net
+    annotations:
+      tailscale.com/hostname: tracker-proxy
+      tailscale.com/tags: tag:tracker-proxy
+```
+
+Create `sinkhole-tracker-proxy-auth` in the proxy release namespace. Its `users` key contains a 3proxy record such as `<username>:CL:<password>`. Use a nonempty, high-entropy password and an alphanumeric username and password to avoid configuration delimiters. Restart the proxy Deployment after rotating the Secret and update the saved credentials in Bonnyread. Proxy authentication uses Basic over HTTP, so keep access on trusted cluster links and the encrypted tailnet. [3proxy configuration](https://3proxy.org/doc/man3/3proxy.cfg.3.html) · [Tailscale operator service exposure](https://tailscale.com/docs/kubernetes-operator/quickstart)
+
+## Bonnyread and qBittorrent on Centerpoint
+
+This example uses existing PostgreSQL, NZBFast and an indexer. Use the published Bonnyread image tag for your version, an existing shared claim, and the actual CIDRs the pod sees for traffic from other pods, Services and kubelets. The workload uses the primary pod interface (`eth0`) for those replies.
+
+```yaml
+image:
+  tag: sha-<bonnyread-commit>
+publicOrigin: https://bonnyread.example.invalid
+database:
+  existingSecret: centerpoint-bonnyread-db
+indexer:
+  url: http://indexer.media.svc.cluster.local:9696
+nzbfast:
+  url: http://nzbfast.media.svc.cluster.local:6789
+auth:
+  bootstrapOwner:
+    username: owner
+secrets:
+  existingSecret: centerpoint-bonnyread-secrets
+paths:
+  downloads: /media/downloads
+  library: /media/movies
+  tvLibrary: /media/tv
+media:
+  volumes:
+    - name: shared
+      existingClaim: bonnyread-media
+      mountPath: /media
+qbittorrent:
+  bundled:
+    enabled: true
+    existingSecret: centerpoint-qbittorrent-auth
+    downloadVolume: shared
+    state:
+      size: 2Gi
+      storageClass: example-rwo
+    vpn:
+      tailscale:
+        enabled: true
+        authSecret: centerpoint-tailscale-auth
+        authMode: oauthClientSecret
+        hostname: bonnyread-torrents
+        exitNode: se-example-001
+        tags: [tag:bonnyread-torrents]
+        clusterCIDRs: [10.244.0.0/16, 10.96.0.0/16, 192.168.20.0/24]
+        tunDeviceResource: devices.example.com/tun
+        state:
+          size: 1Gi
+          storageClass: example-rwo
+```
+
+| Centerpoint Secret | Keys |
+|---|---|
+| `centerpoint-bonnyread-db` | `dsn` |
+| `centerpoint-bonnyread-secrets` | `indexer-key`, `nzbfast-key`, `owner-password` |
+| `centerpoint-qbittorrent-auth` | `username` (ASCII alphanumeric), `password` (nonempty) |
+| `centerpoint-tailscale-auth` | `oauthClientSecret` with the `?ephemeral=false` suffix. Grant the OAuth client permission to create auth keys for the selected tags. For `authMode: authKey`, use an `authKey` key holding a non-ephemeral auth key and preapprove it when required by the tailnet. |
+
+Create the download directory before installing and grant the shared workload UID/GID write access. Existing claims can be selected with `qbittorrent.bundled.state.existingClaim` and `qbittorrent.bundled.vpn.tailscale.state.existingClaim`. Retain the Tailscale claim to keep the same device across replacements. Restart the qBittorrent Deployment to reread Web API credentials after a rotation and update Bonnyread’s saved credentials. For a release named `bonnyread`, use `http://bonnyread-qbittorrent:8080` with **qBittorrent WebUI login**. Bundling qBittorrent works with the VPN disabled by omitting the `vpn` block.
+
+The VPN pod needs Pod Security Admission enforcement level **Privileged**, or a targeted exemption from Baseline/Restricted. Neither VPN container uses `privileged: true`. The short firewall init and Tailscale sidecar receive `NET_ADMIN` and qBittorrent keeps zero capabilities. The official Tailscale image runs in kernel mode and requires `/dev/net/tun` in the sidecar. Set `tunDeviceResource` to the extended resource that injects it. An empty value uses a character-device host mount, which only works when the container runtime also allows the device to be opened. On modern containerd/runc, including Talos installations with that device restriction, use a TUN device plugin or another supported device injection mechanism. The firewall uses native nftables and requires kernel nftables and conntrack support. [Tailscale container settings](https://tailscale.com/docs/features/containers/docker/docker-params) · [TUN device and Kubernetes permissions](https://tailscale.com/docs/kubernetes-operator/reference/rbac)
+
+See the [operations guide](../../docs/operations.md#tracker-proxy-and-torrent-vpn) for the tailnet policy and the exit-node check.
+
 ## Upgrade from 0.1.x
 
 - Check the release’s current database and take a backup before upgrading. Existing PostgreSQL installs must keep the same database or CloudNativePG cluster and Secret configuration.
@@ -47,7 +132,7 @@ For hardlinks into a library, keep the download and library trees on the same fi
 
 ## Checks
 
-`scripts/check-chart` runs strict Helm lint, renders all PostgreSQL and NZBFast combinations and SQLite tests, validates resources with kubeconform, and checks render guards. The Chart workflow also creates a disposable kind cluster, exercises install and upgrade with both bundled services, checks shared-file operations and external connections, and verifies the guard against changing a legacy SQLite release’s driver.
+`scripts/check-chart` runs strict Helm lint, renders all PostgreSQL and NZBFast combinations and SQLite tests, validates resources with kubeconform, and checks render guards. The Chart workflow also creates a disposable kind cluster, exercises install and upgrade with both bundled services, checks shared-file operations and external connections, and verifies the guard against changing a legacy SQLite release’s driver. A dedicated dual-stack kind job tests proxy authentication and destination refusals, connected Web API access during VPN failure, and the leak detector with the firewall removed.
 
 ## Conformance (DEP-050..DEP-060)
 

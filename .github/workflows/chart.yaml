@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [chart, operations]
+        suite: [chart, operations, tracker-vpn]
     env:
       KIND_VERSION: v0.33.0
       KIND_SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
@@ -94,4 +94,11 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y fish ffmpeg
-      - run: ./charts/bonnyread/ci/kind-test "$RUNNER_TEMP/cnpg.yaml" "${{ matrix.suite }}"
+      - name: Install PyYAML for the tracker and VPN fixtures
+        if: matrix.suite == 'tracker-vpn'
+        run: python3 -m pip install --break-system-packages PyYAML==6.0.2
+      - name: Test tracker proxy authentication and torrent VPN fail-closed networking
+        if: matrix.suite == 'tracker-vpn'
+        run: ./charts/bonnyread/ci/x1-kind
+      - if: matrix.suite != 'tracker-vpn'
+        run: ./charts/bonnyread/ci/kind-test "$RUNNER_TEMP/cnpg.yaml" "${{ matrix.suite }}"

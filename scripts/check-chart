@@ -70,16 +70,18 @@ LOCATIONS
 	lacks "$name" '^kind: \(Cluster\)\?RoleBinding'
 	lacks "$name" 'automountServiceAccountToken: true'
 	has "$name" 'enableServiceLinks: false'
-	# DEP-056 and DEP-060.
-	has "$name" 'path: /livez'
-	has "$name" 'path: /readyz'
 	has "$name" 'readOnlyRootFilesystem: true'
 	has "$name" 'runAsNonRoot: true'
 	has "$name" 'type: RuntimeDefault'
-	has "$name" 'terminationGracePeriodSeconds: 30'
-	has "$name" 'name: BONNYREAD_READINESS_DRAIN'
-	has "$name" 'name: BONNYREAD_SHUTDOWN_GRACE'
-	has "$name" 'value: "17s"'
+	if [ "$name" != proxy-only ]; then
+		# DEP-056 and DEP-060.
+		has "$name" 'path: /livez'
+		has "$name" 'path: /readyz'
+		has "$name" 'terminationGracePeriodSeconds: 30'
+		has "$name" 'name: BONNYREAD_READINESS_DRAIN'
+		has "$name" 'name: BONNYREAD_SHUTDOWN_GRACE'
+		has "$name" 'value: "17s"'
+	fi
 	# DEP-058.
 	lacks "$name" 'sessionAffinity: ClientIP'
 	lacks "$name" 'affinity.*cookie'
@@ -175,6 +177,55 @@ for name in sqlite postgres-ha postgres-scraper cnpg; do
 	lacks "$name" 'nzbfast/nzbfast:'
 done
 
+# D46 options are independent, including on a release with no core values.
+render options-off -f "$chart/ci/sqlite-values.yaml" --set core.enabled=true,trackerProxy.enabled=false,qbittorrent.bundled.enabled=false
+cmp -s "$work/sqlite.yaml" "$work/options-off.yaml" || fail 'explicitly disabled D46 options changed the default render'
+for name in sqlite postgres-ha postgres-scraper cnpg bundled external-db-bundled-nzbfast sqlite-bundled-nzbfast; do
+	lacks "$name" '^  name: bonnyread-tracker-proxy'
+	lacks "$name" '^  name: bonnyread-qbittorrent'
+done
+count proxy-only '^kind: ' 3
+count proxy-only '^kind: Deployment' 1
+count proxy-only '^kind: Service' 1
+count proxy-only '^kind: ConfigMap' 1
+has proxy-only 'loadBalancerClass: "tailscale"'
+has proxy-only 'tailscale.com/hostname: tracker-proxy'
+lacks proxy-only 'BONNYREAD_'
+has proxy-only 'users \$/run/tracker-proxy/users'
+has proxy-only '^    auth strong$'
+has proxy-only '100.64.0.0/10'
+has proxy-only 'fc00::/7'
+has proxy-only '44.1.0.0/16'
+has proxy-only '2001:4860:1234::/48'
+has proxy-only 'secretName: "tracker-auth"'
+count proxy-core '^kind: Deployment' 2
+lacks proxy-core 'loadBalancerClass:'
+for name in qbittorrent qbittorrent-vpn; do
+	count "$name" '^kind: Deployment' 2
+	count "$name" '^  replicas: 1$' 2
+	count "$name" 'type: Recreate' 2
+	has "$name" 'subPath: "bonnyread/downloads"'
+	has "$name" 'mountPath: "/media/downloads"'
+	has "$name" 'name: "qbittorrent-auth"'
+	lacks "$name" 'name: tracker-proxy'
+done
+count qbittorrent '^kind: PersistentVolumeClaim' 2
+lacks qbittorrent 'NET_ADMIN'
+lacks qbittorrent 'TS_AUTHKEY'
+count qbittorrent-vpn '^kind: PersistentVolumeClaim' 3
+count qbittorrent-vpn 'add: \[NET_ADMIN\]' 2
+has qbittorrent-vpn 'name: install-firewall'
+has qbittorrent-vpn 'policy drop;'
+has qbittorrent-vpn 'ct direction reply ct state established'
+has qbittorrent-vpn 'key: oauthClientSecret'
+has qbittorrent-vpn 'devices.example.com/tun: 1'
+has qbittorrent-vpn 'mountPath: /etc/resolv.conf'
+has qbittorrent-vpn 'exit-node=se-test-001'
+lacks qbittorrent-vpn 'hostPath:'
+render vpn-host-device -f "$chart/ci/qbittorrent-vpn-values.yaml" --set qbittorrent.bundled.vpn.tailscale.authMode=authKey,qbittorrent.bundled.vpn.tailscale.tunDeviceResource=
+has vpn-host-device 'key: authKey'
+has vpn-host-device 'type: CharDevice'
+
 # Render-time guards (DEP-051, DEP-052).
 expect_failure() {
 	message=$1
@@ -215,6 +266,31 @@ expect_failure 'set image.tag' -f "$chart/ci/sqlite-values.yaml" --set image.tag
 expect_failure 'metrics.bearerTokenSecret.name' -f "$chart/ci/postgres-ha-values.yaml" --set metrics.bearerTokenSecret.name= --set metrics.scraperKey.create=false
 expect_failure 'metrics.bearerTokenSecret.name' -f "$chart/ci/sqlite-values.yaml" --set metrics.podMonitor.enabled=true
 expect_failure 'never an inline clientSecret' -f "$chart/ci/postgres-scraper-values.yaml" --set 'auth.oidc.providers[0].clientSecret=x'
+
+expect_failure 'trackerProxy.enabled requires trackerProxy.existingSecret' -f "$chart/ci/proxy-only-values.yaml" --set trackerProxy.existingSecret=
+expect_failure 'trackerProxy.image must be pinned' -f "$chart/ci/proxy-only-values.yaml" --set trackerProxy.image=ghcr.io/3proxy/3proxy:latest
+expect_failure 'loadBalancerClass requires' -f "$chart/ci/proxy-only-values.yaml" --set trackerProxy.service.type=ClusterIP
+expect_failure 'trackerProxy.extraDeniedCIDRs requires' -f "$chart/ci/proxy-only-values.yaml" --set 'trackerProxy.extraDeniedCIDRs[0]=anything'
+expect_failure 'requires qbittorrent.bundled.enabled' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set qbittorrent.bundled.enabled=false
+expect_failure 'qbittorrent.bundled.enabled requires qbittorrent.bundled.existingSecret' -f "$chart/ci/qbittorrent-values.yaml" --set qbittorrent.bundled.existingSecret=
+expect_failure 'qbittorrent.bundled.downloadVolume must match' -f "$chart/ci/qbittorrent-values.yaml" --set qbittorrent.bundled.downloadVolume=missing
+expect_failure 'paths.downloads must be at or below' -f "$chart/ci/qbittorrent-values.yaml" --set paths.downloads=/elsewhere
+expect_failure 'requires non-root runAsUser' -f "$chart/ci/qbittorrent-values.yaml" --set podSecurityContext.runAsUser=0
+expect_failure 'qbittorrent.bundled.image must be pinned' -f "$chart/ci/qbittorrent-values.yaml" --set qbittorrent.bundled.image=qbittorrent:latest
+expect_failure 'qbittorrent.bundled.configImage must be pinned' -f "$chart/ci/qbittorrent-values.yaml" --set qbittorrent.bundled.configImage=python:latest
+expect_failure 'requires vpn.tailscale.authSecret' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set qbittorrent.bundled.vpn.tailscale.authSecret=
+expect_failure 'requires vpn.tailscale.exitNode' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set qbittorrent.bundled.vpn.tailscale.exitNode=
+expect_failure 'exitNode must be a Tailscale DNS name or IP address' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set-string 'qbittorrent.bundled.vpn.tailscale.exitNode=foo --accept-routes'
+expect_failure 'authMode must be authKey or oauthClientSecret' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set qbittorrent.bundled.vpn.tailscale.authMode=unknown
+expect_failure 'oauthClientSecret requires vpn.tailscale.tags' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set-json 'qbittorrent.bundled.vpn.tailscale.tags=[]'
+expect_failure 'vpn.tailscale.tags must contain Tailscale tags' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set 'qbittorrent.bundled.vpn.tailscale.tags[0]=plain'
+expect_failure 'requires vpn.tailscale.clusterCIDRs' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set-json 'qbittorrent.bundled.vpn.tailscale.clusterCIDRs=[]'
+expect_failure 'vpn.tailscale.clusterCIDRs requires' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set 'qbittorrent.bundled.vpn.tailscale.clusterCIDRs[0]=0.0.0.0/0'
+expect_failure 'vpn.tailscale.image must be pinned' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set qbittorrent.bundled.vpn.tailscale.image=tailscale:latest
+expect_failure 'vpn.tailscale.firewallImage must be pinned' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set qbittorrent.bundled.vpn.tailscale.firewallImage=netshoot:latest
+expect_failure 'must use separate state claims' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set qbittorrent.bundled.state.existingClaim=state,qbittorrent.bundled.vpn.tailscale.state.existingClaim=state
+expect_failure 'qBittorrent must use separate state and downloads claims' -f "$chart/ci/qbittorrent-values.yaml" --set qbittorrent.bundled.state.existingClaim=media
+expect_failure 'Tailscale must use separate state and downloads claims' -f "$chart/ci/qbittorrent-vpn-values.yaml" --set qbittorrent.bundled.vpn.tailscale.state.existingClaim=media
 
 if [ "$failures" -ne 0 ]; then
 	echo "check-chart: $failures check(s) failed" >&2

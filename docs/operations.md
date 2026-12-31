@@ -136,6 +136,26 @@ For an existing PostgreSQL install, create a new DSN Secret for the recovered da
 - A grab made after the backup has no corresponding job in the restored database. Keep its client entry and files while you check. If it already made it into the library, run a scan from **Library scans** to reconcile the file in place. Review unmatched files before adopting them. For a completed file still outside the library, verify the title and destination. If you place the file yourself, copy it to the intended library path only after checking for an existing copy or conflicting file. Then scan the library and verify the match.
 - If Activity shows a missing source, changed root marker, or destination conflict, compare the existing file and its intended path before retrying. Keep the verified library copy, rescan it if its record is missing, and recover a missing source from storage backup if needed. Verify there is one intended library file and record before resuming normal grabs or re-enabling NZBFast cleanup.
 
+## Tracker proxy and torrent VPN
+
+Use the [Sinkhole proxy and Centerpoint VPN values](../charts/bonnyread/README.md#tracker-proxy-on-sinkhole) and the listed Secrets. For the Sinkhole release, confirm the operator reports the proxy’s MagicDNS name. The Bonnyread pod needs DNS and a route to that name, or a Centerpoint Tailscale operator egress Service targeting it with `tailscale.com/tailnet-fqdn` and TCP port 3128. In Bonnyread open **Settings → Proxies and solvers → Add proxy**, choose **HTTP CONNECT**, and enter `http://tracker-proxy.example.ts.net:3128` or the reachable egress Service URL. Enter the credentials separately. Select **Use as the default proxy** and leave just **Trackers** selected, or assign the proxy to individual indexers. Settings are saved in the database (D43). [Tailscale operator cluster egress](https://tailscale.com/docs/kubernetes-operator/egress)
+
+In the tailnet policy:
+
+- Define `tagOwners` for the Sinkhole proxy tag and Centerpoint egress tag, for example `tag:tracker-proxy` and `tag:centerpoint-egress`, and allow the responsible operators' tags to assign them. Grant TCP 3128 from the tailnet identity that actually carries Bonnyread’s traffic to `tag:tracker-proxy`. With a Tailscale operator egress Service, this source is its proxy device.
+- Define `tag:bonnyread-torrents` and allow the qBittorrent OAuth client or auth-key administrator to use it. Enable the Mullvad add-on and grant the tag the Mullvad node attribute using `"nodeAttrs": [{"target": ["tag:bonnyread-torrents"], "attr": ["mullvad"]}]`. For a self-managed exit node, grant the tag access to the required internet routes with `autogroup:internet` and approve the node. [Mullvad exit nodes](https://tailscale.com/docs/features/exit-nodes/mullvad-exit-nodes) · [Tailnet policy syntax](https://tailscale.com/docs/reference/syntax/policy-file)
+
+The VPN keeps qBittorrent's DNS on the tunnel by using public resolver addresses in the qBittorrent container. The control-plane sidecar uses the pod's usual DNS. Set all pod, Service and kubelet source ranges needed for the Web API under `clusterCIDRs`, for both address families where enabled. The only use of those routes by the client is to answer initiated Web API connections. An offline or disconnected exit node leaves torrent traffic blocked. Mullvad removed port forwarding, so unsolicited incoming peers cannot connect through that exit. Outbound peer connections can still upload, but fewer peers may be reachable for seeding. [Mullvad port forwarding](https://mullvad.net/en/blog/removing-the-support-for-forwarded-ports)
+
+The kind rehearsal uses a disconnected local daemon and synthetic listeners. Verify a real Mullvad exit before allowing downloads. From the qBittorrent container, query the public IP and compare it with the selected exit. Then clear the exit selection (or bring Tailscale down) while the torrent client is idle and repeat the query. It should fail while the Web API remains reachable. Restore the configured exit node and repeat the positive check. Set `namespace`, `qbit_deployment` and `exit_node` to your actual names.
+
+```fish
+kubectl -n "$namespace" exec deployment/"$qbit_deployment" -c qbittorrent -- curl -fsS --noproxy '*' --max-time 10 https://am.i.mullvad.net/ip
+kubectl -n "$namespace" exec deployment/"$qbit_deployment" -c tailscale -- tailscale set --exit-node=
+kubectl -n "$namespace" exec deployment/"$qbit_deployment" -c qbittorrent -- curl -fsS --noproxy '*' --max-time 10 https://am.i.mullvad.net/ip
+kubectl -n "$namespace" exec deployment/"$qbit_deployment" -c tailscale -- tailscale set --exit-node="$exit_node"
+```
+
 ## Bootstrap environment
 
 Bonnyread reads these keys and built-in defaults at startup. Helm and the

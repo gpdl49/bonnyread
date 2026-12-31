@@ -1,3 +1,4 @@
+{{- if eq (include "bonnyread.coreEnabled" .) "true" }}
 {{- if and .Values.migrations.enabled (eq .Values.database.driver "postgres") }}
 {{- include "bonnyread.validate" . }}
 # Schema migrations before pods roll (DEP-053, DEP-094). A failed Job aborts the
@@ -56,4 +57,5 @@ spec:
         - name: tmp
           emptyDir: {}
         {{- include "bonnyread.databaseVolume" . | nindent 8 }}
+{{- end }}
 {{- end }}

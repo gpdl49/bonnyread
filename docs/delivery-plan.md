@@ -157,6 +157,7 @@ Every other gap in the audit moves after P1. That includes these, which the audi
 | Task | Work | After | Accepted when |
 |---|---|---|---|
 | L1 | Prepare the trial: Homestacks manifests, separate library, separate download clients, rollback | V12, T04, P1, P2, P12, G1–G9 | The user approves the manifests |
+| X1 | Bundle an optional authenticated tracker proxy and optional Tailscale exit node for qBittorrent (D46) | #538 | A proxy-only release can serve Bonnyread over the tailnet. Disposable chart tests verify authentication, destination refusals, the cluster Web API and fail-closed torrent networking. |
 | L2 | Run the trial on the user's cluster, with the user. NZBFast deletion starts off and is turned on once imports are correct | L1, V13, V14 | Movie and TV automation work; locked and unresolved downloads are counted; a public tracker works through a proxy; timings with a realistic library are recorded |
 | L3 | Fix what the trial finds | L2 | Each finding is fixed or deferred by the user |
 | L4 | P1 exit check | All above | Every P1 exit criterion in the [roadmap](spec/14-roadmap.md) has linked evidence |

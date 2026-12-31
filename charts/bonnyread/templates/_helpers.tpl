@@ -119,28 +119,32 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{- define "bonnyread.nzbfastDownloadVolume" -}}
-{{- $name := required "set nzbfast.bundled.downloadVolume to a media.volumes[].name" .Values.nzbfast.bundled.downloadVolume }}
-{{- $path := required "set paths.downloads for bundled NZBFast" .Values.paths.downloads }}
+{{- include "bonnyread.downloadVolume" (dict "values" .Values "client" "NZBFast" "field" "nzbfast.bundled.downloadVolume" "name" .Values.nzbfast.bundled.downloadVolume "reserved" (list "/config" "/watch" "/tmp" "/run/nzbfast-inputs") "reservedError" "paths.downloads must be an absolute, clean path separate from NZBFast's config, watch, tmp and secret mounts.") }}
+{{- end }}
+
+{{- define "bonnyread.downloadVolume" -}}
+{{- $name := required (printf "set %s to a media.volumes[].name" .field) .name }}
+{{- $path := required (printf "set paths.downloads for bundled %s" .client) .values.paths.downloads }}
 {{- if or (not (isAbs $path)) (ne $path (clean $path)) (eq $path "/") }}
 {{- fail "paths.downloads must be an absolute, clean directory path." }}
 {{- end }}
-{{- range (list "/config" "/watch" "/tmp" "/run/nzbfast-inputs") }}
+{{- range .reserved }}
 {{- if or (eq $path .) (hasPrefix (printf "%s/" .) $path) (hasPrefix (printf "%s/" $path) .) }}
-{{- fail "paths.downloads must be an absolute, clean path separate from NZBFast's config, watch, tmp and secret mounts." }}
+{{- fail (default (printf "paths.downloads must be separate from reserved %s mounts." $.client) $.reservedError) }}
 {{- end }}
 {{- end }}
 {{- $volume := dict }}
-{{- range .Values.media.volumes }}
+{{- range .values.media.volumes }}
 {{- if eq .name $name }}
 {{- $volume = . }}
 {{- end }}
 {{- end }}
 {{- if not $volume }}
-{{- fail "nzbfast.bundled.downloadVolume must match a media.volumes[].name." }}
+{{- fail (printf "%s must match a media.volumes[].name." .field) }}
 {{- end }}
 {{- $mount := trimSuffix "/" $volume.mountPath }}
 {{- if not (or (eq $path $mount) (hasPrefix (printf "%s/" $mount) $path)) }}
-{{- fail "paths.downloads must be at or below the mountPath of nzbfast.bundled.downloadVolume." }}
+{{- fail (printf "paths.downloads must be at or below the mountPath of %s." .field) }}
 {{- end }}
 {{- $subPath := trimPrefix "/" (trimPrefix $mount $path) }}
 {{- if $volume.subPath }}
@@ -251,5 +255,31 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 - name: db-dsn
   mountPath: /run/secrets/bonnyread-db
   readOnly: true
+{{- end }}
+{{- end }}
+
+{{/* Missing on installations that use --reuse-values from before D46. */}}
+{{- define "bonnyread.coreEnabled" -}}
+{{- if not (eq (toString ((.Values.core | default dict).enabled)) "false") }}true{{- end }}
+{{- end }}
+
+{{- define "bonnyread.trackerProxyName" -}}
+{{- printf "%s-tracker-proxy" (include "bonnyread.fullname" . | trunc 49 | trimSuffix "-") -}}
+{{- end }}
+
+{{- define "bonnyread.qbittorrentName" -}}
+{{- printf "%s-qbittorrent" (include "bonnyread.fullname" . | trunc 41 | trimSuffix "-") -}}
+{{- end }}
+
+{{/* Shared special-purpose destination ranges. Add site-specific CIDRs in values. */}}
+{{- define "bonnyread.nonPublicCIDRs" -}}
+{{- list "0.0.0.0/8" "10.0.0.0/8" "100.64.0.0/10" "127.0.0.0/8" "169.254.0.0/16" "172.16.0.0/12" "192.0.0.0/24" "192.0.2.0/24" "192.168.0.0/16" "198.18.0.0/15" "198.51.100.0/24" "203.0.113.0/24" "224.0.0.0/3" "::/96" "::ffff:0:0/96" "64:ff9b::/96" "64:ff9b:1::/48" "100::/64" "2001::/32" "2001:db8::/32" "2002::/16" "3fff::/20" "fc00::/7" "fe80::/10" "fec0::/10" "ff00::/8" | toJson -}}
+{{- end }}
+
+{{- define "bonnyread.validateCIDRs" -}}
+{{- range .cidrs }}
+{{- if not (regexMatch "^([0-9]{1,3}\\.){3}[0-9]{1,3}/([1-9]|[12][0-9]|3[0-2])$|^[0-9A-Fa-f:]*:[0-9A-Fa-f:]+/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])$" (toString .)) }}
+{{- fail (printf "%s requires IPv4 or IPv6 CIDRs with a nonzero prefix" $.field) }}
+{{- end }}
 {{- end }}
 {{- end }}

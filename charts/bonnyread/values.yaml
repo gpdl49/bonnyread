@@ -243,3 +243,57 @@ topologySpreadConstraints: []
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+core:
+  # Set false in a dedicated tracker-proxy release.
+  enabled: true
+
+trackerProxy:
+  enabled: false
+  image: ghcr.io/3proxy/3proxy:1.0.6.busybox@sha256:36b56442511f9e5f8e1782ddf35d4806de002181d80f9099d6beabd62432cafa
+  # Existing Secret with a "users" key containing 3proxy user records.
+  existingSecret: ""
+  # Include any site-specific pod, Service, node or internal ranges that use public IPs.
+  extraDeniedCIDRs: []
+  service:
+    type: ClusterIP
+    annotations: {}
+    loadBalancerClass: ""
+    # Optional address for NOTES.txt, such as a fully qualified MagicDNS name.
+    advertisedHost: ""
+  resources: {}
+
+qbittorrent:
+  bundled:
+    enabled: false
+    image: ghcr.io/home-operations/qbittorrent:5.3.2@sha256:521b3d7d413eef94113ae9fde15c7589fc83480754a279d2da87d45b4d8b53f3
+    configImage: python:3.15-alpine@sha256:730e98cd3e2b865e159a374ae3297bb811cee716e94bb027865e53ea805b4614
+    # Existing Secret with username and password keys for the Web API.
+    existingSecret: ""
+    downloadVolume: ""
+    state:
+      existingClaim: ""
+      size: 2Gi
+      storageClass: ""
+    resources: {}
+    vpn:
+      tailscale:
+        enabled: false
+        image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+        firewallImage: nicolaka/netshoot:v0.16@sha256:b09d9b21381f47a79b3cbcb30da25266dc17186ea00ae65e99fdc51396f48e70
+        authSecret: ""
+        # authKey or oauthClientSecret. OAuth also requires tags and a non-ephemeral credential.
+        authMode: authKey
+        exitNode: ""
+        hostname: ""
+        tags: []
+        # Pod, Service and kubelet source CIDRs for the Web API. Include all active families.
+        clusterCIDRs: []
+        state:
+          existingClaim: ""
+          size: 1Gi
+          storageClass: ""
+        # Extended resource that injects /dev/net/tun, e.g. device.example.com/tun.
+        # When empty, mount the host device. The container runtime must permit opening it.
+        tunDeviceResource: ""
+        resources: {}

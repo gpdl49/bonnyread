@@ -1,3 +1,4 @@
+{{- if eq (include "bonnyread.coreEnabled" .) "true" }}
 {{- if .Values.database.cnpg.enabled }}
 # CloudNativePG cluster (DEP-052). The operator generates the <name>-app secret with a uri key.
 apiVersion: postgresql.cnpg.io/v1
@@ -20,4 +21,5 @@ spec:
     {{- with .Values.database.cnpg.storage.storageClass }}
     storageClass: {{ . }}
     {{- end }}
+{{- end }}
 {{- end }}

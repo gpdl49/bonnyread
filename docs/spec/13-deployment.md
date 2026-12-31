@@ -187,6 +187,14 @@ _Status (2026-12-30), DEP-061:_ Bootstrap keys, defaults and file support are ch
 
 **DEP-064** (MUST) Seeded values (`BONNYREAD_OIDC_SEED`, bootstrap owner, Helm `auth.*`) are applied only when the corresponding database rows do not exist; later edits in the UI win.
 
+### Optional tracker proxy and torrent VPN
+
+**DEP-065** (MUST) The chart can run an authenticated tracker proxy independently of the core release. The proxy denies private, loopback, link-local, cluster, tailnet and operator-specified destinations after resolution. Bonnyread stores its proxy settings through the outbound settings UI (D43, D46).
+
+**DEP-066** (MUST) The chart can bundle one qBittorrent replica with a dedicated state claim, Secret-backed Web API credentials and the same downloads path as Bonnyread. The proxy and qBittorrent are off by default and can be enabled independently (D46).
+
+**DEP-067** (MUST) The optional qBittorrent VPN shares the client’s pod network namespace and uses a named Tailscale exit node. A firewall installed before the client starts blocks ordinary IPv4 and IPv6 egress, including DNS. Only replies to connections initiated by configured cluster addresses on the Web API port can use the ordinary network from the client. Tailscale authenticates from a Secret and persists its device state (D46).
+
 ### Storage
 
 **DEP-070** (MUST) Media roots and download paths are mounted at identical paths on every node (D14). Each root folder has a `.bonnyread-root` marker containing its UUID; a node-scoped health check verifies it on every node, and imports re-check it before writing.

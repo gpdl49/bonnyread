@@ -1,3 +1,4 @@
+{{- if eq (include "bonnyread.coreEnabled" .) "true" }}
 {{- if gt (int .Values.replicaCount) 1 }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -10,4 +11,5 @@ spec:
   selector:
     matchLabels:
       {{- include "bonnyread.selectorLabels" . | nindent 6 }}
+{{- end }}
 {{- end }}

@@ -1,3 +1,4 @@
+{{- if eq (include "bonnyread.coreEnabled" .) "true" }}
 {{- if .Values.metrics.podMonitor.enabled }}
 {{- include "bonnyread.validate" . }}
 # Per-node process metrics from every pod (DEP-060).
@@ -23,4 +24,5 @@ spec:
         credentials:
           name: {{ include "bonnyread.metricsSecretName" . }}
           key: {{ include "bonnyread.metricsSecretKey" . }}
+{{- end }}
 {{- end }}

@@ -1,0 +1,12 @@
+core:
+  enabled: false
+trackerProxy:
+  enabled: true
+  existingSecret: tracker-auth
+  extraDeniedCIDRs: [44.1.0.0/16, "2001:4860:1234::/48"]
+  service:
+    type: LoadBalancer
+    loadBalancerClass: tailscale
+    annotations:
+      tailscale.com/hostname: tracker-proxy
+    advertisedHost: tracker-proxy.example.ts.net
