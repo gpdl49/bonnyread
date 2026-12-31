@@ -68,6 +68,8 @@ kind: ConfigMap
 metadata:
   name: {{ $vpnName }}
 data:
+  start.sh: |
+    {{- .Files.Get "files/start-torrent-vpn.sh" | nindent 4 }}
   firewall.nft: |
     {{- $firewall | nindent 4 }}
   resolv.conf: |
@@ -111,6 +113,10 @@ kind: Service
 metadata:
   name: {{ $name }}
 spec:
+  {{- if $vpn.enabled }}
+  # Keep the Web API addressable during an independent sidecar restart.
+  publishNotReadyAddresses: true
+  {{- end }}
   selector:
     app.kubernetes.io/name: {{ $name }}
     app.kubernetes.io/instance: {{ .Release.Name }}
@@ -138,7 +144,7 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
       {{- if $vpn.enabled }}
       annotations:
-        checksum/firewall: {{ $firewall | sha256sum }}
+        checksum/vpn: {{ printf "%s%s" $firewall (.Files.Get "files/start-torrent-vpn.sh") | sha256sum }}
       {{- end }}
     spec:
       automountServiceAccountToken: false
@@ -261,28 +267,19 @@ spec:
         {{- if $vpn.enabled }}
         - name: tailscale
           image: {{ $vpn.image | quote }}
+          command: [/bin/sh, /etc/bonnyread-vpn/start.sh]
           env:
-            - name: TS_USERSPACE
-              value: "false"
-            - name: TS_KUBE_SECRET
-              value: ""
-            - name: TS_STATE_DIR
-              value: /var/lib/tailscale
-            - name: TS_AUTH_ONCE
-              value: "true"
             - name: TS_AUTHKEY
               valueFrom:
                 secretKeyRef:
                   name: {{ $vpn.authSecret | quote }}
                   key: {{ $vpn.authMode }}
-            - name: TS_HOSTNAME
+            - name: BONNYREAD_TS_HOSTNAME
               value: {{ default $name $vpn.hostname | quote }}
-            - name: TS_ACCEPT_DNS
-              value: "false"
-            - name: TS_ROUTES
-              value: ""
-            - name: TS_EXTRA_ARGS
-              value: {{ printf "--exit-node=%s --exit-node-allow-lan-access=false --accept-routes=false --netfilter-mode=off --ssh=false%s" $vpn.exitNode (ternary (printf " --advertise-tags=%s" (join "," $vpn.tags)) "" (not (empty $vpn.tags))) | quote }}
+            - name: BONNYREAD_TS_TAGS
+              value: {{ join "," $vpn.tags | quote }}
+            - name: BONNYREAD_TS_EXIT_NODE
+              value: {{ $vpn.exitNode | quote }}
           securityContext:
             runAsNonRoot: false
             runAsUser: 0
@@ -307,6 +304,9 @@ spec:
             {{- end }}
           {{- end }}
           volumeMounts:
+            - name: vpn-config
+              mountPath: /etc/bonnyread-vpn
+              readOnly: true
             - name: vpn-state
               mountPath: /var/lib/tailscale
             {{- if not $vpn.tunDeviceResource }}
