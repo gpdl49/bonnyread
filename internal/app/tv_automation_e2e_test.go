@@ -37,7 +37,7 @@ import (
 // the renamed library file and a media server refresh. A later RSS poll proves
 // automatic upgrade, retirement and torrent retention. The first and last
 // polls prove release matching and the cutoff, respectively. The pack follows
-// the same path through initial acquisition and checks one import notification.
+// the same path through acquisition and upgrade, with one notification each.
 func TestTVAutomationE111(t *testing.T) {
 	tracker := newE111Tracker(t)
 	profileRepo := pcdtest.NewRepo(t)
@@ -348,6 +348,22 @@ func checkE111(t *testing.T, database store.DatabaseConfig, scenario e111Scenari
 		wantDownloadNotice(t, run.core.store.Catalog, original.row.ID, contract.FileImported, "Episode 1: Imported", "Episode 2: Imported")
 		if notices.Load() != 1 {
 			t.Fatalf("pack / delivered %d import notifications, want one", notices.Load())
+		}
+		replacement := acquire("pack upgrade", scenario.offer("upgrade", "1080p.WEB-DL"), 2)
+		for i, old := range original.files {
+			if replacement.files[i].ID == old.ID {
+				t.Fatalf("pack upgrade / episode %d kept its old file", i+1)
+			}
+			recycled := filepath.Join(bin, old.RootFolderID, old.Path)
+			run.wait("pack upgrade / retire originals to configured recycle bin", func() bool {
+				data, err := os.ReadFile(recycled)
+				return err == nil && bytes.Equal(data, e111Payload(first.id))
+			})
+		}
+		wantDownloadNotice(t, run.core.store.Catalog, replacement.row.ID, contract.FileImported, "Episode 1: Upgraded", "Episode 2: Upgraded")
+		run.wait("pack upgrade / one import notification", func() bool { return notices.Load() >= 2 })
+		if notices.Load() != 2 {
+			t.Fatalf("pack upgrade / delivered %d import notifications in total, want two", notices.Load())
 		}
 		return
 	}

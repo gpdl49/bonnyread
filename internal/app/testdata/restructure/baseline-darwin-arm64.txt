@@ -351,6 +351,7 @@
   TestOnlineBreachedPasswordFailureFallsBack
   TestOpenReturnsSetupError
   TestOwnerBackfillAndRehash
+  TestPackUpgradeJournalProcessReplay
   TestPasswordChanges
   TestPcdAnnounceConditionsEvaluate
   TestPcdFormatFactsUsesAppParser
@@ -502,6 +503,7 @@
   TestTVAutograbCommitsPack
   TestTVAutograbTorrentCommit
   TestTVAutomaticIndexerImport
+  TestTVAutomationE111
   TestTVCatalogAccessAndPagination
   TestTVCatalogTMDbIMDbLink
   TestTVCopyLeavesRootFoldersResponsive
@@ -580,6 +582,7 @@
   TestTVPackBlockedRetryAcrossFold
   TestTVPackCompletionFencesAndRollback
   TestTVPackContentChecks
+  TestTVPackFailureQueuesOnlyWantedGains
   TestTVPackImportAdoptsLegacyPublishedStage
   TestTVPackImportLeavesCatalogWritable
   TestTVPackImportPartialRestoreReplay
@@ -587,6 +590,7 @@
   TestTVPackImportRefusals
   TestTVPackImportStartupRecovery
   TestTVPackJournalDefersFold
+  TestTVPackKeepsNonGainFiles
   TestTVPackRechecksContentBeforeResumingSavedPlan
   TestTVPackRefreshesRecordedEpisodes
   TestTVPackReservationStatusHTTP
@@ -594,6 +598,7 @@
   TestTVPackRetryObservationHTTP
   TestTVPackRetryRefusalsHTTP
   TestTVPackSubmissionAcrossFoldUsesEvidence
+  TestTVPackUndoRestoresIncumbent
   TestTVPackWorkerPriorMarkerAndSpentIntent
   TestTVPackWorkerRecovery
   TestTVPackWorkerRevalidatesBeforeAdd
@@ -621,7 +626,7 @@
   TestTVTorrentDownloadToJournaledImport
   TestTVTorrentProcessingHoldReleasesToTheJournal
   TestTVUpgradeRSSPackGain
-  TestTVUpgradeSearchRejectsPacksWithCoveredGain
+  TestTVUpgradeSearchSelectsPackWithCoveredGain
   TestTVVanishedGrabResolvesHolds
   TestTorrentActivityBody
   TestTorrentAddUsesTypedPayloads
