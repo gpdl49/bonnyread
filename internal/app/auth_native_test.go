@@ -195,7 +195,7 @@ func TestNativeOIDCSignInEndToEnd(t *testing.T) {
 		t.Fatalf("callback: %d %s", w.Code, w.Body)
 	}
 	for _, c := range w.Result().Cookies() {
-		if c.Name == "bonnyread_session" && c.Value != "" {
+		if c.Name == "__Host-br_session" && c.Value != "" {
 			t.Fatal("native callback set a session cookie")
 		}
 	}
@@ -227,7 +227,7 @@ func TestNativeCallerWithoutOriginHeaders(t *testing.T) {
 		r := h.request("POST", route, body, credential{})
 		r.Header.Del("Origin")
 		if cookie {
-			r.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: "x"})
+			r.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: "x"})
 		}
 		w := httptest.NewRecorder()
 		h.handler.ServeHTTP(w, r)

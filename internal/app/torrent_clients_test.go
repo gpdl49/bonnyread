@@ -462,7 +462,7 @@ func TestTorrentClientSettingsRoundTrip(t *testing.T) {
 			if settings != nil {
 				req.Header.Set("Content-Type", "application/json")
 			}
-			req.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: login.Token})
+			req.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: login.Token})
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, req)
 			body := response.Body.String()

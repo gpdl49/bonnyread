@@ -109,7 +109,7 @@ func TestRootFolderHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Last-Event-ID", strconv.FormatInt(first-1, 10))
-	request.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: session.Token})
+	request.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: session.Token})
 	response, err := stream.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)

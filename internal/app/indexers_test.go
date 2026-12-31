@@ -382,7 +382,7 @@ func verifyTorrentGrabRejected(t *testing.T, ctx context.Context, app *App, sear
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/searches/"+searchID+"/results/"+resultID+"/grab", nil)
 	req.Header.Set("Origin", "http://127.0.0.1:7979")
 	req.Header.Set("Idempotency-Key", uuid.NewString())
-	req.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: login.Token})
+	req.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: login.Token})
 	reply := httptest.NewRecorder()
 	handler.ServeHTTP(reply, req)
 	var response gen.Problem
@@ -524,7 +524,7 @@ func TestIndexerHTTPCRUDAndSecret(t *testing.T) {
 		t.Helper()
 		req := httptest.NewRequest(method, "http://127.0.0.1:7979"+path, strings.NewReader(body))
 		req.Header.Set("Origin", "http://127.0.0.1:7979")
-		req.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: login.Token})
+		req.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: login.Token})
 		if body != "" {
 			contentType := "application/json"
 			if method == http.MethodPatch {

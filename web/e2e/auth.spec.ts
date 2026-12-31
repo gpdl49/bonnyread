@@ -5,6 +5,8 @@ test('Owner bootstrap shows sign-in, rejects bad credentials and signs in with a
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Owner sign-in' })).toBeVisible();
   await expect(page.getByText('Sign in to manage your movie library.')).toBeVisible();
+  const warning = page.getByRole('note', { name: 'Connection security' });
+  await expect(warning).toHaveCount(0);
   await expectAccessible(page, 'sign-in');
 
   await page.getByLabel('Username').fill(stack.username);
@@ -17,12 +19,19 @@ test('Owner bootstrap shows sign-in, rejects bad credentials and signs in with a
   expect(await context.cookies()).toEqual([]);
   await expectAccessible(page, 'sign-in with error');
 
+  await context.addCookies([{ name: 'bonnyread_session', value: 'legacy-fixture', url: stack.origin, sameSite: 'Lax' }]);
   await page.getByLabel('Password').fill(stack.secrets.owner);
+  const accepted = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/login'));
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Movie operations' })).toBeVisible();
+  const response = await accepted;
+  expect(response.status()).toBe(204);
+  expect((await response.headerValues('set-cookie')).some((value) =>
+    value.startsWith('__Host-br_session=') && value.includes('; Secure;'))).toBe(true);
   const [cookie, ...others] = await context.cookies();
   expect(others).toEqual([]);
-  expect(cookie).toMatchObject({ name: 'bonnyread_session', httpOnly: true, sameSite: 'Lax', path: '/' });
+  expect(cookie).toMatchObject({ name: '__Host-br_session', httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
+  await expect(page.getByRole('heading', { name: 'Movie operations' })).toBeVisible();
+  await expect(warning).toHaveCount(0);
   // The cookie is HttpOnly, so page script cannot read it.
   expect(await page.evaluate(() => document.cookie)).toBe('');
 
@@ -30,6 +39,27 @@ test('Owner bootstrap shows sign-in, rejects bad credentials and signs in with a
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Movie operations' })).toBeVisible();
   await expectNoSecrets(page, network, stack.forbidden);
+});
+
+test('the plain HTTP warning stays on sign-in and across signed-in views', async ({ page, stack }) => {
+  // The Go transport test verifies which real origins report this mode.
+  await page.route('**/api/v1/meta', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), insecureSessionCookie: true } });
+  });
+  const warning = page.getByRole('note', { name: 'Connection security' });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Owner sign-in' })).toBeVisible();
+  await expect(warning).toContainText('Open Bonnyread using HTTPS.');
+  await expect(warning.getByRole('button')).toHaveCount(0);
+  await signIn(page, stack);
+  await expect(warning).toBeVisible();
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Jobs', level: 1 })).toBeVisible();
+  await expect(warning).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Owner sign-in' })).toBeVisible();
+  await expect(warning).toBeVisible();
 });
 
 test('dashboard loads with every panel and passes the accessibility smoke check', async ({ page, stack }) => {
@@ -90,16 +120,20 @@ test('signing out revokes the session, closes the live stream and returns to sig
   const [old, ...others] = await context.cookies();
   expect(others).toEqual([]);
   if (!old) throw new Error('signing in set no session cookie');
-  expect(old).toMatchObject({ name: 'bonnyread_session', httpOnly: true, sameSite: 'Lax', path: '/' });
+  expect(old).toMatchObject({ name: '__Host-br_session', httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
   const openStreams = () => page.evaluate(() =>
     (window as unknown as { __streams: EventSource[] }).__streams.filter((s) => s.readyState !== EventSource.CLOSED).length);
   expect(await openStreams()).toBeGreaterThan(0);
 
+  await context.addCookies([{ name: 'bonnyread_session', value: 'legacy-fixture', url: stack.origin, sameSite: 'Lax' }]);
   const loggedOut = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/logout'));
   await page.getByRole('button', { name: 'Sign out' }).click();
   const response = await loggedOut;
   expect(response.status()).toBe(204);
-  expect(await response.headerValue('set-cookie')).toMatch(/^bonnyread_session=; Path=\/; Expires=[^;]+; Max-Age=0; HttpOnly; SameSite=Lax$/);
+  expect(await response.headerValues('set-cookie')).toEqual([
+    expect.stringMatching(/^__Host-br_session=; Path=\/; Expires=[^;]+; Max-Age=0; HttpOnly; Secure; SameSite=Lax$/),
+    expect.stringMatching(/^bonnyread_session=; Path=\/; Expires=[^;]+; Max-Age=0; HttpOnly; SameSite=Lax$/)
+  ]);
   await expect(page.getByRole('heading', { name: 'Owner sign-in' })).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('You signed out.');
   await expect(page.getByRole('alert')).toHaveCount(0);

@@ -22,7 +22,18 @@ func (s *server) Ready(ctx context.Context, _ gen.ReadyRequestObject) (gen.Ready
 }
 
 func (s *server) GetMeta(ctx context.Context, _ gen.GetMetaRequestObject) (gen.GetMetaResponseObject, error) {
-	return s.execute(ctx, Call{}, 200, false, false)
+	response, err := s.execute(ctx, Call{}, http.StatusOK, false, false)
+	info, _ := ctx.Value(requestInfoKey).(requestInfo)
+	if err != nil || s.sessionCookieName(info.tls) != plainSessionCookie {
+		return response, err
+	}
+	var meta map[string]json.RawMessage
+	if err := json.Unmarshal(response.reply.Body, &meta); err != nil || meta == nil {
+		return nil, errors.New("backend returned invalid server metadata")
+	}
+	meta["insecureSessionCookie"] = json.RawMessage("true")
+	response.reply.Body, err = json.Marshal(meta)
+	return response, err
 }
 
 func (s *server) ListItems(ctx context.Context, req gen.ListItemsRequestObject) (gen.ListItemsResponseObject, error) {

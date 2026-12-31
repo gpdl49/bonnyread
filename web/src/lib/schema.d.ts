@@ -6019,6 +6019,8 @@ export interface components {
             apiVersion: string;
             minClientApiVersion: string;
             setupComplete: boolean;
+            /** @description True when browser sessions use a cookie over non-loopback plain HTTP. */
+            insecureSessionCookie?: boolean;
             signInMethods: ("password" | "oidc" | "media_server")[];
             /** @description Providers offered on the sign-in page. */
             oidcProviders?: components["schemas"]["OidcProviderSummary"][];

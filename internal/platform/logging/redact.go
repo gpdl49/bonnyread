@@ -27,7 +27,7 @@ func sensitiveKey(key string) bool {
 	case "authorization", "proxy-authorization", "cookie", "set-cookie",
 		"api-key", "apikey", "api_key", "x-api-key", "x-plex-token", "plextoken",
 		"passkey", "authkey", "token", "access_token", "accesstoken", "refresh_token", "refreshtoken", "id_token", "client_secret", "clientsecret",
-		"password", "passwd", "secret", "session", "session_token", "bonnyread_session", "bonnyread_setup", "bonnyread_oidc":
+		"password", "passwd", "secret", "session", "session_token", "bonnyread_session", "__host-br_session", "br_session", "bonnyread_setup", "bonnyread_oidc":
 		return true
 	}
 	return false

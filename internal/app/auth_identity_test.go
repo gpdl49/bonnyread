@@ -183,7 +183,7 @@ func loginBody(name, password string) string {
 func (h *identityHarness) login() *http.Cookie {
 	h.t.Helper()
 	w := h.send("POST", "/api/v1/auth/login", loginBody("fixture-owner", identityPassword), credential{})
-	if (w.Code != 204 && w.Code != 200) || len(w.Result().Cookies()) != 1 {
+	if (w.Code != 204 && w.Code != 200) || len(w.Result().Cookies()) != 2 {
 		h.t.Fatalf("login: %d %s", w.Code, w.Body)
 	}
 	return w.Result().Cookies()[0]
@@ -244,7 +244,7 @@ func (h *identityHarness) addUser(name string, role user.Role) *ent.User {
 func (h *identityHarness) loginAs(name string) *http.Cookie {
 	h.t.Helper()
 	w := h.send("POST", "/api/v1/auth/login", loginBody(name, identityPassword), credential{})
-	if len(w.Result().Cookies()) != 1 {
+	if len(w.Result().Cookies()) != 2 {
 		h.t.Fatalf("login %s: %d %s", name, w.Code, w.Body)
 	}
 	return w.Result().Cookies()[0]
@@ -291,14 +291,14 @@ func TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes(t *testing.T) {
 	}
 	challenge := step()
 	// The challenge alone is not a credential.
-	h.expect(h.send("GET", "/api/v1/items", "", cookieCredential(&http.Cookie{Name: "bonnyread_session", Value: challenge})), 401, "unauthenticated")
+	h.expect(h.send("GET", "/api/v1/items", "", cookieCredential(&http.Cookie{Name: "__Host-br_session", Value: challenge})), 401, "unauthenticated")
 	// The code used for enrolment cannot be used again (replay), nor can a code two steps away.
 	h.expect(complete(challenge, "code", h.code(secret, 0)), 401, "invalid_credentials")
 	h.expect(complete(challenge, "code", h.code(secret, 2)), 401, "invalid_credentials")
 	next := h.code(secret, 1)
 	w := complete(challenge, "code", next)
 	h.expect(w, 204, "")
-	if len(w.Result().Cookies()) != 1 {
+	if len(w.Result().Cookies()) != 2 {
 		t.Fatal("TOTP sign-in set no cookie")
 	}
 	// The challenge is single-use and the accepted code is not accepted twice.
@@ -367,7 +367,7 @@ func TestTOTPMandatoryForOwnerWhenNotLoopbackOnly(t *testing.T) {
 	h := openIdentityApp(t, func(c *Config) { c.ListenAddress, c.PublicOrigin = "0.0.0.0:7979", identityOrigin })
 	w := h.send("POST", "/api/v1/auth/login", loginBody("fixture-owner", identityPassword), credential{})
 	h.expect(w, 200, "")
-	if step := decode[struct{ Step string }](t, w).Step; step != "enrol-totp" || len(w.Result().Cookies()) != 1 {
+	if step := decode[struct{ Step string }](t, w).Step; step != "enrol-totp" || len(w.Result().Cookies()) != 2 {
 		t.Fatalf("login step %q with %d cookies", step, len(w.Result().Cookies()))
 	}
 	session := w.Result().Cookies()[0]

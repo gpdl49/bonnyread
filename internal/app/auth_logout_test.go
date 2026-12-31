@@ -72,7 +72,7 @@ func TestLogoutRevokesOnlyItsSession(t *testing.T) {
 	login := func() *http.Cookie {
 		t.Helper()
 		w := send("POST", "auth/login", `{"username":"fixture-owner","password":"`+password+`"}`, nil, origin)
-		if w.Code != 204 || len(w.Result().Cookies()) != 1 {
+		if w.Code != 204 || len(w.Result().Cookies()) != 2 {
 			t.Fatalf("login: %d %s", w.Code, w.Body)
 		}
 		return w.Result().Cookies()[0]
@@ -113,7 +113,7 @@ func TestLogoutRevokesOnlyItsSession(t *testing.T) {
 	w := send("POST", "auth/logout", "", first, origin)
 	expectStatus(w, 204, "")
 	cookies := w.Result().Cookies()
-	if len(cookies) != 1 || cookies[0].Name != first.Name || cookies[0].Value != "" || cookies[0].MaxAge != -1 ||
+	if len(cookies) != 2 || cookies[0].Name != first.Name || cookies[0].Value != "" || cookies[0].MaxAge != -1 ||
 		cookies[0].Path != first.Path || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].SameSite != http.SameSiteLaxMode {
 		t.Fatalf("logout cookie %q", w.Header().Values("Set-Cookie"))
 	}

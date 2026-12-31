@@ -25,6 +25,12 @@ func planned(t *testing.T) *openapi3.T {
 func TestRequestOperations(t *testing.T) {
 	const base = "/api/v1/requests"
 	doc := planned(t)
+	wantSecurity := openapi3.SecurityRequirements{
+		{"session": {}}, {"plainSession": {}}, {"bearer": {}}, {"apiKey": {}},
+	}
+	if !reflect.DeepEqual(doc.Security, wantSecurity) {
+		t.Fatalf("global security requirements: %v", doc.Security)
+	}
 	permissions := map[string]string{
 		"listUserRequests": "request:read", "getUserRequest": "request:read",
 		"createUserRequest": "request:create", "approveUserRequest": "request:approve",
@@ -45,7 +51,7 @@ func TestRequestOperations(t *testing.T) {
 			if op.OperationID == "createUserRequest" {
 				scope = map[string]any{"kind": "target.mediaKind", "library": "target.libraryGroups", "ownerId": "principal.userId"}
 			}
-			if !reflect.DeepEqual(op.Extensions["x-scope"], scope) || op.Security != nil || len(doc.Security) != 3 {
+			if !reflect.DeepEqual(op.Extensions["x-scope"], scope) || op.Security != nil {
 				t.Fatalf("scope or credentials on %s: %+v", op.OperationID, op.Extensions)
 			}
 			if method == http.MethodPost {

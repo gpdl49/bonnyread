@@ -161,7 +161,8 @@ function needsIdempotency(path, method) {
     path !== '/api/v1/library/adoption/confirm';
 }
 
-function fixture(base, live, role) {
+function fixture(base, live, role, insecureSessionCookie = false) {
+  const cookieName = insecureSessionCookie ? 'br_session' : '__Host-br_session';
   const principal = principals[role];
   const reads = dashboardReads(principal);
   let sequence = 0;
@@ -304,7 +305,7 @@ function fixture(base, live, role) {
     }
     if (path === '/api/v1/meta') {
       return json({ serverId: searchId, name: 'Bonnyread smoke', version: '0.1.0',
-        apiVersion: '1', minClientApiVersion: '1', setupComplete: true, signInMethods: ['password'] });
+        apiVersion: '1', minClientApiVersion: '1', setupComplete: true, signInMethods: ['password'], insecureSessionCookie });
     }
     if (request.method === 'POST') assert.equal(request.headers.origin, origin);
     if (path === '/api/v1/auth/login') {
@@ -312,10 +313,10 @@ function fixture(base, live, role) {
       if (login.username !== principal.user.username || login.password !== 'fixture-password') {
         return problem(response, 401, 'invalid_credentials', 'Invalid credentials.');
       }
-      response.writeHead(204, { 'Set-Cookie': `bonnyread_session=smoke; HttpOnly; SameSite=Lax; Path=${base}/` });
+      response.writeHead(204, { 'Set-Cookie': `${cookieName}=smoke; HttpOnly; SameSite=Lax; Path=/${insecureSessionCookie ? '' : '; Secure'}` });
       return response.end();
     }
-    if (!sessionActive || request.headers.cookie !== 'bonnyread_session=smoke') {
+    if (!sessionActive || request.headers.cookie !== `${cookieName}=smoke`) {
       return problem(response, 401, 'unauthenticated', 'Sign in required.');
     }
     if (needsIdempotency(path, request.method)) assert(request.headers['idempotency-key']);
@@ -460,6 +461,7 @@ function fixture(base, live, role) {
   return {
     failures, replayHeaders, readCounts, principal,
     get origin() { return origin; },
+    cookieName,
     async start() {
       server.listen(0, '127.0.0.1');
       await once(server, 'listening');
@@ -532,7 +534,7 @@ async function expectReflow(page) {
   assert(overflow.scrollWidth <= overflow.innerWidth, `The page scrolls horizontally: ${JSON.stringify(overflow)}`);
 }
 
-async function signIn(page, username) {
+async function signIn(page, username, cookieName) {
   await page.getByRole('heading', { name: 'Owner sign-in' }).waitFor();
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password').fill('wrong-password');
@@ -542,7 +544,7 @@ async function signIn(page, username) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('heading', { name: 'Movie operations' }).waitFor();
   assert.equal(await page.evaluate(() => document.cookie), '');
-  assert((await page.context().cookies()).some((cookie) => cookie.name === 'bonnyread_session' && cookie.httpOnly));
+  assert((await page.context().cookies()).some((cookie) => cookie.name === cookieName && cookie.httpOnly && cookie.path === '/' && cookie.secure === (cookieName === '__Host-br_session')));
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE });
@@ -556,7 +558,7 @@ try {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error));
     await page.goto(entry);
-    await signIn(page, 'owner');
+    await signIn(page, 'owner', api.cookieName);
     await expectDashboard(page, api);
     await page.getByRole('button', { name: 'Re-link to another ID' }).click();
     await page.getByLabel('Replacement TMDb ID').fill('99102');
@@ -639,7 +641,7 @@ try {
   }
 
   // A Member on a phone: polling fallback, import completion and session expiry.
-  const fallback = fixture('', false, 'member');
+  const fallback = fixture('', false, 'member', true);
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
     fallback.seed();
@@ -649,7 +651,11 @@ try {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error));
     await page.goto(entry);
-    await signIn(page, 'member');
+    const warning = page.getByRole('note', { name: 'Connection security' });
+    await warning.waitFor();
+    assert.match(await warning.textContent(), /Open Bonnyread using HTTPS/);
+    await signIn(page, 'member', fallback.cookieName);
+    await warning.waitFor();
     await expectDashboard(page, fallback);
     await page.getByText('Polling', { exact: true }).waitFor();
     await page.getByText('No download or import activity yet.').waitFor();
@@ -676,7 +682,7 @@ try {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error));
     await page.goto(entry);
-    await signIn(page, 'owner');
+    await signIn(page, 'owner', ownerPhone.cookieName);
     await expectDashboard(page, ownerPhone);
     const indexers = page.getByRole('region', { name: 'Indexers' });
     await indexers.getByRole('button', { name: 'Browse public trackers' }).click();

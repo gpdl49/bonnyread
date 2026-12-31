@@ -110,7 +110,7 @@ func TestStagedRequestNotificationTemplates(t *testing.T) {
 			r.Header.Set("Content-Type", "application/json")
 		}
 		r.Header.Set("Idempotency-Key", key)
-		r.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: owner.cookie})
+		r.AddCookie(&http.Cookie{Name: "__Host-br_session", Value: owner.cookie})
 		w := httptest.NewRecorder()
 		shipped.ServeHTTP(w, r)
 		return reply{w.Result(), w.Body.Bytes()}

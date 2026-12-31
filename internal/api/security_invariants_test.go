@@ -217,7 +217,7 @@ func TestOIDCEntryPointsRejectQueryCredentials(t *testing.T) {
 	b := &oidcBackend{}
 	h := handlerFor(t, b)
 	for _, path := range []string{"/api/v1/auth/oidc/corp/start", "/api/v1/auth/oidc/corp/callback"} {
-		for _, query := range []string{"token=fixture-secret", "access_token=fixture-secret", "code=brd_fixture-secret", "bonnyread_oidc=fixture-secret", "bonnyread_session=fixture-secret"} {
+		for _, query := range []string{"token=fixture-secret", "access_token=fixture-secret", "code=brd_fixture-secret", "bonnyread_oidc=fixture-secret", "bonnyread_session=fixture-secret", "br_session=fixture-secret", "__Host-br_session=fixture-secret"} {
 			w := serve(h, oidcRequest(path+"?"+query, "signed-state"))
 			checkProblem(t, w, 400, "query_credential_rejected")
 			if strings.Contains(w.Body.String(), "fixture-secret") {
@@ -249,10 +249,15 @@ func TestOIDCCallbackCookies(t *testing.T) {
 		if w.Code != 302 {
 			t.Fatalf("callback: %d %s", w.Code, w.Body)
 		}
-		var session, cleared bool
+		var session, cleared, legacyCleared bool
 		for _, c := range w.Result().Cookies() {
-			session = session || (c.Name == sessionCookie && c.Value == "session-token")
+			session = session || (c.Name == sessionCookie && c.Value == "session-token" && c.Secure &&
+				c.HttpOnly && c.SameSite == http.SameSiteLaxMode && c.Path == "/" && c.Domain == "")
 			cleared = cleared || (c.Name == oidcCookie && c.MaxAge < 0)
+			legacyCleared = legacyCleared || (c.Name == legacySessionCookie && c.MaxAge < 0 && c.Path == "/")
+		}
+		if session != legacyCleared {
+			t.Fatal("only a successful browser callback should expire the old session cookie")
 		}
 		return w.Header().Get("Location"), session, cleared
 	}
@@ -354,7 +359,7 @@ func TestMediaServerSignInRejectsQueryCredentials(t *testing.T) {
 	b := &mediaServerBackend{}
 	h := handlerFor(t, b)
 	for _, query := range []string{"plexToken=fixture-secret", "X-Plex-Token=fixture-secret", "token=fixture-secret",
-		"password=fixture-secret", "access_token=fixture-secret", "x=brd_fixture-secret", "bonnyread_session=fixture-secret"} {
+		"password=fixture-secret", "access_token=fixture-secret", "x=brd_fixture-secret", "bonnyread_session=fixture-secret", "br_session=fixture-secret", "__Host-br_session=fixture-secret"} {
 		for _, path := range []string{mediaServerPath, mediaServerPath + "/link"} {
 			w := serve(h, mediaServerRequest(path+"?"+query, `{"plexToken":"plex-token"}`))
 			checkProblem(t, w, 400, "query_credential_rejected")
@@ -411,13 +416,15 @@ func TestMediaServerSignInHasNoUnauthenticatedMode(t *testing.T) {
 	checkProblem(t, serve(h, mediaServerRequest(mediaServerPath, `{"plexToken":"p","username":"u"}`)), 422, "validation_failed")
 	w := serve(h, mediaServerRequest(mediaServerPath, `{"plexToken":"plex-token"}`))
 	cookies := w.Result().Cookies()
-	if w.Code != 204 || len(cookies) != 1 || cookies[0].Name != sessionCookie || !cookies[0].HttpOnly || cookies[0].Value != "session-token" {
+	if w.Code != 204 || len(cookies) != 2 || cookies[0].Name != sessionCookie || !cookies[0].HttpOnly || cookies[0].Value != "session-token" {
 		t.Fatalf("sign-in: %d %v", w.Code, w.Header().Values("Set-Cookie"))
 	}
 	r = mediaServerRequest("/api/v1/media-servers", "")
 	r.Method = http.MethodGet
 	checkProblem(t, serve(h, forge(r)), 401, "unauthenticated")
-	if w := serve(h, request("POST", mediaServerPath+"/link", `{"plexToken":"plex-token"}`)); w.Code != 204 {
+	r = mediaServerRequest(mediaServerPath+"/link", `{"plexToken":"plex-token"}`)
+	r.AddCookie(cookies[0])
+	if w := serve(h, r); w.Code != 204 {
 		t.Fatalf("session link: %d %s", w.Code, w.Body)
 	}
 }
