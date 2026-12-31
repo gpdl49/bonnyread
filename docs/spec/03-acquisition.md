@@ -50,6 +50,8 @@ Shared entities referenced here and owned by `02-domain-model.md`: MediaKind, Ta
 
 **ACQ-007** (MUST) An indexer **MAY** carry seed hints (`torrent_policy`: minimum seeders, seed ratio, seed time, season-pack seed time, prefer magnet, reject blocked extensions) and a download-client hint. Acquisition **MUST** export them (`SeedPolicy(indexer)`, `ClientHint(indexer)`); enforcement of seed goals and client routing **MUST** be owned by `05-downloads.md`. [OPN-006] _Source: design/acquisition.md §6 Q6–Q7; open-issues C (acquisition)._
 
+_Status._ The dashboard edits the torrent policy and client hint. The “edit Torznab parameters and torrent policy” browser test covers both (`web/e2e/indexers.spec.ts`). The client picker targets the singleton `movie` torrent-client setting and preserves a stored hint. There is no per-indexer seed obligation mode. `TestIndexerPolicyAndTVCapsSettings` covers API persistence and `TestTVAutograbTorrentCommit` covers the grab-time snapshot.
+
 **ACQ-008** (MUST) Tags on an indexer **MUST** be usable by the search planner's indexer filter and by `05-downloads.md` client selection. _Source: design/acquisition.md §3.3._
 
 ### 2.2 Driver contract
@@ -110,13 +112,15 @@ _Status (2026-12-26):_ the native driver contract is implemented in `internal/do
 
 **ACQ-019** (MUST) Torznab attributes (`seeders`, `peers`, `infohash`, `magneturl`, `downloadvolumefactor`, `uploadvolumefactor`, `minimumratio`, `minimumseedtime`, id attributes) and Newznab attributes (`poster`, `group`, `usenetdate`, id attributes) **MUST** be mapped into Release fields (§5). The XML types **MAY** come from `autobrr/pkg/{newznab,torznab}`. _Source: design/acquisition.md §3.2._
 
+_Status._ `TestZnabCapsCache`, `TestZnabPaging`, `TestZnabReleaseAttributes` and `TestIndexerPolicyAndTVCapsSettings` cover ACQ-017–019. The dashboard edits TV categories and supported search parameters. The API returns effective categories: restoring the TV default writes `[5000]`, while disabling TV writes `[]`. The “TV scope preserves the default and an explicitly empty list” browser test covers both and preserves the existing setting on unrelated edits (`web/e2e/indexers.spec.ts`).
+
 **ACQ-020** (SHOULD) Newznab/Torznab presets (known public endpoints and default settings) **SHOULD** be a data file, not code. _Source: design/acquisition.md §3.4._
 
 ### 2.5 Generic RSS
 
 **ACQ-021** (MUST) The `rss` driver **MUST** support generic torrent and Usenet RSS feeds, including cookie-authenticated feeds (IPT/TL style), with `Caps.Modes = {Recent}` only. Size and enclosure extraction heuristics **MUST** follow `autobrr/internal/feed/rss.go`. _Source: design/acquisition.md §3.4; O4._
 
-_Status (2026-12-27):_ implemented in `internal/domain/acquisition/rssfeed` and wired as the indexer `driver` value `rss` (`internal/app/rss_indexer.go`). The write-only `settings` hold `url` (the feed URL, which must be on the base URL's host or a subdomain with the same scheme), an optional `cookie` sent with the feed and payload requests, and `protocol` (`torrent`, the default, or `usenet`), which sets the indexer's protocol. Caps are code-defined with the single mode `recent` and no categories, so search planning never queries the feed; only the RSS loop reads it, as one page. RSS 2.0, RSS 1.0 and Atom are parsed. Extraction follows autobrr `internal/feed/rss.go` (develop `95d8727`) as a fresh implementation: the enclosure of the protocol's MIME type, else the item link; the largest size among the enclosure length (ignoring the placeholder lengths 1 and, for torrents, 39399), sizes in the description, `size`, `contentLength`, `contentLengthHR` and `torrent:*` elements; info hash, seeds, peers and magnet from those elements or a magnet link in the description; and a freeleech marker mapped to `downloadvolumefactor=0`. Newznab-style `attr` elements are also read, and only numeric Newznab categories filter. Downloads are refused off the indexer's site. Titles, GUIDs and attributes are redacted of the cookie and feed-URL credentials; like a native driver, the payload URL may keep its passkey and is kept from view (ACQ-062). Requests go through the indexer's tracker HTTP client, proxy, solver and rate slot. **Fixture-only:** the tests use hand-written feeds (`internal/domain/acquisition/rssfeed/testdata`, `internal/app/rss_indexer_test.go`); no live IPT or TL feed has been read, which needs accounts.
+_Status (2026-12-27):_ implemented in `internal/domain/acquisition/rssfeed` and wired as the indexer `driver` value `rss` (`internal/domain/acquisition/managed/rss_indexer.go`). The write-only `settings` hold `url` (the feed URL, which must be on the base URL's host or a subdomain with the same scheme), an optional `cookie` sent with the feed and payload requests, and `protocol` (`torrent`, the default, or `usenet`), which sets the indexer's protocol. Caps are code-defined with the single mode `recent` and no categories, so search planning never queries the feed; only the RSS loop reads it, as one page. RSS 2.0, RSS 1.0 and Atom are parsed. Extraction follows autobrr `internal/feed/rss.go` (develop `95d8727`) as a fresh implementation: the enclosure of the protocol's MIME type, else the item link; the largest size among the enclosure length (ignoring the placeholder lengths 1 and, for torrents, 39399), sizes in the description, `size`, `contentLength`, `contentLengthHR` and `torrent:*` elements; info hash, seeds, peers and magnet from those elements or a magnet link in the description; and a freeleech marker mapped to `downloadvolumefactor=0`. Newznab-style `attr` elements are also read, and only numeric Newznab categories filter. Downloads are refused off the indexer's site. Titles, GUIDs and attributes are redacted of the cookie and feed-URL credentials; like a native driver, the payload URL may keep its passkey and is kept from view (ACQ-062). Requests go through the indexer's tracker HTTP client, proxy, solver and rate slot. **Fixture-only:** the tests use hand-written feeds (`internal/domain/acquisition/rssfeed/testdata`, `internal/app/rss_indexer_test.go`); no live IPT or TL feed has been read, which needs accounts.
 
 ### 2.6 WASM indexer drivers
 
@@ -142,7 +146,7 @@ _Status (2026-12-27):_ implemented in `internal/domain/acquisition/rssfeed` and 
 
 **ACQ-028** (MUST) The engine **MUST** implement the union of Prowlarr v11 and Jackett behaviour, including `replaces`, `allowtvsearchimdb`, `legacylinks`, `requestDelay`, `categorymappings`, `caps.modes`, `settings`, `login` (all methods, §12.2), `search` (paths, inputs, rows, fields, filters, preprocessing), `download` (`selectors`, `before`, `pathselector`, `infohash`, headers) and `login.test`/`login.error`. Unknown keys **MUST** produce warnings, not failures (lenient). _Source: design/acquisition.md §3.4, §3.12._
 
-_D38 (P1):_ The engine **MUST** support templated selectors. The searchable public tracker catalogue **MUST** use runtime-fetched Prowlarr definitions, allow one-step add and show unsupported trackers with the reason. Templated selectors are built ([#392](https://github.com/gpdl49/bonnyread/pull/392)); the catalogue is not.
+_Status, ACQ-079 (D38)._ `TestTVDailyEpisodeWorkflow` and `TestTVDailyAutomaticIndexerImport` cover per-episode search by local air date using `<title> yyyy.MM.dd`, matching and import. Daily series are searched one episode at a time; whole-year packs are unsupported. The first-version scope of torrent season packs is open. TV over IRC is a separate milestone after P1.
 
 **ACQ-029** (MUST) Where Prowlarr and Jackett differ in behaviour, the engine **MUST** follow Jackett's semantics for `.Today.Year`, checkbox settings and template evaluation (§3.3), and Prowlarr's for `replaces` and schema versioning. _Source: design/acquisition.md §3.4; jackett.md §3.1.4, §11.2._
 
@@ -168,7 +172,7 @@ _D38 (P1):_ The engine **MUST** support templated selectors. The searchable publ
 
 **ACQ-037** (SHOULD) A scheduled CI job **SHOULD** run the same suite against the head of each feed's followed ref and report newly failing definitions, so engine gaps are found before users receive a new set. _Source: design/acquisition.md §3.12 (derived)._
 
-_Status (2026-12-27):_ ACQ-035 is partly met and ACQ-036 is met. The `cardigann-golden` CI job runs `scripts/check-cardigann-golden`, which fetches the pinned Prowlarr commit at test time, renders every template with synthetic input, and compares the failures with the committed `internal/domain/acquisition/cardigann/testdata/prowlarr/expected-failures.json`. Recorded response fixtures cover four definitions only: `internetarchive`, `linuxtracker` and `thepiratebay` assert extracted releases, and `nyaasi` asserts an empty results page. No scheduled job runs the suite against the head of a followed ref (ACQ-037).
+_Status, ACQ-035–037._ `scripts/check-cardigann-golden` fetches the Prowlarr pin at test time and validates the expected failures with synthetic inputs. Of 78 supported public definitions, 3 have recorded HTTP fixtures and 75 have an explicit missing-fixture reason in `public-fixtures.tsv` (`TestPinnedPublicFixtures`). ACQ-035 remains partial. The separate legacy Pirate Bay fixture covers an unsupported definition. Live search still needs the extra address in OPN-142. ACQ-036 is covered by `TestPinnedDefinitionsAreNotBuildInputs`. No scheduled followed-ref run exists for ACQ-037.
 
 ---
 
@@ -386,11 +390,10 @@ The caller builds criteria, including scene/XEM numbering and alternate titles; 
 
 **ACQ-078** (MUST) An indexer **MUST** be selected only if the facet is enabled for the purpose, a kind scope with categories exists for the criteria's kind, the facet is not in backoff or a terminal state, and caps support at least one usable mode. An unselected indexer **MUST** be skipped, not errored, with a reason in the report. _Source: O10; design/acquisition.md §3.6._
 
-_Status (2026-12-27):_ movie searches use the `automatic` and `backlog` classes and the `auto_search` flag. Every TV search, including one the backlog scheduler dispatches, uses the `interactive` class and the `interactive_search` flag (`searchKind` in `internal/app/backlog_scheduler.go`, `searchTVIndexer` in `internal/app/tv_search.go`), so automatic TV searches can spend the reserved interactive lane (ACQ-066) and ignore `auto_search` (ACQ-003). Indexers have no per-kind scope (ACQ-073): movies use the `movie_categories` list and TV always uses category 5000.
+_Status, ACQ-078._ TV searches honour per-kind categories, facet permissions and the interactive, automatic or backlog purpose. `TestTVAutomaticIndexerImport`, `TestIndexerPolicyAndTVCapsSettings` and `internal/app/indexer_rate_test.go` cover selection and the protected interactive reserve.
 
 **ACQ-079** (MUST) TV planning **MUST** produce: tier 1 an id search in the order tvdbid → imdbid → tvmazeid → tmdbid, as far as caps allow; tier 2 a title search over the `titles[]` variants. Daily series **MUST** use `q="<title> yyyy.MM.dd"`. After P1 (D38), anime **MUST** search absolute numbers with anime categories, and **MUST** add S/E queries when `anime_standard_format_search` is set. Specials **MUST** be a title search on special titles. _Source: O7, O8; design/acquisition.md §3.6._
 
-_D38 (P1):_ Automatic grabs **MUST** cover standard and daily series from Newznab and each public-tracker-capable indexer type, including RSS and season packs. Automatic traffic uses its own budget class and preserves the interactive reserve (ACQ-066). Anime and scene-numbered TV and IRC for TV are after P1. Full TV coverage is decided, not built yet.
 
 **ACQ-080** (MUST) A `TvSeason` criteria **MUST** be split into episode queries when any episode aired more recently than the indexer's `season_search_max_single_episode_age`; otherwise it **MUST** be a season query. _Source: O8._
 
@@ -452,7 +455,7 @@ _D38 (P1):_ Automatic grabs **MUST** cover standard and daily series from Newzna
 
 **ACQ-102** (MUST) For each new release a durable `ReleaseDiscovered` record **MUST** be written for audit and the UI, with a retention of 14 days. _Source: design/acquisition.md §3.8._
 
-_Status (2026-12-27):_ one table, `IndexerDiscoveredRelease`, serves as both `RssSeen` and `ReleaseDiscovered`; its rows are kept for 14 days. RSS covers movies only: the poll asks for the indexer's movie categories, not the union of all kinds (ACQ-096), an indexer without movie categories is not polled, and new releases are evaluated against monitored movies only (`internal/app/indexer_jobs.go`). TV episodes are found by search only.
+_Status, ACQ-097–100 and ACQ-161._ Movie and TV RSS poll the configured scope categories. Capped polls persist a gap flag, publish `acquisition.rss_gap` and raise an indexer warning. Catch-up queues eligible missing slots in the backlog lane and leaves queued user searches in the interactive lane (`TestRSSGapQueuesAutomaticCatchup`, `TestRSSCatchupQueueDoesNotHideUserSearch`). The 14-day `IndexerDiscoveredRelease` ledger is shared with movie IRC (`internal/domain/acquisition/managed/irc.go`). Unpaged feeds can report a gap but cannot page back to the cursor. See EVL-018 for title resolution.
 
 ---
 
@@ -499,6 +502,8 @@ _Source: O20; design/acquisition.md §3.9c._
 
 **ACQ-113** (MUST) Errors returned to callers **MUST** be typed: `ErrBudget{retry_at}`, `ErrBackoff{until}`, `ErrAuthFailed`, `ErrNeedsUser{challenge_id}`, `ErrDefinition`, `ErrReleaseUnavailable`, `ErrPayloadInvalid`. _Source: design/acquisition.md §3.9, §4.4._
 
+_Status._ `TestTrackerDriverFailureClasses`, `TestNativeDriverAPIErrorEnvelopes` and `TestZnabPayloadErrorsAndChallenge` exercise typed failures and redaction. A disappeared release produces `release_unavailable`; automatic grabs can search again, while a manual grab does not trigger automatic redownload (`TestUnavailableReleaseRedownload`, `TestManualUnavailableReleaseDoesNotRedownload`).
+
 ---
 
 ## 12. Tracker HTTP layer
@@ -516,7 +521,8 @@ _Source: design/acquisition.md §3.10; O24._
 
 **ACQ-116** (MUST) Proxies **MUST** be explicit references on the indexer (and on IRC networks), falling back to a configured default egress that is selected for `trackers` (PLT-121, D43). Tag-intersection proxy selection **MUST NOT** be used. SOCKS4 **MAY** be added later. _Source: design/acquisition.md §2.2, §3.3._
 
-_D38 (P1):_ Search, download and solver traffic **MUST** be tested end to end through HTTP and SOCKS5 proxies, with direct access blocked. This coverage is decided, not built yet.
+_Status._ `TestTrackerEgress` exercises tracker and IRC routes, HTTP CONNECT and SOCKS5, and solver replay through the selected proxy. For tracker HTTP, `HTTP_PROXY` and its standard environment equivalents apply only when neither a named/default proxy nor a solver is selected. An unavailable selected proxy fails closed. Tracker traffic is the default scope. NZBFast proxying is opt-in (PLT-121).
+
 
 **ACQ-117** (MUST) Outbound requests **MUST** carry OpenTelemetry spans when tracing is enabled and **MUST** update `bonnyread_acquisition_requests_total{indexer,facet,class,outcome}` and `bonnyread_acquisition_request_seconds`. _Source: design/acquisition.md §3.17; runtime.md §3.11._
 
@@ -529,6 +535,8 @@ _D38 (P1):_ Search, download and solver traffic **MUST** be tested end to end th
 **ACQ-120** (MUST) Login **MUST** be single-flight across nodes per indexer. A node **MUST** claim a short-lived login lock on the `IndexerSession` row by conditional update (holder, expiry 60 s), re-read the session after claiming it, and run the login only if the session is still stale. Other nodes **MUST** wait for the lock holder's result up to the request deadline. This is the platform's row-claim single-flight primitive (`12-platform.md` PLT-062); platform leases and database advisory locks **MUST NOT** be used for this. [OPN-103] _Source: design/acquisition.md §3.10; A1; runtime.md §3.5._
 
 **ACQ-121** (MUST) All Cardigann login methods **MUST** work: `post`, `form` (scraped inputs, `simpleCaptcha` solved automatically), `cookie` (user-pasted), `get`, `oneurl`. _Source: O22._
+
+_Status._ The runtime catalogue shows unsupported login methods and other blockers before a public tracker can be added. It supports search and adding supported definitions from the catalogue (`TestIndexerCatalogueHTTP`, `internal/domain/acquisition/cardigann/engine/support.go`). The full login matrix remains partial. Form scraping and automated captcha handling do not cover all Cardigann login variants.
 
 **ACQ-122** (MUST) An image captcha **MUST** store the challenge in `IndexerSession.captcha_challenge`, set the facet to `needs_user`, and be presented to the user; the answer **MUST** resume the login. For cookie-method indexers, a login-page response **MUST** mean "cookie expired" and set `needs_user`. _Source: O22; design/acquisition.md §3.10._
 
@@ -722,6 +730,8 @@ TrackerAlias   { cardigann_id?, irc_id?, native_id?, torrent_id_extractors []str
 ```
 
 **ACQ-162** (MUST) Deleting an indexer **MUST** cascade to its state, session, schedule row, `RssSeen`, `SearchResult`, payload cache rows and IRC channels in one transaction. _Source: runtime.md §3.5.1._
+
+_Status._ `TestIndexerDeletionClearsOwnedDataAndDrainsJobs` covers deletion of indexer-owned state, including sessions, and draining queued work. Payload-cache deletion is inapplicable until ACQ-134 is implemented.
 
 ---
 

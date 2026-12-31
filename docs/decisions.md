@@ -778,6 +778,8 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - Search, download and solver traffic is tested end to end through a proxy.
 - After P1: TheXEM, anime and scene-numbered series, IRC for TV, and live checks of private tracker drivers. D33's reason for having no scene-mapping repository was wrong, because nothing calls the TheXEM client; its result stands. P1 uses TVDB numbering only.
 
+_Status._ Standard and daily automatic acquisition has fixture coverage in `TestTVAutomaticIndexerImport` and `TestTVDailyAutomaticIndexerImport`. Daily shows use per-episode air-date searches. Whole-year packs are unsupported. Pack import, recovery, notifications and series-directory refresh are implemented (`TestTVPackBlockNotificationRetry`, `TestTVPackRefreshesRecordedEpisodes`). Pack upgrades, automatic redownload and the final end-to-end trial test remain open. Whether torrent season packs are in the first version remains an open product question. The public catalogue has 78 supported definitions, 3 with recorded fixtures (`TestPinnedPublicFixtures`). TV over IRC remains after P1.
+
 ## D39. NZBFast in the chart; integration questions
 
 **Status:** **Decided** (2026-12-29) by the user, closing OPN-218. Amends D21.
