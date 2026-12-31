@@ -8,7 +8,7 @@ package backup
 var sanitisedColumns = map[string]map[string]any{
 	"audit_events":         {"diff": nil},
 	"egress_proxies":       {"username": "", "password": ""},
-	"downloads":            {"nzb_url": "", "detail": "credentials_removed"},
+	"downloads":            {"nzb_url": "", "release_metadata": nil, "detail": "credentials_removed"},
 	"entities":             {"attrs": nil},
 	"events":               {"data": "{}"},
 	"health_issues":        {"args": nil},

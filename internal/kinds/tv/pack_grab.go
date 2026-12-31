@@ -310,7 +310,9 @@ func (s *Search) readPackOffer(ctx context.Context, tx *store.Tx, placement, sea
 	if decision.ReleaseID == release.ID && current != nil && SamePackOffer(*old, *current) {
 		return old, nil
 	}
-	if ownGrabID == "" && packIncumbentsChanged(decision) {
+	// Only a full season may continue with fewer episodes. A range must
+	// still pass for every episode it covers (EVL-072).
+	if ownGrabID == "" && old.FullSeason && packIncumbentsChanged(decision) {
 		// Recompute once for the gains the user selected. A stronger new
 		// incumbent or newly recorded file can drop individual slots.
 		snapshot.limitPackGains(old, true)

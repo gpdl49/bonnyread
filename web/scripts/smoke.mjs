@@ -678,11 +678,11 @@ try {
     const [clientSettings] = await Promise.all([
       page.waitForResponse((response) => response.request().method() === 'GET' &&
         new URL(response.url()).pathname.endsWith('/api/v1/settings/download-client')),
-      indexers.getByLabel('Protocol', { exact: true }).selectOption('torznab')
+      indexers.getByRole('combobox', { name: 'Protocol', exact: true }).selectOption('torznab')
     ]);
     assert.equal(clientSettings.status(), 200);
     await indexers.getByText('Torrent settings', { exact: true }).click();
-    const preferredClient = indexers.getByLabel('Preferred download client');
+    const preferredClient = indexers.getByRole('combobox', { name: 'Preferred download client' });
     assert.deepEqual(await preferredClient.getByRole('option').allTextContents(), ['No preference']);
     const audit = page.getByRole('region', { name: 'Audit events' });
     await audit.getByText('auth.login', { exact: true }).waitFor();
