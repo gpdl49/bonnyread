@@ -119,6 +119,8 @@ var tvEnumValueLocations = map[string]bool{
 	"#/components/schemas/WantedItem/properties/itemKind/enum":  true,
 	// Backlog rules search the same wanted rows of every media kind.
 	"#/components/schemas/BacklogRuleInput/properties/mediaKind/enum": true,
+	// TV library import refuses a series that is already placed (IMP-084).
+	"#/components/schemas/Problem/properties/code/enum": true,
 	// Library scans and missing files cover TV roots (IMP-079, IMP-080).
 	"#/components/schemas/LibraryMediaKind/enum": true,
 	// Import lists add TV series and movies through the live TV placement
