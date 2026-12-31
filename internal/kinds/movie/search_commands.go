@@ -10,6 +10,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
+	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/library/monitoring"
 	"slices"
 	"strconv"
 	"time"
@@ -45,6 +47,9 @@ func (s *Search) Create(ctx context.Context, tx *store.Tx, principal access.Prin
 	}
 	if !item.Monitored {
 		return "", s.refusals.AdoptedReadOnly()
+	}
+	if err := monitoring.ClearSearchHold(ctx, tx, item.ItemSlotID); err != nil {
+		return "", err
 	}
 	searchID, err := uuid.NewV7()
 	if err != nil {
@@ -106,7 +111,7 @@ func (s *Search) Grab(ctx context.Context, tx *store.Tx, principal access.Princi
 	if candidate.Protocol == model.ProtocolTorrent && !torrentEnabled {
 		return nil, s.refusals.TorrentNotConfigured
 	}
-	existing, err := tx.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(search.ItemID)), download.ReleaseIDEQ(resultID)).Exist(ctx)
+	existing, err := tx.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(search.ItemID), downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded)), download.ReleaseIDEQ(resultID)).Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +128,16 @@ func (s *Search) Grab(ctx context.Context, tx *store.Tx, principal access.Princi
 	if err != nil {
 		return nil, err
 	}
+	if err := monitoring.ClearSearchHold(ctx, tx, item.ItemSlotID); err != nil {
+		return nil, err
+	}
 	row, job, err := s.StartGrab(ctx, tx, search.ItemID, candidate, principal.UserID)
+	if errors.Is(err, downloads.ErrIncumbentChanged) {
+		if scheduleErr := s.ScheduleResolve(ctx, tx, item.ID, item.Slot, s.clock()); scheduleErr != nil {
+			return nil, scheduleErr
+		}
+		return nil, workflow.CommitGrabRefusal(problem(409, "conflict", err.Error()))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -178,6 +192,10 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, projection.ItemSlotID); err != nil {
 		return nil, nil, err
 	}
+	replacement, err := downloads.InspectGrabReplacement(ctx, tx, candidate.ID, projection.ItemSlotID)
+	if err != nil {
+		return nil, nil, err
+	}
 	// A Download of the same release for this movie that is still fetching
 	// takes the slot as a new target instead of a second grab (EVL-091).
 	attached, added, err := downloadrow.AttachDownloadTargets(ctx, tx.Catalog, candidate.ID, projection.ItemSlotID)
@@ -185,9 +203,13 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 		return nil, nil, err
 	}
 	if attached != nil && len(added) > 0 {
-		return s.movieTargetAttached(ctx, tx, attached, requester)
+		row, job, err := s.movieTargetAttached(ctx, tx, attached, requester)
+		if err != nil {
+			return nil, nil, err
+		}
+		return row, job, workflow.CommitReplacement(ctx, tx, replacement, row, s.store, movieID, s.owner, s.enqueue)
 	}
-	existing, err := tx.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(movieID)), download.ReleaseIDEQ(candidate.ID)).Exist(ctx)
+	existing, err := tx.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(movieID), downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded)), download.ReleaseIDEQ(candidate.ID)).Exist(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -199,7 +221,7 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 		return nil, nil, err
 	}
 	create := tx.Catalog.Download.Create().SetID(id.String()).SetReleaseID(candidate.ID).
-		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL)
+		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL).SetReleaseMetadata(candidate.Metadata)
 	if candidate.SizeBytes > 0 {
 		create.SetReleaseSizeBytes(candidate.SizeBytes)
 	}
@@ -216,6 +238,9 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 		return nil, nil, err
 	}
 	if _, err := downloadrow.AddDownloadTargets(ctx, tx.Catalog, row.ID, projection.ItemSlotID); err != nil {
+		return nil, nil, err
+	}
+	if err := workflow.CommitReplacement(ctx, tx, replacement, row, s.store, movieID, s.owner, s.enqueue); err != nil {
 		return nil, nil, err
 	}
 	if err := store.PublishChange(ctx, tx, "activity", "download", row.ID, "created", row.Version); err != nil {
@@ -249,6 +274,11 @@ func (s *Search) movieTargetAttached(ctx context.Context, tx *store.Tx, row *ent
 		return nil, nil, err
 	}
 	if len(jobs.Jobs) == 0 {
+		if requester == "" {
+			// The client can still be fetching after River prunes the
+			// original submit job. Automatic callers need only the row.
+			return row, nil, nil
+		}
 		return nil, nil, s.refusals.DownloadExists
 	}
 	return row, jobs.Jobs[0], nil

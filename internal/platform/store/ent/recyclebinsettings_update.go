@@ -69,6 +69,20 @@ func (_u *RecycleBinSettingsUpdate) AddRetentionDays(v int) *RecycleBinSettingsU
 	return _u
 }
 
+// SetUnmonitorOnDelete sets the "unmonitor_on_delete" field.
+func (_u *RecycleBinSettingsUpdate) SetUnmonitorOnDelete(v bool) *RecycleBinSettingsUpdate {
+	_u.mutation.SetUnmonitorOnDelete(v)
+	return _u
+}
+
+// SetNillableUnmonitorOnDelete sets the "unmonitor_on_delete" field if the given value is not nil.
+func (_u *RecycleBinSettingsUpdate) SetNillableUnmonitorOnDelete(v *bool) *RecycleBinSettingsUpdate {
+	if v != nil {
+		_u.SetUnmonitorOnDelete(*v)
+	}
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *RecycleBinSettingsUpdate) SetUpdatedAt(v time.Time) *RecycleBinSettingsUpdate {
 	_u.mutation.SetUpdatedAt(v)
@@ -149,6 +163,9 @@ func (_u *RecycleBinSettingsUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.AddedRetentionDays(); ok {
 		_spec.AddField(recyclebinsettings.FieldRetentionDays, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.UnmonitorOnDelete(); ok {
+		_spec.SetField(recyclebinsettings.FieldUnmonitorOnDelete, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(recyclebinsettings.FieldUpdatedAt, field.TypeTime, value)
 	}
@@ -210,6 +227,20 @@ func (_u *RecycleBinSettingsUpdateOne) SetNillableRetentionDays(v *int) *Recycle
 // AddRetentionDays adds value to the "retention_days" field.
 func (_u *RecycleBinSettingsUpdateOne) AddRetentionDays(v int) *RecycleBinSettingsUpdateOne {
 	_u.mutation.AddRetentionDays(v)
+	return _u
+}
+
+// SetUnmonitorOnDelete sets the "unmonitor_on_delete" field.
+func (_u *RecycleBinSettingsUpdateOne) SetUnmonitorOnDelete(v bool) *RecycleBinSettingsUpdateOne {
+	_u.mutation.SetUnmonitorOnDelete(v)
+	return _u
+}
+
+// SetNillableUnmonitorOnDelete sets the "unmonitor_on_delete" field if the given value is not nil.
+func (_u *RecycleBinSettingsUpdateOne) SetNillableUnmonitorOnDelete(v *bool) *RecycleBinSettingsUpdateOne {
+	if v != nil {
+		_u.SetUnmonitorOnDelete(*v)
+	}
 	return _u
 }
 
@@ -322,6 +353,9 @@ func (_u *RecycleBinSettingsUpdateOne) sqlSave(ctx context.Context) (_node *Recy
 	}
 	if value, ok := _u.mutation.AddedRetentionDays(); ok {
 		_spec.AddField(recyclebinsettings.FieldRetentionDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.UnmonitorOnDelete(); ok {
+		_spec.SetField(recyclebinsettings.FieldUnmonitorOnDelete, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(recyclebinsettings.FieldUpdatedAt, field.TypeTime, value)

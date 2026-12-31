@@ -63,7 +63,7 @@ func (app *App) housekeepingHooks(now func() time.Time) housekeeping.TaskHooks {
 			if err := register(task.Name, task.Timeout, task.Run); err != nil {
 				return err
 			}
-			if err := importing.RegisterRecyclePurge(register, db, now, app.namingService().RecoverRenames); err != nil {
+			if err := importing.RegisterRecyclePurge(register, db, now, app.namingService().RecoverRenames, app.SuppressWatch); err != nil {
 				return err
 			}
 			if err := evaluation.RegisterHistoryPrune(register, db, now); err != nil {

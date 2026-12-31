@@ -96,7 +96,7 @@
   let jobId = $state('');
   let movieTitle = $state('');
   let addMovieAvailability = $state<'announced' | 'in_cinemas' | 'released'>('released');
-  const movie = $derived(dashboard.items.find((item) => item.monitored && !item.slotPath));
+  const movie = $derived(dashboard.items.find((item) => item.monitored && !item.slotPath) ?? dashboard.items.find((item) => !item.slotPath));
   const libraryFiles = $derived(dashboard.items.flatMap((item) => item.files.map((file) => ({ item, file }))));
   const jobs = $derived(dashboard.jobIds.flatMap((id) => dashboard.jobs.filter((job) => job.id === id)));
   const busy = $derived(Boolean(dashboard.busy));
@@ -333,7 +333,7 @@
         <RequestsPage principal={security.principal} unauthenticated={() => void dashboard.refresh()}
           loadPrincipal={() => security.load(false)} />
       {:else}
-      <HealthPanel panel={dashboard.health} />
+      <HealthPanel panel={dashboard.health} {base} canRelink={can(security.principal, 'system:manage')} />
       <div class="dashboard-grid">
         <div class="column">
           <div id="movie" class="column">
@@ -406,10 +406,20 @@
               <div class="movie-action">
                 {#if movie?.monitored}
                   <button class="button primary" disabled={busy} onclick={() => dashboard.search(movie.id)}>Search releases</button>
+                {:else if movie?.metadataId}
+                  {@const id = movie.metadataId}
+                  <button class="button primary" disabled={busy} onclick={() => dashboard.monitor(id)}>Monitor {movie.title}</button>
                 {:else}
                   <button class="button primary" disabled={busy} onclick={() => dashboard.monitor()}>Monitor Lantern Harbor</button>
                 {/if}
               </div>
+              {#if movie?.searchHold}
+                <p class="detail">Automatic search paused.</p>
+                {#if movie.itemSlotId && can(security.principal, 'library:execute:search')}
+                  {@const slotId = movie.itemSlotId}
+                  <button class="button secondary" disabled={busy} onclick={() => dashboard.clearSearchHold(slotId)}>Resume automatic search</button>
+                {/if}
+              {/if}
               {#if movie?.availabilityPending}
                 <p class="detail">{movieAvailabilityText(movie.availableOn)}</p>
               {/if}

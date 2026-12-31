@@ -15,18 +15,22 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
@@ -162,10 +166,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 	if len(pool) == 0 {
 		return result, nil
 	}
-	policy, err := LoadDelayPolicy(ctx, tx.Catalog, snapshot.placement)
-	if err != nil {
-		return result, err
-	}
+	policy := snapshot.Target.Delay
 	if root, err := tx.Catalog.RootFolder.Get(ctx, snapshot.rootID); err == nil {
 		if issue, free := s.inspectRoot(root); issue == "" {
 			snapshot.Target.FreeSpace = []evaluate.Space{{Location: "library", Available: free}}
@@ -279,7 +280,15 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, titleSlotID, season
 				}
 				if code != "" {
 					j.extra = append(j.extra, code)
-					refused = true
+					if code == "IncumbentChanged" {
+						if source != grabdecision.SourceResolve {
+							if err := s.ScheduleResolve(ctx, tx, titleSlotID, seasonID, now); err != nil {
+								return result, err
+							}
+						}
+					} else {
+						refused = true
+					}
 					continue
 				}
 				j.download, j.verdict, j.params = row, grabdecision.VerdictGrabbed, nil
@@ -492,7 +501,7 @@ func (s *Search) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *Seaso
 		return nil, evaluation.UntrustedNZBOrigin, nil
 	}
 	release := model.Release{ID: j.Key, Title: j.Release.Title, Protocol: model.ProtocolUsenet, NZBURL: link,
-		SizeBytes: j.Release.Size, Matched: true, Accepted: true, Reasons: d.Reasons()}
+		SizeBytes: j.Release.Size, Matched: true, Accepted: true, Reasons: d.Reasons(), Metadata: evaluation.ReleaseMetadata(managed.WithEvaluationIndexer(j.Release, row), d)}
 	if torrent {
 		release.Protocol = model.ProtocolTorrent
 		release.Seed = seeding.PolicyFromAttributes(j.Release.Attributes)
@@ -525,6 +534,10 @@ func (s *Search) tvTargetAttached(ctx context.Context, tx *store.Tx, row *ent.Do
 // unexpected error is returned as is.
 func ClaimRefusal(err error, created bool) (string, error) {
 	switch {
+	case errors.Is(err, downloads.ErrIncumbentChanged):
+		return "IncumbentChanged", nil
+	case errors.Is(err, downloads.ErrPackPartialReplacement):
+		return "RunningPackPartialReplacement", nil
 	case errors.Is(err, store.ErrTVSlotBusy):
 		return TVSlotBusy, nil
 	case errors.Is(err, store.ErrTVReleaseUsed), errors.Is(err, store.ErrTVDownloadRestored):
@@ -615,7 +628,7 @@ func recordTVDecision(ctx context.Context, tx *store.Tx, snapshot *SeasonEvaluat
 		SetTitleSlotID(placement.ID).SetItemSlotIds(snapshot.payloadSlots(d.Episodes)).SetGainItemSlotIds(snapshot.payloadSlots(d.Gain)).
 		SetReleaseKey(j.Key).SetIndexerID(j.IndexerID).SetTitle(j.Release.Title).SetProtocol(string(protocol)).SetSource(source).
 		SetVerdict(verdict).SetCodes(codes).SetFindings(findings).SetQuality(d.Quality.Quality).SetScore(d.Score).
-		SetProfileID(placement.QualityProfileID).SetSlotVersion(version)
+		SetProfileID(placement.QualityProfileID).SetProfileGeneration(snapshot.profileGen).SetSlotVersion(version)
 	if j.selectable() || verdict == grabdecision.VerdictGrabbed {
 		create.SetRankKey(model.RankKey(d.Key))
 	}
@@ -631,9 +644,10 @@ func recordTVDecision(ctx context.Context, tx *store.Tx, snapshot *SeasonEvaluat
 // ResolveArgs is the TV resolve job of EVL-077 and §5.3, per
 // TitleSlot and season. Due is part of the arguments, as for movies.
 type ResolveArgs struct {
-	TitleSlotID int64 `json:"titleSlotId"`
-	SeasonID    int64 `json:"seasonId"`
-	Due         int64 `json:"due"`
+	TitleSlotID      int64 `json:"titleSlotId"`
+	SeasonID         int64 `json:"seasonId"`
+	Due              int64 `json:"due"`
+	PolicyGeneration int   `json:"policyGeneration,omitempty"`
 }
 
 func (ResolveArgs) Kind() string { return "tv_pending_resolve" }
@@ -641,7 +655,15 @@ func (ResolveArgs) Kind() string { return "tv_pending_resolve" }
 // ScheduleResolve enqueues the TV resolve job at due, rounded up to the
 // next second.
 func (s *Search) ScheduleResolve(ctx context.Context, tx *store.Tx, titleSlotID, seasonID int64, due time.Time) error {
-	args := ResolveArgs{TitleSlotID: titleSlotID, SeasonID: seasonID, Due: due.Unix() + 1}
+	generation, due := evaluation.HoldPolicySchedule(ctx, due)
+	args := ResolveArgs{PolicyGeneration: generation, TitleSlotID: titleSlotID, SeasonID: seasonID, Due: due.Unix() + 1}
+	if generation > 0 {
+		_, err := s.db.Queue.InsertTx(ctx, tx.SQL, args, &river.InsertOpts{
+			ScheduledAt: time.Unix(args.Due, 0).UTC(), UniqueOpts: river.UniqueOpts{ByArgs: true},
+		})
+		return err
+	}
+
 	var placement, season, dueSecond any = args.TitleSlotID, args.SeasonID, args.Due
 	if tx.IsPostgres() {
 		placement, season = strconv.FormatInt(args.TitleSlotID, 10), strconv.FormatInt(args.SeasonID, 10)
@@ -649,13 +671,28 @@ func (s *Search) ScheduleResolve(ctx context.Context, tx *store.Tx, titleSlotID,
 	}
 	match := river.NewJobListParams().Kinds(args.Kind()).First(1).States(
 		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled,
-	).Where(`args ->> 'titleSlotId' = @placement AND args ->> 'seasonId' = @season AND args ->> 'due' = @due`,
+	).Where(`args ->> 'titleSlotId' = @placement AND args ->> 'seasonId' = @season AND args ->> 'due' = @due AND args ->> 'policyGeneration' IS NULL`,
 		river.NamedArgs{"placement": placement, "season": season, "due": dueSecond})
 	existing, err := s.db.Queue.JobListTx(ctx, tx.SQL, match)
 	if err != nil || len(existing.Jobs) > 0 {
 		return err
 	}
 	_, err = s.db.Queue.InsertTx(ctx, tx.SQL, args, &river.InsertOpts{ScheduledAt: time.Unix(args.Due, 0).UTC()})
+	return err
+}
+
+// WakeFold rechecks holds under their surviving season and title slot.
+func (s *Search) WakeFold(ctx context.Context, tx *store.Tx, seriesID int64) error {
+	seasons := item.HasContainerWith(entity.ParentIDEQ(seriesID))
+	if err := s.ResolveHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.HasItemWith(seasons))); err != nil {
+		return err
+	}
+	queued, err := tx.Catalog.SearchIntent.Query().Where(searchintent.HasItemWith(seasons),
+		searchintent.StateEQ(searchintent.StateQueued)).Exist(ctx)
+	if err != nil || !queued {
+		return err
+	}
+	_, err = s.db.Queue.InsertTx(ctx, tx.SQL, managed.SearchQueueDispatchArgs{}, nil)
 	return err
 }
 

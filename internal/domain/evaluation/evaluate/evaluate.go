@@ -58,7 +58,10 @@ type Release struct {
 	Seeders         int // -1 when unknown
 	Leechers        int // -1 when unknown
 	// Languages are indexer-declared languages; nil when not declared.
-	Languages []string
+	Languages         []string
+	MultiLanguages    []string
+	IndexerTags       []string
+	IndexerDefinition string
 	// Announce metadata (ACQ-060), mainly from IRC announces; empty when
 	// the source did not provide it.
 	Uploader     string
@@ -66,6 +69,7 @@ type Release struct {
 	AnnounceType string // new, checked, promo, promo_gp, resurrected
 	Origin       string // P2P, SCENE, O-SCENE, INTERNAL
 	TrackerTags  []string
+	Scene        cond.Known[bool]
 }
 
 // IncumbentKind distinguishes a present file from a non-terminal grab
@@ -128,6 +132,7 @@ type Block struct {
 
 // Target is one video slot with its snapshot state.
 type Target struct {
+	Delay            *DelayPolicy
 	RuntimeMinutes   int
 	SizeDefinitions  map[string]SizeDefinition
 	FreeSpace        []Space
@@ -185,6 +190,8 @@ type FormatScore struct {
 
 // Decision is a candidate's verdict with its findings and rank key.
 type Decision struct {
+	Languages        []string `json:"-"`
+	OriginalLanguage string   `json:"-"`
 	// ReleaseID is available even for releases rejected before ranking.
 	ReleaseID string
 	Matched   bool
@@ -309,23 +316,21 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	d.Matched = true
 
 	// Stage 3: facts and item gates.
-	base := cond.Facts{Protocol: cond.Is(release.Protocol), IndexerID: cond.Is(release.IndexerID), IndexerFlags: release.IndexerFlags}
-	if release.Size > 0 {
-		base.Size = cond.Is(release.Size)
+	var base cond.Facts
+	ApplyReleaseFacts(&base, release, opt.Now)
+	if release.MultiLanguages != nil {
+		target.Item.MultiLanguages = release.MultiLanguages
 	}
-	if release.Seeders >= 0 {
-		base.Seeders = cond.Is(release.Seeders)
+	if len(release.Languages) == 0 {
+		var titles []string
+		if target.Episode != nil {
+			titles = []string{target.Episode.Title}
+		}
+		for _, episode := range season.episodes {
+			titles = append(titles, episode.Title)
+		}
+		parsedTV.Attributes.Languages = facts.ExcludeEpisodeTitleLanguages(c.engine, release.Title, parsedTV.Attributes.Languages, titles)
 	}
-	if release.Leechers >= 0 {
-		base.Leechers = cond.Is(release.Leechers)
-	}
-	if release.Languages != nil {
-		base.Languages = cond.Is(release.Languages)
-	}
-	if !release.PublishedAt.IsZero() {
-		base.Age = cond.Is(opt.Now.Sub(release.PublishedAt))
-	}
-	announceFacts(&base, release)
 	var f cond.Facts
 	var attrs releaseparser.MovieAttributes
 	switch {
@@ -349,6 +354,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		attrs = parsed.Attributes
 	}
 	d.Quality, d.Group = qualityModel(attrs), attrs.Group
+	d.Languages, d.OriginalLanguage = f.Languages.Value, f.OriginalLanguage.Value
 
 	if target.Blocklisted != nil {
 		block, hit := target.Blocklisted(release)
@@ -599,6 +605,41 @@ func movieIdentityMatches(parsed releaseparser.MovieRelease, reported []string, 
 		}
 	}
 	return false
+}
+
+// ApplyReleaseFacts supplies the same advertised observations for an offer
+// and for an incumbent backed by a stored download.
+func ApplyReleaseFacts(base *cond.Facts, release Release, now time.Time) {
+	base.IndexerFlags = release.IndexerFlags
+	base.Scene = release.Scene
+	if release.Protocol != "" {
+		base.Protocol = cond.Is(release.Protocol)
+	}
+	if release.IndexerID != "" {
+		base.IndexerID = cond.Is(release.IndexerID)
+	}
+	if release.IndexerTags != nil {
+		base.IndexerTags = cond.Is(release.IndexerTags)
+	}
+	if release.IndexerDefinition != "" {
+		base.IndexerDefinition = cond.Is(release.IndexerDefinition)
+	}
+	if release.Size > 0 {
+		base.Size = cond.Is(release.Size)
+	}
+	if release.Seeders >= 0 {
+		base.Seeders = cond.Is(release.Seeders)
+	}
+	if release.Leechers >= 0 {
+		base.Leechers = cond.Is(release.Leechers)
+	}
+	if release.Languages != nil {
+		base.Languages = cond.Is(release.Languages)
+	}
+	if !release.PublishedAt.IsZero() {
+		base.Age = cond.Is(now.Sub(release.PublishedAt))
+	}
+	announceFacts(base, release)
 }
 
 // announceFacts copies announce metadata into the condition facts; absent

@@ -78,6 +78,20 @@ func (_c *DownloadTargetCreate) SetNillableReason(v *string) *DownloadTargetCrea
 	return _c
 }
 
+// SetReplacementTitle sets the "replacement_title" field.
+func (_c *DownloadTargetCreate) SetReplacementTitle(v string) *DownloadTargetCreate {
+	_c.mutation.SetReplacementTitle(v)
+	return _c
+}
+
+// SetNillableReplacementTitle sets the "replacement_title" field if the given value is not nil.
+func (_c *DownloadTargetCreate) SetNillableReplacementTitle(v *string) *DownloadTargetCreate {
+	if v != nil {
+		_c.SetReplacementTitle(*v)
+	}
+	return _c
+}
+
 // SetMediaFileID sets the "media_file_id" field.
 func (_c *DownloadTargetCreate) SetMediaFileID(v int64) *DownloadTargetCreate {
 	_c.mutation.SetMediaFileID(v)
@@ -317,6 +331,10 @@ func (_c *DownloadTargetCreate) createSpec() (*DownloadTarget, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Reason(); ok {
 		_spec.SetField(downloadtarget.FieldReason, field.TypeString, value)
 		_node.Reason = &value
+	}
+	if value, ok := _c.mutation.ReplacementTitle(); ok {
+		_spec.SetField(downloadtarget.FieldReplacementTitle, field.TypeString, value)
+		_node.ReplacementTitle = &value
 	}
 	if value, ok := _c.mutation.RootFolderID(); ok {
 		_spec.SetField(downloadtarget.FieldRootFolderID, field.TypeString, value)

@@ -32,7 +32,9 @@ func (TVPackDownload) Fields() []ent.Field {
 		field.Int64("season_id").Immutable(),
 		field.String("root_folder_id").NotEmpty().Immutable(),
 		field.String("placement_path").NotEmpty().Immutable(),
-		// release_id repeats the Download's, for the uniqueness indexes.
+		// release_id is the reservation key for the uniqueness indexes.
+		// The Download holds the canonical release ID, including on a
+		// regrab after supersession.
 		field.String("release_id").NotEmpty().Immutable(),
 		field.Bool("full_season").Immutable(),
 		field.JSON("offer_snapshot", &model.TVPackOffer{}).Optional().Immutable().Sensitive(),
@@ -52,7 +54,9 @@ func (TVPackDownload) Edges() []ent.Edge {
 func (TVPackDownload) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("search_job_id", "search_created_at", "release_id").Unique(),
-		index.Fields("title_slot_id", "release_id").Unique(),
+		// Catalogue folds can bring two already-submitted packs together.
+		// The slot lock and a lookup still reject duplicate new grabs.
+		index.Fields("title_slot_id", "release_id"),
 	}
 }
 

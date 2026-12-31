@@ -24,12 +24,14 @@ import (
 
 	"github.com/google/uuid"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent/qbtest"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -37,6 +39,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
@@ -629,5 +632,66 @@ func TestTorrentPollAbsenceAbandonsDownload(t *testing.T) {
 	got := absences(empty, base.Add(5*time.Minute+time.Second), func(row *ent.Download) bool { return row.Phase == download.PhaseAbandoned })
 	if got.Retention != download.RetentionVanished || got.Detail != repo.DetailVanished {
 		t.Fatalf("abandoned = %+v", got)
+	}
+}
+
+func TestDetachedTorrentRemovesDataWithoutDeletingKeptFiles(t *testing.T) {
+	for _, inPlace := range []bool{false, true} {
+		name := "kept hardlink"
+		if inPlace {
+			name = "kept in-place file"
+		}
+		t.Run(name, func(t *testing.T) {
+			s := newSeedingHarness(t, nil, boolPointer(false), func(update *ent.TorrentClientUpdateOne) {
+				update.SetRemoval(torrentclient.RemovalRemoveData).
+					SetSeedMode(torrentclient.SeedModeRatioOrTime).SetSeedRatio(2).SetSeedSeconds(0)
+			})
+			payload, library := s.importAndSeed()
+			assertSameFile(t, payload, library)
+			c := s.app.store.Catalog
+			waitUntil(t, s.ctx, func() bool {
+				busy, err := c.ImportOp.Query().Where(importop.OwnerEQ(s.id),
+					importop.StateNotIn(importop.StateDone, importop.StateFailed)).Exist(s.ctx)
+				return err == nil && !busy
+			})
+			original := c.CatalogFile.Query().Where(catalogfile.DownloadIDEQ(s.id)).OnlyX(s.ctx)
+			owner := c.TitleSlot.GetX(s.ctx, *original.TitleSlotID).TitleID
+			if inPlace {
+				// A read-only in-place library already uses the client
+				// path. Its file record survives removal of the Title.
+				root := c.RootFolder.Create().SetID("torrent-payload-library").SetPath(filepath.Dir(payload)).
+					SetMarker(uuid.New()).SetMediaKind("movie").SetReadOnly(true).SaveX(s.ctx)
+				c.CatalogFile.Create().SetRootFolderID(root.ID).SetTitleSlotID(*original.TitleSlotID).
+					SetPath(filepath.Base(payload)).SetSizeBytes(original.SizeBytes).SetDownloadID(s.id).
+					SetTransfer(catalogfile.TransferInPlace).ExecX(s.ctx)
+			}
+			ctx := httpapi.WithPrincipal(s.ctx, access.Principal{UserID: "fixture-owner", Grants: []string{"*"}, CredentialKind: access.CredentialSession, CredentialID: "fixture"})
+			if err := s.app.RemoveLibraryTitle(ctx, owner, gen.RemoveLibraryTitleParams{}); err != nil {
+				t.Fatal(err)
+			}
+			if got := s.row(); got.Detail != model.DownloadTitleRemoved || got.Retention != download.RetentionSeeding {
+				t.Fatalf("detached torrent: %+v", got)
+			}
+			s.fake.SetSeeding(2, 15)
+			waitUntil(t, s.ctx, func() bool {
+				_, err := c.Download.Get(s.ctx, s.id)
+				return ent.IsNotFound(err)
+			})
+			wantDataDeletes := 1
+			if inPlace {
+				wantDataDeletes = 0
+			}
+			if got := s.fake.DataDeletes(); got != wantDataDeletes {
+				t.Fatalf("client data deletes = %d", got)
+			}
+			assertFile(t, payload, inPlace)
+			assertFile(t, library, true)
+			files := c.CatalogFile.Query().Where(catalogfile.DownloadIDEQ(s.id)).AllX(s.ctx)
+			for _, file := range files {
+				if file.TitleSlotID != nil {
+					t.Fatalf("kept file is still mapped: %+v", file)
+				}
+			}
+		})
 	}
 }

@@ -105,9 +105,9 @@ func MovieItemBody(movie *catalogrow.Movie, files []catalogrow.MovieFile) map[st
 		if file.Source != nil {
 			source = *file.Source
 		}
-		paths = append(paths, map[string]any{"path": file.Path, "source": source, "sizeBytes": file.SizeBytes})
+		paths = append(paths, map[string]any{"id": file.ID, "path": file.Path, "source": source, "sizeBytes": file.SizeBytes})
 	}
-	body := map[string]any{"id": movie.APIID(), "metadataId": movie.MetadataID, "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.Monitored, "files": paths}
+	body := map[string]any{"id": movie.APIID(), "metadataId": movie.MetadataID, "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.Monitored, "searchHold": movie.SearchHold, "itemSlotId": movie.ItemSlotID, "files": paths}
 	if movie.TitleID != 0 {
 		body["titleId"] = strconv.FormatInt(movie.TitleID, 10)
 	}

@@ -54,6 +54,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 		}},
 		app.managed.DefinitionModule(),
 		refresh.NewModule(app.mappingService(), app.metadataRefreshJobs()),
+		app.namingService(),
 		app.profileService(),
 		app.backups,
 		appModule{"library", func(r *registry.Registrar) error {

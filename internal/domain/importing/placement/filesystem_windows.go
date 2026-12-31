@@ -148,7 +148,17 @@ func stageHardlink(source, target *os.Root, name, stage string) (bool, error) {
 	return linked, err
 }
 
+// openRegularFile opens a file below root. A nested name is resolved one
+// directory at a time, because OpenAt takes a single component.
 func openRegularFile(root *os.Root, name string) (*os.File, error) {
+	if dir := filepath.Dir(name); dir != "." && safeRelative(name) {
+		parent, err := openDirectory(root, dir, false)
+		if err != nil {
+			return nil, err
+		}
+		defer parent.Close()
+		return openRegularFile(parent, filepath.Base(name))
+	}
 	if !component(name) || strings.TrimRight(name, ". ") != name {
 		return nil, errors.New("invalid media filename")
 	}

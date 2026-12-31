@@ -126,6 +126,10 @@
   TestAutograbResolveJobReleasesHoldThroughRiver
   TestAutograbSkipsWhenCutoffMet
   TestAutograbUpgradesWhenCutoffNotMet
+  TestAutomaticMetadataRename
+  TestAutomaticRenameIgnores5000UnchangedTitles
+  TestAutomaticRenameRefreshRollbackAndConflict
+  TestAutomaticRenameWaitsForSeedingAndHonorsRenameOff
   TestBacklogRulesAPI
   TestBacklogSchedulerQueuesDispatchesAndCompletes
   TestBackupImportOversizedUpload
@@ -135,6 +139,7 @@
   TestBlackholeMagnetFileAndMaxAgeNotify
   TestBlackholeRejectsMagnetsAndFailsAtMaxAge
   TestBlackholeSettings
+  TestBlackholeUnavailableRelease
   TestBlocklistExpiryAndDecisionPruning
   TestBlocklistIdentityAndExpiry
   TestBootstrapOwnerPasswordIsCheckedOffline
@@ -144,6 +149,8 @@
   TestCardigannIndexerSearchRSSAndGrab
   TestCardigannSharedSessionSingleFlight
   TestCatalogSubtitleRescan
+  TestCatalogueFoldQueuedMovieJobs
+  TestCatalogueFoldQueuedTVJobs
   TestClientActionFinalFailure
   TestClientActionFinalFailureDuringObservation
   TestConcurrentOwnerRemovalsKeepAnOwner
@@ -164,6 +171,7 @@
   TestDependencyGraphDirections
   TestDependencyGraphPackageMetadata
   TestDependencyGraphParserImports
+  TestDetachedTorrentRemovesDataWithoutDeletingKeptFiles
   TestDisableRevokesCredentialsAndBumpsVersion
   TestDiscoveryListsOverHTTP
   TestDownloadContentCheckpoint
@@ -181,6 +189,8 @@
   TestDraftRequestQuotaRead
   TestDraftRequestRoleMatrix
   TestDraftRequestSlotScopeBeforeReplay
+  TestEpisodeAndPackJournalProcessReplay
+  TestEpisodeReplacementJournalProcessReplay
   TestEventStreamHidesOutOfScopeItems
   TestExecuteTVRequestPlan
   TestExternalBackupAcknowledgement
@@ -196,19 +206,29 @@
   TestForwardAuthNeedsTrustedProxies
   TestFreshInstallStartsWithoutUpstreams
   TestGrabSpaceAndDecisionHistory
+  TestHardRestartAfterCleaningMovieImport
   TestHardRestartAfterImportPublication
+  TestHardRestartAfterMovieRetirementCheckpoint
+  TestHardRestartAfterMovieTransformCheckpoint
+  TestHardRestartAfterRecordingMovieImport
+  TestHardRestartAfterSelectingMovieStage
   TestHardRestartAfterTVImportPublication
   TestHardRestartAfterTVSubmission
+  TestHardRestartAfterTVUpgradePublication
   TestHardRestartBeforeImportPublication
   TestHardRestartKeepsForeignTVFile
+  TestHardRestartMovieUpgradeAfterRetirement
   TestHardRestartOnLastTVImportAttempt
   TestHealthAndMetricsEndToEnd
   TestHousekeepingRecoversUnacknowledgedTorrentOnRestoredClient
   TestIRCIndexerSettingsAndInject
   TestIRCNetworkLifecycle
+  TestImportCheckpointProcess
+  TestImportJournalCheckpointMatrix
   TestImportListAPI
   TestImportListSync
   TestImportReasonPoliciesRoundTripAndValidate
+  TestImportRestoresUpgradeAfterStageDamageOnReplay
   TestImportRunningReturnsJobListError
   TestImportSpaceRefusalAndPublishedReplay
   TestImportSuppressesWatcherForItsWrites
@@ -253,6 +273,7 @@
   TestLoginTimingParity
   TestLogoutRevokesOnlyItsSession
   TestLoopbackOnly
+  TestManualUnavailableReleaseDoesNotRedownload
   TestMappingDatasetsAPIAndHealth
   TestMaterialisedProfileBindsTVSlot
   TestMaterialisedProfileIsEvaluated
@@ -281,8 +302,10 @@
   TestMovieGrabBudgetHoldResolvesFromStoredCandidate
   TestMovieImportNamingAndConflicts
   TestMovieImportRejectsSample
+  TestMovieImportRetryQueuesRecordedCleanup
   TestMovieRequestsOverHTTP
   TestMovieResumesAfterClientRestore
+  TestMovieSearchHoldGatesQueueAndRSS
   TestMyRequestSlotsOverHTTP
   TestNZBFastAndTorrentOrphanCleanupBothHaveAVeto
   TestNZBFastCleanupKeepsSourceIfExtraPlacementMissing
@@ -464,6 +487,13 @@
   TestStagedRequestNotificationTemplates
   TestStartRunsHealthSchedules
   TestStoredWorkflowJobs
+  TestSupersessionMovieRaceAndPartition
+  TestSupersessionMovieTorrents
+  TestSupersessionPackDropsImportingTarget
+  TestSupersessionPackNotificationsAndFailure
+  TestSupersessionSurvivesProviderFold
+  TestSupersessionTVKeepsOtherTarget
+  TestSupersessionTVUsenet
   TestTOTPCodeChecksAreThrottled
   TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes
   TestTOTPMandatoryForOwnerWhenNotLoopbackOnly
@@ -475,23 +505,36 @@
   TestTVCatalogAccessAndPagination
   TestTVCatalogTMDbIMDbLink
   TestTVCopyLeavesRootFoldersResponsive
+  TestTVDailyAdoptAndScan
+  TestTVDailyAutomaticIndexerImport
   TestTVDailyEpisodeWorkflow
+  TestTVDailyReservedDownloadSurvivesRenumberingAndTombstone
+  TestTVDailySeasonScale
   TestTVDelaySlotsAndEvaluationOptions
   TestTVDownloadCategoryHealth
   TestTVDownloadToJournaledImport
   TestTVEpisodeSearchHTTP
+  TestTVEpisodeUpgrade
+  TestTVEpisodeUpgradeFormat
+  TestTVEpisodeUpgradePreservesSharedFile
+  TestTVEpisodeUpgradePropers
+  TestTVEpisodeUpgradeRefusesLateEqualAndWorse
+  TestTVEpisodeUpgradeReservedAcrossFold
+  TestTVEpisodeUpgradeRevalidatesHoldsAndRaces
   TestTVEpisodeWorkflow
   TestTVFailedGrabPromotesFallback
   TestTVFetchPolicy
   TestTVFileHolderQualityEvidence
   TestTVFileWorkGetsLongDeadline
   TestTVFinishedPayloadCanBeBlocked
+  TestTVFoldWakesLanguageHold
   TestTVGrabAndDownloads
   TestTVGrabHoldsSurviveRestart
   TestTVHealthUnconfigured
   TestTVHeldDuplicate
   TestTVImportChecksTargetBeforePlacement
   TestTVImportConflictKeepsExistingFile
+  TestTVImportKeepCompletedPreservesSource
   TestTVImportKeepsFileThatAppearsDuringCopy
   TestTVImportKeepsRetryableFailures
   TestTVImportLastAttemptInRiver
@@ -533,15 +576,24 @@
   TestTVMonitoringRootRejectsOverlap
   TestTVNamingSchemesHTTP
   TestTVOpenAPIExposureMatchesLiveRoutes
+  TestTVPackBlockNotificationRetry
+  TestTVPackBlockedRetryAcrossFold
   TestTVPackCompletionFencesAndRollback
+  TestTVPackContentChecks
+  TestTVPackImportAdoptsLegacyPublishedStage
   TestTVPackImportLeavesCatalogWritable
   TestTVPackImportPartialRestoreReplay
   TestTVPackImportRefusalFails
   TestTVPackImportRefusals
+  TestTVPackImportStartupRecovery
+  TestTVPackJournalDefersFold
+  TestTVPackRechecksContentBeforeResumingSavedPlan
+  TestTVPackRefreshesRecordedEpisodes
   TestTVPackReservationStatusHTTP
   TestTVPackRetryImportCompetingHTTP
   TestTVPackRetryObservationHTTP
   TestTVPackRetryRefusalsHTTP
+  TestTVPackSubmissionAcrossFoldUsesEvidence
   TestTVPackWorkerPriorMarkerAndSpentIntent
   TestTVPackWorkerRecovery
   TestTVPackWorkerRevalidatesBeforeAdd
@@ -554,6 +606,7 @@
   TestTVRequestPlan
   TestTVRequestSlotBackfill
   TestTVRestartProcess
+  TestTVRetireCleanKeepsOnlyCopyWhenPublicationDisappears
   TestTVRootMarkerHealth
   TestTVRootStartsDegraded
   TestTVRootStartupRefusals
@@ -567,6 +620,8 @@
   TestTVTorrentClaimNeedsClient
   TestTVTorrentDownloadToJournaledImport
   TestTVTorrentProcessingHoldReleasesToTheJournal
+  TestTVUpgradeRSSPackGain
+  TestTVUpgradeSearchRejectsPacksWithCoveredGain
   TestTVVanishedGrabResolvesHolds
   TestTorrentActivityBody
   TestTorrentAddUsesTypedPayloads
@@ -594,6 +649,7 @@
   TestTorrentTargetChangeAfterIntentBeforeAdd
   TestTorrentTargetKeepsClientsApart
   TestTorrentTargetsSeparateNewModes
+  TestTrackerEgress
   TestTransmissionDaemonAdapter
   TestTransmissionDaemonLifecycle
   TestTransmissionLifecycle
@@ -602,6 +658,7 @@
   TestTransmissionRestartAfterLostAddResponse
   TestTransmissionSettingsRoundTrip
   TestUnavailableFeedHoldsExpireFromFirstSeen
+  TestUnavailableReleaseRedownload
   TestUncleanShutdownMarker
   TestUpgradeFromAB28FB1WithoutRootFoldersIsRefused
   TestUpstreamNeedsURLAndKey
@@ -610,6 +667,11 @@
   TestUserFailTorrent
   TestUserIgnoreTorrentKeepsSeeding
   TestUserRemoveTorrent
+  TestVideoPolicyEditRefusesGrabFromOlderSnapshot
+  TestVideoPolicyEditResolvesMovieHold
+  TestVideoPolicyEditResolvesTVHolds
+  TestVideoPolicyEditTenThousandHolds
+  TestVideoPolicyFacts
   TestWorkerTimeoutByAction
 [internal/domain/acquisition]
   TestIndexerClassifiesErrorsWithoutCredentials
@@ -812,6 +874,7 @@
   TestSourceValidate
   TestValidate
 [internal/domain/acquisition/egress]
+  TestTrackerHTTPUsesEgress
 [internal/domain/acquisition/feedmatch]
 [internal/domain/acquisition/irc]
   TestBaselineDefinitionsValidate
@@ -897,6 +960,7 @@
 [internal/domain/downloads]
   TestBlackholeMaximumAgeWaitsForRecovery
   TestClientSnapshotRecoveryUsesObservationClock
+  TestDetachedTitleHonoursSeedObligation
   TestDownloadHealthPhaseCeilings
   TestDownloadHealthRestartAndResolution
   TestDownloadHealthStartsUnknownClockOnFirstObservation
@@ -1250,6 +1314,20 @@
   TestJWKSRefresh
 [internal/domain/identity/oidc/oidctest]
 [internal/domain/importing]
+  TestCaseOnlyFolderRenameReplaysEachCheckpoint
+  TestDeletionCheckpointChild
+  TestDeletionRecoversEachCheckpoint
+  TestDeletionRecoveryFailureDoesNotBlockRecyclePurge
+  TestDeletionRecoveryWaitsForLiveMutation
+  TestDeliberateFileDeletion
+  TestImportJournalDoesNotLockRootWhileCopying
+  TestImportJournalKeepsPolicyAfterRootMove
+  TestLibraryMutationCompensatesPermanentFailure
+  TestLibraryMutationResumesAfterRootReturns
+  TestLibraryMutationRetainsFilesBeforeRecord
+  TestPruneFinishedImportOpsPreservesDownloadEvidence
+  TestRenameCheckpointChild
+  TestRenameReplaysEachCheckpoint
 [internal/domain/importing/fileclass]
   TestOf
 [internal/domain/importing/metadatawriter]
@@ -1274,6 +1352,8 @@
   TestCommitRejectsLibraryAliases
   TestCopyFallbackIsCounted
   TestExplicitMethodsOverrideMode
+  TestJournalReadsOnlyNewPayloadAndChangedPublication
+  TestLibraryRenameReadsNoContent
   TestMutatingPlacementNeverLinks
   TestPackPrivateFileMethods
   TestPackPublishRechecksPreparedPlacement
@@ -1281,11 +1361,15 @@
   TestReleaseKeepsNonEmptySourceDirectory
   TestReleaseRenamesAndCleansSource
   TestRenameNoReplace
+  TestRenameSourceUsesOwnedStageAfterIdentityChanges
   TestReplayAfterInterruptedAndCompletedCopy
   TestRetainPrefersReflink
   TestRetireStepsReplay
   TestScanAndPathBoundaries
   TestTorrentPlacementRetainsSource
+  TestUndoCaseOnlyRenameAfterPublication
+  TestUndoRenameKeepsLastCopiesAndReportsUnverifiedPublication
+  TestWitnessReadsContentOnlyToRevalidateChangedIdentity
 [internal/domain/importing/recycle]
   TestPlanAndMoveToReplay
   TestRetireCopiesAcrossFilesystems
@@ -1307,6 +1391,7 @@
   TestSingleMovieSidecars
   TestTVHints
 [internal/domain/library/lists]
+[internal/domain/library/monitoring]
 [internal/domain/library/movieavailability]
   TestMovieAvailabilityReleaseDatesAndFallback
 [internal/domain/library/probe]
@@ -1317,6 +1402,7 @@
   TestImportListValidation
   TestIntentTransitions
   TestListIntentReactivation
+  TestRemovePopulatedTitle
   TestRemoveTitle
   TestRetractImportLists
   TestTitlesWithoutActiveIntent
@@ -1376,6 +1462,7 @@
   TestTVIntervals
 [internal/domain/metadata/repo]
   TestCreateTVEpisodeFromAirSchedule
+  TestFoldCatalogueReferences
   TestTMDbTermsDeadlineAndPurge
   TestTVDBAiringReleaseAt
   TestTVDBCountryZonesLoad
@@ -1397,6 +1484,7 @@
   TestLiveTMDb
   TestLiveValidateTMDb
   TestMalformedResponse
+  TestMovieReplacementIsReportedWithoutFollowing
   TestMovieSearchExcludesAdult
   TestPurgeDocumentDropsTVContentRatings
   TestPurgeDocumentKeepsIdentityAndDropsDescriptions
@@ -1474,6 +1562,7 @@
   TestValueEdgesKeepDashAndUnderscore
   TestWrappers
 [internal/domain/naming/service]
+  TestAutomaticRenamePathIndex
 [internal/domain/notifications]
 [internal/domain/profiles]
 [internal/domain/profiles/merge]
@@ -1574,6 +1663,7 @@
   TestPcdResetAfterUpstreamRefresh
   TestPcdResetValidationAndRollback
   TestPcdUnlink
+  TestPcdUnlinkRepointsDelays
 [internal/domain/profiles/validate]
   TestCheckEditMatchesMergeEdit
   TestCheckEditPassesThroughPathErrors
@@ -1616,6 +1706,7 @@
 [internal/domain/releaseparser/arr]
   TestEngineJSON
   TestEngineSentinels
+  TestTVCutoffFactsUseFullParserQuality
 [internal/domain/releaseparser/arr/movie]
   FuzzDashGroupStart
   FuzzMovieParse
@@ -1648,8 +1739,10 @@
 [internal/domain/releaseparser/arr/tv]
   FuzzMatchCoverage
   FuzzTVParse
+  TestAmbiguousDailyDate
   TestCoverageExcludesSingleEpisode
   TestDailyNamesStayOutOfStandardMatching
+  TestDailyTitleEndingInYear
   TestIntegerFollowsDotNet
   TestMatchCoverage
   TestMatchCoverageSyntheticCorpus
@@ -1731,6 +1824,7 @@
   TestUnsupportedFieldsCarryNoValueOrTarget
 [internal/kinds/movie]
   TestMovieChangePlannerWith5000Movies
+  TestMovieIdentityFoldAndRelink
   TestMovieMetadataNotFoundAnd200DayOutage
   TestMovieRefreshFollowsAdoptionTitleAndYearOnceTheyMatchTMDb
 [internal/kinds/movie/catalog]
@@ -1738,6 +1832,7 @@
   TestCreateMovieWithoutRoot
   TestUpgradeOldCatalogForAdoption
 [internal/kinds/tv]
+  TestTVDailyIndexerQueries
   TestTVPayloadClaims
   TestTVPayloadDailyClaims
 [internal/kinds/tv/catalog]
@@ -1766,6 +1861,7 @@
   TestIngestTVSeriesIsAtomic
   TestIngestTVSeriesRefusesChanges
   TestIngestTVSeriesRefusesMergedID
+  TestLateFollowMembersAreHeld
   TestNewTVTitleNeedsExplicitType
   TestPlannerChangeFeeds
   TestQueueTVSearch
@@ -1794,11 +1890,17 @@
   TestTVAcquisitionEligibility
   TestTVAddPathsRecordIntents
   TestTVFileLinksSeveralEpisodes
+  TestTVIdentityChildRedirectPublishesSeriesRekey
+  TestTVIdentityDeletionAndRekey
+  TestTVIdentityFold
+  TestTVIdentityFold1000EpisodesSQLite
   TestTVImportJournalIsWrittenOnce
   TestTVLibraryAndScopedTitles
   TestTVObservationSharesFenceAndQueue
+  TestTVPackClaimRefusesCoveredGain
   TestTVPackGrabExclusionAndRollback
   TestTVPackGrabLogicalBackup
+  TestTVStubCompletionExpandsFollowWithoutLateHold
   TestTrackAndRefresh
   TestXEMPreservesPriorMappings
   TestXEMRejectsMappingAcrossRenumber
@@ -2010,6 +2112,7 @@
   TestNotificationScriptReceivesEnvelopeAndRestrictedEnvironment
   TestNotificationUsesAssignedProxyOverDefault
   TestNotificationWebhookRetryAndRestart
+  TestPackRefreshRetriesAfterRestart
   TestRefreshBatchedThroughRoute
   TestRefreshDrivers
   TestStagedRequestTemplateRendering
@@ -2120,6 +2223,7 @@
 [internal/platform/storage]
   TestBackupPublishesDurablyWithoutReplacing
   TestPublishAndSyncDir
+  TestSQLiteCloseUnlocksInheritedFile
   TestSQLiteConformanceWriterLockAndBusy
   TestSQLiteWriterLockAndRestore
 [internal/platform/store]
@@ -2128,6 +2232,7 @@
   TestBlackholeUpgradeOldDownload
   TestCatalogFileConstraints
   TestCatalogFilesMigrationIsExpandOnly
+  TestCatalogIdentityPopulatedUpgrade
   TestCatalogSubtitleUpgrade
   TestChangeCursorRoundTrip
   TestChangeLogSQLiteOrderAuditAndBounds
@@ -2144,7 +2249,9 @@
   TestEphemeralChangesSkipTheLog
   TestEvaluationUpgradeFrom6a2d30e
   TestExpandOnlyMigration
+  TestForeignKeyDeleteActions
   TestIdentitySettingsMigrationFromPreviousSchema
+  TestImportOpMigrationPreservesInFlightLegacyEvidence
   TestIndexerMigrationFromSharedBase
   TestIndexerNextSlotDropUpgrade
   TestIndexerTablesDropIsPrereleaseException
@@ -2266,6 +2373,7 @@
 [internal/platform/store/ent/identity]
 [internal/platform/store/ent/identitysettings]
 [internal/platform/store/ent/importlist]
+[internal/platform/store/ent/importop]
 [internal/platform/store/ent/importreasonpolicy]
 [internal/platform/store/ent/indexer]
 [internal/platform/store/ent/indexerdiscoveredrelease]
@@ -2321,6 +2429,7 @@
 [internal/platform/store/ent/predicate]
 [internal/platform/store/ent/proberesult]
 [internal/platform/store/ent/processingrule]
+[internal/platform/store/ent/profilegeneration]
 [internal/platform/store/ent/profilescore]
 [internal/platform/store/ent/qualityprofile]
 [internal/platform/store/ent/qualitysize]
@@ -2403,6 +2512,7 @@
 {"section":"river.kind","value":"indexer_dispatch"}
 {"section":"river.kind","value":"indexer_evaluate_rss"}
 {"section":"river.kind","value":"indexer_rss"}
+{"section":"river.kind","value":"library.rename_metadata"}
 {"section":"river.kind","value":"library_scan"}
 {"section":"river.kind","value":"login_throttle_prune"}
 {"section":"river.kind","value":"mapping_dataset_update"}
@@ -2417,6 +2527,7 @@
 {"section":"river.kind","value":"pcd_schedule"}
 {"section":"river.kind","value":"pcd_sync"}
 {"section":"river.kind","value":"pending_resolve"}
+{"section":"river.kind","value":"profile_holds_changed"}
 {"section":"river.kind","value":"request_fulfil"}
 {"section":"river.kind","value":"search_queue_dispatch"}
 {"section":"river.kind","value":"tv_import_recovery"}
@@ -2628,6 +2739,7 @@
 {"section":"settings.key","value":"recycle_bin_settings.id"}
 {"section":"settings.key","value":"recycle_bin_settings.path"}
 {"section":"settings.key","value":"recycle_bin_settings.retention_days"}
+{"section":"settings.key","value":"recycle_bin_settings.unmonitor_on_delete"}
 {"section":"settings.key","value":"recycle_bin_settings.updated_at"}
 {"section":"metrics.process","value":{"name":"bonnyread_acquisition_irc_announces_total","type":"COUNTER","help":"IRC announces handed off on this node by outcome: new, seen or failed (ACQ-140).","labels":["network","outcome"]}}
 {"section":"metrics.process","value":{"name":"bonnyread_acquisition_irc_network_up","type":"GAUGE","help":"1 while this node holds the IRC network's lease and is connected (ACQ-139).","labels":["network"]}}

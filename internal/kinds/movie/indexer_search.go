@@ -39,7 +39,7 @@ func (work searchAttempt) searchManaged(ctx context.Context, movie *catalogrow.M
 	if work.job.Args.Automatic {
 		mode = evaluate.Automatic
 	}
-	eval, err := LoadEvaluation(ctx, work.service.engine, work.service.store.Catalog, movie, mode)
+	eval, err := loadEvaluationSnapshot(ctx, work.service.engine, work.service.store.Catalog, movie, mode)
 	if err != nil {
 		return err
 	}

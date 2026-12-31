@@ -23,11 +23,13 @@ func RequestTargetRedownloads(ctx context.Context, db *store.Store, tx *store.Tx
 	}
 	queued := false
 	for _, target := range targets {
-		if target.Outcome == downloadtarget.OutcomeImported || target.Outcome == downloadtarget.OutcomeNotWanted {
+		if target.Outcome == downloadtarget.OutcomeImported || target.Outcome == downloadtarget.OutcomeNotWanted ||
+			target.Outcome == downloadtarget.OutcomeSuperseded {
 			continue
 		}
 		recent, err := tx.Catalog.Download.Query().Where(download.PhaseEQ(download.PhaseFailed), download.FailedAtGT(now.Add(-RedownloadWindow)),
-			download.HasTargetsWith(downloadtarget.ItemIDEQ(target.ItemID), downloadtarget.SlotDefinitionIDEQ(target.SlotDefinitionID))).Count(ctx)
+			download.HasTargetsWith(downloadtarget.ItemIDEQ(target.ItemID), downloadtarget.SlotDefinitionIDEQ(target.SlotDefinitionID),
+				downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded))).Count(ctx)
 		if err != nil {
 			return err
 		}

@@ -36,6 +36,8 @@ type DownloadTarget struct {
 	Outcome downloadtarget.Outcome `json:"outcome,omitempty"`
 	// Reason holds the value of the "reason" field.
 	Reason *string `json:"reason,omitempty"`
+	// ReplacementTitle holds the value of the "replacement_title" field.
+	ReplacementTitle *string `json:"replacement_title,omitempty"`
 	// MediaFileID holds the value of the "media_file_id" field.
 	MediaFileID *int64 `json:"media_file_id,omitempty"`
 	// RootFolderID holds the value of the "root_folder_id" field.
@@ -133,7 +135,7 @@ func (*DownloadTarget) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case downloadtarget.FieldID, downloadtarget.FieldItemID, downloadtarget.FieldItemSlotID, downloadtarget.FieldMediaFileID:
 			values[i] = new(sql.NullInt64)
-		case downloadtarget.FieldDownloadID, downloadtarget.FieldSlotDefinitionID, downloadtarget.FieldOutcome, downloadtarget.FieldReason, downloadtarget.FieldRootFolderID, downloadtarget.FieldLibraryPath:
+		case downloadtarget.FieldDownloadID, downloadtarget.FieldSlotDefinitionID, downloadtarget.FieldOutcome, downloadtarget.FieldReason, downloadtarget.FieldReplacementTitle, downloadtarget.FieldRootFolderID, downloadtarget.FieldLibraryPath:
 			values[i] = new(sql.NullString)
 		case downloadtarget.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -194,6 +196,13 @@ func (_m *DownloadTarget) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Reason = new(string)
 				*_m.Reason = value.String
+			}
+		case downloadtarget.FieldReplacementTitle:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field replacement_title", values[i])
+			} else if value.Valid {
+				_m.ReplacementTitle = new(string)
+				*_m.ReplacementTitle = value.String
 			}
 		case downloadtarget.FieldMediaFileID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -308,6 +317,11 @@ func (_m *DownloadTarget) String() string {
 	builder.WriteString(", ")
 	if v := _m.Reason; v != nil {
 		builder.WriteString("reason=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.ReplacementTitle; v != nil {
+		builder.WriteString("replacement_title=")
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")

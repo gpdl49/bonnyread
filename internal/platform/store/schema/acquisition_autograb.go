@@ -111,6 +111,7 @@ func (GrabDecision) Fields() []ent.Field {
 		field.JSON("rank_key", model.RankKey{}).Optional().Immutable(),
 		field.Int64("profile_id").Optional().Nillable().Immutable(),
 		field.Int64("profile_version").Optional().Nillable().Immutable(),
+		field.Int64("profile_generation").NonNegative().Default(0).Immutable(),
 		field.Int64("slot_version").Immutable(),
 		field.Time("until").Optional().Nillable().Immutable(),
 		field.String("download_id").Optional().Nillable().Immutable(),

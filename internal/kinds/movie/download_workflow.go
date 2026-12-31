@@ -301,9 +301,14 @@ func (work *DownloadAttempt) RecordAndFollow(ctx context.Context, row *ent.Downl
 					if block {
 						failed = downloads.BlocklistDownload(ctx, tx, row, observation.Detail)
 					}
-					if failed == nil && work.Job.Args.Requester == "" {
-						// Automatic grabs search again (DLD-089 step 4).
-						failed = work.ports.RedownloadTargets(ctx, tx, row.ID, time.Now().UTC())
+					if failed == nil {
+						retry := work.Job.Args.Requester == ""
+						if !retry {
+							retry, failed = downloads.IsReplacement(ctx, tx, row.ID)
+						}
+						if failed == nil && retry {
+							failed = work.ports.RedownloadTargets(ctx, tx, row.ID, time.Now().UTC())
+						}
 					}
 				}
 				if failed != nil {
@@ -441,7 +446,7 @@ func (work *DownloadAttempt) ImportFile(ctx context.Context) error {
 	}
 	upgrade.Apply(ctx, root.ID, &effect)
 	effect.BeforeCopy = downloads.ImportSpaceCheck(work.ports.AvailableBytes, effect.Fingerprint.Size, reserve)
-	transfer, err := work.placeImport(ctx, root, work.roots.Adoption(), effect, upgrade)
+	transfer, err := work.placeImport(ctx, row, root, work.roots.Adoption(), effect, upgrade)
 	if errors.Is(err, downloads.ErrMinimumFreeSpace) {
 		return work.refuseMovieImport(ctx, row, downloads.ErrMinimumFreeSpace.Error(), true)
 	}
@@ -555,6 +560,9 @@ func (work *DownloadAttempt) Reindex(ctx context.Context) error {
 	work.roots.RLock()
 	defer work.roots.RUnlock()
 	movie, err := catalogrow.MovieByID(ctx, work.db.Catalog, work.Job.Args.ItemID)
+	if ent.IsNotFound(err) {
+		return river.JobCancel(err)
+	}
 	if err != nil {
 		return err
 	}

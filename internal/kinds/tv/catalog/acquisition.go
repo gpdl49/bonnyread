@@ -61,8 +61,8 @@ func FinishTVSearch(ctx context.Context, tx *store.Tx, id string, result tvsearc
 // created the download. Repeating the active selection returns its row, even
 // if the slot has since become ineligible. The caller evaluates the release,
 // and its NZB URL must not contain the indexer's API key.
-func ClaimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release model.Release) (*ent.Download, bool, error) {
-	return claimTVGrab(ctx, tx, itemSlotID, release, nil)
+func ClaimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release model.Release, replacing ...int64) (*ent.Download, bool, error) {
+	return claimTVGrab(ctx, tx, itemSlotID, release, nil, replacing)
 }
 
 // TVTorrentClaim is the torrent part of a TV grab: the selected client's
@@ -75,14 +75,14 @@ type TVTorrentClaim struct {
 
 // ClaimTVTorrentGrab is ClaimTVGrab for a managed torrent release. The new
 // Download records the client target and seed obligation with its target.
-func ClaimTVTorrentGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release model.Release, torrent TVTorrentClaim) (*ent.Download, bool, error) {
+func ClaimTVTorrentGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release model.Release, torrent TVTorrentClaim, replacing ...int64) (*ent.Download, bool, error) {
 	if release.Protocol != model.ProtocolTorrent || torrent.Target == "" {
 		return nil, false, store.ErrTVReleaseInvalid
 	}
-	return claimTVGrab(ctx, tx, itemSlotID, release, &torrent)
+	return claimTVGrab(ctx, tx, itemSlotID, release, &torrent, replacing)
 }
 
-func claimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release model.Release, torrent *TVTorrentClaim) (*ent.Download, bool, error) {
+func claimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release model.Release, torrent *TVTorrentClaim, replacing []int64) (*ent.Download, bool, error) {
 	indexerID, ok := downloadrow.TVReleaseIndexer(release)
 	if torrent != nil {
 		indexerID, ok = tvTorrentReleaseIndexer(release)
@@ -92,7 +92,7 @@ func claimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release mo
 	}
 	// A season pack of the same release is not this grab's Download (D30).
 	prior, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(release.ID), downloadrow.NotTVPack(),
-		download.HasTargetsWith(downloadtarget.ItemSlotIDEQ(itemSlotID))).Only(ctx)
+		download.HasTargetsWith(downloadtarget.ItemSlotIDEQ(itemSlotID), downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded))).First(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, false, err
 	}
@@ -105,7 +105,7 @@ func claimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release mo
 		}
 		return prior, false, nil
 	}
-	if err := reserveTVSlot(ctx, tx, itemSlotID); err != nil {
+	if err := reserveTVSlot(ctx, tx, itemSlotID, replacing); err != nil {
 		return nil, false, err
 	}
 	id, err := uuid.NewV7()
@@ -113,7 +113,7 @@ func claimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release mo
 		return nil, false, err
 	}
 	create := tx.Catalog.Download.Create().SetID(id.String()).
-		SetReleaseID(release.ID).SetIndexerID(indexerID).SetReleaseTitle(release.Title).SetNzbURL(release.NZBURL)
+		SetReleaseID(release.ID).SetIndexerID(indexerID).SetReleaseTitle(release.Title).SetNzbURL(release.NZBURL).SetReleaseMetadata(release.Metadata)
 	if release.SizeBytes > 0 {
 		create.SetReleaseSizeBytes(release.SizeBytes)
 	}
@@ -134,14 +134,18 @@ func claimTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, release mo
 
 // reserveTVSlot checks that a slot may take a new grab and locks it: the
 // slot lock serializes grabs of the slot before the busy check.
-func reserveTVSlot(ctx context.Context, tx *store.Tx, itemSlotID int64) error {
+func reserveTVSlot(ctx context.Context, tx *store.Tx, itemSlotID int64, replacing []int64) error {
 	if err := checkTVSlotAcquirable(ctx, tx, itemSlotID); err != nil {
 		return err
 	}
 	if err := downloadrow.LockItemSlots(ctx, tx.Catalog, itemSlotID); err != nil {
 		return err
 	}
-	busy, err := tx.Catalog.DownloadTarget.Query().Where(downloadrow.InFlightTargets(itemSlotID)).Exist(ctx)
+	query := tx.Catalog.DownloadTarget.Query().Where(downloadrow.InFlightTargets(itemSlotID))
+	if len(replacing) != 0 {
+		query.Where(downloadtarget.IDNotIn(replacing...))
+	}
+	busy, err := query.Exist(ctx)
 	if err != nil {
 		return err
 	}
@@ -158,9 +162,9 @@ func reserveTVSlot(ctx context.Context, tx *store.Tx, itemSlotID int64) error {
 // Download, which is returned. It returns nil when there is nothing to
 // attach to; the caller then claims a new grab with ClaimTVGrab. The slot
 // must be acquirable and free, as for a new grab.
-func AttachTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, releaseID string) (*ent.Download, error) {
+func AttachTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, releaseID string, replacing ...int64) (*ent.Download, error) {
 	targeted, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID),
-		download.HasTargetsWith(downloadtarget.ItemSlotIDEQ(itemSlotID))).Exist(ctx)
+		download.HasTargetsWith(downloadtarget.ItemSlotIDEQ(itemSlotID), downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded))).Exist(ctx)
 	if err != nil || targeted {
 		return nil, err
 	}
@@ -170,7 +174,7 @@ func AttachTVGrab(ctx context.Context, tx *store.Tx, itemSlotID int64, releaseID
 	if err != nil || !open {
 		return nil, err
 	}
-	if err := reserveTVSlot(ctx, tx, itemSlotID); err != nil {
+	if err := reserveTVSlot(ctx, tx, itemSlotID, replacing); err != nil {
 		return nil, err
 	}
 	row, added, err := downloadrow.AttachDownloadTargets(ctx, tx.Catalog, releaseID, itemSlotID)

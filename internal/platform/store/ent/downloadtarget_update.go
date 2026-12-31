@@ -64,6 +64,26 @@ func (_u *DownloadTargetUpdate) ClearReason() *DownloadTargetUpdate {
 	return _u
 }
 
+// SetReplacementTitle sets the "replacement_title" field.
+func (_u *DownloadTargetUpdate) SetReplacementTitle(v string) *DownloadTargetUpdate {
+	_u.mutation.SetReplacementTitle(v)
+	return _u
+}
+
+// SetNillableReplacementTitle sets the "replacement_title" field if the given value is not nil.
+func (_u *DownloadTargetUpdate) SetNillableReplacementTitle(v *string) *DownloadTargetUpdate {
+	if v != nil {
+		_u.SetReplacementTitle(*v)
+	}
+	return _u
+}
+
+// ClearReplacementTitle clears the value of the "replacement_title" field.
+func (_u *DownloadTargetUpdate) ClearReplacementTitle() *DownloadTargetUpdate {
+	_u.mutation.ClearReplacementTitle()
+	return _u
+}
+
 // SetMediaFileID sets the "media_file_id" field.
 func (_u *DownloadTargetUpdate) SetMediaFileID(v int64) *DownloadTargetUpdate {
 	_u.mutation.SetMediaFileID(v)
@@ -243,6 +263,12 @@ func (_u *DownloadTargetUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if _u.mutation.ReasonCleared() {
 		_spec.ClearField(downloadtarget.FieldReason, field.TypeString)
 	}
+	if value, ok := _u.mutation.ReplacementTitle(); ok {
+		_spec.SetField(downloadtarget.FieldReplacementTitle, field.TypeString, value)
+	}
+	if _u.mutation.ReplacementTitleCleared() {
+		_spec.ClearField(downloadtarget.FieldReplacementTitle, field.TypeString)
+	}
 	if value, ok := _u.mutation.RootFolderID(); ok {
 		_spec.SetField(downloadtarget.FieldRootFolderID, field.TypeString, value)
 	}
@@ -346,6 +372,26 @@ func (_u *DownloadTargetUpdateOne) SetNillableReason(v *string) *DownloadTargetU
 // ClearReason clears the value of the "reason" field.
 func (_u *DownloadTargetUpdateOne) ClearReason() *DownloadTargetUpdateOne {
 	_u.mutation.ClearReason()
+	return _u
+}
+
+// SetReplacementTitle sets the "replacement_title" field.
+func (_u *DownloadTargetUpdateOne) SetReplacementTitle(v string) *DownloadTargetUpdateOne {
+	_u.mutation.SetReplacementTitle(v)
+	return _u
+}
+
+// SetNillableReplacementTitle sets the "replacement_title" field if the given value is not nil.
+func (_u *DownloadTargetUpdateOne) SetNillableReplacementTitle(v *string) *DownloadTargetUpdateOne {
+	if v != nil {
+		_u.SetReplacementTitle(*v)
+	}
+	return _u
+}
+
+// ClearReplacementTitle clears the value of the "replacement_title" field.
+func (_u *DownloadTargetUpdateOne) ClearReplacementTitle() *DownloadTargetUpdateOne {
+	_u.mutation.ClearReplacementTitle()
 	return _u
 }
 
@@ -557,6 +603,12 @@ func (_u *DownloadTargetUpdateOne) sqlSave(ctx context.Context) (_node *Download
 	}
 	if _u.mutation.ReasonCleared() {
 		_spec.ClearField(downloadtarget.FieldReason, field.TypeString)
+	}
+	if value, ok := _u.mutation.ReplacementTitle(); ok {
+		_spec.SetField(downloadtarget.FieldReplacementTitle, field.TypeString, value)
+	}
+	if _u.mutation.ReplacementTitleCleared() {
+		_spec.ClearField(downloadtarget.FieldReplacementTitle, field.TypeString)
 	}
 	if value, ok := _u.mutation.RootFolderID(); ok {
 		_spec.SetField(downloadtarget.FieldRootFolderID, field.TypeString, value)

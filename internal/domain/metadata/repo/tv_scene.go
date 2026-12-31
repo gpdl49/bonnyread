@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"strconv"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -15,7 +14,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/xem"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 )
 
 type SceneMappingSource interface {
@@ -51,7 +49,7 @@ type sceneSnapshot struct {
 
 func readSceneSnapshot(ctx context.Context, tx *store.Tx, tvdbID int64) (sceneSnapshot, error) {
 	var result sceneSnapshot
-	series, err := tx.Catalog.ExternalID.Query().Where(externalid.And(externalid.ProviderEQ("tvdb"), externalid.NamespaceEQ("series"), externalid.ValueEQ(strconv.FormatInt(tvdbID, 10))), externalid.StateEQ(externalid.StateActive)).
+	series, err := tx.Catalog.ExternalID.Query().Where(catalogrow.TVDBIdentity("series", tvdbID)).
 		QueryEntity().Where(entity.KindEQ(entity.KindSeries), entity.CatalogStateEQ(entity.CatalogStateComplete)).Only(ctx)
 	if err != nil {
 		return result, err

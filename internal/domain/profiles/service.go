@@ -33,7 +33,6 @@ type Service struct {
 type HoldResolvers struct {
 	Movie func(context.Context, *store.Tx, *ent.PendingGrabQuery) error
 	TV    func(context.Context, *store.Tx, *ent.PendingGrabQuery) error
-	Slots func(context.Context, *store.Tx, ...string) error
 }
 
 type Sources struct {
@@ -63,6 +62,7 @@ func (app *Service) Register(r *registry.Registrar) error {
 		registry.Job(r, &pcdDefaultsWorker{app: app}, registry.JobOptions{Schedule: &defaults}),
 		registry.Job(r, &pcdPublishWorker{app: app}, unscheduled),
 		registry.Job(r, &pcdExtensionWorker{app: app}, unscheduled),
+		registry.Job(r, &holdChangeWorker{app: app}, unscheduled),
 	)
 }
 

@@ -45,6 +45,8 @@ const (
 	FieldProfileID = "profile_id"
 	// FieldProfileVersion holds the string denoting the profile_version field in the database.
 	FieldProfileVersion = "profile_version"
+	// FieldProfileGeneration holds the string denoting the profile_generation field in the database.
+	FieldProfileGeneration = "profile_generation"
 	// FieldSlotVersion holds the string denoting the slot_version field in the database.
 	FieldSlotVersion = "slot_version"
 	// FieldUntil holds the string denoting the until field in the database.
@@ -90,6 +92,7 @@ var Columns = []string{
 	FieldRankKey,
 	FieldProfileID,
 	FieldProfileVersion,
+	FieldProfileGeneration,
 	FieldSlotVersion,
 	FieldUntil,
 	FieldDownloadID,
@@ -124,6 +127,10 @@ var (
 	DefaultQuality string
 	// DefaultScore holds the default value on creation for the "score" field.
 	DefaultScore int
+	// DefaultProfileGeneration holds the default value on creation for the "profile_generation" field.
+	DefaultProfileGeneration int64
+	// ProfileGenerationValidator is a validator for the "profile_generation" field. It is called by the builders before save.
+	ProfileGenerationValidator func(int64) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 )
@@ -243,6 +250,11 @@ func ByProfileID(opts ...sql.OrderTermOption) OrderOption {
 // ByProfileVersion orders the results by the profile_version field.
 func ByProfileVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldProfileVersion, opts...).ToFunc()
+}
+
+// ByProfileGeneration orders the results by the profile_generation field.
+func ByProfileGeneration(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProfileGeneration, opts...).ToFunc()
 }
 
 // BySlotVersion orders the results by the slot_version field.

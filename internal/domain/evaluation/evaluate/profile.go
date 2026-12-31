@@ -131,6 +131,13 @@ func Compile(engine releaseparser.Engine, p Profile, formats []customformat.Form
 	return c, c.formats.Problems(), nil
 }
 
+// WithEngine binds the immutable rules to the caller's parsing engine.
+func (c *Compiled) WithEngine(engine releaseparser.Engine) *Compiled {
+	view := *c
+	view.engine = engine
+	return &view
+}
+
 // QualityIndex returns the item index of a quality, or -1 when the profile
 // does not list it. Qualities in one group share an index.
 func (c *Compiled) QualityIndex(id string) int {

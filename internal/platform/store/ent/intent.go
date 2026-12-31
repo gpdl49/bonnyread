@@ -60,6 +60,8 @@ type Intent struct {
 	ListEntryRef *string `json:"list_entry_ref,omitempty"`
 	// DeclineReason holds the value of the "decline_reason" field.
 	DeclineReason *string `json:"decline_reason,omitempty"`
+	// WithdrawalReason holds the value of the "withdrawal_reason" field.
+	WithdrawalReason *string `json:"withdrawal_reason,omitempty"`
 	// DecidedAt holds the value of the "decided_at" field.
 	DecidedAt *time.Time `json:"decided_at,omitempty"`
 	// WithdrawnAt holds the value of the "withdrawn_at" field.
@@ -234,7 +236,7 @@ func (*Intent) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case intent.FieldID, intent.FieldEntityID, intent.FieldItemID, intent.FieldQuotaUnits, intent.FieldTitleID, intent.FieldImportListID, intent.FieldFollowID:
 			values[i] = new(sql.NullInt64)
-		case intent.FieldOrigin, intent.FieldStatus, intent.FieldTargetKey, intent.FieldSlotDefinitionID, intent.FieldPreset, intent.FieldListEntryRef, intent.FieldDeclineReason, intent.FieldRequestedBy, intent.FieldDecidedBy, intent.FieldWithdrawnBy, intent.FieldFulfilmentRootID:
+		case intent.FieldOrigin, intent.FieldStatus, intent.FieldTargetKey, intent.FieldSlotDefinitionID, intent.FieldPreset, intent.FieldListEntryRef, intent.FieldDeclineReason, intent.FieldWithdrawalReason, intent.FieldRequestedBy, intent.FieldDecidedBy, intent.FieldWithdrawnBy, intent.FieldFulfilmentRootID:
 			values[i] = new(sql.NullString)
 		case intent.FieldCreatedAt, intent.FieldUpdatedAt, intent.FieldDecidedAt, intent.FieldWithdrawnAt, intent.FieldFulfilledAt:
 			values[i] = new(sql.NullTime)
@@ -367,6 +369,13 @@ func (_m *Intent) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DeclineReason = new(string)
 				*_m.DeclineReason = value.String
+			}
+		case intent.FieldWithdrawalReason:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field withdrawal_reason", values[i])
+			} else if value.Valid {
+				_m.WithdrawalReason = new(string)
+				*_m.WithdrawalReason = value.String
 			}
 		case intent.FieldDecidedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -589,6 +598,11 @@ func (_m *Intent) String() string {
 	builder.WriteString(", ")
 	if v := _m.DeclineReason; v != nil {
 		builder.WriteString("decline_reason=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.WithdrawalReason; v != nil {
+		builder.WriteString("withdrawal_reason=")
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")

@@ -386,6 +386,7 @@ func TestTVEpisodeUpgradeFormat(t *testing.T) {
 		user := httpapi.WithPrincipal(ctx, access.Principal{UserID: "fixture-owner", Grants: []string{"*"}, CredentialKind: access.CredentialSession})
 		format, err := f.app.CreateCustomFormat(user, gen.CustomFormatInput{Name: "Preferred encode", Conditions: []gen.CustomFormatCondition{
 			{Name: "x265", Type: gen.CustomFormatConditionTypeReleaseTitle, Required: true, Patterns: &[]string{`\bx265\b`}},
+			{Name: "French audio", Type: gen.CustomFormatConditionTypeLanguage, Required: true, Values: &[]string{"fr"}},
 		}})
 		f.must(err)
 		setEpisodeUpgradeProfile(f.tvImportFixture, "WEBDL-720p", 10)
@@ -400,6 +401,7 @@ func TestTVEpisodeUpgradeFormat(t *testing.T) {
 			t.Fatalf("CF backlog: %+v", set)
 		}
 		candidate := tvUpgradeOffer(f, pendinggrab.SourceAutomatic, "Harbor.Signal.S01E02.720p.WEB-DL.x265-QUAY", now)
+		candidate.Release.Attributes = map[string]string{"language": "fra"}
 		res, err := offerEpisodeUpgrade(f, ctx, grabdecision.SourceAutomatic, now, candidate)
 		f.must(err)
 		if len(res.Grabbed) != 1 {

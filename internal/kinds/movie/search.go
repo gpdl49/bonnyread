@@ -9,6 +9,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -16,6 +17,7 @@ import (
 
 // Search owns movie search and grab jobs and their transaction operations.
 type Search struct {
+	rules            evaluation.CompiledRules
 	store            *store.Store
 	engine           releaseparser.Engine
 	managed          *managed.Service

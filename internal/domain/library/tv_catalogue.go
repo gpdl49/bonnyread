@@ -43,6 +43,9 @@ type TVEpisode struct {
 	AirDate        *string
 	ReleaseAt      *time.Time
 	Monitored      bool
+	SearchHold     bool
+	ItemSlotID     *int64
+	FileIDs        []int64
 	Coverage       *itemslot.Coverage
 	Wanted         bool
 }

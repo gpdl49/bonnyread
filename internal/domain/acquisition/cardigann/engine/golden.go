@@ -1186,6 +1186,14 @@ func toRelease(base *url.URL, fields map[string]string, typed typedFields, c gol
 		}
 		r.Attributes["magneturl"] = magnet
 	}
+	for _, name := range []string{"language", "languages", "uploader", "announcetype", "releaseorigin", "trackertags"} {
+		if value := strings.TrimSpace(fields[name]); value != "" {
+			if r.Attributes == nil {
+				r.Attributes = map[string]string{}
+			}
+			r.Attributes[name] = value
+		}
+	}
 	for _, name := range []string{"seeders", "leechers"} {
 		if value, ok := fields[name]; ok {
 			n, err := strconv.ParseUint(value, 10, 64)

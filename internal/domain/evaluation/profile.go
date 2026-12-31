@@ -25,7 +25,7 @@ import (
 
 const anyDomain = "*"
 
-func CompileProfileForDomain(ctx context.Context, engine releaseparser.Engine, client *ent.Client, row *ent.QualityProfile, domain string) (*evaluate.Compiled, error) {
+func compileProfileForDomain(ctx context.Context, engine releaseparser.Engine, client *ent.Client, row *ent.QualityProfile, domain string) (*evaluate.Compiled, error) {
 	scoreRows, err := client.ProfileScore.Query().Where(profilescore.QualityProfileIDEQ(row.ID),
 		profilescore.DomainIn(domain, anyDomain)).WithCustomFormat().All(ctx)
 	if err != nil {
@@ -82,7 +82,9 @@ func EvaluateRelease(id, indexerID string, release acquisition.Release) evaluate
 	r := evaluate.Release{
 		ID: id, Title: release.Title, IndexerID: indexerID, Protocol: string(release.Protocol),
 		Size: release.Size, PublishedAt: release.PublishedAt, IndexerPriority: release.Priority,
-		Seeders: attributeInt(release.Attributes, "seeders"), Leechers: -1,
+		Seeders: attributeInt(release.Attributes, "seeders"), Leechers: attributeInt(release.Attributes, "leechers"),
+		IndexerTags: release.IndexerTags, IndexerDefinition: release.IndexerDefinition, MultiLanguages: release.MultiLanguages,
+		Languages: languageValues(release.Attributes["languages"]),
 	}
 	if r.Protocol == "" {
 		r.Protocol = string(model.ProtocolUsenet)
@@ -90,7 +92,10 @@ func EvaluateRelease(id, indexerID string, release acquisition.Release) evaluate
 	if r.Protocol == string(model.ProtocolTorrent) {
 		r.InfoHash = NormalInfoHash(release.Attributes["infohash"])
 	}
-	if peers := attributeInt(release.Attributes, "peers"); peers >= 0 && r.Seeders >= 0 {
+	if len(r.Languages) == 0 {
+		r.Languages = languageValues(release.Attributes["language"])
+	}
+	if peers := attributeInt(release.Attributes, "peers"); r.Leechers < 0 && peers >= 0 && r.Seeders >= 0 {
 		r.Leechers = max(peers-r.Seeders, 0)
 	}
 	for _, provider := range []string{"imdb", "tmdb"} {
@@ -99,6 +104,9 @@ func EvaluateRelease(id, indexerID string, release acquisition.Release) evaluate
 		}
 	}
 	managed.AnnounceRelease(&r, release.Attributes)
+	if r.Category == "" && len(release.Categories) == 1 {
+		r.Category = strconv.Itoa(release.Categories[0])
+	}
 	return r
 }
 

@@ -75,7 +75,7 @@ func (s *Search) FulfilRequestedMovie(ctx context.Context, tx *store.Tx, row *en
 			return err
 		}
 	}
-	if !row.SearchOnFulfil {
+	if !row.SearchOnFulfil || slot.SearchHold {
 		return nil
 	}
 	availability, err := movieavailability.ForItem(ctx, tx.Catalog, slot.ItemID, slot.TitleSlotID, s.clock())

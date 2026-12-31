@@ -105,6 +105,11 @@ func ProfileVersion(v int64) predicate.GrabDecision {
 	return predicate.GrabDecision(sql.FieldEQ(FieldProfileVersion, v))
 }
 
+// ProfileGeneration applies equality check predicate on the "profile_generation" field. It's identical to ProfileGenerationEQ.
+func ProfileGeneration(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldEQ(FieldProfileGeneration, v))
+}
+
 // SlotVersion applies equality check predicate on the "slot_version" field. It's identical to SlotVersionEQ.
 func SlotVersion(v int64) predicate.GrabDecision {
 	return predicate.GrabDecision(sql.FieldEQ(FieldSlotVersion, v))
@@ -728,6 +733,46 @@ func ProfileVersionIsNil() predicate.GrabDecision {
 // ProfileVersionNotNil applies the NotNil predicate on the "profile_version" field.
 func ProfileVersionNotNil() predicate.GrabDecision {
 	return predicate.GrabDecision(sql.FieldNotNull(FieldProfileVersion))
+}
+
+// ProfileGenerationEQ applies the EQ predicate on the "profile_generation" field.
+func ProfileGenerationEQ(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldEQ(FieldProfileGeneration, v))
+}
+
+// ProfileGenerationNEQ applies the NEQ predicate on the "profile_generation" field.
+func ProfileGenerationNEQ(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldNEQ(FieldProfileGeneration, v))
+}
+
+// ProfileGenerationIn applies the In predicate on the "profile_generation" field.
+func ProfileGenerationIn(vs ...int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldIn(FieldProfileGeneration, vs...))
+}
+
+// ProfileGenerationNotIn applies the NotIn predicate on the "profile_generation" field.
+func ProfileGenerationNotIn(vs ...int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldNotIn(FieldProfileGeneration, vs...))
+}
+
+// ProfileGenerationGT applies the GT predicate on the "profile_generation" field.
+func ProfileGenerationGT(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldGT(FieldProfileGeneration, v))
+}
+
+// ProfileGenerationGTE applies the GTE predicate on the "profile_generation" field.
+func ProfileGenerationGTE(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldGTE(FieldProfileGeneration, v))
+}
+
+// ProfileGenerationLT applies the LT predicate on the "profile_generation" field.
+func ProfileGenerationLT(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldLT(FieldProfileGeneration, v))
+}
+
+// ProfileGenerationLTE applies the LTE predicate on the "profile_generation" field.
+func ProfileGenerationLTE(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldLTE(FieldProfileGeneration, v))
 }
 
 // SlotVersionEQ applies the EQ predicate on the "slot_version" field.

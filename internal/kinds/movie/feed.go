@@ -9,6 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/feedmatch"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -29,6 +30,7 @@ type movieFeedOffer struct {
 }
 
 func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredRelease, links map[string]string) (*managed.PreparedDiscovered, error) {
+	ctx = evaluation.WithCompiledRules(ctx, &s.rules)
 	ctx, engine := releaseparser.WithFeedCache(ctx, s.engine)
 	var names []string
 	var refs []feedmatch.Ref
@@ -108,11 +110,14 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 	var plans []moviePlan
 	evaluated := 0
 	for _, movie := range movies {
+		if movie.SearchHold {
+			continue
+		}
 		if !movie.Monitored || !slices.ContainsFunc(byMovie[movie.ID], func(offer movieFeedOffer) bool { return offer.parsed.Year == movie.Year }) {
 			continue
 		}
 		evaluated++
-		eval, err := LoadEvaluation(ctx, engine, db, movie, evaluate.RSS)
+		eval, err := loadEvaluationSnapshot(ctx, engine, db, movie, evaluate.RSS)
 		if err != nil {
 			return nil, err
 		}

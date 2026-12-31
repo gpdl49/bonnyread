@@ -2,7 +2,6 @@ package tv
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -29,6 +28,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
@@ -38,10 +38,12 @@ import (
 
 type SeasonEvaluation struct {
 	engine       releaseparser.Engine
+	profileGen   int64
 	daily        dailyDates
 	dailyAired   map[int]bool
 	rootID       string
 	tvdbID       int64
+	providerIDs  []string
 	compiled     *evaluate.Compiled
 	Target       evaluate.Target
 	options      evaluate.Options
@@ -57,19 +59,13 @@ type SeasonEvaluation struct {
 func (s *Search) loadSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotID, seasonID int64, now time.Time) (*SeasonEvaluation, error) {
 	// Finish the catalog snapshot before contacting any indexer. All candidates
 	// in the batch must see the same episode numbering and incumbents.
-	tx, err := catalog.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelSerializable})
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	snapshot, err := s.ReadSeasonEvaluation(ctx, tx.Client(), titleSlotID, seasonID, now, "")
-	if err != nil {
-		return nil, err
-	}
-	return snapshot, tx.Commit()
+	return evaluation.ReadSnapshot(ctx, catalog, func(snapshot *ent.Client) (*SeasonEvaluation, error) {
+		return s.ReadSeasonEvaluation(ctx, snapshot, titleSlotID, seasonID, now, "")
+	})
 }
 
 func (s *Search) ReadSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotID, seasonID int64, now time.Time, ownGrabID string) (*SeasonEvaluation, error) {
+	ctx = evaluation.WithCompiledRules(ctx, &s.rules)
 	placement, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(titleSlotID), titleslot.HasTitleWith(
 		title.KindEQ(title.KindSeries), title.MediaKindEQ(title.MediaKindTv))).WithTitle().Only(ctx)
 	if err != nil {
@@ -125,13 +121,30 @@ func (s *Search) ReadSeasonEvaluation(ctx context.Context, catalog *ent.Client, 
 	if err != nil {
 		return nil, err
 	}
-	snapshot := &SeasonEvaluation{engine: engine,
-		rootID: placement.RootFolderID, tvdbID: tvdbID, compiled: compiled, placement: placement,
+	original, err := originalSeriesLanguage(ctx, catalog, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	generation, err := evaluation.ProfileGeneration(ctx, catalog)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := catalog.ExternalID.Query().Where(externalid.EntityIDEQ(seriesID), externalid.ProviderEQ("tvdb"),
+		externalid.NamespaceEQ("series")).Select(externalid.FieldValue).Strings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	snapshot := &SeasonEvaluation{engine: engine, profileGen: generation,
+		rootID: placement.RootFolderID, tvdbID: tvdbID, providerIDs: ids, compiled: compiled, placement: placement,
 		Offer: model.TVPackOffer{TitleSlotID: placement.ID, SeasonID: season.ID, SeasonNumber: number, TVDBID: tvdbID,
 			RootID: placement.RootFolderID, RootPath: root.Path, Path: placement.Path, SlotDefinitionID: placement.SlotDefinitionID, QualityProfileID: placement.QualityProfileID},
-		Target: evaluate.Target{Season: &evaluate.SeasonTarget{SeriesTitle: series.Edges.Entity.Title, SeriesYear: valueOf(series.Edges.Entity.Year), Aliases: aliases, Season: number, Pack: pack}},
+		Target: evaluate.Target{Item: facts.Item{OriginalLanguage: original}, Season: &evaluate.SeasonTarget{SeriesTitle: series.Edges.Entity.Title, SeriesYear: valueOf(series.Edges.Entity.Year), Aliases: aliases, Season: number, Pack: pack}},
 	}
 	if snapshot.options, err = EpisodeEvaluationOptions(ctx, catalog, placement, now); err != nil {
+		return nil, err
+	}
+	snapshot.Target.Delay, err = LoadDelayPolicy(ctx, catalog, placement)
+	if err != nil {
 		return nil, err
 	}
 	snapshot.Target.SizeDefinitions, err = profiles.MovieSizeDefinitions(ctx, catalog)
@@ -195,7 +208,7 @@ func (snapshot *SeasonEvaluation) loadEpisodes(ctx context.Context, catalog *ent
 	if err != nil {
 		return err
 	}
-	slots, err := catalog.ItemSlot.Query().Where(itemslot.TitleSlotIDEQ(placement.ID),
+	slots, err := catalog.ItemSlot.Query().Where(itemslot.TitleSlotIDEQ(placement.ID), itemslot.SearchHoldEQ(false),
 		itemslot.SlotDefinitionIDEQ(placement.SlotDefinitionID), itemslot.HasItemWith(item.ContainerIDEQ(seasonID), item.KindEQ(item.KindEpisode))).All(ctx)
 	if err != nil {
 		return err
@@ -236,7 +249,7 @@ func (snapshot *SeasonEvaluation) loadEpisodes(ctx context.Context, catalog *ent
 			totalRuntime += runtime
 			knownRuntimes++
 		}
-		episode := evaluate.SeasonEpisode{Episode: number,
+		episode := evaluate.SeasonEpisode{Title: row.Title, Episode: number,
 			Aired: row.ReleaseAt != nil && !row.ReleaseAt.Add(time.Duration(runtime)*time.Minute).After(now)}
 		if slot := byItem[row.ID]; slot != nil {
 			episode.Monitored = slot.Monitored
@@ -269,7 +282,7 @@ func (snapshot *SeasonEvaluation) loadIncumbents(ctx context.Context, catalog *e
 	for id := range slotEpisodes {
 		slotIDs = append(slotIDs, id)
 	}
-	incumbents, err := loadTVIncumbents(ctx, snapshot.engine, catalog, slotIDs, ownGrabID)
+	incumbents, err := loadTVIncumbents(ctx, snapshot.engine, catalog, slotIDs, ownGrabID, snapshot.Target.Item)
 	if err != nil {
 		return err
 	}
@@ -292,9 +305,10 @@ func (inc tvIncumbents) wasImported(release evaluate.Release) bool { return inc.
 // loadTVIncumbents takes the same snapshot for an individual episode and
 // season-based selection. Ignore a pack revalidating itself, or a manual
 // replay of the same in-flight release. Imported releases still deduplicate.
-func loadTVIncumbents(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, slotIDs []int64, own string) (tvIncumbents, error) {
+func loadTVIncumbents(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, slotIDs []int64, own string, language facts.Item) (tvIncumbents, error) {
 	out := tvIncumbents{bySlot: make(map[int64][]evaluate.Incumbent), shared: make(map[int64]bool), imported: make(map[string]bool)}
 	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDIn(slotIDs...),
+		downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded),
 		downloadtarget.HasDownloadWith(download.PhaseNotIn(download.PhaseFailed, download.PhaseAbandoned))).
 		WithDownload().Order(downloadtarget.ByDownloadID(), downloadtarget.ByItemSlotID()).All(ctx)
 	if err != nil {
@@ -305,8 +319,9 @@ func loadTVIncumbents(ctx context.Context, engine releaseparser.Engine, catalog 
 		if row.Phase == download.PhaseImported {
 			out.imported[row.ReleaseID] = true
 		} else if target.Outcome == downloadtarget.OutcomePending && row.ID != own && row.ReleaseID != own {
-			out.bySlot[target.ItemSlotID] = append(out.bySlot[target.ItemSlotID], evaluate.NewIncumbent(engine, "tv", evaluate.InFlight, row.ID,
-				row.ReleaseTitle, valueOf(row.CreatedAt), facts.Item{}))
+			holder := evaluate.NewIncumbent(engine, "tv", evaluate.InFlight, row.ID, row.ReleaseTitle, valueOf(row.CreatedAt), language)
+			importing.ApplyDownloadEvidence(&holder, row, time.Now())
+			out.bySlot[target.ItemSlotID] = append(out.bySlot[target.ItemSlotID], holder)
 		}
 	}
 
@@ -326,7 +341,7 @@ func loadTVIncumbents(ctx context.Context, engine releaseparser.Engine, catalog 
 	for _, file := range files {
 		batch = append(batch, file)
 	}
-	holders, err := importing.FileHolders(ctx, engine, catalog, batch, "tv")
+	holders, err := importing.FileHolders(ctx, engine, catalog, batch, "tv", language)
 	if err != nil {
 		return out, err
 	}

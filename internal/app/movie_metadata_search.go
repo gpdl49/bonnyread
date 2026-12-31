@@ -10,7 +10,7 @@ import (
 
 // The fixture harness can assemble App with only the services a call uses.
 func (app *App) movieCatalogue() *movie.Catalogue {
-	return movie.NewCatalogue(app.managed.LegacyIndexer, app.metadataSources.TMDb(), app.managed.QueueItemSearch, app.clock)
+	return movie.NewCatalogue(app.store.Catalog, app.managed.LegacyIndexer, app.metadataSources.TMDb(), app.managed.QueueItemSearch, app.clock)
 }
 
 func movieProblem(err error) error {

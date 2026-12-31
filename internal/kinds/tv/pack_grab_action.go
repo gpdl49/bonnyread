@@ -5,6 +5,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 
 	"context"
 	"encoding/json"
@@ -59,11 +60,17 @@ func (s *Search) GrabSeasonPack(ctx context.Context, tx *store.Tx, job *rivertyp
 	row, created, err := s.PreparePackGrabTx(ctx, tx, PackRecommendationRef{
 		JobID: job.ID, SearchCreatedAt: job.CreatedAt, ReleaseID: candidateID,
 	}, principal)
+	if errors.Is(err, ErrPackTargetsChanged) || errors.Is(err, downloads.ErrPackPartialReplacement) {
+		return downloads.PackReservation{}, workflow.CommitGrabRefusal(packGrabProblem(err))
+	}
 	if err != nil {
 		return downloads.PackReservation{}, packGrabProblem(err)
 	}
 	if created {
 		if err := PublishDownload(ctx, tx, row, "created"); err != nil {
+			return downloads.PackReservation{}, err
+		}
+		if err := notifyPack(ctx, tx, row.ID, contract.Grabbed, principal.UserID); err != nil {
 			return downloads.PackReservation{}, err
 		}
 	}
@@ -87,7 +94,7 @@ func packGrabProblem(err error) error {
 		return problem(http.StatusConflict, "conflict", tvcatalog.ErrTVPackCoveredGain.Error())
 	case errors.Is(err, ErrPackUnavailable):
 		return problem(http.StatusNotFound, "not_found", "Season pack candidate not found.")
-	case errors.Is(err, ErrPackStale):
+	case errors.Is(err, ErrPackStale), errors.Is(err, ErrPackTargetsChanged):
 		return problem(http.StatusConflict, "conflict", "The season pack offer changed. Search the season again.")
 	case errors.Is(err, ErrPackRestored):
 		return problem(http.StatusConflict, "conflict", "This season pack was restored without its release link.")

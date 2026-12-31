@@ -4,17 +4,61 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/customformat"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
+
+func TestPcdUnlinkRepointsDelays(t *testing.T) {
+	eachEngine(t, func(t *testing.T, config store.DatabaseConfig) {
+		ctx := t.Context()
+		s := openTestStore(t, ctx, t.TempDir(), config)
+		client := s.Catalog
+		client.PcdDatabase.Create().SetName("Local").SetShortName("local").SetKind(pcddatabase.KindLocal).SetWritable(true).ExecX(ctx)
+		db, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Upstream", ShortName: "up", RepoURL: "https://example.test/db"})
+		pcdCheck(t, err)
+		delay := func(name string) PcdPullDoc {
+			return refDoc(t, merge.AggregateDelayProfile, name, map[string]string{
+				"protocol": `{"preferred_protocol":"prefer_usenet"}`, "usenet_delay": "3", "torrent_delay": "10",
+			})
+		}
+		applyPull(t, s, db, "c1", nil, delay("Title"), delay("Profile"), delay("Slot"))
+		find := func(name string) int64 {
+			return client.DelayProfile.Query().Where(delayprofile.Name(name)).OnlyIDX(ctx)
+		}
+		profile := client.QualityProfile.Create().SetName("Mine").
+			SetItems([]model.QualityProfileItem{{Name: "Bluray-1080p", Qualities: []string{"Bluray-1080p"}, Allowed: true}}).
+			SetCutoff("Bluray-1080p").SetDelayProfileID(find("up/Profile")).SaveX(ctx)
+		root := client.RootFolder.Create().SetID("movie-root").SetPath(t.TempDir()).SetMarker(uuid.New()).SetMediaKind(rootfolder.MediaKindMovie).SaveX(ctx)
+		slot := storetest.SeedMovieSlot(t, client, "Movie", root.ID, "main")
+		client.TitleSlot.UpdateOneID(slot.TitleSlotID).SetQualityProfileID(profile.ID).SetDelayProfileOverrideID(find("up/Title")).ExecX(ctx)
+		link := client.DelaySlot.Create().SetMediaKind("movie").SetSlot("main").SetDelayProfileID(find("up/Slot")).SaveX(ctx)
+		var inUse *ErrPcdDatabaseInUse
+		if _, err := s.UnlinkPcdDatabase(ctx, db, false); !errors.As(err, &inUse) || len(inUse.Referrers) != 3 {
+			t.Fatalf("unlink without moving the three delays = %v", err)
+		}
+		result, err := s.UnlinkPcdDatabase(ctx, db, true)
+		pcdCheck(t, err)
+		gotTitle := client.TitleSlot.GetX(ctx, slot.TitleSlotID).DelayProfileOverrideID
+		gotProfile := client.QualityProfile.GetX(ctx, profile.ID).DelayProfileID
+		gotSlot := client.DelaySlot.GetX(ctx, link.ID).DelayProfileID
+		if len(result.Moved) != 3 || gotTitle == nil || *gotTitle != find("local/Title") ||
+			gotProfile == nil || *gotProfile != find("local/Profile") || gotSlot != find("local/Slot") {
+			t.Fatalf("delay references after unlink: title %v, profile %v, slot %d, moved %v", gotTitle, gotProfile, gotSlot, result.Moved)
+		}
+	})
+}
 
 // PRF-013: an unused database unlinks outright; a used one is refused with
 // its referrers, or moves its in-use entities (with their closure) to

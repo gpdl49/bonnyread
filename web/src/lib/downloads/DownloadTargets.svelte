@@ -96,7 +96,7 @@
           <strong>{row.releaseTitle}</strong>
           <dl class="facts">
             <dt>Target</dt><dd>{outcomeLabels[row.outcome]}{#if row.reason} (<code>{row.reason}</code>){/if}</dd>
-            {#if row.detail}<dt>Detail</dt><dd><code>{row.detail}</code></dd>{/if}
+            {#if row.detail}<dt>Detail</dt><dd>{#if row.outcome === 'superseded'}{row.detail}{:else}<code>{row.detail}</code>{/if}</dd>{/if}
             <dt>Failures in 24 h</dt><dd>{row.recentFailures}</dd>
           </dl>
           {#if mayRedownload && row.redownloadable}

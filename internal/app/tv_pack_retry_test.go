@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -108,6 +109,8 @@ func TestTVPackImportStartupRecovery(t *testing.T) {
 							t.Fatalf("unrecorded target %d: %s", target.ID, target.Outcome)
 						}
 					}
+					wantDownloadNotice(t, s.Catalog, f.pack.ID, contract.ManualInteraction,
+						"Episode 2: Imported", "Episode 3: Imported", "Episode 4: Not imported. The import ran out of retries.")
 					path := filepath.Join(f.library, filepath.FromSlash(first.LibraryPath))
 					content, err := os.ReadFile(path)
 					if err != nil || string(content) != tvImportContent {

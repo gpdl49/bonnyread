@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
@@ -237,7 +238,7 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 		if err != nil || len(files) == 0 {
 			return nil, "", err
 		}
-		code, err := upgradeRejection(ctx, engine, catalog, itemSlotID, row.ReleaseTitle, files)
+		code, err := upgradeRejection(ctx, engine, catalog, itemSlotID, row, files)
 		if err != nil || code != "" {
 			return nil, code, err
 		}
@@ -276,7 +277,7 @@ func PlanUpgrade(ctx context.Context, db *store.Store, engine releaseparser.Engi
 			return nil, importpipeline.AlreadyImported, nil
 		}
 		err = db.Transact(ctx, func(tx *store.Tx) error {
-			if err := checkFence(ctx, tx); err != nil {
+			if err := FenceDownloadVersion(checkFence, row.ID, row.Version)(ctx, tx); err != nil {
 				return err
 			}
 			if err := tx.Catalog.DownloadTarget.Update().Where(downloadtarget.IDEQ(target.ID),
@@ -378,9 +379,7 @@ func slotFiles(ctx context.Context, catalog *ent.Client, itemSlotID int64) ([]*e
 // TVFileEvidenceName follows the imported file ID so a rename never hides
 // the original release name or associates it with a different file.
 func TVFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, filePath string) (string, error) {
-	imported, err := client.Download.Query().Where(download.PhaseEQ(download.PhaseImported),
-		download.ReleaseTitleNEQ(""), download.HasTargetsWith(downloadtarget.MediaFileIDEQ(fileID))).
-		Order(ent.Desc(download.FieldID)).First(ctx)
+	imported, err := importedFileRelease(ctx, client, fileID)
 	if err == nil {
 		return imported.ReleaseTitle, nil
 	}
@@ -391,17 +390,53 @@ func TVFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, f
 	return strings.TrimSuffix(name, path.Ext(name)), nil
 }
 
+func importedFileRelease(ctx context.Context, client *ent.Client, fileID int64) (*ent.Download, error) {
+	return client.Download.Query().Where(download.PhaseEQ(download.PhaseImported),
+		download.ReleaseTitleNEQ(""), download.HasTargetsWith(downloadtarget.MediaFileIDEQ(fileID))).
+		Order(ent.Desc(download.FieldID)).First(ctx)
+}
+
+// ApplyDownloadEvidence overlays the same acquisition evidence on an imported
+// file and on a download in flight. A rename cannot rewrite its languages.
+func ApplyDownloadEvidence(holder *evaluate.Incumbent, row *ent.Download, now time.Time) {
+	if row == nil || row.ReleaseMetadata == nil {
+		return
+	}
+	meta := row.ReleaseMetadata
+	protocol := model.ProtocolUsenet
+	if row.TorrentTarget != "" {
+		protocol = model.ProtocolTorrent
+	}
+	var size int64
+	if row.ReleaseSizeBytes != nil {
+		size = *row.ReleaseSizeBytes
+	}
+	var indexer string
+	if row.IndexerID != nil {
+		indexer = *row.IndexerID
+	}
+	release := evaluation.EvaluateRelease(row.ReleaseID, indexer, acquisition.Release{
+		Protocol: protocol, PublishedAt: meta.PublishedAt, Attributes: meta.Attributes, Size: size,
+		IndexerTags: meta.IndexerTags, IndexerDefinition: meta.IndexerDefinition,
+	})
+	release.Languages = meta.Languages
+	evaluate.ApplyReleaseFacts(&holder.Facts, release, now)
+	if original := meta.OriginalLanguage; original != "" {
+		holder.Facts.OriginalLanguage = cond.Is(original)
+	}
+}
+
 // FileHolder uses the same release-name and probe evidence as a TV rescan.
 func FileHolder(ctx context.Context, engine releaseparser.Engine, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
-	var name string
+	var row *ent.Download
 	if mediaKind == "tv" {
 		var err error
-		name, err = TVFileEvidenceName(ctx, client, f.ID, f.Path)
-		if err != nil {
+		row, err = importedFileRelease(ctx, client, f.ID)
+		if err != nil && !ent.IsNotFound(err) {
 			return evaluate.Incumbent{}, err
 		}
 	}
-	return makeFileHolder(engine, f, mediaKind, name, probe.Cached(ctx, client, f)), nil
+	return makeFileHolder(engine, f, mediaKind, row, probe.Cached(ctx, client, f), facts.Item{}), nil
 }
 
 // ApplyTVFileQuality uses the named release's source and modifier when
@@ -443,7 +478,7 @@ func ApplyTVFileQuality(holder *evaluate.Incumbent, stored string, info *library
 // upgradeRejection compares the release with each present file of the slot
 // under the slot's profile (IMP-032): every file must be beaten. A slot
 // without a usable profile keeps its file (AlreadyImported).
-func upgradeRejection(ctx context.Context, engine releaseparser.Engine, client *ent.Client, itemSlotID int64, releaseTitle string, files []*ent.CatalogFile) (importpipeline.Code, error) {
+func upgradeRejection(ctx context.Context, engine releaseparser.Engine, client *ent.Client, itemSlotID int64, row *ent.Download, files []*ent.CatalogFile) (importpipeline.Code, error) {
 	slot, err := client.ItemSlot.Query().Where(itemslot.IDEQ(itemSlotID)).
 		WithTitleSlot(func(q *ent.TitleSlotQuery) { q.WithTitle() }).Only(ctx)
 	if err != nil {
@@ -470,12 +505,15 @@ func upgradeRejection(ctx context.Context, engine releaseparser.Engine, client *
 		return importpipeline.FileQuality{Quality: holder.Quality.Quality, QualityRank: compiled.QualityIndex(holder.Quality.Quality),
 			RevisionVersion: holder.Quality.Revision.Version, RevisionReal: holder.Quality.Revision.Real, Score: score}
 	}
-	candidate := quality(evaluate.NewIncumbent(engine, mediaKind, evaluate.InFlight, "", releaseTitle, time.Time{}, facts.Item{}))
+	newHolder := evaluate.NewIncumbent(engine, mediaKind, evaluate.InFlight, row.ID, row.ReleaseTitle, time.Time{}, facts.Item{})
+	ApplyDownloadEvidence(&newHolder, row, time.Now())
+	candidate := quality(newHolder)
+	holders, err := FileHolders(ctx, engine, client, files, mediaKind)
+	if err != nil {
+		return "", err
+	}
 	for _, f := range files {
-		holder, err := FileHolder(ctx, engine, client, f, mediaKind)
-		if err != nil {
-			return "", err
-		}
+		holder := holders[f.ID]
 		if r, rejected := importpipeline.UpgradeRejection(quality(holder), candidate); rejected {
 			return r.Code, nil
 		}

@@ -19,6 +19,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
@@ -31,8 +33,8 @@ import (
 
 func SeriesRecord(ctx context.Context, catalog *ent.Client, seriesID int64) (*ent.ExternalID, error) {
 	row, err := catalog.ExternalID.Query().Where(externalid.ProviderEQ(string(tvdb.SourceID)),
-		externalid.NamespaceEQ(string(metadata.Series)), externalid.StateEQ(externalid.StateActive), externalid.EntityIDEQ(seriesID),
-		externalid.HasEntityWith(entity.KindEQ(entity.KindSeries))).WithEntity().Only(ctx)
+		externalid.NamespaceEQ(string(metadata.Series)), externalid.StateNEQ(externalid.StateMerged), externalid.EntityIDEQ(seriesID),
+		externalid.HasEntityWith(entity.KindEQ(entity.KindSeries))).WithEntity().Order(externalid.ByState(), externalid.ByID()).First(ctx)
 	return row, notFound(err, "TV series not found.")
 }
 
@@ -81,14 +83,30 @@ func (s *Catalogue) ReadSeriesDetails(ctx context.Context, seriesID int64) (libr
 		return library.TVSeriesDetails{}, err
 	}
 	byEpisode := make(map[int64]*ent.ItemSlot, len(slots))
+	slotIDs := make([]int64, 0, len(slots))
 	for _, slot := range slots {
 		byEpisode[slot.ItemID] = slot
+		slotIDs = append(slotIDs, slot.ID)
+	}
+	links, err := catalog.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(slotIDs...),
+		catalogfilelink.HasFileWith(catalogfile.StateEQ(catalogfile.StatePresent))).
+		Order(catalogfilelink.ByFileID()).All(ctx)
+	if err != nil {
+		return library.TVSeriesDetails{}, err
+	}
+	filesBySlot := make(map[int64][]int64)
+	for _, link := range links {
+		filesBySlot[link.ItemSlotID] = append(filesBySlot[link.ItemSlotID], link.FileID)
 	}
 	now := s.now()
 	for _, episode := range episodes {
 		if index, ok := bySeason[episode.SeasonID]; ok {
 			season := &result.Seasons[index]
-			season.Episodes = append(season.Episodes, EpisodeView(now, episode.Edges.Item, episode, byEpisode[episode.ID]))
+			view := EpisodeView(now, episode.Edges.Item, episode, byEpisode[episode.ID])
+			if view.ItemSlotID != nil {
+				view.FileIDs = filesBySlot[*view.ItemSlotID]
+			}
+			season.Episodes = append(season.Episodes, view)
 		}
 	}
 	return result, nil
@@ -98,6 +116,9 @@ func (s *Catalogue) RefreshSeries(ctx context.Context, seriesID int64, run func(
 	record, err := SeriesRecord(ctx, s.db.Catalog, seriesID)
 	if err != nil {
 		return library.TVSeriesDetails{}, err
+	}
+	if record.State != externalid.StateActive {
+		return library.TVSeriesDetails{}, problem(http.StatusConflict, "conflict", "This series was removed from TVDB. Re-link it to resume refresh.")
 	}
 	// Manual refresh runs the planner's refresh in the interactive lane
 	// (MET-077) and reschedules the root.
@@ -124,6 +145,10 @@ func (s *Catalogue) RefreshSeries(ctx context.Context, seriesID int64, run func(
 		return library.TVSeriesDetails{}, problem(http.StatusConflict, "conflict", "TVDB metadata conflicts with this series in the catalog.")
 	default:
 		return library.TVSeriesDetails{}, ProviderProblem(result.Err)
+	}
+	survivor, err := metadatarepo.FindIdentity(ctx, s.db.Catalog, "tvdb", "series", record.Value)
+	if err == nil && survivor != nil {
+		seriesID = *survivor.EntityID
 	}
 	return s.ReadSeriesDetails(ctx, seriesID)
 }
@@ -267,6 +292,7 @@ func EpisodeView(now time.Time, row *ent.Item, info *ent.EpisodeInfo, slot *ent.
 		return episode
 	}
 	episode.Monitored = slot.Monitored
+	episode.SearchHold, episode.ItemSlotID = slot.SearchHold, &slot.ID
 	coverage := slot.Coverage
 	episode.Coverage = &coverage
 	titleSlot := slot.Edges.TitleSlot

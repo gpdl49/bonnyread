@@ -58,9 +58,11 @@ func TestTVCatalogTMDbIMDbLink(t *testing.T) {
 		case "/v4/login":
 			fmt.Fprint(w, `{"data":{"token":"invented-token"}}`)
 		case "/v4/series/101/extended":
-			fmt.Fprint(w, `{"data":{"id":101,"name":"The Indigo Ferry"}}`)
+			fmt.Fprint(w, `{"data":{"id":101,"name":"The Indigo Ferry","originalCountry":"usa","airsTime":"20:00",
+				"defaultSeasonType":1,"seasons":[{"id":201,"number":1,"type":{"id":1,"type":"official"}}]}}`)
 		case "/v4/series/101/episodes/default":
-			fmt.Fprint(w, `{"data":{"series":{"id":101},"episodes":[]}}`)
+			fmt.Fprint(w, `{"data":{"series":{"id":101},"episodes":[
+				{"id":301,"seriesId":101,"name":"Pilot","seasonNumber":1,"number":1,"aired":"2021-01-03"}]}}`)
 		case "/3/tv/51":
 			switch calls.Add(1) {
 			case 1:
@@ -70,6 +72,8 @@ func TestTVCatalogTMDbIMDbLink(t *testing.T) {
 			default:
 				w.WriteHeader(http.StatusServiceUnavailable)
 			}
+		case "/3/tv/52":
+			w.WriteHeader(http.StatusServiceUnavailable)
 		default:
 			http.NotFound(w, r)
 		}
@@ -84,15 +88,23 @@ func TestTVCatalogTMDbIMDbLink(t *testing.T) {
 	w := f.call("POST", catalog, `{"metadataId":"tvdb:101"}`, f.owner)
 	f.expect(w, 200, "")
 	series := decode[gen.TVSeries](t, w)
-	for _, status := range []int{200, 200, 503} {
-		f.expect(f.call("POST", catalog, `{"metadataId":"tmdb:51"}`, f.owner), status, "")
+	for range 3 {
+		linked := f.call("POST", catalog, `{"metadataId":"tmdb:51"}`, f.owner)
+		f.expect(linked, http.StatusOK, "")
+		if got := decode[gen.TVSeries](t, linked); got.Id != series.Id {
+			t.Fatalf("known TMDb ID resolved to %s, want %s", got.Id, series.Id)
+		}
 	}
+	if calls.Load() != 1 {
+		t.Fatalf("known TMDb ID made %d provider calls, want one initial lookup", calls.Load())
+	}
+	f.expect(f.call("POST", catalog, `{"metadataId":"tmdb:52"}`, f.owner), http.StatusServiceUnavailable, "provider_unavailable")
 	f.expect(f.call("POST", catalog+"/"+series.Id+"/refresh", "", f.owner), 200, "")
 	link, err := h.core.store.Catalog.ExternalID.Query().Where(externalid.ProviderEQ("imdb"), externalid.NamespaceEQ("series")).WithEntity().Only(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if link.Value != "tt0000051" || link.State != externalid.StateActive || fmt.Sprint(link.Edges.Entity.ID) != series.Id || series.MetadataId != "tvdb:101" || calls.Load() != 3 {
-		t.Fatalf("IMDb link %v, series %+v, TMDb calls %d", link, series, calls.Load())
+	if link.Value != "tt0000051" || link.State != externalid.StateActive || fmt.Sprint(link.Edges.Entity.ID) != series.Id || series.MetadataId != "tvdb:101" {
+		t.Fatalf("IMDb link %v, series %+v", link, series)
 	}
 }

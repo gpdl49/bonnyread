@@ -29,6 +29,8 @@ type MetadataRefresh struct {
 	RootKind string `json:"root_kind,omitempty"`
 	// RootID holds the value of the "root_id" field.
 	RootID string `json:"root_id,omitempty"`
+	// MergeTarget holds the value of the "merge_target" field.
+	MergeTarget *string `json:"merge_target,omitempty"`
 	// EntityID holds the value of the "entity_id" field.
 	EntityID *int64 `json:"entity_id,omitempty"`
 	// ItemID holds the value of the "item_id" field.
@@ -95,7 +97,7 @@ func (*MetadataRefresh) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case metadatarefresh.FieldID, metadatarefresh.FieldEntityID, metadatarefresh.FieldItemID, metadatarefresh.FieldFailures:
 			values[i] = new(sql.NullInt64)
-		case metadatarefresh.FieldRootSource, metadatarefresh.FieldRootKind, metadatarefresh.FieldRootID, metadatarefresh.FieldPolicy, metadatarefresh.FieldPriority:
+		case metadatarefresh.FieldRootSource, metadatarefresh.FieldRootKind, metadatarefresh.FieldRootID, metadatarefresh.FieldMergeTarget, metadatarefresh.FieldPolicy, metadatarefresh.FieldPriority:
 			values[i] = new(sql.NullString)
 		case metadatarefresh.FieldCreatedAt, metadatarefresh.FieldUpdatedAt, metadatarefresh.FieldNextDueAt, metadatarefresh.FieldTermsDeadline, metadatarefresh.FieldLastSuccessAt, metadatarefresh.FieldLastAttemptAt, metadatarefresh.FieldEnqueuedAt:
 			values[i] = new(sql.NullTime)
@@ -149,6 +151,13 @@ func (_m *MetadataRefresh) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field root_id", values[i])
 			} else if value.Valid {
 				_m.RootID = value.String
+			}
+		case metadatarefresh.FieldMergeTarget:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field merge_target", values[i])
+			} else if value.Valid {
+				_m.MergeTarget = new(string)
+				*_m.MergeTarget = value.String
 			}
 		case metadatarefresh.FieldEntityID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -277,6 +286,11 @@ func (_m *MetadataRefresh) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("root_id=")
 	builder.WriteString(_m.RootID)
+	builder.WriteString(", ")
+	if v := _m.MergeTarget; v != nil {
+		builder.WriteString("merge_target=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	if v := _m.EntityID; v != nil {
 		builder.WriteString("entity_id=")

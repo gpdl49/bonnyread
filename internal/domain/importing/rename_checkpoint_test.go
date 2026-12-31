@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"testing"
 
@@ -75,14 +76,34 @@ func TestRenameReplaysEachCheckpoint(t *testing.T) {
 					if engine == "postgres" {
 						dsn = storetest.PostgresDSN(t)
 					}
-					testRenameCheckpoint(t, dsn, stop)
+					testRenameCheckpoint(t, dsn, stop, false)
 				})
 			}
 		})
 	}
 }
 
-func testRenameCheckpoint(t *testing.T, dsn string, stop importop.State) {
+func TestCaseOnlyFolderRenameReplaysEachCheckpoint(t *testing.T) {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
+		t.Skip("requires atomic no-replace directory rename")
+	}
+	for _, engine := range []string{"sqlite", "postgres"} {
+		t.Run(engine, func(t *testing.T) {
+			for _, stop := range []importop.State{importop.StatePlanned, importop.StateStaged, importop.StateTransformed,
+				importop.StateRetired, importop.StateCommitted, importop.StateRecorded, importop.StateCleaned, importop.StateDone} {
+				t.Run(string(stop), func(t *testing.T) {
+					dsn := ""
+					if engine == "postgres" {
+						dsn = storetest.PostgresDSN(t)
+					}
+					testRenameCheckpoint(t, dsn, stop, true)
+				})
+			}
+		})
+	}
+}
+
+func testRenameCheckpoint(t *testing.T, dsn string, stop importop.State, folder bool) {
 	t.Helper()
 	ctx := t.Context()
 	state := t.TempDir()
@@ -108,19 +129,35 @@ func testRenameCheckpoint(t *testing.T, dsn string, stop importop.State) {
 	if err := placement.CreateMarker(root, marker); err != nil {
 		t.Fatal(err)
 	}
-	if err := root.WriteFile("before.mkv", []byte("library media"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	witness, err := placement.ReadWitness(root, "before.mkv")
-	if err != nil {
-		t.Fatal(err)
-	}
 	db.Catalog.RootFolder.Create().SetID("root").SetPath(rootPath).SetMarker(marker).SetMediaKind(rootfolder.MediaKindMovie).ExecX(ctx)
 	fixture := renameCrashFixture{State: state, DSN: dsn, Stop: stop, Plan: ImportOpPlan{
 		RootID: "root", RootPath: rootPath, RootMarker: marker, EffectID: "rename", KeepDir: ".",
-		Moves: []LibraryMove{{From: "before.mkv", To: "after.mkv", Witness: witness,
-			Fingerprint: placement.Fingerprint{Size: witness.Size}}},
 	}}
+	content := map[string]string{"after.mkv": "library media"}
+	pairs := [][2]string{{"before.mkv", "after.mkv"}}
+	if folder {
+		pairs = [][2]string{{"Harbor/Harbor.mkv", "HARBOR/HARBOR.mkv"}, {"Harbor/poster.jpg", "HARBOR/poster.jpg"}}
+		content = map[string]string{"HARBOR/HARBOR.mkv": "library media", "HARBOR/poster.jpg": "artwork"}
+		if err := root.Mkdir("Harbor", 0700); err != nil {
+			t.Fatal(err)
+		}
+		fixture.Plan.RenameFolderFrom, fixture.Plan.RenameFolderTo = "Harbor", "HARBOR"
+		fixture.Plan.RenameFolderKey, err = placement.RenameFolderKey(root, "Harbor")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, pair := range pairs {
+		if err := root.WriteFile(pair[0], []byte(content[pair[1]]), 0600); err != nil {
+			t.Fatal(err)
+		}
+		witness, err := placement.ReadWitness(root, pair[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		fixture.Plan.Moves = append(fixture.Plan.Moves, LibraryMove{From: pair[0], To: pair[1], Witness: witness,
+			Fingerprint: placement.Fingerprint{Size: witness.Size}})
+	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -149,11 +186,19 @@ func testRenameCheckpoint(t *testing.T, dsn string, stop importop.State) {
 	if err := ExecuteLibraryMutation(ctx, db, "rename:1", fixture.Plan, func(string, string) {}, func(*store.Tx) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if content, err := root.ReadFile("after.mkv"); err != nil || string(content) != "library media" {
-		t.Fatalf("publication = %q: %v", content, err)
+	for name, want := range content {
+		if got, err := root.ReadFile(name); err != nil || string(got) != want {
+			t.Fatalf("publication %s = %q: %v", name, got, err)
+		}
 	}
 	entries, err := os.ReadDir(rootPath)
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("library after replay = %v: %v", entries, err)
+	}
+	if folder {
+		files, err := os.ReadDir(filepath.Join(rootPath, "HARBOR"))
+		if exact, exactErr := placement.ExactLibraryEntry(root, "Harbor"); exact || exactErr != nil || err != nil || len(files) != 2 {
+			t.Fatalf("folder after replay = %v: files error = %v, old spelling exists = %v: %v", files, err, exact, exactErr)
+		}
 	}
 }

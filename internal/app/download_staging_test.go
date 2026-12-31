@@ -277,9 +277,7 @@ func TestProcessingHoldTimesOutIntoImportBlocked(t *testing.T) {
 		if eventCount(t, s.app, contract.ProcessingTimedOut) != 1 {
 			t.Fatal("download.processing_timed_out was not published")
 		}
-		if eventCount(t, s.app, contract.ManualInteraction) == 0 {
-			t.Fatal("the timeout did not notify")
-		}
+		wantDownloadNotice(t, s.app.store.Catalog, s.id, contract.ManualInteraction, "Processing timeout.", "fail ignore")
 		blocked, err := s.app.store.Catalog.Blocklist.Query().Count(t.Context())
 		if err != nil || blocked != 0 {
 			t.Fatalf("a processing timeout blocklisted the release: %d, %v", blocked, err)
