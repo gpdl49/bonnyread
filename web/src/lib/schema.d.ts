@@ -7667,6 +7667,11 @@ export interface components {
             unsupportedReason?: string;
             /** Format: uri */
             baseUrl?: string;
+            /**
+             * Format: uri
+             * @description Additional HTTPS origin contacted for credential-free searches.
+             */
+            extraSearchOrigin?: string;
             requiredSettings: components["schemas"]["IndexerCatalogueSetting"][];
         };
         IndexerCatalogueSetting: {
@@ -16052,6 +16057,8 @@ export interface operations {
             query?: {
                 /** @description Case-insensitive substring of the tracker name. */
                 q?: string;
+                /** @description Exact definition identifier. */
+                id?: string;
                 /** @description A language tag or its primary language, such as en. */
                 language?: string;
                 type?: "public" | "semi-private" | "private";

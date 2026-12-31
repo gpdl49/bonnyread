@@ -113,8 +113,8 @@ search:
 	if !slices.Contains(sf.Failures, "request:search:search-url") || !slices.Contains(sf.Failures, "request:rss:search-url") {
 		t.Fatalf("%+v", sf)
 	}
-	offsite := bytes.Replace(def, []byte("'/search/{{ .Keywords }}'"), []byte("'https://api.probe.invalid/{{ .Keywords }}'"), 1)
-	if sf = suiteStages(fileResult{File: "probe.yml"}, offsite); !slices.Contains(sf.Failures, "request:search:off-site-url") {
+	offsite := bytes.Replace(def, []byte("'/search/{{ .Keywords }}'"), []byte("'http://api.probe.invalid/{{ .Keywords }}'"), 1)
+	if sf = suiteStages(fileResult{File: "probe.yml"}, offsite); !slices.Contains(sf.Failures, "request:search:search-origin-https") {
 		t.Fatalf("%+v", sf)
 	}
 	nolink := bytes.Replace(def, []byte("https://probe.invalid/"), []byte("ftp://probe.invalid/"), 1)

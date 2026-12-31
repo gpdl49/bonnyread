@@ -19,6 +19,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
 const (
@@ -47,7 +48,9 @@ type Client struct {
 	Base   *url.URL
 	Config map[string]string // merged settings (Definition.Config)
 	HTTP   Doer
-	Now    func() time.Time
+	// SearchHTTP sends public extra-origin requests without the site session or solver.
+	SearchHTTP Doer
+	Now        func() time.Time
 	// Sleep waits between requests for the definition's requestDelay.
 	Sleep func(context.Context, time.Duration) error
 
@@ -69,6 +72,10 @@ type Client struct {
 func NewClient(def *Definition, base *url.URL, user map[string]string, doer Doer) (*Client, error) {
 	if !isHTTP(base) {
 		return nil, definitionError("base-url")
+	}
+	origins, _ := def.extraSearchOrigins()
+	if origins.extra != nil && sameHost(base, origins.extra) {
+		return nil, refusedHost("search-origin-as-site", origins.extra)
 	}
 	jar, _ := cookiejar.New(nil)
 	c := &Client{Def: def, Base: base, Config: def.Config(base, user), HTTP: doer, jar: jar, Now: time.Now, Sleep: sleep}
@@ -128,13 +135,18 @@ func sameHost(a, b *url.URL) bool {
 	return strings.EqualFold(a.Hostname(), b.Hostname()) && port(a) == port(b)
 }
 
-// do sends a request with the session cookies and follows same-host
-// redirects itself, so cookies set on every hop are kept. Like Torznab
-// downloads, every request stays on the configured site's host: links in a
-// page never send the session, or the egress, to another host.
+// do sends a request to the configured site with its session cookies.
 func (c *Client) do(ctx context.Context, method string, target *url.URL, form url.Values, headers map[string]string, follow bool) (*response, error) {
 	if !isHTTP(target) || !sameHost(target, c.Base) {
-		return nil, definitionError("off-site-url")
+		return nil, c.refuseTarget(target)
+	}
+	return c.doRequest(ctx, method, target, form, headers, follow, false)
+}
+
+func (c *Client) doRequest(ctx context.Context, method string, target *url.URL, form url.Values, headers map[string]string, follow, extra bool) (*response, error) {
+	doer := c.HTTP
+	if extra {
+		doer = c.SearchHTTP
 	}
 	for hop := 0; ; hop++ {
 		var body *strings.Reader
@@ -155,16 +167,21 @@ func (c *Client) do(ctx context.Context, method string, target *url.URL, form ur
 		for k, v := range headers {
 			req.Header.Set(k, v)
 		}
-		for _, cookie := range c.jar.Cookies(target) {
-			req.AddCookie(cookie)
+		if !extra {
+			for _, cookie := range c.jar.Cookies(target) {
+				req.AddCookie(cookie)
+			}
 		}
 		if err := c.waitSlot(ctx); err != nil {
 			return nil, err
 		}
-		resp, err := c.HTTP.Do(req)
+		resp, err := doer.Do(req)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
+			}
+			if extra && errors.Is(err, httpx.ErrDestination) {
+				return nil, refusedHost("search-origin-public", target)
 			}
 			var requestErr *acquisition.RequestError
 			if errors.As(err, &requestErr) {
@@ -185,15 +202,23 @@ func (c *Client) do(ctx context.Context, method string, target *url.URL, form ur
 			resp.Body.Close()
 			return nil, &acquisition.RequestError{Class: "transient"}
 		}
-		c.jar.SetCookies(target, resp.Cookies())
+		if !extra {
+			c.jar.SetCookies(target, resp.Cookies())
+		}
 		data, err := readLimited(resp.Body, maxResponseBytes)
 		resp.Body.Close()
 		if err != nil {
 			return nil, err
 		}
-		if follow && resp.StatusCode >= 300 && resp.StatusCode < 400 && resp.Header.Get("Location") != "" {
+		if (follow || extra) && resp.StatusCode >= 300 && resp.StatusCode < 400 && resp.Header.Get("Location") != "" {
 			next, err := target.Parse(resp.Header.Get("Location"))
-			if err != nil || !isHTTP(next) || !sameHost(next, target) || hop >= maxRedirects {
+			if extra && (err != nil || !sameSearchOrigin(next, target)) {
+				return nil, c.refuseTarget(next)
+			}
+			if extra && hasCredentialInputs(next.Query()) {
+				return nil, refusedHost("search-origin-credentials", next)
+			}
+			if !follow || err != nil || !isHTTP(next) || !sameHost(next, target) || hop >= maxRedirects {
 				return &response{URL: target, Status: resp.StatusCode, Header: resp.Header, Body: data}, nil
 			}
 			if resp.StatusCode != http.StatusTemporaryRedirect && resp.StatusCode != http.StatusPermanentRedirect {
@@ -869,18 +894,33 @@ func (c *Client) renewSession(ctx context.Context, attempt int) error {
 // deduplicated releases. An expired session triggers one fresh login and a
 // retry.
 func (c *Client) Search(ctx context.Context, q Query) ([]acquisition.Release, error) {
-	if err := c.EnsureLogin(ctx); err != nil {
+	plan, err := c.Def.extraSearchOrigins()
+	if err != nil {
+		return nil, err
+	}
+	if err := plan.checkSettings(c.Def, c.Config); err != nil {
 		return nil, err
 	}
 	requests, err := c.Def.SearchRequests(c.Base, q, c.Config, c.now())
 	if err != nil {
 		return nil, err
 	}
+	for _, req := range requests {
+		if err := plan.check(c.Base, req); err != nil {
+			if definitionCode(err) == "off-site-url" {
+				return nil, c.refuseTarget(req.URL)
+			}
+			return nil, err
+		}
+	}
+	if err := c.EnsureLogin(ctx); err != nil {
+		return nil, err
+	}
 	seen := map[string]bool{}
 	var out []acquisition.Release
 	for _, req := range requests {
 		for attempt := 0; ; attempt++ {
-			resp, err := c.do(ctx, req.Method, req.URL, req.Form, req.Header, req.follow)
+			resp, err := c.doSearch(ctx, req, plan.paths[req.Path])
 			if err != nil {
 				return out, err
 			}
@@ -930,12 +970,15 @@ type Payload struct {
 // Download runs the download block for a release's download URL and returns
 // the torrent bytes or a magnet (ACQ-127, ACQ-128).
 func (c *Client) Download(ctx context.Context, raw string) (Payload, error) {
-	if err := c.EnsureLogin(ctx); err != nil {
-		return Payload{}, err
-	}
 	link, err := c.Base.Parse(raw)
 	if err != nil || (!isHTTP(link) && link.Scheme != "magnet") {
 		return Payload{}, definitionError("download-url")
+	}
+	if link.Scheme != "magnet" && !sameHost(link, c.Base) {
+		return Payload{}, c.refuseTarget(link)
+	}
+	if err := c.EnsureLogin(ctx); err != nil {
+		return Payload{}, err
 	}
 	if link.Scheme == "magnet" {
 		return Payload{Magnet: link.String()}, nil
@@ -1083,6 +1126,12 @@ func (c *Client) download(ctx context.Context, link *url.URL) (Payload, error) {
 		return Payload{Magnet: loc}, nil
 	}
 	switch {
+	case resp.Status >= 300 && resp.Status < 400:
+		next, err := resp.URL.Parse(resp.Header.Get("Location"))
+		if err == nil && isHTTP(next) && !sameHost(next, c.Base) {
+			return Payload{}, c.refuseTarget(next)
+		}
+		return Payload{}, &acquisition.RequestError{Class: "definition"}
 	case resp.Status == http.StatusUnauthorized || resp.Status == http.StatusForbidden || c.loginPage(resp, target):
 		if c.Def.login != nil {
 			return Payload{}, errSessionExpired

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -546,6 +547,12 @@ func checkIndexerDefinition(ctx context.Context, catalog *ent.Client, row *ent.I
 	for name := range row.Settings {
 		if !known[name] {
 			return problem(400, "validation_failed", "The definition has no setting named "+strconv.Quote(name)+".")
+		}
+	}
+	base, err := url.Parse(row.BaseURL)
+	if err == nil {
+		if err := def.ValidateSearchSettings(base, row.Settings); err != nil {
+			return problem(422, "validation_failed", err.Error())
 		}
 	}
 	return nil

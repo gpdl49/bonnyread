@@ -172,7 +172,7 @@ _Status, ACQ-079 (D38)._ `TestTVDailyEpisodeWorkflow` and `TestTVDailyAutomaticI
 
 **ACQ-037** (SHOULD) A scheduled CI job **SHOULD** run the same suite against the head of each feed's followed ref and report newly failing definitions, so engine gaps are found before users receive a new set. _Source: design/acquisition.md §3.12 (derived)._
 
-_Status, ACQ-035–037._ `scripts/check-cardigann-golden` fetches the Prowlarr pin at test time and validates the expected failures with synthetic inputs. Of 78 supported public definitions, 3 have recorded HTTP fixtures and 75 have a definition-specific missing-fixture reason in `public-fixtures.tsv` (`TestPinnedPublicFixtures`). ACQ-035 remains partial. The separate legacy Pirate Bay fixture covers an unsupported definition. Live search needs the extra address allowed by D44 (V13). ACQ-036 is covered by `TestPinnedDefinitionsAreNotBuildInputs`. No scheduled followed-ref run exists for ACQ-037.
+_Status, ACQ-035–037._ `scripts/check-cardigann-golden` fetches the Prowlarr pin at test time and validates the expected failures with synthetic inputs. Of 80 supported public definitions, four have recorded HTTP fixtures, YTS has an offline synthetic fixture, and 75 have a definition-specific missing-fixture reason in `public-fixtures.tsv` (`TestPinnedPublicFixtures`). ACQ-035 remains partial. `TestPinnedSeparateSearchAddresses` covers the D44 search origins through a recording CONNECT proxy using The Pirate Bay’s recorded movie response and synthetic responses for its TV search and YTS. ACQ-036 is covered by `TestPinnedDefinitionsAreNotBuildInputs`. No scheduled followed-ref run exists for ACQ-037.
 
 ---
 

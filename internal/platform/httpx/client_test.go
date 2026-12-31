@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -344,5 +345,15 @@ func TestProxyChecksPublicDestinationAtDialTime(t *testing.T) {
 				t.Fatalf("private address must be rejected before reaching the proxy: %v", err)
 			}
 		})
+	}
+}
+
+func TestPublicDialerRejectsResolvedLoopback(t *testing.T) {
+	dial := publicDialer(func(context.Context, string, string) (net.Conn, error) {
+		t.Fatal("dialed a non-public DNS answer")
+		return nil, nil
+	})
+	if _, err := dial(t.Context(), "tcp", "localhost:443"); !errors.Is(err, ErrDestination) {
+		t.Fatalf("local DNS answer: %v", err)
 	}
 }

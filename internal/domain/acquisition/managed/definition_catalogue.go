@@ -16,15 +16,16 @@ import (
 type CatalogueEntry struct {
 	ID, Name, Language, Type   string
 	BaseURL, UnsupportedReason string
+	ExtraSearchOrigin          string
 	Categories                 []int
 	RequiredSettings           []engine.Setting
 }
 
 type CatalogueFilter struct {
-	Name, Language, Type, Kind string
-	Category                   int
-	Supported                  *bool
-	Offset, Limit              int
+	ID, Name, Language, Type, Kind string
+	Category                       int
+	Supported                      *bool
+	Offset, Limit                  int
 }
 
 type CataloguePage struct {
@@ -49,7 +50,7 @@ func (app *Service) ListIndexerCatalogue(ctx context.Context, filter CatalogueFi
 	language := strings.ToLower(strings.TrimSpace(filter.Language))
 	for _, entry := range entries {
 		tag := strings.ToLower(entry.Language)
-		if !strings.Contains(strings.ToLower(entry.Name), name) ||
+		if (filter.ID != "" && entry.ID != filter.ID) || !strings.Contains(strings.ToLower(entry.Name), name) ||
 			(language != "" && tag != language && !strings.HasPrefix(tag, language+"-")) ||
 			(filter.Type != "" && entry.Type != filter.Type) ||
 			(filter.Supported != nil && *filter.Supported != (entry.UnsupportedReason == "")) ||
@@ -128,6 +129,9 @@ func indexCatalogueDefinition(entry *CatalogueEntry, row *ent.Definition) {
 	}
 	if entry.UnsupportedReason == "" {
 		entry.BaseURL = def.Links[0]
+		if origin := def.ExtraSearchOrigin(); origin != nil {
+			entry.ExtraSearchOrigin = origin.String()
+		}
 		entry.RequiredSettings = def.RequiredSettings()
 	}
 }

@@ -1,0 +1,95 @@
+{
+  "Tree": "5bf55e6be5285eddc48cfbaccc5ff4a5c0da8800",
+  "Definition": "yts.yml",
+  "Blob": "97d15c06ce7d3f0751986d4c1699beba03a90a35",
+  "Cases": [
+    {
+      "PathIndex": 0,
+      "Values": {
+        "Keywords": "Lantern Harbor",
+        "Query": {
+          "Categories": "",
+          "Limit": "100",
+          "Movie": "Lantern Harbor",
+          "Offset": "0",
+          "Q": "Lantern Harbor",
+          "Type": "movie"
+        },
+        "Config": {
+          "apiurl": "movies-api.accel.li",
+          "sitelink": "https://yts.gg/"
+        },
+        "Result": null,
+        "Today": "2026-01-02T03:04:05Z",
+        "Categories": null,
+        "DownloadURI": ""
+      },
+      "ResponseURL": "https://movies-api.accel.li/api/v2/list_movies.json?limit=50\u0026order_by=desc\u0026query_term=Lantern+Harbor\u0026sort_by=date_added",
+      "Body": {
+        "data": {
+          "movie_count": 1,
+          "movies": [
+            {
+              "imdb_code": "tt0000001",
+              "large_cover_image": "https://yts.gg/lantern.jpg",
+              "title": "Lantern Harbor",
+              "title_long": "Lantern Harbor (2024)",
+              "torrents": [
+                {
+                  "audio_channels": "5.1",
+                  "bit_depth": "8",
+                  "date_uploaded_unix": 1760000000,
+                  "hash": "0123456789abcdef0123456789abcdef01234567",
+                  "peers": 2,
+                  "quality": "1080p",
+                  "seeds": 11,
+                  "size_bytes": 1000000000,
+                  "type": "web",
+                  "url": "https://cdn.example.invalid/lantern.torrent",
+                  "video_codec": "x264"
+                }
+              ],
+              "url": "https://yts.gg/movies/lantern-harbor",
+              "year": 2024
+            }
+          ]
+        },
+        "status": "ok"
+      },
+      "Now": "2026-01-02T03:04:05Z",
+      "WantPath": "https://movies-api.accel.li/api/v2/list_movies.json",
+      "WantInputs": {
+        "limit": "50",
+        "order_by": "desc",
+        "query_term": "Lantern Harbor",
+        "sort_by": "date_added"
+      },
+      "WantReleases": [
+        {
+          "indexerTags": null,
+          "protocol": "torrent",
+          "guid": "https://yts.gg/movies/lantern-harbor",
+          "key": "b3c29b21aa62627435973aa83830466520400926fdfb8575f556de715ae16aaf",
+          "title": "Lantern Harbor (2024) 1080p WEBRip 5.1 x264 -YTS",
+          "size": 1000000000,
+          "publishedAt": "2025-10-09T08:53:20Z",
+          "categories": [
+            2040
+          ],
+          "attributes": {
+            "downloadvolumefactor": "0",
+            "imdbid": "1",
+            "infohash": "0123456789abcdef0123456789abcdef01234567",
+            "leechers": "2",
+            "poster": "https://yts.gg/lantern.jpg",
+            "seeders": "11",
+            "uploadvolumefactor": "1",
+            "year": "2024"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567\u0026dn=Lantern+Harbor+%282024%29+1080p+WEBRip+5.1+x264+-YTS"
+        }
+      ]
+    }
+  ]
+}
