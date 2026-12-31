@@ -93,6 +93,7 @@
   TestRequestProblemCodes
   TestRequestValidation
   TestServerTrace
+  TestSessionCookieTransport
   TestSetupFlowCookies
   TestSetupUnavailableWithoutBackend
   TestTVImportRetryContract
@@ -624,6 +625,10 @@
   TestTVTorrentArchiveIsExtractedBeforeTheJournal
   TestTVTorrentClaimNeedsClient
   TestTVTorrentDownloadToJournaledImport
+  TestTVTorrentPackFailureAndSupersession
+  TestTVTorrentPackImportReplayAndRetention
+  TestTVTorrentPackManualGrab
+  TestTVTorrentPackUserRemovalAndFailure
   TestTVTorrentProcessingHoldReleasesToTheJournal
   TestTVUpgradeRSSPackGain
   TestTVUpgradeSearchSelectsPackWithCoveredGain
@@ -755,6 +760,8 @@
   TestEmptySearchKeepsSession
   TestEscapedSlashDocuments
   TestExpiredCookieNeedsUser
+  TestExtraSearchOriginOnlyForSearch
+  TestExtraSearchOriginRejectsRequests
   TestExtractionFixtures
   TestFilterRegexValidation
   TestFromTimeAgo
@@ -2028,6 +2035,7 @@
   TestProbeSOCKSAuthentication
   TestProbeWithPublicPolicyValidatesLocallyAndTunnelsTLS
   TestProxyChecksPublicDestinationAtDialTime
+  TestPublicDialerRejectsResolvedLoopback
   TestRedirectPolicy
   TestResponseSizeLimitAfterDecompression
   TestRetryReservesEveryAttemptAndLeavesPOSTAlone
@@ -2070,6 +2078,7 @@
   TestListenRefusesUnsafeEndpointDirectories
   TestPeerIdentificationFailsClosed
 [internal/platform/logging]
+  TestScrubSessionCookieNames
 [internal/platform/metrics]
   TestCardigannTimeoutMetric
   TestClusterAreaGauges
