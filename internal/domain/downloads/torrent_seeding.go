@@ -135,7 +135,10 @@ func (work *SeedingAttempt) Run(ctx context.Context) error {
 	observed := ObservationOf(*match)
 	now := work.clock().UTC()
 	packCanRemove := !pack || seeding.Met(obligation, match.Ratio, observed.SeedingSeconds)
-	if row.Removal != nil && packCanRemove {
+	// An explicit remove, or the default disposition of a user's fail on
+	// a known public torrent, uses the same removal path as a single torrent.
+	userRemoval := row.Detail == DetailUserRemoved || (row.Detail == DetailUserFailed && KnownPublic(private))
+	if row.Removal != nil && (packCanRemove || userRemoval) {
 		if !pack && row.Detail == DetailSuperseded && !KnownPublic(private) {
 			return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
 				update.ClearRemoval().SetNillablePrivate(private)

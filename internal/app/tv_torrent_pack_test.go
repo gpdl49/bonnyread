@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"github.com/riverqueue/river"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,14 +9,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/riverqueue/river"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent/qbtest"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
@@ -49,19 +52,19 @@ func torrentPackFixture(t *testing.T, database store.DatabaseConfig) (*tvGrabFix
 	return f, work, fake
 }
 
-func grabPrivateTorrentPack(t *testing.T, f *tvGrabFixture, worker *tvWorkerFixture) {
+func grabTorrentPack(t *testing.T, f *tvGrabFixture, worker *tvWorkerFixture, private bool) {
 	t.Helper()
 	now := time.Now().UTC()
 	offer := f.offer("Quiet.Harbor.S01.1080p.WEB-DL.H264-Test", model.ProtocolTorrent, "magnet:?xt=urn:btih:"+qbtest.Hash, now)
 	offer.Release.Size = 900_000_000
-	offer.Release.Attributes = map[string]string{"private": "true"}
+	offer.Release.Attributes = map[string]string{"private": fmt.Sprint(private)}
 	picked := f.grab(t, 1, grabdecision.SourceAutomatic, now, offer)
 	if len(picked.Grabbed) != 1 {
 		t.Fatalf("pack grab: %+v", picked)
 	}
 	row := picked.Grabbed[0]
-	if row.SeedObligation == nil || row.SeedObligation.MinSeconds != 3600 || row.SeedObligation.MinRatio != 0 || !valueOf(row.Private) {
-		t.Fatalf("pack did not snapshot the private season policy: %+v", row.SeedObligation)
+	if row.SeedObligation == nil || row.SeedObligation.MinSeconds != 3600 || row.SeedObligation.MinRatio != 0 || row.Private == nil || *row.Private != private {
+		t.Fatalf("pack did not snapshot the season policy or privacy: %+v", row.SeedObligation)
 	}
 	worker.row, worker.pack = row, row
 	f.app.store.Catalog.Indexer.UpdateOneID(f.indexerID).SetTorrentPolicy(&model.TorrentPolicy{PackSeedSeconds: ptr(int64(60))}).ExecX(f.ctx)
@@ -87,7 +90,7 @@ func grabPrivateTorrentPack(t *testing.T, f *tvGrabFixture, worker *tvWorkerFixt
 func TestTVTorrentPackImportReplayAndRetention(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, work, fake := torrentPackFixture(t, database)
-		grabPrivateTorrentPack(t, f, work)
+		grabTorrentPack(t, f, work, true)
 		id := work.pack.ID
 		directory := filepath.Join(fake.LastAdd().SavePath, "Quiet.Harbor.S01")
 		work.must(os.MkdirAll(directory, 0700))
@@ -167,7 +170,7 @@ func TestTVTorrentPackFailureAndSupersession(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 				f, work, fake := torrentPackFixture(t, database)
-				grabPrivateTorrentPack(t, f, work)
+				grabTorrentPack(t, f, work, true)
 				catalog := work.app.store.Catalog
 				switch scenario {
 				case "native failure":
@@ -254,6 +257,107 @@ func torrentPackImportJob(work *tvWorkerFixture) int64 {
 		work.Fatalf("expected one import handoff, got %d", len(jobs.Jobs))
 	}
 	return jobs.Jobs[0].ID
+}
+
+func TestTVTorrentPackUserRemovalAndFailure(t *testing.T) {
+	for _, scenario := range []struct {
+		name, action, detail         string
+		private, deleteData, removed bool
+	}{
+		{name: "remove and keep data", action: "remove", detail: downloads.DetailUserRemoved, private: true, removed: true},
+		{name: "remove with data", action: "remove", detail: downloads.DetailUserRemoved, private: true, deleteData: true, removed: true},
+		{name: "automatic failure removal", detail: "no_progress", private: true},
+		{name: "user fails private pack", action: "fail", detail: downloads.DetailUserFailed, private: true},
+		{name: "user fails public pack", action: "fail", detail: downloads.DetailUserFailed, deleteData: true, removed: true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+				f, work, fake := torrentPackFixture(t, database)
+				fake.SetPrivate(ptr(scenario.private))
+				grabTorrentPack(t, f, work, scenario.private)
+
+				path := filepath.Join(fake.LastAdd().SavePath, "Quiet.Harbor.S01E01.mkv")
+				work.must(os.MkdirAll(filepath.Dir(path), 0700))
+				work.must(os.WriteFile(path, []byte(tvImportContent), 0600))
+				fake.SetContentPath(path)
+				fake.SetSeeding(0, 10)
+
+				db := work.app.store
+				row := db.Catalog.Download.GetX(f.ctx, work.pack.ID)
+				if scenario.action == "" {
+					// Record the disposition a policy failure handed to the seeding manager.
+					work.must(db.Transact(f.ctx, func(tx *store.Tx) error {
+						failed, err := downloadrow.ChangeDownload(f.ctx, tx.Catalog, row.ID, row.Version, row.Phase, download.PhaseFailed,
+							func(update *ent.DownloadUpdateOne) { update.SetDetail(scenario.detail) })
+						if err != nil {
+							return err
+						}
+						if err := downloads.SettleTorrentPackClaims(f.ctx, tx, row.ID, scenario.detail); err != nil {
+							return err
+						}
+						return work.app.downloadFailures().FailDownload(f.ctx, tx, failed, downloads.FailureClient{Torrent: true},
+							scenario.detail, policy.ActionParams{ClientDisposition: policy.DispositionRemoveData})
+					}))
+					if planned := db.Catalog.Download.GetX(f.ctx, row.ID).Removal; planned == nil || *planned != download.RemovalRemoveData {
+						t.Fatal("expected an automatic removal to be pending before seeding evaluation")
+					}
+				} else {
+					body := fmt.Sprintf(`{"version":%d,"deleteData":%t}`, row.Version, scenario.deleteData)
+					if scenario.action == "fail" {
+						body = fmt.Sprintf(`{"version":%d,"blocklist":true,"search":true}`, row.Version)
+					}
+					auth := cookieCredential(f.h.login())
+					req := f.h.request(http.MethodPost, "/api/v1/downloads/"+row.ID+"/"+scenario.action, body, auth)
+					req.Header.Set("Idempotency-Key", "torrent-pack-user-action")
+					reply := httptest.NewRecorder()
+					f.h.handler.ServeHTTP(reply, req)
+					f.h.expect(reply, http.StatusOK, "")
+				}
+
+				work.run("seed")
+				updated := db.Catalog.Download.GetX(f.ctx, row.ID)
+				phase := download.PhaseFailed
+				if scenario.action == "remove" {
+					phase = download.PhaseAbandoned
+				}
+				if updated.Phase != phase || updated.Detail != scenario.detail {
+					t.Fatalf("pack phase/detail = %s/%s", updated.Phase, updated.Detail)
+				}
+				if scenario.action == "fail" {
+					if got := db.Catalog.Blocklist.Query().CountX(f.ctx); got != 1 {
+						t.Fatalf("blocklist entries = %d, want 1", got)
+					}
+					if got := db.Catalog.SearchIntent.Query().Where(searchintent.LaneEQ(searchintent.LaneRedownload)).CountX(f.ctx); got != 3 {
+						t.Fatalf("redownload intents = %d, want one per wanted episode", got)
+					}
+				}
+				_, _, removes := fake.Counts()
+				if !scenario.removed {
+					if removes != 0 || !fake.Present() || updated.Retention != download.RetentionSeeding ||
+						(scenario.action == "fail" && updated.Removal != nil) {
+						t.Fatalf("pack should stay in the client: removes %d, retention %s, pending removal %v", removes, updated.Retention, updated.Removal)
+					}
+				} else if removes != 1 || fake.Present() || updated.Retention != download.RetentionRemoved || updated.DataDeleted != scenario.deleteData {
+					t.Fatalf("expected exactly one removal: removes %d, retention %s, data deleted %t", removes, updated.Retention, updated.DataDeleted)
+				}
+				work.run("seed")
+				if _, _, count := fake.Counts(); count != removes {
+					t.Fatalf("repeated seeding evaluation changed the removal count from %d to %d", removes, count)
+				}
+				if scenario.deleteData {
+					if _, err := os.Stat(path); !os.IsNotExist(err) {
+						t.Fatalf("payload still present: %v", err)
+					}
+				} else {
+					content, err := os.ReadFile(path)
+					work.must(err)
+					if string(content) != tvImportContent {
+						t.Fatal("client payload changed")
+					}
+				}
+			})
+		})
+	}
 }
 
 func TestTVTorrentPackManualGrab(t *testing.T) {
