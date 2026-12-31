@@ -111,6 +111,7 @@ TEST_SECONDS = {
     "TestServiceAccountKeyExpiryHealthIssue": 15,
     "TestServiceAccountScopeWithinCreator": 26,
     "TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes": 16,
+    "TestTVAutomationE111": 45,
     "TestTVSubtitleScanLeavesRootFoldersResponsive": 16,
 }
 

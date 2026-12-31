@@ -1,79 +1,79 @@
 definition	fixture status
-0magnet	No recorded response is available for this definition in the project.
-1337x	No recorded response is available for this definition in the project.
-52bt	No recorded response is available for this definition in the project.
-acgrip	No recorded response is available for this definition in the project.
-anibt	No recorded response is available for this definition in the project.
-anisource	No recorded response is available for this definition in the project.
-bangumi-moe	No recorded response is available for this definition in the project.
-bigfangroup	No recorded response is available for this definition in the project.
-blueroms	No recorded response is available for this definition in the project.
-btdirectory	No recorded response is available for this definition in the project.
-btetree	No recorded response is available for this definition in the project.
-byrutor	No recorded response is available for this definition in the project.
-catorrent	No recorded response is available for this definition in the project.
-crackingpatching	No recorded response is available for this definition in the project.
-damagnet	No recorded response is available for this definition in the project.
-dmhy	No recorded response is available for this definition in the project.
-ebookbay	No recorded response is available for this definition in the project.
-ehentai	No recorded response is available for this definition in the project.
-extratorrent-st	No recorded response is available for this definition in the project.
-eztv	No recorded response is available for this definition in the project.
-filemood	No recorded response is available for this definition in the project.
-freejavtorrent	No recorded response is available for this definition in the project.
-gamestorrents	No recorded response is available for this definition in the project.
+0magnet	The search catalogue is adult media, outside the P1 recording corpus (D34).
+1337x	A distributable capture is still needed for the separate category browse and sorted search pages, including the optional uploader selector.
+52bt	A distributable capture is still needed for the category-and-sort search pages and resource-card hash extraction.
+acgrip	The anime results table needs a redistributable anime sample for a capture.
+anibt	The separate magnets, manga, music, raw and stage XML feeds need redistributable samples.
+anisource	The two search paths return anime raw releases in item cards. No redistributable sample has been curated.
+bangumi-moe	A redistributable anime sample is needed for both the POST search and the GET latest JSON response.
+bigfangroup	A redistributable title has yet to be curated for the highlighted results table from browse.php.
+blueroms	The search page lists game ROMs. A redistributable ROM has yet to be curated.
+btdirectory	The DHT result cards expose hashes on both keyword and recent searches. No distributable sample has been curated.
+btetree	The catalogue is live music recordings in FLAC. A recording cleared for redistribution has yet to be selected for the download-table capture.
+byrutor	The results are game search cards. A redistributable game has yet to be curated.
+catorrent	The short game search cards need a redistributable game sample.
+crackingpatching	The catalogue is software patches and apps. A redistributable sample for the post list has yet to be curated.
+damagnet	The DHT table needs a distributable search result with a usable download link.
+dmhy	The anime topic table needs a redistributable result with a magnet link.
+ebookbay	The separate pages alternate title blocks and following download entries. A redistributable ebook has yet to be curated for that layout.
+ehentai	The torrent view serves adult doujinshi and manga, outside the P1 recording corpus (D34).
+extratorrent-st	A distributable sample is needed for the sorted keyword search and latest magnet rows.
+eztv	The homepage Latest and search Releases tables use separate selectors. A redistributable episode has yet to be curated for both.
+filemood	A distributable result is needed to capture hash extraction from the DHT result-table buttons.
+freejavtorrent	The image-card search is for adult releases, outside the P1 recording corpus (D34).
+gamestorrents	The game results table needs a redistributable game sample.
 internetarchive	recorded fixture
-kickasstorrents-to	No recorded response is available for this definition in the project.
-kickasstorrents-ws	No recorded response is available for this definition in the project.
-limetorrents	No recorded response is available for this definition in the project.
+kickasstorrents-to	A distributable sample is needed for both pages of keyword and browse magnet results.
+kickasstorrents-ws	The sorted usearch and new pages use data-download links. No distributable sample has been curated for those rows.
+limetorrents	Sorted search and the latest100 page use separate routes. No distributable sample has been curated for that results table.
 linuxtracker	recorded fixture
-mactorrentsdownload	No recorded response is available for this definition in the project.
-magnetcat	No recorded response is available for this definition in the project.
-magnetdownload	No recorded response is available for this definition in the project.
-megapeer	No recorded response is available for this definition in the project.
-mikan	No recorded response is available for this definition in the project.
-mixtapetorrent	No recorded response is available for this definition in the project.
-mypornclub	No recorded response is available for this definition in the project.
-nekobt	No recorded response is available for this definition in the project.
-newstudio	No recorded response is available for this definition in the project.
-nipponsei	No recorded response is available for this definition in the project.
-noname-club	No recorded response is available for this definition in the project.
+mactorrentsdownload	The post list covers Mac software. A redistributable app has yet to be curated.
+magnetcat	The category-and-sort search needs a distributable result with a hash in its result card.
+magnetdownload	A distributable result is needed for the keyword or current-year DHT search rows.
+megapeer	A distributable release has yet to be curated for the browse.php results table.
+mikan	The anime keyword search and Classic view need a redistributable result that exercises torrent and magnet fields.
+mixtapetorrent	The results pair definition-list titles and descriptions. A redistributable mixtape has yet to be curated.
+mypornclub	The torrent cards list adult releases, outside the P1 recording corpus (D34).
+nekobt	A redistributable anime sample is needed for the Torznab XML results and magnet field.
+newstudio	The tracker.php paths list TV releases. A redistributable episode has yet to be curated for the viewtopic rows.
+nipponsei	The alternating rows list Japanese music. A redistributable music release has yet to be curated.
+noname-club	A distributable title is needed for the POST forum search with both topic and download links.
 nyaasi	recorded fixture
-onejav	No recorded response is available for this definition in the project.
-opensharing	No recorded response is available for this definition in the project.
-pandacd	No recorded response is available for this definition in the project.
-pctorrent	No recorded response is available for this definition in the project.
-plugintorrent	No recorded response is available for this definition in the project.
-pornotorrent	No recorded response is available for this definition in the project.
-pornrips	No recorded response is available for this definition in the project.
-pornxlab	No recorded response is available for this definition in the project.
-rintornet	No recorded response is available for this definition in the project.
-rutor	No recorded response is available for this definition in the project.
-sexypics	No recorded response is available for this definition in the project.
-shanaproject	No recorded response is available for this definition in the project.
-showrss	No recorded response is available for this definition in the project.
-skidrowrepack	No recorded response is available for this definition in the project.
-sosulki	No recorded response is available for this definition in the project.
-sukebeinyaasi	No recorded response is available for this definition in the project.
-tokyotosho	No recorded response is available for this definition in the project.
-torrent-pirat	No recorded response is available for this definition in the project.
-torrent9	No recorded response is available for this definition in the project.
-torrentby	No recorded response is available for this definition in the project.
-torrentbyte	No recorded response is available for this definition in the project.
-torrentcore	No recorded response is available for this definition in the project.
-torrentdownload	No recorded response is available for this definition in the project.
-torrentdownloads	No recorded response is available for this definition in the project.
-torrentkitty	No recorded response is available for this definition in the project.
-torrentoyunindir	No recorded response is available for this definition in the project.
-torrentproject2	No recorded response is available for this definition in the project.
-torrentsome	No recorded response is available for this definition in the project.
-torrenttip	No recorded response is available for this definition in the project.
-u3c3	No recorded response is available for this definition in the project.
-uindex	No recorded response is available for this definition in the project.
-vsthouse	No recorded response is available for this definition in the project.
-vstorrent	No recorded response is available for this definition in the project.
-vsttorrents	No recorded response is available for this definition in the project.
-world-torrent	No recorded response is available for this definition in the project.
-xxxclub	No recorded response is available for this definition in the project.
-xxxtor	No recorded response is available for this definition in the project.
-zamundalife	No recorded response is available for this definition in the project.
+onejav	The search and new releases pages list adult media, outside the P1 recording corpus (D34).
+opensharing	The search catalogue is adult media, outside the P1 recording corpus (D34).
+pandacd	The Torznab feed lists Creative Commons or artist-permitted music. A track with verified redistribution terms has yet to be curated for its enclosure and hash fields.
+pctorrent	The keyword search lists games and excludes announcement cards. A redistributable game has yet to be curated.
+plugintorrent	The post list covers audio apps, plug-ins and samples. A redistributable sample has yet to be curated.
+pornotorrent	The Torznab endpoint serves adult media, outside the P1 recording corpus (D34).
+pornrips	The article list covers adult media, outside the P1 recording corpus (D34).
+pornxlab	The image-card search is for adult releases, outside the P1 recording corpus (D34).
+rintornet	The post list covers adult media, outside the P1 recording corpus (D34).
+rutor	A distributable title is needed for the separate IMDb and text search routes and their dual download and magnet fields.
+sexypics	The paginated search and browse results list adult media, outside the P1 recording corpus (D34).
+shanaproject	The release cards need a redistributable anime sample.
+showrss	The all-shows RSS feed lacks a keyword filter for isolating a redistributable episode in a raw capture.
+skidrowrepack	The game repack cards need a redistributable game sample.
+sosulki	The search and last-news pages list adult media, outside the P1 recording corpus (D34).
+sukebeinyaasi	The results table lists adult media, outside the P1 recording corpus (D34).
+tokyotosho	The front page and search table need a redistributable Japanese release with both torrent and magnet links.
+torrent-pirat	The search catalogue is adult media, outside the P1 recording corpus (D34).
+torrent9	The French keyword and home result tables need a redistributable release sample.
+torrentby	The search and today views need a distributable result that covers their torrent and magnet fields.
+torrentbyte	The DHT results table needs a redistributable result carrying an info hash.
+torrentcore	The index and keyword paths use color-coded DHT result elements. A distributable result has yet to be curated.
+torrentdownload	A distributable hit is needed for the sorted meta-search table and its smallish result marker.
+torrentdownloads	The result cards need a distributable release with a torrent detail link.
+torrentkitty	A distributable release is needed for the keyword or current-year search's archiveResult magnet rows.
+torrentoyunindir	The game list needs a redistributable title for its moviefilm cards.
+torrentproject2	A distributable result is needed for the keyword and browse paths and their similarfiles entries.
+torrentsome	A redistributable Korean media result has yet to be curated for its three search paths and topic-card selector.
+torrenttip	A redistributable Korean media result has yet to be curated for the three searches and titled HTML detail links.
+u3c3	The torrent table lists adult media, outside the P1 recording corpus (D34).
+uindex	A distributable sample has yet to be curated for the search.php tables with magnet links.
+vsthouse	The audio software and sample search needs a redistributable result for its eDetails rows.
+vstorrent	The audio software and sample article list needs a redistributable result.
+vsttorrents	The audio software and sample posts need a redistributable result with an entry-title.
+world-torrent	A redistributable French release has yet to be curated for the separate search and recent detail-link tables.
+xxxclub	The browse and search lists cover adult media, outside the P1 recording corpus (D34).
+xxxtor	The result table lists adult media, outside the P1 recording corpus (D34).
+zamundalife	A redistributable release has yet to be curated for the api/torrents JSON response and magnet field.
