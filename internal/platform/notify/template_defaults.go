@@ -21,9 +21,9 @@ func htmlPage(heading, body string) string {
 }
 
 const packTitle = "{{series}} · Season {{season}}"
-const packText = "{{#data.pack}}" + packTitle + "\n{{#episodes}}Episode {{number}}: {{result}}{{#reasonText}}. {{reasonText}}{{/reasonText}}\n{{/episodes}}{{/data.pack}}"
+const packText = "{{#data.pack}}" + packTitle + "\n{{#episodes}}Episode {{number}}: {{result}}{{#reasonText}}. {{reasonText}}{{/reasonText}}{{#replacements}}. Replaced {{path}} ({{quality}}) with {{newPath}}{{/replacements}}\n{{/episodes}}{{/data.pack}}"
 const packHTML = `{{#data.pack}}<p>` + packTitle + `</p>
-<ul>{{#episodes}}<li>Episode {{number}}: {{result}}{{#reasonText}}. {{reasonText}}{{/reasonText}}</li>{{/episodes}}</ul>{{/data.pack}}`
+<ul>{{#episodes}}<li>Episode {{number}}: {{result}}{{#reasonText}}. {{reasonText}}{{/reasonText}}{{#replacements}}. Replaced <code>{{path}}</code> ({{quality}}) with <code>{{newPath}}</code>{{/replacements}}</li>{{/episodes}}</ul>{{/data.pack}}`
 const packDownloadText = "Release: {{data.releaseTitle}}\n" + packText + "{{^data.pack}}{{#data.targets}}Item {{itemId}}, slot {{slot}}\n{{/data.targets}}{{/data.pack}}Download: {{data.downloadId}}\n"
 const packDownloadHTML = `<p><strong>{{data.releaseTitle}}</strong></p>
 ` + packHTML + `

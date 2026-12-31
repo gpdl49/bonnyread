@@ -41,6 +41,7 @@ type PackPolicy struct {
 type SeasonEpisode struct {
 	Title      string
 	Episode    int
+	SlotID     int64
 	Monitored  bool
 	Aired      bool
 	Incumbents []Incumbent
@@ -64,6 +65,7 @@ type SeasonTarget struct {
 	// pack. Its full payload still has to match the season footprint.
 	GrabTargets     map[int]bool
 	DropUnavailable bool
+	Importing       bool
 }
 
 // covered is the episode set one release maps to.
@@ -185,20 +187,23 @@ func (r *run) seasonGates(target SeasonTarget, c covered) {
 // release must beat every holder of every episode (EVL-072). A full pack
 // is accepted under the pack policy, and its gain is the upgradable
 // episodes (EVL-071). It returns the gain.
-func (c *Compiled) seasonIncumbents(ctx context.Context, r *run, d Decision, target SeasonTarget, cov covered, opt Options) []int {
+func (c *Compiled) seasonIncumbents(ctx context.Context, r *run, d *Decision, target SeasonTarget, cov covered, opt Options) []int {
 	var gain, blocked []int
-	holders := 0
+	d.GainRefusals = make(map[int]Code)
 	for _, e := range cov.episodes {
 		if target.GrabTargets != nil && !target.GrabTargets[e.Episode] {
 			continue
 		}
 		upgradable := true
 		for _, holder := range e.Incumbents {
-			code, params := c.beat(ctx, holder, d, opt)
+			code, params := c.beat(ctx, holder, *d, opt)
 			if code == "" {
 				continue
 			}
 			upgradable = false
+			if d.GainRefusals[e.Episode] == "" {
+				d.GainRefusals[e.Episode] = code
+			}
 			if !cov.full && !target.DropUnavailable {
 				params["episode"] = e.Episode
 				r.add(StageIncumbent, code, Fail, params)
@@ -208,8 +213,45 @@ func (c *Compiled) seasonIncumbents(ctx context.Context, r *run, d Decision, tar
 			blocked = append(blocked, e.Episode)
 			continue
 		}
-		holders += len(e.Incumbents)
 		gain = append(gain, e.Episode)
+	}
+
+	// Removing an episode can make another episode's retirement unsafe.
+	for {
+		slots := make(map[int64]bool, len(gain))
+		for _, ep := range cov.episodes {
+			if slices.Contains(gain, ep.Episode) {
+				slots[ep.SlotID] = true
+			}
+		}
+		n := len(gain)
+		for _, ep := range cov.episodes {
+			if !slices.Contains(gain, ep.Episode) {
+				continue
+			}
+			for _, holder := range ep.Incumbents {
+				if holder.Kind != File || !slices.ContainsFunc(holder.LinkedSlots, func(id int64) bool { return !slots[id] }) {
+					continue
+				}
+				d.GainRefusals[ep.Episode] = SameItems
+				gain = slices.DeleteFunc(gain, func(number int) bool { return number == ep.Episode })
+				blocked = append(blocked, ep.Episode)
+				if !target.Importing {
+					outcome := UnknownState
+					if !cov.full && !target.DropUnavailable {
+						outcome = Fail
+					}
+					r.add(StageIncumbent, SameItems, outcome, map[string]any{"episode": ep.Episode, "id": holder.ID})
+				}
+				break
+			}
+		}
+		if len(gain) == n {
+			break
+		}
+	}
+	if target.Importing {
+		return gain
 	}
 
 	if target.GrabTargets != nil {
@@ -245,6 +287,12 @@ func (c *Compiled) seasonIncumbents(ctx context.Context, r *run, d Decision, tar
 		return nil
 	}
 
+	holders := 0
+	for _, ep := range cov.episodes {
+		if slices.Contains(gain, ep.Episode) {
+			holders += len(ep.Incumbents)
+		}
+	}
 	params := map[string]any{"episodes": gain}
 	if holders == 0 {
 		r.add(StageIncumbent, Fill, Pass, params)

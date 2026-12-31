@@ -72,8 +72,12 @@ func checkUnavailableReleaseRedownload(t *testing.T, kind string, status int) {
 	isTV, isTorrent := kind != "movie", kind == "torrent"
 	bad, good := "Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Expired", "Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Available"
 	category, caps, size := "5000", `<tv-search available="yes" supportedParams="q,tvdbid,season,ep"/>`, int64(1_500_000_000)
+	replacementPack := kind == "pack" && status == 300
 	if kind == "pack" {
 		bad = "Quiet.Harbor.S01.1080p.WEB-DL.H264-Expired"
+		if replacementPack {
+			good = "Quiet.Harbor.S01.1080p.WEB-DL.H264-Available"
+		}
 	}
 	if !isTV {
 		bad, good = webAlpha, webBeta
@@ -203,23 +207,47 @@ func checkUnavailableReleaseRedownload(t *testing.T, kind string, status int) {
 		}
 		first, action = result.Grabbed.ID, "submit"
 	}
-	var err error
-	workCtx := rivertest.WorkContext(ctx, app.store.Queue)
-	if kind == "pack" {
-		jobs, listErr := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(tv.PackArgs{}.Kind()))
-		if listErr != nil || len(jobs.Jobs) != 1 {
-			t.Fatalf("pack submission jobs = %v: %v", jobs, listErr)
+	submit := func() error {
+		workCtx := rivertest.WorkContext(ctx, app.store.Queue)
+		if kind != "pack" {
+			return startIdentityTestJob(t, app, first, action).run(workCtx)
+		}
+		jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(tv.PackArgs{}.Kind()))
+		if err != nil || len(jobs.Jobs) != 1 {
+			t.Fatalf("pack submission jobs = %v: %v", jobs, err)
 		}
 		fx := &tvWorkerFixture{tvImportFixture: tvImportFixture{T: t, app: app}, pack: db.Download.GetX(ctx, first)}
-		err = tv.NewPackWorker(app.tvPacks).Work(workCtx, fx.startPack(jobs.Jobs[0].ID))
-	} else {
-		err = startIdentityTestJob(t, app, first, action).run(workCtx)
+		return tv.NewPackWorker(app.tvPacks).Work(workCtx, fx.startPack(jobs.Jobs[0].ID))
 	}
-	if err != nil {
+	wantFetches := int32(1)
+	if kind == "pack" && status == http.StatusGone {
+		// Interrupt the failure transaction at the intent write, after the
+		// phase and blocklist writes. A restarted worker retries the unit.
+		_, err := app.store.State.DB.ExecContext(ctx, `CREATE TRIGGER interrupt_v10_intent BEFORE INSERT ON search_intents
+			BEGIN SELECT RAISE(ABORT, 'interrupted intent write'); END`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := submit(); err == nil || !strings.Contains(err.Error(), "interrupted intent write") {
+			t.Fatalf("interrupted failure: %v", err)
+		}
+		if db.Download.GetX(ctx, first).Phase == download.PhaseFailed ||
+			db.Blocklist.Query().Where(blocklist.DownloadIDEQ(first)).ExistX(ctx) {
+			t.Fatal("an interrupted redownload left a committed failure or blocklist entry")
+		}
+		f.h.reopen()
+		app, db = f.h.core, f.h.core.store.Catalog
+		if _, err := app.store.State.DB.ExecContext(ctx, "DROP TRIGGER interrupt_v10_intent"); err != nil {
+			t.Fatal(err)
+		}
+		wantFetches++
+	}
+	if err := submit(); err != nil {
 		t.Fatal(err)
 	}
+
 	failed := db.Download.GetX(ctx, first)
-	if expiredFetches.Load() != 1 || adds() != 0 || failed.Phase != download.PhaseFailed ||
+	if expiredFetches.Load() != wantFetches || adds() != 0 || failed.Phase != download.PhaseFailed ||
 		failed.Detail != downloads.DetailReleaseUnavailable || failed.AddIntent || failed.Removal != nil {
 		t.Fatalf("first attempt = %s/%s, intent=%t, removal=%v, fetches=%d, adds=%d",
 			failed.Phase, failed.Detail, failed.AddIntent, failed.Removal, expiredFetches.Load(), adds())
@@ -243,10 +271,15 @@ func checkUnavailableReleaseRedownload(t *testing.T, kind string, status int) {
 		}
 	}()
 	waitUntil(t, ctx, func() bool {
-		return db.Download.Query().Where(download.ReleaseTitleEQ(good), download.PhaseEQ(download.PhaseDownloading),
-			downloadrow.NotTVPack()).ExistX(ctx)
+		query := db.Download.Query().Where(download.ReleaseTitleEQ(good), download.PhaseEQ(download.PhaseDownloading))
+		if replacementPack {
+			query.Where(download.HasTvPack())
+		} else {
+			query.Where(downloadrow.NotTVPack())
+		}
+		return query.ExistX(ctx)
 	})
-	if expiredFetches.Load() != 1 || availableFetches.Load() != 1 || adds() != 1 || removals.Load() != 0 {
+	if expiredFetches.Load() != wantFetches || availableFetches.Load() != 1 || adds() != 1 || removals.Load() != 0 {
 		t.Fatalf("expired fetches=%d, available fetches=%d, adds=%d, removals=%d",
 			expiredFetches.Load(), availableFetches.Load(), adds(), removals.Load())
 	}

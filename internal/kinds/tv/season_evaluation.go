@@ -287,6 +287,7 @@ func (snapshot *SeasonEvaluation) loadIncumbents(ctx context.Context, catalog *e
 		return err
 	}
 	for id, index := range slotEpisodes {
+		snapshot.Target.Season.Episodes[index].SlotID = id
 		snapshot.Target.Season.Episodes[index].Incumbents = incumbents.bySlot[id]
 	}
 	snapshot.sharedFiles = incumbents.shared
@@ -346,7 +347,11 @@ func loadTVIncumbents(ctx context.Context, engine releaseparser.Engine, catalog 
 		return out, err
 	}
 	for _, link := range links {
-		out.bySlot[link.ItemSlotID] = append(out.bySlot[link.ItemSlotID], holders[link.FileID])
+		holder := holders[link.FileID]
+		for _, other := range link.Edges.File.Edges.Links {
+			holder.LinkedSlots = append(holder.LinkedSlots, other.ItemSlotID)
+		}
+		out.bySlot[link.ItemSlotID] = append(out.bySlot[link.ItemSlotID], holder)
 		out.shared[link.ItemSlotID] = out.shared[link.ItemSlotID] || len(link.Edges.File.Edges.Links) > 1
 	}
 	return out, nil

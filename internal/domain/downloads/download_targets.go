@@ -7,11 +7,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
@@ -102,11 +104,27 @@ func QueueRedownload(ctx context.Context, tx *store.Tx, target *ent.DownloadTarg
 	return true, dispatch(ctx, tx)
 }
 
+const TargetUpgradedEvent = "episode_upgraded"
+
+func WithTargetHistory(query *ent.DownloadQuery) {
+	query.WithEvents(func(events *ent.DownloadEventQuery) {
+		events.Where(downloadevent.TypeEQ(TargetUpgradedEvent)).Select(downloadevent.FieldDownloadID, downloadevent.FieldDetail)
+	})
+}
+
 // TargetDetail gives the per-slot replacement priority over the Download's
 // phase detail, which can still describe work for its other slots.
 func TargetDetail(row *ent.DownloadTarget) string {
 	if row.Outcome == downloadtarget.OutcomeSuperseded && row.ReplacementTitle != nil {
 		return "Replaced by " + *row.ReplacementTitle
+	}
+	if row.Outcome == downloadtarget.OutcomeImported {
+		id := strconv.FormatInt(row.ID, 10)
+		for _, event := range row.Edges.Download.Edges.Events {
+			if event.Detail != nil && *event.Detail == id {
+				return "library_file_upgraded"
+			}
+		}
 	}
 	return row.Edges.Download.Detail
 }

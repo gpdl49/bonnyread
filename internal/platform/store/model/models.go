@@ -238,6 +238,7 @@ type TVPackTarget struct {
 	ItemSlotID int64
 	Episode    int
 	Gain       bool
+	Replaces   []int64 `json:",omitempty"`
 }
 
 // BlackholeClient is the saved torrent blackhole configuration (DLD-030).

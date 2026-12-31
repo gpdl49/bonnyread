@@ -3,7 +3,6 @@ package app
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
-	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 
 	"context"
@@ -12,7 +11,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -28,6 +26,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // Exercise the private handoff from a real season worker completion using
@@ -92,26 +91,11 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 		t.Fatal("a refusal reserved slots")
 	}
 
-	// Upgradable files arrived after search. The old recommendation no
-	// longer grants a claim, even though the pack still ranks above them.
+	// A lower-quality file arriving after search is captured when the offer
+	// is revalidated and reserved.
 	lower := db.CatalogFile.Create().SetTitleSlotID(placement.ID).SetRootFolderID(placement.RootFolderID).
 		SetPath("Quiet.Harbor.S01E01.720p.WEB-DL.mkv").SetSizeBytes(1000000).SaveX(ctx)
 	db.CatalogFileLink.Create().SetFileID(lower.ID).SetItemSlotID(slot.ID).ExecX(ctx)
-	refusal, explanation := tvcatalog.ErrTVPackCoveredGain, tvcatalog.ErrTVPackCoveredGain.Error()
-	if fullSeason {
-		for _, other := range db.ItemSlot.Query().Where(itemslot.IDNEQ(slot.ID)).AllX(ctx) {
-			db.CatalogFileLink.Create().SetFileID(lower.ID).SetItemSlotID(other.ID).ExecX(ctx)
-		}
-		refusal, explanation = tv.ErrPackTargetsChanged, "The season pack offer changed."
-	}
-	refuse(managerCtx, ref, refusal)
-	blockedGrab := "/api/v1/tv/season-searches/" + strconv.FormatInt(job.ID, 10) + "/candidates/" + ref.ReleaseID + "/grab"
-	blocked := f.call(http.MethodPost, blockedGrab, "", member)
-	f.expect(blocked, http.StatusConflict, "conflict")
-	if !strings.Contains(blocked.Body.String(), explanation) {
-		t.Fatalf("pack refusal lacked its coverage explanation: %s", blocked.Body)
-	}
-	db.CatalogFile.DeleteOneID(lower.ID).ExecX(ctx)
 
 	original := source.Releases[0]
 	// The grab route (grabTVSeasonPack) reserves the pack and queues its
@@ -153,6 +137,11 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 		t.Fatal("interactive pack grab lost its requester")
 	}
 	pack := row.Edges.TvPack
+	if !slices.ContainsFunc(pack.OfferSnapshot.Targets, func(target model.TVPackTarget) bool {
+		return target.ItemSlotID == slot.ID && slices.Equal(target.Replaces, []int64{lower.ID})
+	}) {
+		t.Fatal("the reserved offer did not capture its incumbent")
+	}
 	if row.ReleaseID != original.ID || row.ReleaseTitle != original.Title || valueOf(row.ReleaseSizeBytes) != original.SizeBytes ||
 		valueOf(row.IndexerID) != indexerID || row.NzbURL != original.NZBURL || pack.FullSeason != original.TVPack.FullSeason ||
 		pack.TitleSlotID != placement.ID || pack.RootFolderID != placement.RootFolderID || pack.PlacementPath != placement.Path ||
@@ -181,7 +170,7 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	}
 	f.expect(f.call("DELETE", "/api/v1/users/"+memberID+"/role-assignments/"+manager.ID, "", f.owner), http.StatusNoContent, "")
 	refuse(managerCtx, ref, nil) // A stale caller principal cannot override revocation.
-	if db.Download.Query().Where(downloadrow.NotTVPack()).ExistX(ctx) || db.CatalogFile.Query().ExistX(ctx) {
+	if db.Download.Query().Where(downloadrow.NotTVPack()).ExistX(ctx) || db.CatalogFile.Query().CountX(ctx) != 1 {
 		t.Fatal("reservation created an episode download or file")
 	}
 	var submits int

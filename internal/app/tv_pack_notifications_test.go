@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -105,8 +104,8 @@ func TestTVPackBlockNotificationRetry(t *testing.T) {
 		runImport()
 		wantDownloadNotice(t, db, f.pack.ID, contract.ManualInteraction)
 
-		f.must(os.Remove(filepath.Join(f.storage(), packFirst)))
-		f.finish("Harbor.Signal.S01E01E02.mkv")
+		f.finish("Harbor.Signal.S01E02.mkv")
+		f.finish("Harbor.Signal.S01E02.1080p.mkv")
 		retry()
 		runImport()
 		second := f.currentPack()
