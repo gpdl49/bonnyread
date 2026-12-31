@@ -113,8 +113,12 @@ func TestTVPackBlockNotificationRetry(t *testing.T) {
 			t.Fatalf("expected a different block, got %s/%s", second.Phase, second.Detail)
 		}
 		notices := downloadNotices(t, db, f.pack.ID, contract.ManualInteraction)
-		if len(notices) != 2 || !strings.Contains(string(notices[1].Data), `"reasonCode":"AmbiguousMatch"`) {
+		if len(notices) != 2 {
 			t.Fatalf("expected one additional event for the new reason, got %d notices", len(notices))
+		}
+		f.must(json.Unmarshal(notices[1].Data, &data))
+		if data.ReasonCode != "AmbiguousMatch" {
+			t.Fatalf("the additional event has reason %q", data.ReasonCode)
 		}
 	})
 }

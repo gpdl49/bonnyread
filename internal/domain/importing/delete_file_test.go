@@ -22,10 +22,6 @@ import (
 func TestDeliberateFileDeletion(t *testing.T) {
 	for _, engine := range []string{"sqlite", "postgres"} {
 		t.Run(engine, func(t *testing.T) {
-			var config store.DatabaseConfig
-			if engine == "postgres" {
-				config = store.PostgreSQL(storetest.PostgresDSN(t))
-			}
 			for _, test := range []struct {
 				name                   string
 				unmonitor, searchAgain bool
@@ -37,6 +33,10 @@ func TestDeliberateFileDeletion(t *testing.T) {
 			} {
 				t.Run(test.name, func(t *testing.T) {
 					ctx := t.Context()
+					var config store.DatabaseConfig
+					if engine == "postgres" {
+						config = store.PostgreSQL(storetest.PostgresDSN(t))
+					}
 					db, err := store.OpenConfigured(ctx, t.TempDir(), config, store.BackupOptions{})
 					if err != nil {
 						t.Fatal(err)

@@ -396,7 +396,7 @@ func foldSearchWork(ctx context.Context, tx *store.Tx, from, to int64, at time.T
 	}
 	// Move both the target and its unique open key in the same statement.
 	if _, err := foldExec(ctx, tx, `UPDATE search_intents SET item_id = ?, dedupe_key = CASE
-		WHEN dedupe_key IS NOT NULL THEN CAST(? AS text) || ':' || slot_definition_id || ':' || lane ELSE NULL END
+		WHEN dedupe_key IS NOT NULL THEN CAST(CAST(? AS bigint) AS text) || ':' || slot_definition_id || ':' || lane ELSE NULL END
 		WHERE item_id = ?`, to, to, from); err != nil {
 		return err
 	}

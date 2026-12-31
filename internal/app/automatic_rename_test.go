@@ -409,9 +409,9 @@ func testAutomaticMetadataRename(t *testing.T, database store.DatabaseConfig, ki
 }
 
 func TestAutomaticRenameWaitsForSeedingAndHonorsRenameOff(t *testing.T) {
-	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
-		for _, mode := range []string{"same inode", "in place"} {
-			t.Run(mode, func(t *testing.T) {
+	for _, mode := range []string{"same inode", "in place"} {
+		t.Run(mode, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 				ctx := t.Context()
 				f := newTVImportFixture(t, database)
 				db := f.app.store
@@ -491,8 +491,10 @@ func TestAutomaticRenameWaitsForSeedingAndHonorsRenameOff(t *testing.T) {
 					t.Fatal("seeding completion did not resume the rename with its payload intact")
 				}
 			})
-		}
-		t.Run("off", func(t *testing.T) {
+		})
+	}
+	t.Run("off", func(t *testing.T) {
+		checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 			ctx := t.Context()
 			cfg := indexerTestConfig(t)
 			cfg.Database = database

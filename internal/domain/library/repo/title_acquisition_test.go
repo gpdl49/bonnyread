@@ -24,9 +24,9 @@ import (
 )
 
 func TestRemovePopulatedTitle(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
-		for _, kind := range []string{"movie", "tv"} {
-			t.Run(kind, func(t *testing.T) {
+	for _, kind := range []string{"movie", "tv"} {
+		t.Run(kind, func(t *testing.T) {
+			eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 				ctx := t.Context()
 				now := time.Now().UTC()
 				f := newListFixture(t, config)
@@ -185,8 +185,8 @@ func TestRemovePopulatedTitle(t *testing.T) {
 					t.Fatalf("re-added title did not start clean: %+v", newSlot)
 				}
 			})
-		}
-	})
+		})
+	}
 }
 
 type titleRemovalFixtureWorker struct {

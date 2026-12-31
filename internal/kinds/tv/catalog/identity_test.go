@@ -306,7 +306,8 @@ func TestTVIdentityFold1000EpisodesSQLite(t *testing.T) {
 	if err != nil || plan.Blocked {
 		t.Fatalf("plan: %v", err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	// A hang guard: this takes under a second, but the race detector slows SQLite more than 20 times.
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	start := time.Now()
 	err = db.Transact(ctx, func(tx *store.Tx) error { return plan.Apply(ctx, tx, time.Now()) })
