@@ -1,0 +1,297 @@
+#!/usr/bin/env bash
+# Sourced by x1-kind after the disconnected tests and their negative control.
+set -euo pipefail
+
+umask 077
+node=$(kind get nodes --name "$cluster")
+control_url=https://10.96.0.42:8443
+device_resource=squat.ai/tun
+python_image=$(kubectl get deployment/bonnyread-qbittorrent -o jsonpath='{.spec.template.spec.initContainers[?(@.name=="configure")].image}')
+ts_image=$(kubectl get deployment/bonnyread-qbittorrent -o jsonpath='{.spec.template.spec.containers[?(@.name=="tailscale")].image}')
+
+# Synthetic public-looking addresses terminate on the kind node only. Block
+# pod forwarding to the Internet before any test node joins the private net.
+docker exec "$node" sh -ec '
+    mkdir -p /dev/net
+    test -c /dev/net/tun || mknod /dev/net/tun c 10 200
+    ip address add 44.3.0.9/32 dev lo
+    ip address add 1.1.1.1/32 dev lo
+    ip -6 address add 2001:4860:1234::9/128 dev lo nodad
+    ip -6 address add 2606:4700:4700::1111/128 dev lo nodad
+    iptables -I FORWARD -s 10.244.0.0/16 ! -d 10.244.0.0/16 -j REJECT
+    ip6tables -I FORWARD -s fd00:10:244::/56 ! -d fd00:10:244::/56 -j REJECT
+'
+kubectl delete deployment/bonnyread-qbittorrent
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=kind Headscale' \
+    -addext 'subjectAltName=IP:10.96.0.42' \
+    -keyout "$work/headscale.key" -out "$work/headscale.crt" 2>/dev/null
+kubectl create secret tls headscale-identity --key="$work/headscale.key" --cert="$work/headscale.crt"
+kubectl create configmap headscale-ca --from-file=ca.crt="$work/headscale.crt"
+kubectl apply -f "$ci/x1-headscale.yaml"
+kubectl rollout status deployment/headscale --timeout=150s
+kubectl rollout status daemonset/test-tun --timeout=150s
+
+headscale() {
+    kubectl exec deployment/headscale -- /ko-app/headscale "$@"
+}
+headscale users create fixture >/dev/null
+user_id=$(headscale users list --output json | jq -er '.[] | select(.name == "fixture") | .id')
+for secret in exit-auth connected-auth numeric-auth; do
+    headscale preauthkeys create --user "$user_id" --expiration 1h --reusable --output json |
+        jq -jer '.key | select(length > 0)' >"$work/key"
+    kubectl create secret generic "$secret" --from-file=authKey="$work/key"
+    rm "$work/key"
+done
+kubectl create secret generic rejected-auth --from-literal=authKey=invalid-fixture-key
+
+kubectl create configmap exit-listener --from-file=listener.py="$ci/x1-connected-listener.py"
+kubectl apply -f - <<YAML
+apiVersion: v1
+kind: Pod
+metadata: {name: exit-listener}
+spec:
+  hostNetwork: true
+  automountServiceAccountToken: false
+  containers:
+    - name: listener
+      image: $python_image
+      command: [python3, /fixture/listener.py]
+      volumeMounts: [{name: listener, mountPath: /fixture, readOnly: true}]
+  volumes: [{name: listener, configMap: {name: exit-listener}}]
+YAML
+kubectl wait pod/exit-listener --for=condition=Ready --timeout=120s
+for attempt in {1..25}; do
+    if kubectl logs pod/exit-listener | grep -qx ready; then break; fi
+    if [[ $attempt == 25 ]]; then exit 1; fi
+    sleep 1
+done
+kubectl exec caller -- sh -ec 'printf normal-path | nc -w 2 44.3.0.9 19001'
+kubectl logs pod/exit-listener | grep '^normal-path ipv4/tcp '
+
+# Only the local control URL, CA and disabled telemetry are injected for CI.
+# The Helm install and upgrade use the chart's real command, image, TUN
+# resource, privileges, volumes and persistent state.
+fixture_chart="$work/connected-chart"
+cp -R "$chart" "$fixture_chart"
+python3 - "$fixture_chart/templates/qbittorrent.yaml" "$control_url" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+template = path.read_text().replace(
+    '            - name: TS_AUTHKEY\n',
+    f'''            - name: BONNYREAD_TS_LOGIN_SERVER
+              value: "{sys.argv[2]}"
+            - name: SSL_CERT_FILE
+              value: /ci-ca/ca.crt
+            - name: TS_NO_LOGS_NO_SUPPORT
+              value: "true"
+            - name: TS_AUTHKEY
+''',
+).replace(
+    '            - name: vpn-state\n',
+    '''            - name: ci-ca
+              mountPath: /ci-ca
+              readOnly: true
+            - name: vpn-state
+''',
+).replace(
+    '        - name: vpn-state\n          persistentVolumeClaim:',
+    '''        - name: ci-ca
+          configMap:
+            name: headscale-ca
+        - name: vpn-state
+          persistentVolumeClaim:''',
+)
+path.write_text(template)
+PY
+# Test both address families through the Service as in the disconnected checks.
+sed -i '/^kind: Service$/,/^  selector:$/ { /^spec:$/a\
+  ipFamilyPolicy: RequireDualStack
+}' "$fixture_chart/templates/qbittorrent.yaml"
+
+start_exit() {
+    local name=$1
+    kubectl apply -f - <<YAML
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: $name}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: $name}
+  template:
+    metadata:
+      labels: {app: $name}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: tailscale
+          image: $ts_image
+          env:
+            - {name: TS_HOSTNAME, value: $name}
+            - {name: TS_KUBE_SECRET, value: ""}
+            - {name: TS_USERSPACE, value: "false"}
+            - {name: TS_NO_LOGS_NO_SUPPORT, value: "true"}
+            - {name: TS_DEBUG_FIREWALL_MODE, value: nftables}
+            - {name: SSL_CERT_FILE, value: /ci-ca/ca.crt}
+            - {name: TS_EXTRA_ARGS, value: "--login-server=$control_url --advertise-exit-node --accept-dns=false"}
+            - name: TS_AUTHKEY
+              valueFrom: {secretKeyRef: {name: exit-auth, key: authKey}}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              sysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1
+              exec /usr/local/bin/containerboot
+          securityContext: {privileged: true}
+          volumeMounts:
+            - {name: ci-ca, mountPath: /ci-ca, readOnly: true}
+            - {name: tun, mountPath: /dev/net/tun}
+      volumes:
+        - {name: ci-ca, configMap: {name: headscale-ca}}
+        - {name: tun, hostPath: {path: /dev/net/tun, type: CharDevice}}
+YAML
+    kubectl rollout status deployment/"$name" --timeout=120s
+    local registration
+    for attempt in {1..60}; do
+        if registration=$(headscale nodes list --output json |
+            jq -cer --arg name "$name" '.[] | select(.given_name == $name and .online)'); then break; fi
+        if [[ $attempt == 60 ]]; then kubectl logs deployment/"$name"; return 1; fi
+        sleep 2
+    done
+    headscale nodes approve-routes --identifier "$(jq -r .id <<<"$registration")" --routes 0.0.0.0/0,::/0 >/dev/null
+}
+
+start_exit exit-one
+start_exit exit-two
+exit_address() {
+    headscale nodes list --output json | jq -er --arg name "$1" '
+        .[] | select(.given_name == $name) | .ip_addresses[] | select(contains("."))
+    '
+}
+exit_one=$(exit_address exit-one)
+exit_two=$(exit_address exit-two)
+
+install_vpn() {
+    local release=$1 exit_node=$2 auth=$3
+    helm upgrade --install "$release" "$fixture_chart" -n x1 -f "$vpn_values" --set core.enabled=false \
+        --set-json "qbittorrent.bundled.vpn.tailscale.clusterCIDRs=$cluster_cidrs" \
+        --set-json 'qbittorrent.bundled.vpn.tailscale.tags=[]' \
+        --set "qbittorrent.bundled.vpn.tailscale.authMode=authKey,qbittorrent.bundled.vpn.tailscale.authSecret=$auth" \
+        --set "qbittorrent.bundled.vpn.tailscale.hostname=$release-torrent,qbittorrent.bundled.vpn.tailscale.exitNode=$exit_node" \
+        --set "qbittorrent.bundled.vpn.tailscale.tunDeviceResource=$device_resource"
+    client="$release-bonnyread-qbittorrent"
+    kubectl rollout status deployment/"$client" --timeout=180s
+}
+client_ts() {
+    kubectl exec deployment/"$client" -c tailscale -- tailscale "$@"
+}
+await_exit() {
+    local address=$1 online=$2
+    for attempt in {1..60}; do
+        if client_ts status --json |
+            jq -e --arg ip "$address/32" --argjson online "$online" '
+                .TUN and .BackendState == "Running" and
+                .ExitNodeStatus.Online == $online and
+                (.ExitNodeStatus.TailscaleIPs | index($ip) != null)
+            ' >/dev/null; then
+            return
+        fi
+        if [[ $attempt == 60 ]]; then
+            kubectl logs deployment/"$client" -c tailscale --tail=70
+            return 1
+        fi
+        sleep 2
+    done
+}
+connected_probe() {
+    kubectl exec -i deployment/"$client" -c qbittorrent -- python3 - "$1" <"$ci/x1-connected-probe.py"
+}
+arrivals() {
+    kubectl logs pod/exit-listener | awk -v label="$1" '$1 == label {print $2, $3}'
+}
+assert_closed() {
+    connected_probe "$1"
+    [[ -z $(arrivals "$1") ]]
+    check_web_api "$client"
+    echo "$1: no packets arrived and the Web API answered"
+}
+assert_connected() {
+    local label=$1 exit_deployment=$2 records
+    local v4 v6
+    read -r v4 v6 < <(kubectl get pods -l app="$exit_deployment" -o json |
+        jq -r '.items[0].status.podIPs | map(.ip) | join(" ")')
+    for attempt in {1..8}; do
+        connected_probe "$label"
+        records=$(arrivals "$label")
+        if [[ -n $records ]] && awk -v v4="$v4" -v v6="$v6" '
+            ($1 ~ /^ipv4\// && $2 != v4) || ($1 ~ /^ipv6\// && $2 != v6) {exit 1}
+        ' <<<"$records"; then
+            if grep -Fxq "ipv4/tcp $v4" <<<"$records" && grep -Fxq "ipv4/udp $v4" <<<"$records" &&
+                grep -Fxq "ipv4/dns $v4" <<<"$records" && grep -Fxq "ipv6/tcp $v6" <<<"$records" &&
+                grep -Fxq "ipv6/udp $v6" <<<"$records"; then
+                printf '%s via %s\n%s\n' "$label" "$exit_deployment" "$records"
+                check_web_api "$client"
+                return
+            fi
+        elif [[ -n $records ]]; then
+            printf 'Unexpected source for %s\n%s\n' "$label" "$records" >&2
+            return 1
+        fi
+    done
+    printf 'Missing exit traffic for %s\n%s\n' "$label" "$records" >&2
+    return 1
+}
+node_id() {
+    client_ts status --json | jq -er '.Self.ID | select(length > 0)'
+}
+
+install_vpn connected exit-one connected-auth
+await_exit "$exit_one" true
+assert_connected name-first-login exit-one
+identity=$(node_id)
+
+client_ts set --exit-node=
+assert_closed exit-cleared
+client_ts set --exit-node=exit-one
+await_exit "$exit_one" true
+kubectl scale deployment/exit-one --replicas=0
+await_exit "$exit_one" false
+assert_closed exit-offline
+
+# The desired exit remains offline across a real daemon kill and automatic
+# restart, so any packet seen during this window would be a normal-route leak.
+restarts() {
+    kubectl get pod -l app.kubernetes.io/name="$client" -o json |
+        jq -er '.items[0].status.containerStatuses[] | select(.name == "tailscale") | .restartCount'
+}
+before=$(restarts)
+kubectl exec deployment/"$client" -c tailscale -- sh -ec 'kill -KILL "$(pidof tailscaled)"' || true
+for attempt in {1..12}; do
+    assert_closed sidecar-restart
+    if [[ $(restarts) -gt $before ]]; then break; fi
+    if [[ $attempt == 12 ]]; then exit 1; fi
+    sleep 1
+done
+await_exit "$exit_one" false
+[[ $(node_id) == "$identity" ]]
+echo 'The kernel sidecar restarted and reused the same device ID'
+
+install_vpn connected exit-two connected-auth
+await_exit "$exit_two" true
+[[ $(node_id) == "$identity" ]]
+assert_connected upgraded-exit exit-two
+
+install_vpn numeric "$exit_two" numeric-auth
+await_exit "$exit_two" true
+[[ $(node_id) != "$identity" ]]
+assert_connected address-first-login exit-two
+
+install_vpn rejected exit-two rejected-auth
+for attempt in {1..20}; do
+    if kubectl exec deployment/"$client" -c tailscale -- cat /tmp/bonnyread-vpn-status |
+        grep -q 'login failed or timed out'; then break; fi
+    if [[ $attempt == 20 ]]; then kubectl logs deployment/"$client" -c tailscale; exit 1; fi
+    sleep 3
+done
+assert_closed key-rejected

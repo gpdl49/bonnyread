@@ -132,7 +132,7 @@ See the [operations guide](../../docs/operations.md#tracker-proxy-and-torrent-vp
 
 ## Checks
 
-`scripts/check-chart` runs strict Helm lint, renders all PostgreSQL and NZBFast combinations and SQLite tests, validates resources with kubeconform, and checks render guards. The Chart workflow also creates a disposable kind cluster, exercises install and upgrade with both bundled services, checks shared-file operations and external connections, and verifies the guard against changing a legacy SQLite release’s driver. A dedicated dual-stack kind job tests proxy authentication and destination refusals, connected Web API access during VPN failure, and the leak detector with the firewall removed.
+`scripts/check-chart` runs strict Helm lint, renders all PostgreSQL and NZBFast combinations and SQLite tests, validates resources with kubeconform, and checks render guards. The Chart workflow also creates a disposable kind cluster, exercises install and upgrade with both bundled services, checks shared-file operations and external connections, and verifies the guard against changing a legacy SQLite release’s driver. A dedicated dual-stack kind job tests proxy authentication and destination refusals, connected and disconnected kernel VPN traffic with a disposable Headscale server, continued Web API access during VPN failure, and the leak detector with the firewall removed.
 
 ## Conformance (DEP-050..DEP-060)
 

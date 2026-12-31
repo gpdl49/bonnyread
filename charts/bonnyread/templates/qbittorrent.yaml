@@ -269,6 +269,8 @@ spec:
           image: {{ $vpn.image | quote }}
           command: [/bin/sh, /etc/bonnyread-vpn/start.sh]
           env:
+            - name: TS_DEBUG_FIREWALL_MODE
+              value: "nftables"
             - name: TS_AUTHKEY
               valueFrom:
                 secretKeyRef:
