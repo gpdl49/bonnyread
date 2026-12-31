@@ -2,9 +2,9 @@
 
 ## Summary
 
-Coverage applies to the integrated P1 automation stack at [#533](https://github.com/gpdl49/bonnyread/pull/533) (`488e6f3d`), including the [E1.11 fixture #532](https://github.com/gpdl49/bonnyread/pull/532). The [delivery plan](../delivery-plan.md#p1-gaps-from-the-coverage-audit) assigns the remaining work under [D34–D43](../decisions.md#d34-adult-content-removed-from-scope). P1 runs one replica on Kubernetes with PostgreSQL.
+Coverage applies to the integrated P1 automation stack at [#538](https://github.com/gpdl49/bonnyread/pull/538), including the [E1.11 fixture #532](https://github.com/gpdl49/bonnyread/pull/532). The [delivery plan](../delivery-plan.md#p1-gaps-from-the-coverage-audit) assigns the remaining work under [D34–D45](../decisions.md#d34-adult-content-removed-from-scope). P1 runs one replica on Kubernetes with PostgreSQL.
 
-**1,374 requirement IDs** are classified below. This includes **137** outside P1. **257** are built without test evidence, partial or missing. **33** are planned. Source and fixture coverage do not establish P1 exit readiness.
+**1,374 requirement IDs** are classified below. This includes **137** outside P1. **256** are built without test evidence, partial or missing. **33** are planned. Source and fixture coverage do not establish P1 exit readiness.
 
 | Spec | Built | Built, untested | Partial | Missing | Planned | Moved or withdrawn | Outside P1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -13,7 +13,7 @@ Coverage applies to the integrated P1 automation stack at [#533](https://github.
 | [02-domain-model.md](../spec/02-domain-model.md) | 75 | 6 | 15 | 0 | 3 | 8 | 9 |
 | [03-acquisition.md](../spec/03-acquisition.md) | 98 | 13 | 20 | 4 | 5 | 4 | 11 |
 | [04-evaluation.md](../spec/04-evaluation.md) | 75 | 2 | 21 | 4 | 2 | 5 | 2 |
-| [05-downloads.md](../spec/05-downloads.md) | 96 | 1 | 13 | 2 | 1 | 1 | 6 |
+| [05-downloads.md](../spec/05-downloads.md) | 97 | 1 | 12 | 2 | 1 | 1 | 6 |
 | [06-import.md](../spec/06-import.md) | 72 | 0 | 14 | 1 | 1 | 2 | 10 |
 | [07-profiles.md](../spec/07-profiles.md) | 83 | 6 | 10 | 1 | 1 | 2 | 5 |
 | [08-metadata.md](../spec/08-metadata.md) | 46 | 6 | 20 | 0 | 1 | 10 | 21 |
@@ -23,7 +23,7 @@ Coverage applies to the integrated P1 automation stack at [#533](https://github.
 | [12-platform.md](../spec/12-platform.md) | 121 | 5 | 9 | 4 | 1 | 12 | 2 |
 | [13-deployment.md](../spec/13-deployment.md) | 19 | 13 | 4 | 0 | 8 | 19 | 0 |
 | [14-roadmap.md](../spec/14-roadmap.md) | 4 | 6 | 4 | 0 | 2 | 4 | 6 |
-| **Total** | 831 | 78 | 161 | 18 | 33 | 116 | 137 |
+| **Total** | 832 | 78 | 160 | 18 | 33 | 116 | 137 |
 
 **Evidence.** **C** means implementation read, including workflow and chart definitions. **T** means a test and its assertions were read. **I** means inferred user impact or a proposal. A named evidence entry supplies its code and test paths. No test inspection is a report of a passing run. **Decision record** identifies an approved scope or historical gate. Planned rows identify work assigned in the delivery plan.
 
@@ -46,14 +46,13 @@ High includes potential loss of the only file, wrong external mutation or close-
 | [EVL-093](../spec/04-evaluation.md#L407) | High | Establish one reservation contract for all grab sources. | M | V1 follow-up | V11 covers transactional replacement and reservation races through the movie and TV entry points. |
 | [DLD-119](../spec/05-downloads.md#L597) | High | P1. Revalidate client identity on restart or before issuing a queued mutation. | S | T01 follow-up / R7 | C · Queue jobs persist an action and a logical client ID. runClientAction resolves the current connection and does not compare its target with the captured download target. T01 targets the final-failure test, not configuration changes during a job. I · An action queued for an old client can stop, relabel or skip files on a replacement client holding the same torrent. |
 | [ACQ-114](../spec/03-acquisition.md#L513)–[ACQ-116](../spec/03-acquisition.md#L522) | High | Verify the full tracker HTTP path when enrichment and WASM indexers are available. | M | V5 / later phases | The proxy matrix exercises the current tracker drivers and selected IRC routes. |
-| [DLD-011](../spec/05-downloads.md#L63) | High | Support torrent season packs (D45). | M | V14 | `internal/kinds/tv/pack_grab.go` supports Usenet packs only. |
 | [IMP-071](../spec/06-import.md#L442) | High | Verify private staging for each future content transform. | M | Later kinds | The placement guard covers video effects requiring a private copy. |
 | [DLD-003](../spec/05-downloads.md#L39) | High | P1. Enforce the client identity invariant at each external mutation boundary. | S | R7 | C · CLEAN is the NZBFast mutation path and torrent_seeding.go owns retained torrent removal. The authorization/captured-client issue in DLD-119 remains. I · A queued mutation can resolve through changed configuration. |
 | [DLD-025](../spec/05-downloads.md#L133) | High | P1. Catch import-blocking mount mismatches during setup before source cleanup can run. | M | T04 / P12 | C/T · MAP checks known path prefixes through fixture clients. The full per-mapping reachability and filesystem validation contract is not established. I · Incorrect shared mounts can only show up when a download completes. |
 | [DLD-053](../spec/05-downloads.md#L283) | High | P1. Avoid automatically applying destructive failure policy during unrelated network disruption. | M | R7 / P6 | C · Indexer/client health and state checks exist. The tested failure episodes do not establish the exact network_degraded guard that suspends lifecycle timers. I · A network outage can look like a local client stall. |
 | [IAM-052](../spec/10-identity-and-access.md#L148) | High | Verify sign-in through the trial ingress before using an Owner account. | S | V15 / L1 | V15 has fixture coverage for the configured HTTPS origin behind ingress, plain HTTP and the warning. |
 | [DOM-029](../spec/02-domain-model.md#L150) | High | Verify external-ID resolution at remaining callers. | M | G1 / later kinds | G1 covers retained IDs in movie and TV catalogue folds. |
-| [DLD-009](../spec/05-downloads.md#L59) | High | P1. Store the client and seeding policy needed to reconcile a durable grab. | M | R7 | C · Download and DownloadTarget retain identity, payload and targets, but routing stays singleton and DLD-011 obligation propagation is incomplete. I · Changing a client can change how an older reservation is resolved. |
+| [DLD-009](../spec/05-downloads.md#L59) | High | P1. Store the client and seeding policy needed to reconcile a durable grab. | M | R7 | C · Download and DownloadTarget retain identity, payload and targets, but routing stays singleton. I · Changing a client can change how an older reservation is resolved. |
 | [ARC-048](../spec/01-architecture.md#L256) | Medium | Verify the short-transaction invariant across remaining handlers. | M | G3 / V8 | The pack lock test asserts that catalogue writes can proceed during file I/O. |
 | [DOM-073](../spec/02-domain-model.md#L286), [DOM-077](../spec/02-domain-model.md#L306), [DOM-079](../spec/02-domain-model.md#L312) | Medium | Later. Standard monitored series work with the current policies. | M | TV monitor follow-up | C · internal/platform/store/tv_follow.go handles current TV follow expansion and all/none monitoring. It lacks the full admission/date/deferred gates and explicit application to existing members. I · New episodes can require manual monitoring. |
 | [ACQ-044](../spec/03-acquisition.md#L219), [ACQ-049](../spec/03-acquisition.md#L239), [ACQ-052](../spec/03-acquisition.md#L253), [ACQ-056](../spec/03-acquisition.md#L263) | Medium | Later. Pinned sets give operators a recovery path for the trial. | M | V4 follow-up | C · internal/app/definition_feeds.go uses a shared schedule and activates DB-backed sets. it does not establish per-feed scheduling, proactive schema-bump handling and the full revert/event contract. D41 defers the IRC update scope. I · An operator may discover compatibility regressions only after a refresh. |
@@ -569,9 +568,9 @@ Each link points to the current normative statement. Adjacent IDs with the same 
 | [DLD-006](../spec/05-downloads.md#L51) | Built | POLICY · Table tests exercise pure policy selection, actions, priorities, simulation, default dispositions and fresh defaults. |
 | [DLD-007](../spec/05-downloads.md#L53) | Missing | C · The required download-client notify endpoint is absent. I · Recovery depends on polling and the user cannot use a scoped external trigger. |
 | [DLD-008](../spec/05-downloads.md#L57) | Built | ADDS · Initial reservations and DownloadTargets commit before submission, and external calls are followed by marker-based reconciliation in the tested routes. |
-| [DLD-009](../spec/05-downloads.md#L59) | Partial | G4 · The grab saves the chosen client and the torrent seeding obligation [#477](https://github.com/gpdl49/bonnyread/pull/477). C · The wider release snapshot, provenance and routing hints are open, and DLD-011 obligation propagation is incomplete. |
+| [DLD-009](../spec/05-downloads.md#L59) | Partial | G4 · The grab saves the chosen client and the torrent seeding obligation [#477](https://github.com/gpdl49/bonnyread/pull/477). C · The wider release snapshot, provenance and routing hints are open. |
 | [DLD-010](../spec/05-downloads.md#L61) | Built | TARGET · Each pending slot has its own DownloadTarget and independent outcome. |
-| [DLD-011](../spec/05-downloads.md#L63) | Partial | C/T · `TestTorrentSeedObligationCapturedAtGrab` and `TestTVAutograbTorrentCommit` verify the stored single-release obligation. Torrent pack seeding is absent because `internal/kinds/tv/pack_grab.go` accepts only Usenet. |
+| [DLD-011](../spec/05-downloads.md#L63) | Built | V14 · `TestTorrentSeedObligationCapturedAtGrab` and `TestTVAutograbTorrentCommit` verify the stored obligation for one release. `TestTVTorrentPackImportReplayAndRetention` covers one obligation for a whole pack. |
 | [DLD-012](../spec/05-downloads.md#L65) | Built | C/T · `TestTVAutograbTorrentCommit` asserts sticky privacy after restart. `internal/domain/downloads/torrent_seeding.go` merges client observations with saved privacy. |
 | [DLD-013](../spec/05-downloads.md#L69) | Built | ADDS · Initial reservations and DownloadTargets commit before submission, and external calls are followed by marker-based reconciliation in the tested routes. |
 | [DLD-014](../spec/05-downloads.md#L78) | Built | ADDS · The persisted add intent is guarded by CAS, and TV restart tests count the upstream add requests. |
@@ -1306,5 +1305,5 @@ Paths are relative to the repository root. C identifies code, T identifies named
 
 ## P1 exit evidence still required
 
-- `TestTVAutomationE111` supplies the Usenet and public-tracker fixture evidence. D44 and D45 assign the extra tracker address to V13 and torrent season packs to V14.
+- `TestTVAutomationE111` supplies the Usenet and public-tracker fixture evidence. V13 [#535](https://github.com/gpdl49/bonnyread/pull/535) adds the extra tracker address (D44). V14 [#537](https://github.com/gpdl49/bonnyread/pull/537) adds torrent season packs (D45).
 - L1–L4 supply the supervised deployment and requirement-level exit evidence. Local storage fixtures do not verify real NFS or SMB mounts.
