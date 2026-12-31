@@ -96,12 +96,11 @@ func CreateMovie(ctx context.Context, tx *store.Tx, in MovieInput) (*catalogrow.
 		row, err = tx.Catalog.Item.Create().SetKind(item.KindMovie).SetTitle(in.Title).SetCleanTitle(catalogrow.CleanTitle(in.Title)).
 			SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(in.RuntimeMinutes).
 			SetSortKey(0).SetCatalogState(item.CatalogStateComplete).Save(ctx)
-	} else {
-		if row.CatalogState == item.CatalogStateTombstoned {
-			if err := tx.BeforeAvailabilityChange(ctx, store.AvailabilityImpact{ItemIDs: []int64{row.ID}}); err != nil {
-				return nil, err
-			}
+	} else if row.CatalogState == item.CatalogStateTombstoned {
+		if monitored {
+			return nil, ErrMovieExists
 		}
+	} else {
 		row, err = row.Update().SetTitle(in.Title).SetCleanTitle(catalogrow.CleanTitle(in.Title)).SetReleaseAt(release).
 			SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(in.RuntimeMinutes).
 			SetCatalogState(item.CatalogStateComplete).Save(ctx)
@@ -256,8 +255,7 @@ func refreshMovie(ctx context.Context, tx *store.Tx, itemID int64, filesChanged 
 // ItemSlot) that has one of the ids, or zero.
 func movieOwning(ctx context.Context, tx *store.Tx, ids [][3]string) (int64, error) {
 	for _, id := range ids {
-		found, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(id[0]),
-			externalid.NamespaceEQ(id[1]), externalid.ValueEQ(id[2]), externalid.ItemIDNotNil()).All(ctx)
+		found, err := tx.Catalog.ExternalID.Query().Where(catalogrow.ExternalIdentity(id[0], id[1], id[2]), externalid.ItemIDNotNil()).All(ctx)
 		if err != nil {
 			return 0, err
 		}
@@ -278,8 +276,7 @@ func movieOwning(ctx context.Context, tx *store.Tx, ids [][3]string) (int64, err
 // one of the ids and that no movie owns yet, or nil.
 func reusableMovieItem(ctx context.Context, tx *store.Tx, ids [][3]string) (*ent.Item, error) {
 	for _, id := range ids {
-		found, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(id[0]),
-			externalid.NamespaceEQ(id[1]), externalid.ValueEQ(id[2]), externalid.ItemIDNotNil()).Only(ctx)
+		found, err := tx.Catalog.ExternalID.Query().Where(catalogrow.ExternalIdentity(id[0], id[1], id[2]), externalid.ItemIDNotNil()).Only(ctx)
 		if ent.IsNotFound(err) {
 			continue
 		}
@@ -304,8 +301,7 @@ func reusableMovieItem(ctx context.Context, tx *store.Tx, ids [][3]string) (*ent
 
 func addMovieExternalIDs(ctx context.Context, tx *store.Tx, itemID int64, ids [][3]string) error {
 	for _, id := range ids {
-		exists, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(id[0]), externalid.NamespaceEQ(id[1]),
-			externalid.ValueEQ(id[2])).Exist(ctx)
+		exists, err := tx.Catalog.ExternalID.Query().Where(catalogrow.ExternalIdentity(id[0], id[1], id[2])).Exist(ctx)
 		if err != nil {
 			return err
 		}
@@ -457,4 +453,16 @@ func AddMovieFile(ctx context.Context, tx *store.Tx, itemID int64, input MovieFi
 		return nil, err
 	}
 	return file, tx.Catalog.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(m.ItemSlotID).Exec(ctx)
+}
+
+// MovieByExternalID resolves a known movie reference, including retired IDs.
+func MovieByExternalID(ctx context.Context, db *ent.Client, ref string) (*ent.Item, error) {
+	for _, key := range movieExternalIDs([]string{ref}) {
+		row, err := db.ExternalID.Query().Where(catalogrow.ExternalIdentity(key[0], key[1], key[2])).
+			QueryItem().Where(item.KindEQ(item.KindMovie)).Only(ctx)
+		if !ent.IsNotFound(err) {
+			return row, err
+		}
+	}
+	return nil, nil
 }

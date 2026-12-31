@@ -21,8 +21,12 @@ import (
 
 // FileHolders loads the same evidence as FileHolder in batches for list and
 // season queries. Each file is parsed once, including files linked to several slots.
-func FileHolders(ctx context.Context, engine releaseparser.Engine, client *ent.Client, files []*ent.CatalogFile, kind string) (map[int64]evaluate.Incumbent, error) {
-	names := make(map[int64]string)
+func FileHolders(ctx context.Context, engine releaseparser.Engine, client *ent.Client, files []*ent.CatalogFile, kind string, languages ...facts.Item) (map[int64]evaluate.Incumbent, error) {
+	var language facts.Item
+	if len(languages) > 0 {
+		language = languages[0]
+	}
+	releases := make(map[int64]*ent.Download)
 	if kind == "tv" && len(files) != 0 {
 		ids := make([]int64, 0, len(files))
 		for _, f := range files {
@@ -35,7 +39,7 @@ func FileHolders(ctx context.Context, engine releaseparser.Engine, client *ent.C
 			return nil, err
 		}
 		for _, target := range targets {
-			names[*target.MediaFileID] = target.Edges.Download.ReleaseTitle
+			releases[*target.MediaFileID] = target.Edges.Download
 		}
 	}
 	probes, err := probe.CachedFiles(ctx, client, files)
@@ -44,7 +48,7 @@ func FileHolders(ctx context.Context, engine releaseparser.Engine, client *ent.C
 	}
 	out := make(map[int64]evaluate.Incumbent, len(files))
 	for _, f := range files {
-		out[f.ID] = makeFileHolder(engine, f, kind, names[f.ID], probes[f.ID])
+		out[f.ID] = makeFileHolder(engine, f, kind, releases[f.ID], probes[f.ID], language)
 	}
 	return out, nil
 }
@@ -71,8 +75,11 @@ func (e cutoffEngine) ParseTVRelease(name string) (releaseparser.TVReleaseFacts,
 	return e.parse(name)
 }
 
-func makeFileHolder(engine releaseparser.Engine, file *ent.CatalogFile, kind, name string, info *libraryscan.MediaInfo) evaluate.Incumbent {
-	if name == "" {
+func makeFileHolder(engine releaseparser.Engine, file *ent.CatalogFile, kind string, release *ent.Download, info *libraryscan.MediaInfo, language facts.Item) evaluate.Incumbent {
+	var name string
+	if release != nil {
+		name = release.ReleaseTitle
+	} else {
 		name = path.Base(filepath.ToSlash(file.Path))
 		name = name[:len(name)-len(path.Ext(name))]
 	}
@@ -80,7 +87,10 @@ func makeFileHolder(engine releaseparser.Engine, file *ent.CatalogFile, kind, na
 	if kind == "tv" {
 		created = file.CreatedAt
 	}
-	holder := evaluate.NewIncumbent(engine, kind, evaluate.File, strconv.FormatInt(file.ID, 10), name, created, facts.Item{})
+	holder := evaluate.NewIncumbent(engine, kind, evaluate.File, strconv.FormatInt(file.ID, 10), name, created, language)
+	if release != nil && release.ReleaseMetadata != nil {
+		ApplyDownloadEvidence(&holder, release, time.Now())
+	}
 	if kind != "tv" && file.Quality != "" {
 		holder.Quality.Quality = file.Quality
 		holder.Facts.Quality = cond.Is(file.Quality)

@@ -290,7 +290,14 @@ func (repo *Repository) repoint(ctx context.Context, tx *store.Tx, row *ent.PcdE
 		if err != nil {
 			return err
 		}
-		return tx.Catalog.DelaySlot.Update().Where(delayslot.DelayProfileID(from)).SetDelayProfileID(next).Exec(ctx)
+		if err := tx.Catalog.DelaySlot.Update().Where(delayslot.DelayProfileID(from)).SetDelayProfileID(next).Exec(ctx); err != nil {
+			return err
+		}
+		if err := tx.Catalog.TitleSlot.Update().Where(titleslot.DelayProfileOverrideID(from)).SetDelayProfileOverrideID(next).Exec(ctx); err != nil {
+			return err
+		}
+		return tx.Catalog.QualityProfile.Update().Where(qualityprofile.DelayProfileID(from)).
+			SetDelayProfileID(next).AddVersion(1).Exec(ctx)
 	case pcdentity.KindCustomFormat:
 		from, err := tx.Catalog.CustomFormat.Query().Where(customformat.PcdEntityID(row.ID)).OnlyID(ctx)
 		if err != nil {

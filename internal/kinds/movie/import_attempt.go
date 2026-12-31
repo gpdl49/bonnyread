@@ -21,8 +21,8 @@ func (work *DownloadAttempt) planUpgrade(ctx context.Context, row *ent.Download,
 	return importing.PlanUpgrade(ctx, work.db, work.engine, work.checkFence, row, itemSlotID, opID)
 }
 
-func (work *DownloadAttempt) placeImport(ctx context.Context, root *ent.RootFolder, library *libraryadoption.Library, effect placement.Effect, upgrade *importing.UpgradePlan) (placement.Transfer, error) {
-	return importing.PlaceImport(ctx, work.db, work.stateDir, work.Job.Args.Target, work.checkFence, root, effect, upgrade, library.CheckWrite, func(ctx context.Context, rootID string) (func(), error) {
+func (work *DownloadAttempt) placeImport(ctx context.Context, row *ent.Download, root *ent.RootFolder, library *libraryadoption.Library, effect placement.Effect, upgrade *importing.UpgradePlan) (placement.Transfer, error) {
+	return importing.PlaceImport(ctx, work.db, work.stateDir, row.ID, importing.FenceDownloadVersion(work.checkFence, row.ID, row.Version), root, effect, upgrade, library.CheckWrite, func(ctx context.Context, rootID string) (func(), error) {
 		return work.HoldRoot(ctx, rootID, workflow.RootSlotWait)
 	}, work.ports.SuppressWatch, func(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
 		return work.files.Commit(ctx, effect)
@@ -36,7 +36,7 @@ func (work *DownloadAttempt) planExtraTarget(ctx context.Context, target *ent.Do
 func (work *DownloadAttempt) placeExtraTarget(ctx context.Context, row *ent.Download, target *ent.DownloadTarget, library *libraryadoption.Library, reserve int64, claims importing.DestinationClaims) (importing.TargetPlacement, error) {
 	return importing.PlaceExtraTarget(ctx, work.db.Catalog,
 		func(ctx context.Context, root *ent.RootFolder, effect placement.Effect) (placement.Transfer, error) {
-			return work.placeImport(ctx, root, library, effect, nil)
+			return work.placeImport(ctx, row, root, library, effect, nil)
 		}, downloads.ImportSpaceCheck(work.ports.AvailableBytes, row.SizeBytes, reserve), row, target, claims)
 }
 

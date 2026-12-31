@@ -26,7 +26,7 @@ func (s *Search) FulfilList(ctx context.Context, tx *store.Tx, in *ent.Intent) e
 	if err != nil {
 		return err
 	}
-	if row.ReleaseAt == nil {
+	if row.ReleaseAt == nil || row.CatalogState != "complete" {
 		return librarylists.WaitFulfilment("movie %d has no release year yet", row.ID)
 	}
 	ids, err := tx.Catalog.ExternalID.Query().Where(externalid.ItemIDEQ(row.ID), externalid.StateEQ(externalid.StateActive)).All(ctx)

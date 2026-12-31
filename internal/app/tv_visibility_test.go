@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,6 +21,8 @@ import (
 )
 
 var liveTVOpenAPIRoutes = map[string][]string{
+	// Re-linking is an administrator action for both catalogue kinds (MET-062).
+	"/api/v1/metadata/relink":                                  {"POST"},
 	"/api/v1/tv/series/{seriesId}/seasons/{seasonId}/searches": {"POST"},
 	"/api/v1/tv/season-searches/{jobId}":                       {"GET"},
 	// Season pack grab from season recommendations (D30, EVL-090).
@@ -54,18 +57,22 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/discover/lists/tv/{list}":                {"GET"},
 }
 
-var tvCatalogOpenAPIFields = map[string]string{
+var tvCatalogOpenAPIFields = map[string][]string{
 	// The indexer catalogue names each driver's search parameters per kind.
-	"#/components/schemas/IndexerSearchParameters": "tv",
-	"#/components/schemas/TVPackHeldClaim":         "episode",
-	"#/components/schemas/TVSeasonCandidate":       "episodes",
-	"#/components/schemas/TVSeriesDetails":         "series",
-	"#/components/schemas/TVSeason":                "episodes",
-	"#/components/schemas/TVWantedEpisode":         "episode",
+	"#/components/schemas/IndexerSearchParameters": {"tv"},
+	"#/components/schemas/TVPackHeldClaim":         {"episode"},
+	"#/components/schemas/TVSeasonCandidate":       {"episodes"},
+	"#/components/schemas/TVSeriesDetails":         {"series"},
+	"#/components/schemas/TVSeason":                {"episodes"},
+	"#/components/schemas/TVWantedEpisode":         {"episode"},
+	// Re-link previews explain how the live TV action maps individual episodes.
+	"#/components/schemas/MetadataRelinkImpact": {"episodes"},
 	// A missing TV file names the episodes it held (IMP-080).
-	"#/components/schemas/MissingFile": "episodes",
+	"#/components/schemas/MissingFile": {"episodes"},
+	// A pack notification template names the series and its episodes (DLD-088).
+	"#/components/schemas/NotificationSeasonPack": {"series", "episodes"},
 	// An adopted or unmatched file names the episodes it holds (IMP-084).
-	"#/components/schemas/TVLibraryImportFile": "episodes",
+	"#/components/schemas/TVLibraryImportFile": {"episodes"},
 }
 
 func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {
@@ -100,7 +107,8 @@ func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {
 // the same TV rows as a live TV route (the cross-kind wanted list mirrors
 // GET /api/v1/tv/wanted).
 var tvEnumValueLocations = map[string]bool{
-	"#/components/schemas/ScopeKind/enum": true,
+	"#/components/schemas/ScopeKind/enum":                             true,
+	"#/components/schemas/MetadataRelinkRequest/properties/kind/enum": true,
 	// The indexer catalogue filters trackers that carry TV (D38, ACQ-162).
 	"#/paths//api/v1/indexer-catalogue/get/parameters/schema/enum": true,
 	// Profile tests score the tv domain of TV slot profiles, which are live
@@ -154,7 +162,7 @@ func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 				continue
 			}
 			field := location + "/" + key
-			if isTVIdentifier(key) && tvCatalogOpenAPIFields[strings.TrimSuffix(location, "/properties")] != key {
+			if isTVIdentifier(key) && !slices.Contains(tvCatalogOpenAPIFields[strings.TrimSuffix(location, "/properties")], key) {
 				t.Errorf("unreleased TV identifier %q at %s", key, location)
 			}
 			switch key {
@@ -173,7 +181,7 @@ func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 			value == "unsupported_series" && location == "#/components/schemas/RequestFulfilmentReason/enum" {
 			return
 		}
-		if isTVIdentifier(value) && tvCatalogOpenAPIFields[strings.TrimSuffix(location, "/required")] != value {
+		if isTVIdentifier(value) && !slices.Contains(tvCatalogOpenAPIFields[strings.TrimSuffix(location, "/required")], value) {
 			t.Errorf("unreleased TV value %q at %s", value, location)
 		}
 	}

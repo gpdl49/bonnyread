@@ -6,7 +6,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"net/http"
 
-	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvkind "github.com/gpdl49/bonnyread/internal/kinds/tv"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 
@@ -85,7 +84,7 @@ func (app *App) importRunning(ctx context.Context, tx *store.Tx, id string) (boo
 		return true, nil
 	}
 	// A season pack places its files in its own import job (D30).
-	jobs, err = app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(tv.PackImportArgs{}.Kind()).First(1).
+	jobs, err = app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(tvkind.PackImportArgs{}.Kind()).First(1).
 		States("running").Where(`args ->> 'grabId' = @target`, river.NamedArgs{"target": id}))
 	if err != nil {
 		return false, err
@@ -114,10 +113,8 @@ func (app *App) downloadAction(ctx context.Context, tx *store.Tx, audit *identit
 				if err := tvkind.PublishDownload(ctx, tx, row, "updated"); err != nil {
 					return err
 				}
-				if phase == download.PhaseFailed {
-					if err := tvkind.NotifyObservation(ctx, tx, row, actor); err != nil {
-						return err
-					}
+				if err := tvkind.NotifyObservation(ctx, tx, row, actor); err != nil {
+					return err
 				}
 				return app.tvSearch().ResolveDownloadHolds(ctx, tx, row.ID)
 			}

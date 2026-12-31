@@ -433,6 +433,15 @@ func (c *compiled) indexer(facts *Facts, check *Check) {
 			}
 			continue
 		}
+		if definition, ok := strings.CutPrefix(want, "definition:"); ok {
+			if !facts.IndexerDefinition.Known {
+				missing = true
+			} else if strings.EqualFold(facts.IndexerDefinition.Value, definition) {
+				check.Matched, check.Value = Pass, want
+				return
+			}
+			continue
+		}
 		if !facts.IndexerID.Known {
 			missing = true
 			continue

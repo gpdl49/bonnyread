@@ -31,6 +31,22 @@ A release was grabbed.
 | `data.targets[].itemId` | string | Item ID. |
 | `data.targets[].slot` | string | Slot name. |
 | `data.actions` | list | Manual actions offered for the download. |
+| `data.reasonCode` | string | Typed import-block reason. |
+| `data.reasonText` | string | Display text for the typed import-block reason. |
+| `data.pack` | object | Season pack, when the download covers a pack. |
+| `data.pack.series` | string | Series title. |
+| `data.pack.season` | number | Season number. |
+| `data.pack.episodes` | list | Episodes in the pack. |
+| `data.pack.episodes[].number` | number | Episode number. |
+| `data.pack.episodes[].result` | string | Episode outcome in plain words. |
+| `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
+| `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 
 Default subject: `Grabbed: {{data.releaseTitle}}`
 
@@ -63,6 +79,22 @@ A download failed.
 | `data.targets[].itemId` | string | Item ID. |
 | `data.targets[].slot` | string | Slot name. |
 | `data.actions` | list | Manual actions offered for the download. |
+| `data.reasonCode` | string | Typed import-block reason. |
+| `data.reasonText` | string | Display text for the typed import-block reason. |
+| `data.pack` | object | Season pack, when the download covers a pack. |
+| `data.pack.series` | string | Series title. |
+| `data.pack.season` | number | Season number. |
+| `data.pack.episodes` | list | Episodes in the pack. |
+| `data.pack.episodes[].number` | number | Episode number. |
+| `data.pack.episodes[].result` | string | Episode outcome in plain words. |
+| `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
+| `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 
 Default subject: `Download failed: {{data.releaseTitle}}`
 
@@ -95,6 +127,22 @@ A download needs manual intervention.
 | `data.targets[].itemId` | string | Item ID. |
 | `data.targets[].slot` | string | Slot name. |
 | `data.actions` | list | Manual actions offered for the download. |
+| `data.reasonCode` | string | Typed import-block reason. |
+| `data.reasonText` | string | Display text for the typed import-block reason. |
+| `data.pack` | object | Season pack, when the download covers a pack. |
+| `data.pack.series` | string | Series title. |
+| `data.pack.season` | number | Season number. |
+| `data.pack.episodes` | list | Episodes in the pack. |
+| `data.pack.episodes[].number` | number | Episode number. |
+| `data.pack.episodes[].result` | string | Episode outcome in plain words. |
+| `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
+| `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 
 Default subject: `Download needs attention: {{data.releaseTitle}}`
 
@@ -127,6 +175,22 @@ A download policy condition needs attention.
 | `data.targets[].itemId` | string | Item ID. |
 | `data.targets[].slot` | string | Slot name. |
 | `data.actions` | list | Manual actions offered for the download. |
+| `data.reasonCode` | string | Typed import-block reason. |
+| `data.reasonText` | string | Display text for the typed import-block reason. |
+| `data.pack` | object | Season pack, when the download covers a pack. |
+| `data.pack.series` | string | Series title. |
+| `data.pack.season` | number | Season number. |
+| `data.pack.episodes` | list | Episodes in the pack. |
+| `data.pack.episodes[].number` | number | Episode number. |
+| `data.pack.episodes[].result` | string | Episode outcome in plain words. |
+| `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
+| `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 | `data.condition` | string | The download policy condition that holds (DLD-057). |
 
 Default subject: `Download condition: {{data.condition}}: {{data.releaseTitle}}`
@@ -160,18 +224,37 @@ A media file was imported.
 | `data.targets[].itemId` | string | Item ID. |
 | `data.targets[].slot` | string | Slot name. |
 | `data.actions` | list | Manual actions offered for the download. |
+| `data.reasonCode` | string | Typed import-block reason. |
+| `data.reasonText` | string | Display text for the typed import-block reason. |
+| `data.pack` | object | Season pack, when the download covers a pack. |
+| `data.pack.series` | string | Series title. |
+| `data.pack.season` | number | Season number. |
+| `data.pack.episodes` | list | Episodes in the pack. |
+| `data.pack.episodes[].number` | number | Episode number. |
+| `data.pack.episodes[].result` | string | Episode outcome in plain words. |
+| `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
+| `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 | `data.file` | object | The imported media file. |
 | `data.file.id` | string | Media file ID. |
 | `data.file.rootId` | string | Root folder ID. |
 | `data.file.path` | string | Path relative to the root folder. |
 | `data.file.sizeBytes` | number | File size in bytes. |
+| `data.seriesFolder` | object | Series folder changed by a pack import. |
+| `data.seriesFolder.rootId` | string | Root folder ID. |
+| `data.seriesFolder.path` | string | Path relative to the root folder. |
 | `data.source` | string | Import source: download or rescan. |
 | `data.sourcePath` | string | Path the file was imported from. |
 | `data.inode` | string | Source inode, when known. |
 | `data.transferMethod` | string | How the file was placed. |
 | `data.fromScan` | boolean | True when a library scan found the file in place; the download fields are then empty. |
 
-Default subject: `Imported: {{data.file.path}}`
+Default subject: `Imported: {{#data.pack}}{{series}} · Season {{season}}{{/data.pack}}{{^data.pack}}{{data.file.path}}{{/data.pack}}`
 
 ## `download.imported`
 
@@ -202,6 +285,22 @@ A download was imported.
 | `data.targets[].itemId` | string | Item ID. |
 | `data.targets[].slot` | string | Slot name. |
 | `data.actions` | list | Manual actions offered for the download. |
+| `data.reasonCode` | string | Typed import-block reason. |
+| `data.reasonText` | string | Display text for the typed import-block reason. |
+| `data.pack` | object | Season pack, when the download covers a pack. |
+| `data.pack.series` | string | Series title. |
+| `data.pack.season` | number | Season number. |
+| `data.pack.episodes` | list | Episodes in the pack. |
+| `data.pack.episodes[].number` | number | Episode number. |
+| `data.pack.episodes[].result` | string | Episode outcome in plain words. |
+| `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
+| `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 
 Default subject: `Download imported: {{data.releaseTitle}}`
 
@@ -484,6 +583,22 @@ Extracting a completed download failed.
 | `data.targets[].itemId` | string | Item ID. |
 | `data.targets[].slot` | string | Slot name. |
 | `data.actions` | list | Manual actions offered for the download. |
+| `data.reasonCode` | string | Typed import-block reason. |
+| `data.reasonText` | string | Display text for the typed import-block reason. |
+| `data.pack` | object | Season pack, when the download covers a pack. |
+| `data.pack.series` | string | Series title. |
+| `data.pack.season` | number | Season number. |
+| `data.pack.episodes` | list | Episodes in the pack. |
+| `data.pack.episodes[].number` | number | Episode number. |
+| `data.pack.episodes[].result` | string | Episode outcome in plain words. |
+| `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
+| `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 
 Default subject: `Extraction failed: {{data.releaseTitle}}`
 

@@ -45,7 +45,7 @@ var (
 		{Name: "title", Type: field.TypeString},
 		{Name: "clean_title", Type: field.TypeString},
 		{Name: "language", Type: field.TypeString, Nullable: true},
-		{Name: "source", Type: field.TypeEnum, Enums: []string{"metadata", "scene_mapping", "xem", "user"}},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"metadata", "scene_mapping", "xem", "user", "merged"}},
 		{Name: "usage", Type: field.TypeEnum, Enums: []string{"display", "search", "parse", "all"}},
 		{Name: "season_scope", Type: field.TypeInt, Nullable: true},
 		{Name: "scene_mapping_id", Type: field.TypeInt64, Nullable: true},
@@ -813,6 +813,7 @@ var (
 		{Name: "nzb_url", Type: field.TypeString},
 		{Name: "indexer_id", Type: field.TypeString, Nullable: true},
 		{Name: "release_size_bytes", Type: field.TypeInt64, Nullable: true},
+		{Name: "release_metadata", Type: field.TypeJSON, Nullable: true},
 		{Name: "root_folder_id", Type: field.TypeString, Nullable: true},
 		{Name: "phase", Type: field.TypeEnum, Enums: []string{"submitting", "submission_unknown", "downloading", "duplicate_held", "extracting", "processing", "import_blocked", "importing", "imported", "failed", "abandoned"}, Default: "submitting"},
 		{Name: "phase_entered_at", Type: field.TypeTime, Nullable: true},
@@ -875,17 +876,17 @@ var (
 			{
 				Name:    "download_retention",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[20]},
+				Columns: []*schema.Column{DownloadsColumns[21]},
 			},
 			{
 				Name:    "download_root_folder_id",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[8]},
+				Columns: []*schema.Column{DownloadsColumns[9]},
 			},
 			{
 				Name:    "download_phase",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[9]},
+				Columns: []*schema.Column{DownloadsColumns[10]},
 			},
 		},
 	}
@@ -1031,6 +1032,7 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "outcome", Type: field.TypeEnum, Enums: []string{"pending", "imported", "not_wanted", "rejected", "skipped", "superseded"}, Default: "pending"},
 		{Name: "reason", Type: field.TypeString, Nullable: true},
+		{Name: "replacement_title", Type: field.TypeString, Nullable: true},
 		{Name: "root_folder_id", Type: field.TypeString, Nullable: true},
 		{Name: "library_path", Type: field.TypeString, Nullable: true},
 		{Name: "retire", Type: field.TypeJSON, Nullable: true},
@@ -1049,31 +1051,31 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "download_targets_downloads_targets",
-				Columns:    []*schema.Column{DownloadTargetsColumns[7]},
+				Columns:    []*schema.Column{DownloadTargetsColumns[8]},
 				RefColumns: []*schema.Column{DownloadsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "download_targets_items_item",
-				Columns:    []*schema.Column{DownloadTargetsColumns[8]},
+				Columns:    []*schema.Column{DownloadTargetsColumns[9]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "download_targets_slot_definitions_slot_definition",
-				Columns:    []*schema.Column{DownloadTargetsColumns[9]},
+				Columns:    []*schema.Column{DownloadTargetsColumns[10]},
 				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "download_targets_item_slots_item_slot",
-				Columns:    []*schema.Column{DownloadTargetsColumns[10]},
+				Columns:    []*schema.Column{DownloadTargetsColumns[11]},
 				RefColumns: []*schema.Column{ItemSlotsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "download_targets_catalog_files_media_file",
-				Columns:    []*schema.Column{DownloadTargetsColumns[11]},
+				Columns:    []*schema.Column{DownloadTargetsColumns[12]},
 				RefColumns: []*schema.Column{CatalogFilesColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1082,22 +1084,22 @@ var (
 			{
 				Name:    "downloadtarget_download_id_item_id_slot_definition_id",
 				Unique:  true,
-				Columns: []*schema.Column{DownloadTargetsColumns[7], DownloadTargetsColumns[8], DownloadTargetsColumns[9]},
+				Columns: []*schema.Column{DownloadTargetsColumns[8], DownloadTargetsColumns[9], DownloadTargetsColumns[10]},
 			},
 			{
 				Name:    "downloadtarget_item_id_slot_definition_id_outcome",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadTargetsColumns[8], DownloadTargetsColumns[9], DownloadTargetsColumns[1]},
+				Columns: []*schema.Column{DownloadTargetsColumns[9], DownloadTargetsColumns[10], DownloadTargetsColumns[1]},
 			},
 			{
 				Name:    "downloadtarget_item_slot_id_outcome",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadTargetsColumns[10], DownloadTargetsColumns[1]},
+				Columns: []*schema.Column{DownloadTargetsColumns[11], DownloadTargetsColumns[1]},
 			},
 			{
 				Name:    "downloadtarget_media_file_id",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadTargetsColumns[11]},
+				Columns: []*schema.Column{DownloadTargetsColumns[12]},
 			},
 		},
 	}
@@ -1212,7 +1214,7 @@ var (
 				Unique:  true,
 				Columns: []*schema.Column{EntitiesColumns[13], EntitiesColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
-					Where: "kind = 'season'",
+					Where: "kind = 'season' AND catalog_state <> 'tombstoned'",
 				},
 			},
 		},
@@ -1224,6 +1226,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "season_number", Type: field.TypeInt},
 		{Name: "episode_number", Type: field.TypeInt},
+		{Name: "provider_deleted", Type: field.TypeBool, Default: false},
 		{Name: "absolute_number", Type: field.TypeInt, Nullable: true},
 		{Name: "scene_season", Type: field.TypeInt, Nullable: true},
 		{Name: "scene_episode", Type: field.TypeInt, Nullable: true},
@@ -1244,7 +1247,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "episode_infos_entities_season",
-				Columns:    []*schema.Column{EpisodeInfosColumns[15]},
+				Columns:    []*schema.Column{EpisodeInfosColumns[16]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -1259,7 +1262,10 @@ var (
 			{
 				Name:    "episodeinfo_season_id_episode_number",
 				Unique:  true,
-				Columns: []*schema.Column{EpisodeInfosColumns[15], EpisodeInfosColumns[4]},
+				Columns: []*schema.Column{EpisodeInfosColumns[16], EpisodeInfosColumns[4]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "NOT provider_deleted",
+				},
 			},
 			{
 				Name:    "episodeinfo_season_number_episode_number",
@@ -1269,17 +1275,17 @@ var (
 			{
 				Name:    "episodeinfo_absolute_number",
 				Unique:  false,
-				Columns: []*schema.Column{EpisodeInfosColumns[5]},
+				Columns: []*schema.Column{EpisodeInfosColumns[6]},
 			},
 			{
 				Name:    "episodeinfo_scene_season_scene_episode",
 				Unique:  false,
-				Columns: []*schema.Column{EpisodeInfosColumns[6], EpisodeInfosColumns[7]},
+				Columns: []*schema.Column{EpisodeInfosColumns[7], EpisodeInfosColumns[8]},
 			},
 			{
 				Name:    "episodeinfo_air_date",
 				Unique:  false,
-				Columns: []*schema.Column{EpisodeInfosColumns[13]},
+				Columns: []*schema.Column{EpisodeInfosColumns[14]},
 			},
 		},
 	}
@@ -1544,6 +1550,7 @@ var (
 		{Name: "rank_key", Type: field.TypeJSON, Nullable: true},
 		{Name: "profile_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "profile_version", Type: field.TypeInt64, Nullable: true},
+		{Name: "profile_generation", Type: field.TypeInt64, Default: 0},
 		{Name: "slot_version", Type: field.TypeInt64},
 		{Name: "until", Type: field.TypeTime, Nullable: true},
 		{Name: "download_id", Type: field.TypeString, Nullable: true},
@@ -1561,7 +1568,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "grab_decisions_items_item",
-				Columns:    []*schema.Column{GrabDecisionsColumns[22]},
+				Columns:    []*schema.Column{GrabDecisionsColumns[23]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1570,12 +1577,12 @@ var (
 			{
 				Name:    "grabdecision_item_id_slot_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{GrabDecisionsColumns[22], GrabDecisionsColumns[1], GrabDecisionsColumns[18]},
+				Columns: []*schema.Column{GrabDecisionsColumns[23], GrabDecisionsColumns[1], GrabDecisionsColumns[19]},
 			},
 			{
 				Name:    "grabdecision_title_slot_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{GrabDecisionsColumns[19], GrabDecisionsColumns[18]},
+				Columns: []*schema.Column{GrabDecisionsColumns[20], GrabDecisionsColumns[19]},
 			},
 			{
 				Name:    "grabdecision_release_key",
@@ -1585,7 +1592,7 @@ var (
 			{
 				Name:    "grabdecision_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{GrabDecisionsColumns[18]},
+				Columns: []*schema.Column{GrabDecisionsColumns[19]},
 			},
 		},
 	}
@@ -1982,6 +1989,7 @@ var (
 		{Name: "quota_units", Type: field.TypeInt, Default: 0},
 		{Name: "list_entry_ref", Type: field.TypeString, Nullable: true},
 		{Name: "decline_reason", Type: field.TypeString, Nullable: true},
+		{Name: "withdrawal_reason", Type: field.TypeString, Nullable: true},
 		{Name: "decided_at", Type: field.TypeTime, Nullable: true},
 		{Name: "withdrawn_at", Type: field.TypeTime, Nullable: true},
 		{Name: "fulfilled_at", Type: field.TypeTime, Nullable: true},
@@ -2005,55 +2013,55 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "intents_entities_target_entity",
-				Columns:    []*schema.Column{IntentsColumns[20]},
+				Columns:    []*schema.Column{IntentsColumns[21]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "intents_items_target_item",
-				Columns:    []*schema.Column{IntentsColumns[21]},
+				Columns:    []*schema.Column{IntentsColumns[22]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "intents_slot_definitions_slot_definition",
-				Columns:    []*schema.Column{IntentsColumns[22]},
+				Columns:    []*schema.Column{IntentsColumns[23]},
 				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "intents_titles_title",
-				Columns:    []*schema.Column{IntentsColumns[23]},
+				Columns:    []*schema.Column{IntentsColumns[24]},
 				RefColumns: []*schema.Column{TitlesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "intents_users_requester",
-				Columns:    []*schema.Column{IntentsColumns[24]},
-				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.SetNull,
-			},
-			{
-				Symbol:     "intents_users_decider",
 				Columns:    []*schema.Column{IntentsColumns[25]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
-				Symbol:     "intents_users_withdrawer",
+				Symbol:     "intents_users_decider",
 				Columns:    []*schema.Column{IntentsColumns[26]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
-				Symbol:     "intents_import_lists_import_list",
+				Symbol:     "intents_users_withdrawer",
 				Columns:    []*schema.Column{IntentsColumns[27]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "intents_import_lists_import_list",
+				Columns:    []*schema.Column{IntentsColumns[28]},
 				RefColumns: []*schema.Column{ImportListsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "intents_follows_follow",
-				Columns:    []*schema.Column{IntentsColumns[28]},
+				Columns:    []*schema.Column{IntentsColumns[29]},
 				RefColumns: []*schema.Column{FollowsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -2062,22 +2070,22 @@ var (
 			{
 				Name:    "intent_target_key_slot_definition_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{IntentsColumns[5], IntentsColumns[22], IntentsColumns[4]},
+				Columns: []*schema.Column{IntentsColumns[5], IntentsColumns[23], IntentsColumns[4]},
 			},
 			{
 				Name:    "intent_title_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{IntentsColumns[23], IntentsColumns[4]},
+				Columns: []*schema.Column{IntentsColumns[24], IntentsColumns[4]},
 			},
 			{
 				Name:    "intent_requested_by_origin_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{IntentsColumns[24], IntentsColumns[3], IntentsColumns[1]},
+				Columns: []*schema.Column{IntentsColumns[25], IntentsColumns[3], IntentsColumns[1]},
 			},
 			{
 				Name:    "intent_import_list_id_target_key_slot_definition_id",
 				Unique:  true,
-				Columns: []*schema.Column{IntentsColumns[27], IntentsColumns[5], IntentsColumns[22]},
+				Columns: []*schema.Column{IntentsColumns[28], IntentsColumns[5], IntentsColumns[23]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "import_list_id IS NOT NULL",
 				},
@@ -2355,6 +2363,7 @@ var (
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "monitored", Type: field.TypeBool, Default: false},
+		{Name: "search_hold", Type: field.TypeBool, Default: false},
 		{Name: "coverage", Type: field.TypeEnum, Enums: []string{"none", "partial", "complete"}, Default: "none"},
 		{Name: "version", Type: field.TypeInt, Default: 1},
 		{Name: "target_edition_id", Type: field.TypeInt64, Nullable: true},
@@ -2371,19 +2380,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "item_slots_items_item",
-				Columns:    []*schema.Column{ItemSlotsColumns[8]},
+				Columns:    []*schema.Column{ItemSlotsColumns[9]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "item_slots_title_slots_title_slot",
-				Columns:    []*schema.Column{ItemSlotsColumns[9]},
+				Columns:    []*schema.Column{ItemSlotsColumns[10]},
 				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "item_slots_slot_definitions_slot_definition",
-				Columns:    []*schema.Column{ItemSlotsColumns[10]},
+				Columns:    []*schema.Column{ItemSlotsColumns[11]},
 				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -2392,12 +2401,12 @@ var (
 			{
 				Name:    "itemslot_item_id_slot_definition_id",
 				Unique:  true,
-				Columns: []*schema.Column{ItemSlotsColumns[8], ItemSlotsColumns[10]},
+				Columns: []*schema.Column{ItemSlotsColumns[9], ItemSlotsColumns[11]},
 			},
 			{
 				Name:    "itemslot_title_slot_id",
 				Unique:  false,
-				Columns: []*schema.Column{ItemSlotsColumns[9]},
+				Columns: []*schema.Column{ItemSlotsColumns[10]},
 			},
 		},
 	}
@@ -2717,6 +2726,7 @@ var (
 		{Name: "root_source", Type: field.TypeString},
 		{Name: "root_kind", Type: field.TypeString},
 		{Name: "root_id", Type: field.TypeString, Size: 128},
+		{Name: "merge_target", Type: field.TypeString, Nullable: true},
 		{Name: "policy", Type: field.TypeEnum, Enums: []string{"tv_continuing", "tv_ended", "movie", "music_artist", "music_release_group", "book_author", "comic_volume"}},
 		{Name: "priority", Type: field.TypeEnum, Enums: []string{"interactive", "change", "due", "background"}, Default: "due"},
 		{Name: "next_due_at", Type: field.TypeTime, Nullable: true},
@@ -2736,13 +2746,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "metadata_refreshes_entities_entity",
-				Columns:    []*schema.Column{MetadataRefreshesColumns[14]},
+				Columns:    []*schema.Column{MetadataRefreshesColumns[15]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "metadata_refreshes_items_item",
-				Columns:    []*schema.Column{MetadataRefreshesColumns[15]},
+				Columns:    []*schema.Column{MetadataRefreshesColumns[16]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2756,22 +2766,22 @@ var (
 			{
 				Name:    "metadatarefresh_next_due_at_priority",
 				Unique:  false,
-				Columns: []*schema.Column{MetadataRefreshesColumns[8], MetadataRefreshesColumns[7]},
+				Columns: []*schema.Column{MetadataRefreshesColumns[9], MetadataRefreshesColumns[8]},
 			},
 			{
 				Name:    "metadatarefresh_terms_deadline",
 				Unique:  false,
-				Columns: []*schema.Column{MetadataRefreshesColumns[9]},
+				Columns: []*schema.Column{MetadataRefreshesColumns[10]},
 			},
 			{
 				Name:    "metadatarefresh_entity_id",
 				Unique:  false,
-				Columns: []*schema.Column{MetadataRefreshesColumns[14]},
+				Columns: []*schema.Column{MetadataRefreshesColumns[15]},
 			},
 			{
 				Name:    "metadatarefresh_item_id",
 				Unique:  false,
-				Columns: []*schema.Column{MetadataRefreshesColumns[15]},
+				Columns: []*schema.Column{MetadataRefreshesColumns[16]},
 			},
 		},
 	}
@@ -3558,6 +3568,17 @@ var (
 			},
 		},
 	}
+	// ProfileGenerationsColumns holds the columns for the "profile_generations" table.
+	ProfileGenerationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt},
+		{Name: "generation", Type: field.TypeInt64},
+	}
+	// ProfileGenerationsTable holds the schema information for the "profile_generations" table.
+	ProfileGenerationsTable = &schema.Table{
+		Name:       "profile_generations",
+		Columns:    ProfileGenerationsColumns,
+		PrimaryKey: []*schema.Column{ProfileGenerationsColumns[0]},
+	}
 	// ProfileScoresColumns holds the columns for the "profile_scores" table.
 	ProfileScoresColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -3732,6 +3753,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "path", Type: field.TypeString, Nullable: true},
 		{Name: "retention_days", Type: field.TypeInt, Default: 7},
+		{Name: "unmonitor_on_delete", Type: field.TypeBool, Default: false},
 		{Name: "updated_at", Type: field.TypeTime},
 	}
 	// RecycleBinSettingsTable holds the schema information for the "recycle_bin_settings" table.
@@ -4477,7 +4499,7 @@ var (
 			},
 			{
 				Name:    "tvpackdownload_title_slot_id_release_id",
-				Unique:  true,
+				Unique:  false,
 				Columns: []*schema.Column{TvPackDownloadsColumns[9], TvPackDownloadsColumns[5]},
 			},
 		},
@@ -4930,6 +4952,7 @@ var (
 		PluginTrustKeysTable,
 		ProbeResultsTable,
 		ProcessingRulesTable,
+		ProfileGenerationsTable,
 		ProfileScoresTable,
 		QualityProfilesTable,
 		QualitySizesTable,

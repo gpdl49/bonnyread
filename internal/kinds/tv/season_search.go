@@ -23,7 +23,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/titlekey"
-	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
@@ -127,7 +126,7 @@ func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sn
 				offer.Seeders = release.Attributes["seeders"]
 				offer.Peers = release.Attributes["peers"]
 				candidate.PackRelease = &model.Release{ID: decision.ReleaseID, Title: release.Title, SizeBytes: release.Size,
-					Protocol: release.Protocol, NZBURL: release.Download, Accepted: true, TVPack: offer}
+					Protocol: release.Protocol, NZBURL: release.Download, Accepted: true, Metadata: evaluation.ReleaseMetadata(managed.WithEvaluationIndexer(release, row), decision), ProfileGeneration: snapshot.profileGen, TVPack: offer}
 			}
 			result.Candidates = append(result.Candidates, candidate)
 		}
@@ -175,7 +174,8 @@ const TVTorrentPackUnsupported = "TorrentPackUnsupported"
 func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer, release acquisition.Release) evaluate.Decision {
 	id := managed.ManagedResultID(row.ID, release.Key)
 	if rawID := release.Attributes["tvdbid"]; rawID != "" {
-		if providerID, err := strconv.ParseInt(rawID, 10, 64); err != nil || providerID != snapshot.tvdbID {
+		value, err := strconv.ParseInt(rawID, 10, 64)
+		if err != nil || !slices.Contains(snapshot.providerIDs, strconv.FormatInt(value, 10)) {
 			return evaluate.Decision{ReleaseID: id, Verdict: evaluate.Reject, Findings: []evaluate.Finding{{
 				Stage: evaluate.StageMatch, Code: evaluate.SearchMismatch, Outcome: evaluate.Fail,
 				Params: map[string]any{"reason": "series_tvdb_id"},
@@ -189,21 +189,13 @@ func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer
 			Findings: []evaluate.Finding{{Stage: evaluate.StageMatch, Code: evaluate.SearchMismatch, Outcome: evaluate.Fail,
 				Params: map[string]any{"reason": matchErr.Error()}}}}
 	}
-	decision := snapshot.compiled.Evaluate(ctx, evaluation.EvaluateRelease(id, row.ID, release), target, snapshot.options)
+	input := evaluation.EvaluateRelease(id, row.ID, managed.WithEvaluationIndexer(release, row))
+	decision := snapshot.compiled.Evaluate(ctx, input, target, snapshot.options)
+	if snapshot.options.Mode == evaluate.Interactive {
+		decision = snapshot.compiled.Timing(decision, input, target, target.Delay, snapshot.options.Now, snapshot.options)
+	}
 	if decision.Verdict != evaluate.Accept {
 		return decision
-	}
-	if decision.FullSeason || len(decision.Episodes) > 1 {
-		hasFile := func(number int) bool {
-			episode := season.Episodes[snapshot.ByNumber[number]]
-			return slices.ContainsFunc(episode.Incumbents, func(holder evaluate.Incumbent) bool {
-				return holder.Kind == evaluate.File
-			})
-		}
-		if tvcatalog.CheckTVPackGain(decision.Gain, hasFile) != nil {
-			rejectTVSeasonCandidate(&decision, tvcatalog.TVPackCoveredGain, nil)
-			return decision
-		}
 	}
 	var outside, unaired []int
 	for _, number := range decision.Episodes {
@@ -284,7 +276,7 @@ func (snapshot *SeasonEvaluation) singleEpisodeTarget(episode evaluate.SeasonEpi
 	target := snapshot.Target
 	season := target.Season
 	target.Season = nil
-	target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, SeriesYear: season.SeriesYear, Aliases: season.Aliases,
+	target.Episode = &evaluate.EpisodeTarget{Title: episode.Title, SeriesTitle: season.SeriesTitle, SeriesYear: season.SeriesYear, Aliases: season.Aliases,
 		Season: season.Season, Episode: episode.Episode, AllowSpecial: episode.Monitored && season.Season == 0,
 		Daily: parsed.AirDate != "", AirDate: parsed.AirDate, AirDatePart: parsed.AirDatePart}
 	target.RuntimeMinutes = snapshot.runtime[episode.Episode]
@@ -315,9 +307,11 @@ func (snapshot *SeasonEvaluation) PackOffer(decision evaluate.Decision) *model.T
 		if slot == 0 {
 			return nil
 		}
-		offer.Targets = append(offer.Targets, model.TVPackTarget{
-			ItemSlotID: slot, Episode: episode, Gain: slices.Contains(decision.Gain, episode),
-		})
+		target := model.TVPackTarget{ItemSlotID: slot, Episode: episode, Gain: slices.Contains(decision.Gain, episode)}
+		if target.Gain {
+			target.Replaces = snapshot.packFileIDs(episode)
+		}
+		offer.Targets = append(offer.Targets, target)
 	}
 	slices.SortFunc(offer.Targets, func(a, b model.TVPackTarget) int { return cmp.Compare(a.Episode, b.Episode) })
 	return &offer
@@ -360,4 +354,16 @@ func (work searchAttempt) season(ctx context.Context) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
 		return saveTVPackOffers(ctx, tx, work.Job.ID, work.Job.CreatedAt, result)
 	})
+}
+
+func (snapshot *SeasonEvaluation) packFileIDs(episode int) []int64 {
+	var ids []int64
+	for _, holder := range snapshot.Target.Season.Episodes[snapshot.ByNumber[episode]].Incumbents {
+		if holder.Kind == evaluate.File {
+			id, _ := strconv.ParseInt(holder.ID, 10, 64)
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }

@@ -239,18 +239,8 @@ func TestMovieMetadataNotFoundAnd200DayOutage(t *testing.T) {
 			SetPath("My Movie/Untouched.mkv").SetSizeBytes(1024).SaveX(ctx)
 		db.Catalog.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(itemSlot.ID).ExecX(ctx)
 		row.Update().SetRuntimeMin(120).ExecX(ctx)
-		status.Store(http.StatusNotFound)
-		at = at.Add(time.Hour)
-		run(refresh.OutcomeNotFound)
-		missing, err := repo.MetadataDoc(ctx, "tmdb", "movie", "1")
-		if err != nil || missing.Status != metadatadoc.StatusNotFound || !strings.Contains(string(missing.Doc), "Invented description") {
-			t.Fatalf("missing record lost cached data: %+v, %v", missing, err)
-		}
 		resolver := credentials.NewResolverWithProjectKeys(db.Catalog, func(projectkeys.Source) (string, bool) { return "", false })
 		health := sources.TermsCheck{Repository: repo, Resolver: func() *credentials.Resolver { return resolver }}
-		if issues, err := health.Run(ctx); err != nil || len(issues) != 1 || issues[0].Code != sources.CodeTMDbMoviesMissing || issues[0].Args["count"] != 1 {
-			t.Fatalf("not-found health = %+v, %v", issues, err)
-		}
 		// TMDb TV enrichment ages out alongside the movie. TVDB-owned
 		// descriptive data and the movie's user alias remain usable.
 		series := db.Catalog.Entity.Create().SetKind(entity.KindSeries).SetTitle("Series").SetCleanTitle("series").
@@ -285,7 +275,7 @@ func TestMovieMetadataNotFoundAnd200DayOutage(t *testing.T) {
 			db.Catalog.Entity.GetX(ctx, series.ID).Attrs["overview"] != "TVDB description" {
 			t.Fatal("terms sweep removed user or TVDB data")
 		}
-		if issues, err := health.Run(ctx); err != nil || len(issues) != 2 || issues[0].Code != sources.CodeTMDbTermsPurged || issues[0].Args["count"] != 2 {
+		if issues, err := health.Run(ctx); err != nil || len(issues) != 1 || issues[0].Code != sources.CodeTMDbTermsPurged || issues[0].Args["count"] != 2 {
 			t.Fatalf("terms health = %+v, %v", issues, err)
 		}
 		status.Store(http.StatusOK)
@@ -301,9 +291,27 @@ func TestMovieMetadataNotFoundAnd200DayOutage(t *testing.T) {
 			db.Catalog.CatalogFile.GetX(ctx, file.ID).Path != "My Movie/Untouched.mkv" {
 			t.Fatal("refresh changed monitoring or library files")
 		}
-		if issues, err := health.Run(ctx); err != nil || len(issues) != 1 || issues[0].Args["count"] != 1 {
-			t.Fatalf("health after movie recovery = %+v, %v", issues, err)
+		status.Store(http.StatusNotFound)
+		at = at.Add(time.Hour)
+		run(refresh.OutcomeNotFound)
+		missing, err := repo.MetadataDoc(ctx, "tmdb", "movie", "1")
+		if err != nil || missing.Status != metadatadoc.StatusNotFound || !strings.Contains(string(missing.Doc), "Invented description") {
+			t.Fatalf("missing record lost cached data: %+v, %v", missing, err)
 		}
+		if issues, err := health.Run(ctx); err != nil || len(issues) != 2 || issues[1].Code != sources.CodeTMDbMoviesMissing || issues[1].Args["count"] != 1 {
+			t.Fatalf("not-found health = %+v, %v", issues, err)
+		}
+		if row := db.Catalog.Item.GetX(ctx, id); row.CatalogState != item.CatalogStateTombstoned {
+			t.Fatalf("confirmed deletion left item %s", row.CatalogState)
+		}
+		if _, err := worker.RefreshMovie(ctx, id); !ent.IsNotFound(err) {
+			t.Fatalf("refreshing a tombstone: %v", err)
+		}
+		if !db.Catalog.ItemSlot.GetX(ctx, itemSlot.ID).Monitored ||
+			db.Catalog.CatalogFile.GetX(ctx, file.ID).Path != "My Movie/Untouched.mkv" {
+			t.Fatal("tombstoning changed monitoring or library files")
+		}
+
 	})
 }
 

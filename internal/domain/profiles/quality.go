@@ -180,7 +180,15 @@ func (app *Service) ReplaceCustomFormat(ctx context.Context, id int64, matchesVe
 		if body, err = ReadCustomFormat(ctx, tx.Catalog, row); err != nil {
 			return err
 		}
-		return ProfileChanged(ctx, tx, audit, "custom_format", row.ID, row.Name, "updated")
+		ids, err := tx.Catalog.ProfileScore.Query().Where(profilescore.CustomFormatIDEQ(id)).
+			QueryQualityProfile().IDs(ctx)
+		if err != nil {
+			return err
+		}
+		if err := tx.Catalog.QualityProfile.Update().Where(qualityprofile.IDIn(ids...)).AddVersion(1).Exec(ctx); err != nil {
+			return err
+		}
+		return ProfileChanged(ctx, tx, audit, "custom_format", row.ID, row.Name, "updated", ids...)
 	})
 	return body, err
 }
@@ -214,7 +222,7 @@ func (app *Service) DeleteCustomFormat(ctx context.Context, id int64, matchesVer
 				return err
 			}
 		}
-		return ProfileChanged(ctx, tx, audit, "custom_format", id, row.Name, "deleted")
+		return ProfileChanged(ctx, tx, audit, "custom_format", id, row.Name, "deleted", profiles...)
 	})
 }
 
@@ -223,12 +231,17 @@ func MovieQualityProfile(ctx context.Context, catalog *ent.Client, id int64) (*e
 }
 
 // ProfileChanged audits the write and publishes profiles.changed (PRF-087).
-func ProfileChanged(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, kind string, id int64, name, action string) error {
+func ProfileChanged(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, kind string, id int64, name, action string, profiles ...int64) error {
 	if err := audit.Record(identity.AuditRecord{Action: kind + "." + action, TargetType: kind, TargetID: fmt.Sprint(id),
 		TargetName: name, Outcome: auditevent.OutcomeOk}); err != nil {
 		return err
 	}
-	return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": kind, "id": id, "action": action})
+	if kind == "quality_profile" {
+		profiles = []int64{id}
+	}
+	return evaluation.PublishProfileChange(ctx, tx, map[string]any{
+		"type": "profiles.changed", "kind": kind, "id": id, "action": action, "profileIds": profiles,
+	})
 }
 
 func ProfileLanguage(language *string) string {

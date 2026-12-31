@@ -3,6 +3,7 @@ package importing
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 
 	"github.com/google/uuid"
 
@@ -39,8 +40,27 @@ func VerifyPackImportOp(ctx context.Context, catalog *ent.Client, owner string, 
 	return placement.VerifyOwnedWitness(ctx, root, plan.Destination, plan.Fingerprint, &transfer.PublishedWitness, false)
 }
 
-// UndoPackImportOp compensates an unrecorded file effect. The pack has no
-// retire set. A subsequent operator retry can stage again from its source.
+// ReadPackImportPlan reads the immutable inputs, including retirement witnesses.
+func ReadPackImportPlan(ctx context.Context, catalog *ent.Client, owner string, plan ImportOpPlan) (ImportOpPlan, error) {
+	row, err := catalog.ImportOp.Get(ctx, importOperationID(owner, plan.EffectID))
+	if ent.IsNotFound(err) {
+		return plan, nil
+	}
+	if err != nil {
+		return plan, err
+	}
+	var saved ImportOpPlan
+	if err := json.Unmarshal(row.Plan, &saved); err != nil {
+		return plan, err
+	}
+	plan.Retire = saved.Retire
+	if !sameImportIdentity(plan, saved) {
+		return plan, placement.ErrConflict
+	}
+	return saved, nil
+}
+
+// UndoPackImportOp compensates an unrecorded file effect and its retire set.
 func UndoPackImportOp(ctx context.Context, db *store.Store, fence ImportFence, owner string, plan ImportOpPlan) error {
 	row, err := db.Catalog.ImportOp.Get(ctx, importOperationID(owner, plan.EffectID))
 	if ent.IsNotFound(err) {
@@ -53,6 +73,7 @@ func UndoPackImportOp(ctx context.Context, db *store.Store, fence ImportFence, o
 	if err := json.Unmarshal(row.Plan, &op.plan); err != nil {
 		return err
 	}
+	plan.Retire = op.plan.Retire
 	if !sameImportIdentity(plan, op.plan) {
 		return placement.ErrConflict
 	}
@@ -93,6 +114,23 @@ func UndoPackImportOp(ctx context.Context, db *store.Store, fence ImportFence, o
 			}
 		}
 	}
+	for _, retired := range op.plan.Retire {
+		oldRoot, err := db.Catalog.RootFolder.Get(ctx, retired.RootID)
+		if err != nil {
+			return err
+		}
+		if err := undoWitnessedRetirement(ctx, oldRoot, plan.EffectID, filepath.FromSlash(retired.RelPath), retired); err != nil {
+			return err
+		}
+	}
 	op.evidence = importOpEvidence{Resume: importop.StatePlanned}
 	return op.advance(ctx, row.State, importop.StateFailed)
+}
+
+// DropUndonePackImportOp discards an unrecorded plan after Undo and removes
+// its stale ownership from the fold and recovery guards.
+func DropUndonePackImportOp(ctx context.Context, tx *store.Tx, owner, effectID string) error {
+	_, err := tx.Catalog.ImportOp.Delete().Where(importop.IDEQ(importOperationID(owner, effectID)),
+		importop.StateIn(importop.StatePlanned, importop.StateFailed)).Exec(ctx)
+	return err
 }

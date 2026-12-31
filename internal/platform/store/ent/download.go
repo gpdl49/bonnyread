@@ -35,6 +35,8 @@ type Download struct {
 	IndexerID *string `json:"indexer_id,omitempty"`
 	// ReleaseSizeBytes holds the value of the "release_size_bytes" field.
 	ReleaseSizeBytes *int64 `json:"release_size_bytes,omitempty"`
+	// ReleaseMetadata holds the value of the "release_metadata" field.
+	ReleaseMetadata *model.ReleaseMetadata `json:"-"`
 	// RootFolderID holds the value of the "root_folder_id" field.
 	RootFolderID *string `json:"root_folder_id,omitempty"`
 	// Phase holds the value of the "phase" field.
@@ -193,7 +195,7 @@ func (*Download) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case download.FieldSeedObligation, download.FieldTorrentObservation, download.FieldSpeedWindow, download.FieldPolicyEpisodes, download.FieldProcessingFiles:
+		case download.FieldReleaseMetadata, download.FieldSeedObligation, download.FieldTorrentObservation, download.FieldSpeedWindow, download.FieldPolicyEpisodes, download.FieldProcessingFiles:
 			values[i] = new([]byte)
 		case download.FieldAddIntent, download.FieldPrivate, download.FieldDataDeleted, download.FieldStoppedByPolicy:
 			values[i] = new(sql.NullBool)
@@ -269,6 +271,14 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ReleaseSizeBytes = new(int64)
 				*_m.ReleaseSizeBytes = value.Int64
+			}
+		case download.FieldReleaseMetadata:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field release_metadata", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ReleaseMetadata); err != nil {
+					return fmt.Errorf("unmarshal field release_metadata: %w", err)
+				}
 			}
 		case download.FieldRootFolderID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -660,6 +670,8 @@ func (_m *Download) String() string {
 		builder.WriteString("release_size_bytes=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("release_metadata=<sensitive>")
 	builder.WriteString(", ")
 	if v := _m.RootFolderID; v != nil {
 		builder.WriteString("root_folder_id=")

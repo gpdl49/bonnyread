@@ -133,9 +133,14 @@ func (work *DownloadAttempt) torrentFailed(ctx context.Context, tx *store.Tx, fa
 			return err
 		}
 	}
-	// Interactive grabs do not redownload by default (DLD-089 step 4).
-	if work.Job.Args.Requester != "" || (fromPolicy && !options.Search) {
+	if fromPolicy && !options.Search {
 		return nil
+	}
+	if work.Job.Args.Requester != "" {
+		replacement, err := downloads.IsReplacement(ctx, tx, row.ID)
+		if err != nil || !replacement {
+			return err
+		}
 	}
 	movieID, err := downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID)
 	if err != nil {
@@ -152,7 +157,8 @@ func (s *Search) RequestRedownload(ctx context.Context, tx *store.Tx, movieID in
 		return err
 	}
 	// Failures count per target (DLD-048).
-	recent, err := tx.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(movieID)), download.PhaseEQ(download.PhaseFailed),
+	recent, err := tx.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(movieID),
+		downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded)), download.PhaseEQ(download.PhaseFailed),
 		download.FailedAtGT(now.Add(-downloads.RedownloadWindow))).Count(ctx)
 	if err != nil {
 		return err

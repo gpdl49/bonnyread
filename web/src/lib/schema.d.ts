@@ -2066,9 +2066,43 @@ export interface paths {
         post?: never;
         /**
          * Remove a Title from the library
-         * @description Removes the Title, its slots, follows and intents and withdraws its active requests (DOM-055). Files stay on disk as unmapped files; `deleteFiles=true` returns 409 `file_deletion_unsupported` until the import area can delete files. `exclude` also adds or widens an exclusion on the Title's node. A Title whose slots are referenced by downloads or pack grabs returns 409 `title_in_use`.
+         * @description Removes the Title, its slots, follows and intents and withdraws its active requests (DOM-055). Files stay on disk as unmapped files unless `deleteFiles=true` retires them through the recycle-bin policy. `exclude` also adds or widens an exclusion on the Title's node. An unfinished library import can return 409 `title_in_use`.
          */
         delete: operations["removeLibraryTitle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one movie or episode file */
+        delete: operations["deleteLibraryFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/item-slots/{itemSlotId}/search-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Allow automatic acquisition for a held library slot */
+        post: operations["clearLibrarySearchHold"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2943,6 +2977,26 @@ export interface paths {
          * @description Resolves the credential (MET-085) and checks it against the source with a fresh login that ignores any cached token (MET-091). `ok` and `rejected` are stored on the tested credential as its validation status; `unreachable` is inconclusive and stores nothing. A rejected credential raises the `metadata.source_degraded` health issue, and a later `ok` resolves it. Sources without a credential test return 501 `not_implemented`. Audited as `metadata_credential.tested`, without values.
          */
         post: operations["testMetadataCredential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metadata/relink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview or apply a provider ID replacement
+         * @description An administrator previews a removed title or blocked TV merge, then submits the preview and any individual episode confirmations.
+         */
+        post: operations["relinkMetadata"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5637,6 +5691,37 @@ export interface webhooks {
 }
 export interface components {
     schemas: {
+        MetadataRelinkRequest: {
+            /** @enum {string} */
+            kind: "movie" | "tv";
+            from: string;
+            to: string;
+            preview?: string;
+            confirmed?: components["schemas"]["MetadataRelinkPair"][];
+        };
+        MetadataRelinkPair: {
+            from: string;
+            to: string;
+        };
+        MetadataRelinkImpact: {
+            from: string;
+            to: string;
+            fromTitle: string;
+            toTitle: string;
+            fold: boolean;
+            blocked: boolean;
+            applied: boolean;
+            preview: string;
+            episodes: components["schemas"]["MetadataRelinkEpisode"][];
+        };
+        MetadataRelinkEpisode: {
+            from: string;
+            to: string;
+            season: number;
+            number: number;
+            title: string;
+            verdict: string;
+        };
         /**
          * @description Score domain; selects the parser and the domain-scoped scores and conditions.
          * @enum {string}
@@ -6453,6 +6538,12 @@ export interface components {
             episodes: components["schemas"]["TVEpisode"][];
         };
         TVEpisode: {
+            /** @description Automatic acquisition is paused for this slot. */
+            searchHold?: boolean;
+            /** Format: int64 */
+            itemSlotId?: number;
+            /** @description Present library files covering this episode in the displayed slot. */
+            fileIds?: number[];
             id: components["schemas"]["TVCatalogID"];
             title: string;
             number: number;
@@ -6646,6 +6737,10 @@ export interface components {
             itemId: string;
         };
         Item: {
+            /** @description Automatic acquisition is paused for this slot. */
+            searchHold?: boolean;
+            /** Format: int64 */
+            itemSlotId?: number;
             minimumAvailability?: components["schemas"]["MovieMinimumAvailability"];
             /** Format: date-time */
             availableOn?: string;
@@ -6663,6 +6758,8 @@ export interface components {
             files: components["schemas"]["MediaFile"][];
         };
         MediaFile: {
+            /** Format: int64 */
+            id?: number;
             /** @description Relative to the configured library root. */
             path: string;
             /** Format: int64 */
@@ -8226,7 +8323,7 @@ export interface components {
             /** @description The purged file's device, inode, size and modification time (recycle.purged). */
             contentKey?: string;
             /** @enum {string} */
-            reason?: "missing_from_disk";
+            reason?: "missing_from_disk" | "user_delete";
         };
         /** @description Published on the root_folders topic. */
         RootFolderEvent: {
@@ -9600,6 +9697,11 @@ export interface components {
             readonly version: number;
         };
         RecycleBinSettings: {
+            /**
+             * @description Unmonitor slots after an intentional deletion of their last file.
+             * @default false
+             */
+            unmonitorOnDelete: boolean;
             /** @description Absolute directory outside every root folder, ideally on the roots' filesystem so that retiring is a rename. Retired files keep their root-relative directory under <path>/<root id>/. Null disables the recycle bin: replaced files are deleted after the import is recorded. */
             path: string | null;
             /** @description Retired files are purged after this many days (default 7, OPN-125). */
@@ -10215,6 +10317,11 @@ export interface components {
             downloadId: string;
             releaseTitle: string;
             reason?: string;
+            /** @description Stable typed reason for a blocked download. */
+            reasonCode?: string;
+            /** @description Human-readable explanation of the typed reason. */
+            reasonText?: string;
+            pack?: components["schemas"]["NotificationSeasonPack"];
             /** @description The policy condition of download.attention (DLD-057). */
             condition?: string;
             targets: {
@@ -10254,6 +10361,17 @@ export interface components {
             downloadId?: string;
             releaseTitle?: string;
             reason?: string;
+            /** @description Stable typed reason for a blocked download. */
+            reasonCode?: string;
+            /** @description Human-readable explanation of the typed reason. */
+            reasonText?: string;
+            pack?: components["schemas"]["NotificationSeasonPack"];
+            /** @description The directory a pack import changed. The file field represents the first recorded file for a pack. */
+            seriesFolder?: {
+                rootId: string;
+                /** @description Series folder relative to the root. */
+                path: string;
+            };
             targets: {
                 itemId: string;
                 slot: string;
@@ -10272,6 +10390,19 @@ export interface components {
             transferMethod: string;
             /** @description True when a library scan found and linked the file. */
             fromScan?: boolean;
+        };
+        NotificationSeasonPack: {
+            series: string;
+            season: number;
+            episodes: {
+                number: number;
+                /** @description Human-readable episode outcome. */
+                result: string;
+                /** @description Stable typed reason when the episode was not imported. */
+                reasonCode?: string;
+                /** @description Human-readable explanation of the typed reason. */
+                reasonText?: string;
+            }[];
         };
         NotificationHealthData: {
             id: string;
@@ -10502,6 +10633,7 @@ export interface components {
             withdrawnBy?: string;
             /** Format: date-time */
             withdrawnAt?: string;
+            withdrawalReason?: string;
         };
         /** @description Progress of an approved request; absent in every other status. It never changes the status, and it is part of the ETag. fulfilled means that fulfilledAt is set. waiting ends without a decision, and blocked needs a change to the library or catalog, or a withdrawal; the job checks both again. stopped means that no job will fulfil the request unless retryUserRequest queues another. */
         RequestFulfilment: {
@@ -14213,6 +14345,51 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    deleteLibraryFile: {
+        parameters: {
+            query?: {
+                /** @description Keep monitoring and allow acquisition after deletion. */
+                searchAgain?: boolean;
+            };
+            header?: never;
+            path: {
+                fileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    clearLibrarySearchHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemSlotId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Search hold cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getTorrentClient: {
         parameters: {
             query?: never;
@@ -15798,6 +15975,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetadataCredentialTest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    relinkMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataRelinkRequest"];
+            };
+        };
+        responses: {
+            /** @description The confirmed replacement, its episode mapping and whether it was applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataRelinkImpact"];
                 };
             };
             default: components["responses"]["Problem"];

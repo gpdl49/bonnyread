@@ -121,7 +121,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-139 | Numbering used in TV file names | Canonical (TVDB default-order) numbers; no scene-numbering tokens or option |
 | OPN-140 | TV season and specials folders | Separate `SubFolder.Specials` template (default `Specials`); per-TitleSlot `season_folder` switch, default on |
 | OPN-141 | Source of the local air date | Store the source's local air date unchanged in `EpisodeInfo.air_date`; never derive it from `release_at` |
-| OPN-142 | Cardigann requests to other hosts | Every Cardigann request, including downloads, stays on the indexer's configured host and port |
+| OPN-142 | Cardigann requests to other hosts | Closed 2026-12-31: one extra origin named in the definition, for searches only (D44) |
 | OPN-201 | Owner of the credential store for external services | A platform-owned `service_credential` table |
 | OPN-202 | Plug-in archive helper limits and captcha solver configuration | 50 MiB uncompressed, 1,000 entries; captcha solver as a platform entity |
 | OPN-203 | Owner and schema of the shared item history | One `History` table owned by `02-domain-model.md` |
@@ -213,7 +213,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 ### 2. Downloads
 
 **OPN-009** (MUST) **Closed 2026-12-29** by the user (D41): the proposed default is adopted. Superseded in-flight download handling. When a better release is grabbed for an (item, slot) that has a lower release still downloading, the lower download is cancelled as `abandoned(superseded)` without blocklisting if it is Usenet, DDL or a public torrent; a private-tracker torrent is kept (disposition `keep`) for ratio.
-- Status (2026-12-27): not implemented. No code sets a target to `superseded`; a TV grab for a slot with a download in flight is refused (`ErrTVSlotBusy`, DLD-016).
+- Status: A better movie or TV release can supersede eligible pending targets while the incumbent is submitting or downloading. A fully replaced Usenet or public torrent download becomes `abandoned(superseded)` without blocklisting; private and privacy-unknown torrents are kept for seeding. Replacing only part of a running TV pack is refused, and published torrent blackhole items cannot be replaced. See `TestSupersessionTVUsenet`, `TestSupersessionMovieTorrents` and `internal/domain/downloads/supersession.go`.
 - Question: cancel automatically, and does private vs public matter?
 - Phase: P1.
 - Source: design/downloads.md §6.2 Q2.
@@ -664,7 +664,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: ACQ-152 (design/downloads.md §6 Q8).
 - Used by: 03-acquisition.md.
 
-**OPN-142** (MUST) Cardigann requests to other hosts. Every Cardigann request (login, search, details pages and downloads) stays on the indexer's configured host and port, as Torznab downloads do. A request to another host fails as a definition error, and a redirect to another host is not followed. Definitions whose download links point at another host (a CDN or a separate download domain) therefore cannot grab.
+**OPN-142** (MUST) **Closed 2026-12-31** by the user (D44): a definition may contact one extra HTTPS origin that it names, for searches without credentials. Cardigann requests to other hosts. Every Cardigann request (login, search, details pages and downloads) stays on the indexer's configured host and port, as Torznab downloads do. A request to another host fails as a definition error, and a redirect to another host is not followed. Definitions whose download links point at another host (a CDN or a separate download domain) therefore cannot grab.
 - Question: should a definition be allowed to fetch downloads from other hosts, for example hosts listed in its `links`, or any host after a confirmation, and should cookies and the indexer egress apply to them?
 - Phase: P1.
 - Source: raised while implementing the Cardigann runtime; 03-acquisition.md says nothing on which hosts a definition may reach.
@@ -673,7 +673,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 #### 10.2 Downloads
 
 **OPN-106** (MUST) **Closed 2026-12-29** by the user (D41): the proposed default is adopted. Superseded targets on multi-slot downloads. Supersession is per target: when a new Download takes over a target `(item, slot)` still pending on an older Download in `submitting` or `downloading`, only that target is marked `superseded`; the older Download is abandoned (per OPN-009) only when it has no remaining `pending` targets. Downloads already in `extracting`, `processing` or `importing` are not superseded; the importer's upgrade check decides.
-- Status (2026-12-27): not implemented, for the same reason as OPN-009.
+- Status: `TestSupersessionTVKeepsOtherTarget` verifies the per-target outcome and continued work for other targets. `TestSupersessionPackDropsImportingTarget` verifies that an incoming pack can leave an importing target untouched, but cannot replace only part of a running pack. See OPN-009 for retained torrents.
 - Question: is per-target supersession, abandoning only when no pending targets remain, the right rule for multi-slot downloads?
 - Phase: P1.
 - Source: DLD-016 (design/downloads.md §6.2 Q2; D20).
@@ -726,7 +726,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: EVL-073, PRF-073 (D20; open-issues B3; design/evaluation.md §3.14, §6 I4).
 - Used by: 04-evaluation.md, 07-profiles.md.
-- Status (2026-12-26): implemented in part. Movies resolve the slot override, then no delay. TV resolves the TitleSlot override (`delay_profile_override_id`), then the SlotDefinition link (`GET`/`PUT /api/v1/tv-delay-slots`), then no delay. Tag-scoped delay profiles and the quality profile's `delay_profile` are not stored yet. TV automatic grabs hold per (slot, Item) and are released by the durable `tv_pending_resolve` job (EVL-075, EVL-077, EVL-078). The propers policy is the per-kind `propers_repacks` media setting (`GET /api/v1/settings/media`, `PUT /api/v1/settings/media/{mediaKind}`, EVL-068). Code: `internal/app/tv_autograb.go`, `internal/app/media_settings.go`.
+- Status: movie and TV share TitleSlot, slot and profile fallback (`TestVideoPolicyFacts`). The tag-scoped match is absent. See PRF-073 for the current resolver.
 
 **OPN-114** (MUST) Coverage gain weighting. The selection objective maximises the number of distinct wanted Items covered first, counting a missing Item and an upgradable Item equally, then compares RankKeys, then release ids.
 - Question: should missing Items outweigh upgradable Items in the coverage term?
@@ -814,6 +814,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DOM-037.
 - Used by: 02-domain-model.md, 08-metadata.md.
+- Status: the default is implemented for movie and TV folds (`TestMovieIdentityFoldAndRelink`, `TestTVIdentityFold`). A TV fold waits for every unresolved mapping; an administrator confirms each proposed replacement pair that needs confirmation.
 
 **OPN-127** (MUST) Default slot definitions on first boot. First boot creates one default slot per media kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `comic/Digital`.
 - Question: are these the right default slots and names?
@@ -833,13 +834,14 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DOM-085 (O8).
 - Used by: 02-domain-model.md.
+- Status: the default is off. The recycle-bin API exposes the setting and the web app has no control for it (`TestDeliberateFileDeletion`).
 
 **OPN-130** (MUST) Movie availability delay scope. The movie availability delay is a global library setting `library.movie_availability_delay_days`, default 0.
 - Question: global setting, or per movie/profile as in Radarr?
 - Phase: P1.
 - Source: DOM-089 (O3; Radarr `Movie.cs`).
 - Used by: 02-domain-model.md.
-- Status (2026-12-26): partial. The movie `released` predicate (`internal/domain/library/wanted`) takes the delay as a parameter, currently always 0 because the `library.movie_availability_delay_days` setting is not stored yet. `MovieInfo` (in-cinemas, digital and physical dates, status) and `TitleSlot.minimum_availability` are not modelled either, so a movie counts as released on the date of its catalog `release_at`, and one without a date counts as announced. DOM-089 is met only once those fields exist.
+- Status: the global setting and zero default are implemented. `TestMovieAvailabilityHTTP` covers the settings and per-slot override, and `TestMovieAvailabilityGatesAutomaticSearchAndRSS` covers the effective delay.
 
 #### 10.7 Metadata
 
@@ -999,7 +1001,8 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: ACQ-003, ACQ-066, ACQ-096; EVL-103; status notes in `03-acquisition.md` and `04-evaluation.md`.
 - Used by: 03-acquisition.md, 04-evaluation.md, 14-roadmap.md.
 
-**OPN-217** (MUST) **Closed 2026-12-29** by the user (D38): all of these close before the P1 exit. TV upgrades and season pack parity. A TV slot that already has a file cannot be searched, claimed or attached (`checkTVSlotAcquirable` in `internal/platform/store/tv_acquisition.go`), so TV quality upgrades do not happen. Season packs cannot replace existing files, publish no grab, block or import notifications (so media servers are not refreshed), and skip the content check, the probe-based sample check, the download policies, automatic redownload and startup import recovery.
+**OPN-217** (MUST) **Closed 2026-12-29** by the user (D38). Single-episode TV upgrades and parity between supported season packs and singles are P1 work.
+- Status: Usenet season packs support gain-only upgrades and automatic redownload for still-wanted episodes. Non-full ranges must improve every covered episode. `TestTVPackKeepsNonGainFiles`, `TestTVPackFailureQueuesOnlyWantedGains` and `TestTVAutomationE111` cover upgrade, recovery and the end-to-end path. Torrent season packs are P1 work (D45).
 - Question: must all of these close before the P1 exit?
 - Proposed default: yes.
 - Phase: P1.

@@ -1,15 +1,12 @@
 package tv
 
 import (
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
-	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
-
 	"context"
-	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
-	"slices"
-	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -37,10 +34,6 @@ func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt 
 		}
 		var offers []model.Release
 		for _, candidate := range source.Candidates {
-			if slices.Contains(candidate.Decision.Reasons(), tvcatalog.TVPackCoveredGain) {
-				offers = append(offers, model.Release{ID: candidate.Decision.ReleaseID, Reasons: []string{tvcatalog.TVPackCoveredGain}})
-				continue
-			}
 			if candidate.PackRelease == nil || !selected[candidate.Decision.ReleaseID] {
 				continue
 			}
@@ -63,7 +56,7 @@ func saveTVPackOffers(ctx context.Context, tx *store.Tx, jobID int64, createdAt 
 }
 
 func PackSearchKey(jobID int64, createdAt time.Time) string {
-	return "tv-season:" + strconv.FormatInt(jobID, 10) + ":" + createdAt.UTC().Format(time.RFC3339Nano)
+	return workflow.SeasonOfferKey(jobID, createdAt)
 }
 
 // The creation time distinguishes a reused River ID after a logical restore.

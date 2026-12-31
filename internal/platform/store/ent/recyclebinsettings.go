@@ -21,6 +21,8 @@ type RecycleBinSettings struct {
 	Path *string `json:"path,omitempty"`
 	// RetentionDays holds the value of the "retention_days" field.
 	RetentionDays int `json:"retention_days,omitempty"`
+	// UnmonitorOnDelete holds the value of the "unmonitor_on_delete" field.
+	UnmonitorOnDelete bool `json:"unmonitor_on_delete,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
 	UpdatedAt    time.Time `json:"updated_at,omitempty"`
 	selectValues sql.SelectValues
@@ -31,6 +33,8 @@ func (*RecycleBinSettings) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case recyclebinsettings.FieldUnmonitorOnDelete:
+			values[i] = new(sql.NullBool)
 		case recyclebinsettings.FieldRetentionDays:
 			values[i] = new(sql.NullInt64)
 		case recyclebinsettings.FieldID, recyclebinsettings.FieldPath:
@@ -70,6 +74,12 @@ func (_m *RecycleBinSettings) assignValues(columns []string, values []any) error
 				return fmt.Errorf("unexpected type %T for field retention_days", values[i])
 			} else if value.Valid {
 				_m.RetentionDays = int(value.Int64)
+			}
+		case recyclebinsettings.FieldUnmonitorOnDelete:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field unmonitor_on_delete", values[i])
+			} else if value.Valid {
+				_m.UnmonitorOnDelete = value.Bool
 			}
 		case recyclebinsettings.FieldUpdatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -120,6 +130,9 @@ func (_m *RecycleBinSettings) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("retention_days=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RetentionDays))
+	builder.WriteString(", ")
+	builder.WriteString("unmonitor_on_delete=")
+	builder.WriteString(fmt.Sprintf("%v", _m.UnmonitorOnDelete))
 	builder.WriteString(", ")
 	builder.WriteString("updated_at=")
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))

@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { HealthPanel } from './health.svelte';
+  import MetadataRelink from './MetadataRelink.svelte';
   import { healthTitle, severityLabels } from './labels';
 
-  let { panel }: { panel: HealthPanel } = $props();
+  let { panel, base, canRelink }: { panel: HealthPanel; base: string; canRelink: boolean } = $props();
 
   const tones = { error: 'bad', warning: 'warn', info: 'neutral' } as const;
 </script>
@@ -38,7 +39,18 @@
                 {/if}
               {/if}
               <dt>Since</dt><dd><time datetime={issue.firstSeen}>{new Date(issue.firstSeen).toLocaleString()}</time></dd>
+              {#if issue.code === 'metadata.merge_blocked'}
+                <dt>Series</dt><dd>{String(issue.args?.fromTitle ?? '')} → {String(issue.args?.toTitle ?? '')}</dd>
+              {:else if issue.code === 'metadata.removed_upstream'}
+                <dt>Title</dt><dd>{String(issue.args?.title ?? '')}</dd>
+              {/if}
             </dl>
+            {#if canRelink && issue.code === 'metadata.removed_upstream' && typeof issue.args?.providerId === 'string' &&
+              (issue.args.kind === 'movie' || issue.args.kind === 'series')}
+              <MetadataRelink {base} kind={issue.args.kind === 'movie' ? 'movie' : 'tv'} from={issue.args.providerId} refresh={() => void panel.refresh()} />
+            {:else if canRelink && issue.code === 'metadata.merge_blocked' && typeof issue.args?.from === 'string' && typeof issue.args?.to === 'string'}
+              <MetadataRelink {base} kind="tv" from={issue.args.from} suggested={issue.args.to} refresh={() => void panel.refresh()} />
+            {/if}
           </li>
         {/each}
       </ul>

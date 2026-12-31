@@ -14,18 +14,28 @@ const (
 	ProtocolTorrent ReleaseProtocol = "torrent"
 )
 
+type ReleaseMetadata struct {
+	IndexerTags       []string          `json:"indexerTags"`
+	IndexerDefinition string            `json:"indexerDefinition,omitempty"`
+	OriginalLanguage  string            `json:"originalLanguage,omitempty"`
+	Languages         []string          `json:"languages,omitempty"`
+	PublishedAt       time.Time         `json:"publishedAt,omitzero"`
+	Attributes        map[string]string `json:"attributes,omitempty"`
+}
+
 type Release struct {
-	TVPack            *TVPackOffer    `json:"tvPack,omitempty"` // Private to expiring season search rows.
-	Protocol          ReleaseProtocol `json:"protocol,omitempty"`
-	ID                string          `json:"id"`
-	Title             string          `json:"title"`
-	NZBURL            string          `json:"nzbUrl"`
-	Accepted          bool            `json:"accepted"`
-	Reasons           []string        `json:"reasons"`
-	Matched           bool            `json:"matched,omitempty"`
-	SizeBytes         int64           `json:"sizeBytes,omitempty"`
-	ProfileGeneration int64           `json:"profileGeneration,omitempty"`
-	LibraryGeneration int64           `json:"libraryGeneration,omitempty"`
+	Metadata          *ReleaseMetadata `json:"metadata,omitempty"`
+	TVPack            *TVPackOffer     `json:"tvPack,omitempty"` // Private to expiring season search rows.
+	Protocol          ReleaseProtocol  `json:"protocol,omitempty"`
+	ID                string           `json:"id"`
+	Title             string           `json:"title"`
+	NZBURL            string           `json:"nzbUrl"`
+	Accepted          bool             `json:"accepted"`
+	Reasons           []string         `json:"reasons"`
+	Matched           bool             `json:"matched,omitempty"`
+	SizeBytes         int64            `json:"sizeBytes,omitempty"`
+	ProfileGeneration int64            `json:"profileGeneration,omitempty"`
+	LibraryGeneration int64            `json:"libraryGeneration,omitempty"`
 	// Evaluation is the profile evaluation of the release for its movie slot
 	// (EVL-097 to EVL-100). Records written before profiles existed have none.
 	Evaluation *ReleaseEvaluation `json:"evaluation,omitempty"`
@@ -209,6 +219,14 @@ type TVPackOffer struct {
 	QualityProfileID int64
 	FullSeason       bool
 	Targets          []TVPackTarget
+	// Some originally selected gains became unavailable at reservation.
+	// Revalidation still checks the footprint and every retained gain.
+	DroppedAtGrab bool `json:",omitempty"`
+	// IdentityFolded means the catalogue rewired a reservation after its grab.
+	IdentityFolded bool   `json:",omitempty"`
+	IdentityTitle  string `json:",omitempty"`
+
+	Metadata *ReleaseMetadata `json:"metadata,omitempty"`
 
 	// Advertised facts used by the evaluator. Keep the rest of the provider payload out of the offer.
 	PublishedAt time.Time
@@ -220,6 +238,7 @@ type TVPackTarget struct {
 	ItemSlotID int64
 	Episode    int
 	Gain       bool
+	Replaces   []int64 `json:",omitempty"`
 }
 
 // BlackholeClient is the saved torrent blackhole configuration (DLD-030).

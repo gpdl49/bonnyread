@@ -10,6 +10,7 @@ import (
 
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
@@ -23,6 +24,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -92,7 +95,10 @@ type packAttempt struct {
 
 func (worker *PackWorker) Work(ctx context.Context, job *river.Job[PackArgs]) error {
 	app := worker.service()
-	fence, err := app.store.Claim(ctx, "tv_pack:"+job.Args.GrabID, job.JobRow)
+	fence, err := app.store.ClaimIdle(ctx, workflow.PackSubmissionSubject(job.Args.GrabID), job.JobRow)
+	if errors.Is(err, store.ErrSubjectBusy) {
+		return river.JobSnooze(workflow.ObservationDelay)
+	}
 	if err != nil {
 		return err
 	}
@@ -269,7 +275,7 @@ func (work packAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.Dow
 	}
 	return work.app.search.RevalidatePackOffer(ctx, tx, pack.TitleSlotID, pack.SeasonID, source, model.Release{
 		ID: row.ReleaseID, Title: row.ReleaseTitle, SizeBytes: valueOf(row.ReleaseSizeBytes), Protocol: model.ProtocolUsenet,
-		NZBURL: row.NzbURL, TVPack: pack.OfferSnapshot,
+		NZBURL: row.NzbURL, Metadata: row.ReleaseMetadata, TVPack: pack.OfferSnapshot,
 	}, row.ID)
 }
 
@@ -358,6 +364,11 @@ func (work packAttempt) record(ctx context.Context, row *ent.Download, phase dow
 		if err := PublishDownload(ctx, tx, updated, "updated"); err != nil {
 			return err
 		}
+		if (updated.Phase == download.PhaseImportBlocked && row.Detail != updated.Detail) || row.Phase != updated.Phase {
+			if err := NotifyObservation(ctx, tx, updated, ""); err != nil {
+				return err
+			}
+		}
 		return work.packEnded(ctx, tx, row, updated)
 	}
 	if delay == 0 || PackSubmissionDone(phase) {
@@ -416,17 +427,13 @@ func (work packAttempt) packEnded(ctx context.Context, tx *store.Tx, before, aft
 	if err := app.search.GrabEnded(ctx, tx, after); err != nil {
 		return err
 	}
-	if after.Detail == downloads.DetailReleaseUnavailable && after.Phase == download.PhaseFailed {
+	if after.Phase == download.PhaseFailed {
 		requester := valueOf(before.Edges.TvPack.RequesterID)
-		if err := NotifyObservation(ctx, tx, after, requester); err != nil {
-			return err
-		}
-		return app.search.Redownload(ctx, tx, after, requester)
+		return app.redownloadPack(ctx, tx, after, requester)
 	}
 	return nil
 }
 
-// Packs re-evaluate existing holds on failure. V10 adds fresh pack searches.
 func (app *Packs) failLockedTVPack(ctx context.Context, tx *store.Tx, row *ent.Download, requester string) error {
 	if err := app.ports.FailDownload(ctx, tx, row, downloads.FailureClient{}, row.Detail, policy.ActionParams{Blocklist: true}); err != nil {
 		return err
@@ -434,10 +441,48 @@ func (app *Packs) failLockedTVPack(ctx context.Context, tx *store.Tx, row *ent.D
 	if err := app.ports.PlanFailedUsenetCleanup(ctx, tx, row.ID, row.Detail); err != nil {
 		return err
 	}
-	if err := NotifyObservation(ctx, tx, row, requester); err != nil {
+	if err := app.search.GrabEnded(ctx, tx, row); err != nil {
 		return err
 	}
-	return app.search.GrabEnded(ctx, tx, row)
+	return app.redownloadPack(ctx, tx, row, requester)
+}
+
+// redownloadPack uses the episode lane and the same eligibility as its dispatcher.
+func (app *Packs) redownloadPack(ctx context.Context, tx *store.Tx, row *ent.Download, requester string) error {
+	if slices.Contains(tvConfigurationFailures, row.Detail) {
+		return nil
+	}
+	if row.Detail != nzbfast.DetailEncrypted {
+		if _, fromPolicy, err := downloads.PolicyFailOptions(ctx, tx, row.ID, row.Detail); err != nil || fromPolicy {
+			return err
+		}
+	}
+	if requester != "" {
+		replacement, err := downloads.IsReplacement(ctx, tx, row.ID)
+		if err != nil || !replacement {
+			return err
+		}
+	}
+	return app.requestPackRedownloads(ctx, tx, row, "")
+}
+
+func (app *Packs) requestPackRedownloads(ctx context.Context, tx *store.Tx, row *ent.Download, rejectedReason string) error {
+	wantedAt := app.ports.Clock()
+	return downloads.RequestTargetRedownloads(ctx, app.store, tx, row.ID, time.Now().UTC(), func(target *ent.DownloadTarget) (bool, error) {
+		if target.Outcome == downloadtarget.OutcomeRejected && (rejectedReason == "" || valueOf(target.Reason) != rejectedReason) {
+			return false, nil
+		}
+		query := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(target.ItemSlotID))
+		WithSearchSlot(query)
+		slot, err := query.Only(ctx)
+		if ent.IsNotFound(err) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		return app.search.episodeSearchWanted(ctx, tx.Catalog, slot, wantedAt, false)
+	})
 }
 
 // An observation retry can outlive the authorization and placement that
@@ -459,7 +504,7 @@ func (work packAttempt) checkRecoveryObservation(ctx context.Context, row *ent.D
 		if err != nil {
 			return err
 		}
-		if slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath {
+		if !foldedPackPlacement(pack) && (slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath) {
 			return river.JobCancel(ErrPackStale)
 		}
 		target, err := PackRootTarget(ctx, tx.Catalog, pack.RootFolderID)

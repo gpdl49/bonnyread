@@ -11,7 +11,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 )
 
-// Item is what Facts need from the matched movie.
+// Item is what Facts need from the matched item.
 type Item struct {
 	// OriginalLanguage resolves the "original" sentinel and replaces an
 	// unknown parsed language (EVL-029). Empty means not known.
@@ -37,9 +37,7 @@ func Movie(engine releaseparser.Engine, title string, base cond.Facts, item Item
 	if err != nil {
 		facts := base
 		facts.Title = title
-		if item.OriginalLanguage != "" {
-			facts.OriginalLanguage = cond.Is(item.OriginalLanguage)
-		}
+		setLanguages(&facts, releaseparser.MovieAttributes{}, item)
 		return facts, err
 	}
 	return FromMovie(title, parsed, base, item), nil
@@ -52,9 +50,6 @@ func Movie(engine releaseparser.Engine, title string, base cond.Facts, item Item
 func FromMovie(title string, parsed releaseparser.MovieRelease, base cond.Facts, item Item) cond.Facts {
 	facts := base
 	facts.Title = title
-	if item.OriginalLanguage != "" {
-		facts.OriginalLanguage = cond.Is(item.OriginalLanguage)
-	}
 	attrs := parsed.Attributes
 
 	facts.ParsedTitle = cond.Is(parsed.Title)
@@ -78,31 +73,6 @@ func FromMovie(title string, parsed releaseparser.MovieRelease, base cond.Facts,
 	if parsed.Year > 0 {
 		facts.Year = cond.Is(parsed.Year)
 	}
-	if !facts.Languages.Known || len(facts.Languages.Value) == 0 {
-		facts.Languages = cond.Is(languages(attrs, item))
-	}
+	setLanguages(&facts, attrs, item)
 	return facts
-}
-
-// languages aggregates parsed languages per EVL-029 for a title without
-// indexer-declared languages.
-func languages(attrs releaseparser.MovieAttributes, item Item) []string {
-	out := slices.Clone(attrs.Languages)
-	if attrs.Multi {
-		for _, language := range item.MultiLanguages {
-			if !slices.Contains(out, language) {
-				out = append(out, language)
-			}
-		}
-		if len(out) > 1 {
-			out = slices.DeleteFunc(out, func(language string) bool { return language == "Unknown" })
-		}
-	}
-	if item.OriginalLanguage != "" && len(out) == 1 && out[0] == "Unknown" {
-		out = []string{item.OriginalLanguage}
-	}
-	if out == nil {
-		out = []string{}
-	}
-	return out
 }

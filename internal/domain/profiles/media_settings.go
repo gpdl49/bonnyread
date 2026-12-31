@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 
@@ -12,7 +13,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
 )
 
@@ -62,20 +62,7 @@ func (app *Service) SaveMediaSettings(ctx context.Context, tx *store.Tx, kind me
 			return nil, err
 		}
 	}
-	if err := app.resolveKindHolds(ctx, tx, kind); err != nil {
-		return nil, err
-	}
-	return row, tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "media_settings", "mediaKind": string(kind)})
-}
-
-// resolveKindHolds schedules the resolve job of every Delay hold of a media
-// kind, so it is re-evaluated under changed settings (EVL-079).
-func (app *Service) resolveKindHolds(ctx context.Context, tx *store.Tx, kind mediasettings.MediaKind) error {
-	query := tx.Catalog.PendingGrab.Query().Where(pendinggrab.ReasonEQ(pendinggrab.ReasonDelay))
-	if kind == mediasettings.MediaKindTv {
-		return app.holds.TV(ctx, tx, query)
-	}
-	return app.holds.Movie(ctx, tx, query.Where(pendinggrab.TitleSlotIDIsNil()))
+	return row, evaluation.PublishProfileChange(ctx, tx, map[string]any{"type": "profiles.changed", "kind": "media_settings", "mediaKind": string(kind)})
 }
 
 // DelayPolicyOf converts a stored delay profile.

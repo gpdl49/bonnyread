@@ -118,6 +118,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/plugintrustkey"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/proberesult"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/processingrule"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/profilegeneration"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualitysize"
@@ -371,6 +372,8 @@ type Client struct {
 	ProbeResult *ProbeResultClient
 	// ProcessingRule is the client for interacting with the ProcessingRule builders.
 	ProcessingRule *ProcessingRuleClient
+	// ProfileGeneration is the client for interacting with the ProfileGeneration builders.
+	ProfileGeneration *ProfileGenerationClient
 	// ProfileScore is the client for interacting with the ProfileScore builders.
 	ProfileScore *ProfileScoreClient
 	// QualityProfile is the client for interacting with the QualityProfile builders.
@@ -564,6 +567,7 @@ func (c *Client) init() {
 	c.PluginTrustKey = NewPluginTrustKeyClient(c.config)
 	c.ProbeResult = NewProbeResultClient(c.config)
 	c.ProcessingRule = NewProcessingRuleClient(c.config)
+	c.ProfileGeneration = NewProfileGenerationClient(c.config)
 	c.ProfileScore = NewProfileScoreClient(c.config)
 	c.QualityProfile = NewQualityProfileClient(c.config)
 	c.QualitySize = NewQualitySizeClient(c.config)
@@ -798,6 +802,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		PluginTrustKey:           NewPluginTrustKeyClient(cfg),
 		ProbeResult:              NewProbeResultClient(cfg),
 		ProcessingRule:           NewProcessingRuleClient(cfg),
+		ProfileGeneration:        NewProfileGenerationClient(cfg),
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
@@ -959,6 +964,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		PluginTrustKey:           NewPluginTrustKeyClient(cfg),
 		ProbeResult:              NewProbeResultClient(cfg),
 		ProcessingRule:           NewProcessingRuleClient(cfg),
+		ProfileGeneration:        NewProfileGenerationClient(cfg),
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
@@ -1051,15 +1057,15 @@ func (c *Client) Use(hooks ...Hook) {
 		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
 		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
 		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProbeResult,
-		c.ProcessingRule, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.QualitySizePreset, c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings,
-		c.RecycleEntry, c.ReleaseDecision, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search,
-		c.SearchIntent, c.SearchLedger, c.SeedingRule, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVPackDownload, c.TVPackPlacement, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.Track, c.UnmappedFile, c.User, c.WatcherNode,
+		c.ProcessingRule, c.ProfileGeneration, c.ProfileScore, c.QualityProfile,
+		c.QualitySize, c.QualitySizePreset, c.RateLimitKey, c.RateLimitUsage,
+		c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.SceneMapping,
+		c.Schedule, c.Search, c.SearchIntent, c.SearchLedger, c.SeedingRule,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackDownload, c.TVPackPlacement,
+		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -1092,15 +1098,15 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
 		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
 		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProbeResult,
-		c.ProcessingRule, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.QualitySizePreset, c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings,
-		c.RecycleEntry, c.ReleaseDecision, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search,
-		c.SearchIntent, c.SearchLedger, c.SeedingRule, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVPackDownload, c.TVPackPlacement, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.Track, c.UnmappedFile, c.User, c.WatcherNode,
+		c.ProcessingRule, c.ProfileGeneration, c.ProfileScore, c.QualityProfile,
+		c.QualitySize, c.QualitySizePreset, c.RateLimitKey, c.RateLimitUsage,
+		c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.SceneMapping,
+		c.Schedule, c.Search, c.SearchIntent, c.SearchLedger, c.SeedingRule,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackDownload, c.TVPackPlacement,
+		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -1313,6 +1319,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ProbeResult.mutate(ctx, m)
 	case *ProcessingRuleMutation:
 		return c.ProcessingRule.mutate(ctx, m)
+	case *ProfileGenerationMutation:
+		return c.ProfileGeneration.mutate(ctx, m)
 	case *ProfileScoreMutation:
 		return c.ProfileScore.mutate(ctx, m)
 	case *QualityProfileMutation:
@@ -16564,6 +16572,139 @@ func (c *ProcessingRuleClient) mutate(ctx context.Context, m *ProcessingRuleMuta
 	}
 }
 
+// ProfileGenerationClient is a client for the ProfileGeneration schema.
+type ProfileGenerationClient struct {
+	config
+}
+
+// NewProfileGenerationClient returns a client for the ProfileGeneration from the given config.
+func NewProfileGenerationClient(c config) *ProfileGenerationClient {
+	return &ProfileGenerationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `profilegeneration.Hooks(f(g(h())))`.
+func (c *ProfileGenerationClient) Use(hooks ...Hook) {
+	c.hooks.ProfileGeneration = append(c.hooks.ProfileGeneration, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `profilegeneration.Intercept(f(g(h())))`.
+func (c *ProfileGenerationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProfileGeneration = append(c.inters.ProfileGeneration, interceptors...)
+}
+
+// Create returns a builder for creating a ProfileGeneration entity.
+func (c *ProfileGenerationClient) Create() *ProfileGenerationCreate {
+	mutation := newProfileGenerationMutation(c.config, OpCreate)
+	return &ProfileGenerationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProfileGeneration entities.
+func (c *ProfileGenerationClient) CreateBulk(builders ...*ProfileGenerationCreate) *ProfileGenerationCreateBulk {
+	return &ProfileGenerationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProfileGenerationClient) MapCreateBulk(slice any, setFunc func(*ProfileGenerationCreate, int)) *ProfileGenerationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProfileGenerationCreateBulk{err: fmt.Errorf("calling to ProfileGenerationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProfileGenerationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProfileGenerationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProfileGeneration.
+func (c *ProfileGenerationClient) Update() *ProfileGenerationUpdate {
+	mutation := newProfileGenerationMutation(c.config, OpUpdate)
+	return &ProfileGenerationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProfileGenerationClient) UpdateOne(_m *ProfileGeneration) *ProfileGenerationUpdateOne {
+	mutation := newProfileGenerationMutation(c.config, OpUpdateOne, withProfileGeneration(_m))
+	return &ProfileGenerationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ProfileGenerationClient) UpdateOneID(id int) *ProfileGenerationUpdateOne {
+	mutation := newProfileGenerationMutation(c.config, OpUpdateOne, withProfileGenerationID(id))
+	return &ProfileGenerationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProfileGeneration.
+func (c *ProfileGenerationClient) Delete() *ProfileGenerationDelete {
+	mutation := newProfileGenerationMutation(c.config, OpDelete)
+	return &ProfileGenerationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProfileGenerationClient) DeleteOne(_m *ProfileGeneration) *ProfileGenerationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ProfileGenerationClient) DeleteOneID(id int) *ProfileGenerationDeleteOne {
+	builder := c.Delete().Where(profilegeneration.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ProfileGenerationDeleteOne{builder}
+}
+
+// Query returns a query builder for ProfileGeneration.
+func (c *ProfileGenerationClient) Query() *ProfileGenerationQuery {
+	return &ProfileGenerationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProfileGeneration},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProfileGeneration entity by its id.
+func (c *ProfileGenerationClient) Get(ctx context.Context, id int) (*ProfileGeneration, error) {
+	return c.Query().Where(profilegeneration.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProfileGenerationClient) GetX(ctx context.Context, id int) *ProfileGeneration {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ProfileGenerationClient) Hooks() []Hook {
+	return c.hooks.ProfileGeneration
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProfileGenerationClient) Interceptors() []Interceptor {
+	return c.inters.ProfileGeneration
+}
+
+func (c *ProfileGenerationClient) mutate(ctx context.Context, m *ProfileGenerationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProfileGenerationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProfileGenerationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProfileGenerationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProfileGenerationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProfileGeneration mutation op: %q", m.Op())
+	}
+}
+
 // ProfileScoreClient is a client for the ProfileScore schema.
 type ProfileScoreClient struct {
 	config
@@ -22418,14 +22559,15 @@ type (
 		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
 		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
 		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
-		Plugin, PluginKV, PluginTrustKey, ProbeResult, ProcessingRule, ProfileScore,
-		QualityProfile, QualitySize, QualitySizePreset, RateLimitKey, RateLimitUsage,
-		RecycleBinSettings, RecycleEntry, ReleaseDecision, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping, Schedule,
-		Search, SearchIntent, SearchLedger, SeedingRule, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVPackDownload, TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient,
-		TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User, WatcherNode []ent.Hook
+		Plugin, PluginKV, PluginTrustKey, ProbeResult, ProcessingRule,
+		ProfileGeneration, ProfileScore, QualityProfile, QualitySize,
+		QualitySizePreset, RateLimitKey, RateLimitUsage, RecycleBinSettings,
+		RecycleEntry, ReleaseDecision, RequestQuota, RoleAssignment, RootFolder,
+		RootFolderBootstrap, SceneMapping, Schedule, Search, SearchIntent,
+		SearchLedger, SeedingRule, SeriesInfo, Server, Session, SlotDefinition,
+		SlotProfile, Solver, SolverClearance, Subject, Subtitle, TVPackDownload,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AnimeIDMap, AuditEvent, BacklogRule, BackupSettings,
@@ -22447,15 +22589,15 @@ type (
 		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
 		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
 		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
-		Plugin, PluginKV, PluginTrustKey, ProbeResult, ProcessingRule, ProfileScore,
-		QualityProfile, QualitySize, QualitySizePreset, RateLimitKey, RateLimitUsage,
-		RecycleBinSettings, RecycleEntry, ReleaseDecision, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping, Schedule,
-		Search, SearchIntent, SearchLedger, SeedingRule, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVPackDownload, TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient,
-		TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
-		WatcherNode []ent.Interceptor
+		Plugin, PluginKV, PluginTrustKey, ProbeResult, ProcessingRule,
+		ProfileGeneration, ProfileScore, QualityProfile, QualitySize,
+		QualitySizePreset, RateLimitKey, RateLimitUsage, RecycleBinSettings,
+		RecycleEntry, ReleaseDecision, RequestQuota, RoleAssignment, RootFolder,
+		RootFolderBootstrap, SceneMapping, Schedule, Search, SearchIntent,
+		SearchLedger, SeedingRule, SeriesInfo, Server, Session, SlotDefinition,
+		SlotProfile, Solver, SolverClearance, Subject, Subtitle, TVPackDownload,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, WatcherNode []ent.Interceptor
 	}
 )
 

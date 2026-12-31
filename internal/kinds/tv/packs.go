@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
@@ -78,7 +79,19 @@ func (s *Packs) holdPackTitle(ctx context.Context, job *rivertype.JobRow, titleS
 	if err != nil {
 		return nil, ctx, err
 	}
-	return workflow.HoldKey(ctx, s.store, s.runtime.NodeID, job, jobkey.Title(slot.TitleID), libraryroots.KeyBusySnooze)
+	keys, ctx, err := workflow.HoldKey(ctx, s.store, s.runtime.NodeID, job, jobkey.Title(slot.TitleID), libraryroots.KeyBusySnooze)
+	if err != nil {
+		return nil, ctx, err
+	}
+	pending, err := importing.HasPendingAutomaticRename(ctx, s.store.Catalog, slot.TitleID)
+	if err == nil && pending {
+		err = libraryroots.KeyBusySnooze()
+	}
+	if err != nil {
+		keys.Close(ctx)
+		return nil, ctx, err
+	}
+	return keys, ctx, nil
 }
 
 func NewPackWorker(packs func() *Packs) *PackWorker {

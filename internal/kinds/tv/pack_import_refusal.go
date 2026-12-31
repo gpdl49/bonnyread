@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
 	"io/fs"
 	"time"
@@ -154,7 +155,7 @@ func (work PackImportAttempt) refuse(ctx context.Context, detail string) error {
 					return err
 				}
 				if err := app.ports.FailDownload(ctx, tx, updated, downloads.FailureClient{}, detail,
-					policy.ActionParams{Blocklist: true, Search: true}); err != nil {
+					policy.ActionParams{Blocklist: true}); err != nil {
 					return err
 				}
 				if err := app.ports.PlanFailedUsenetCleanup(ctx, tx, updated.ID, detail); err != nil {
@@ -166,7 +167,10 @@ func (work PackImportAttempt) refuse(ctx context.Context, detail string) error {
 					Where(download.RemovalEQ(download.RemovalRemoveData)).SetRemoval(download.RemovalRemove).Exec(ctx); err != nil && !ent.IsNotFound(err) {
 					return err
 				}
-				return app.search.ResolveDownloadHolds(ctx, tx, updated.ID)
+				if err := app.search.ResolveDownloadHolds(ctx, tx, updated.ID); err != nil {
+					return err
+				}
+				return app.requestPackRedownloads(ctx, tx, updated, string(l.Code))
 			})
 		case importpipeline.NextImported:
 			if recorded {
@@ -187,6 +191,9 @@ func (work PackImportAttempt) refuse(ctx context.Context, detail string) error {
 				return err
 			}
 			if err := PublishDownload(ctx, tx, updated, "updated"); err != nil {
+				return err
+			}
+			if err := notifyPack(ctx, tx, row.ID, contract.DownloadImported, ""); err != nil {
 				return err
 			}
 			return app.search.ResolveDownloadHolds(ctx, tx, row.ID)
@@ -308,8 +315,16 @@ func (work PackImportAttempt) changePack(ctx context.Context, tx *store.Tx, phas
 	if err := PublishDownload(ctx, tx, updated, "updated"); err != nil {
 		return err
 	}
-	if then == nil {
-		return nil
+	if then != nil {
+		if err := then(tx, updated); err != nil {
+			return err
+		}
 	}
-	return then(tx, updated)
+	switch phase {
+	case download.PhaseImported:
+		return notifyPack(ctx, tx, updated.ID, contract.DownloadImported, "")
+	case download.PhaseFailed, download.PhaseImportBlocked:
+		return NotifyObservation(ctx, tx, updated, "")
+	}
+	return nil
 }

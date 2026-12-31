@@ -419,6 +419,9 @@ func (app *Service) dispatchSearchIntent(ctx context.Context, tx *store.Tx, inte
 	if err != nil {
 		return false, err
 	}
+	if slot.SearchHold && intent.Lane != searchintent.LaneUser {
+		return false, endIntent(ctx, intent, searchintent.StateDropped, model.SearchOutcome{Result: "dropped", Reason: "search_hold"}, now)
+	}
 	if it.Kind == item.KindMovie && intent.Lane != searchintent.LaneUser {
 		status, err := movieavailability.ForItem(ctx, tx.Catalog, it.ID, slot.TitleSlotID, now)
 		if err != nil {

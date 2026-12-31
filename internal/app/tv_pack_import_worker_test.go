@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
@@ -25,6 +26,7 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
@@ -47,9 +49,9 @@ const (
 	packLast   = "Harbor.Signal.S01E04.mkv"
 )
 
-func readyPackFixture(t *testing.T, database store.DatabaseConfig, count int) (*tvWorkerFixture, context.Context) {
+func readyPackFixture(t *testing.T, database store.DatabaseConfig, count int, queues ...string) (*tvWorkerFixture, context.Context) {
 	t.Helper()
-	f, ctx := newTVPackFixtureEpisodes(t, database, count)
+	f, ctx := newTVPackFixtureEpisodes(t, database, count, queues...)
 	// Seed the reached #127 state. Its submission tests drive real Observe
 	// transitions against the same loopback NZBFast fixture.
 	f.app.store.Catalog.Download.UpdateOneID(f.pack.ID).SetPhase(download.PhaseImporting).
@@ -112,6 +114,14 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 		f, ctx := readyPackFixture(t, database, 4)
 		s := f.app.store
 		db := s.Catalog
+		// Keep the reservation usable only if import restores the declared
+		// language. The pack name itself carries no language tag.
+		db.SeriesInfo.UpdateOneID(f.series).SetOriginalLanguage("eng").ExecX(ctx)
+		format := db.CustomFormat.Create().SetName("Pack announcer").SaveX(ctx)
+		db.CustomFormatCondition.Create().SetCustomFormatID(format.ID).SetName("Pack crew").
+			SetType("uploader").SetRequired(true).SetPosition(0).SetPayload(model.ConditionPayload{Patterns: []string{"^PackCrew$"}}).ExecX(ctx)
+		db.ProfileScore.Create().SetQualityProfileID(f.place.QualityProfileID).SetCustomFormatID(format.ID).SetDomain("tv").SetScore(10).ExecX(ctx)
+		db.QualityProfile.UpdateOneID(f.place.QualityProfileID).SetLanguage("fr").SetMinCfScore(10).ExecX(ctx)
 		incumbent := db.CatalogFile.Query().OnlyX(ctx)
 		incumbentPath := filepath.Join(f.library, incumbent.Path)
 		f.must(os.WriteFile(incumbentPath, []byte("original episode"), 0600))
@@ -135,6 +145,14 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 		// after all its catalog writes, before the surrounding Tx commits.
 		f.must(work.Apply(f.workCtx, journal[0].ID, false))
 		f.must(work.Apply(f.workCtx, journal[0].ID, true))
+		firstFile := db.CatalogFile.GetX(ctx, *db.TVPackPlacement.GetX(ctx, journal[0].ID).FileID)
+		if err := f.app.DeleteLibraryFile(ctx, firstFile.ID, false); !errors.Is(err, importing.ErrFileImporting) {
+			t.Fatalf("file in a partially recorded pack was deletable: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(f.library, firstFile.Path)); err != nil ||
+			db.CatalogFile.GetX(ctx, firstFile.ID).QueryLinks().CountX(ctx) != 2 {
+			t.Fatalf("refused deletion changed the pack file: %v", err)
+		}
 		last := journal[1]
 		rolledBack := errors.New("synthetic rollback")
 		attempt, err := work.PreparePlacement(ctx, last.ID)
@@ -343,7 +361,6 @@ func TestTVPackImportRefusals(t *testing.T) {
 		{"wrong history storage", nil, "", ""},
 		{"symlink source", nil, importpipeline.SourceNotAccessible, ""},
 		{"partial payload", nil, importpipeline.PartialSeason, ""},
-		{"mixed gain", nil, importpipeline.AmbiguousMatch, ""},
 		{"invalid library marker", nil, "", importpipeline.RootFolderMissing},
 		{"disabled requester after planning", tv.ErrPackUnavailable, "", ""},
 		{"relocated placement after planning", tv.ErrPackStale, "", ""},
@@ -363,9 +380,6 @@ func TestTVPackImportRefusals(t *testing.T) {
 					f.must(os.WriteFile(path, []byte(tvImportContent), 0600))
 					f.must(os.Symlink(path, filepath.Join(f.storage(), video)))
 				case "partial payload":
-				case "mixed gain":
-					f.must(os.Remove(filepath.Join(f.storage(), packFirst)))
-					f.finish("Harbor.Signal.S01E01E02.mkv")
 				default:
 					f.finish(video)
 				}
@@ -607,6 +621,16 @@ func TestTVPackImportRefusalFails(t *testing.T) {
 				f.must(err)
 				if row.Phase != download.PhaseFailed || row.Detail != string(code) {
 					t.Fatalf("pack is %s(%s)", row.Phase, row.Detail)
+				}
+				if partial {
+					wantDownloadNotice(t, s.Catalog, row.ID, contract.DownloadFailed, "Episode 2: Imported",
+						"Episode 3: Imported", "Episode 4: Not imported. The destination is already occupied.")
+					notices := downloadNotices(t, s.Catalog, row.ID, contract.FileImported)
+					if len(notices) != 1 || !notices[0].RefreshOnly {
+						t.Fatal("a failure with recorded files must queue one refresh without a second message")
+					}
+				} else {
+					wantDownloadNotice(t, s.Catalog, row.ID, contract.DownloadFailed, "Episode 2: Not imported")
 				}
 				for _, target := range row.Edges.Targets {
 					search := s.Catalog.SearchIntent.Query().Where(searchintent.ItemIDEQ(target.ItemID),

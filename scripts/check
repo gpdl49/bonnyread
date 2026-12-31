@@ -40,20 +40,92 @@ def discover(timeout):
     return {package: sorted(names) for package, names in sorted(packages.items())}
 
 
-# Package seconds from Check run 52125494259, rounded up. New and moved
-# packages fall back to test counts, so the table only affects balancing.
+# Package seconds under -race from Check run 52853864081, rounded up. New and
+# moved packages fall back to test counts, so the table only affects balancing.
 PACKAGE_SECONDS = {
-    "cmd/bonnyread": (60, 102),
-    "internal/app": (1826, 2927),
-    "internal/platform/backup": (178, 244),
-    "internal/api": (102, 148),
-    "internal/platform/plugins": (180, 246),
-    "internal/platform/plugins/manager": (71, 99),
-    "internal/platform/ratelimit": (22, 119),
-    "internal/api/requestadapter": (217, 386),
-    "internal/platform/store": (808, 1510),
-    "internal/platform/store/migrationgen": (49, 82),
+    "cmd/bonnyread": (100, 87),
+    "internal/api": (84, 94),
+    "internal/app": (2991, 5080),
+    "internal/domain/downloads": (6, 53),
+    "internal/domain/downloads/repo": (27, 88),
+    "internal/domain/importing": (24, 67),
+    "internal/domain/library/repo": (18, 49),
+    "internal/domain/library/scan": (13, 21),
+    "internal/domain/library/wanted": (8, 24),
+    "internal/domain/metadata/cooldown": (3, 22),
+    "internal/domain/profiles/pcdstore": (49, 115),
+    "internal/domain/releaseparser/arr/movie": (48, 43),
+    "internal/domain/request/repo": (11, 62),
+    "internal/kinds/movie": (18, 24),
+    "internal/kinds/movie/catalog": (37, 36),
+    "internal/kinds/tv/catalog": (153, 327),
+    "internal/platform/backup": (109, 120),
+    "internal/platform/health": (11, 26),
+    "internal/platform/httpx/settings": (6, 31),
+    "internal/platform/jobkey": (5, 39),
+    "internal/platform/lease": (7, 44),
+    "internal/platform/node": (7, 34),
+    "internal/platform/notify": (29, 44),
+    "internal/platform/plugins": (203, 246),
+    "internal/platform/plugins/conformance": (31, 32),
+    "internal/platform/plugins/manager": (56, 68),
+    "internal/platform/plugins/registry": (6, 38),
+    "internal/platform/ratelimit": (20, 163),
+    "internal/platform/schedule": (7, 50),
+    "internal/platform/store": (833, 976),
+    "internal/platform/store/migrationgen": (65, 74),
 }
+
+# Relative weight of slow tests in split packages; every other test counts as
+# SECONDS_PER_TEST. Refresh both tables from the "slow" and package lines that
+# the Race jobs print.
+SECONDS_PER_TEST = 5
+TEST_SECONDS = {
+    "TestAuditTargetFilter": 30,
+    "TestAuthorizationAcrossHTTPEntryPoints": 19,
+    "TestAutograbResolveJobReleasesHoldThroughRiver": 16,
+    "TestAutomaticMetadataRename": 59,
+    "TestAutomaticRenameWaitsForSeedingAndHonorsRenameOff": 53,
+    "TestBacklogSchedulerQueuesDispatchesAndCompletes": 19,
+    "TestBundledBreachedPasswordsAreRejected": 32,
+    "TestConcurrentOwnerRemovalsKeepAnOwner": 37,
+    "TestCreateUserAndUsernameRules": 34,
+    "TestCrossScopeOperationsAreHiddenOrDenied": 46,
+    "TestDisableRevokesCredentialsAndBumpsVersion": 18,
+    "TestEventStreamHidesOutOfScopeItems": 21,
+    "TestFirstOwnerRequiresBootstrapConfiguration": 44,
+    "TestLoginThrottleIsDatabaseBacked": 111,
+    "TestLoginTimingParity": 58,
+    "TestMediaServerSignInJellyfinEmby": 16,
+    "TestNZBFastRemovedAfterImport": 25,
+    "TestOIDCSignInGroupSync": 26,
+    "TestOnlineBreachedPasswordCheck": 24,
+    "TestOnlineBreachedPasswordFailureFallsBack": 25,
+    "TestPasswordChanges": 40,
+    "TestPermissionCacheKeyedByPrincipalVersion": 20,
+    "TestPrincipalChangedClosesStreams": 17,
+    "TestRemotePairingThrottle": 15,
+    "TestRiverBackupScheduleAndSanitisedImport": 46,
+    "TestRoleAssignmentRulesAuditAndPrincipalVersion": 37,
+    "TestScopedListsAndCursors": 93,
+    "TestServiceAccountKeyExpiryHealthIssue": 15,
+    "TestServiceAccountScopeWithinCreator": 26,
+    "TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes": 16,
+    "TestTVAutomationE111": 45,
+    "TestTVSubtitleScanLeavesRootFoldersResponsive": 16,
+}
+
+
+def weight(names):
+    return sum(TEST_SECONDS.get(name, SECONDS_PER_TEST) for name in names)
+
+
+def split(names, count):
+    """Give the longest remaining test to the shard with the least work."""
+    batches = [[] for _ in range(count)]
+    for name in sorted(names, key=lambda name: -TEST_SECONDS.get(name, SECONDS_PER_TEST)):
+        min(batches, key=lambda batch: (weight(batch), len(batch))).append(name)
+    return batches
 
 
 def partition(inventory, backend, count):
@@ -67,12 +139,9 @@ def partition(inventory, backend, count):
         # Split expensive packages. Ordinary packages stay in a single go
         # test invocation, which lets Go schedule them in parallel.
         if (seconds >= 600 or len(names) >= 160) and len(names) >= count:
-            offset = min(range(count), key=loads.__getitem__)
-            for index in range(count):
-                shard = (offset + index) % count
-                batch = names[index::count]
-                shards[shard][package] = batch
-                loads[shard] += seconds * len(batch) / len(names)
+            for shard, batch in enumerate(split(names, count)):
+                shards[shard][package] = sorted(batch)
+                loads[shard] += seconds * weight(batch) / weight(names)
         else:
             whole.append((seconds, package, names))
     for seconds, package, names in sorted(whole, reverse=True):
@@ -137,6 +206,8 @@ def run_tests(timeout, packages, pattern=None):
                 if action in ("output", "build-output"):
                     with Path(logs, package.replace("/", "_")).open("a") as log:
                         log.write(event["Output"])
+                if action in ("pass", "fail") and "/" not in event.get("Test", "/") and event.get("Elapsed", 0) >= 10:
+                    print(f"slow\t{package}\t{event['Test']}\t{event['Elapsed']}s", flush=True)
                 if action in ("pass", "fail", "skip") and "Test" not in event:
                     print(f"{action}\t{package}\t{event.get('Elapsed', 0)}s", flush=True)
             status = proc.wait()

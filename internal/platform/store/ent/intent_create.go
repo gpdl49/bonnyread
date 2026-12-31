@@ -235,6 +235,20 @@ func (_c *IntentCreate) SetNillableDeclineReason(v *string) *IntentCreate {
 	return _c
 }
 
+// SetWithdrawalReason sets the "withdrawal_reason" field.
+func (_c *IntentCreate) SetWithdrawalReason(v string) *IntentCreate {
+	_c.mutation.SetWithdrawalReason(v)
+	return _c
+}
+
+// SetNillableWithdrawalReason sets the "withdrawal_reason" field if the given value is not nil.
+func (_c *IntentCreate) SetNillableWithdrawalReason(v *string) *IntentCreate {
+	if v != nil {
+		_c.SetWithdrawalReason(*v)
+	}
+	return _c
+}
+
 // SetDecidedAt sets the "decided_at" field.
 func (_c *IntentCreate) SetDecidedAt(v time.Time) *IntentCreate {
 	_c.mutation.SetDecidedAt(v)
@@ -740,6 +754,10 @@ func (_c *IntentCreate) createSpec() (*Intent, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DeclineReason(); ok {
 		_spec.SetField(intent.FieldDeclineReason, field.TypeString, value)
 		_node.DeclineReason = &value
+	}
+	if value, ok := _c.mutation.WithdrawalReason(); ok {
+		_spec.SetField(intent.FieldWithdrawalReason, field.TypeString, value)
+		_node.WithdrawalReason = &value
 	}
 	if value, ok := _c.mutation.DecidedAt(); ok {
 		_spec.SetField(intent.FieldDecidedAt, field.TypeTime, value)

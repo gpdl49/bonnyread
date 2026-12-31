@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/gpdl49/bonnyread/internal/kinds/tv"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
@@ -106,13 +107,27 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 		pack := tv.NewCandidate(managed.ManagedResultID(indexerID, key), indexerID, acquisition.Release{
 			Key: key, Title: name, Size: 4_500_000_000, Download: server.URL + "/getnzb/" + key + ".nzb", PublishedAt: now,
 		}, pendinggrab.SourceAutomatic, now)
-		var result tv.AutograbResult
-		if err := app.store.Transact(ctx, func(tx *store.Tx) error {
-			result, err = app.tvSearch().AutograbEpisode(ctx, tx, slots[0], grabdecision.SourceAutomatic, []tv.Candidate{pack}, now)
-			return err
-		}); err != nil {
-			t.Fatal(err)
+		grabPack := func() tv.AutograbResult {
+			t.Helper()
+			var result tv.AutograbResult
+			if err := app.store.Transact(ctx, func(tx *store.Tx) error {
+				var err error
+				result, err = app.tvSearch().AutograbEpisode(ctx, tx, slots[0], grabdecision.SourceAutomatic, []tv.Candidate{pack}, now)
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			return result
 		}
+		db.ItemSlot.UpdateOneID(slots[2]).SetSearchHold(true).ExecX(ctx)
+		if result := grabPack(); len(result.Grabbed) != 0 || db.Download.Query().ExistX(ctx) {
+			t.Fatalf("automatic pack acquired an episode on hold: %+v", result)
+		}
+		if !db.ItemSlot.GetX(ctx, slots[2]).SearchHold {
+			t.Fatal("the automatic grab cleared a held episode")
+		}
+		db.ItemSlot.UpdateOneID(slots[2]).SetSearchHold(false).ExecX(ctx)
+		result := grabPack()
 		if len(result.Grabbed) != 1 {
 			for _, d := range db.GrabDecision.Query().AllX(ctx) {
 				t.Logf("decision %s %s %v %+v", d.Title, d.Verdict, d.Codes, d.Findings)
@@ -132,6 +147,10 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 			meta.RequesterID != nil || meta.SearchJobID != nil || meta.SearchCreatedAt != nil ||
 			meta.TitleSlotID != placement.ID || !slices.Equal(targets, slots) {
 			t.Fatalf("automatic pack Download %+v, provenance %+v, targets %v", row, meta, targets)
+		}
+		source := wantDownloadNotice(t, db, row.ID, contract.Grabbed, "Quiet Harbor", "Season 1", "Episode 3: Grabbed")
+		if source.Actor.Type != "system" || source.OwnerID != "" {
+			t.Fatal("automatic pack grab has a requester")
 		}
 		decision := db.GrabDecision.Query().Where(grabdecision.ReleaseKeyEQ(pack.Key)).Order(ent.Desc(grabdecision.FieldID)).FirstX(ctx)
 		if decision.Verdict != grabdecision.VerdictGrabbed || decision.DownloadID == nil || *decision.DownloadID != row.ID {

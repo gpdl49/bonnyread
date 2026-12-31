@@ -1,6 +1,6 @@
 # Architecture Decisions
 
-Decisions that inform architecture planning. Each entry records the decision or proposal first, followed by the analysis. D1–D20 were settled with the user on 2026-09-27/28. D21 records the confirmed Usenet scope and D22 the framework and job-queue choices (2026-12-12). D23–D33 were recorded between 2026-12-14 and 2026-12-27, as implementation raised them. D34–D42 record the user's answers to the [architecture review](reviews/2026-12-27-architecture-review.md) (approved 2026-12-29). Where they conflict with an earlier decision, they win. D43 was recorded on 2026-12-30.
+Decisions that inform architecture planning. Each entry records the decision or proposal first, followed by the analysis. D1–D20 were settled with the user on 2026-09-27/28. D21 records the confirmed Usenet scope and D22 the framework and job-queue choices (2026-12-12). D23–D33 were recorded between 2026-12-14 and 2026-12-27, as implementation raised them. D34–D42 record the user's answers to the [architecture review](reviews/2026-12-27-architecture-review.md) (approved 2026-12-29). Where they conflict with an earlier decision, they win. D43 was recorded on 2026-12-30, D44 and D45 on 2026-12-31.
 
 Background: [analysis/comparison.md](analysis/comparison.md). Section references (§) point there unless noted.
 
@@ -51,6 +51,8 @@ The factual premises below were verified on 2026-09-27 and corrected where neede
 | D41 | P1 behaviour and policy defaults | **Decided** |
 | D42 | Releases, merges and legal review | **Decided** |
 | D43 | Which requests use the default proxy | **Decided** |
+| D44 | One extra address per tracker definition | **Decided** |
+| D45 | Season packs from torrents in P1 | **Decided** |
 
 ---
 
@@ -778,6 +780,8 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - Search, download and solver traffic is tested end to end through a proxy.
 - After P1: TheXEM, anime and scene-numbered series, IRC for TV, and live checks of private tracker drivers. D33's reason for having no scene-mapping repository was wrong, because nothing calls the TheXEM client; its result stands. P1 uses TVDB numbering only.
 
+_Status, D38._ `TestTVAutomationE111` covers monitored standard and daily episodes through automatic grab, import and quality upgrade on Newznab Usenet and a public Cardigann torrent fixture. It also covers Usenet season-pack import and upgrade, with retirement of both originals to the recycle bin. V10 adds gain-only full-season upgrades, all-episode checks for ranges and redownload of still-wanted targets after pack failure (`TestTVPackKeepsNonGainFiles`, `TestTVPackFailureQueuesOnlyWantedGains`). Pack notification and series-directory refresh have fixture coverage. The current pack path is Usenet only; D45 adds torrent season packs to P1 (V14). TV IRC is after P1. L1 prepares the supervised trial.
+
 ## D39. NZBFast in the chart; integration questions
 
 **Status:** **Decided** (2026-12-29) by the user, closing OPN-218. Amends D21.
@@ -833,3 +837,20 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - A proxy selected on an indexer, IRC network or notification target always applies to it.
 - An existing default proxy becomes trackers-only on upgrade.
 - Built by task G9 ([#462](https://github.com/gpdl49/bonnyread/pull/462)). Torrent clients are not a kind: their requests never use the default proxy.
+
+## D44. One extra address per tracker definition
+
+**Status:** **Decided** (2026-12-31) by the user, closing OPN-142.
+
+- A tracker may contact one extra address named in its own definition, so that trackers such as The Pirate Bay and YTS work.
+- Requests to it use the same proxy as the tracker and never carry the main site's cookies.
+- Implementation limits: the address is one HTTPS origin, used only for searches that need no credentials. It must resolve to a public address, and redirects may not leave it. Login, details pages and downloads stay on the indexer's configured host and port.
+- Built by task V13.
+
+## D45. Season packs from torrents in P1
+
+**Status:** **Decided** (2026-12-31) by the user. Extends the pack parity in D38.
+
+- Season packs from torrents are part of the first version, with the same policy, upgrade, import and redownload rules as Usenet packs.
+- Seeding rules apply to the whole torrent. Its data is never modified or removed while it still has to seed.
+- Built by task V14, before the live trial (L2).

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
@@ -24,6 +25,21 @@ func (s *Search) WakeAvailability(ctx context.Context, tx *store.Tx, itemID int6
 	}
 	return s.ResolveHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.ItemIDEQ(itemID),
 		pendinggrab.ReasonEQ(pendinggrab.ReasonDelay)))
+}
+
+// WakeFold rechecks candidates against the combined slot and current title's
+// availability. Every queued search will load the survivor before searching.
+func (s *Search) WakeFold(ctx context.Context, tx *store.Tx, itemID int64) error {
+	if err := s.ResolveHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.ItemIDEQ(itemID))); err != nil {
+		return err
+	}
+	queued, err := tx.Catalog.SearchIntent.Query().Where(searchintent.ItemIDEQ(itemID),
+		searchintent.StateEQ(searchintent.StateQueued)).Exist(ctx)
+	if err != nil || !queued {
+		return err
+	}
+	_, err = s.store.Queue.InsertTx(ctx, tx.SQL, managed.SearchQueueDispatchArgs{}, nil)
+	return err
 }
 
 // SetAvailability edits one movie slot, then wakes work affected by the new policy.

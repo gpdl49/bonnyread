@@ -1233,6 +1233,9 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.ReleaseSizeBytesCleared() {
 		_spec.ClearField(download.FieldReleaseSizeBytes, field.TypeInt64)
 	}
+	if _u.mutation.ReleaseMetadataCleared() {
+		_spec.ClearField(download.FieldReleaseMetadata, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.RootFolderID(); ok {
 		_spec.SetField(download.FieldRootFolderID, field.TypeString, value)
 	}
@@ -2926,6 +2929,9 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	}
 	if _u.mutation.ReleaseSizeBytesCleared() {
 		_spec.ClearField(download.FieldReleaseSizeBytes, field.TypeInt64)
+	}
+	if _u.mutation.ReleaseMetadataCleared() {
+		_spec.ClearField(download.FieldReleaseMetadata, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.RootFolderID(); ok {
 		_spec.SetField(download.FieldRootFolderID, field.TypeString, value)

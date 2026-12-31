@@ -165,7 +165,7 @@ var specs = map[Type]spec{
 		return f.Age.Value.Minutes(), f.Age.Known
 	}},
 	FreeleechPercent: {class: classRange, fact: FactIndexerFlags, number: func(f *Facts) (float64, bool) {
-		return (1 - f.IndexerFlags.Value.DownloadFactor) * 100, f.IndexerFlags.Known
+		return (1 - f.IndexerFlags.Value.DownloadFactor) * 100, f.IndexerFlags.Known && !f.IndexerFlags.Value.DownloadFactorUnknown
 	}},
 
 	HasLog:       {class: classBool, fact: FactHasLog, boolean: func(f *Facts) (bool, bool) { return f.HasLog.Value, f.HasLog.Known }},
@@ -173,7 +173,10 @@ var specs = map[Type]spec{
 	Hybrid:       {class: classBool, fact: FactHybrid, boolean: func(f *Facts) (bool, bool) { return f.Hybrid.Value, f.Hybrid.Known }},
 	LibraryMatch: {class: classBool, fact: FactInLibrary, boolean: func(f *Facts) (bool, bool) { return f.InLibrary.Value, f.InLibrary.Known }},
 	Scene: {class: classBool, fact: FactIndexerFlags, boolean: func(f *Facts) (bool, bool) {
-		return slices.Contains(f.IndexerFlags.Value.Set, "scene"), f.IndexerFlags.Known
+		if f.Scene.Known {
+			return f.Scene.Value, true
+		}
+		return slices.Contains(f.IndexerFlags.Value.Set, "scene"), f.IndexerFlags.Known && !f.IndexerFlags.Value.SceneUnknown
 	}},
 }
 

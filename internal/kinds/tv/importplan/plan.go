@@ -49,12 +49,13 @@ type Episode struct {
 // Authorization is the captured release decision for one TitleSlot. Covered
 // is the entire advertised set. Gain contains only the authorized Item IDs.
 type Authorization struct {
-	ReleaseTitle string
-	TitleSlotID  int64
-	SeasonID     int64
-	Season       int
-	Covered      []EpisodeRef
-	Gain         []int64
+	ReleaseTitle  string
+	TitleSlotID   int64
+	SeasonID      int64
+	Season        int
+	Covered       []EpisodeRef
+	Gain          []int64
+	SkipMixedGain bool
 }
 
 // Snapshot is the current catalog and destination view for the same
@@ -111,6 +112,7 @@ type Plan struct {
 	RootID      string
 	TitleSlotID int64
 	Placements  []Placement
+	MixedGain   []EpisodeRef
 }
 
 // Build returns an all-or-nothing plan using the supplied authorization,
@@ -124,7 +126,7 @@ func Build(engine releaseparser.Engine, auth Authorization, current Snapshot, pa
 	if err != nil {
 		return Plan{}, err
 	}
-	units, err := matchPayload(engine, payload, titles, auth.Season, current.Series.Year, coverage, gain, true)
+	units, err := matchPayload(engine, payload, titles, auth.Season, current.Series.Year, coverage, gain, true, auth.SkipMixedGain)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -134,6 +136,14 @@ func Build(engine releaseparser.Engine, auth Authorization, current Snapshot, pa
 	}
 	plan := Plan{RootID: current.RootID, TitleSlotID: current.TitleSlotID}
 	for _, unit := range units {
+		if unit.mixed {
+			for _, ep := range unit.episodes {
+				if gain[ep.ItemID] {
+					plan.MixedGain = append(plan.MixedGain, ep.EpisodeRef)
+				}
+			}
+			continue
+		}
 		placement, err := planPlacement(current, auth.ReleaseTitle, unit, layout, incumbents)
 		if err != nil {
 			return Plan{}, err
@@ -151,19 +161,22 @@ func JournalSources(engine releaseparser.Engine, auth Authorization, current Sna
 	if err != nil {
 		return nil, err
 	}
-	units, err := matchPayload(engine, payload, titles, auth.Season, current.Series.Year, coverage, gain, false)
+	units, err := matchPayload(engine, payload, titles, auth.Season, current.Series.Year, coverage, gain, false, auth.SkipMixedGain)
 	if err != nil {
 		return nil, err
 	}
 	result := make(map[string][]EpisodeRef, len(units))
 	var count int
 	for _, unit := range units {
+		if unit.mixed {
+			continue
+		}
 		for _, episode := range unit.episodes {
 			result[unit.source] = append(result[unit.source], episode.EpisodeRef)
 			count++
 		}
 	}
-	if count != len(gain) {
+	if !auth.SkipMixedGain && count != len(gain) {
 		return nil, ErrGrabMismatch
 	}
 	return result, nil
@@ -202,7 +215,7 @@ func authorizedCoverage(engine releaseparser.Engine, auth Authorization, current
 		total = len(catalog)
 	}
 	if total == 0 || total != len(auth.Covered) || len(auth.Gain) == 0 ||
-		!release.FullSeason && len(auth.Gain) != total {
+		!auth.SkipMixedGain && !release.FullSeason && len(auth.Gain) != total {
 		return nil, nil, fmt.Errorf("%w: incomplete coverage or gain", ErrAuthorization)
 	}
 	coverage := make(map[int]Episode, total)
@@ -238,9 +251,10 @@ func namedCoverage(engine releaseparser.Engine, name string, titles []string, ye
 type unit struct {
 	source   string
 	episodes []Episode
+	mixed    bool
 }
 
-func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string, season, year int, coverage map[int]Episode, gain map[int64]bool, requireFullCoverage bool) ([]unit, error) {
+func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string, season, year int, coverage map[int]Episode, gain map[int64]bool, requireFullCoverage, skipMixed bool) ([]unit, error) {
 	entries := slices.Clone(payload)
 	slices.SortFunc(entries, func(a, b Entry) int { return cmp.Compare(a.Path, b.Path) })
 	layout := make(pathLayout)
@@ -295,7 +309,10 @@ func matchPayload(engine releaseparser.Engine, payload []Entry, titles []string,
 			continue
 		}
 		if gained != len(numbers) {
-			return nil, fmt.Errorf("%w: %q", ErrMixedGain, entry.Path)
+			if !skipMixed {
+				return nil, fmt.Errorf("%w: %q", ErrMixedGain, entry.Path)
+			}
+			placement.mixed = true
 		}
 		units = append(units, placement)
 	}

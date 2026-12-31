@@ -78,20 +78,25 @@ func absolute(p string) bool {
 // Bonnyread paths. An in-place import changed nothing, so it has none.
 func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envelope) ([]contract.RefreshPath, error) {
 	type file struct {
-		RootID string `json:"rootId"`
-		Path   string `json:"path"`
+		RootID    string `json:"rootId"`
+		Path      string `json:"path"`
+		NewRootID string `json:"newRootId"`
+		NewPath   string `json:"newPath"`
 	}
 	var data struct {
-		File           file   `json:"file"`
-		Retired        []file `json:"retired"`
-		TransferMethod string `json:"transferMethod"`
-		FromScan       bool   `json:"fromScan"`
+		File           file            `json:"file"`
+		SeriesFolder   file            `json:"seriesFolder"`
+		Pack           json.RawMessage `json:"pack"`
+		Retired        []file          `json:"retired"`
+		TransferMethod string          `json:"transferMethod"`
+		FromScan       bool            `json:"fromScan"`
+		From           string          `json:"from"`
 	}
 	if err := json.Unmarshal(event.Data, &data); err != nil {
 		return nil, nil
 	}
 	var changed []contract.RefreshPath
-	add := func(f file, deleted bool) error {
+	add := func(f file, deleted, folder bool) error {
 		if f.RootID == "" || f.Path == "" {
 			return nil
 		}
@@ -102,7 +107,7 @@ func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envel
 		if err != nil {
 			return err
 		}
-		changed = append(changed, contract.RefreshPath{Path: path.Join(strings.ReplaceAll(root.Path, `\`, "/"), f.Path), Deleted: deleted})
+		changed = append(changed, contract.RefreshPath{Path: path.Join(strings.ReplaceAll(root.Path, `\`, "/"), f.Path), Deleted: deleted, Folder: folder})
 		return nil
 	}
 	switch event.Type {
@@ -110,20 +115,43 @@ func RefreshPaths(ctx context.Context, catalog *ent.Client, event contract.Envel
 		if data.FromScan || data.TransferMethod == "in_place" {
 			return nil, nil
 		}
-		err := add(data.File, false)
+		if data.SeriesFolder.RootID != "" {
+			if err := add(data.SeriesFolder, false, true); err != nil {
+				return nil, err
+			}
+			for _, old := range data.Retired {
+				if old.RootID == old.NewRootID && old.Path == old.NewPath {
+					continue
+				}
+				if err := add(old, true, false); err != nil {
+					return nil, err
+				}
+			}
+			return changed, nil
+		}
+		if len(data.Pack) > 0 {
+			return nil, nil // the pack's recorded files were already queued for refresh
+		}
+		err := add(data.File, false, false)
 		return changed, err
 	case contract.FileUpgraded:
-		if err := add(data.File, false); err != nil {
+		if err := add(data.File, false, false); err != nil {
 			return nil, err
 		}
 		for _, retired := range data.Retired {
-			if err := add(retired, true); err != nil {
+			if err := add(retired, true, false); err != nil {
 				return nil, err
 			}
 		}
 		return changed, nil
+	case contract.FileRenamed:
+		if err := add(file{RootID: data.File.RootID, Path: data.From}, true, false); err != nil {
+			return nil, err
+		}
+		err := add(data.File, false, false)
+		return changed, err
 	case contract.FileDeleted:
-		err := add(data.File, true)
+		err := add(data.File, true, false)
 		return changed, err
 	}
 	return nil, nil
@@ -163,6 +191,7 @@ func parentDir(p string) string {
 type refreshItem struct {
 	path    string
 	deleted bool
+	folder  bool
 }
 
 // mapped rewrites and deduplicates changed files; a file both deleted and
@@ -177,7 +206,7 @@ func mapped(mappings []contract.PathMapping, changes []contract.RefreshPath) []r
 			continue
 		}
 		index[p] = len(out)
-		out = append(out, refreshItem{path: p, deleted: c.Deleted})
+		out = append(out, refreshItem{path: p, deleted: c.Deleted, folder: c.Folder})
 	}
 	return out
 }
@@ -185,7 +214,11 @@ func mapped(mappings []contract.PathMapping, changes []contract.RefreshPath) []r
 func folders(items []refreshItem) []string {
 	var out []string
 	for _, item := range items {
-		if dir := parentDir(item.path); !slices.Contains(out, dir) {
+		dir := item.path
+		if !item.folder {
+			dir = parentDir(dir)
+		}
+		if !slices.Contains(out, dir) {
 			out = append(out, dir)
 		}
 	}

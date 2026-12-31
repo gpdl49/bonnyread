@@ -40,6 +40,10 @@ type ImportOpPlan struct {
 	Moves       []LibraryMove
 	MovieID     int64
 	KeepDir     string
+	// A folder rename records the path of its placement with its files.
+	RenameSlotID                     int64
+	RenameFolderFrom, RenameFolderTo string
+	RenameFolderKey                  string
 }
 
 type ImportFence func(context.Context, *store.Tx) error
@@ -102,7 +106,8 @@ func openImportOperation(ctx context.Context, db *store.Store, fence ImportFence
 func sameImportIdentity(a, b ImportOpPlan) bool {
 	return a.EffectID == b.EffectID && a.RootID == b.RootID && a.RootMarker == b.RootMarker &&
 		a.Source == b.Source && a.Destination == b.Destination && a.Fingerprint == b.Fingerprint &&
-		reflect.DeepEqual(a.Retire, b.Retire) && reflect.DeepEqual(a.Moves, b.Moves)
+		reflect.DeepEqual(a.Retire, b.Retire) && reflect.DeepEqual(a.Moves, b.Moves) &&
+		a.RenameSlotID == b.RenameSlotID && a.RenameFolderFrom == b.RenameFolderFrom && a.RenameFolderTo == b.RenameFolderTo && a.RenameFolderKey == b.RenameFolderKey
 }
 
 func (op *importOperation) advance(ctx context.Context, from, to importop.State) error {

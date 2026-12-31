@@ -7,11 +7,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/downloadrow"
 
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
@@ -50,7 +52,8 @@ func LoadTargetState(ctx context.Context, client *ent.Client, target *ent.Downlo
 		since = *ledger.RecurrenceAckAt
 	}
 	recent, err := client.Download.Query().Where(download.PhaseEQ(download.PhaseFailed), download.FailedAtGT(since),
-		download.HasTargetsWith(downloadtarget.ItemIDEQ(target.ItemID), downloadtarget.SlotDefinitionIDEQ(target.SlotDefinitionID))).Count(ctx)
+		download.HasTargetsWith(downloadtarget.ItemIDEQ(target.ItemID), downloadtarget.SlotDefinitionIDEQ(target.SlotDefinitionID),
+			downloadtarget.OutcomeNEQ(downloadtarget.OutcomeSuperseded))).Count(ctx)
 	if err != nil {
 		return TargetState{}, err
 	}
@@ -63,7 +66,8 @@ func RedownloadRefusal(target *ent.DownloadTarget, state TargetState) error {
 	phase := target.Edges.Download.Phase
 	switch {
 	case phase != download.PhaseFailed && phase != download.PhaseAbandoned,
-		target.Outcome == downloadtarget.OutcomeImported, target.Outcome == downloadtarget.OutcomeNotWanted:
+		target.Outcome == downloadtarget.OutcomeImported, target.Outcome == downloadtarget.OutcomeNotWanted,
+		target.Outcome == downloadtarget.OutcomeSuperseded:
 		return ErrTargetSettled
 	case state.InFlight:
 		return ErrTargetInFlight
@@ -98,4 +102,29 @@ func QueueRedownload(ctx context.Context, tx *store.Tx, target *ent.DownloadTarg
 		return false, err
 	}
 	return true, dispatch(ctx, tx)
+}
+
+const TargetUpgradedEvent = "episode_upgraded"
+
+func WithTargetHistory(query *ent.DownloadQuery) {
+	query.WithEvents(func(events *ent.DownloadEventQuery) {
+		events.Where(downloadevent.TypeEQ(TargetUpgradedEvent)).Select(downloadevent.FieldDownloadID, downloadevent.FieldDetail)
+	})
+}
+
+// TargetDetail gives the per-slot replacement priority over the Download's
+// phase detail, which can still describe work for its other slots.
+func TargetDetail(row *ent.DownloadTarget) string {
+	if row.Outcome == downloadtarget.OutcomeSuperseded && row.ReplacementTitle != nil {
+		return "Replaced by " + *row.ReplacementTitle
+	}
+	if row.Outcome == downloadtarget.OutcomeImported {
+		id := strconv.FormatInt(row.ID, 10)
+		for _, event := range row.Edges.Download.Edges.Events {
+			if event.Detail != nil && *event.Detail == id {
+				return "library_file_upgraded"
+			}
+		}
+	}
+	return row.Edges.Download.Detail
 }

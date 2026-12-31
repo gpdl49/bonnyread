@@ -36,6 +36,26 @@ func (_u *MetadataRefreshUpdate) SetUpdatedAt(v time.Time) *MetadataRefreshUpdat
 	return _u
 }
 
+// SetMergeTarget sets the "merge_target" field.
+func (_u *MetadataRefreshUpdate) SetMergeTarget(v string) *MetadataRefreshUpdate {
+	_u.mutation.SetMergeTarget(v)
+	return _u
+}
+
+// SetNillableMergeTarget sets the "merge_target" field if the given value is not nil.
+func (_u *MetadataRefreshUpdate) SetNillableMergeTarget(v *string) *MetadataRefreshUpdate {
+	if v != nil {
+		_u.SetMergeTarget(*v)
+	}
+	return _u
+}
+
+// ClearMergeTarget clears the value of the "merge_target" field.
+func (_u *MetadataRefreshUpdate) ClearMergeTarget() *MetadataRefreshUpdate {
+	_u.mutation.ClearMergeTarget()
+	return _u
+}
+
 // SetEntityID sets the "entity_id" field.
 func (_u *MetadataRefreshUpdate) SetEntityID(v int64) *MetadataRefreshUpdate {
 	_u.mutation.SetEntityID(v)
@@ -323,6 +343,12 @@ func (_u *MetadataRefreshUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(metadatarefresh.FieldUpdatedAt, field.TypeTime, value)
 	}
+	if value, ok := _u.mutation.MergeTarget(); ok {
+		_spec.SetField(metadatarefresh.FieldMergeTarget, field.TypeString, value)
+	}
+	if _u.mutation.MergeTargetCleared() {
+		_spec.ClearField(metadatarefresh.FieldMergeTarget, field.TypeString)
+	}
 	if value, ok := _u.mutation.Policy(); ok {
 		_spec.SetField(metadatarefresh.FieldPolicy, field.TypeEnum, value)
 	}
@@ -446,6 +472,26 @@ type MetadataRefreshUpdateOne struct {
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *MetadataRefreshUpdateOne) SetUpdatedAt(v time.Time) *MetadataRefreshUpdateOne {
 	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// SetMergeTarget sets the "merge_target" field.
+func (_u *MetadataRefreshUpdateOne) SetMergeTarget(v string) *MetadataRefreshUpdateOne {
+	_u.mutation.SetMergeTarget(v)
+	return _u
+}
+
+// SetNillableMergeTarget sets the "merge_target" field if the given value is not nil.
+func (_u *MetadataRefreshUpdateOne) SetNillableMergeTarget(v *string) *MetadataRefreshUpdateOne {
+	if v != nil {
+		_u.SetMergeTarget(*v)
+	}
+	return _u
+}
+
+// ClearMergeTarget clears the value of the "merge_target" field.
+func (_u *MetadataRefreshUpdateOne) ClearMergeTarget() *MetadataRefreshUpdateOne {
+	_u.mutation.ClearMergeTarget()
 	return _u
 }
 
@@ -765,6 +811,12 @@ func (_u *MetadataRefreshUpdateOne) sqlSave(ctx context.Context) (_node *Metadat
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(metadatarefresh.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.MergeTarget(); ok {
+		_spec.SetField(metadatarefresh.FieldMergeTarget, field.TypeString, value)
+	}
+	if _u.mutation.MergeTargetCleared() {
+		_spec.ClearField(metadatarefresh.FieldMergeTarget, field.TypeString)
 	}
 	if value, ok := _u.mutation.Policy(); ok {
 		_spec.SetField(metadatarefresh.FieldPolicy, field.TypeEnum, value)

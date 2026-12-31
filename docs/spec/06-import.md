@@ -100,6 +100,8 @@ _Source: design/import.md §3.2._
 
 **IMP-006** (MUST) Discover **MUST** reject executables with `ExecutableFile`, dangerous files with `DangerousFile`, and extensions on the user's deny list with `UserRejectedExtension`, each at file scope. If no media-class file remains (or only samples remain after Decide), the request **MUST** get a request-scope `NoMediaFiles` rejection with a `samples` count parameter. _Source: design/import.md §3.2 stage 1; design/downloads.md §3.7 item 3._
 
+_Status._ `TestTVPackContentChecks` covers dangerous files at the top level and in subfolders, executable suffixes, probed sample exclusion and sample-only refusal (IMP-031, DLD-084–086).
+
 **IMP-007** (MUST) For `rescan` and `watch` sources, files already recorded with the same `(root_id, rel_path, size, mtime)` **MUST** be skipped. _Source: design/import.md I19._
 
 **IMP-008** (MUST) Discover **MUST** honour configured ignore globs and `.bonnyreadignore` files (gitignore syntax, scoped to their directory). _Source: design/import.md §3.2 stage 1._
@@ -199,6 +201,8 @@ New codes **MAY** be added (additive API change, A7); existing codes **MUST NOT*
 
 **IMP-031** (MUST) Sample detection **MUST** compare the probed runtime against the item's expected runtime using Sonarr's `DetectSample` tiers, and **MUST** pass Sonarr's sample-detection tests. A file whose runtime cannot be read **MUST** get `SampleIndeterminate`. A sample **MUST** be excluded before duplicate-target checks. _Source: design/import.md I6._
 
+_Status._ Pack import uses the shared runtime guard. It can exclude an individual sample and import the rest. An unreadable runtime follows the configured refusal policy. See `TestTVPackContentChecks` and `TestTVPackRechecksContentBeforeResumingSavedPlan`.
+
 **IMP-032** (MUST) A placement **MUST** replace existing files in its slot only if it is better by quality, then revision, then custom-format score, using the evaluation comparator (`04-evaluation.md`). Music **MUST** decide upgrades at album level (`AlbumUpgradeSpecification`, `MoreTracksSpecification`). _Source: design/import.md I7._
 
 **IMP-033** (MUST) [P2] A new download of an album **MUST** be all or nothing: missing or unmatched tracks **MUST** reject the unit (`MissingTracks`, `UnmatchedFiles`) unless the user explicitly allows a partial import in manual import. _Source: design/import.md I8._
@@ -263,9 +267,9 @@ _Source: design/import.md §3.1.2, §3.8 Journal._
 
 **IMP-047** (MUST) A recovery job **MUST** run at start-up and whenever an import job is reclaimed after a node failure. It **MUST** walk non-`done` ops and roll each forward where its postconditions allow, and otherwise compensate by restoring retired files to their original paths and deleting staged files. Each step **MUST** check its postcondition first, so that replay is idempotent. _Source: design/import.md §3.8 Recovery; A1._
 
-Implementation (IMP-032, IMP-041, IMP-044, IMP-045): movie and episode upgrades must beat every present file in the target slot by quality, revision, then custom-format score. Extra targets and packs still refuse covered slots. Movie, episode, extra-target and pack placements use the shared `ImportOp` journal. Legacy Download, DownloadTarget and TVPackPlacement rows still supply ownership and placement information during replay. Pack content checks precede journalling.
+_Status, IMP-032 and IMP-041–047._ Movie, single-episode and Usenet pack placement share `ImportOp`. Pack planning revalidates each gain and journals the path, root witness and retire set before file work. Stage completes before retirement; catalogue links and the target result commit at Record. If a proposed replacement stops improving its episode or would retire a shared file, the importer leaves the incumbent and records a typed rejection. Other independent placements can complete. The NZBFast source is kept if any claimed inclusion is skipped.
 
-Placement verifies a complete stage before retiring the old file and its owned extras. Record updates the catalogue, outbox and journal in one transaction. Clean verifies the published payload before deleting retained files or releasing the source. Completed NZBFast sources stay in place when removal is disabled. A recycle-bin destination is recorded in Record and populated in Clean. Manual rename applies the same checkpoints to the video and moved extras. It compensates a refused pre-Record mutation and retries outstanding plans at startup and in housekeeping. Scans leave pending rename paths alone. Current identity witnesses avoid full reads during rename and cleanup. Movies and episodes use their import-retry actions to resume recorded cleanup after a conflict is resolved. File deletion for a library-title removal remains unavailable. [Import journal design](../design/import-journal.md)
+`TestTVPackKeepsNonGainFiles` checks mixed-gain files, late incumbents and shared file links. `TestTVPackUndoRestoresIncumbent` and `TestPackUpgradeJournalProcessReplay` check compensation and replay of replacement or retirement, including later cleanup. `TestTVAutomationE111` checks pack upgrade retirement into the configured recycle bin. `TestNamingRenamePlan` covers planning without execution; full editable manual-import and retag previews remain absent. Video files shared by several episodes record their links together; IMP-046’s album and audiobook guarantees remain outside P1.
 
 **IMP-048** (MUST) Before writing into a root folder, an import job **MUST** verify the root's `.bonnyread-root` marker file on the executing node; a mismatch **MUST** give `RootFolderMissing`. _Source: design/runtime.md §3.15._
 
@@ -288,6 +292,8 @@ Reflink **MUST** be attempted by trying the clone, never by checking filesystem 
 _Source: D20; design/import.md §3.5._
 
 **IMP-053** (MUST) Copies **MUST** use `copy_file_range` where available (via Go's `ReadFrom`) and **MUST** be verified by size. Hash verification **MUST** be a per-root option, on by default for network roots (NFS, SMB/CIFS) and off otherwise. [OPN-034] _Source: design/import.md I12, §3.5, §6.2 Q7; open-issues C (Import)._
+
+_Status, IMP-053._ Placement fixtures cover verified copies. Live NFS and SMB mounts remain unverified.
 
 **IMP-054** (MUST) A case-only rename **MUST** go through a temporary name. _Source: design/import.md I12._
 
@@ -401,7 +407,7 @@ _Source: design/import.md I15, §3.4; Radarr `FileNameValidation`; Sonarr `a8a82
 
 **IMP-068** (MUST) A rename **MUST** be a plan: `Render` for every file in scope, diffed against current paths, with only changed paths becoming `ImportOp{kind=rename}`. In P1 (D41), a metadata change that changes a rendered name **MUST** queue a rename for that title when renaming is on. The job **MUST** skip a library file that is itself seeding and refresh the media server. _Source: design/import.md §3.4 Rename._
 
-_Status (2026-12-29):_ Automatic rename on metadata change is decided, not built yet.
+_Status, IMP-068 (D41)._ TMDb movie and TVDB series or episode changes enqueue a durable, title-scoped rename only when rendered paths change and renaming is enabled. A library file that is itself seeding is deferred; other eligible files can proceed. A title folder containing unknown files keeps its old name. The rename uses the import journal, and committed rename events refresh the relevant media-server paths. See `TestAutomaticMetadataRename`, `TestAutomaticRenameWaitsForSeedingAndHonorsRenameOff` and `TestAutomaticRenameRefreshRollbackAndConflict`.
 
 IMP-096 to IMP-100 (TV naming) were added after IMP-095; per `CONVENTIONS.md` they sit here with the naming rules they extend rather than after IMP-095.
 
@@ -435,6 +441,8 @@ _Source: Sonarr `a8a82905e7cebad06a8414d84124cd13899abb89` `FileNameBuilder.AddS
 
 **IMP-071** (MUST) Tag writing and every content transform (ComicInfo.xml, CBR/CB7 → CBZ conversion, splitting multi-issue archives, FLAC+CUE split) **MUST** run only on a staged copy before commit, never on the source. Comic transforms **MUST** be opt-in and off by default. CBR/RAR writing **MUST NOT** be implemented. [OPN-037] _Source: design/import.md §3.1.5, §3.6, §6.2 Q10; open-issues C (Import)._
 
+_Status._ The placement code refuses a source link for an operation that needs a private copy (`internal/domain/importing/placement/placement.go`). This guard covers video placement; the tag and content-transform implementations remain future work.
+
 ### 15. Extras and metadata writers
 
 **IMP-072** (MUST) Subtitles found next to a video (same stem, or in a `Subs/` folder) **MUST** be matched to their video by stem, with language, hearing-impaired and forced flags parsed by the shared language parser, renamed to `<video stem>.<lang>[.hi][.forced].<ext>`, and recorded as `ExtraFile{type=subtitle, owner_file}` with its shared `Subtitle` record (`origin=external`, `02-domain-model.md` DOM-110). Other extras **MUST** be imported only if their extension is in the per-kind allow-list (default: `.lrc`, `.cue`, `.log` for music; none for video). _Source: design/import.md I16, §3.6 Carried extras; D1c._
@@ -467,7 +475,7 @@ Writers **MUST** write to a temporary file and rename into place, and **MUST** s
 
 **IMP-078** (MUST) Media-server refresh **MUST** be a durable event subscriber to `file.*` and `extra.*` events that batches per server with a short debounce (default 10 s), deduplicates container paths, and issues path-scoped refreshes where supported: Plex partial scan by path; Jellyfin/Emby `Library/Media/Updated`; Kodi `VideoLibrary.Scan` with a directory; Subsonic/Navidrome `startScan`; Audiobookshelf, Kavita and Komga library scans; Stash `metadataScan` with paths. Media-server connections are the shared `MediaServer` rows of `02-domain-model.md` DOM-111, also used by sign-in and watchlists. A refresh **MUST NOT** be sent when nothing changed on disk (for example an in-place library import). _Source: design/import.md §3.9 Media-server refresh, §4.4 step 6._
 
-_Status (2026-12-27):_ implemented for the P1 video servers as notification drivers `plex`, `jellyfin`, `emby` and `kodi` (`internal/platform/notify/refresh.go`), on the notification targets until the shared `MediaServer` connection of DOM-111 absorbs them; the existing `MediaServer` rows hold no credential for refreshes. A target subscribes to `file.*` like any notification target. Matching `file.imported`, `file.upgraded` (the new file plus its retired files) and `file.deleted` events record their absolute paths on the delivery row (`notification_deliveries.refresh`), and an in-place import (`transferMethod: in_place` or `fromScan`) records nothing and sends nothing. Each delivery job is scheduled 10 s after its event. The first to run sends every pending delivery of its target in one batch: paths are rewritten by the target's path mappings (longest prefix) and deduplicated, and the batch closes the other deliveries. Plex gets a partial scan of each changed folder in the library section whose location contains it; Jellyfin and Emby get `POST Library/Media/Updated` with `Modified` or `Deleted` updates; Kodi gets `VideoLibrary.Scan` per folder and `VideoLibrary.Clean` after deletions. A test send checks the connection (`/library/sections`, `/System/Info`, `JSONRPC.Ping`). Delivery retries and backoff are the notification target's (PLT-078). Debouncing is per process: two nodes may each send a batch. **Fixture-only:** tested against fixture HTTP servers (`internal/platform/notify/refresh_test.go`), not live servers. Not yet: `extra.*` and `file.renamed` events (published, but `RefreshPaths` ignores them), season pack imports (they publish no `file.imported`, IMP-095), and the P2/P3 servers (Subsonic/Navidrome, Audiobookshelf, Kavita path scans, Komga, Stash).
+_Status, IMP-078._ `internal/platform/notify/refresh.go` batches supported video file events by notification target and rewrites and deduplicates paths. From a recorded rename it refreshes old and new paths (`TestAutomaticMetadataRename`). In-place imports skip refresh. Plex, Jellyfin, Emby and Kodi are exercised with fixtures in `internal/platform/notify/refresh_test.go`. Pack import refreshes the affected series directory from recorded episodes. Recovery can refresh recorded files without an import notification, and retry emits one completion notification for the remaining import (`TestTVPackRefreshesRecordedEpisodes`). The full `extra.*` subscription, shared MediaServer connections and later-phase servers remain gaps.
 
 ### 18. Scanning and watching
 
@@ -520,6 +528,8 @@ _Source: design/import.md I18, §4.4._
 
 **IMP-093** (MUST) Import, scan, rename, retag, recycle purge and recovery **MUST** run as jobs on the durable queue, claimable by any node, in the `io` queue. Every job that plans or executes file operations for a title **MUST** declare the concurrency key `lib:title:<title_id>` for its whole Plan and Execute, so that two nodes never plan against the same slot state at once (replacing per-container leases, A1). Import jobs for downloads **MUST** use the dedupe key `import:download:<id>:<attempt>`. A root scan **MUST** fan out into per-title child jobs carrying their title's key. Only the watcher uses a lease (IMP-082). _Source: A1; design/import.md §3.8 HA; design/runtime.md §3.4._
 
+_Status._ Automatic rename shares the title mutation lock with imports and replays via the import journal (`internal/domain/naming/service/automatic.go`, `TestAutomaticRenameRefreshRollbackAndConflict`). This covers the rename path. Queued retagging and universal scan fan-out remain outside that evidence.
+
 **IMP-094** (MUST) Probing, copying and hashing **MUST** run on bounded per-node worker pools, with a global concurrency limit per root (default 2) to avoid saturating network mounts. _Source: design/import.md §3.8 Heavy work._
 
 Implementation (IMP-093, IMP-094): `internal/platform/jobkey` implements PLT-033 concurrency keys as rows in `concurrency_slots`, held by one River attempt, renewed while it runs, expiring 60 s after its node stops, and checked in the attempt's completion transaction. Movie and TV import, their Clean steps (`release_source`, `retire_clean`), metadata writes, reindex and TV pack import hold `lib:title:<title_id>` for their whole run and run in the `io` queue, which has two workers per node. The title comes from the Download's first target's TitleSlot, the pack's TitleSlot, or the movie item for reindex. A job whose key is busy snoozes for 2–3 s without spending an attempt. Because io-queue jobs run beside the default and tv queues' jobs on the same movie or TV Download, a workflow job also snoozes while another job's running River attempt holds its subject's fence, instead of taking the fence and failing the holder after its external effects. Placement (the copy and its verification) takes one of `lib:root:<root_id>`'s two slots, waiting up to 5 s before it snoozes. Extraction stays at one per node (DLD-072) through `io:extract:<node>`. Not implemented yet: scan, rename apply (OPN-213), retag outside import, recycle purge and TV import recovery still run outside the title key; a root scan does not fan out into per-title jobs; payload hashing, done when the download is journaled, and probing are not under the root limit; the root limit is a constant, not a setting; and the import dedupe is by Download (`whilePendingOrRunning` on its args), without the attempt number of `import:download:<id>:<attempt>`. `rootMu` still serializes root folder edits with imports within one node only.
@@ -547,11 +557,11 @@ _Source: design/import.md §3.9._
 _Implementation note (IMP-095):_ the notification contract (`internal/platform/notify/contract`) now carries `import.completed` and `import.rejected` (audience `activity:read`) plus `file.renamed`, `extra.written` and `extra.deleted` (audience `library:read`), each with a JSON Schema, a default template and an OpenAPI schema. Emission sites:
 - `import.completed` is emitted from the Record transaction of movie and TV episode imports (status `imported`), from the not-wanted settlement (`not_an_upgrade`), and when an import fails (`failed`).
 - `import.rejected` is emitted when an import is refused (blocked, failed or not wanted). It carries the rejection code, the reason-policy class and the next state.
-- `file.renamed` is emitted per file by rename apply.
+- `file.renamed` is emitted per file at Record by rename apply. `TestAutomaticMetadataRename` checks one event and a successful audit row. Packs publish a consolidated `file.imported` event for completion and refresh. `TestTVPackRefreshesRecordedEpisodes` checks the persisted paths and absence of duplicate completion messages. The full event list above is partial.
 - `extra.written` is emitted by the metadata writers when an extra is created or its content changes.
 - `extra.deleted` is emitted only by the library scan when it removes extras.
 
-`file.moved`, `file.retagged`, `recycle.purged`, `library.scan_completed` and `library.unmapped_found` are not emitted yet. Season pack imports emit none of the import or file events (2026-12-27). The `import.rejected` payload carries the target subject, not the candidate list. Metrics in `internal/platform/metrics/series`:
+`file.moved`, `file.retagged`, `recycle.purged`, `library.scan_completed` and `library.unmapped_found` are not emitted yet. The `import.rejected` payload carries the target subject, not the candidate list. Metrics in `internal/platform/metrics/series`:
 - `bonnyread_import_outcomes_total{kind,status}`
 - `bonnyread_import_rejections_total{code,next}`
 - `bonnyread_import_retired_files_total{destination}`

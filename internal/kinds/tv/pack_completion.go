@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"slices"
 	"strings"
 
@@ -73,14 +74,20 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 	remaining := make(map[int64]bool)
 	claimed := make([]int64, 0, len(row.Edges.Targets))
 	for _, target := range row.Edges.Targets {
+		if target.Outcome == downloadtarget.OutcomeRejected {
+			continue
+		}
 		claimed = append(claimed, target.ItemSlotID)
 		remaining[target.ItemSlotID] = true
 	}
-	if len(remaining) == 0 {
+	if len(row.Edges.Targets) == 0 {
 		return ErrPackOwnership
 	}
-	bound, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(pack.TitleSlotID),
-		titleslot.RootFolderIDEQ(pack.RootFolderID), titleslot.PathEQ(pack.PlacementPath)).Exist(ctx)
+	binding := catalog.TitleSlot.Query().Where(titleslot.IDEQ(pack.TitleSlotID))
+	if !pack.OfferSnapshot.IdentityFolded {
+		binding.Where(titleslot.RootFolderIDEQ(pack.RootFolderID), titleslot.PathEQ(pack.PlacementPath))
+	}
+	bound, err := binding.Exist(ctx)
 	if err != nil {
 		return err
 	}
@@ -90,6 +97,9 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 	root, err := catalog.RootFolder.Get(ctx, pack.RootFolderID)
 	if err != nil {
 		return err
+	}
+	if pack.OfferSnapshot.IdentityFolded && root.Path != pack.OfferSnapshot.RootPath {
+		return ErrPackOwnership
 	}
 	journal, err := ReadPackJournal(ctx, catalog, row.ID)
 	if err != nil {
@@ -147,6 +157,9 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 	// (DLD-047), and the Download reaches imported through its
 	// compare-and-swap (DLD-043).
 	for _, target := range row.Edges.Targets {
+		if target.Outcome == downloadtarget.OutcomeRejected {
+			continue
+		}
 		if target.Outcome == downloadtarget.OutcomeImported && valueOf(target.MediaFileID) == fileOf[target.ItemSlotID] {
 			continue
 		}
@@ -168,7 +181,14 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 		return err
 	}
 	imported, err := downloadrow.ChangeDownload(ctx, tx.Catalog, row.ID, work.Version, download.PhaseImporting, download.PhaseImported, func(update *ent.DownloadUpdateOne) {
-		update.SetDetail("library_files_recorded")
+		switch {
+		case len(files) == 0:
+			update.SetDetail("not_an_upgrade")
+		case len(claimed) < len(row.Edges.Targets):
+			update.SetDetail("partial_library_files_recorded")
+		default:
+			update.SetDetail("library_files_recorded")
+		}
 	})
 	if err != nil {
 		return err
@@ -176,9 +196,14 @@ func (work PackImportAttempt) Finish(ctx context.Context, tx *store.Tx) error {
 	if err := PublishDownload(ctx, tx, imported, "updated"); err != nil {
 		return err
 	}
-	// NZBFast removal re-verifies every published file when it runs (DLD-104).
-	if err := work.app.ports.PlanImportedUsenetCleanup(ctx, tx, row.ID); err != nil {
+	if err := notifyPack(ctx, tx, imported.ID, contract.DownloadImported, ""); err != nil {
 		return err
+	}
+	// NZBFast removal re-verifies every published file when it runs (DLD-104).
+	if len(claimed) == len(row.Edges.Targets) {
+		if err := work.app.ports.PlanImportedUsenetCleanup(ctx, tx, row.ID); err != nil {
+			return err
+		}
 	}
 	// The import changes what the episodes' holds would gain (EVL-079).
 	return work.app.search.ResolveDownloadHolds(ctx, tx, row.ID)

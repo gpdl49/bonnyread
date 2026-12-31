@@ -139,7 +139,7 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 	if len(dailyOffers) != 0 {
 		// Dates need not fall in a TVDB season numbered by year. Route each
 		// offer to its actual season(s) in one batched catalogue read.
-		episodes, err := catalog.EpisodeInfo.Query().Where(episodeinfo.AirDateIn(dates...),
+		episodes, err := catalog.EpisodeInfo.Query().Where(episodeinfo.AirDateIn(dates...), episodeinfo.ProviderDeletedEQ(false),
 			episodeinfo.HasSeasonWith(entity.ParentIDIn(seriesIDs...))).WithSeason().All(ctx)
 		if err != nil {
 			return nil, err
@@ -182,7 +182,7 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 			return nil, err
 		}
 		for _, placement := range placements {
-			snapshot, err := s.ReadSeasonEvaluation(ctx, catalog, placement, seasons[0], now, "")
+			snapshot, err := s.loadSeasonEvaluation(ctx, catalog, placement, seasons[0], now)
 			var refusal *Problem
 			if errors.As(err, &refusal) {
 				continue

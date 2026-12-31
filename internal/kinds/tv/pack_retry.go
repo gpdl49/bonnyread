@@ -71,7 +71,7 @@ func (s *Search) AuthorizePackRetry(ctx context.Context, tx *store.Tx, id string
 			return nil, err
 		}
 	}
-	if slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath {
+	if !foldedPackPlacement(pack) && (slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath) {
 		return nil, packPlacementChanged()
 	}
 	if _, err := s.PackAuthority(ctx, tx.Catalog, pack, target); err != nil {
@@ -218,7 +218,10 @@ func recoverPackImport(ctx context.Context, db *store.Store, job *rivertype.JobR
 		if err != nil {
 			return err
 		}
-		return PublishDownload(ctx, tx, updated, "updated")
+		if err := PublishDownload(ctx, tx, updated, "updated"); err != nil {
+			return err
+		}
+		return NotifyObservation(ctx, tx, updated, "")
 	})
 }
 

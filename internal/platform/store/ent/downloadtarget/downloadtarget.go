@@ -27,6 +27,8 @@ const (
 	FieldOutcome = "outcome"
 	// FieldReason holds the string denoting the reason field in the database.
 	FieldReason = "reason"
+	// FieldReplacementTitle holds the string denoting the replacement_title field in the database.
+	FieldReplacementTitle = "replacement_title"
 	// FieldMediaFileID holds the string denoting the media_file_id field in the database.
 	FieldMediaFileID = "media_file_id"
 	// FieldRootFolderID holds the string denoting the root_folder_id field in the database.
@@ -95,6 +97,7 @@ var Columns = []string{
 	FieldItemSlotID,
 	FieldOutcome,
 	FieldReason,
+	FieldReplacementTitle,
 	FieldMediaFileID,
 	FieldRootFolderID,
 	FieldLibraryPath,
@@ -193,6 +196,11 @@ func ByOutcome(opts ...sql.OrderTermOption) OrderOption {
 // ByReason orders the results by the reason field.
 func ByReason(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldReason, opts...).ToFunc()
+}
+
+// ByReplacementTitle orders the results by the replacement_title field.
+func ByReplacementTitle(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReplacementTitle, opts...).ToFunc()
 }
 
 // ByMediaFileID orders the results by the media_file_id field.

@@ -22,7 +22,12 @@ func ReleaseVerdict(ctx context.Context, id, indexerID string, release acquisiti
 		result.Matched = evaluate.MatchesMovie(engine, release.Title, target)
 	} else {
 		target := torrentTarget(ctx, target, string(result.Protocol))
-		d := compiled.Evaluate(ctx, EvaluateRelease(id, indexerID, release), target, options)
+		input := EvaluateRelease(id, indexerID, release)
+		d := compiled.Evaluate(ctx, input, target, options)
+		if options.Mode == evaluate.Interactive {
+			d = compiled.Timing(d, input, target, target.Delay, options.Now, options)
+		}
+		result.Metadata = ReleaseMetadata(release, d)
 		ApplyVerdict(&result, profile, d)
 	}
 	ObserveUnmatched(result)

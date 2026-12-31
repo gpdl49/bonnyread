@@ -152,6 +152,20 @@ func (_c *GrabDecisionCreate) SetNillableProfileVersion(v *int64) *GrabDecisionC
 	return _c
 }
 
+// SetProfileGeneration sets the "profile_generation" field.
+func (_c *GrabDecisionCreate) SetProfileGeneration(v int64) *GrabDecisionCreate {
+	_c.mutation.SetProfileGeneration(v)
+	return _c
+}
+
+// SetNillableProfileGeneration sets the "profile_generation" field if the given value is not nil.
+func (_c *GrabDecisionCreate) SetNillableProfileGeneration(v *int64) *GrabDecisionCreate {
+	if v != nil {
+		_c.SetProfileGeneration(*v)
+	}
+	return _c
+}
+
 // SetSlotVersion sets the "slot_version" field.
 func (_c *GrabDecisionCreate) SetSlotVersion(v int64) *GrabDecisionCreate {
 	_c.mutation.SetSlotVersion(v)
@@ -280,6 +294,10 @@ func (_c *GrabDecisionCreate) defaults() {
 		v := grabdecision.DefaultScore
 		_c.mutation.SetScore(v)
 	}
+	if _, ok := _c.mutation.ProfileGeneration(); !ok {
+		v := grabdecision.DefaultProfileGeneration
+		_c.mutation.SetProfileGeneration(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := grabdecision.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -358,6 +376,14 @@ func (_c *GrabDecisionCreate) check() error {
 	}
 	if _, ok := _c.mutation.Score(); !ok {
 		return &ValidationError{Name: "score", err: errors.New(`ent: missing required field "GrabDecision.score"`)}
+	}
+	if _, ok := _c.mutation.ProfileGeneration(); !ok {
+		return &ValidationError{Name: "profile_generation", err: errors.New(`ent: missing required field "GrabDecision.profile_generation"`)}
+	}
+	if v, ok := _c.mutation.ProfileGeneration(); ok {
+		if err := grabdecision.ProfileGenerationValidator(v); err != nil {
+			return &ValidationError{Name: "profile_generation", err: fmt.Errorf(`ent: validator failed for field "GrabDecision.profile_generation": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.SlotVersion(); !ok {
 		return &ValidationError{Name: "slot_version", err: errors.New(`ent: missing required field "GrabDecision.slot_version"`)}
@@ -455,6 +481,10 @@ func (_c *GrabDecisionCreate) createSpec() (*GrabDecision, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.ProfileVersion(); ok {
 		_spec.SetField(grabdecision.FieldProfileVersion, field.TypeInt64, value)
 		_node.ProfileVersion = &value
+	}
+	if value, ok := _c.mutation.ProfileGeneration(); ok {
+		_spec.SetField(grabdecision.FieldProfileGeneration, field.TypeInt64, value)
+		_node.ProfileGeneration = value
 	}
 	if value, ok := _c.mutation.SlotVersion(); ok {
 		_spec.SetField(grabdecision.FieldSlotVersion, field.TypeInt64, value)

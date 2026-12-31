@@ -23,6 +23,7 @@ func (Download) Fields() []ent.Field {
 		field.String("indexer_id").NotEmpty().Optional().Nillable().Immutable(),
 		// The advertised size; null when the indexer did not report one.
 		field.Int64("release_size_bytes").Positive().Optional().Nillable().Immutable(),
+		field.JSON("release_metadata", &model.ReleaseMetadata{}).Optional().Immutable().Sensitive(),
 		// root_folder_id pins an import journal's destination even if the
 		// TitleSlot later moves to another root. Movie journals leave it null.
 		// Not a foreign key: SQLite cannot add one without a table rebuild.

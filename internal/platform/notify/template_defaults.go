@@ -20,6 +20,16 @@ func htmlPage(heading, body string) string {
 `
 }
 
+const packTitle = "{{series}} · Season {{season}}"
+const packText = "{{#data.pack}}" + packTitle + "\n{{#episodes}}Episode {{number}}: {{result}}{{#reasonText}}. {{reasonText}}{{/reasonText}}{{#replacements}}. Replaced {{path}} ({{quality}}) with {{newPath}}{{/replacements}}\n{{/episodes}}{{/data.pack}}"
+const packHTML = `{{#data.pack}}<p>` + packTitle + `</p>
+<ul>{{#episodes}}<li>Episode {{number}}: {{result}}{{#reasonText}}. {{reasonText}}{{/reasonText}}{{#replacements}}. Replaced <code>{{path}}</code> ({{quality}}) with <code>{{newPath}}</code>{{/replacements}}</li>{{/episodes}}</ul>{{/data.pack}}`
+const packDownloadText = "Release: {{data.releaseTitle}}\n" + packText + "{{^data.pack}}{{#data.targets}}Item {{itemId}}, slot {{slot}}\n{{/data.targets}}{{/data.pack}}Download: {{data.downloadId}}\n"
+const packDownloadHTML = `<p><strong>{{data.releaseTitle}}</strong></p>
+` + packHTML + `
+{{^data.pack}}<ul>{{#data.targets}}<li>Item {{itemId}}, slot {{slot}}</li>{{/data.targets}}</ul>{{/data.pack}}
+<p>Download {{data.downloadId}}</p>`
+
 const downloadText = "Release: {{data.releaseTitle}}\n{{#data.targets}}Item {{itemId}}, slot {{slot}}\n{{/data.targets}}Download: {{data.downloadId}}\n"
 const downloadHTML = `<p><strong>{{data.releaseTitle}}</strong></p>
 <ul>{{#data.targets}}<li>Item {{itemId}}, slot {{slot}}</li>{{/data.targets}}</ul>
@@ -31,18 +41,19 @@ const healthHTML = `<p>Check <code>{{data.checkId}}</code> reported <strong>{{da
 var defaultTemplates = map[string]contract.Template{
 	contract.Grabbed: {
 		Subject: "Grabbed: {{data.releaseTitle}}",
-		Text:    "Bonnyread grabbed a release.\n\n" + downloadText + textFooter,
-		HTML:    htmlPage("Release grabbed", downloadHTML),
+		Text:    "Bonnyread grabbed a release.\n\n" + packDownloadText + textFooter,
+		HTML:    htmlPage("Release grabbed", packDownloadHTML),
 	},
 	contract.DownloadFailed: {
 		Subject: "Download failed: {{data.releaseTitle}}",
-		Text:    "A download failed. Open Bonnyread for the reason.\n\n" + downloadText + textFooter,
-		HTML:    htmlPage("Download failed", `<p>A download failed. Open Bonnyread for the reason.</p>`+"\n"+downloadHTML),
+		Text:    "A download failed. Open Bonnyread for the reason.\n\n" + packDownloadText + textFooter,
+		HTML:    htmlPage("Download failed", `<p>A download failed. Open Bonnyread for the reason.</p>`+"\n"+packDownloadHTML),
 	},
 	contract.ManualInteraction: {
 		Subject: "Download needs attention: {{data.releaseTitle}}",
-		Text:    "A download needs manual intervention. Open Bonnyread to resolve it.\n\n" + downloadText + textFooter,
-		HTML:    htmlPage("Download needs attention", `<p>A download needs manual intervention. Open Bonnyread to resolve it.</p>`+"\n"+downloadHTML),
+		Text:    "{{^data.pack}}{{#data.reasonText}}{{data.reasonText}}\n{{/data.reasonText}}{{/data.pack}}Available actions:{{#data.actions}} {{.}}{{/data.actions}}\n\n" + packDownloadText + textFooter,
+		HTML: htmlPage("Download needs attention", `{{^data.pack}}{{#data.reasonText}}<p>{{data.reasonText}}</p>{{/data.reasonText}}{{/data.pack}}
+<p>Available actions:{{#data.actions}} {{.}}{{/data.actions}}</p>`+"\n"+packDownloadHTML),
 	},
 	contract.Attention: {
 		Subject: "Download condition: {{data.condition}}: {{data.releaseTitle}}",
@@ -50,10 +61,10 @@ var defaultTemplates = map[string]contract.Template{
 		HTML:    htmlPage("Download needs attention", `<p>A download policy condition holds (<strong>{{data.condition}}</strong>). Open Bonnyread to check the download.</p>`+"\n"+downloadHTML),
 	},
 	contract.FileImported: {
-		Subject: "Imported: {{data.file.path}}",
-		Text: "Bonnyread imported a media file.{{#data.fromScan}} A library scan found it in place.{{/data.fromScan}}\n\nFile: {{data.file.path}}\nSize: {{data.file.sizeBytes}} bytes\nRoot folder: {{data.file.rootId}}\n" +
-			"Transfer: {{data.transferMethod}}\n" + downloadText + textFooter,
-		HTML: htmlPage("Media file imported", `<p><strong>{{data.file.path}}</strong> ({{data.file.sizeBytes}} bytes) in root folder {{data.file.rootId}}, by {{data.transferMethod}}.{{#data.fromScan}} A library scan found it in place.{{/data.fromScan}}</p>`+"\n"+downloadHTML),
+		Subject: "Imported: {{#data.pack}}" + packTitle + "{{/data.pack}}{{^data.pack}}{{data.file.path}}{{/data.pack}}",
+		Text: "{{^data.pack}}Bonnyread imported a media file.{{#data.fromScan}} A library scan found it in place.{{/data.fromScan}}\n\nFile: {{data.file.path}}\nSize: {{data.file.sizeBytes}} bytes\nRoot folder: {{data.file.rootId}}\n" +
+			"Transfer: {{data.transferMethod}}\n{{/data.pack}}" + packDownloadText + textFooter,
+		HTML: htmlPage("Import recorded", `{{^data.pack}}<p><strong>{{data.file.path}}</strong> ({{data.file.sizeBytes}} bytes) in root folder {{data.file.rootId}}, by {{data.transferMethod}}.{{#data.fromScan}} A library scan found it in place.{{/data.fromScan}}</p>{{/data.pack}}`+"\n"+packDownloadHTML),
 	},
 	contract.FileUpgraded: {
 		Subject: "Upgraded: {{data.file.path}}",
@@ -123,8 +134,8 @@ var defaultTemplates = map[string]contract.Template{
 	},
 	contract.DownloadImported: {
 		Subject: "Download imported: {{data.releaseTitle}}",
-		Text:    "Bonnyread finished importing a download.\n\n" + downloadText + textFooter,
-		HTML:    htmlPage("Download imported", downloadHTML),
+		Text:    "Bonnyread finished importing a download.\n\n" + packDownloadText + textFooter,
+		HTML:    htmlPage("Download imported", packDownloadHTML),
 	},
 	contract.HealthFailed: {
 		Subject: "[{{data.severity}}] Health issue: {{data.code}}",

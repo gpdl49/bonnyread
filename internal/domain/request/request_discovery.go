@@ -9,9 +9,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	request "github.com/gpdl49/bonnyread/internal/domain/request/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/catalogrow"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
 )
 
 // SearchDiscovery is a provider title search for principals with discover:read
@@ -72,19 +72,26 @@ func (app *Service) ResolveDiscovery(ctx context.Context, p access.Principal, ki
 	}
 	out := DiscoveryTarget{ProviderID: tmdbID, SlotID: slotID}
 
-	ref, selectionRequired, err := app.discovery.Resolve(ctx, kind, tmdbID)
-	if selectionRequired {
-		out.Status = DiscoveryTargetStatusSelectionRequired
-		return out, nil
-	}
+	ref := DiscoveryReference{Provider: "tmdb", Namespace: "tv", ID: tmdbID}
+	known, err := app.store.Catalog.ExternalID.Query().Where(catalogrow.ExternalIdentity(ref.Provider, ref.Namespace, ref.ID)).Exist(ctx)
 	if err != nil {
 		return DiscoveryTarget{}, err
+	}
+	if !known {
+		var selectionRequired bool
+		ref, selectionRequired, err = app.discovery.Resolve(ctx, kind, tmdbID)
+		if selectionRequired {
+			out.Status = DiscoveryTargetStatusSelectionRequired
+			return out, nil
+		}
+		if err != nil {
+			return DiscoveryTarget{}, err
+		}
 	}
 
 	out.Status = DiscoveryTargetStatusNotInCatalog
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
-		series, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(ref.Provider),
-			externalid.NamespaceEQ(ref.Namespace), externalid.ValueEQ(ref.ID), externalid.StateEQ(externalid.StateActive)).
+		series, err := tx.Catalog.ExternalID.Query().Where(catalogrow.ExternalIdentity(ref.Provider, ref.Namespace, ref.ID)).
 			QueryEntity().Where(entity.KindEQ(entity.KindSeries)).Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil

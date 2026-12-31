@@ -4,10 +4,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
+	metadatarepo "github.com/gpdl49/bonnyread/internal/domain/metadata/repo"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
@@ -69,6 +72,84 @@ func TestRefreshTVSeriesPreservesItemSlots(t *testing.T) {
 			if after[i] != before[i] {
 				t.Errorf("item slot changed:\n got %s\nwant %s", after[i], before[i])
 			}
+		}
+	})
+}
+
+func TestLateFollowMembersAreHeld(t *testing.T) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
+		ctx := t.Context()
+		series := mustIngest(t, db, ingestFixture(), true)
+		show, err := CreateTVTitle(ctx, db, TVTitleInput{SeriesID: series.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := db.Catalog
+		c.RootFolder.Create().SetID("late-tv").SetPath("/fixtures/late-tv").SetMarker(uuid.New()).SetMediaKind(rootfolder.MediaKindTv).ExecX(ctx)
+		c.SlotDefinition.Create().SetID("late-tv").SetName("HD").SetMediaKind(slotdefinition.MediaKindTv).
+			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("HD").ExecX(ctx)
+		_, err = CreateTVTitleSlot(ctx, db, TVTitleSlotInput{TitleID: show.ID, SlotDefinitionID: "late-tv", RootFolderID: "late-tv",
+			Path: "Paper Lighthouse", QualityProfileID: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = db.Transact(ctx, func(tx *store.Tx) error {
+			_, _, err := EnsureTVFollow(ctx, tx, series.ID, "late-tv", TVFollowPolicy{Admission: "all", Monitor: "all", SearchOnAdd: true}, false)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		input := ingestFixture()
+		past := time.Now().UTC().AddDate(0, 0, -20) // An air time can move the release a day later.
+		input.Seasons[1].Episodes[0].Number = 4
+		input.Seasons[1].Episodes = append(input.Seasons[1].Episodes, model.TVCatalogEpisode{TVDBID: 939, Title: "Late", Number: 3,
+			AirDate: new(past.Format("2006-01-02"))})
+		mustRefresh(t, db, input)
+		episode := tvEpisode(t, db, 939)
+		slot := c.ItemSlot.Query().Where(itemslot.ItemIDEQ(episode.ID)).OnlyX(ctx)
+		if !slot.Monitored || !slot.SearchHold {
+			t.Fatalf("late follow slot = %+v", slot)
+		}
+		if c.SearchIntent.Query().ExistX(ctx) {
+			t.Fatal("late episode queued a search")
+		}
+		if c.ItemSlot.Query().CountX(ctx) != 1 {
+			t.Fatal("the renumbered episode was treated as a late member")
+		}
+		if c.Event.Query().Where(event.TypeEQ("late_members.appeared")).CountX(ctx) != 1 {
+			t.Fatal("missing late-member event")
+		}
+	})
+}
+
+func TestTVStubCompletionExpandsFollowWithoutLateHold(t *testing.T) {
+	eachTVEngine(t, func(t *testing.T, db *store.Store) {
+		ctx := t.Context()
+		input := ingestFixture()
+		now := time.Now().UTC()
+		var id int64
+		if err := db.Transact(ctx, func(tx *store.Tx) error {
+			var err error
+			id, _, err = metadatarepo.EnsureAuthorityStub(ctx, tx, "tv", "tvdb", "series", "900", input.Title, now)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		c := db.Catalog
+		c.RootFolder.Create().SetID("stub-tv").SetPath(t.TempDir()).SetMarker(uuid.New()).SetMediaKind(rootfolder.MediaKindTv).ExecX(ctx)
+		c.SlotDefinition.Create().SetID("stub-tv").SetName("HD").SetMediaKind(slotdefinition.MediaKindTv).
+			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("HD").ExecX(ctx)
+		show := c.Title.Create().SetEntityID(id).SetKind("series").SetMediaKind("tv").SetSeriesType("standard").SaveX(ctx)
+		c.TitleSlot.Create().SetTitleID(show.ID).SetRootFolderID("stub-tv").SetSlotDefinitionID("stub-tv").
+			SetPath("Paper Lighthouse").SetQualityProfileID(1).SetMonitored(true).ExecX(ctx)
+		c.Follow.Create().SetEntityID(id).SetSlotDefinitionID("stub-tv").SetAdmission("all").SetMonitor("all").SetSearchOnAdd(true).ExecX(ctx)
+		if got := mustIngest(t, db, input, true); got.ID != id {
+			t.Fatalf("stub was replaced: %d, want %d", got.ID, id)
+		}
+		if c.ItemSlot.Query().CountX(ctx) != 3 || c.ItemSlot.Query().Where(itemslot.SearchHoldEQ(true)).ExistX(ctx) ||
+			c.SearchIntent.Query().CountX(ctx) != 2 || c.Event.Query().Where(event.TypeEQ("late_members.appeared")).ExistX(ctx) {
+			t.Fatal("first expansion should admit old episodes and queue the two that have aired")
 		}
 	})
 }

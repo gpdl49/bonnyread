@@ -14,9 +14,14 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
+
 	importing "github.com/gpdl49/bonnyread/internal/domain/importing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
+	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogextrafile"
@@ -37,8 +42,8 @@ const renameOwnerPrefix = "rename:"
 // executes each selected media file and its extras through ImportOp.
 func (svc *Service) ApplyRenamePlan(ctx context.Context, input RenamePlanApplyRequest) (RenamePlanApplyResult, error) {
 	result := RenamePlanApplyResult{Renamed: []RenamedFile{}, Skipped: []RenameSkip{}}
-	svc.rootReadLock.Lock()
-	defer svc.rootReadLock.Unlock()
+	svc.rootWriteLock.Lock()
+	defer svc.rootWriteLock.Unlock()
 	plan, err := svc.renamePlan(ctx)
 	if err != nil {
 		return result, err
@@ -155,13 +160,34 @@ func (svc *Service) recoverRenames(ctx context.Context) error {
 	for _, owner := range owners {
 		plan, found, err := importing.LibraryMutation(ctx, svc.store.Catalog, owner)
 		if err == nil && found {
-			err = svc.executeRename(ctx, owner, plan)
+			if strings.HasPrefix(owner, importing.AutomaticRenameOwner) {
+				err = svc.recoverAutomaticRename(ctx, owner, plan)
+			} else {
+				err = svc.executeRename(ctx, owner, plan)
+			}
 		}
 		if err != nil {
 			slog.WarnContext(ctx, "Library rename remains pending", "operation", owner, "error", err)
 		}
 	}
 	return nil
+}
+
+func (svc *Service) recoverAutomaticRename(ctx context.Context, owner string, plan importing.ImportOpPlan) error {
+	id, _, _ := strings.Cut(strings.TrimPrefix(owner, importing.AutomaticRenameOwner), ":")
+	titleID, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return err
+	}
+	keys, ctx := jobkey.NewRing(ctx, svc.store.State.DB, "rename-recovery:"+uuid.NewString())
+	defer keys.Close(ctx)
+	taken, err := keys.TryAcquire(ctx, jobkey.Title(titleID), 1)
+	if err != nil || !taken {
+		return err
+	}
+	return svc.resumeAutomaticRename(ctx, owner, plan, func(ctx context.Context, tx *store.Tx) error {
+		return keys.Check(ctx, tx.SQL)
+	})
 }
 
 func (svc *Service) applyRename(ctx context.Context, root *os.Root, entry RenamePlanEntry) (int, error) {
@@ -252,68 +278,122 @@ func renameMovePlan(root *os.Root, fileID, extraID int64, from, to string) (impo
 }
 
 func (svc *Service) executeRename(ctx context.Context, owner string, plan importing.ImportOpPlan) error {
+	return svc.executeRenameFenced(ctx, owner, plan, nil)
+}
+
+func (svc *Service) executeRenameFenced(ctx context.Context, owner string, plan importing.ImportOpPlan, fence importing.ImportFence) error {
 	if len(plan.Moves) == 0 {
 		return errors.Join(importing.ErrMutationRejected, errRenameChanged)
 	}
-	return importing.ExecuteLibraryMutation(ctx, svc.store, owner, plan, svc.suppressWatch, func(tx *store.Tx) error {
-		video := plan.Moves[0]
-		file, err := tx.Catalog.CatalogFile.Get(ctx, video.FileID)
-		if ent.IsNotFound(err) {
-			return errors.Join(importing.ErrMutationRejected, errRenameChanged)
-		}
-		if err != nil {
-			return err
-		}
-		if file.RootFolderID != plan.RootID {
-			return errors.Join(importing.ErrMutationRejected, errRenameChanged)
-		}
-		taken, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(plan.RootID),
-			catalogfile.PathEQ(video.To), catalogfile.IDNEQ(file.ID)).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if taken {
-			return errors.Join(importing.ErrMutationRejected, errRenameOccupied)
-		}
-		n, err := tx.Catalog.CatalogFile.Update().Where(catalogfile.IDEQ(file.ID), catalogfile.PathEQ(video.From),
-			catalogfile.StateEQ(catalogfile.StatePresent)).SetPath(video.To).Save(ctx)
-		if err != nil {
-			return err
-		}
-		if n != 1 {
-			return errors.Join(importing.ErrMutationRejected, errRenameChanged)
-		}
-		for _, move := range plan.Moves[1:] {
-			n, err := tx.Catalog.CatalogFileExtra.Update().Where(catalogfileextra.IDEQ(move.ExtraID),
-				catalogfileextra.FileIDEQ(file.ID), catalogfileextra.PathEQ(move.From)).SetPath(move.To).Save(ctx)
+	automatic := strings.HasPrefix(owner, importing.AutomaticRenameOwner)
+	var audit *identity.AuditSink
+	err := importing.ExecuteLibraryMutationFenced(ctx, svc.store, owner, plan, svc.suppressWatch, fence, func(tx *store.Tx) error {
+		if plan.RenameSlotID != 0 {
+			slots, err := tx.Catalog.TitleSlot.Query().Where(titleslot.RootFolderIDEQ(plan.RootID),
+				titleslot.IDNEQ(plan.RenameSlotID)).Select(titleslot.FieldPath).All(ctx)
+			if err != nil {
+				return err
+			}
+			for _, slot := range slots {
+				if slot.Path != "." && conflictingNamingPaths(plan.RenameFolderTo, slot.Path) {
+					return errors.Join(importing.ErrMutationRejected, errRenameOccupied)
+				}
+			}
+			n, err := tx.Catalog.TitleSlot.Update().Where(titleslot.IDEQ(plan.RenameSlotID),
+				titleslot.PathEQ(plan.RenameFolderFrom)).SetPath(plan.RenameFolderTo).Save(ctx)
 			if err != nil {
 				return err
 			}
 			if n != 1 {
 				return errors.Join(importing.ErrMutationRejected, errRenameChanged)
 			}
-			if err := tx.Catalog.CatalogExtraFile.Update().Where(catalogextrafile.PathEQ(move.From),
-				catalogextrafile.HasSubtitleWith(subtitle.MediaFileIDEQ(file.ID))).SetPath(move.To).Exec(ctx); err != nil {
+		}
+		if automatic {
+			audit = identity.NewAuditSink(ctx, tx, identity.AuditMeta{})
+		}
+		for start := 0; start < len(plan.Moves); {
+			video := plan.Moves[start]
+			end := start + 1
+			for end < len(plan.Moves) && plan.Moves[end].ExtraID != 0 {
+				end++
+			}
+			if err := svc.recordRename(ctx, tx, plan, video, plan.Moves[start+1:end]); err != nil {
 				return err
 			}
-		}
-		if err := importing.NotifyFileRenamed(ctx, tx, file, video.From, video.To, len(plan.Moves)-1); err != nil {
-			return err
-		}
-		id := strconv.FormatInt(file.ID, 10)
-		event := fileMoveEvent{Type: FileMovedEvent, RootId: plan.RootID, MediaFileId: &id, From: &video.From, To: &video.To}
-		if plan.MovieID != 0 {
-			movie := strconv.FormatInt(plan.MovieID, 10)
-			event.ItemId = &movie
-		}
-		if err := tx.Publish(ctx, "library", string(FileMovedEvent), event); err != nil {
-			return err
-		}
-		if plan.MovieID != 0 {
-			return svc.movie.PublishFiles(ctx, tx, plan.MovieID)
+			if audit != nil {
+				if err := audit.Record(identity.AuditRecord{Action: "library.rename", System: "metadata",
+					TargetType: "media_file", TargetID: strconv.FormatInt(video.FileID, 10), Outcome: auditevent.OutcomeOk,
+					Diff: map[string]any{"from": video.From, "to": video.To}}); err != nil {
+					return err
+				}
+			}
+			start = end
 		}
 		return nil
 	})
+	if err == nil && audit != nil {
+		audit.Committed()
+	}
+	return err
+}
+
+func (svc *Service) recordRename(ctx context.Context, tx *store.Tx, plan importing.ImportOpPlan, video importing.LibraryMove, extras []importing.LibraryMove) error {
+	file, err := tx.Catalog.CatalogFile.Get(ctx, video.FileID)
+	if ent.IsNotFound(err) {
+		return errors.Join(importing.ErrMutationRejected, errRenameChanged)
+	}
+	if err != nil {
+		return err
+	}
+	if file.RootFolderID != plan.RootID {
+		return errors.Join(importing.ErrMutationRejected, errRenameChanged)
+	}
+	taken, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(plan.RootID),
+		catalogfile.PathEQ(video.To), catalogfile.IDNEQ(file.ID)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return errors.Join(importing.ErrMutationRejected, errRenameOccupied)
+	}
+	n, err := tx.Catalog.CatalogFile.Update().Where(catalogfile.IDEQ(file.ID), catalogfile.PathEQ(video.From),
+		catalogfile.StateEQ(catalogfile.StatePresent)).SetPath(video.To).Save(ctx)
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return errors.Join(importing.ErrMutationRejected, errRenameChanged)
+	}
+	for _, move := range extras {
+		n, err := tx.Catalog.CatalogFileExtra.Update().Where(catalogfileextra.IDEQ(move.ExtraID),
+			catalogfileextra.FileIDEQ(file.ID), catalogfileextra.PathEQ(move.From)).SetPath(move.To).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return errors.Join(importing.ErrMutationRejected, errRenameChanged)
+		}
+		if err := tx.Catalog.CatalogExtraFile.Update().Where(catalogextrafile.PathEQ(move.From),
+			catalogextrafile.HasSubtitleWith(subtitle.MediaFileIDEQ(file.ID))).SetPath(move.To).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	if err := importing.NotifyFileRenamed(ctx, tx, file, video.From, video.To, len(extras)); err != nil {
+		return err
+	}
+	id := strconv.FormatInt(file.ID, 10)
+	event := fileMoveEvent{Type: FileMovedEvent, RootId: plan.RootID, MediaFileId: &id, From: &video.From, To: &video.To}
+	if plan.MovieID != 0 {
+		movie := strconv.FormatInt(plan.MovieID, 10)
+		event.ItemId = &movie
+	}
+	if err := tx.Publish(ctx, "library", string(FileMovedEvent), event); err != nil {
+		return err
+	}
+	if plan.MovieID != 0 {
+		return svc.movie.PublishFiles(ctx, tx, plan.MovieID)
+	}
+	return nil
 }
 
 // extraDestination returns where an extra goes when its media file moves

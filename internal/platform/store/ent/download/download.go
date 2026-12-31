@@ -29,6 +29,8 @@ const (
 	FieldIndexerID = "indexer_id"
 	// FieldReleaseSizeBytes holds the string denoting the release_size_bytes field in the database.
 	FieldReleaseSizeBytes = "release_size_bytes"
+	// FieldReleaseMetadata holds the string denoting the release_metadata field in the database.
+	FieldReleaseMetadata = "release_metadata"
 	// FieldRootFolderID holds the string denoting the root_folder_id field in the database.
 	FieldRootFolderID = "root_folder_id"
 	// FieldPhase holds the string denoting the phase field in the database.
@@ -173,6 +175,7 @@ var Columns = []string{
 	FieldNzbURL,
 	FieldIndexerID,
 	FieldReleaseSizeBytes,
+	FieldReleaseMetadata,
 	FieldRootFolderID,
 	FieldPhase,
 	FieldPhaseEnteredAt,

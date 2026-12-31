@@ -68,6 +68,20 @@ func (_c *EpisodeInfoCreate) SetEpisodeNumber(v int) *EpisodeInfoCreate {
 	return _c
 }
 
+// SetProviderDeleted sets the "provider_deleted" field.
+func (_c *EpisodeInfoCreate) SetProviderDeleted(v bool) *EpisodeInfoCreate {
+	_c.mutation.SetProviderDeleted(v)
+	return _c
+}
+
+// SetNillableProviderDeleted sets the "provider_deleted" field if the given value is not nil.
+func (_c *EpisodeInfoCreate) SetNillableProviderDeleted(v *bool) *EpisodeInfoCreate {
+	if v != nil {
+		_c.SetProviderDeleted(*v)
+	}
+	return _c
+}
+
 // SetAbsoluteNumber sets the "absolute_number" field.
 func (_c *EpisodeInfoCreate) SetAbsoluteNumber(v int) *EpisodeInfoCreate {
 	_c.mutation.SetAbsoluteNumber(v)
@@ -273,6 +287,10 @@ func (_c *EpisodeInfoCreate) defaults() {
 		v := episodeinfo.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.ProviderDeleted(); !ok {
+		v := episodeinfo.DefaultProviderDeleted
+		_c.mutation.SetProviderDeleted(v)
+	}
 	if _, ok := _c.mutation.UnverifiedScene(); !ok {
 		v := episodeinfo.DefaultUnverifiedScene
 		_c.mutation.SetUnverifiedScene(v)
@@ -305,6 +323,9 @@ func (_c *EpisodeInfoCreate) check() error {
 		if err := episodeinfo.EpisodeNumberValidator(v); err != nil {
 			return &ValidationError{Name: "episode_number", err: fmt.Errorf(`ent: validator failed for field "EpisodeInfo.episode_number": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.ProviderDeleted(); !ok {
+		return &ValidationError{Name: "provider_deleted", err: errors.New(`ent: missing required field "EpisodeInfo.provider_deleted"`)}
 	}
 	if v, ok := _c.mutation.AbsoluteNumber(); ok {
 		if err := episodeinfo.AbsoluteNumberValidator(v); err != nil {
@@ -407,6 +428,10 @@ func (_c *EpisodeInfoCreate) createSpec() (*EpisodeInfo, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.EpisodeNumber(); ok {
 		_spec.SetField(episodeinfo.FieldEpisodeNumber, field.TypeInt, value)
 		_node.EpisodeNumber = value
+	}
+	if value, ok := _c.mutation.ProviderDeleted(); ok {
+		_spec.SetField(episodeinfo.FieldProviderDeleted, field.TypeBool, value)
+		_node.ProviderDeleted = value
 	}
 	if value, ok := _c.mutation.AbsoluteNumber(); ok {
 		_spec.SetField(episodeinfo.FieldAbsoluteNumber, field.TypeInt, value)
