@@ -346,9 +346,6 @@
         {#if nativeDriver}
           <p class="subtle">Fixture-tested only: this driver has not been checked against a live account.</p>
         {/if}
-        {#if !selected && searchOriginPreview?.id === definitionId}
-          <p role="status">Searches also contact {searchOriginPreview.origin}.</p>
-        {/if}
         {#if selected?.settingsSet?.length}
           <p class="subtle">Stored settings: {selected.settingsSet.join(', ')}. Values are never shown.</p>
         {/if}
@@ -391,6 +388,9 @@
         {/if}
       {:else if driver === 'cardigann'}
         <label>Definition <input bind:value={definitionId} oninput={() => { searchOriginPreview = undefined; }} required pattern="[a-z0-9][a-z0-9._\-]*" placeholder="Definition file name without .yml" /></label>
+        {#if !selected && searchOriginPreview?.id === definitionId}
+          <p role="status">Searches also contact {searchOriginPreview.origin}.</p>
+        {/if}
         {#if selected?.settingsSet?.length}
           <p class="subtle">Stored settings: {selected.settingsSet.join(', ')}. Values are never shown.</p>
         {/if}

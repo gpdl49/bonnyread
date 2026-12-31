@@ -81,7 +81,7 @@ search:
   await catalogue.getByRole('button', { name: 'Close catalogue' }).click();
   await indexers.getByRole('button', { name: 'Add indexer' }).click();
   await indexers.getByLabel('Name', { exact: true }).fill('Harbor manual');
-  await indexers.getByLabel('Protocol', { exact: true }).selectOption('cardigann');
+  await indexers.getByRole('combobox', { name: 'Protocol' }).selectOption('cardigann');
   await indexers.getByLabel('Base URL', { exact: true }).fill('https://tracker.invalid/');
   await indexers.getByLabel('Definition', { exact: true }).fill('harbor-external');
   await indexers.getByRole('button', { name: 'Save indexer', exact: true }).click();
