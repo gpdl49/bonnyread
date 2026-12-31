@@ -10,22 +10,25 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayslot"
 )
 
-// LoadDelayPolicy resolves the delay of a TV placement (PRF-073): the
-// placement's override, else its slot definition's link, else no delay.
 func LoadDelayPolicy(ctx context.Context, client *ent.Client, placement *ent.TitleSlot) (*evaluate.DelayPolicy, error) {
-	if id := placement.DelayProfileOverrideID; id != nil {
-		profile, err := client.DelayProfile.Get(ctx, *id)
-		if err == nil || !ent.IsNotFound(err) {
-			return profiles.DelayPolicyOf(profile), err
+	var profile *ent.QualityProfile
+	if placement.QualityProfileID > 0 {
+		var err error
+		profile, err = client.QualityProfile.Get(ctx, placement.QualityProfileID)
+		if err != nil {
+			return nil, err
 		}
 	}
-	link, err := client.DelaySlot.Query().Where(delayslot.MediaKindEQ(delayslot.MediaKindTv), delayslot.SlotEQ(placement.SlotDefinitionID)).
-		WithDelayProfile().Only(ctx)
+	return profiles.ResolveDelay(ctx, client, delayslot.MediaKindTv, placement.SlotDefinitionID, placement, profile)
+}
+
+func originalSeriesLanguage(ctx context.Context, catalog *ent.Client, seriesID int64) (string, error) {
+	info, err := catalog.SeriesInfo.Get(ctx, seriesID)
 	if ent.IsNotFound(err) {
-		return nil, nil
+		return "", nil
 	}
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	return profiles.DelayPolicyOf(link.Edges.DelayProfile), nil
+	return info.OriginalLanguage, nil
 }

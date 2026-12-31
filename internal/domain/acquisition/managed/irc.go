@@ -298,7 +298,7 @@ func (app *Service) storeAnnounce(ctx context.Context, held lease.Lease, item ir
 		if err != nil {
 			return err
 		}
-		release := item.Release
+		release := WithEvaluationIndexer(item.Release, row)
 		release.Attributes = stdmaps.Clone(release.Attributes)
 		key := ManagedResultID(row.ID, release.Key)
 		seen, err := tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IndexerIDEQ(row.ID),

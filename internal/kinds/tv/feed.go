@@ -182,7 +182,7 @@ func (s *Search) PrepareFeed(ctx context.Context, rows []*ent.IndexerDiscoveredR
 			return nil, err
 		}
 		for _, placement := range placements {
-			snapshot, err := s.ReadSeasonEvaluation(ctx, catalog, placement, seasons[0], now, "")
+			snapshot, err := s.loadSeasonEvaluation(ctx, catalog, placement, seasons[0], now)
 			var refusal *Problem
 			if errors.As(err, &refusal) {
 				continue

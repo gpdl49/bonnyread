@@ -39,6 +39,7 @@ type PackPolicy struct {
 // SeasonEpisode is one standard episode of the season in the snapshot,
 // with its slot state.
 type SeasonEpisode struct {
+	Title      string
 	Episode    int
 	Monitored  bool
 	Aired      bool

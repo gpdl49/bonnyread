@@ -61,7 +61,7 @@ func (s *Search) GrabRelease(ctx context.Context, tx *store.Tx, search *ent.TVSe
 	if !eligibleEpisodeSearch(slot, s.clock(), true) {
 		return nil, problem(http.StatusConflict, "conflict", "This TV episode has no eligible acquisition slot.")
 	}
-	if err := s.revalidateTVGrab(ctx, tx.Catalog, slot, candidate, indexerID); err != nil {
+	if err := s.revalidateTVGrab(ctx, tx.Catalog, slot, &candidate, indexerID); err != nil {
 		return s.refuseEpisodeGrab(ctx, tx, slot, err)
 	}
 	if err := monitoring.ClearSearchHold(ctx, tx, slot.ID); err != nil {
@@ -304,12 +304,13 @@ func (s *Search) TorrentClaim(ctx context.Context, catalog *ent.Client, candidat
 	return claim, nil
 }
 
-func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot, candidate model.Release, indexerID string) error {
+func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot, candidate *model.Release, indexerID string) error {
 	placement := slot.Edges.TitleSlot
 	series, err := SeriesRecord(ctx, catalog, valueOf(placement.Edges.Title.EntityID))
 	if err != nil {
 		return err
 	}
+	ctx = evaluation.WithCompiledRules(ctx, &s.rules)
 	eval, err := loadEpisodeEvaluation(ctx, s.engine, catalog, slot, episodeCriteria(slot, series.Edges.Entity.Title, 0), valueOf(series.Edges.Entity.Year), candidate.ID, s.clock())
 	if err != nil {
 		return err
@@ -331,11 +332,15 @@ func (s *Search) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot
 	if _, err := eval.dailyTarget(candidate.Title); errors.Is(err, ErrDailyAmbiguous) || errors.Is(err, releaseparser.ErrAmbiguousTVDate) {
 		return problem(http.StatusConflict, "conflict", err.Error())
 	}
-	checked := eval.searchVerdict(ctx, candidate.ID, indexerID, acquisition.Release{
-		Title: candidate.Title, Size: candidate.SizeBytes, Protocol: candidate.Protocol, Download: candidate.NZBURL,
-	})
+	release, err := evaluation.RestoreRelease(ctx, catalog, *candidate, indexerID)
+	if err != nil {
+		return err
+	}
+	checked := eval.searchVerdict(ctx, candidate.ID, indexerID, release)
 	switch {
 	case checked.Accepted:
+		candidate.Metadata = checked.Metadata
+		candidate.ProfileGeneration = checked.ProfileGeneration
 		return nil
 	case evaluation.HasFailedFinding(checked, evaluate.Blocklisted):
 		return s.refusals.ReleaseBlocked

@@ -70,7 +70,7 @@ func (s *tvDailyServices) serveIndexer(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		fmt.Fprint(w, `<rss><channel>`)
 		for i, title := range []string{tvDailyUTC, tvDailyStandard, tvDailyPart, tvDailyOther, tvDailyLocal} {
-			fmt.Fprintf(w, `<item><guid>daily-%d</guid><title>%s</title><enclosure url="/api?t=get&amp;id=daily-%d&amp;apikey=%s" length="480000000"/><attr name="category" value="5000"/></item>`,
+			fmt.Fprintf(w, `<item><guid>daily-%d</guid><title>%s</title><enclosure url="/api?t=get&amp;id=daily-%d&amp;apikey=%s" length="480000000"/><attr name="category" value="5000"/><attr name="language" value="fra"/><attr name="uploader" value="DailyCrew"/></item>`,
 				i, title, i, syntheticIndexerKey)
 		}
 		fmt.Fprint(w, `</channel></rss>`)
@@ -163,7 +163,7 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	// an air date, so neither can be identified by a daily name.
 	local, utcDate, shared, runtime := "2021-03-04", "2021-03-05", "2021-03-08", 42
 	series, _, err := tvcatalog.IngestTVSeries(ctx, h.core.store, model.TVCatalogSeries{
-		TVDBID: 909, Title: "Evening Ledger", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "23:30"},
+		TVDBID: 909, Title: "Evening Ledger", OriginalLanguage: "eng", Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "23:30"},
 		Seasons: []model.TVCatalogSeason{{TVDBID: 919, Number: 2021, Episodes: []model.TVCatalogEpisode{
 			{TVDBID: 9101, Title: "Late Ballots", Number: 1, AirDate: &local, RuntimeMin: &runtime},
 			{TVDBID: 9102, Title: "Morning After", Number: 2, AirDate: &utcDate, RuntimeMin: &runtime},
@@ -270,6 +270,12 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	f.expect(f.call(http.MethodPost, grabPath, "", f.owner), http.StatusUnprocessableEntity, "release_rejected")
 	must(catalog.EpisodeInfo.UpdateOneID(first).SetAirDate(local).Exec(ctx))
 
+	placement := catalog.TitleSlot.Query().OnlyX(ctx)
+	delay := catalog.DelayProfile.Create().SetName("Daily only torrent").SetPreferredProtocol("torrent").SetOnlyProtocol(true).SaveX(ctx)
+	catalog.TitleSlot.UpdateOneID(placement.ID).SetDelayProfileOverrideID(delay.ID).ExecX(ctx)
+	f.expect(f.call(http.MethodPost, grabPath, "", f.owner), http.StatusUnprocessableEntity, "release_rejected")
+	catalog.TitleSlot.UpdateOneID(placement.ID).ClearDelayProfileOverrideID().ExecX(ctx)
+
 	grab := f.call(http.MethodPost, grabPath, "", f.owner)
 	f.expect(grab, http.StatusAccepted, "")
 	id := decode[gen.Job](t, grab).Target.Id
@@ -278,6 +284,10 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 		return phase == download.PhaseImported || phase == download.PhaseFailed || phase == download.PhaseImportBlocked
 	})
 	got := catalog.Download.GetX(ctx, id)
+	if meta := got.ReleaseMetadata; meta == nil || meta.OriginalLanguage != "en" ||
+		!slices.Equal(meta.Languages, []string{"fr"}) || meta.Attributes["uploader"] != "DailyCrew" {
+		t.Fatal("daily search and grab lost its advertised language or uploader")
+	}
 	want := "tvdb-909/Season 2021/Evening Ledger - 2021-03-04 - Late Ballots.mkv"
 	if got.Phase != download.PhaseImported || got.LibraryPath != want {
 		t.Fatalf("download ended %s/%s at %q, want imported at %q", got.Phase, got.Detail, got.LibraryPath, want)

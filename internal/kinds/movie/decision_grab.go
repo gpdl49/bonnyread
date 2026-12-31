@@ -13,7 +13,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -22,6 +21,7 @@ import (
 )
 
 func (s *Search) evaluateGrab(ctx context.Context, tx *store.Tx, movie *catalogrow.Movie, selected model.Release, clientSpace evaluate.Space, torrentEnabled bool) (model.Release, error) {
+	ctx = evaluation.WithCompiledRules(ctx, &s.rules)
 	snapshot, err := LoadEvaluation(ctx, s.engine, tx.Catalog, movie, evaluate.Interactive)
 	if err != nil {
 		return model.Release{}, err
@@ -30,8 +30,12 @@ func (s *Search) evaluateGrab(ctx context.Context, tx *store.Tx, movie *catalogr
 		return model.Release{}, err
 	}
 	snapshot.torrentConfigured = torrentEnabled
-	release := acquisition.Release{Title: selected.Title, Protocol: selected.Protocol, Size: selected.SizeBytes, Download: selected.NZBURL}
-	checked := snapshot.SearchVerdict(ctx, selected.ID, downloads.BlockIdentity(selected.ID, "").Indexer, release)
+	indexerID := downloads.BlockIdentity(selected.ID, "").Indexer
+	release, err := evaluation.RestoreRelease(ctx, tx.Catalog, selected, indexerID)
+	if err != nil {
+		return model.Release{}, err
+	}
+	checked := snapshot.SearchVerdict(ctx, selected.ID, indexerID, release)
 	if selected.Accepted && checked.Accepted {
 		// The seed policy came with the search result (DLD-011).
 		checked.Seed = selected.Seed

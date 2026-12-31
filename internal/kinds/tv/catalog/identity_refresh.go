@@ -213,7 +213,7 @@ func finishSeasonRedirects(ctx context.Context, tx *store.Tx, retired map[int64]
 		}
 		for _, row := range rows {
 			info := row.Edges.EpisodeInfo
-			if err := positionTVEpisode(ctx, tx, row, season, info.EpisodeNumber, info.ProviderDeleted); err != nil {
+			if err := positionTVEpisode(ctx, tx, row, season, info.EpisodeNumber, "", info.ProviderDeleted); err != nil {
 				if ent.IsConstraintError(err) {
 					return ErrTVFoldBlocked
 				}

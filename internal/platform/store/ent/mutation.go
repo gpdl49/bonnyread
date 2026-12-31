@@ -117,6 +117,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/proberesult"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/processingrule"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/profilegeneration"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualitysize"
@@ -271,6 +272,7 @@ const (
 	TypePluginTrustKey           = "PluginTrustKey"
 	TypeProbeResult              = "ProbeResult"
 	TypeProcessingRule           = "ProcessingRule"
+	TypeProfileGeneration        = "ProfileGeneration"
 	TypeProfileScore             = "ProfileScore"
 	TypeQualityProfile           = "QualityProfile"
 	TypeQualitySize              = "QualitySize"
@@ -22176,6 +22178,7 @@ type DownloadMutation struct {
 	indexer_id              *string
 	release_size_bytes      *int64
 	addrelease_size_bytes   *int64
+	release_metadata        **model.ReleaseMetadata
 	root_folder_id          *string
 	phase                   *download.Phase
 	phase_entered_at        *time.Time
@@ -22682,6 +22685,55 @@ func (m *DownloadMutation) ResetReleaseSizeBytes() {
 	m.release_size_bytes = nil
 	m.addrelease_size_bytes = nil
 	delete(m.clearedFields, download.FieldReleaseSizeBytes)
+}
+
+// SetReleaseMetadata sets the "release_metadata" field.
+func (m *DownloadMutation) SetReleaseMetadata(mm *model.ReleaseMetadata) {
+	m.release_metadata = &mm
+}
+
+// ReleaseMetadata returns the value of the "release_metadata" field in the mutation.
+func (m *DownloadMutation) ReleaseMetadata() (r *model.ReleaseMetadata, exists bool) {
+	v := m.release_metadata
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReleaseMetadata returns the old "release_metadata" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldReleaseMetadata(ctx context.Context) (v *model.ReleaseMetadata, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReleaseMetadata is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReleaseMetadata requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReleaseMetadata: %w", err)
+	}
+	return oldValue.ReleaseMetadata, nil
+}
+
+// ClearReleaseMetadata clears the value of the "release_metadata" field.
+func (m *DownloadMutation) ClearReleaseMetadata() {
+	m.release_metadata = nil
+	m.clearedFields[download.FieldReleaseMetadata] = struct{}{}
+}
+
+// ReleaseMetadataCleared returns if the "release_metadata" field was cleared in this mutation.
+func (m *DownloadMutation) ReleaseMetadataCleared() bool {
+	_, ok := m.clearedFields[download.FieldReleaseMetadata]
+	return ok
+}
+
+// ResetReleaseMetadata resets all changes to the "release_metadata" field.
+func (m *DownloadMutation) ResetReleaseMetadata() {
+	m.release_metadata = nil
+	delete(m.clearedFields, download.FieldReleaseMetadata)
 }
 
 // SetRootFolderID sets the "root_folder_id" field.
@@ -25290,7 +25342,7 @@ func (m *DownloadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadMutation) Fields() []string {
-	fields := make([]string, 0, 54)
+	fields := make([]string, 0, 55)
 	if m.created_at != nil {
 		fields = append(fields, download.FieldCreatedAt)
 	}
@@ -25311,6 +25363,9 @@ func (m *DownloadMutation) Fields() []string {
 	}
 	if m.release_size_bytes != nil {
 		fields = append(fields, download.FieldReleaseSizeBytes)
+	}
+	if m.release_metadata != nil {
+		fields = append(fields, download.FieldReleaseMetadata)
 	}
 	if m.root_folder_id != nil {
 		fields = append(fields, download.FieldRootFolderID)
@@ -25475,6 +25530,8 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 		return m.IndexerID()
 	case download.FieldReleaseSizeBytes:
 		return m.ReleaseSizeBytes()
+	case download.FieldReleaseMetadata:
+		return m.ReleaseMetadata()
 	case download.FieldRootFolderID:
 		return m.RootFolderID()
 	case download.FieldPhase:
@@ -25592,6 +25649,8 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldIndexerID(ctx)
 	case download.FieldReleaseSizeBytes:
 		return m.OldReleaseSizeBytes(ctx)
+	case download.FieldReleaseMetadata:
+		return m.OldReleaseMetadata(ctx)
 	case download.FieldRootFolderID:
 		return m.OldRootFolderID(ctx)
 	case download.FieldPhase:
@@ -25743,6 +25802,13 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetReleaseSizeBytes(v)
+		return nil
+	case download.FieldReleaseMetadata:
+		v, ok := value.(*model.ReleaseMetadata)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReleaseMetadata(v)
 		return nil
 	case download.FieldRootFolderID:
 		v, ok := value.(string)
@@ -26274,6 +26340,9 @@ func (m *DownloadMutation) ClearedFields() []string {
 	if m.FieldCleared(download.FieldReleaseSizeBytes) {
 		fields = append(fields, download.FieldReleaseSizeBytes)
 	}
+	if m.FieldCleared(download.FieldReleaseMetadata) {
+		fields = append(fields, download.FieldReleaseMetadata)
+	}
 	if m.FieldCleared(download.FieldRootFolderID) {
 		fields = append(fields, download.FieldRootFolderID)
 	}
@@ -26389,6 +26458,9 @@ func (m *DownloadMutation) ClearField(name string) error {
 		return nil
 	case download.FieldReleaseSizeBytes:
 		m.ClearReleaseSizeBytes()
+		return nil
+	case download.FieldReleaseMetadata:
+		m.ClearReleaseMetadata()
 		return nil
 	case download.FieldRootFolderID:
 		m.ClearRootFolderID()
@@ -26508,6 +26580,9 @@ func (m *DownloadMutation) ResetField(name string) error {
 		return nil
 	case download.FieldReleaseSizeBytes:
 		m.ResetReleaseSizeBytes()
+		return nil
+	case download.FieldReleaseMetadata:
+		m.ResetReleaseMetadata()
 		return nil
 	case download.FieldRootFolderID:
 		m.ResetRootFolderID()
@@ -42488,6 +42563,8 @@ type GrabDecisionMutation struct {
 	addprofile_id            *int64
 	profile_version          *int64
 	addprofile_version       *int64
+	profile_generation       *int64
+	addprofile_generation    *int64
 	slot_version             *int64
 	addslot_version          *int64
 	until                    *time.Time
@@ -43282,6 +43359,62 @@ func (m *GrabDecisionMutation) ResetProfileVersion() {
 	delete(m.clearedFields, grabdecision.FieldProfileVersion)
 }
 
+// SetProfileGeneration sets the "profile_generation" field.
+func (m *GrabDecisionMutation) SetProfileGeneration(i int64) {
+	m.profile_generation = &i
+	m.addprofile_generation = nil
+}
+
+// ProfileGeneration returns the value of the "profile_generation" field in the mutation.
+func (m *GrabDecisionMutation) ProfileGeneration() (r int64, exists bool) {
+	v := m.profile_generation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProfileGeneration returns the old "profile_generation" field's value of the GrabDecision entity.
+// If the GrabDecision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GrabDecisionMutation) OldProfileGeneration(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProfileGeneration is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProfileGeneration requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProfileGeneration: %w", err)
+	}
+	return oldValue.ProfileGeneration, nil
+}
+
+// AddProfileGeneration adds i to the "profile_generation" field.
+func (m *GrabDecisionMutation) AddProfileGeneration(i int64) {
+	if m.addprofile_generation != nil {
+		*m.addprofile_generation += i
+	} else {
+		m.addprofile_generation = &i
+	}
+}
+
+// AddedProfileGeneration returns the value that was added to the "profile_generation" field in this mutation.
+func (m *GrabDecisionMutation) AddedProfileGeneration() (r int64, exists bool) {
+	v := m.addprofile_generation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetProfileGeneration resets all changes to the "profile_generation" field.
+func (m *GrabDecisionMutation) ResetProfileGeneration() {
+	m.profile_generation = nil
+	m.addprofile_generation = nil
+}
+
 // SetSlotVersion sets the "slot_version" field.
 func (m *GrabDecisionMutation) SetSlotVersion(i int64) {
 	m.slot_version = &i
@@ -43733,7 +43866,7 @@ func (m *GrabDecisionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GrabDecisionMutation) Fields() []string {
-	fields := make([]string, 0, 22)
+	fields := make([]string, 0, 23)
 	if m.item != nil {
 		fields = append(fields, grabdecision.FieldItemID)
 	}
@@ -43778,6 +43911,9 @@ func (m *GrabDecisionMutation) Fields() []string {
 	}
 	if m.profile_version != nil {
 		fields = append(fields, grabdecision.FieldProfileVersion)
+	}
+	if m.profile_generation != nil {
+		fields = append(fields, grabdecision.FieldProfileGeneration)
 	}
 	if m.slot_version != nil {
 		fields = append(fields, grabdecision.FieldSlotVersion)
@@ -43838,6 +43974,8 @@ func (m *GrabDecisionMutation) Field(name string) (ent.Value, bool) {
 		return m.ProfileID()
 	case grabdecision.FieldProfileVersion:
 		return m.ProfileVersion()
+	case grabdecision.FieldProfileGeneration:
+		return m.ProfileGeneration()
 	case grabdecision.FieldSlotVersion:
 		return m.SlotVersion()
 	case grabdecision.FieldUntil:
@@ -43891,6 +44029,8 @@ func (m *GrabDecisionMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldProfileID(ctx)
 	case grabdecision.FieldProfileVersion:
 		return m.OldProfileVersion(ctx)
+	case grabdecision.FieldProfileGeneration:
+		return m.OldProfileGeneration(ctx)
 	case grabdecision.FieldSlotVersion:
 		return m.OldSlotVersion(ctx)
 	case grabdecision.FieldUntil:
@@ -44019,6 +44159,13 @@ func (m *GrabDecisionMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetProfileVersion(v)
 		return nil
+	case grabdecision.FieldProfileGeneration:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProfileGeneration(v)
+		return nil
 	case grabdecision.FieldSlotVersion:
 		v, ok := value.(int64)
 		if !ok {
@@ -44085,6 +44232,9 @@ func (m *GrabDecisionMutation) AddedFields() []string {
 	if m.addprofile_version != nil {
 		fields = append(fields, grabdecision.FieldProfileVersion)
 	}
+	if m.addprofile_generation != nil {
+		fields = append(fields, grabdecision.FieldProfileGeneration)
+	}
 	if m.addslot_version != nil {
 		fields = append(fields, grabdecision.FieldSlotVersion)
 	}
@@ -44105,6 +44255,8 @@ func (m *GrabDecisionMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedProfileID()
 	case grabdecision.FieldProfileVersion:
 		return m.AddedProfileVersion()
+	case grabdecision.FieldProfileGeneration:
+		return m.AddedProfileGeneration()
 	case grabdecision.FieldSlotVersion:
 		return m.AddedSlotVersion()
 	case grabdecision.FieldTitleSlotID:
@@ -44138,6 +44290,13 @@ func (m *GrabDecisionMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddProfileVersion(v)
+		return nil
+	case grabdecision.FieldProfileGeneration:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddProfileGeneration(v)
 		return nil
 	case grabdecision.FieldSlotVersion:
 		v, ok := value.(int64)
@@ -44275,6 +44434,9 @@ func (m *GrabDecisionMutation) ResetField(name string) error {
 		return nil
 	case grabdecision.FieldProfileVersion:
 		m.ResetProfileVersion()
+		return nil
+	case grabdecision.FieldProfileGeneration:
+		m.ResetProfileGeneration()
 		return nil
 	case grabdecision.FieldSlotVersion:
 		m.ResetSlotVersion()
@@ -101229,6 +101391,374 @@ func (m *ProcessingRuleMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *ProcessingRuleMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown ProcessingRule edge %s", name)
+}
+
+// ProfileGenerationMutation represents an operation that mutates the ProfileGeneration nodes in the graph.
+type ProfileGenerationMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	generation    *int64
+	addgeneration *int64
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*ProfileGeneration, error)
+	predicates    []predicate.ProfileGeneration
+}
+
+var _ ent.Mutation = (*ProfileGenerationMutation)(nil)
+
+// profilegenerationOption allows management of the mutation configuration using functional options.
+type profilegenerationOption func(*ProfileGenerationMutation)
+
+// newProfileGenerationMutation creates new mutation for the ProfileGeneration entity.
+func newProfileGenerationMutation(c config, op Op, opts ...profilegenerationOption) *ProfileGenerationMutation {
+	m := &ProfileGenerationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeProfileGeneration,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withProfileGenerationID sets the ID field of the mutation.
+func withProfileGenerationID(id int) profilegenerationOption {
+	return func(m *ProfileGenerationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ProfileGeneration
+		)
+		m.oldValue = func(ctx context.Context) (*ProfileGeneration, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ProfileGeneration.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withProfileGeneration sets the old ProfileGeneration of the mutation.
+func withProfileGeneration(node *ProfileGeneration) profilegenerationOption {
+	return func(m *ProfileGenerationMutation) {
+		m.oldValue = func(context.Context) (*ProfileGeneration, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ProfileGenerationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ProfileGenerationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of ProfileGeneration entities.
+func (m *ProfileGenerationMutation) SetID(id int) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ProfileGenerationMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ProfileGenerationMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ProfileGeneration.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetGeneration sets the "generation" field.
+func (m *ProfileGenerationMutation) SetGeneration(i int64) {
+	m.generation = &i
+	m.addgeneration = nil
+}
+
+// Generation returns the value of the "generation" field in the mutation.
+func (m *ProfileGenerationMutation) Generation() (r int64, exists bool) {
+	v := m.generation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGeneration returns the old "generation" field's value of the ProfileGeneration entity.
+// If the ProfileGeneration object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProfileGenerationMutation) OldGeneration(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGeneration is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGeneration requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGeneration: %w", err)
+	}
+	return oldValue.Generation, nil
+}
+
+// AddGeneration adds i to the "generation" field.
+func (m *ProfileGenerationMutation) AddGeneration(i int64) {
+	if m.addgeneration != nil {
+		*m.addgeneration += i
+	} else {
+		m.addgeneration = &i
+	}
+}
+
+// AddedGeneration returns the value that was added to the "generation" field in this mutation.
+func (m *ProfileGenerationMutation) AddedGeneration() (r int64, exists bool) {
+	v := m.addgeneration
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetGeneration resets all changes to the "generation" field.
+func (m *ProfileGenerationMutation) ResetGeneration() {
+	m.generation = nil
+	m.addgeneration = nil
+}
+
+// Where appends a list predicates to the ProfileGenerationMutation builder.
+func (m *ProfileGenerationMutation) Where(ps ...predicate.ProfileGeneration) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ProfileGenerationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ProfileGenerationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ProfileGeneration, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ProfileGenerationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ProfileGenerationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ProfileGeneration).
+func (m *ProfileGenerationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ProfileGenerationMutation) Fields() []string {
+	fields := make([]string, 0, 1)
+	if m.generation != nil {
+		fields = append(fields, profilegeneration.FieldGeneration)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ProfileGenerationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case profilegeneration.FieldGeneration:
+		return m.Generation()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ProfileGenerationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case profilegeneration.FieldGeneration:
+		return m.OldGeneration(ctx)
+	}
+	return nil, fmt.Errorf("unknown ProfileGeneration field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProfileGenerationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case profilegeneration.FieldGeneration:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGeneration(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ProfileGeneration field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ProfileGenerationMutation) AddedFields() []string {
+	var fields []string
+	if m.addgeneration != nil {
+		fields = append(fields, profilegeneration.FieldGeneration)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ProfileGenerationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case profilegeneration.FieldGeneration:
+		return m.AddedGeneration()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProfileGenerationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case profilegeneration.FieldGeneration:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddGeneration(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ProfileGeneration numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ProfileGenerationMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ProfileGenerationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ProfileGenerationMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown ProfileGeneration nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ProfileGenerationMutation) ResetField(name string) error {
+	switch name {
+	case profilegeneration.FieldGeneration:
+		m.ResetGeneration()
+		return nil
+	}
+	return fmt.Errorf("unknown ProfileGeneration field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ProfileGenerationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ProfileGenerationMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ProfileGenerationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ProfileGenerationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ProfileGenerationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ProfileGenerationMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ProfileGenerationMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown ProfileGeneration unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ProfileGenerationMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown ProfileGeneration edge %s", name)
 }
 
 // ProfileScoreMutation represents an operation that mutates the ProfileScore nodes in the graph.

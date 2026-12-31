@@ -301,11 +301,7 @@ func (s *Search) readPackOffer(ctx context.Context, tx *store.Tx, placement, sea
 		}
 	}
 	old := release.TVPack
-	candidate := acquisition.Release{
-		Key: strings.TrimPrefix(release.ID, "managed:"+row.ID+":"), Title: release.Title, Size: release.SizeBytes,
-		Protocol: release.Protocol, Download: link, Priority: row.Priority, PublishedAt: old.PublishedAt,
-		Attributes: map[string]string{"seeders": old.Seeders, "peers": old.Peers},
-	}
+	candidate := packEvaluationRelease(release, row)
 	if old.DroppedAtGrab {
 		snapshot.limitPackGains(old, false)
 	}
@@ -334,6 +330,7 @@ func (s *Search) readPackOffer(ctx context.Context, tx *store.Tx, placement, sea
 			return nil, ErrPackStale
 		}
 		current.PublishedAt, current.Seeders, current.Peers = old.PublishedAt, old.Seeders, old.Peers
+		current.Metadata = old.Metadata
 		current.DroppedAtGrab = true
 		return current, nil
 	}
@@ -358,6 +355,24 @@ func (snapshot *SeasonEvaluation) limitPackGains(offer *model.TVPackOffer, dropU
 		if target.Gain {
 			season.GrabTargets[target.Episode] = true
 		}
+	}
+}
+
+// packEvaluationRelease reconstructs the advertised facts for reservation,
+// submission and import. Legacy offers carry only age and peer counts.
+func packEvaluationRelease(release model.Release, indexer *ent.Indexer) acquisition.Release {
+	meta := release.Metadata
+	if meta == nil {
+		meta = release.TVPack.Metadata
+	}
+	if meta == nil {
+		meta = &model.ReleaseMetadata{PublishedAt: release.TVPack.PublishedAt,
+			Attributes: map[string]string{"seeders": release.TVPack.Seeders, "peers": release.TVPack.Peers}}
+	}
+	return acquisition.Release{
+		Key:   strings.TrimPrefix(release.ID, "managed:"+indexer.ID+":"),
+		Title: release.Title, Size: release.SizeBytes, Protocol: release.Protocol, Download: release.NZBURL,
+		Priority: indexer.Priority, PublishedAt: meta.PublishedAt, Attributes: meta.Attributes,
 	}
 }
 

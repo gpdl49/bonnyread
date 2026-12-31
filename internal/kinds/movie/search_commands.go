@@ -221,7 +221,7 @@ func (s *Search) StartGrab(ctx context.Context, tx *store.Tx, movieID int64, can
 		return nil, nil, err
 	}
 	create := tx.Catalog.Download.Create().SetID(id.String()).SetReleaseID(candidate.ID).
-		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL)
+		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL).SetReleaseMetadata(candidate.Metadata)
 	if candidate.SizeBytes > 0 {
 		create.SetReleaseSizeBytes(candidate.SizeBytes)
 	}

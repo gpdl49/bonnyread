@@ -301,6 +301,7 @@ func (app *Service) IndexerPages(ctx context.Context, row *ent.Indexer, client a
 			}
 			release.Protocol = IndexerProtocol(row)
 			release.Priority = row.Priority
+			release = WithEvaluationIndexer(release, row)
 			if release.Protocol != model.ProtocolTorrent && qbittorrent.Magnet(release.Download) {
 				release.Download = ""
 			}

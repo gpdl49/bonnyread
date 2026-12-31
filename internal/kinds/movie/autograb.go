@@ -94,6 +94,7 @@ type AutograbResult struct {
 // clientSpace is the download client's free space, sampled by the caller
 // before the transaction so no network call runs while it is open.
 func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, source grabdecision.Source, offered []Candidate, clientSpace evaluate.Space, now time.Time) (AutograbResult, error) {
+	ctx = evaluation.WithCompiledRules(ctx, &s.rules)
 	var result AutograbResult
 	now = now.UTC()
 	movie, err := catalogrow.MovieByID(ctx, tx.Catalog, movieID)
@@ -129,10 +130,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 		_, err := tx.Catalog.PendingGrab.Delete().Where(pendinggrab.ItemIDEQ(movie.ID), pendinggrab.SlotEQ(slot)).Exec(ctx)
 		return result, err
 	}
-	policy, err := LoadDelayPolicy(ctx, tx.Catalog, slot, eval.Profile)
-	if err != nil {
-		return result, err
-	}
+	policy := eval.Target.Delay
 
 	torrentEnabled, err := torrenttransport.Configured(ctx, tx.Catalog)
 	if err != nil {
@@ -232,7 +230,7 @@ func (s *Search) Autograb(ctx context.Context, tx *store.Tx, movieID int64, sour
 		}
 		grabbed := model.Release{ID: j.key, Title: j.Release.Title, Protocol: model.ReleaseProtocol(ProtocolOf(j.Release.Protocol)),
 			NZBURL: j.Release.Download, SizeBytes: j.Release.Size, Matched: true, Accepted: true,
-			Reasons: j.decision.Reasons(), Evaluation: eval.record(j.decision),
+			Reasons: j.decision.Reasons(), Evaluation: eval.record(j.decision), Metadata: evaluation.ReleaseMetadata(j.Release, j.decision),
 			LibraryGeneration: eval.libraryGen, ProfileGeneration: eval.profileGen}
 		if grabbed.Protocol == model.ProtocolTorrent {
 			grabbed.Seed = seeding.PolicyFromAttributes(j.Release.Attributes)
@@ -429,7 +427,7 @@ func recordDecision(ctx context.Context, tx *store.Tx, eval *Evaluation, movieID
 	create := tx.Catalog.GrabDecision.Create().SetItemID(movieID).SetSlot(slot).SetReleaseKey(j.key).
 		SetIndexerID(j.indexerID).SetTitle(j.Release.Title).SetProtocol(string(protocol)).SetSource(source).
 		SetVerdict(verdict).SetCodes(codes).SetFindings(findings).SetQuality(d.Quality.Quality).SetScore(d.Score).
-		SetProfileID(eval.Profile.ID).SetProfileVersion(eval.Profile.Version).SetSlotVersion(version)
+		SetProfileID(eval.Profile.ID).SetProfileVersion(eval.Profile.Version).SetProfileGeneration(eval.profileGen).SetSlotVersion(version)
 	if j.selectable() || verdict == grabdecision.VerdictGrabbed {
 		create.SetRankKey(model.RankKey(d.Key))
 	}
@@ -446,9 +444,10 @@ func recordDecision(ctx context.Context, tx *store.Tx, eval *Evaluation, movieID
 // the arguments, so a hold due earlier than a scheduled resolve gets its own
 // job; a run that finds nothing due reschedules for the next due time.
 type PendingResolveArgs struct {
-	ItemID int64  `json:"itemId"`
-	Slot   string `json:"slot"`
-	Due    int64  `json:"due"`
+	ItemID           int64  `json:"itemId"`
+	Slot             string `json:"slot"`
+	Due              int64  `json:"due"`
+	PolicyGeneration int    `json:"policyGeneration,omitempty"`
 }
 
 func (PendingResolveArgs) Kind() string { return "pending_resolve" }
@@ -456,14 +455,22 @@ func (PendingResolveArgs) Kind() string { return "pending_resolve" }
 // scheduleResolve enqueues the resolve job at due, rounded up to the next
 // second so that it never runs before the hold is releasable.
 func (s *Search) ScheduleResolve(ctx context.Context, tx *store.Tx, movieID int64, slot string, due time.Time) error {
-	args := PendingResolveArgs{ItemID: movieID, Slot: slot, Due: due.Unix() + 1}
+	generation, due := evaluation.HoldPolicySchedule(ctx, due)
+	args := PendingResolveArgs{PolicyGeneration: generation, ItemID: movieID, Slot: slot, Due: due.Unix() + 1}
+	if generation > 0 {
+		_, err := s.store.Queue.InsertTx(ctx, tx.SQL, args, &river.InsertOpts{
+			ScheduledAt: time.Unix(args.Due, 0).UTC(), UniqueOpts: river.UniqueOpts{ByArgs: true},
+		})
+		return err
+	}
+
 	var movie, dueSecond any = args.ItemID, args.Due
 	if tx.IsPostgres() {
 		movie, dueSecond = strconv.FormatInt(args.ItemID, 10), strconv.FormatInt(args.Due, 10)
 	}
 	match := river.NewJobListParams().Kinds(args.Kind()).First(1).States(
 		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRetryable, rivertype.JobStateScheduled,
-	).Where(`args ->> 'itemId' = @movie AND args ->> 'slot' = @slot AND args ->> 'due' = @due`,
+	).Where(`args ->> 'itemId' = @movie AND args ->> 'slot' = @slot AND args ->> 'due' = @due AND args ->> 'policyGeneration' IS NULL`,
 		river.NamedArgs{"movie": movie, "slot": args.Slot, "due": dueSecond})
 	existing, err := s.store.Queue.JobListTx(ctx, tx.SQL, match)
 	if err != nil || len(existing.Jobs) > 0 {

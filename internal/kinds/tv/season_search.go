@@ -127,7 +127,7 @@ func (s *Search) searchTVSeasonIndexer(ctx context.Context, row *ent.Indexer, sn
 				offer.Seeders = release.Attributes["seeders"]
 				offer.Peers = release.Attributes["peers"]
 				candidate.PackRelease = &model.Release{ID: decision.ReleaseID, Title: release.Title, SizeBytes: release.Size,
-					Protocol: release.Protocol, NZBURL: release.Download, Accepted: true, TVPack: offer}
+					Protocol: release.Protocol, NZBURL: release.Download, Accepted: true, Metadata: evaluation.ReleaseMetadata(managed.WithEvaluationIndexer(release, row), decision), ProfileGeneration: snapshot.profileGen, TVPack: offer}
 			}
 			result.Candidates = append(result.Candidates, candidate)
 		}
@@ -190,7 +190,11 @@ func (snapshot *SeasonEvaluation) Evaluate(ctx context.Context, row *ent.Indexer
 			Findings: []evaluate.Finding{{Stage: evaluate.StageMatch, Code: evaluate.SearchMismatch, Outcome: evaluate.Fail,
 				Params: map[string]any{"reason": matchErr.Error()}}}}
 	}
-	decision := snapshot.compiled.Evaluate(ctx, evaluation.EvaluateRelease(id, row.ID, release), target, snapshot.options)
+	input := evaluation.EvaluateRelease(id, row.ID, managed.WithEvaluationIndexer(release, row))
+	decision := snapshot.compiled.Evaluate(ctx, input, target, snapshot.options)
+	if snapshot.options.Mode == evaluate.Interactive {
+		decision = snapshot.compiled.Timing(decision, input, target, target.Delay, snapshot.options.Now, snapshot.options)
+	}
 	if decision.Verdict != evaluate.Accept {
 		return decision
 	}
@@ -292,7 +296,7 @@ func (snapshot *SeasonEvaluation) singleEpisodeTarget(episode evaluate.SeasonEpi
 	target := snapshot.Target
 	season := target.Season
 	target.Season = nil
-	target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, SeriesYear: season.SeriesYear, Aliases: season.Aliases,
+	target.Episode = &evaluate.EpisodeTarget{Title: episode.Title, SeriesTitle: season.SeriesTitle, SeriesYear: season.SeriesYear, Aliases: season.Aliases,
 		Season: season.Season, Episode: episode.Episode, AllowSpecial: episode.Monitored && season.Season == 0,
 		Daily: parsed.AirDate != "", AirDate: parsed.AirDate, AirDatePart: parsed.AirDatePart}
 	target.RuntimeMinutes = snapshot.runtime[episode.Episode]

@@ -39,7 +39,7 @@ func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *S
 	offer.Peers = j.Release.Attributes["peers"]
 	pack, err := s.reservePackGrab(ctx, tx, 0, time.Time{}, "", model.Release{
 		ID: j.Key, Title: j.Release.Title, SizeBytes: j.Release.Size, Protocol: model.ProtocolUsenet,
-		NZBURL: link, Matched: true, Accepted: true, Reasons: j.decision.Reasons(), TVPack: offer,
+		NZBURL: link, Matched: true, Accepted: true, Reasons: j.decision.Reasons(), Metadata: evaluation.ReleaseMetadata(managed.WithEvaluationIndexer(j.Release, row), j.decision), TVPack: offer,
 	})
 	if errors.Is(err, ErrPackTargetsChanged) {
 		return nil, "IncumbentChanged", nil

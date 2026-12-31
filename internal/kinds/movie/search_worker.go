@@ -10,6 +10,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/library/movieavailability"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -21,6 +22,7 @@ import (
 )
 
 func (work searchAttempt) search(ctx context.Context) error {
+	ctx = evaluation.WithCompiledRules(ctx, &work.service.rules)
 	search, err := work.service.store.Catalog.Search.Get(ctx, work.job.Args.Target)
 	if ent.IsNotFound(err) {
 		return river.JobCancel(err)
@@ -70,7 +72,7 @@ func (work searchAttempt) search(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	eval, err := LoadEvaluation(ctx, work.service.engine, work.service.store.Catalog, movie, evaluate.Interactive)
+	eval, err := loadEvaluationSnapshot(ctx, work.service.engine, work.service.store.Catalog, movie, evaluate.Interactive)
 	if err != nil {
 		return err
 	}

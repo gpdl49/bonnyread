@@ -527,6 +527,7 @@
   TestTVFileHolderQualityEvidence
   TestTVFileWorkGetsLongDeadline
   TestTVFinishedPayloadCanBeBlocked
+  TestTVFoldWakesLanguageHold
   TestTVGrabAndDownloads
   TestTVGrabHoldsSurviveRestart
   TestTVHealthUnconfigured
@@ -592,6 +593,7 @@
   TestTVPackRetryImportCompetingHTTP
   TestTVPackRetryObservationHTTP
   TestTVPackRetryRefusalsHTTP
+  TestTVPackSubmissionAcrossFoldUsesEvidence
   TestTVPackWorkerPriorMarkerAndSpentIntent
   TestTVPackWorkerRecovery
   TestTVPackWorkerRevalidatesBeforeAdd
@@ -665,6 +667,11 @@
   TestUserFailTorrent
   TestUserIgnoreTorrentKeepsSeeding
   TestUserRemoveTorrent
+  TestVideoPolicyEditRefusesGrabFromOlderSnapshot
+  TestVideoPolicyEditResolvesMovieHold
+  TestVideoPolicyEditResolvesTVHolds
+  TestVideoPolicyEditTenThousandHolds
+  TestVideoPolicyFacts
   TestWorkerTimeoutByAction
 [internal/domain/acquisition]
   TestIndexerClassifiesErrorsWithoutCredentials
@@ -1656,6 +1663,7 @@
   TestPcdResetAfterUpstreamRefresh
   TestPcdResetValidationAndRollback
   TestPcdUnlink
+  TestPcdUnlinkRepointsDelays
 [internal/domain/profiles/validate]
   TestCheckEditMatchesMergeEdit
   TestCheckEditPassesThroughPathErrors
@@ -2421,6 +2429,7 @@
 [internal/platform/store/ent/predicate]
 [internal/platform/store/ent/proberesult]
 [internal/platform/store/ent/processingrule]
+[internal/platform/store/ent/profilegeneration]
 [internal/platform/store/ent/profilescore]
 [internal/platform/store/ent/qualityprofile]
 [internal/platform/store/ent/qualitysize]
@@ -2518,6 +2527,7 @@
 {"section":"river.kind","value":"pcd_schedule"}
 {"section":"river.kind","value":"pcd_sync"}
 {"section":"river.kind","value":"pending_resolve"}
+{"section":"river.kind","value":"profile_holds_changed"}
 {"section":"river.kind","value":"request_fulfil"}
 {"section":"river.kind","value":"search_queue_dispatch"}
 {"section":"river.kind","value":"tv_import_recovery"}

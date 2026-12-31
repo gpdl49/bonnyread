@@ -20,6 +20,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -84,7 +85,7 @@ func (s *Search) episodeSearchWanted(ctx context.Context, catalog *ent.Client, s
 	if slot.Coverage != itemslot.CoverageComplete {
 		return true, nil
 	}
-	incumbents, err := loadTVIncumbents(ctx, s.engine, catalog, []int64{slot.ID}, "")
+	incumbents, err := loadTVIncumbents(ctx, s.engine, catalog, []int64{slot.ID}, "", facts.Item{})
 	if err != nil {
 		return false, err
 	}
@@ -210,7 +211,14 @@ func (work searchAttempt) episode(ctx context.Context) error {
 	}
 	criteria := episodeCriteria(slot, series.Edges.Entity.Title, tvdbID)
 	criteria.AllowSpecial = criteria.Season == 0
-	eval, err := loadEpisodeEvaluation(ctx, work.service.engine, catalog, slot, criteria, valueOf(series.Edges.Entity.Year), "", work.service.clock())
+	ctx = evaluation.WithCompiledRules(ctx, &work.service.rules)
+	eval, err := evaluation.ReadSnapshot(ctx, catalog, func(snapshot *ent.Client) (*episodeEvaluation, error) {
+		current, err := LoadSearch(ctx, snapshot, search.ID)
+		if err != nil {
+			return nil, err
+		}
+		return loadEpisodeEvaluation(ctx, work.service.engine, snapshot, current.Edges.ItemSlot, criteria, valueOf(series.Edges.Entity.Year), "", work.service.clock())
+	})
 	if err != nil {
 		return err
 	}
@@ -408,8 +416,13 @@ func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, cat
 	if err != nil {
 		return nil, err
 	}
+	original, err := originalSeriesLanguage(ctx, catalog, valueOf(slot.Edges.TitleSlot.Edges.Title.EntityID))
+	if err != nil {
+		return nil, err
+	}
 	target := evaluate.Target{
-		Episode: &evaluate.EpisodeTarget{SeriesTitle: episode.Title, SeriesYear: year, Aliases: aliases, Season: episode.Season, Episode: episode.Episode,
+		Item: facts.Item{OriginalLanguage: original},
+		Episode: &evaluate.EpisodeTarget{Title: slot.Edges.Item.Title, SeriesTitle: episode.Title, SeriesYear: year, Aliases: aliases, Season: episode.Season, Episode: episode.Episode,
 			Daily: episode.Daily, AirDate: episode.AirDate, AllowSpecial: slot.Monitored && episode.Season == 0},
 		Monitored: slot.Monitored, RuntimeMinutes: valueOf(slot.Edges.Item.RuntimeMin),
 	}
@@ -417,7 +430,7 @@ func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, cat
 	if err != nil {
 		return nil, err
 	}
-	incumbents, err := loadTVIncumbents(ctx, engine, catalog, []int64{slot.ID}, ownRelease)
+	incumbents, err := loadTVIncumbents(ctx, engine, catalog, []int64{slot.ID}, ownRelease, target.Item)
 	if err != nil {
 		return nil, err
 	}
@@ -425,6 +438,14 @@ func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, cat
 	target.PartialFileCoverage = incumbents.shared[slot.ID]
 	target.Imported = incumbents.wasImported
 	options, err := EpisodeEvaluationOptions(ctx, catalog, slot.Edges.TitleSlot, now)
+	if err != nil {
+		return nil, err
+	}
+	target.Delay, err = LoadDelayPolicy(ctx, catalog, slot.Edges.TitleSlot)
+	if err != nil {
+		return nil, err
+	}
+	profileGen, err := evaluation.ProfileGeneration(ctx, catalog)
 	if err != nil {
 		return nil, err
 	}
@@ -447,7 +468,7 @@ func loadEpisodeEvaluation(ctx context.Context, engine releaseparser.Engine, cat
 			}
 		}
 	}
-	return &episodeEvaluation{daily: dates, dailyIDs: dailyIDs, engine: engine, torrentConfigured: torrentConfigured, compiled: compiled, profile: profile, target: target, profileGen: profile.Version, options: options}, nil
+	return &episodeEvaluation{daily: dates, dailyIDs: dailyIDs, engine: engine, torrentConfigured: torrentConfigured, compiled: compiled, profile: profile, target: target, profileGen: profileGen, options: options}, nil
 }
 
 func tvTorrentConfigured(ctx context.Context, catalog *ent.Client) (bool, error) {

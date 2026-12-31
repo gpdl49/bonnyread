@@ -2,11 +2,8 @@ package movie
 
 import (
 	"context"
-	"slices"
-	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
 
 	"github.com/gpdl49/bonnyread/internal/domain/profiles"
 
@@ -16,34 +13,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-// LoadDelayPolicy resolves the delay in effect for a movie slot (PRF-073):
-// the slot override, else the delay profile of the quality profile bound to
-// the slot, unless that delay profile is limited to other slots, else no
-// delay. profile may be nil. TitleSlot overrides and tag-scoped profiles
-// are not resolved yet.
-func LoadDelayPolicy(ctx context.Context, client *ent.Client, slot string, profile *ent.QualityProfile) (*evaluate.DelayPolicy, error) {
-	link, err := client.DelaySlot.Query().Where(delayslot.MediaKindEQ(delayslot.MediaKindMovie), delayslot.SlotEQ(slot)).
-		WithDelayProfile().Only(ctx)
-	switch {
-	case err == nil:
-		return profiles.DelayPolicyOf(link.Edges.DelayProfile), nil
-	case !ent.IsNotFound(err):
-		return nil, err
-	case profile == nil || profile.DelayProfileID == nil:
-		return nil, nil
+func LoadDelayPolicy(ctx context.Context, client *ent.Client, slot string, profile *ent.QualityProfile, placements ...*ent.TitleSlot) (*evaluate.DelayPolicy, error) {
+	var placement *ent.TitleSlot
+	if len(placements) > 0 {
+		placement = placements[0]
 	}
-	p, err := client.DelayProfile.Get(ctx, *profile.DelayProfileID)
-	if ent.IsNotFound(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	// A movie slot's name is its discriminator.
-	if len(p.Slots) > 0 && !slices.ContainsFunc(p.Slots, func(s string) bool { return strings.EqualFold(s, slot) }) {
-		return nil, nil
-	}
-	return profiles.DelayPolicyOf(p), nil
+	return profiles.ResolveDelay(ctx, client, delayslot.MediaKindMovie, slot, placement, profile)
 }
 
 func ProtocolOf(protocol model.ReleaseProtocol) string {
@@ -60,18 +35,20 @@ func (s *Search) ResolveHolds(ctx context.Context, tx *store.Tx, query *ent.Pend
 		return err
 	}
 	now := s.clock()
+	type slotKey struct {
+		item int64
+		slot string
+	}
+	seen := make(map[slotKey]struct{})
 	for _, hold := range holds {
+		key := slotKey{item: hold.ItemID, slot: hold.Slot}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
 		if err := s.ScheduleResolve(ctx, tx, hold.ItemID, hold.Slot, now); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// ResolveSlotHolds re-evaluates delay holds after their settings change.
-func (s *Search) ResolveSlotHolds(ctx context.Context, tx *store.Tx, slots ...string) error {
-	if len(slots) == 0 {
-		return nil
-	}
-	return s.ResolveHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.SlotIn(slots...), pendinggrab.ReasonEQ(pendinggrab.ReasonDelay)))
 }

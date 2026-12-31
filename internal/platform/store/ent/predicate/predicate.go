@@ -312,6 +312,9 @@ type ProbeResult func(*sql.Selector)
 // ProcessingRule is the predicate function for processingrule builders.
 type ProcessingRule func(*sql.Selector)
 
+// ProfileGeneration is the predicate function for profilegeneration builders.
+type ProfileGeneration func(*sql.Selector)
+
 // ProfileScore is the predicate function for profilescore builders.
 type ProfileScore func(*sql.Selector)
 

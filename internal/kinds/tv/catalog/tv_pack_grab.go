@@ -95,7 +95,7 @@ func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searc
 		return nil, err
 	}
 	create := tx.Catalog.Download.Create().SetID(id.String()).SetReleaseID(release.ID).SetIndexerID(indexerID).
-		SetReleaseTitle(release.Title).SetNzbURL(release.NZBURL).SetDetail("")
+		SetReleaseTitle(release.Title).SetNzbURL(release.NZBURL).SetReleaseMetadata(release.Metadata).SetDetail("")
 	if release.SizeBytes > 0 {
 		create.SetReleaseSizeBytes(release.SizeBytes)
 	}
@@ -107,6 +107,7 @@ func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searc
 	if len(prior) > 0 {
 		reservationKey += "@" + row.ID
 	}
+	offer.Metadata = release.Metadata
 	pack := tx.Catalog.TVPackDownload.Create().SetDownloadID(row.ID).SetTitleSlotID(offer.TitleSlotID).SetSeasonID(offer.SeasonID).
 		SetRootFolderID(offer.RootID).SetPlacementPath(offer.Path).SetReleaseID(reservationKey).SetFullSeason(offer.FullSeason).
 		SetOfferSnapshot(offer)

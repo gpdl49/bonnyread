@@ -100,6 +100,12 @@ func (_c *DownloadCreate) SetNillableReleaseSizeBytes(v *int64) *DownloadCreate 
 	return _c
 }
 
+// SetReleaseMetadata sets the "release_metadata" field.
+func (_c *DownloadCreate) SetReleaseMetadata(v *model.ReleaseMetadata) *DownloadCreate {
+	_c.mutation.SetReleaseMetadata(v)
+	return _c
+}
+
 // SetRootFolderID sets the "root_folder_id" field.
 func (_c *DownloadCreate) SetRootFolderID(v string) *DownloadCreate {
 	_c.mutation.SetRootFolderID(v)
@@ -1135,6 +1141,10 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ReleaseSizeBytes(); ok {
 		_spec.SetField(download.FieldReleaseSizeBytes, field.TypeInt64, value)
 		_node.ReleaseSizeBytes = &value
+	}
+	if value, ok := _c.mutation.ReleaseMetadata(); ok {
+		_spec.SetField(download.FieldReleaseMetadata, field.TypeJSON, value)
+		_node.ReleaseMetadata = value
 	}
 	if value, ok := _c.mutation.RootFolderID(); ok {
 		_spec.SetField(download.FieldRootFolderID, field.TypeString, value)

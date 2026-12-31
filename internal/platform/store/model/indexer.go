@@ -44,16 +44,19 @@ type Caps struct {
 }
 
 type IndexerRelease struct {
-	Protocol    ReleaseProtocol   `json:"protocol,omitempty"`
-	GUID        string            `json:"guid"`
-	Key         string            `json:"key"`
-	Title       string            `json:"title"`
-	Size        int64             `json:"size,omitempty"`
-	PublishedAt time.Time         `json:"publishedAt,omitzero"`
-	Categories  []int             `json:"categories,omitempty"`
-	Attributes  map[string]string `json:"attributes,omitempty"`
-	Priority    int               `json:"priority"`
-	Download    string            `json:"download,omitempty"`
+	IndexerTags       []string          `json:"indexerTags"`
+	IndexerDefinition string            `json:"indexerDefinition,omitempty"`
+	MultiLanguages    []string          `json:"multiLanguages,omitempty"`
+	Protocol          ReleaseProtocol   `json:"protocol,omitempty"`
+	GUID              string            `json:"guid"`
+	Key               string            `json:"key"`
+	Title             string            `json:"title"`
+	Size              int64             `json:"size,omitempty"`
+	PublishedAt       time.Time         `json:"publishedAt,omitzero"`
+	Categories        []int             `json:"categories,omitempty"`
+	Attributes        map[string]string `json:"attributes,omitempty"`
+	Priority          int               `json:"priority"`
+	Download          string            `json:"download,omitempty"`
 	// LinkGroups is a DDL release's download (ACQ-153), resolved at grab time
 	// by the acquisition driver. Links carry secret URLs, so the field is never
 	// serialised. No P1 driver sets it.

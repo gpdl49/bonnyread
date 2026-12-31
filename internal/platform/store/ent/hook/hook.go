@@ -1233,6 +1233,18 @@ func (f ProcessingRuleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProcessingRuleMutation", m)
 }
 
+// The ProfileGenerationFunc type is an adapter to allow the use of ordinary
+// function as ProfileGeneration mutator.
+type ProfileGenerationFunc func(context.Context, *ent.ProfileGenerationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProfileGenerationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProfileGenerationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProfileGenerationMutation", m)
+}
+
 // The ProfileScoreFunc type is an adapter to allow the use of ordinary
 // function as ProfileScore mutator.
 type ProfileScoreFunc func(context.Context, *ent.ProfileScoreMutation) (ent.Value, error)

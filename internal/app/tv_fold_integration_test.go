@@ -2,21 +2,25 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
@@ -55,7 +59,7 @@ func (targets tvFoldTargets) Fetch(_ context.Context, ref metadata.Ref, _ metada
 
 // foldedTVTarget adds a second placement with the same episodes. The
 // provider mapping is by episode ID even when the broadcast's number changes.
-func foldedTVTarget(f *tvWorkerFixture, numbers map[int]int, keepDestinationSlot bool) (func() error, map[int]*ent.ItemSlot) {
+func foldedTVTarget(f *tvWorkerFixture, numbers map[int]int, names map[int]string, keepDestinationSlot bool) (func() error, map[int]*ent.ItemSlot) {
 	f.Helper()
 	ctx, db := f.Context(), f.app.store
 	const destination = "shows/surviving-placement"
@@ -71,10 +75,11 @@ func foldedTVTarget(f *tvWorkerFixture, numbers map[int]int, keepDestinationSlot
 		f.must(placement.CreateMarker(root, marker))
 		db.Catalog.RootFolder.Create().SetID(rootID).SetPath(path).SetMarker(marker).SetMediaKind(rootfolder.MediaKindTv).ExecX(ctx)
 	}
-	input := model.TVCatalogSeries{TVDBID: 102, Title: "Surviving Signal",
+	input := model.TVCatalogSeries{TVDBID: 102, Title: "Surviving Signal", OriginalLanguage: "spa",
 		Airing: metadatarepo.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"}}
 	inputSeason := model.TVCatalogSeason{TVDBID: 202, Number: 1, Title: "Season 1"}
-	view := tvassemble.Snapshot{Series: tvassemble.Series{Ref: metadata.Ref{Source: "tvdb", Kind: metadata.Series, ID: "102"}, Name: input.Title}}
+	view := tvassemble.Snapshot{Series: tvassemble.Series{Ref: metadata.Ref{Source: "tvdb", Kind: metadata.Series, ID: "102"},
+		Name: input.Title, OriginalLanguage: input.OriginalLanguage}}
 	viewSeason := tvassemble.Season{Ref: metadata.Ref{Source: "tvdb", Kind: metadata.Season, ID: "202"}, Number: 1, Name: inputSeason.Title}
 	targets := tvFoldTargets{}
 	infos := db.Catalog.Item.Query().Where(item.ContainerIDEQ(f.info.SeasonID)).WithEpisodeInfo().AllX(ctx)
@@ -90,8 +95,12 @@ func foldedTVTarget(f *tvWorkerFixture, numbers map[int]int, keepDestinationSlot
 		inputSeason.Episodes = append(inputSeason.Episodes, model.TVCatalogEpisode{
 			TVDBID: newID, Number: number, Title: row.Title, AirDate: old.AirDate,
 		})
+		name := names[old.EpisodeNumber]
+		if name == "" {
+			name = row.Title
+		}
 		viewSeason.Episodes = append(viewSeason.Episodes, tvassemble.Episode{Ref: metadata.Ref{Source: "tvdb", Kind: metadata.Episode, ID: value},
-			SeasonNumber: 1, EpisodeNumber: number, Name: row.Title})
+			SeasonNumber: 1, EpisodeNumber: number, Name: name})
 	}
 	input.Seasons = []model.TVCatalogSeason{inputSeason}
 	view.Seasons = []tvassemble.Season{viewSeason}
@@ -138,12 +147,81 @@ func foldedTVTarget(f *tvWorkerFixture, numbers map[int]int, keepDestinationSlot
 	}, slots
 }
 
+func requireFoldedPackEvidence(f *tvWorkerFixture) {
+	f.Helper()
+	ctx, db := f.Context(), f.app.store.Catalog
+	format := db.CustomFormat.Create().SetName("Folded pack uploader").SaveX(ctx)
+	db.CustomFormatCondition.Create().SetCustomFormatID(format.ID).SetName("Pack crew").SetType("uploader").
+		SetPosition(0).SetRequired(true).SetPayload(model.ConditionPayload{Patterns: []string{"^PackCrew$"}}).ExecX(ctx)
+	db.ProfileScore.Create().SetQualityProfileID(f.place.QualityProfileID).SetCustomFormatID(format.ID).
+		SetDomain("tv").SetScore(10).ExecX(ctx)
+	db.QualityProfile.UpdateOneID(f.place.QualityProfileID).SetLanguage("fr").SetMinCfScore(10).ExecX(ctx)
+}
+
+func TestTVFoldWakesLanguageHold(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f := newTVWorkerServices(newTVImportFixture(t, database))
+		ctx, db := f.Context(), f.app.store
+		setEpisodeUpgradeProfile(f.tvImportFixture, "WEBDL-1080p", 0)
+		db.Catalog.SeriesInfo.UpdateOneID(f.series).SetOriginalLanguage("fra").ExecX(ctx)
+		delay := db.Catalog.DelayProfile.Create().SetName("Wait for upgrades").SetUsenetDelaySeconds(3600).SaveX(ctx)
+		db.Catalog.QualityProfile.UpdateOneID(f.place.QualityProfileID).SetLanguage("fr").SetDelayProfileID(delay.ID).ExecX(ctx)
+		now := time.Now()
+		offers := []tv.Candidate{
+			tvUpgradeOffer(f, pendinggrab.SourceRss, tvImportRelease, now),
+			tvUpgradeOffer(f, pendinggrab.SourceRss, "Harbor.Signal.S01E02.The.French.Window.1080p.WEB-DL", now),
+		}
+		res, err := offerEpisodeUpgrade(f, ctx, grabdecision.SourceRss, now, offers...)
+		f.must(err)
+		if len(res.Held) != len(offers) {
+			t.Fatalf("expected both releases to wait before the fold: %+v", res)
+		}
+		fold, slots := foldedTVTarget(f, nil, map[int]string{2: "The French Window"}, true)
+		f.must(fold())
+		survivor := slots[2]
+		jobs, err := db.Queue.JobList(ctx, river.NewJobListParams().Kinds((tv.ResolveArgs{}).Kind()))
+		f.must(err)
+		for _, job := range jobs.Jobs {
+			var args tv.ResolveArgs
+			f.must(json.Unmarshal(job.EncodedArgs, &args))
+			if args.TitleSlotID == survivor.TitleSlotID && job.ScheduledAt.Before(now.Add(time.Minute)) {
+				runTVAutomationJob(f, job.ID, f.app.tvSearch().ResolveWorker())
+				for _, offer := range offers {
+					wantTVUpgradeRejection(f, offer, evaluate.LanguageNotWanted)
+					if db.Catalog.PendingGrab.Query().Where(pendinggrab.ReleaseKeyEQ(offer.Key)).ExistX(ctx) {
+						t.Fatal("fold left a rejected candidate held")
+					}
+				}
+				return
+			}
+		}
+		t.Fatal("fold did not wake the hold at the surviving placement")
+	})
+}
+
+func TestTVPackSubmissionAcrossFoldUsesEvidence(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, ctx := newTVPackWorkerFixture(t, database)
+		jobID := f.queuePack(ctx)
+		fold, _ := foldedTVTarget(f, map[int]int{2: 3}, nil, true)
+		requireFoldedPackEvidence(f)
+		f.must(fold())
+		requirePackSnooze(t, tv.NewPackWorker(f.app.tvPacks).Work(f.workCtx, f.startPack(jobID)))
+		row := f.currentPack()
+		if !row.Edges.TvPack.OfferSnapshot.IdentityFolded || row.Phase != download.PhaseDownloading || f.count("addfile") != 1 {
+			t.Fatalf("folded pack should submit with its saved language and uploader: %s (%s)", row.Phase, row.Detail)
+		}
+	})
+}
+
 func TestTVPackBlockedRetryAcrossFold(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, ctx := readyPackFixture(t, database, 2)
 		db := f.app.store
-		fold, _ := foldedTVTarget(f, map[int]int{2: 3}, true)
-		pinned := f.currentPack().Edges.TvPack
+		fold, _ := foldedTVTarget(f, map[int]int{2: 3}, nil, true)
+		requireFoldedPackEvidence(f)
+		before := f.currentPack()
+		pinned := before.Edges.TvPack
 		importer := tv.NewPackImportWorker(f.app.tvPacks)
 		jobID := queueImportPack(t, f.app, ctx, f.pack.ID)
 		f.must(importer.Work(f.workCtx, startPackImport(t, db, jobID, f.pack.ID)))
@@ -153,6 +231,10 @@ func TestTVPackBlockedRetryAcrossFold(t *testing.T) {
 		}
 		f.must(fold())
 		after := f.currentPack()
+		if before.ReleaseMetadata == nil || !reflect.DeepEqual(before.ReleaseMetadata, after.ReleaseMetadata) ||
+			!reflect.DeepEqual(pinned.OfferSnapshot.Metadata, after.Edges.TvPack.OfferSnapshot.Metadata) {
+			t.Fatal("fold changed the pack's saved release evidence")
+		}
 		placement := db.Catalog.TitleSlot.GetX(ctx, after.Edges.TvPack.TitleSlotID)
 		if after.Version <= blocked.Version || after.Edges.TvPack.RootFolderID != pinned.RootFolderID ||
 			after.Edges.TvPack.PlacementPath != pinned.PlacementPath || placement.Path == pinned.PlacementPath ||
@@ -189,7 +271,7 @@ func TestTVPackJournalDefersFold(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, ctx := readyPackFixture(t, database, 2)
 		f.finish("Harbor.Signal.S01E02.mkv")
-		fold, _ := foldedTVTarget(f, nil, true)
+		fold, _ := foldedTVTarget(f, nil, nil, true)
 		job := queueImportPack(t, f.app, ctx, f.pack.ID)
 		_, journal := f.planPackImport(job)
 		f.setJob(job, rivertype.JobStateDiscarded)
@@ -221,13 +303,14 @@ func TestTVEpisodeUpgradeReservedAcrossFold(t *testing.T) {
 			t.Fatalf("a held episode was upgraded automatically: %+v", held)
 		}
 		catalog.ItemSlot.UpdateOneID(f.slot.ID).SetSearchHold(false).ExecX(ctx)
+		offer.Release.Attributes = map[string]string{"language": "fra", "uploader": "FoldCrew"}
 		res, err := offerEpisodeUpgrade(f, ctx, grabdecision.SourceRss, now, offer)
 		f.must(err)
 		if len(res.Grabbed) != 1 {
 			t.Fatalf("expected the upgrade to be reserved before the fold: %+v", res)
 		}
 		f.row = catalog.Download.Query().OnlyX(ctx)
-		fold, slots := foldedTVTarget(f, nil, false)
+		fold, slots := foldedTVTarget(f, nil, nil, false)
 		const otherPath = "shows/surviving-placement/existing-1080p.mkv"
 		otherFull := filepath.Join(f.library, otherPath)
 		f.must(os.MkdirAll(filepath.Dir(otherFull), 0700))
@@ -236,6 +319,9 @@ func TestTVEpisodeUpgradeReservedAcrossFold(t *testing.T) {
 			SetTitleSlotID(slots[2].TitleSlotID).SetSizeBytes(int64(len("keep this copy"))).SetQuality("WEBDL-1080p").SaveX(ctx)
 		catalog.CatalogFileLink.Create().SetFileID(other.ID).SetItemSlotID(slots[2].ID).ExecX(ctx)
 		f.must(fold())
+		if current := catalog.Download.GetX(ctx, f.row.ID); f.row.ReleaseMetadata == nil || !reflect.DeepEqual(current.ReleaseMetadata, f.row.ReleaseMetadata) {
+			t.Fatal("fold changed the episode download's saved release evidence")
+		}
 		keptSlot, err := downloadrow.DownloadItemSlot(ctx, catalog, f.row.ID)
 		f.must(err)
 		if keptSlot != f.slot.ID || catalog.CatalogFile.GetX(ctx, other.ID).TitleSlotID != nil ||

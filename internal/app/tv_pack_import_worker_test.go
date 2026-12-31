@@ -114,6 +114,14 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 		f, ctx := readyPackFixture(t, database, 4)
 		s := f.app.store
 		db := s.Catalog
+		// Keep the reservation usable only if import restores the declared
+		// language. The pack name itself carries no language tag.
+		db.SeriesInfo.UpdateOneID(f.series).SetOriginalLanguage("eng").ExecX(ctx)
+		format := db.CustomFormat.Create().SetName("Pack announcer").SaveX(ctx)
+		db.CustomFormatCondition.Create().SetCustomFormatID(format.ID).SetName("Pack crew").
+			SetType("uploader").SetRequired(true).SetPosition(0).SetPayload(model.ConditionPayload{Patterns: []string{"^PackCrew$"}}).ExecX(ctx)
+		db.ProfileScore.Create().SetQualityProfileID(f.place.QualityProfileID).SetCustomFormatID(format.ID).SetDomain("tv").SetScore(10).ExecX(ctx)
+		db.QualityProfile.UpdateOneID(f.place.QualityProfileID).SetLanguage("fr").SetMinCfScore(10).ExecX(ctx)
 		incumbent := db.CatalogFile.Query().OnlyX(ctx)
 		incumbentPath := filepath.Join(f.library, incumbent.Path)
 		f.must(os.WriteFile(incumbentPath, []byte("original episode"), 0600))

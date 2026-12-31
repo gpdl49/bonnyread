@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
@@ -484,7 +485,7 @@ func (plan *TVFoldPlan) foldEpisodes(ctx context.Context, tx *store.Tx, seasons 
 			if row == nil {
 				continue
 			}
-			if err := positionTVEpisode(ctx, tx, row, seasons[season.Number], ep.EpisodeNumber, false); err != nil {
+			if err := positionTVEpisode(ctx, tx, row, seasons[season.Number], ep.EpisodeNumber, ep.Name, false); err != nil {
 				return err
 			}
 			if err := promoteTVID(ctx, tx, "episode", ep.Ref.ID, row.ID, at); err != nil {
@@ -498,7 +499,7 @@ func (plan *TVFoldPlan) foldEpisodes(ctx context.Context, tx *store.Tx, seasons 
 		if losers[row.ID] || positioned[row.ID] {
 			continue
 		}
-		if err := positionTVEpisode(ctx, tx, row, seasons[move.pos.Season], move.pos.Number, move.deleted && move.target == ""); err != nil {
+		if err := positionTVEpisode(ctx, tx, row, seasons[move.pos.Season], move.pos.Number, "", move.deleted && move.target == ""); err != nil {
 			return err
 		}
 		if move.target != "" {
@@ -516,7 +517,7 @@ func (plan *TVFoldPlan) foldEpisodes(ctx context.Context, tx *store.Tx, seasons 
 			continue
 		}
 		info := row.Edges.EpisodeInfo
-		if err := positionTVEpisode(ctx, tx, row, seasons[info.SeasonNumber], info.EpisodeNumber, info.ProviderDeleted); err != nil {
+		if err := positionTVEpisode(ctx, tx, row, seasons[info.SeasonNumber], info.EpisodeNumber, "", info.ProviderDeleted); err != nil {
 			return err
 		}
 	}
@@ -548,7 +549,7 @@ func parkFoldEpisodes(ctx context.Context, tx *store.Tx, ids []int64) error {
 	return tx.Catalog.EpisodeInfo.Update().Where(episodeinfo.IDIn(ids...)).SetProviderDeleted(true).Exec(ctx)
 }
 
-func positionTVEpisode(ctx context.Context, tx *store.Tx, row *ent.Item, season *ent.Entity, number int, deleted bool) error {
+func positionTVEpisode(ctx context.Context, tx *store.Tx, row *ent.Item, season *ent.Entity, number int, name string, deleted bool) error {
 	if season == nil {
 		return ErrTVFoldBlocked
 	}
@@ -561,6 +562,9 @@ func positionTVEpisode(ctx context.Context, tx *store.Tx, row *ent.Item, season 
 		return err
 	}
 	itemUpdate := tx.Catalog.Item.UpdateOneID(row.ID).SetContainerID(season.ID).SetSortKey(float64(number))
+	if strings.TrimSpace(name) != "" && name != row.Title {
+		itemUpdate.SetTitle(name).SetCleanTitle(catalogrow.CleanTitle(name))
+	}
 	if !deleted {
 		itemUpdate.SetCatalogState(item.CatalogStateComplete)
 	}

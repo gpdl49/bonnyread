@@ -9,6 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 )
 
 func (app *Service) CreateDelayProfile(ctx context.Context, input DelayProfileInput) (DelayProfileView, error) {
@@ -68,10 +69,14 @@ func (app *Service) ReplaceDelayProfile(ctx context.Context, id int64, matchesVe
 		if body, err = ReadDelayProfile(ctx, tx.Catalog, row); err != nil {
 			return err
 		}
-		if err := app.holds.Slots(ctx, tx, body.Slots...); err != nil {
+		affected, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.DelayProfileIDEQ(id)).IDs(ctx)
+		if err != nil {
 			return err
 		}
-		return ProfileChanged(ctx, tx, audit, "delay_profile", row.ID, row.Name, "updated")
+		if err := tx.Catalog.QualityProfile.Update().Where(qualityprofile.IDIn(affected...)).AddVersion(1).Exec(ctx); err != nil {
+			return err
+		}
+		return ProfileChanged(ctx, tx, audit, "delay_profile", row.ID, row.Name, "updated", affected...)
 	})
 	return body, err
 }

@@ -422,7 +422,7 @@ func TestSupersessionSurvivesProviderFold(t *testing.T) {
 		f.row = offer(tvUpgradeBaseline)
 		f.run(workflow.TVSubmitAction)
 		replacement := offer(tvImportRelease)
-		fold, slots := foldedTVTarget(f, nil, true)
+		fold, slots := foldedTVTarget(f, nil, nil, true)
 		// A duplicate tracked target of the same old download is legal on
 		// separate slots before the provider identifies them as one.
 		f.must(db.Transact(ctx, func(tx *store.Tx) error {

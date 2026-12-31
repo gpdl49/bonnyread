@@ -218,6 +218,8 @@ type Tx struct {
 	ProbeResult *ProbeResultClient
 	// ProcessingRule is the client for interacting with the ProcessingRule builders.
 	ProcessingRule *ProcessingRuleClient
+	// ProfileGeneration is the client for interacting with the ProfileGeneration builders.
+	ProfileGeneration *ProfileGenerationClient
 	// ProfileScore is the client for interacting with the ProfileScore builders.
 	ProfileScore *ProfileScoreClient
 	// QualityProfile is the client for interacting with the QualityProfile builders.
@@ -531,6 +533,7 @@ func (tx *Tx) init() {
 	tx.PluginTrustKey = NewPluginTrustKeyClient(tx.config)
 	tx.ProbeResult = NewProbeResultClient(tx.config)
 	tx.ProcessingRule = NewProcessingRuleClient(tx.config)
+	tx.ProfileGeneration = NewProfileGenerationClient(tx.config)
 	tx.ProfileScore = NewProfileScoreClient(tx.config)
 	tx.QualityProfile = NewQualityProfileClient(tx.config)
 	tx.QualitySize = NewQualitySizeClient(tx.config)
