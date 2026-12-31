@@ -595,7 +595,9 @@ func (run *e111Run) restart() {
 
 func (run *e111Run) wait(step string, condition func() bool) {
 	run.Helper()
-	deadline := time.Now().Add(20 * time.Second)
+	// The parallel scenarios all start their first media probe together. On a
+	// CI runner with the race detector that alone takes about 20 seconds.
+	deadline := time.Now().Add(2 * time.Minute)
 	for time.Now().Before(deadline) {
 		if condition() {
 			return
