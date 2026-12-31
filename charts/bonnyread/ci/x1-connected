@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 node=$(kind get nodes --name "$cluster")
 control_url=https://10.96.0.42:8443
-device_resource=squat.ai/tun
+device_resource=devices.example.com/tun
 python_image=$(kubectl get deployment/bonnyread-qbittorrent -o jsonpath='{.spec.template.spec.initContainers[?(@.name=="configure")].image}')
 ts_image=$(kubectl get deployment/bonnyread-qbittorrent -o jsonpath='{.spec.template.spec.containers[?(@.name=="tailscale")].image}')
 
@@ -30,6 +30,14 @@ kubectl create configmap headscale-ca --from-file=ca.crt="$work/headscale.crt"
 kubectl apply -f "$ci/x1-headscale.yaml"
 kubectl rollout status deployment/headscale --timeout=150s
 kubectl rollout status daemonset/test-tun --timeout=150s
+for attempt in {1..20}; do
+    if kubectl get node "$node" -o json |
+        jq -e --arg resource "$device_resource" '(.status.allocatable[$resource] // "0" | tonumber) >= 3' >/dev/null; then
+        break
+    fi
+    if [[ $attempt == 20 ]]; then kubectl logs daemonset/test-tun; exit 1; fi
+    sleep 2
+done
 
 headscale() {
     kubectl exec deployment/headscale -- /ko-app/headscale "$@"
@@ -155,7 +163,7 @@ YAML
     local registration
     for attempt in {1..60}; do
         if registration=$(headscale nodes list --output json |
-            jq -cer --arg name "$name" '.[] | select(.given_name == $name and .online)'); then break; fi
+            jq -cer --arg name "$name" '.[]? | select(.given_name == $name and .online)'); then break; fi
         if [[ $attempt == 60 ]]; then kubectl logs deployment/"$name"; return 1; fi
         sleep 2
     done

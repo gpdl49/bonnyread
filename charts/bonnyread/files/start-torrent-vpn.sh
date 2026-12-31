@@ -84,6 +84,7 @@ code=0
 wait "$daemon" || code=$?
 if [ "$stopping" = true ]; then
     # A trapped signal interrupts wait before the daemon has shut down.
+    code=0
     wait "$daemon" || code=$?
 fi
 kill -TERM "$configuration" 2>/dev/null || true

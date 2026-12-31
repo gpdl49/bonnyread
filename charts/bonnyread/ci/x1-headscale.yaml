@@ -9,6 +9,7 @@ data:
     tls_cert_path: /cert/tls.crt
     tls_key_path: /cert/tls.key
     disable_check_updates: true
+    unix_socket: /state/headscale.sock
     noise:
       private_key_path: /state/noise.key
     prefixes:
@@ -90,7 +91,9 @@ spec:
       containers:
         - name: plugin
           image: squat/generic-device-plugin@sha256:53898d86f5924e28739db357e2bfb08c48556cb2a52da1bf43d3a3d0c7b4ca48
-          args: ['--device={"name":"tun","groups":[{"count":16,"paths":[{"path":"/dev/net/tun"}]}]}']
+          args:
+            - --domain=devices.example.com
+            - '--device={"name":"tun","groups":[{"count":16,"paths":[{"path":"/dev/net/tun"}]}]}'
           volumeMounts:
             - {name: kubelet, mountPath: /var/lib/kubelet/device-plugins}
             - {name: dev, mountPath: /dev}
