@@ -1002,7 +1002,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Used by: 03-acquisition.md, 04-evaluation.md, 14-roadmap.md.
 
 **OPN-217** (MUST) **Closed 2026-12-29** by the user (D38). Single-episode TV upgrades and parity between supported season packs and singles are P1 work.
-- Status: `TestTVEpisodeUpgrade`, `TestTVPackContentChecks`, `TestTVPackImportStartupRecovery` and `TestTVPackRefreshesRecordedEpisodes` cover single-episode upgrades, pack checks, recovery and refresh. Pack upgrades and general automatic redownload remain V10.
+- Status: Usenet season packs support gain-only upgrades and automatic redownload for still-wanted episodes. Non-full ranges must improve every covered episode. `TestTVPackKeepsNonGainFiles`, `TestTVPackFailureQueuesOnlyWantedGains` and `TestTVAutomationE111` cover upgrade, recovery and the end-to-end path. Torrent season-pack support for the first version remains open.
 - Question: must all of these close before the P1 exit?
 - Proposed default: yes.
 - Phase: P1.

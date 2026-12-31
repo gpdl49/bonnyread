@@ -171,7 +171,7 @@ _Source: design/evaluation.md §1.2, §3.5; D10._
 
 **EVL-029** (MUST) Language aggregation **MUST** follow Sonarr `AggregateLanguages.cs:25-135`: indexer-declared languages win; languages that appear only inside the episode title are dropped; `MULTI` expands through the indexer's `multi_languages` setting; an unknown language falls back to the Item's original language. _Source: design/evaluation.md §1.2._
 
-_Status._ `TestVideoPolicyFacts` covers movie, episode and pack facts: declared languages take precedence, episode-title-only languages are ignored, `MULTI` expands per indexer and unknown language falls back to the original. Stored evidence carries those facts into import.
+_Status._ `TestVideoPolicyFacts` covers movie, episode and pack facts: declared languages take precedence, episode-title-only languages are ignored, `MULTI` expands per indexer and a declared `Unknown` falls back to the original language when known (`internal/domain/evaluation/facts/languages.go`, `TestDictionarry`). Stored evidence carries those facts into import.
 
 **EVL-030** (MUST) Every fact **MUST** carry whether it is known separately from its value. A missing Release `size` (null, ACQ-060), an announce field that was not announced, or a flag a plain feed cannot carry **MUST** be `Unknown`, which is distinct from a known empty value. _Source: design/evaluation.md §3.8._
 
@@ -286,7 +286,7 @@ _Status._ Video decisions record the policy generation. A reservation detects st
 
 **EVL-063** (MUST) For each Item in its gain (§3.11 for packs), a candidate **MUST** beat **every** incumbent of that ItemSlot: first `CutoffNotMet(incumbent)`, else `CutoffMet{File | InFlight}`; then `Upgrade(p, incumbent, candidate)`. In `overlapping` coverage mode (comics) the File comparison **MUST** use only the best File by profile rank, plus every InFlight incumbent. _Source: design/evaluation.md §3.10; design/library.md §3.2, §4.4._
 
-_Status._ V6 selects and revalidates better single-episode releases through the cutoff, preserving other slots and shared files. `TestTVEpisodeUpgrade`, `TestTVEpisodeUpgradeFormat` and `TestTVEpisodeUpgradePreservesSharedFile` cover the single-episode path. Pack upgrades remain V10.
+_Status, EVL-063._ Quality, revision and format gates apply to single episodes and each gain episode in a Usenet pack. Season selection evaluates every holder. Before placement it rechecks the currently covered slots and their incumbents. `TestTVEpisodeUpgrade`, `TestTVUpgradeRSSPackGain` and `TestTVPackKeepsNonGainFiles` cover the separate boundaries.
 
 **EVL-064** (MUST) `Upgrade(p, c, n)` **MUST** be one function returning a reason enum, applying Sonarr `UpgradableSpecification.cs:31-122` in exactly this order:
 1. `n` has a better quality and the quality cutoff is not met → upgrade;
@@ -306,6 +306,8 @@ _Source: design/evaluation.md §1.6._
 
 **EVL-066** (MUST) A release covering only part of an existing multi-Item file for the slot **MUST** get `SameItems` (Sonarr `SameEpisodesGrabSpecification`). _Source: design/evaluation.md §3.10._
 
+_Status._ `TestTVPackKeepsNonGainFiles` verifies that an existing multi-episode file, or a file linked to another slot, stays in place when the replacement cannot cover all its links. The target gets `SameItems`.
+
 **EVL-067** (MUST) When a candidate is accepted as an upgrade over an InFlight incumbent and is committed, the superseded Download's disposition **MUST** be decided by `05-downloads.md`; evaluation emits `GrabSupersedes{download_id}` in the grab transaction. _Source: D41; design/downloads.md §6 Q2; open-issues.md Group C._
 
 _Status, EVL-067 and EVL-092–094._ Accepted movie and TV replacements write `grab_supersedes` in the reservation transaction and settle only covered pending targets. A running pack cannot be split. A new pack may still reserve eligible targets if another target is already importing. Published torrent blackhole items cannot be superseded. See `TestSupersessionTVKeepsOtherTarget`, `TestSupersessionPackDropsImportingTarget` and `internal/domain/downloads/supersession.go`. Cross-title pack partitioning and the universal resolver contract for dropped targets remain partial.
@@ -324,9 +326,11 @@ _Status._ `TestTVEpisodeUpgradePropers` covers the RSS proper-age and preference
 
 **EVL-071** (MUST) A full pack (season pack, discography, TPB) **MUST** be accepted under the pack policy `{Any (≥ 1 Item), All (100%), Threshold (≥ n%)}` computed over its Items, where a missing Item counts as upgradable and an Item with Files counts if `CutoffNotMet ∧ Upgrade = upgrade` for every incumbent (Sonarr `UpgradeDiskSpecification.cs:34-104`); otherwise `PackBelowThreshold{upgradable, total, policy}`. The pack's **gain** is its upgradable Items. The default policy **MUST** be `All` (Sonarr default, threshold 100%). The policy **MUST** be a per-kind media setting with a per-TitleSlot override. [OPN-112] _Source: design/evaluation.md §1.6, §3.10, §6 Q5; Sonarr ConfigService.cs:277-286._
 
-_D38 (P1):_ Single episodes and season packs **MUST** support quality upgrades. Pack parity is delivered in this order: content and sample checks, startup recovery and download policies, notifications and media-server refresh, then upgrades and automatic redownload. The remaining parity work is decided, not built yet.
+_Status, EVL-071 (D38)._ A full Usenet season pack claims only missing or improved episodes once it satisfies the pack policy. `TestEvaluateSeasonPackPolicy` covers `Any`, default `All` and percentage thresholds. The TV runtime reads the TitleSlot override (`internal/kinds/tv/season_evaluation.go`). The per-kind setting and later media kinds remain outside this implementation.
 
 **EVL-072** (MUST) A multi-Item release that is not a full pack **MUST** pass for every Item it covers; its gain is all its Items. _Source: design/evaluation.md §3.10._
+
+_Status._ A range offered for acquisition must improve each covered episode, even under `PackAny` (`TestEvaluateMultiEpisodeIncumbents`). If a payload file also contains a non-gain episode at import time, the importer skips the entire file and records a typed reason (`TestTVPackKeepsNonGainFiles`).
 
 ### 3.12 Delay and pending holds
 
@@ -390,11 +394,13 @@ Per-kind comparer invariants (EVL-081) are kept inside step 2 and in every other
 
 **EVL-090** (MUST) A grab's DownloadTargets **MUST** be exactly the gain Items per slot, not every Item in the payload; import (`06-import.md`) places one library file per slot, hardlinked or reflinked where possible, else copied, and each slot upgrades independently afterwards. _Source: D20; design/downloads.md §3.9.1._
 
-Implementation (EVL-090): the first target of a movie or TV episode Download is journaled and placed as before. Every other pending target, usually one attached later by EVL-091, is planned under its own slot's root and naming scheme. Its destination is journaled once on the DownloadTarget (`root_folder_id`, `library_path`; IMP-042). It is placed after the first target with the retain-source mode (placement effect `<download>-t<target>`, so it replays after a crash like the first one), and it is recorded in the first target's Record transaction with its own library file. A covered slot is settled `not_wanted`. A refused target (`DestinationOccupied` when two placements of one import share a path, `RootFolderMissing` for an unusable or slot-bound root, …) is settled under the reason policy without holding back the first target (see the DLD-084–DLD-086 note in `05-downloads.md`). TV season packs are Downloads whose targets are exactly their gain episodes (D30). They still place per episode through their own import worker and placement journal (`tv_pack_placements`). A season pack is grabbed from a season recommendation with `POST /api/v1/tv/season-searches/{jobId}/candidates/{candidateId}/grab` (`grabTVSeasonPack`), which evaluates the offer again, creates the Download with its gain targets and queues the submission; the submission worker hands a settled payload to the pack import. The TV grab transaction (EVL-093) commits a selected Usenet season pack or multi-episode release as the same kind of Download (`commitTVPackGrab`), without a season search or requester; a torrent pack is refused with `TVCommitUnsupported`. Code: `internal/app/import_targets.go`, `internal/platform/store/import_outcome.go`.
+_Status, EVL-090–091._ Media files and effects are recorded by target. A Usenet pack claims its gain episodes in one TitleSlot and journals each placement, including the retire set. The season candidate-grab API and the automatic grab path re-evaluate the offer before reservation. An import can skip a late non-gain target and record the remaining placements. See `TestTVUpgradeRSSPackGain`, `TestTVPackKeepsNonGainFiles` and `TestPackUpgradeJournalProcessReplay`.
 
 **EVL-091** (MUST) When a release is selected for a slot while a non-terminal Download of the same release identity already exists for the same Title in phase `submitting`, `downloading` or `extracting`, the grab transaction **MUST** attach new DownloadTargets to that Download instead of creating a second Download. In any later phase a new grab **MUST** be created. [OPN-116] _Source: D20; ACQ-133._
 
 **EVL-092** (MUST) A release selected for different Titles (for example a multi-title pack) **MUST** produce one grab per Title. _Source: derived from D20 and design/downloads.md §3.4 (targets per Title)._
+
+_Status._ The supported TV pack path partitions work by a single title and season. `TestTVUpgradeRSSPackGain` asserts the selected offer and its gain targets. Generic partitioning for sources with cross-title offers remains unverified.
 
 ### 3.16 Grab transaction (HA-safe)
 
@@ -409,6 +415,8 @@ Implementation (EVL-090): the first target of a movie or TV episode Download is 
 _Source: design/evaluation.md §3.16; D14; A4._
 
 **EVL-094** (MUST) If step 3 drops targets whose slot had other selectable candidates, or all targets are dropped, the transaction **MUST** commit only the remaining work and enqueue `pending.resolve` for the affected ItemSlots; evaluation **MUST NOT** retry the same decision more than once inline. _Source: design/evaluation.md §3.16._
+
+_Status._ `TestTVPackKeepsNonGainFiles` verifies that late non-gain placements settle with typed reasons and remaining placements import, without searching again for a skipped episode. `TestTVPackFailureQueuesOnlyWantedGains` covers per-target redownload and the recurrence guard after a pack failure. The generic `pending.resolve` contract for every dropped candidate remains partial.
 
 **EVL-095** (MUST) [P2, D36] On the IRC path the grab transaction **MUST** carry and check the IRC network lease fence token (ACQ-142), so a node that lost the lease cannot commit. Every other path relies on the version check alone. _Source: ACQ-142; A1._
 
