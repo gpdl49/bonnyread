@@ -90,10 +90,10 @@ func TestTVIdentityFold(t *testing.T) {
 				SetPath(fmt.Sprintf("series%d", i)).SetQualityProfileID(1).SetMonitored(i == 1).SaveX(ctx)
 			episode := lookupFixtureIdentity(t, db, "episode", pair.doc.Seasons[0].Episodes[0].Ref.ID)
 			slot := db.Catalog.ItemSlot.Create().SetItemID(*episode.ItemID).SetTitleSlotID(layout.ID).
-				SetSlotDefinitionID("fold-slot").SetMonitored(i == 1).SaveX(ctx)
+				SetSlotDefinitionID("fold-slot").SetMonitored(i == 1).SetSearchHold(i == 0).SaveX(ctx)
 			next := lookupFixtureIdentity(t, db, "episode", pair.doc.Seasons[0].Episodes[1].Ref.ID)
 			importSlots[pair.id] = db.Catalog.ItemSlot.Create().SetItemID(*next.ItemID).SetTitleSlotID(layout.ID).
-				SetSlotDefinitionID("fold-slot").SetMonitored(true).SaveX(ctx)
+				SetSlotDefinitionID("fold-slot").SetMonitored(true).SetSearchHold(i == 1).SaveX(ctx)
 			path := fmt.Sprintf("episode-%d.mkv", i)
 			if err := os.WriteFile(filepath.Join(root, path), []byte(path), 0600); err != nil {
 				t.Fatal(err)
@@ -103,6 +103,13 @@ func TestTVIdentityFold(t *testing.T) {
 			db.Catalog.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(slot.ID).ExecX(ctx)
 			slots[pair.id], paths[file.ID] = slot, path
 		}
+		db.Catalog.SlotDefinition.Create().SetID("fold-other").SetName("Other").SetMediaKind(slotdefinition.MediaKindTv).
+			SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("other").ExecX(ctx)
+		fromLayout := db.Catalog.TitleSlot.GetX(ctx, slots[from.ID].TitleSlotID)
+		otherLayout := db.Catalog.TitleSlot.Create().SetTitleID(fromLayout.TitleID).SetRootFolderID("fold-root").
+			SetSlotDefinitionID("fold-other").SetPath("other").SetQualityProfileID(1).SaveX(ctx)
+		unpaired := db.Catalog.ItemSlot.Create().SetItemID(importSlots[from.ID].ItemID).SetTitleSlotID(otherLayout.ID).
+			SetSlotDefinitionID("fold-other").SetMonitored(false).SetSearchHold(true).SaveX(ctx)
 		fromID := lookupFixtureIdentity(t, db, "series", "100")
 		seasonFrom := lookupFixtureIdentity(t, db, "season", "101")
 		intent := db.Catalog.Intent.Create().SetEntityID(from.ID).SetTargetKey(model.EntityTargetKey(from.ID)).
@@ -202,8 +209,16 @@ func TestTVIdentityFold(t *testing.T) {
 		}
 		episode := lookupFixtureIdentity(t, db, "episode", "202")
 		if got := db.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(*episode.ItemID)).OnlyX(ctx); got.ID != slots[from.ID].ID ||
-			!got.Monitored || got.Coverage != itemslot.CoverageComplete {
+			!got.Monitored || got.SearchHold || got.Coverage != itemslot.CoverageComplete {
 			t.Fatalf("surviving episode slot: %+v", got)
+		}
+		foldedSlot := db.Catalog.ItemSlot.GetX(ctx, importSlots[from.ID].ID)
+		if !foldedSlot.SearchHold || !foldedSlot.Monitored || foldedSlot.Coverage != itemslot.CoverageNone {
+			t.Fatalf("uncovered collision lost the hold: %+v", foldedSlot)
+		}
+		movedSlot := db.Catalog.ItemSlot.GetX(ctx, unpaired.ID)
+		if movedSlot.ItemID != foldedSlot.ItemID || !movedSlot.SearchHold || movedSlot.Monitored {
+			t.Fatalf("held slot did not move intact: %+v", movedSlot)
 		}
 		if id, err := downloadrow.DownloadItemID(ctx, db.Catalog, "active-episode"); err != nil || id != *lookupFixtureIdentity(t, db, "episode", "203").ItemID {
 			t.Fatalf("active episode target: %d, %v", id, err)
@@ -436,6 +451,14 @@ func TestTVIdentityChildRedirectPublishesSeriesRekey(t *testing.T) {
 				ctx := t.Context()
 				series, _ := seedIdentitySeries(t, db, 500, 2)
 				original := lookupFixtureIdentity(t, db, "episode", "502")
+				c := db.Catalog
+				owner := c.Title.Create().SetEntityID(series.ID).SetKind(title.KindSeries).SetMediaKind(title.MediaKindTv).SetSeriesType("standard").SaveX(ctx)
+				c.RootFolder.Create().SetID("follow-root").SetPath(t.TempDir()).SetMarker(uuid.New()).SetMediaKind(rootfolder.MediaKindTv).ExecX(ctx)
+				c.SlotDefinition.Create().SetID("follow-slot").SetName("Follow").SetMediaKind(slotdefinition.MediaKindTv).
+					SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("tv").SetDiscriminator("follow").ExecX(ctx)
+				c.TitleSlot.Create().SetTitleID(owner.ID).SetRootFolderID("follow-root").SetSlotDefinitionID("follow-slot").
+					SetPath("follow").SetQualityProfileID(1).ExecX(ctx)
+				c.Follow.Create().SetEntityID(series.ID).SetSlotDefinitionID("follow-slot").SetAdmission("all").SetMonitor("all").SetSearchOnAdd(true).ExecX(ctx)
 				season := model.TVCatalogSeason{TVDBID: 501, Number: 1, Title: "Season 1",
 					Episodes: []model.TVCatalogEpisode{{TVDBID: test.target, Number: 1, Title: "Episode 1"}}}
 				if test.keepSecond {
@@ -487,6 +510,10 @@ func TestTVIdentityChildRedirectPublishesSeriesRekey(t *testing.T) {
 				target := lookupFixtureIdentity(t, db, "episode", strconv.FormatInt(test.target, 10))
 				if *target.ItemID != *original.ItemID {
 					t.Fatal("the child redirect replaced the original episode row")
+				}
+				if c.ItemSlot.Query().ExistX(ctx) || c.SearchIntent.Query().ExistX(ctx) ||
+					c.Event.Query().Where(event.TypeEQ("late_members.appeared")).ExistX(ctx) {
+					t.Fatal("provider redirect was admitted to the follow again")
 				}
 			})
 		})

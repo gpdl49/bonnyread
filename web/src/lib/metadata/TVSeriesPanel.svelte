@@ -1,7 +1,7 @@
 <script lang="ts">
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
-  import { APIError, createAPI, describe, read, type Schema } from '$lib/api';
+  import { APIError, createAPI, describe, read, request, type Schema } from '$lib/api';
   import { canAccessTV, canAccessTVAcquisition } from '$lib/security/permissions';
   import TVDownloads from './TVDownloads.svelte';
   import TVEpisodeSearch from './TVEpisodeSearch.svelte';
@@ -35,7 +35,7 @@
   let matches = $state<Candidate[]>();
   let selection = $state<{ metadataId: string; message: string; candidates: Candidate[] }>();
   let resolvedIds = $state<Record<string, string>>({});
-  let busy = $state<'' | 'list' | 'search' | 'add' | 'details' | 'refresh' | 'monitor' | 'wanted' | 'series-type'>('');
+  let busy = $state<'' | 'list' | 'search' | 'add' | 'details' | 'refresh' | 'monitor' | 'wanted' | 'series-type' | 'search-again'>('');
   let catalogError = $state('');
   let actionError = $state('');
   let notice = $state('');
@@ -296,6 +296,30 @@
     await loadWanted();
   }
 
+  async function clearSearchHold(episode: Episode) {
+    if (!details || busy || !canSearch || !episode.itemSlotId) return;
+    const seriesId = details.series.id;
+    busy = 'search-again';
+    detailError = '';
+    detailNotice = '';
+    try {
+      await request(api.POST('/api/v1/library/item-slots/{itemSlotId}/search-again', {
+        params: { path: { itemSlotId: episode.itemSlotId } }, signal: requests.signal
+      }));
+      const updated = await read(api.GET('/api/v1/tv/series/{seriesId}', {
+        params: { path: { seriesId } }, signal: requests.signal
+      }));
+      if (details?.series.id === seriesId) showDetails(updated);
+      detailNotice = `Automatic search resumed for ${episode.title}.`;
+    } catch (cause) {
+      detailError = failure(cause);
+      return;
+    } finally {
+      busy = '';
+    }
+    await loadWanted();
+  }
+
   async function setMonitoring(episode: Episode) {
     if (!details || busy || !canUpdate || (!details.monitoringConfigured && !episode.monitored)) return;
     busy = 'monitor';
@@ -507,7 +531,8 @@
                     <div>
                       <div class="record-top">
                         <strong>{episode.title}</strong>
-                        {#if episode.wanted}<span class="pill" data-tone="warn">Wanted</span>
+                        {#if episode.searchHold}<span class="pill" data-tone="warn">Automatic search paused</span>
+                        {:else if episode.wanted}<span class="pill" data-tone="warn">Wanted</span>
                         {:else if episode.monitored}<span class="pill" data-tone="good">Monitored</span>{/if}
                       </div>
                       <p class="detail">
@@ -518,6 +543,10 @@
                       {#if coverage(episode)}<p class="detail">{coverage(episode)}</p>{/if}
                     </div>
                     <div class="episode-actions">
+                      {#if canSearch && episode.searchHold && episode.itemSlotId}
+                        <button type="button" class="button secondary" disabled={busy !== ''}
+                          onclick={() => clearSearchHold(episode)}>Resume automatic search</button>
+                      {/if}
                       {#if canSearch && details.monitoringConfigured && episode.wanted && searchable(season.number, episode)}
                         <button type="button" class="button secondary" disabled={busy !== '' || selectedEpisode?.id === episode.id}
                           aria-label={`Search releases for ${episodeLabel(daily, season.number, episode)} ${episode.title}`}

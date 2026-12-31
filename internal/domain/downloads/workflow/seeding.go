@@ -4,6 +4,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/library/roots"
 
 	"context"
+	"errors"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/downloads"
@@ -15,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // EnqueueSeed schedules the next retention evaluation for a torrent.
@@ -26,10 +28,14 @@ func EnqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay tim
 		}
 	}
 	items, err := downloadrow.DownloadItemIDs(ctx, tx.Catalog, row.ID)
-	if err != nil {
+	if err != nil && !(errors.Is(err, downloadrow.ErrDownloadTargetsMissing) && row.Detail == model.DownloadTitleRemoved) {
 		return err
 	}
-	_, err = enqueue(ctx, tx, Args{Action: "seed", ItemID: items[0], Target: row.ID,
+	var itemID int64
+	if len(items) > 0 {
+		itemID = items[0]
+	}
+	_, err = enqueue(ctx, tx, Args{Action: "seed", ItemID: itemID, Target: row.ID,
 		Owner: owner(), TorrentTarget: row.TorrentTarget}, delay)
 	return err
 }

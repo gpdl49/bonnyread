@@ -205,7 +205,11 @@ func (api *TVAPI) seriesDetailsReply(details library.TVSeriesDetails, err error)
 
 func tvEpisodeReply(row library.TVEpisode) gen.TVEpisode {
 	result := gen.TVEpisode{Id: row.ID, Title: row.Title, Number: row.Number, AbsoluteNumber: row.AbsoluteNumber,
-		AirDate: row.AirDate, ReleaseAt: row.ReleaseAt, Monitored: row.Monitored, Wanted: row.Wanted}
+		AirDate: row.AirDate, ReleaseAt: row.ReleaseAt, Monitored: row.Monitored, SearchHold: new(row.SearchHold), ItemSlotId: row.ItemSlotID, Wanted: row.Wanted}
+	if len(row.FileIDs) != 0 {
+		result.FileIds = &row.FileIDs
+	}
+
 	if row.Coverage != nil {
 		coverage := gen.TVEpisodeCoverage(*row.Coverage)
 		result.Coverage = &coverage

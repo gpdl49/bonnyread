@@ -171,6 +171,7 @@
   TestDependencyGraphDirections
   TestDependencyGraphPackageMetadata
   TestDependencyGraphParserImports
+  TestDetachedTorrentRemovesDataWithoutDeletingKeptFiles
   TestDisableRevokesCredentialsAndBumpsVersion
   TestDiscoveryListsOverHTTP
   TestDownloadContentCheckpoint
@@ -304,6 +305,7 @@
   TestMovieImportRetryQueuesRecordedCleanup
   TestMovieRequestsOverHTTP
   TestMovieResumesAfterClientRestore
+  TestMovieSearchHoldGatesQueueAndRSS
   TestMyRequestSlotsOverHTTP
   TestNZBFastAndTorrentOrphanCleanupBothHaveAVeto
   TestNZBFastCleanupKeepsSourceIfExtraPlacementMissing
@@ -485,6 +487,13 @@
   TestStagedRequestNotificationTemplates
   TestStartRunsHealthSchedules
   TestStoredWorkflowJobs
+  TestSupersessionMovieRaceAndPartition
+  TestSupersessionMovieTorrents
+  TestSupersessionPackDropsImportingTarget
+  TestSupersessionPackNotificationsAndFailure
+  TestSupersessionSurvivesProviderFold
+  TestSupersessionTVKeepsOtherTarget
+  TestSupersessionTVUsenet
   TestTOTPCodeChecksAreThrottled
   TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes
   TestTOTPMandatoryForOwnerWhenNotLoopbackOnly
@@ -566,6 +575,7 @@
   TestTVMonitoringRootRejectsOverlap
   TestTVNamingSchemesHTTP
   TestTVOpenAPIExposureMatchesLiveRoutes
+  TestTVPackBlockNotificationRetry
   TestTVPackBlockedRetryAcrossFold
   TestTVPackCompletionFencesAndRollback
   TestTVPackContentChecks
@@ -577,6 +587,7 @@
   TestTVPackImportStartupRecovery
   TestTVPackJournalDefersFold
   TestTVPackRechecksContentBeforeResumingSavedPlan
+  TestTVPackRefreshesRecordedEpisodes
   TestTVPackReservationStatusHTTP
   TestTVPackRetryImportCompetingHTTP
   TestTVPackRetryObservationHTTP
@@ -942,6 +953,7 @@
 [internal/domain/downloads]
   TestBlackholeMaximumAgeWaitsForRecovery
   TestClientSnapshotRecoveryUsesObservationClock
+  TestDetachedTitleHonoursSeedObligation
   TestDownloadHealthPhaseCeilings
   TestDownloadHealthRestartAndResolution
   TestDownloadHealthStartsUnknownClockOnFirstObservation
@@ -1296,6 +1308,11 @@
 [internal/domain/identity/oidc/oidctest]
 [internal/domain/importing]
   TestCaseOnlyFolderRenameReplaysEachCheckpoint
+  TestDeletionCheckpointChild
+  TestDeletionRecoversEachCheckpoint
+  TestDeletionRecoveryFailureDoesNotBlockRecyclePurge
+  TestDeletionRecoveryWaitsForLiveMutation
+  TestDeliberateFileDeletion
   TestImportJournalDoesNotLockRootWhileCopying
   TestImportJournalKeepsPolicyAfterRootMove
   TestLibraryMutationCompensatesPermanentFailure
@@ -1367,6 +1384,7 @@
   TestSingleMovieSidecars
   TestTVHints
 [internal/domain/library/lists]
+[internal/domain/library/monitoring]
 [internal/domain/library/movieavailability]
   TestMovieAvailabilityReleaseDatesAndFallback
 [internal/domain/library/probe]
@@ -1377,6 +1395,7 @@
   TestImportListValidation
   TestIntentTransitions
   TestListIntentReactivation
+  TestRemovePopulatedTitle
   TestRemoveTitle
   TestRetractImportLists
   TestTitlesWithoutActiveIntent
@@ -1834,6 +1853,7 @@
   TestIngestTVSeriesIsAtomic
   TestIngestTVSeriesRefusesChanges
   TestIngestTVSeriesRefusesMergedID
+  TestLateFollowMembersAreHeld
   TestNewTVTitleNeedsExplicitType
   TestPlannerChangeFeeds
   TestQueueTVSearch
@@ -1872,6 +1892,7 @@
   TestTVPackClaimRefusesCoveredGain
   TestTVPackGrabExclusionAndRollback
   TestTVPackGrabLogicalBackup
+  TestTVStubCompletionExpandsFollowWithoutLateHold
   TestTrackAndRefresh
   TestXEMPreservesPriorMappings
   TestXEMRejectsMappingAcrossRenumber
@@ -2083,6 +2104,7 @@
   TestNotificationScriptReceivesEnvelopeAndRestrictedEnvironment
   TestNotificationUsesAssignedProxyOverDefault
   TestNotificationWebhookRetryAndRestart
+  TestPackRefreshRetriesAfterRestart
   TestRefreshBatchedThroughRoute
   TestRefreshDrivers
   TestStagedRequestTemplateRendering
@@ -2219,6 +2241,7 @@
   TestEphemeralChangesSkipTheLog
   TestEvaluationUpgradeFrom6a2d30e
   TestExpandOnlyMigration
+  TestForeignKeyDeleteActions
   TestIdentitySettingsMigrationFromPreviousSchema
   TestImportOpMigrationPreservesInFlightLegacyEvidence
   TestIndexerMigrationFromSharedBase
@@ -2706,6 +2729,7 @@
 {"section":"settings.key","value":"recycle_bin_settings.id"}
 {"section":"settings.key","value":"recycle_bin_settings.path"}
 {"section":"settings.key","value":"recycle_bin_settings.retention_days"}
+{"section":"settings.key","value":"recycle_bin_settings.unmonitor_on_delete"}
 {"section":"settings.key","value":"recycle_bin_settings.updated_at"}
 {"section":"metrics.process","value":{"name":"bonnyread_acquisition_irc_announces_total","type":"COUNTER","help":"IRC announces handed off on this node by outcome: new, seen or failed (ACQ-140).","labels":["network","outcome"]}}
 {"section":"metrics.process","value":{"name":"bonnyread_acquisition_irc_network_up","type":"GAUGE","help":"1 while this node holds the IRC network's lease and is connected (ACQ-139).","labels":["network"]}}

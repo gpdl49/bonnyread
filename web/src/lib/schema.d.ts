@@ -2066,9 +2066,43 @@ export interface paths {
         post?: never;
         /**
          * Remove a Title from the library
-         * @description Removes the Title, its slots, follows and intents and withdraws its active requests (DOM-055). Files stay on disk as unmapped files; `deleteFiles=true` returns 409 `file_deletion_unsupported` until the import area can delete files. `exclude` also adds or widens an exclusion on the Title's node. A Title whose slots are referenced by downloads or pack grabs returns 409 `title_in_use`.
+         * @description Removes the Title, its slots, follows and intents and withdraws its active requests (DOM-055). Files stay on disk as unmapped files unless `deleteFiles=true` retires them through the recycle-bin policy. `exclude` also adds or widens an exclusion on the Title's node. An unfinished library import can return 409 `title_in_use`.
          */
         delete: operations["removeLibraryTitle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one movie or episode file */
+        delete: operations["deleteLibraryFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/item-slots/{itemSlotId}/search-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Allow automatic acquisition for a held library slot */
+        post: operations["clearLibrarySearchHold"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6504,6 +6538,12 @@ export interface components {
             episodes: components["schemas"]["TVEpisode"][];
         };
         TVEpisode: {
+            /** @description Automatic acquisition is paused for this slot. */
+            searchHold?: boolean;
+            /** Format: int64 */
+            itemSlotId?: number;
+            /** @description Present library files covering this episode in the displayed slot. */
+            fileIds?: number[];
             id: components["schemas"]["TVCatalogID"];
             title: string;
             number: number;
@@ -6697,6 +6737,10 @@ export interface components {
             itemId: string;
         };
         Item: {
+            /** @description Automatic acquisition is paused for this slot. */
+            searchHold?: boolean;
+            /** Format: int64 */
+            itemSlotId?: number;
             minimumAvailability?: components["schemas"]["MovieMinimumAvailability"];
             /** Format: date-time */
             availableOn?: string;
@@ -6714,6 +6758,8 @@ export interface components {
             files: components["schemas"]["MediaFile"][];
         };
         MediaFile: {
+            /** Format: int64 */
+            id?: number;
             /** @description Relative to the configured library root. */
             path: string;
             /** Format: int64 */
@@ -8277,7 +8323,7 @@ export interface components {
             /** @description The purged file's device, inode, size and modification time (recycle.purged). */
             contentKey?: string;
             /** @enum {string} */
-            reason?: "missing_from_disk";
+            reason?: "missing_from_disk" | "user_delete";
         };
         /** @description Published on the root_folders topic. */
         RootFolderEvent: {
@@ -9651,6 +9697,11 @@ export interface components {
             readonly version: number;
         };
         RecycleBinSettings: {
+            /**
+             * @description Unmonitor slots after an intentional deletion of their last file.
+             * @default false
+             */
+            unmonitorOnDelete: boolean;
             /** @description Absolute directory outside every root folder, ideally on the roots' filesystem so that retiring is a rename. Retired files keep their root-relative directory under <path>/<root id>/. Null disables the recycle bin: replaced files are deleted after the import is recorded. */
             path: string | null;
             /** @description Retired files are purged after this many days (default 7, OPN-125). */
@@ -10582,6 +10633,7 @@ export interface components {
             withdrawnBy?: string;
             /** Format: date-time */
             withdrawnAt?: string;
+            withdrawalReason?: string;
         };
         /** @description Progress of an approved request; absent in every other status. It never changes the status, and it is part of the ETag. fulfilled means that fulfilledAt is set. waiting ends without a decision, and blocked needs a change to the library or catalog, or a withdrawal; the job checks both again. stopped means that no job will fulfil the request unless retryUserRequest queues another. */
         RequestFulfilment: {
@@ -14284,6 +14336,51 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteLibraryFile: {
+        parameters: {
+            query?: {
+                /** @description Keep monitoring and allow acquisition after deletion. */
+                searchAgain?: boolean;
+            };
+            header?: never;
+            path: {
+                fileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    clearLibrarySearchHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemSlotId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Search hold cleared. */
             204: {
                 headers: {
                     [name: string]: unknown;

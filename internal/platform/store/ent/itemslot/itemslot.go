@@ -27,6 +27,8 @@ const (
 	FieldSlotDefinitionID = "slot_definition_id"
 	// FieldMonitored holds the string denoting the monitored field in the database.
 	FieldMonitored = "monitored"
+	// FieldSearchHold holds the string denoting the search_hold field in the database.
+	FieldSearchHold = "search_hold"
 	// FieldCoverage holds the string denoting the coverage field in the database.
 	FieldCoverage = "coverage"
 	// FieldVersion holds the string denoting the version field in the database.
@@ -75,6 +77,7 @@ var Columns = []string{
 	FieldTitleSlotID,
 	FieldSlotDefinitionID,
 	FieldMonitored,
+	FieldSearchHold,
 	FieldCoverage,
 	FieldVersion,
 	FieldTargetEditionID,
@@ -102,6 +105,8 @@ var (
 	SlotDefinitionIDValidator func(string) error
 	// DefaultMonitored holds the default value on creation for the "monitored" field.
 	DefaultMonitored bool
+	// DefaultSearchHold holds the default value on creation for the "search_hold" field.
+	DefaultSearchHold bool
 	// DefaultVersion holds the default value on creation for the "version" field.
 	DefaultVersion int
 	// VersionValidator is a validator for the "version" field. It is called by the builders before save.
@@ -173,6 +178,11 @@ func BySlotDefinitionID(opts ...sql.OrderTermOption) OrderOption {
 // ByMonitored orders the results by the monitored field.
 func ByMonitored(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMonitored, opts...).ToFunc()
+}
+
+// BySearchHold orders the results by the search_hold field.
+func BySearchHold(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSearchHold, opts...).ToFunc()
 }
 
 // ByCoverage orders the results by the coverage field.

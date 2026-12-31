@@ -15,7 +15,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river/rivertype"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
@@ -212,6 +214,13 @@ func TestTVEpisodeUpgradeReservedAcrossFold(t *testing.T) {
 		old := f.seedEpisodeFile("Season 1/"+tvUpgradeBaseline+".mkv", "WEBDL-720p")
 		now := time.Now()
 		offer := tvUpgradeOffer(f, pendinggrab.SourceRss, tvImportRelease+"-FOLD", now)
+		catalog.ItemSlot.UpdateOneID(f.slot.ID).SetSearchHold(true).ExecX(ctx)
+		held, err := offerEpisodeUpgrade(f, ctx, grabdecision.SourceRss, now, offer)
+		f.must(err)
+		if len(held.Grabbed) != 0 || catalog.Download.Query().ExistX(ctx) {
+			t.Fatalf("a held episode was upgraded automatically: %+v", held)
+		}
+		catalog.ItemSlot.UpdateOneID(f.slot.ID).SetSearchHold(false).ExecX(ctx)
 		res, err := offerEpisodeUpgrade(f, ctx, grabdecision.SourceRss, now, offer)
 		f.must(err)
 		if len(res.Grabbed) != 1 {
@@ -236,6 +245,14 @@ func TestTVEpisodeUpgradeReservedAcrossFold(t *testing.T) {
 		runTVAutomationJob(f, queuedTVAutomationJob(f, workflow.Args{}.Kind(), workflow.TVSubmitAction), &worker{app: f.app})
 		f.finish(tvImportFile)
 		f.run(workflow.TVObserveAction)
+		owner := httpapi.WithPrincipal(ctx, access.Principal{UserID: "fixture-owner", Grants: []string{"*"}})
+		if err := f.app.DeleteLibraryFile(owner, old.ID, false); !errors.Is(err, importing.ErrFileImporting) {
+			t.Fatalf("deletion did not wait for the upgrade: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(f.library, old.Path)); err != nil ||
+			catalog.CatalogFile.GetX(ctx, old.ID).QueryLinks().CountX(ctx) != 1 {
+			t.Fatalf("refused deletion changed the upgrade incumbent: %v", err)
+		}
 		f.run(workflow.TVImportAction)
 		f.want(download.PhaseImported, "library_file_recorded")
 		if _, err := catalog.CatalogFile.Get(ctx, old.ID); !ent.IsNotFound(err) {

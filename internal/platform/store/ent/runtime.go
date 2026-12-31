@@ -2033,14 +2033,18 @@ func init() {
 	itemslotDescMonitored := itemslotFields[6].Descriptor()
 	// itemslot.DefaultMonitored holds the default value on creation for the monitored field.
 	itemslot.DefaultMonitored = itemslotDescMonitored.Default.(bool)
+	// itemslotDescSearchHold is the schema descriptor for search_hold field.
+	itemslotDescSearchHold := itemslotFields[7].Descriptor()
+	// itemslot.DefaultSearchHold holds the default value on creation for the search_hold field.
+	itemslot.DefaultSearchHold = itemslotDescSearchHold.Default.(bool)
 	// itemslotDescVersion is the schema descriptor for version field.
-	itemslotDescVersion := itemslotFields[8].Descriptor()
+	itemslotDescVersion := itemslotFields[9].Descriptor()
 	// itemslot.DefaultVersion holds the default value on creation for the version field.
 	itemslot.DefaultVersion = itemslotDescVersion.Default.(int)
 	// itemslot.VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	itemslot.VersionValidator = itemslotDescVersion.Validators[0].(func(int) error)
 	// itemslotDescEditionLocked is the schema descriptor for edition_locked field.
-	itemslotDescEditionLocked := itemslotFields[10].Descriptor()
+	itemslotDescEditionLocked := itemslotFields[11].Descriptor()
 	// itemslot.DefaultEditionLocked holds the default value on creation for the edition_locked field.
 	itemslot.DefaultEditionLocked = itemslotDescEditionLocked.Default.(bool)
 	leaseFields := schema.Lease{}.Fields()
@@ -3439,8 +3443,12 @@ func init() {
 	recyclebinsettings.DefaultRetentionDays = recyclebinsettingsDescRetentionDays.Default.(int)
 	// recyclebinsettings.RetentionDaysValidator is a validator for the "retention_days" field. It is called by the builders before save.
 	recyclebinsettings.RetentionDaysValidator = recyclebinsettingsDescRetentionDays.Validators[0].(func(int) error)
+	// recyclebinsettingsDescUnmonitorOnDelete is the schema descriptor for unmonitor_on_delete field.
+	recyclebinsettingsDescUnmonitorOnDelete := recyclebinsettingsFields[3].Descriptor()
+	// recyclebinsettings.DefaultUnmonitorOnDelete holds the default value on creation for the unmonitor_on_delete field.
+	recyclebinsettings.DefaultUnmonitorOnDelete = recyclebinsettingsDescUnmonitorOnDelete.Default.(bool)
 	// recyclebinsettingsDescUpdatedAt is the schema descriptor for updated_at field.
-	recyclebinsettingsDescUpdatedAt := recyclebinsettingsFields[3].Descriptor()
+	recyclebinsettingsDescUpdatedAt := recyclebinsettingsFields[4].Descriptor()
 	// recyclebinsettings.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	recyclebinsettings.DefaultUpdatedAt = recyclebinsettingsDescUpdatedAt.Default.(func() time.Time)
 	// recyclebinsettingsDescID is the schema descriptor for id field.

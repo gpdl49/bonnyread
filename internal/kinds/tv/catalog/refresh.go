@@ -107,6 +107,8 @@ func RefreshTVSeriesWithVerdicts(ctx context.Context, db *store.Store, input mod
 		if fetchedAt.Before(tvFetchTime(applied)) {
 			return fmt.Errorf("%w: TVDB series %d", model.ErrTVRefreshStale, input.TVDBID)
 		}
+		// Apply provider verdicts before taking the membership snapshot. A
+		// redirected child in this snapshot is existing follow membership.
 		retiredSeasons := map[int64]int64{}
 		if err := verdicts.apply(ctx, tx, retiredSeasons, fetchedAt); err != nil {
 			return err
@@ -132,6 +134,10 @@ func RefreshTVSeriesWithVerdicts(ctx context.Context, db *store.Store, input mod
 			return err
 		}
 		if err := finishSeasonRedirects(ctx, tx, retiredSeasons); err != nil {
+			return err
+		}
+		hadMembers := row.CatalogState != entity.CatalogStateStub && len(refresh.episodes) != 0
+		if err := applyNewFollowMembers(ctx, tx, row.ID, refresh.delta.Seasons.Added, refresh.delta.Episodes.Added, hadMembers, fetchedAt); err != nil {
 			return err
 		}
 		if series, err = refresh.applySeries(ctx, input, fetchedAt); err != nil {

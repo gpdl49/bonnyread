@@ -107,13 +107,27 @@ func TestTVAutograbCommitsPack(t *testing.T) {
 		pack := tv.NewCandidate(managed.ManagedResultID(indexerID, key), indexerID, acquisition.Release{
 			Key: key, Title: name, Size: 4_500_000_000, Download: server.URL + "/getnzb/" + key + ".nzb", PublishedAt: now,
 		}, pendinggrab.SourceAutomatic, now)
-		var result tv.AutograbResult
-		if err := app.store.Transact(ctx, func(tx *store.Tx) error {
-			result, err = app.tvSearch().AutograbEpisode(ctx, tx, slots[0], grabdecision.SourceAutomatic, []tv.Candidate{pack}, now)
-			return err
-		}); err != nil {
-			t.Fatal(err)
+		grabPack := func() tv.AutograbResult {
+			t.Helper()
+			var result tv.AutograbResult
+			if err := app.store.Transact(ctx, func(tx *store.Tx) error {
+				var err error
+				result, err = app.tvSearch().AutograbEpisode(ctx, tx, slots[0], grabdecision.SourceAutomatic, []tv.Candidate{pack}, now)
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			return result
 		}
+		db.ItemSlot.UpdateOneID(slots[2]).SetSearchHold(true).ExecX(ctx)
+		if result := grabPack(); len(result.Grabbed) != 0 || db.Download.Query().ExistX(ctx) {
+			t.Fatalf("automatic pack acquired an episode on hold: %+v", result)
+		}
+		if !db.ItemSlot.GetX(ctx, slots[2]).SearchHold {
+			t.Fatal("the automatic grab cleared a held episode")
+		}
+		db.ItemSlot.UpdateOneID(slots[2]).SetSearchHold(false).ExecX(ctx)
+		result := grabPack()
 		if len(result.Grabbed) != 1 {
 			for _, d := range db.GrabDecision.Query().AllX(ctx) {
 				t.Logf("decision %s %s %v %+v", d.Title, d.Verdict, d.Codes, d.Findings)

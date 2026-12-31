@@ -32,6 +32,8 @@ type ItemSlot struct {
 	SlotDefinitionID string `json:"slot_definition_id,omitempty"`
 	// Monitored holds the value of the "monitored" field.
 	Monitored bool `json:"monitored,omitempty"`
+	// SearchHold holds the value of the "search_hold" field.
+	SearchHold bool `json:"search_hold,omitempty"`
 	// Coverage holds the value of the "coverage" field.
 	Coverage itemslot.Coverage `json:"coverage,omitempty"`
 	// Version holds the value of the "version" field.
@@ -97,7 +99,7 @@ func (*ItemSlot) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case itemslot.FieldMonitored, itemslot.FieldEditionLocked:
+		case itemslot.FieldMonitored, itemslot.FieldSearchHold, itemslot.FieldEditionLocked:
 			values[i] = new(sql.NullBool)
 		case itemslot.FieldID, itemslot.FieldItemID, itemslot.FieldTitleSlotID, itemslot.FieldVersion, itemslot.FieldTargetEditionID:
 			values[i] = new(sql.NullInt64)
@@ -161,6 +163,12 @@ func (_m *ItemSlot) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field monitored", values[i])
 			} else if value.Valid {
 				_m.Monitored = value.Bool
+			}
+		case itemslot.FieldSearchHold:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field search_hold", values[i])
+			} else if value.Valid {
+				_m.SearchHold = value.Bool
 			}
 		case itemslot.FieldCoverage:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -255,6 +263,9 @@ func (_m *ItemSlot) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("monitored=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Monitored))
+	builder.WriteString(", ")
+	builder.WriteString("search_hold=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SearchHold))
 	builder.WriteString(", ")
 	builder.WriteString("coverage=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Coverage))

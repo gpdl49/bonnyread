@@ -48,6 +48,20 @@ func (_u *ItemSlotUpdate) SetNillableMonitored(v *bool) *ItemSlotUpdate {
 	return _u
 }
 
+// SetSearchHold sets the "search_hold" field.
+func (_u *ItemSlotUpdate) SetSearchHold(v bool) *ItemSlotUpdate {
+	_u.mutation.SetSearchHold(v)
+	return _u
+}
+
+// SetNillableSearchHold sets the "search_hold" field if the given value is not nil.
+func (_u *ItemSlotUpdate) SetNillableSearchHold(v *bool) *ItemSlotUpdate {
+	if v != nil {
+		_u.SetSearchHold(*v)
+	}
+	return _u
+}
+
 // SetCoverage sets the "coverage" field.
 func (_u *ItemSlotUpdate) SetCoverage(v itemslot.Coverage) *ItemSlotUpdate {
 	_u.mutation.SetCoverage(v)
@@ -207,6 +221,9 @@ func (_u *ItemSlotUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Monitored(); ok {
 		_spec.SetField(itemslot.FieldMonitored, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.SearchHold(); ok {
+		_spec.SetField(itemslot.FieldSearchHold, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.Coverage(); ok {
 		_spec.SetField(itemslot.FieldCoverage, field.TypeEnum, value)
 	}
@@ -264,6 +281,20 @@ func (_u *ItemSlotUpdateOne) SetMonitored(v bool) *ItemSlotUpdateOne {
 func (_u *ItemSlotUpdateOne) SetNillableMonitored(v *bool) *ItemSlotUpdateOne {
 	if v != nil {
 		_u.SetMonitored(*v)
+	}
+	return _u
+}
+
+// SetSearchHold sets the "search_hold" field.
+func (_u *ItemSlotUpdateOne) SetSearchHold(v bool) *ItemSlotUpdateOne {
+	_u.mutation.SetSearchHold(v)
+	return _u
+}
+
+// SetNillableSearchHold sets the "search_hold" field if the given value is not nil.
+func (_u *ItemSlotUpdateOne) SetNillableSearchHold(v *bool) *ItemSlotUpdateOne {
+	if v != nil {
+		_u.SetSearchHold(*v)
 	}
 	return _u
 }
@@ -456,6 +487,9 @@ func (_u *ItemSlotUpdateOne) sqlSave(ctx context.Context) (_node *ItemSlot, err 
 	}
 	if value, ok := _u.mutation.Monitored(); ok {
 		_spec.SetField(itemslot.FieldMonitored, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.SearchHold(); ok {
+		_spec.SetField(itemslot.FieldSearchHold, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Coverage(); ok {
 		_spec.SetField(itemslot.FieldCoverage, field.TypeEnum, value)

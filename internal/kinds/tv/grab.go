@@ -10,8 +10,10 @@ import (
 	torrenttransport "github.com/gpdl49/bonnyread/internal/domain/downloads/torrent"
 
 	"context"
+
 	"encoding/hex"
 	"errors"
+	"github.com/gpdl49/bonnyread/internal/domain/library/monitoring"
 	"net/http"
 	"net/url"
 	"slices"
@@ -61,6 +63,9 @@ func (s *Search) GrabRelease(ctx context.Context, tx *store.Tx, search *ent.TVSe
 	}
 	if err := s.revalidateTVGrab(ctx, tx.Catalog, slot, candidate, indexerID); err != nil {
 		return s.refuseEpisodeGrab(ctx, tx, slot, err)
+	}
+	if err := monitoring.ClearSearchHold(ctx, tx, slot.ID); err != nil {
+		return nil, err
 	}
 	row, job, _, err := s.reserveEpisodeGrab(ctx, tx, slot.ID, candidate, owner, nil)
 	if err != nil {

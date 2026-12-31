@@ -56038,6 +56038,7 @@ type IntentMutation struct {
 	addquota_units         *int
 	list_entry_ref         *string
 	decline_reason         *string
+	withdrawal_reason      *string
 	decided_at             *time.Time
 	withdrawn_at           *time.Time
 	fulfilled_at           *time.Time
@@ -56882,6 +56883,55 @@ func (m *IntentMutation) DeclineReasonCleared() bool {
 func (m *IntentMutation) ResetDeclineReason() {
 	m.decline_reason = nil
 	delete(m.clearedFields, intent.FieldDeclineReason)
+}
+
+// SetWithdrawalReason sets the "withdrawal_reason" field.
+func (m *IntentMutation) SetWithdrawalReason(s string) {
+	m.withdrawal_reason = &s
+}
+
+// WithdrawalReason returns the value of the "withdrawal_reason" field in the mutation.
+func (m *IntentMutation) WithdrawalReason() (r string, exists bool) {
+	v := m.withdrawal_reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWithdrawalReason returns the old "withdrawal_reason" field's value of the Intent entity.
+// If the Intent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IntentMutation) OldWithdrawalReason(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWithdrawalReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWithdrawalReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWithdrawalReason: %w", err)
+	}
+	return oldValue.WithdrawalReason, nil
+}
+
+// ClearWithdrawalReason clears the value of the "withdrawal_reason" field.
+func (m *IntentMutation) ClearWithdrawalReason() {
+	m.withdrawal_reason = nil
+	m.clearedFields[intent.FieldWithdrawalReason] = struct{}{}
+}
+
+// WithdrawalReasonCleared returns if the "withdrawal_reason" field was cleared in this mutation.
+func (m *IntentMutation) WithdrawalReasonCleared() bool {
+	_, ok := m.clearedFields[intent.FieldWithdrawalReason]
+	return ok
+}
+
+// ResetWithdrawalReason resets all changes to the "withdrawal_reason" field.
+func (m *IntentMutation) ResetWithdrawalReason() {
+	m.withdrawal_reason = nil
+	delete(m.clearedFields, intent.FieldWithdrawalReason)
 }
 
 // SetDecidedAt sets the "decided_at" field.
@@ -57819,7 +57869,7 @@ func (m *IntentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IntentMutation) Fields() []string {
-	fields := make([]string, 0, 28)
+	fields := make([]string, 0, 29)
 	if m.created_at != nil {
 		fields = append(fields, intent.FieldCreatedAt)
 	}
@@ -57870,6 +57920,9 @@ func (m *IntentMutation) Fields() []string {
 	}
 	if m.decline_reason != nil {
 		fields = append(fields, intent.FieldDeclineReason)
+	}
+	if m.withdrawal_reason != nil {
+		fields = append(fields, intent.FieldWithdrawalReason)
 	}
 	if m.decided_at != nil {
 		fields = append(fields, intent.FieldDecidedAt)
@@ -57946,6 +57999,8 @@ func (m *IntentMutation) Field(name string) (ent.Value, bool) {
 		return m.ListEntryRef()
 	case intent.FieldDeclineReason:
 		return m.DeclineReason()
+	case intent.FieldWithdrawalReason:
+		return m.WithdrawalReason()
 	case intent.FieldDecidedAt:
 		return m.DecidedAt()
 	case intent.FieldWithdrawnAt:
@@ -58011,6 +58066,8 @@ func (m *IntentMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldListEntryRef(ctx)
 	case intent.FieldDeclineReason:
 		return m.OldDeclineReason(ctx)
+	case intent.FieldWithdrawalReason:
+		return m.OldWithdrawalReason(ctx)
 	case intent.FieldDecidedAt:
 		return m.OldDecidedAt(ctx)
 	case intent.FieldWithdrawnAt:
@@ -58161,6 +58218,13 @@ func (m *IntentMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDeclineReason(v)
 		return nil
+	case intent.FieldWithdrawalReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWithdrawalReason(v)
+		return nil
 	case intent.FieldDecidedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -58301,6 +58365,9 @@ func (m *IntentMutation) ClearedFields() []string {
 	if m.FieldCleared(intent.FieldDeclineReason) {
 		fields = append(fields, intent.FieldDeclineReason)
 	}
+	if m.FieldCleared(intent.FieldWithdrawalReason) {
+		fields = append(fields, intent.FieldWithdrawalReason)
+	}
 	if m.FieldCleared(intent.FieldDecidedAt) {
 		fields = append(fields, intent.FieldDecidedAt)
 	}
@@ -58365,6 +58432,9 @@ func (m *IntentMutation) ClearField(name string) error {
 		return nil
 	case intent.FieldDeclineReason:
 		m.ClearDeclineReason()
+		return nil
+	case intent.FieldWithdrawalReason:
+		m.ClearWithdrawalReason()
 		return nil
 	case intent.FieldDecidedAt:
 		m.ClearDecidedAt()
@@ -58457,6 +58527,9 @@ func (m *IntentMutation) ResetField(name string) error {
 		return nil
 	case intent.FieldDeclineReason:
 		m.ResetDeclineReason()
+		return nil
+	case intent.FieldWithdrawalReason:
+		m.ResetWithdrawalReason()
 		return nil
 	case intent.FieldDecidedAt:
 		m.ResetDecidedAt()
@@ -64887,6 +64960,7 @@ type ItemSlotMutation struct {
 	created_at             *time.Time
 	updated_at             *time.Time
 	monitored              *bool
+	search_hold            *bool
 	coverage               *itemslot.Coverage
 	version                *int
 	addversion             *int
@@ -65225,6 +65299,42 @@ func (m *ItemSlotMutation) ResetMonitored() {
 	m.monitored = nil
 }
 
+// SetSearchHold sets the "search_hold" field.
+func (m *ItemSlotMutation) SetSearchHold(b bool) {
+	m.search_hold = &b
+}
+
+// SearchHold returns the value of the "search_hold" field in the mutation.
+func (m *ItemSlotMutation) SearchHold() (r bool, exists bool) {
+	v := m.search_hold
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSearchHold returns the old "search_hold" field's value of the ItemSlot entity.
+// If the ItemSlot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ItemSlotMutation) OldSearchHold(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSearchHold is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSearchHold requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSearchHold: %w", err)
+	}
+	return oldValue.SearchHold, nil
+}
+
+// ResetSearchHold resets all changes to the "search_hold" field.
+func (m *ItemSlotMutation) ResetSearchHold() {
+	m.search_hold = nil
+}
+
 // SetCoverage sets the "coverage" field.
 func (m *ItemSlotMutation) SetCoverage(i itemslot.Coverage) {
 	m.coverage = &i
@@ -65538,7 +65648,7 @@ func (m *ItemSlotMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ItemSlotMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.created_at != nil {
 		fields = append(fields, itemslot.FieldCreatedAt)
 	}
@@ -65556,6 +65666,9 @@ func (m *ItemSlotMutation) Fields() []string {
 	}
 	if m.monitored != nil {
 		fields = append(fields, itemslot.FieldMonitored)
+	}
+	if m.search_hold != nil {
+		fields = append(fields, itemslot.FieldSearchHold)
 	}
 	if m.coverage != nil {
 		fields = append(fields, itemslot.FieldCoverage)
@@ -65589,6 +65702,8 @@ func (m *ItemSlotMutation) Field(name string) (ent.Value, bool) {
 		return m.SlotDefinitionID()
 	case itemslot.FieldMonitored:
 		return m.Monitored()
+	case itemslot.FieldSearchHold:
+		return m.SearchHold()
 	case itemslot.FieldCoverage:
 		return m.Coverage()
 	case itemslot.FieldVersion:
@@ -65618,6 +65733,8 @@ func (m *ItemSlotMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldSlotDefinitionID(ctx)
 	case itemslot.FieldMonitored:
 		return m.OldMonitored(ctx)
+	case itemslot.FieldSearchHold:
+		return m.OldSearchHold(ctx)
 	case itemslot.FieldCoverage:
 		return m.OldCoverage(ctx)
 	case itemslot.FieldVersion:
@@ -65676,6 +65793,13 @@ func (m *ItemSlotMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetMonitored(v)
+		return nil
+	case itemslot.FieldSearchHold:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSearchHold(v)
 		return nil
 	case itemslot.FieldCoverage:
 		v, ok := value.(itemslot.Coverage)
@@ -65807,6 +65931,9 @@ func (m *ItemSlotMutation) ResetField(name string) error {
 		return nil
 	case itemslot.FieldMonitored:
 		m.ResetMonitored()
+		return nil
+	case itemslot.FieldSearchHold:
+		m.ResetSearchHold()
 		return nil
 	case itemslot.FieldCoverage:
 		m.ResetCoverage()
@@ -106089,17 +106216,18 @@ func (m *RateLimitUsageMutation) ResetEdge(name string) error {
 // RecycleBinSettingsMutation represents an operation that mutates the RecycleBinSettings nodes in the graph.
 type RecycleBinSettingsMutation struct {
 	config
-	op                Op
-	typ               string
-	id                *string
-	_path             *string
-	retention_days    *int
-	addretention_days *int
-	updated_at        *time.Time
-	clearedFields     map[string]struct{}
-	done              bool
-	oldValue          func(context.Context) (*RecycleBinSettings, error)
-	predicates        []predicate.RecycleBinSettings
+	op                  Op
+	typ                 string
+	id                  *string
+	_path               *string
+	retention_days      *int
+	addretention_days   *int
+	unmonitor_on_delete *bool
+	updated_at          *time.Time
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*RecycleBinSettings, error)
+	predicates          []predicate.RecycleBinSettings
 }
 
 var _ ent.Mutation = (*RecycleBinSettingsMutation)(nil)
@@ -106311,6 +106439,42 @@ func (m *RecycleBinSettingsMutation) ResetRetentionDays() {
 	m.addretention_days = nil
 }
 
+// SetUnmonitorOnDelete sets the "unmonitor_on_delete" field.
+func (m *RecycleBinSettingsMutation) SetUnmonitorOnDelete(b bool) {
+	m.unmonitor_on_delete = &b
+}
+
+// UnmonitorOnDelete returns the value of the "unmonitor_on_delete" field in the mutation.
+func (m *RecycleBinSettingsMutation) UnmonitorOnDelete() (r bool, exists bool) {
+	v := m.unmonitor_on_delete
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUnmonitorOnDelete returns the old "unmonitor_on_delete" field's value of the RecycleBinSettings entity.
+// If the RecycleBinSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RecycleBinSettingsMutation) OldUnmonitorOnDelete(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUnmonitorOnDelete is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUnmonitorOnDelete requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUnmonitorOnDelete: %w", err)
+	}
+	return oldValue.UnmonitorOnDelete, nil
+}
+
+// ResetUnmonitorOnDelete resets all changes to the "unmonitor_on_delete" field.
+func (m *RecycleBinSettingsMutation) ResetUnmonitorOnDelete() {
+	m.unmonitor_on_delete = nil
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (m *RecycleBinSettingsMutation) SetUpdatedAt(t time.Time) {
 	m.updated_at = &t
@@ -106381,12 +106545,15 @@ func (m *RecycleBinSettingsMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RecycleBinSettingsMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 4)
 	if m._path != nil {
 		fields = append(fields, recyclebinsettings.FieldPath)
 	}
 	if m.retention_days != nil {
 		fields = append(fields, recyclebinsettings.FieldRetentionDays)
+	}
+	if m.unmonitor_on_delete != nil {
+		fields = append(fields, recyclebinsettings.FieldUnmonitorOnDelete)
 	}
 	if m.updated_at != nil {
 		fields = append(fields, recyclebinsettings.FieldUpdatedAt)
@@ -106403,6 +106570,8 @@ func (m *RecycleBinSettingsMutation) Field(name string) (ent.Value, bool) {
 		return m.Path()
 	case recyclebinsettings.FieldRetentionDays:
 		return m.RetentionDays()
+	case recyclebinsettings.FieldUnmonitorOnDelete:
+		return m.UnmonitorOnDelete()
 	case recyclebinsettings.FieldUpdatedAt:
 		return m.UpdatedAt()
 	}
@@ -106418,6 +106587,8 @@ func (m *RecycleBinSettingsMutation) OldField(ctx context.Context, name string) 
 		return m.OldPath(ctx)
 	case recyclebinsettings.FieldRetentionDays:
 		return m.OldRetentionDays(ctx)
+	case recyclebinsettings.FieldUnmonitorOnDelete:
+		return m.OldUnmonitorOnDelete(ctx)
 	case recyclebinsettings.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
 	}
@@ -106442,6 +106613,13 @@ func (m *RecycleBinSettingsMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRetentionDays(v)
+		return nil
+	case recyclebinsettings.FieldUnmonitorOnDelete:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUnmonitorOnDelete(v)
 		return nil
 	case recyclebinsettings.FieldUpdatedAt:
 		v, ok := value.(time.Time)
@@ -106528,6 +106706,9 @@ func (m *RecycleBinSettingsMutation) ResetField(name string) error {
 		return nil
 	case recyclebinsettings.FieldRetentionDays:
 		m.ResetRetentionDays()
+		return nil
+	case recyclebinsettings.FieldUnmonitorOnDelete:
+		m.ResetUnmonitorOnDelete()
 		return nil
 	case recyclebinsettings.FieldUpdatedAt:
 		m.ResetUpdatedAt()

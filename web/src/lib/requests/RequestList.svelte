@@ -43,6 +43,7 @@
         {#if request.searchOnFulfil}<p class="detail">{request.mediaKind === 'movie' ? 'Searches for the movie when fulfilled.' : 'Searches aired regular episodes when fulfilled and downloads matching releases.'}</p>{/if}
         {#if request.fulfilment?.reason}<p class="detail">{fulfilmentReasons[request.fulfilment.reason]}</p>{/if}
         {#if request.fulfilledAt}<p class="detail">Fulfilled <time datetime={request.fulfilledAt}>{time(request.fulfilledAt)}</time></p>{/if}
+        {#if request.status === 'withdrawn' && request.withdrawalReason}<p class="detail">{request.withdrawalReason}</p>{/if}
         {#if request.status === 'declined' && request.declineReason}<p class="detail">Reason: {request.declineReason}</p>{/if}
         {#if request.withdrawnAt}<p class="detail">Withdrawn <time datetime={request.withdrawnAt}>{time(request.withdrawnAt)}</time></p>{/if}
         {#if highlight.includes(request.id)}<p class="detail">Overlaps the seasons you selected.</p>{/if}

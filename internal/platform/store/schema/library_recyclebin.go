@@ -20,6 +20,7 @@ func (RecycleBinSettings) Fields() []ent.Field {
 		// retired file is deleted after its replacement is recorded.
 		field.String("path").Optional().Nillable(),
 		field.Int("retention_days").Positive().Default(7),
+		field.Bool("unmonitor_on_delete").Default(false),
 		field.Time("updated_at").Default(time.Now),
 	}
 }

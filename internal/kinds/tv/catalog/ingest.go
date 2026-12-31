@@ -59,7 +59,7 @@ func IngestTVSeries(ctx context.Context, db *store.Store, input model.TVCatalogS
 		if err != nil {
 			return fmt.Errorf("TVDB series %d: %w", input.TVDBID, err)
 		}
-		if err := addTVStructure(ctx, tx, series, seasons); err != nil {
+		if _, err := addTVStructure(ctx, tx, series, seasons); err != nil {
 			return err
 		}
 		return addIMDbSeriesLink(ctx, tx, series.ID, input.IMDbID)
@@ -70,28 +70,37 @@ func IngestTVSeries(ctx context.Context, db *store.Store, input model.TVCatalogS
 	return series, created, nil
 }
 
-func addTVStructure(ctx context.Context, tx *store.Tx, series *ent.Entity, seasons []resolvedTVSeason) error {
+func addTVStructure(ctx context.Context, tx *store.Tx, series *ent.Entity, seasons []resolvedTVSeason) (TVRefreshDelta, error) {
+	var added TVRefreshDelta
 	for _, season := range seasons {
 		row, err := catalogrow.CreateTVSeason(ctx, tx.Catalog, series, season.TVSeasonInput)
 		if err != nil {
-			return fmt.Errorf("TVDB season %d: %w", season.TVDBID, err)
+			return added, fmt.Errorf("TVDB season %d: %w", season.TVDBID, err)
 		}
+		addTVRow(&added.Seasons.Added, row.ID)
 		for _, episode := range season.episodes {
-			if _, err := catalogrow.CreateTVEpisode(ctx, tx.Catalog, row, episode); err != nil {
-				return fmt.Errorf("TVDB episode %d: %w", episode.TVDBID, err)
+			info, err := catalogrow.CreateTVEpisode(ctx, tx.Catalog, row, episode)
+			if err != nil {
+				return added, fmt.Errorf("TVDB episode %d: %w", episode.TVDBID, err)
 			}
+			addTVRow(&added.Episodes.Added, info.ID)
 		}
 	}
-	return nil
+	return added, nil
 }
 
 func completeTVStub(ctx context.Context, tx *store.Tx, series *ent.Entity, input model.TVCatalogSeries, seasons []resolvedTVSeason) error {
 	refresh := &tvRefresh{tx: tx, series: series}
-	row, err := refresh.applySeries(ctx, input, time.Now())
+	now := time.Now()
+	row, err := refresh.applySeries(ctx, input, now)
 	if err != nil {
 		return err
 	}
-	if err := addTVStructure(ctx, tx, row, seasons); err != nil {
+	added, err := addTVStructure(ctx, tx, row, seasons)
+	if err != nil {
+		return err
+	}
+	if err := applyNewFollowMembers(ctx, tx, row.ID, added.Seasons.Added, added.Episodes.Added, false, now); err != nil {
 		return err
 	}
 	*series = *row

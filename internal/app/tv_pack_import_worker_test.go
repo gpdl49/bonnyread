@@ -26,6 +26,7 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
@@ -136,6 +137,14 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 		// after all its catalog writes, before the surrounding Tx commits.
 		f.must(work.Apply(f.workCtx, journal[0].ID, false))
 		f.must(work.Apply(f.workCtx, journal[0].ID, true))
+		firstFile := db.CatalogFile.GetX(ctx, *db.TVPackPlacement.GetX(ctx, journal[0].ID).FileID)
+		if err := f.app.DeleteLibraryFile(ctx, firstFile.ID, false); !errors.Is(err, importing.ErrFileImporting) {
+			t.Fatalf("file in a partially recorded pack was deletable: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(f.library, firstFile.Path)); err != nil ||
+			db.CatalogFile.GetX(ctx, firstFile.ID).QueryLinks().CountX(ctx) != 2 {
+			t.Fatalf("refused deletion changed the pack file: %v", err)
+		}
 		last := journal[1]
 		rolledBack := errors.New("synthetic rollback")
 		attempt, err := work.PreparePlacement(ctx, last.ID)

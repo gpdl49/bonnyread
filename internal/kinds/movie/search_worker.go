@@ -39,6 +39,16 @@ func (work searchAttempt) search(ctx context.Context) error {
 	if !movie.Monitored {
 		return river.JobCancel(work.service.refusals.AdoptedReadOnly())
 	}
+	// A user search clears the hold before enqueueing. A hold at execution
+	// time belongs to a later deletion, or to a search queued by a request.
+	if movie.SearchHold {
+		return work.complete(ctx, func(tx *store.Tx) error {
+			if err := tx.Catalog.Search.UpdateOneID(work.job.Args.Target).SetState("failed").Exec(ctx); err != nil {
+				return err
+			}
+			return managed.SearchCompleted(ctx, tx, work.job.Args.Target, "search_hold")
+		})
+	}
 	if work.job.Args.Automatic {
 		now := work.service.clock()
 		status, err := movieavailability.ForItem(ctx, work.service.store.Catalog, movie.ID, movie.TitleSlotID, now)

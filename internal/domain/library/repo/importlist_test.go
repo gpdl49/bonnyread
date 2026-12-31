@@ -317,8 +317,7 @@ func TestRetractImportLists(t *testing.T) {
 }
 
 // Removing a Title keeps its files unmapped, withdraws its requests, deletes
-// its follows and intents and can add an exclusion (DOM-055); download
-// history blocks removal.
+// its follows and intents, detaches downloads and can add an exclusion (DOM-055).
 func TestRemoveTitle(t *testing.T) {
 	eachTVAcquisitionEngine(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx := t.Context()
@@ -345,12 +344,6 @@ func TestRemoveTitle(t *testing.T) {
 			c.DownloadTarget.Create().SetDownloadID("d1").SetItemID(f.movie.ID).SetSlotDefinitionID(f.movieSlot).SetItemSlotID(slot.ID).SaveX(ctx)
 		}
 		if err != nil {
-			t.Fatal(err)
-		}
-		if err := remove(RemoveTitleOptions{KeepFiles: true, Actor: "alice"}); !errors.Is(err, ErrTitleInUse) {
-			t.Fatalf("in use = %v", err)
-		}
-		if _, err := f.store.State.DB.ExecContext(ctx, "DELETE FROM download_targets; DELETE FROM downloads"); err != nil {
 			t.Fatal(err)
 		}
 		if err := remove(RemoveTitleOptions{KeepFiles: true, Exclude: true, Actor: "alice", Now: time.Now()}); err != nil {

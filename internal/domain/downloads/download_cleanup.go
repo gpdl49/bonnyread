@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // The client_cleanup job removes an NZBFast item after an import, a failure or
@@ -219,6 +220,12 @@ func (work *CleanupAttempt) recordCleanup(ctx context.Context, row *ent.Download
 		if err != nil {
 			return err
 		}
+		if updated.Detail == model.DownloadTitleRemoved && updated.Retention == download.RetentionRemoved {
+			if err := tx.Catalog.Download.DeleteOne(updated).Exec(ctx); err != nil {
+				return err
+			}
+			return work.publishActivity(ctx, tx, updated.ID, updated.Version)
+		}
 		if work.tv {
 			return work.publishTV(ctx, tx, updated)
 		}
@@ -260,6 +267,9 @@ func (work *CleanupAttempt) findUnacknowledgedTorrent(ctx context.Context, row *
 		if row.Detail == DetailSuperseded && row.Removal != nil {
 			return work.recordCleanup(ctx, row, func(update *ent.DownloadUpdateOne) { update.ClearRemoval() })
 		}
+		if row.Detail == model.DownloadTitleRemoved && !ambiguous {
+			return work.recordCleanup(ctx, row, func(update *ent.DownloadUpdateOne) { update.SetRetention(download.RetentionRemoved) })
+		}
 		if row.RetentionDetail == DetailClientTargetChanged {
 			return work.recordCleanup(ctx, row, func(update *ent.DownloadUpdateOne) { update.ClearRetentionDetail() })
 		}
@@ -295,7 +305,7 @@ func (cleanup *Cleanup) Register(register func(string, time.Duration, func(conte
 				download.Or(
 					download.And(download.RetentionEQ(download.RetentionActive), download.RemovalNotNil(),
 						download.Or(download.TorrentTargetIsNil(), download.TorrentTargetEQ(""))),
-					download.And(download.RetentionDetailEQ(DetailClientTargetChanged),
+					download.And(download.Or(download.RetentionDetailEQ(DetailClientTargetChanged), download.DetailEQ(model.DownloadTitleRemoved)),
 						download.AddIntent(true), download.TorrentTargetNotNil(), download.TorrentTargetNEQ(""),
 						download.Or(download.ClientIDIsNil(), download.ClientIDEQ(""))),
 				)).All(ctx)

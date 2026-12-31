@@ -149,6 +149,7 @@ function dashboardReads(principal) {
 function needsIdempotency(path, method) {
   return method === 'POST' &&
     path !== '/api/v1/auth/login' &&
+    path !== '/api/v1/library/item-slots/17/search-again' &&
     path !== '/api/v1/metadata/relink' &&
     path !== '/api/v1/library/adoption/scan' &&
     path !== '/api/v1/library/adoption/confirm';
@@ -160,6 +161,7 @@ function fixture(base, live, role) {
   let sequence = 0;
   let stream;
   let monitored = false;
+  let searchHold = true;
   let downloads = [];
   let files = [];
   let sessionActive = true;
@@ -343,7 +345,7 @@ function fixture(base, live, role) {
       return json({ ...relinkPreview, applied: apply });
     }
     if (path === '/api/v1/items') {
-      const item = { id: itemId, title, year: 2024, slot: '1080p', monitored, files };
+      const item = { id: itemId, title, year: 2024, slot: '1080p', monitored, searchHold, itemSlotId: 17, files };
       if (request.method === 'POST') {
         assert.deepEqual(await body(), { metadataId: 'fixture:lantern-harbor' });
         monitored = true;
@@ -352,6 +354,10 @@ function fixture(base, live, role) {
       const items = [...adoptedItems];
       if (monitored) items.unshift(item);
       return json({ items, nextCursor: null });
+    }
+    if (path === '/api/v1/library/item-slots/17/search-again' && request.method === 'POST') {
+      searchHold = false;
+      return response.writeHead(204).end();
     }
     if (path === '/api/v1/library/adoption/scan' && request.method === 'POST') {
       return json({
@@ -571,6 +577,10 @@ try {
     await page.getByText('Adopted Twin Titles in place.', { exact: true }).waitFor();
     await page.locator('#files').getByText('Twin Titles (2020)/Twin Titles.mkv', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Monitor Lantern Harbor' }).click();
+    const resume = page.getByRole('button', { name: 'Resume automatic search' });
+    await resume.click();
+    await page.getByText('Automatic search resumed.', { exact: true }).waitFor();
+    assert.equal(await resume.count(), 0);
     const search = page.getByRole('button', { name: 'Search releases' });
     await search.click();
     await page.getByText('Indexer temporarily unavailable.').waitFor();

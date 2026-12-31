@@ -49,6 +49,8 @@ const (
 	FieldListEntryRef = "list_entry_ref"
 	// FieldDeclineReason holds the string denoting the decline_reason field in the database.
 	FieldDeclineReason = "decline_reason"
+	// FieldWithdrawalReason holds the string denoting the withdrawal_reason field in the database.
+	FieldWithdrawalReason = "withdrawal_reason"
 	// FieldDecidedAt holds the string denoting the decided_at field in the database.
 	FieldDecidedAt = "decided_at"
 	// FieldWithdrawnAt holds the string denoting the withdrawn_at field in the database.
@@ -185,6 +187,7 @@ var Columns = []string{
 	FieldQuotaUnits,
 	FieldListEntryRef,
 	FieldDeclineReason,
+	FieldWithdrawalReason,
 	FieldDecidedAt,
 	FieldWithdrawnAt,
 	FieldFulfilledAt,
@@ -400,6 +403,11 @@ func ByListEntryRef(opts ...sql.OrderTermOption) OrderOption {
 // ByDeclineReason orders the results by the decline_reason field.
 func ByDeclineReason(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeclineReason, opts...).ToFunc()
+}
+
+// ByWithdrawalReason orders the results by the withdrawal_reason field.
+func ByWithdrawalReason(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWithdrawalReason, opts...).ToFunc()
 }
 
 // ByDecidedAt orders the results by the decided_at field.

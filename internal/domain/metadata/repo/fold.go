@@ -253,8 +253,9 @@ func foldItem(ctx context.Context, tx *store.Tx, from, to int64, at time.Time, s
 		if olderRow(row.CreatedAt, row.ID, kept.CreatedAt, kept.ID) {
 			row, kept = kept, row
 		}
-		if row.Monitored && !kept.Monitored {
-			if err := kept.Update().SetMonitored(true).Exec(ctx); err != nil {
+		if row.Monitored && !kept.Monitored || row.SearchHold && !kept.SearchHold {
+			if err := kept.Update().SetMonitored(kept.Monitored || row.Monitored).
+				SetSearchHold(kept.SearchHold || row.SearchHold).Exec(ctx); err != nil {
 				return err
 			}
 		}
@@ -320,10 +321,14 @@ func foldItem(ctx context.Context, tx *store.Tx, from, to int64, at time.Time, s
 	if err := MoveIdentities(ctx, tx, "item", from, to, at); err != nil {
 		return err
 	}
-	if _, err := foldExec(ctx, tx, `UPDATE item_slots AS s SET coverage = CASE WHEN EXISTS (
-		SELECT 1 FROM catalog_file_links l JOIN catalog_files f ON l.file_id = f.id
-		WHERE l.item_slot_id = s.id AND f.state = 'present') THEN 'complete' ELSE 'none' END
-		WHERE s.item_id = ?`, to); err != nil {
+	if _, err := foldExec(ctx, tx, `WITH covered_slots AS (
+		SELECT l.item_slot_id FROM catalog_file_links l JOIN catalog_files f ON l.file_id = f.id
+		JOIN item_slots owned ON owned.id = l.item_slot_id
+		WHERE owned.item_id = ? AND f.state = 'present'
+	) UPDATE item_slots AS s SET
+		coverage = CASE WHEN s.id IN (SELECT item_slot_id FROM covered_slots) THEN 'complete' ELSE 'none' END,
+		search_hold = s.search_hold AND s.id NOT IN (SELECT item_slot_id FROM covered_slots)
+		WHERE s.item_id = ?`, to, to); err != nil {
 		return err
 	}
 	return tx.Catalog.Item.DeleteOneID(from).Exec(ctx)

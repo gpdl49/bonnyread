@@ -204,25 +204,26 @@ type SlotRequestRightsSetting struct {
 type SlotRequestRole string
 
 type UserRequest struct {
-	CreatedAt       time.Time            `json:"createdAt"`
-	DecidedAt       *time.Time           `json:"decidedAt,omitempty"`
-	DecidedBy       *string              `json:"decidedBy,omitempty"`
-	DeclineReason   *string              `json:"declineReason,omitempty"`
-	FulfilledAt     *time.Time           `json:"fulfilledAt,omitempty"`
-	Fulfilment      *RequestFulfilment   `json:"fulfilment,omitempty"`
-	Id              string               `json:"id"`
-	IgnoreQuota     *bool                `json:"ignoreQuota,omitempty"`
-	IncludeSpecials bool                 `json:"includeSpecials"`
-	MediaKind       UserRequestMediaKind `json:"mediaKind"`
-	Preset          *model.RequestPreset `json:"preset,omitempty"`
-	QuotaUnits      int64                `json:"quotaUnits"`
-	RequestedBy     string               `json:"requestedBy"`
-	SearchOnFulfil  *bool                `json:"searchOnFulfil,omitempty"`
-	SlotId          string               `json:"slotId"`
-	Status          UserRequestStatus    `json:"status"`
-	Target          json.RawMessage      `json:"target"`
-	WithdrawnAt     *time.Time           `json:"withdrawnAt,omitempty"`
-	WithdrawnBy     *string              `json:"withdrawnBy,omitempty"`
+	CreatedAt        time.Time            `json:"createdAt"`
+	DecidedAt        *time.Time           `json:"decidedAt,omitempty"`
+	DecidedBy        *string              `json:"decidedBy,omitempty"`
+	DeclineReason    *string              `json:"declineReason,omitempty"`
+	WithdrawalReason *string              `json:"withdrawalReason,omitempty"`
+	FulfilledAt      *time.Time           `json:"fulfilledAt,omitempty"`
+	Fulfilment       *RequestFulfilment   `json:"fulfilment,omitempty"`
+	Id               string               `json:"id"`
+	IgnoreQuota      *bool                `json:"ignoreQuota,omitempty"`
+	IncludeSpecials  bool                 `json:"includeSpecials"`
+	MediaKind        UserRequestMediaKind `json:"mediaKind"`
+	Preset           *model.RequestPreset `json:"preset,omitempty"`
+	QuotaUnits       int64                `json:"quotaUnits"`
+	RequestedBy      string               `json:"requestedBy"`
+	SearchOnFulfil   *bool                `json:"searchOnFulfil,omitempty"`
+	SlotId           string               `json:"slotId"`
+	Status           UserRequestStatus    `json:"status"`
+	Target           json.RawMessage      `json:"target"`
+	WithdrawnAt      *time.Time           `json:"withdrawnAt,omitempty"`
+	WithdrawnBy      *string              `json:"withdrawnBy,omitempty"`
 }
 
 type UserRequestMediaKind string

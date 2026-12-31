@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Download) error {
@@ -34,7 +35,7 @@ func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Downl
 			return nil
 		}
 	}
-	if movie {
+	if movie && row.Detail != model.DownloadTitleRemoved {
 		if itemID, err = downloadrow.DownloadItemID(ctx, tx.Catalog, row.ID); err != nil {
 			return err
 		}

@@ -199,6 +199,11 @@ func TestCutoffUnmetAndWanted(t *testing.T) {
 		l.episode(t, ctx, 1, 3, at(-48*time.Hour), 30, true, itemslot.CoverageComplete) // at cutoff
 		l.episode(t, ctx, 1, 4, at(-48*time.Hour), 30, false, itemslot.CoverageComplete)
 		missing := l.episode(t, ctx, 1, 5, at(-48*time.Hour), 30, true, itemslot.CoverageNone)
+		held := l.episode(t, ctx, 1, 6, at(-48*time.Hour), 30, true, itemslot.CoverageNone)
+		c.ItemSlot.UpdateOneID(held.ID).SetSearchHold(true).ExecX(ctx)
+		heldUpgrade := l.episode(t, ctx, 1, 7, at(-48*time.Hour), 30, true, itemslot.CoverageComplete)
+		c.ItemSlot.UpdateOneID(heldUpgrade.ID).SetSearchHold(true).ExecX(ctx)
+
 		q := &wanted.Queries{Client: c, Now: func() time.Time { return now }}
 		if page, err := q.CutoffUnmet(ctx, wanted.Filter{}); err != nil || len(page.Items) != 0 {
 			t.Fatalf("without evaluator = %v, %v", ids(page), err)
@@ -209,7 +214,7 @@ func TestCutoffUnmetAndWanted(t *testing.T) {
 				if row.QualityProfileID != 1 {
 					t.Errorf("profile = %d", row.QualityProfileID)
 				}
-				result[row.ItemSlotID] = wanted.Cutoff{Quality: row.ItemSlotID == low.ID, Format: row.ItemSlotID == cf.ID}
+				result[row.ItemSlotID] = wanted.Cutoff{Quality: row.ItemSlotID == low.ID || row.ItemSlotID == heldUpgrade.ID, Format: row.ItemSlotID == cf.ID}
 			}
 			return result, nil
 		}

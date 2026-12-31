@@ -41,6 +41,7 @@ func (Intent) Fields() []ent.Field {
 		// provider:namespace:value as the list reported it (DOM-069, DOM-094).
 		field.String("list_entry_ref").Optional().Nillable(),
 		field.String("decline_reason").Optional().Nillable(),
+		field.String("withdrawal_reason").Optional().Nillable(),
 		field.Time("decided_at").Optional().Nillable(),
 		field.Time("withdrawn_at").Optional().Nillable(),
 		field.Time("fulfilled_at").Optional().Nillable(),

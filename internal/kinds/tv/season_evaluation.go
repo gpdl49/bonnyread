@@ -202,7 +202,7 @@ func (snapshot *SeasonEvaluation) loadEpisodes(ctx context.Context, catalog *ent
 	if err != nil {
 		return err
 	}
-	slots, err := catalog.ItemSlot.Query().Where(itemslot.TitleSlotIDEQ(placement.ID),
+	slots, err := catalog.ItemSlot.Query().Where(itemslot.TitleSlotIDEQ(placement.ID), itemslot.SearchHoldEQ(false),
 		itemslot.SlotDefinitionIDEQ(placement.SlotDefinitionID), itemslot.HasItemWith(item.ContainerIDEQ(seasonID), item.KindEQ(item.KindEpisode))).All(ctx)
 	if err != nil {
 		return err

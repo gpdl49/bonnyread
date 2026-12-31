@@ -9,7 +9,11 @@ import (
 
 	libraryrepo "github.com/gpdl49/bonnyread/internal/domain/library/repo"
 
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/workflow"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 
 	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -234,11 +238,49 @@ func (service *Management) ListTitlesWithoutIntent(ctx context.Context, visibili
 	return out, nil
 }
 
-// RemoveLibraryTitle removes a Title (DOM-055), keeping its files as
-// unmapped files, and optionally excludes its node.
+// RemoveLibraryTitle retires the requested files before removing the
+// catalogue title and writing any exclusion together.
 func (service *Management) RemoveLibraryTitle(ctx context.Context, id int64, opts libraryrepo.RemoveTitleOptions,
-	authorize func(context.Context, *ent.Client, *ent.Title) error,
+	suppress func(string, string), authorize func(context.Context, *ent.Client, *ent.Title) error,
 ) error {
+	if !opts.KeepFiles {
+		row, err := service.store.Catalog.Title.Get(ctx, id)
+		if err != nil {
+			return operationError(err, "Title not found.")
+		}
+		if err := authorize(ctx, service.store.Catalog, row); err != nil {
+			return err
+		}
+		if err := libraryrepo.CheckTitleImports(ctx, service.store.Catalog, id); err != nil {
+			return operationError(err, "Title not found.")
+		}
+		files, err := service.store.Catalog.CatalogFile.Query().Where(catalogfile.StateEQ(catalogfile.StatePresent),
+			catalogfile.HasTitleSlotWith(titleslot.TitleIDEQ(id))).Order(catalogfile.ByID()).IDs(ctx)
+		if err != nil {
+			return err
+		}
+		for _, fileID := range files {
+			err := importing.DeleteLibraryFile(ctx, service.store, fileID, false, opts.Now, suppress,
+				func(ctx context.Context, catalog *ent.Client, file *ent.CatalogFile) error {
+					belongs, err := catalog.CatalogFile.Query().Where(catalogfile.IDEQ(file.ID),
+						catalogfile.HasTitleSlotWith(titleslot.TitleIDEQ(id))).Exist(ctx)
+					if err != nil {
+						return err
+					}
+					if !belongs {
+						return importing.ErrMutationRejected
+					}
+					return authorize(ctx, catalog, row)
+				})
+			if err != nil {
+				return err
+			}
+		}
+		opts.FilesRetired = true
+	}
+	opts.CancelJobs = func(ctx context.Context, tx *store.Tx, searches []string, movieID *int64, placements []int64) error {
+		return workflow.CancelTitleJobs(ctx, service.store, tx, searches, movieID, placements)
+	}
 	return service.transact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.Title.Get(ctx, id)
 		if err != nil {
@@ -251,7 +293,7 @@ func (service *Management) RemoveLibraryTitle(ctx context.Context, id int64, opt
 			return operationError(err, "Title not found.")
 		}
 		return audit.Record(identity.AuditRecord{Action: "library.title_removed", Outcome: auditevent.OutcomeOk,
-			TargetType: "title", TargetID: strconv.FormatInt(id, 10), Diff: map[string]any{"exclude": opts.Exclude}})
+			TargetType: "title", TargetID: strconv.FormatInt(id, 10), Diff: map[string]any{"exclude": opts.Exclude, "deleteFiles": !opts.KeepFiles}})
 	})
 }
 

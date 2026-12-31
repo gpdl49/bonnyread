@@ -8,6 +8,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+	"github.com/gpdl49/bonnyread/internal/domain/library/monitoring"
 	libraryroots "github.com/gpdl49/bonnyread/internal/domain/library/roots"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	moviecatalog "github.com/gpdl49/bonnyread/internal/kinds/movie/catalog"
@@ -65,14 +66,28 @@ func (s *Catalogue) Monitor(ctx context.Context, tx *store.Tx, principal access.
 	if err := AuthorizeMonitor(ctx, tx.Catalog, principal); err != nil {
 		return nil, err
 	}
-	// Adding a monitored movie again is idempotent, including via an old ID.
+	// Resolve redirects before checking for an existing writable slot.
 	known, err := moviecatalog.MovieByExternalID(ctx, tx.Catalog, input.ID)
 	if err != nil {
 		return nil, err
 	}
 	if known != nil {
 		prior, err := catalogrow.MovieByID(ctx, tx.Catalog, known.ID)
-		if err == nil && prior.Monitored {
+		switch {
+		case err == nil && prior.SlotPath == "":
+			if !prior.Monitored {
+				if err := moviecatalog.Authorize(ctx, tx.Catalog, principal, "library:update", prior); err != nil {
+					return nil, err
+				}
+				slot, err := tx.Catalog.ItemSlot.UpdateOneID(prior.ItemSlotID).SetMonitored(true).AddVersion(1).Save(ctx)
+				if err != nil {
+					return nil, err
+				}
+				if err := monitoring.PublishChange(ctx, tx, slot, "manual"); err != nil {
+					return nil, err
+				}
+				prior.Monitored = true
+			}
 			if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
 				if err := moviecatalog.SetMovieRuntime(ctx, tx, prior.ID, *input.RuntimeMinutes); err != nil {
 					return nil, err
@@ -80,8 +95,7 @@ func (s *Catalogue) Monitor(ctx context.Context, tx *store.Tx, principal access.
 				return catalogrow.MovieByID(ctx, tx.Catalog, prior.ID)
 			}
 			return prior, nil
-		}
-		if err != nil && !ent.IsNotFound(err) {
+		case err != nil && !ent.IsNotFound(err):
 			return nil, err
 		}
 	}

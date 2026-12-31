@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
@@ -90,11 +91,10 @@ type Movie struct {
 	ExternalIds []string
 	// Slot is the slot definition name, such as "1080p".
 	Slot string
-	// Monitored is the ItemSlot's flag: the one monitored movie, as opposed
-	// to read-only adopted placements.
-	Monitored bool
-	// SlotPath is the absolute folder of an adopted movie's TitleSlot, and
-	// empty for the monitored movie.
+	// Monitored is the ItemSlot flag for automatic acquisition.
+	Monitored  bool
+	SearchHold bool
+	// SlotPath is the absolute folder of a read-only placement.
 	SlotPath string
 	// RootID and Folder are the TitleSlot's root and root-relative folder
 	// (DOM-043).
@@ -165,16 +165,41 @@ func Movies(ctx context.Context, client *ent.Client, preds ...predicate.Item) ([
 			slotOf[s.ItemID] = s
 		}
 	}
+	// Older adoptions could live under a writable root. Preserve their
+	// library identity using the recorded origin, independently of monitoring.
+	var unmonitoredTitles []int64
+	for _, s := range slotOf {
+		if !s.Monitored {
+			unmonitoredTitles = append(unmonitoredTitles, s.Edges.TitleSlot.TitleID)
+		}
+	}
+	type placementKey struct {
+		title int64
+		slot  string
+	}
+	adopted := make(map[placementKey]bool)
+	if len(unmonitoredTitles) != 0 {
+		origins, err := client.Intent.Query().Where(intent.TitleIDIn(unmonitoredTitles...),
+			intent.OriginEQ(intent.OriginDiskImport), intent.StatusEQ(intent.StatusApproved)).
+			Select(intent.FieldTitleID, intent.FieldSlotDefinitionID).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, origin := range origins {
+			adopted[placementKey{*origin.TitleID, origin.SlotDefinitionID}] = true
+		}
+	}
 	out := make([]*Movie, 0, len(items))
 	for _, it := range items {
 		if slot := slotOf[it.ID]; slot != nil {
-			out = append(out, movieView(it, externals[it.ID], slot))
+			legacyAdoption := adopted[placementKey{slot.Edges.TitleSlot.TitleID, slot.SlotDefinitionID}]
+			out = append(out, movieView(it, externals[it.ID], slot, legacyAdoption))
 		}
 	}
 	return out, nil
 }
 
-func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *Movie {
+func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot, legacyAdoption bool) *Movie {
 	m := &Movie{ID: it.ID, Title: it.Title, RuntimeMinutes: it.RuntimeMin, ReleaseAt: it.ReleaseAt, TMDbMetadata: it.TmdbMetadata}
 	if it.ReleaseAt != nil {
 		m.Year = it.ReleaseAt.Year()
@@ -200,11 +225,12 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 		}
 		m.ExternalIds = append(m.ExternalIds, value)
 	}
+	m.SearchHold = slot.SearchHold
 	m.Slot, m.Monitored, m.ItemSlotID, m.TitleSlotID = slot.Edges.SlotDefinition.Name, slot.Monitored, slot.ID, slot.TitleSlotID
 	if ts := slot.Edges.TitleSlot; ts != nil {
 		m.RootID, m.Folder, m.TitleID = ts.RootFolderID, ts.Path, ts.TitleID
 		m.MinimumAvailability = ts.MinimumAvailability
-		if !m.Monitored && ts.Edges.RootFolder != nil {
+		if ts.Edges.RootFolder != nil && (ts.Edges.RootFolder.ReadOnly || legacyAdoption) {
 			m.SlotPath = filepath.Join(ts.Edges.RootFolder.Path, filepath.FromSlash(ts.Path))
 		}
 	}
@@ -218,7 +244,7 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 		primary = imdb
 	}
 	switch {
-	case m.Monitored:
+	case m.SlotPath == "":
 		m.MetadataID = primary
 	case primary != "":
 		m.MetadataID = "library:" + primary

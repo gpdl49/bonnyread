@@ -110,7 +110,7 @@ func TestTVLibraryScanReconciles(t *testing.T) {
 		if counts = scan(); counts.Missing != 1 {
 			t.Fatalf("missing scan counts = %+v", counts)
 		}
-		if slot := slotOf(f.info.ID); slot.Coverage != itemslot.CoverageNone || !slot.Monitored {
+		if slot := slotOf(f.info.ID); slot.Coverage != itemslot.CoverageNone || !slot.Monitored || slot.SearchHold {
 			t.Fatalf("episode slot after missing = %+v", slot)
 		}
 		missing, err := core.ListMissingFiles(scanOwnerContext(t, core), "")
@@ -143,7 +143,7 @@ func TestTVLibraryScanReconciles(t *testing.T) {
 		if catalog.CatalogFile.Query().Where(catalogfile.PathEQ(existing)).ExistX(ctx) {
 			t.Fatal("the expired file is still catalogued")
 		}
-		if slot := slotOf(f.info.ID); slot.Coverage != itemslot.CoverageNone || !slot.Monitored {
+		if slot := slotOf(f.info.ID); slot.Coverage != itemslot.CoverageNone || !slot.Monitored || slot.SearchHold {
 			t.Fatalf("episode slot after expiry = %+v", slot)
 		}
 		if types := eventTypes(scanEvents(t, core, mark)); !slices.Contains(types, string(gen.FileDeletedEvent)) {

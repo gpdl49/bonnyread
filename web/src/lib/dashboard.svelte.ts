@@ -234,6 +234,16 @@ export class Dashboard {
     });
   }
 
+  async clearSearchHold(itemSlotId: number) {
+    await this.act(`search-again:${itemSlotId}`, async () => {
+      await request(this.api.POST('/api/v1/library/item-slots/{itemSlotId}/search-again', {
+        params: { path: { itemSlotId } }
+      }));
+      this.items = await this.getItems();
+      this.notice = 'Automatic search resumed.';
+    });
+  }
+
   async search(itemId: string) {
     await this.act(`search:${itemId}`, async (header) => {
       const { searchId } = await read(this.api.POST('/api/v1/searches', {
@@ -245,6 +255,7 @@ export class Dashboard {
       this.grabbed = [];
       this.searchOutcome = this.searchEvents.get(searchId);
       this.remember();
+      this.items = this.items.map((item) => item.id === itemId ? { ...item, searchHold: false } : item);
       this.notice = 'Search queued.';
     });
   }

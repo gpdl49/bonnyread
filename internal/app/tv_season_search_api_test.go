@@ -145,11 +145,21 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig, fullSe
 		db.Item.UpdateOneID(id).SetRuntimeMin(42).SaveX(ctx)
 	}
 	placement := db.TitleSlot.Query().OnlyX(ctx)
+	db.ItemSlot.Update().Where(itemslot.TitleSlotIDEQ(placement.ID)).SetSearchHold(true).ExecX(ctx)
+	otherID, err := tv.ParseCatalogID(seasons[1].Episodes[0].Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherSlot := db.ItemSlot.Create().SetItemID(otherID).SetTitleSlotID(placement.ID).
+		SetSlotDefinitionID(placement.SlotDefinitionID).SetSearchHold(true).SaveX(ctx)
 	db.QualityProfile.UpdateOneID(placement.QualityProfileID).SetItems([]model.QualityProfileItem{
 		{Name: "WEBDL-1080p", Qualities: []string{"WEBDL-1080p"}, Allowed: true},
 	}).SetCutoff("WEBDL-1080p").SaveX(ctx)
 	db.Title.UpdateOneID(placement.TitleID).SetSeriesType(title.SeriesTypeDaily).SaveX(ctx)
 	request("POST", search, "daily", member, 409, "conflict")
+	if db.ItemSlot.Query().Where(itemslot.MonitoredEQ(true), itemslot.SearchHoldEQ(true)).CountX(ctx) != 2 {
+		t.Fatal("a refused season search cleared a hold")
+	}
 	db.Title.UpdateOneID(placement.TitleID).SetSeriesType(title.SeriesTypeStandard).SetUseSceneNumbering(true).SaveX(ctx)
 	request("POST", search, "scene-numbering", member, 409, "conflict")
 	db.Title.UpdateOneID(placement.TitleID).SetUseSceneNumbering(false).SaveX(ctx)
@@ -201,6 +211,12 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig, fullSe
 		request("POST", search, key, denied, 404, "not_found")
 	}
 	first := request("POST", search, key, member, 202, "")
+	if db.ItemSlot.Query().Where(itemslot.MonitoredEQ(true), itemslot.SearchHoldEQ(true)).ExistX(ctx) {
+		t.Fatal("manual season search left a hold on a monitored episode")
+	}
+	if !db.ItemSlot.GetX(ctx, otherSlot.ID).SearchHold {
+		t.Fatal("manual season search cleared the hold in another season")
+	}
 	queued := decode[gen.TVSeasonSearchJob](t, first)
 	poll := first.Header().Get("Location")
 	if queued.State != "queued" || queued.Result != nil || poll != "/api/v1/tv/season-searches/"+queued.Id {

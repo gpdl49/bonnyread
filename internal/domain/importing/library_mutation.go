@@ -10,8 +10,12 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+
+	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/recycle"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/importop"
@@ -19,10 +23,47 @@ import (
 )
 
 type mutationCheckpointKey struct{}
+type deletionSharedLockKey struct{}
+
+var localDeletionLocks sync.Map // root marker (uuid.UUID) -> release notification (chan struct{})
+
+// holdDeletionMutationLock uses the filesystem lock when available. On a
+// filesystem without shared locks, P1's single server process serialises
+// deletions and their recovery by root marker.
+func holdDeletionMutationLock(ctx context.Context, root *os.Root, marker uuid.UUID) (func(), error) {
+	holdShared := placement.HoldRequiredMutationLock
+	if override, ok := ctx.Value(deletionSharedLockKey{}).(func(context.Context, *os.Root) (func(), error)); ok {
+		holdShared = override
+	}
+	unlock, err := holdShared(ctx, root)
+	if !errors.Is(err, placement.ErrMutationLockUnsupported) {
+		return unlock, err
+	}
+	released := make(chan struct{})
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		current, held := localDeletionLocks.LoadOrStore(marker, released)
+		if !held {
+			return func() {
+				localDeletionLocks.Delete(marker)
+				close(released)
+			}, nil
+		}
+		select {
+		case <-current.(chan struct{}):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+}
 
 // LibraryMove belongs to a recorded rename or deletion. An empty To path
 // retires the file without publishing a replacement.
 type LibraryMove struct {
+	SearchAgain bool
+	TitleSlotID int64
 	FileID      int64
 	ExtraID     int64
 	From, To    string
@@ -63,10 +104,10 @@ func HasPendingAutomaticRename(ctx context.Context, catalog *ent.Client, titleID
 		importop.StateNotIn(importop.StateDone, importop.StateFailed)).Exist(ctx)
 }
 
-// PendingRenamePaths excludes both names of unfinished renames from scan
+// PendingRenamePaths excludes unfinished library mutations from scan
 // reconciliation, including an original temporarily held under a hidden name.
 func PendingRenamePaths(ctx context.Context, catalog *ent.Client, rootID string) (map[string]bool, error) {
-	rows, err := catalog.ImportOp.Query().Where(importop.OwnerHasPrefix("rename:"),
+	rows, err := catalog.ImportOp.Query().Where(importop.Or(importop.OwnerHasPrefix("rename:"), importop.OwnerHasPrefix(deleteOwnerPrefix)),
 		importop.StateNotIn(importop.StateDone, importop.StateFailed)).All(ctx)
 	if err != nil {
 		return nil, err
@@ -80,7 +121,9 @@ func PendingRenamePaths(ctx context.Context, catalog *ent.Client, rootID string)
 		if plan.RootID == rootID {
 			for _, move := range plan.Moves {
 				paths[placement.LibraryPathKey(move.From)] = true
-				paths[placement.LibraryPathKey(move.To)] = true
+				if move.To != "" {
+					paths[placement.LibraryPathKey(move.To)] = true
+				}
 				if plan.RenameFolderKey != "" {
 					if relative, ok := strings.CutPrefix(move.From, plan.RenameFolderFrom+"/"); ok {
 						paths[placement.LibraryPathKey(plan.RenameFolderTo+"/"+relative)] = true
@@ -98,13 +141,20 @@ func PendingRenamePaths(ctx context.Context, catalog *ent.Client, rootID string)
 var ErrMutationRejected = errors.New("the catalogue no longer allows this operation")
 
 func ExecuteLibraryMutation(ctx context.Context, db *store.Store, owner string, plan ImportOpPlan,
-	suppress func(string, string), record func(*store.Tx) error) (result error) {
-	return ExecuteLibraryMutationFenced(ctx, db, owner, plan, suppress, nil, record)
+	suppress func(string, string), record func(*store.Tx) error) error {
+	return executeLibraryMutation(ctx, db, owner, plan, suppress, nil, record, "")
 }
 
 // ExecuteLibraryMutationFenced checks the caller's claim at every journal write.
 func ExecuteLibraryMutationFenced(ctx context.Context, db *store.Store, owner string, plan ImportOpPlan,
-	suppress func(string, string), check ImportFence, record func(*store.Tx) error) (result error) {
+	suppress func(string, string), check ImportFence, record func(*store.Tx) error) error {
+	return executeLibraryMutation(ctx, db, owner, plan, suppress, check, record, "")
+}
+
+// recoveryID identifies an existing journal. Recovery must never create or
+// replay the unrecorded part of an operation.
+func executeLibraryMutation(ctx context.Context, db *store.Store, owner string, plan ImportOpPlan,
+	suppress func(string, string), check ImportFence, record func(*store.Tx) error, recoveryID string) (result error) {
 	registered, err := db.Catalog.RootFolder.Get(ctx, plan.RootID)
 	if err != nil {
 		return err
@@ -121,7 +171,12 @@ func ExecuteLibraryMutationFenced(ctx context.Context, db *store.Store, owner st
 	if err := placement.VerifyMarker(root, plan.RootMarker); err != nil {
 		return err
 	}
-	unlock, err := placement.HoldMutationLock(ctx, root)
+	var unlock func()
+	if strings.HasPrefix(owner, deleteOwnerPrefix) {
+		unlock, err = holdDeletionMutationLock(ctx, root, plan.RootMarker)
+	} else {
+		unlock, err = placement.HoldMutationLock(ctx, root)
+	}
 	if err != nil {
 		return err
 	}
@@ -138,6 +193,20 @@ func ExecuteLibraryMutationFenced(ctx context.Context, db *store.Store, owner st
 			return check(ctx, tx)
 		}
 		return nil
+	}
+	if recoveryID != "" {
+		// The listing that prompted recovery may have caught a live
+		// deletion. Read its state only after acquiring its root lock.
+		return recoverLibraryDeletion(ctx, db, root, plan, fence, recoveryID, suppress)
+	}
+	if strings.HasPrefix(owner, deleteOwnerPrefix) {
+		file, err := db.Catalog.CatalogFile.Get(ctx, plan.Moves[0].FileID)
+		if err != nil {
+			return err
+		}
+		if err := checkFileImports(ctx, db.Catalog, file); err != nil {
+			return err
+		}
 	}
 	if plan.RenameFolderFrom != "" && plan.RenameFolderKey == "" {
 		started, err := db.Catalog.ImportOp.Query().Where(importop.IDEQ(importOperationID(owner, plan.EffectID))).Exist(ctx)
@@ -336,11 +405,27 @@ func ExecuteLibraryMutationFenced(ctx context.Context, db *store.Store, owner st
 			op.checkpoint(op.row.State)
 		}
 	}
+	return cleanLibraryMutation(ctx, root, op, plan, moves)
+}
+
+// moves are plan.Moves as they appear after a folder rename, if any.
+func cleanLibraryMutation(ctx context.Context, root *os.Root, op *importOperation, plan ImportOpPlan, moves []LibraryMove) error {
 	if op.row.State == importop.StateRecorded {
 		if err := verifyLibraryMoveTargets(ctx, root, plan.Moves); err != nil {
 			return err
 		}
-		for _, move := range moves {
+		for i, move := range moves {
+			if i < len(plan.Retire) && plan.Retire[i].BinPath != "" {
+				retired := filepath.FromSlash(placement.RetiredName(move.From, op.row.ID))
+				witness := move.Witness
+				if err := placement.VerifyWitness(ctx, root, retired, move.Fingerprint, &witness, true); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					return err
+				}
+				file := plan.Retire[i]
+				if err := recycle.MoveTo(plan.RootPath, retired, file.Bin, file.BinPath); err != nil {
+					return err
+				}
+			}
 			if err := placement.CleanLibraryMove(ctx, root, op.row.ID, move.From, move.To, move.Fingerprint, move.Witness); err != nil {
 				return err
 			}

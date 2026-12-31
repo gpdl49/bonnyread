@@ -74,6 +74,11 @@ func RetentionDays(v int) predicate.RecycleBinSettings {
 	return predicate.RecycleBinSettings(sql.FieldEQ(FieldRetentionDays, v))
 }
 
+// UnmonitorOnDelete applies equality check predicate on the "unmonitor_on_delete" field. It's identical to UnmonitorOnDeleteEQ.
+func UnmonitorOnDelete(v bool) predicate.RecycleBinSettings {
+	return predicate.RecycleBinSettings(sql.FieldEQ(FieldUnmonitorOnDelete, v))
+}
+
 // UpdatedAt applies equality check predicate on the "updated_at" field. It's identical to UpdatedAtEQ.
 func UpdatedAt(v time.Time) predicate.RecycleBinSettings {
 	return predicate.RecycleBinSettings(sql.FieldEQ(FieldUpdatedAt, v))
@@ -192,6 +197,16 @@ func RetentionDaysLT(v int) predicate.RecycleBinSettings {
 // RetentionDaysLTE applies the LTE predicate on the "retention_days" field.
 func RetentionDaysLTE(v int) predicate.RecycleBinSettings {
 	return predicate.RecycleBinSettings(sql.FieldLTE(FieldRetentionDays, v))
+}
+
+// UnmonitorOnDeleteEQ applies the EQ predicate on the "unmonitor_on_delete" field.
+func UnmonitorOnDeleteEQ(v bool) predicate.RecycleBinSettings {
+	return predicate.RecycleBinSettings(sql.FieldEQ(FieldUnmonitorOnDelete, v))
+}
+
+// UnmonitorOnDeleteNEQ applies the NEQ predicate on the "unmonitor_on_delete" field.
+func UnmonitorOnDeleteNEQ(v bool) predicate.RecycleBinSettings {
+	return predicate.RecycleBinSettings(sql.FieldNEQ(FieldUnmonitorOnDelete, v))
 }
 
 // UpdatedAtEQ applies the EQ predicate on the "updated_at" field.

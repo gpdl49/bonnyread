@@ -44,6 +44,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/importing"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
@@ -447,6 +448,9 @@ func (app *App) Start(ctx context.Context) error {
 	app.node.Start(ctx)
 	// An api-only node does not claim jobs or hold leases (ARC-029).
 	if app.isWorker() {
+		if err := importing.RecoverFileDeletions(ctx, app.store, app.SuppressWatch); err != nil {
+			slog.WarnContext(ctx, "Could not recover all file deletions", "error", err)
+		}
 		if err := app.namingService().RecoverRenames(ctx); err != nil {
 			return err
 		}

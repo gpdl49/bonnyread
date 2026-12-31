@@ -37,7 +37,7 @@ func ImportListProblem(err error) error {
 	case errors.Is(err, libraryrepo.ErrFileDeletionUnsupported):
 		return &Problem{Status: http.StatusConflict, Code: "file_deletion_unsupported", Detail: "Removing files from disk is not supported yet; keep the files."}
 	case errors.Is(err, libraryrepo.ErrTitleInUse):
-		return &Problem{Status: http.StatusConflict, Code: "title_in_use", Detail: "Downloads or pack grabs still reference this title."}
+		return &Problem{Status: http.StatusConflict, Code: "title_in_use", Detail: "A library import is still in progress for this title. Try again after it settles."}
 	case ent.IsConstraintError(err):
 		return &Problem{Status: http.StatusConflict, Code: "conflict", Detail: "The change conflicts with an existing row."}
 	}
