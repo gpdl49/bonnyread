@@ -46,7 +46,7 @@ High includes potential loss of the only file, wrong external mutation or close-
 | [EVL-093](../spec/04-evaluation.md#L407) | High | Establish one reservation contract for all grab sources. | M | V1 follow-up | V11 covers transactional replacement and reservation races through the movie and TV entry points. |
 | [DLD-119](../spec/05-downloads.md#L597) | High | P1. Revalidate client identity on restart or before issuing a queued mutation. | S | T01 follow-up / R7 | C · Queue jobs persist an action and a logical client ID. runClientAction resolves the current connection and does not compare its target with the captured download target. T01 targets the final-failure test, not configuration changes during a job. I · An action queued for an old client can stop, relabel or skip files on a replacement client holding the same torrent. |
 | [ACQ-114](../spec/03-acquisition.md#L513)–[ACQ-116](../spec/03-acquisition.md#L522) | High | Verify the full tracker HTTP path when enrichment and WASM indexers are available. | M | V5 / later phases | The proxy matrix exercises the current tracker drivers and selected IRC routes. |
-| [DLD-011](../spec/05-downloads.md#L63) | High | Decide whether to support torrent packs in the first version. | M | Torrent pack scope | `internal/kinds/tv/pack_grab.go` supports Usenet packs only. |
+| [DLD-011](../spec/05-downloads.md#L63) | High | Support torrent season packs (D45). | M | V14 | `internal/kinds/tv/pack_grab.go` supports Usenet packs only. |
 | [IMP-071](../spec/06-import.md#L442) | High | Verify private staging for each future content transform. | M | Later kinds | The placement guard covers video effects requiring a private copy. |
 | [DLD-003](../spec/05-downloads.md#L39) | High | P1. Enforce the client identity invariant at each external mutation boundary. | S | R7 | C · CLEAN is the NZBFast mutation path and torrent_seeding.go owns retained torrent removal. The authorization/captured-client issue in DLD-119 remains. I · A queued mutation can resolve through changed configuration. |
 | [DLD-025](../spec/05-downloads.md#L133) | High | P1. Catch import-blocking mount mismatches during setup before source cleanup can run. | M | T04 / P12 | C/T · MAP checks known path prefixes through fixture clients. The full per-mapping reachability and filesystem validation contract is not established. I · Incorrect shared mounts can only show up when a download completes. |
@@ -1306,5 +1306,5 @@ Paths are relative to the repository root. C identifies code, T identifies named
 
 ## P1 exit evidence still required
 
-- `TestTVAutomationE111` supplies the Usenet and public-tracker fixture evidence. The torrent season-pack scope and OPN-142 remain open.
+- `TestTVAutomationE111` supplies the Usenet and public-tracker fixture evidence. D44 and D45 assign the extra tracker address to V13 and torrent season packs to V14.
 - L1–L4 supply the supervised deployment and requirement-level exit evidence. Local storage fixtures do not verify real NFS or SMB mounts.

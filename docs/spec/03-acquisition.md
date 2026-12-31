@@ -146,7 +146,7 @@ _Status (2026-12-27):_ implemented in `internal/domain/acquisition/rssfeed` and 
 
 **ACQ-028** (MUST) The engine **MUST** implement the union of Prowlarr v11 and Jackett behaviour, including `replaces`, `allowtvsearchimdb`, `legacylinks`, `requestDelay`, `categorymappings`, `caps.modes`, `settings`, `login` (all methods, §12.2), `search` (paths, inputs, rows, fields, filters, preprocessing), `download` (`selectors`, `before`, `pathselector`, `infohash`, headers) and `login.test`/`login.error`. Unknown keys **MUST** produce warnings, not failures (lenient). _Source: design/acquisition.md §3.4, §3.12._
 
-_Status, ACQ-079 (D38)._ `TestTVDailyEpisodeWorkflow` and `TestTVDailyAutomaticIndexerImport` cover per-episode search by local air date using `<title> yyyy.MM.dd`, matching and import. Daily series are searched one episode at a time; whole-year packs are unsupported. The first-version scope of torrent season packs is open. TV over IRC is a separate milestone after P1.
+_Status, ACQ-079 (D38)._ `TestTVDailyEpisodeWorkflow` and `TestTVDailyAutomaticIndexerImport` cover per-episode search by local air date using `<title> yyyy.MM.dd`, matching and import. Daily series are searched one episode at a time; whole-year packs are unsupported. Torrent season packs are P1 work (D45). TV over IRC is a separate milestone after P1.
 
 **ACQ-029** (MUST) Where Prowlarr and Jackett differ in behaviour, the engine **MUST** follow Jackett's semantics for `.Today.Year`, checkbox settings and template evaluation (§3.3), and Prowlarr's for `replaces` and schema versioning. _Source: design/acquisition.md §3.4; jackett.md §3.1.4, §11.2._
 
@@ -172,7 +172,7 @@ _Status, ACQ-079 (D38)._ `TestTVDailyEpisodeWorkflow` and `TestTVDailyAutomaticI
 
 **ACQ-037** (SHOULD) A scheduled CI job **SHOULD** run the same suite against the head of each feed's followed ref and report newly failing definitions, so engine gaps are found before users receive a new set. _Source: design/acquisition.md §3.12 (derived)._
 
-_Status, ACQ-035–037._ `scripts/check-cardigann-golden` fetches the Prowlarr pin at test time and validates the expected failures with synthetic inputs. Of 78 supported public definitions, 3 have recorded HTTP fixtures and 75 have a definition-specific missing-fixture reason in `public-fixtures.tsv` (`TestPinnedPublicFixtures`). ACQ-035 remains partial. The separate legacy Pirate Bay fixture covers an unsupported definition. Live search still needs the extra address in OPN-142. ACQ-036 is covered by `TestPinnedDefinitionsAreNotBuildInputs`. No scheduled followed-ref run exists for ACQ-037.
+_Status, ACQ-035–037._ `scripts/check-cardigann-golden` fetches the Prowlarr pin at test time and validates the expected failures with synthetic inputs. Of 78 supported public definitions, 3 have recorded HTTP fixtures and 75 have a definition-specific missing-fixture reason in `public-fixtures.tsv` (`TestPinnedPublicFixtures`). ACQ-035 remains partial. The separate legacy Pirate Bay fixture covers an unsupported definition. Live search needs the extra address allowed by D44 (V13). ACQ-036 is covered by `TestPinnedDefinitionsAreNotBuildInputs`. No scheduled followed-ref run exists for ACQ-037.
 
 ---
 

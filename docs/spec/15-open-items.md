@@ -121,7 +121,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-139 | Numbering used in TV file names | Canonical (TVDB default-order) numbers; no scene-numbering tokens or option |
 | OPN-140 | TV season and specials folders | Separate `SubFolder.Specials` template (default `Specials`); per-TitleSlot `season_folder` switch, default on |
 | OPN-141 | Source of the local air date | Store the source's local air date unchanged in `EpisodeInfo.air_date`; never derive it from `release_at` |
-| OPN-142 | Cardigann requests to other hosts | Every Cardigann request, including downloads, stays on the indexer's configured host and port |
+| OPN-142 | Cardigann requests to other hosts | Closed 2026-12-31: one extra origin named in the definition, for searches only (D44) |
 | OPN-201 | Owner of the credential store for external services | A platform-owned `service_credential` table |
 | OPN-202 | Plug-in archive helper limits and captcha solver configuration | 50 MiB uncompressed, 1,000 entries; captcha solver as a platform entity |
 | OPN-203 | Owner and schema of the shared item history | One `History` table owned by `02-domain-model.md` |
@@ -664,7 +664,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: ACQ-152 (design/downloads.md §6 Q8).
 - Used by: 03-acquisition.md.
 
-**OPN-142** (MUST) Cardigann requests to other hosts. Every Cardigann request (login, search, details pages and downloads) stays on the indexer's configured host and port, as Torznab downloads do. A request to another host fails as a definition error, and a redirect to another host is not followed. Definitions whose download links point at another host (a CDN or a separate download domain) therefore cannot grab.
+**OPN-142** (MUST) **Closed 2026-12-31** by the user (D44): a definition may contact one extra HTTPS origin that it names, for searches without credentials. Cardigann requests to other hosts. Every Cardigann request (login, search, details pages and downloads) stays on the indexer's configured host and port, as Torznab downloads do. A request to another host fails as a definition error, and a redirect to another host is not followed. Definitions whose download links point at another host (a CDN or a separate download domain) therefore cannot grab.
 - Question: should a definition be allowed to fetch downloads from other hosts, for example hosts listed in its `links`, or any host after a confirmation, and should cookies and the indexer egress apply to them?
 - Phase: P1.
 - Source: raised while implementing the Cardigann runtime; 03-acquisition.md says nothing on which hosts a definition may reach.
@@ -1002,7 +1002,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Used by: 03-acquisition.md, 04-evaluation.md, 14-roadmap.md.
 
 **OPN-217** (MUST) **Closed 2026-12-29** by the user (D38). Single-episode TV upgrades and parity between supported season packs and singles are P1 work.
-- Status: Usenet season packs support gain-only upgrades and automatic redownload for still-wanted episodes. Non-full ranges must improve every covered episode. `TestTVPackKeepsNonGainFiles`, `TestTVPackFailureQueuesOnlyWantedGains` and `TestTVAutomationE111` cover upgrade, recovery and the end-to-end path. Torrent season-pack support for the first version remains open.
+- Status: Usenet season packs support gain-only upgrades and automatic redownload for still-wanted episodes. Non-full ranges must improve every covered episode. `TestTVPackKeepsNonGainFiles`, `TestTVPackFailureQueuesOnlyWantedGains` and `TestTVAutomationE111` cover upgrade, recovery and the end-to-end path. Torrent season packs are P1 work (D45).
 - Question: must all of these close before the P1 exit?
 - Proposed default: yes.
 - Phase: P1.

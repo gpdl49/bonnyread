@@ -74,6 +74,8 @@ Tasks in different tracks can run together. Tasks within a track run in order.
 | V10 ([#533](https://github.com/gpdl49/bonnyread/pull/533)) | Packs | Pack upgrades and automatic redownload | V6, V9 | A full Usenet season pack upgrades only improving episodes; a range must improve all its episodes. Pack failure can queue a search for still-wanted targets (`TestTVPackKeepsNonGainFiles`, `TestTVPackFailureQueuesOnlyWantedGains`) |
 | V11 **S** ([#529](https://github.com/gpdl49/bonnyread/pull/529)) | Upgrade | Supersede a running download, for movies and TV (OPN-009, OPN-106) | V6 | Only the affected target is superseded; a private torrent is kept. A running pack cannot be split and a published blackhole torrent cannot be replaced |
 | V12 ([#532](https://github.com/gpdl49/bonnyread/pull/532)) | – | End-to-end fixture for exit criterion E1.11 | V3, V4, V10, V11 | `TestTVAutomationE111` covers standard and daily episodes on Usenet and public torrent, plus a Usenet season pack and its upgrade |
+| V13 | – | One extra search address per tracker definition (D44) | V4 | The pinned The Pirate Bay and YTS definitions search through the indexer's proxy; cookies and credentials never reach the extra address; any other host is still refused |
+| V14 | Packs | Season packs from torrents (D45) | V10 | A torrent season pack is grabbed, imported, upgraded and redownloaded like a Usenet pack, on both databases; the torrent keeps seeding until its obligation is met |
 
 ## Stage 4: Movies and renaming
 
@@ -154,7 +156,7 @@ Every other gap in the audit moves after P1. That includes these, which the audi
 | Task | Work | After | Accepted when |
 |---|---|---|---|
 | L1 | Prepare the trial: Homestacks manifests, separate library, separate download clients, rollback | V12, T04, P1, P2, P12, G1–G9 | The user approves the manifests |
-| L2 | Run the trial on the user's cluster, with the user. NZBFast deletion starts off and is turned on once imports are correct | L1 | Movie and TV automation work; locked and unresolved downloads are counted; a public tracker works through a proxy; timings with a realistic library are recorded |
+| L2 | Run the trial on the user's cluster, with the user. NZBFast deletion starts off and is turned on once imports are correct | L1, V13, V14 | Movie and TV automation work; locked and unresolved downloads are counted; a public tracker works through a proxy; timings with a realistic library are recorded |
 | L3 | Fix what the trial finds | L2 | Each finding is fixed or deferred by the user |
 | L4 | P1 exit check | All above | Every P1 exit criterion in the [roadmap](spec/14-roadmap.md) has linked evidence |
 
@@ -201,5 +203,4 @@ Applying anything to the cluster needs the user's approval at that point.
 
 ## Open product questions
 
-- OPN-142 asks whether a tracker definition may contact one additional, definition-specific address. The current host restriction leaves The Pirate Bay and YTS unsupported.
-- Whether torrent season packs belong in the first version is open. The current pack path accepts Usenet only (`internal/kinds/tv/pack_grab.go`). D38 sets the season-pack parity goal.
+None. D44 and D45 answered the last two on 2026-12-31.
