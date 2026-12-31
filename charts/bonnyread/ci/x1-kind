@@ -176,10 +176,16 @@ check_web_api() {
     for family in -4 -6; do
         kubectl exec caller -- sh -ec '
             base=http://bonnyread-qbittorrent:8080
-            result=$(curl "$1" -fsS --max-time 5 -c /tmp/qbit-cookie -e "$base/" \
+            status=$(curl "$1" -fsS --max-time 5 -c /tmp/qbit-cookie -e "$base/" \
+                -o /tmp/qbit-login -w "%{http_code}" \
                 --data "username=fixture&password=ci-web-password" "$base/api/v2/auth/login")
-            test "$result" = "Ok."
-            curl "$1" -fsS --max-time 5 -b /tmp/qbit-cookie -e "$base/" "$base/api/v2/app/version" | grep -q "^v[0-9]"
+            if [ "$status" != 204 ]; then
+                test "$status" = 200
+                test "$(cat /tmp/qbit-login)" = "Ok."
+            fi
+            version=$(curl "$1" -fsS --max-time 5 -b /tmp/qbit-cookie -e "$base/" "$base/api/v2/app/version")
+            printf "%s\n" "$version" | grep -E "^v?[0-9]+\.[0-9]+\.[0-9]+"
+            printf "Web API answered on %s\n" "$1"
         ' sh "$family"
     done
 }
@@ -196,11 +202,16 @@ check_closed() {
 check_closed 'Before tailscaled starts'
 kubectl exec "$qbit" -c tailscale -- touch /tmp/start-tailscaled
 for attempt in {1..20}; do
-    if kubectl exec "$qbit" -c tailscale -- test -S /tmp/fixture.sock; then break; fi
-    if [[ $attempt == 20 ]]; then exit 1; fi
+    if kubectl exec "$qbit" -c tailscale -- tailscale --socket=/tmp/fixture.sock status --json |
+        jq -e '.BackendState == "NeedsLogin"' >/dev/null; then
+        break
+    fi
+    if [[ $attempt == 20 ]]; then
+        kubectl logs "$qbit" -c tailscale
+        exit 1
+    fi
     sleep 1
 done
-kubectl exec "$qbit" -c tailscale -- tailscale --socket=/tmp/fixture.sock status --json | jq -e '.BackendState == "NeedsLogin"' >/dev/null
 check_closed 'With tailscaled unauthenticated'
 kubectl exec "$qbit" -c tailscale -- sh -ec 'kill -STOP "$(cat /tmp/tailscaled.pid)"'
 check_closed 'With tailscaled stopped'
