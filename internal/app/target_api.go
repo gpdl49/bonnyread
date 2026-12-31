@@ -101,6 +101,9 @@ func (app *App) ListDownloadTargets(ctx context.Context, params gen.ListDownload
 		WithDownload(func(query *ent.DownloadQuery) {
 			query.Select(download.FieldID, download.FieldReleaseTitle, download.FieldPhase, download.FieldDetail,
 				download.FieldCreatedAt, download.FieldFailedAt)
+			if view == gen.DownloadTargetsViewHistory {
+				downloads.WithTargetHistory(query)
+			}
 		}).
 		WithItem(func(query *ent.ItemQuery) { query.Select(item.FieldKind) }).
 		WithItemSlot(func(slot *ent.ItemSlotQuery) {

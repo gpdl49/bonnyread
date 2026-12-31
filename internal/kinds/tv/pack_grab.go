@@ -127,9 +127,6 @@ func (s *Search) PreparePackGrabTx(ctx context.Context, tx *store.Tx, ref PackRe
 		return nil, false, ErrPackUnavailable
 	}
 	release := source.Releases[idx]
-	if slices.Contains(release.Reasons, tvcatalog.TVPackCoveredGain) {
-		return nil, false, tvcatalog.ErrTVPackCoveredGain
-	}
 	if release.TVPack == nil {
 		return nil, false, ErrPackUnavailable
 	}
@@ -178,6 +175,7 @@ func (s *Search) reservePackGrab(ctx context.Context, tx *store.Tx, jobID int64,
 		for i := range offer.Targets {
 			if dropped[offer.Targets[i].ItemSlotID] != nil {
 				offer.Targets[i].Gain = false
+				offer.Targets[i].Replaces = nil
 			}
 		}
 		offer.DroppedAtGrab = true
@@ -308,7 +306,10 @@ func (s *Search) readPackOffer(ctx context.Context, tx *store.Tx, placement, sea
 	decision := snapshot.Evaluate(ctx, row, candidate)
 	current := snapshot.PackOffer(decision)
 	if decision.ReleaseID == release.ID && current != nil && SamePackOffer(*old, *current) {
-		return old, nil
+		current.Metadata = old.Metadata
+		current.PublishedAt, current.Seeders, current.Peers = old.PublishedAt, old.Seeders, old.Peers
+		current.DroppedAtGrab = old.DroppedAtGrab
+		return current, nil
 	}
 	// Only a full season may continue with fewer episodes. A range must
 	// still pass for every episode it covers (EVL-072).
@@ -336,14 +337,11 @@ func (s *Search) readPackOffer(ctx context.Context, tx *store.Tx, placement, sea
 		current.DroppedAtGrab = true
 		return current, nil
 	}
-	if slices.Contains(decision.Reasons(), tvcatalog.TVPackCoveredGain) {
-		return nil, fmt.Errorf("%w: %w", ErrPackStale, tvcatalog.ErrTVPackCoveredGain)
-	}
 	return nil, ErrPackStale
 }
 
 func packIncumbentsChanged(decision evaluate.Decision) bool {
-	return decision.Verdict == evaluate.Accept || slices.Contains(decision.Reasons(), tvcatalog.TVPackCoveredGain) ||
+	return decision.Verdict == evaluate.Accept ||
 		slices.ContainsFunc(decision.Findings, func(f evaluate.Finding) bool {
 			return f.Stage == evaluate.StageIncumbent && f.Outcome == evaluate.Fail
 		})
@@ -392,5 +390,7 @@ func SamePackOffer(old, current model.TVPackOffer) bool {
 		old.SeasonNumber == current.SeasonNumber && old.TVDBID == current.TVDBID &&
 		old.RootID == current.RootID && old.RootPath == current.RootPath && old.Path == current.Path && old.SlotDefinitionID == current.SlotDefinitionID &&
 		old.QualityProfileID == current.QualityProfileID && old.FullSeason == current.FullSeason &&
-		slices.Equal(old.Targets, current.Targets)
+		slices.EqualFunc(old.Targets, current.Targets, func(a, b model.TVPackTarget) bool {
+			return a.ItemSlotID == b.ItemSlotID && a.Episode == b.Episode && a.Gain == b.Gain
+		})
 }

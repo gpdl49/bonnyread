@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -66,17 +67,24 @@ func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searc
 		return nil, err
 	}
 	covered, err := tx.Catalog.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(gains...),
-		catalogfilelink.HasFileWith(catalogfile.StateEQ(catalogfile.StatePresent))).
-		Select(catalogfilelink.FieldItemSlotID).All(ctx)
+		catalogfilelink.HasFileWith(catalogfile.StateEQ(catalogfile.StatePresent))).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	present := make(map[int64]bool, len(covered))
-	for _, link := range covered {
-		present[link.ItemSlotID] = true
-	}
-	if err := CheckTVPackGain(gains, func(slotID int64) bool { return present[slotID] }); err != nil {
-		return nil, err
+	for _, target := range offer.Targets {
+		if !target.Gain {
+			continue
+		}
+		var ids []int64
+		for _, link := range covered {
+			if link.ItemSlotID == target.ItemSlotID {
+				ids = append(ids, link.FileID)
+			}
+		}
+		slices.Sort(ids)
+		if !slices.Equal(ids, target.Replaces) {
+			return nil, ErrTVPackFilesChanged
+		}
 	}
 	query := tx.Catalog.DownloadTarget.Query().Where(downloadrow.InFlightTargets(gains...))
 	if len(replacing) != 0 {
@@ -123,20 +131,7 @@ func ClaimTVPackGrab(ctx context.Context, tx *store.Tx, searchJobID int64, searc
 	return downloadrow.ReadTVPack(ctx, tx.Catalog, row.ID)
 }
 
-const TVPackCoveredGain = "PackCoveredGain"
-
-var ErrTVPackCoveredGain = errors.New("This pack would replace an episode that already has a file.")
-
-// CheckTVPackGain enforces the missing-only pack import contract until V10.
-// A full pack can still include covered episodes outside its gain.
-func CheckTVPackGain[T ~int | ~int64](gains []T, hasFile func(T) bool) error {
-	for _, gain := range gains {
-		if hasFile(gain) {
-			return ErrTVPackCoveredGain
-		}
-	}
-	return nil
-}
+var ErrTVPackFilesChanged = errors.New("The files this pack would replace have changed.")
 
 // TVPackGainSlots returns the ItemSlots of an offer's gain episodes in
 // offer order: a pack Download's targets (D30).

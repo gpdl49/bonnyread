@@ -27,7 +27,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/namingscheme"
@@ -36,11 +36,15 @@ import (
 )
 
 type PackImportSnapshot struct {
-	root    *ent.RootFolder
-	auth    tvimportplan.Authorization
-	current tvimportplan.Snapshot
-	gains   map[int64]*ent.ItemSlot // catalog Item ID to claimed ItemSlot
-	samples map[int64]packSampleInput
+	root       *ent.RootFolder
+	auth       tvimportplan.Authorization
+	current    tvimportplan.Snapshot
+	gains      map[int64]*ent.ItemSlot // catalog Item ID to claimed ItemSlot
+	samples    map[int64]packSampleInput
+	refused    map[int64]string
+	settled    map[int64]bool
+	replaces   map[int64][]int64
+	oldQuality map[int64]string
 }
 
 func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *ent.Download) (*PackImportSnapshot, error) {
@@ -77,7 +81,8 @@ func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *e
 	if !SamePackOffer(*offer, current) || offer.FullSeason && len(evaluation.ByNumber) != len(offer.Targets) {
 		return nil, ErrPackStale
 	}
-	if err := validateTVPackImportDecision(ctx, catalog, row, evaluation); err != nil {
+	decision, err := validateTVPackImportDecision(ctx, catalog, row, evaluation)
+	if err != nil {
 		return nil, err
 	}
 	slot, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(pack.TitleSlotID)).WithRootFolder().WithTitle().WithSlotDefinition().Only(ctx)
@@ -119,7 +124,7 @@ func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *e
 	if kind := slot.Edges.Title.SeriesType; kind != nil {
 		seriesType = naming.SeriesType(*kind)
 	}
-	snapshot := &PackImportSnapshot{root: root, gains: make(map[int64]*ent.ItemSlot)}
+	snapshot := &PackImportSnapshot{root: root, gains: make(map[int64]*ent.ItemSlot), refused: make(map[int64]string), replaces: make(map[int64][]int64), oldQuality: make(map[int64]string), settled: make(map[int64]bool)}
 	snapshot.current = tvimportplan.Snapshot{
 		Series:   naming.Series{Type: seriesType, Title: series.Title, Year: valueOf(series.Year)},
 		SeasonID: pack.SeasonID, Season: offer.SeasonNumber, TitleSlotID: slot.ID,
@@ -177,7 +182,7 @@ func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *e
 		})
 	}
 	snapshot.auth = tvimportplan.Authorization{
-		ReleaseTitle: row.ReleaseTitle, TitleSlotID: slot.ID, SeasonID: pack.SeasonID, Season: offer.SeasonNumber,
+		ReleaseTitle: row.ReleaseTitle, SkipMixedGain: true, TitleSlotID: slot.ID, SeasonID: pack.SeasonID, Season: offer.SeasonNumber,
 	}
 	// The offer lists every covered episode; only the gain episodes are the
 	// Download's targets (D30), and files of the others are skipped.
@@ -198,6 +203,22 @@ func (work PackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *e
 		if target.Gain {
 			snapshot.auth.Gain = append(snapshot.auth.Gain, targetSlot.ItemID)
 			snapshot.gains[targetSlot.ItemID] = targetSlot
+			snapshot.replaces[targetSlot.ID] = evaluation.packFileIDs(target.Episode)
+			for _, holder := range episode.Incumbents {
+				if holder.Kind == evaluate.File {
+					id, _ := strconv.ParseInt(holder.ID, 10, 64)
+					snapshot.oldQuality[id] = holder.Quality.Quality
+				}
+			}
+			if code := decision.GainRefusals[target.Episode]; code != "" {
+				snapshot.refused[targetSlot.ID] = string(code)
+			}
+		}
+	}
+	for _, target := range row.Edges.Targets {
+		if target.Outcome == downloadtarget.OutcomeRejected {
+			snapshot.settled[target.ItemSlotID] = true
+			snapshot.refused[target.ItemSlotID] = valueOf(target.Reason)
 		}
 	}
 	return snapshot, nil
@@ -263,19 +284,19 @@ func (s *Search) rebaseReservedPack(ctx context.Context, client *ent.Client, eva
 
 // Re-evaluate with the current profile and blocklist. A file recorded by
 // this pack is ignored only as an incumbent of its own authorized slots.
-func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row *ent.Download, current *SeasonEvaluation) error {
+func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row *ent.Download, current *SeasonEvaluation) (evaluate.Decision, error) {
 	pack := row.Edges.TvPack
 	source, err := managed.ReadIndexer(ctx, catalog, valueOf(row.IndexerID))
 	if err != nil {
-		return err
+		return evaluate.Decision{}, err
 	}
 	link, err := SafeNZBURL(source, row.NzbURL)
 	if err != nil || link != row.NzbURL || !PackIndexerEnabled(ctx, source) || managed.ManagedResultIndexer(row.ReleaseID) != source.ID {
-		return ErrPackStale
+		return evaluate.Decision{}, ErrPackStale
 	}
 	journal, err := ReadPackJournal(ctx, catalog, row.ID)
 	if err != nil {
-		return err
+		return evaluate.Decision{}, err
 	}
 	for _, op := range journal {
 		if op.FileID == nil {
@@ -286,7 +307,7 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 			continue
 		}
 		if err != nil {
-			return err
+			return evaluate.Decision{}, err
 		}
 		if file.RootFolderID != pack.RootFolderID || valueOf(file.TitleSlotID) != pack.TitleSlotID ||
 			file.Path != op.LibraryPath || valueOf(file.Sha256) != op.Sha256 {
@@ -303,18 +324,22 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 		}
 	}
 	offer := pack.OfferSnapshot
-	if offer.DroppedAtGrab {
-		current.limitPackGains(offer, false)
-	}
+	current.limitPackGains(offer, true)
+	current.Target.Season.Importing = true
 	decision := current.Evaluate(ctx, source, packEvaluationRelease(model.Release{
 		ID: row.ReleaseID, Title: row.ReleaseTitle, SizeBytes: valueOf(row.ReleaseSizeBytes),
 		Protocol: model.ProtocolUsenet, NZBURL: link, Metadata: row.ReleaseMetadata, TVPack: offer,
 	}, source))
-	fresh := current.PackOffer(decision)
-	if decision.ReleaseID != row.ReleaseID || fresh == nil || !SamePackOffer(*offer, *fresh) {
-		return ErrPackStale
+	if decision.ReleaseID != row.ReleaseID || decision.Verdict != evaluate.Accept ||
+		decision.FullSeason != offer.FullSeason || len(decision.Episodes) != len(offer.Targets) {
+		return evaluate.Decision{}, ErrPackStale
 	}
-	return nil
+	for _, target := range offer.Targets {
+		if !slices.Contains(decision.Episodes, target.Episode) {
+			return evaluate.Decision{}, ErrPackStale
+		}
+	}
+	return decision, nil
 }
 
 // MatchesPackReservation checks a pack Download (read with downloadrow.ReadTVPack)
@@ -335,24 +360,6 @@ func MatchesPackReservation(row *ent.Download) bool {
 	return offer.RootID == pack.RootFolderID && offer.Path == pack.PlacementPath &&
 		offer.TitleSlotID == pack.TitleSlotID && offer.SeasonID == pack.SeasonID && offer.FullSeason == pack.FullSeason &&
 		len(gains) > 0 && slices.Equal(gains, targets)
-}
-
-func (snapshot *PackImportSnapshot) missing(ctx context.Context, catalog *ent.Client, ids []int64) error {
-	for _, slot := range snapshot.gains {
-		if slices.Contains(ids, slot.ID) && slot.Coverage != itemslot.CoverageNone {
-			return tvcatalog.ErrTVImportSlotCovered
-		}
-	}
-	// A link can exist while coverage is stale or the incumbent is missing
-	// on disk. Keep both the link and the original file record.
-	linked, err := catalog.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(ids...)).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if linked {
-		return tvcatalog.ErrTVImportSlotCovered
-	}
-	return nil
 }
 
 func listPackPayload(ctx context.Context, roots PackFiles, directory string) ([]tvimportplan.Entry, error) {

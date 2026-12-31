@@ -261,7 +261,7 @@ func TestTVPackClaimRefusesCoveredGain(t *testing.T) {
 			SetPath("Season 01/Existing episode.mkv").SetSizeBytes(1024).SaveX(ctx)
 		db.Catalog.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(db.first.ID).ExecX(ctx)
 		// The file link is authoritative even before coverage is refreshed.
-		if _, err := db.claimPack(ctx, release); !errors.Is(err, ErrTVPackCoveredGain) {
+		if _, err := db.claimPack(ctx, release); !errors.Is(err, ErrTVPackFilesChanged) {
 			t.Fatalf("covered gain claim: %v", err)
 		}
 		if db.Catalog.Download.Query().ExistX(ctx) {

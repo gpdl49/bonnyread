@@ -2,7 +2,6 @@ package tv
 
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation"
-	tvcatalog "github.com/gpdl49/bonnyread/internal/kinds/tv/catalog"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/managed"
@@ -43,9 +42,6 @@ func (s *Search) commitTVPackGrab(ctx context.Context, tx *store.Tx, snapshot *S
 	})
 	if errors.Is(err, ErrPackTargetsChanged) {
 		return nil, "IncumbentChanged", nil
-	}
-	if errors.Is(err, tvcatalog.ErrTVPackCoveredGain) {
-		return nil, tvcatalog.TVPackCoveredGain, nil
 	}
 	if code, err := ClaimRefusal(err, true); code != "" || err != nil {
 		return nil, code, err

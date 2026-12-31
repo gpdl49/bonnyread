@@ -93,9 +93,6 @@ func (PackEvidence) VerifyImportedPack(ctx context.Context, catalog *ent.Client,
 	if err != nil {
 		return err
 	}
-	if len(journal) == 0 {
-		return placement.ErrConflict
-	}
 	targets, err := row.QueryTargets().All(ctx)
 	if err != nil {
 		return err
@@ -105,7 +102,9 @@ func (PackEvidence) VerifyImportedPack(ctx context.Context, catalog *ent.Client,
 	}
 	expected := make(map[int64]*ent.DownloadTarget, len(targets))
 	for _, target := range targets {
-		expected[target.ItemSlotID] = target
+		if target.Outcome != downloadtarget.OutcomeRejected {
+			expected[target.ItemSlotID] = target
+		}
 	}
 	root, err := catalog.RootFolder.Get(ctx, pack.RootFolderID)
 	if ent.IsNotFound(err) {

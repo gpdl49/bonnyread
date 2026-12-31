@@ -41,6 +41,12 @@ A release was grabbed.
 | `data.pack.episodes[].result` | string | Episode outcome in plain words. |
 | `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
 | `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 
 Default subject: `Grabbed: {{data.releaseTitle}}`
 
@@ -83,6 +89,12 @@ A download failed.
 | `data.pack.episodes[].result` | string | Episode outcome in plain words. |
 | `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
 | `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 
 Default subject: `Download failed: {{data.releaseTitle}}`
 
@@ -125,6 +137,12 @@ A download needs manual intervention.
 | `data.pack.episodes[].result` | string | Episode outcome in plain words. |
 | `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
 | `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 
 Default subject: `Download needs attention: {{data.releaseTitle}}`
 
@@ -167,6 +185,12 @@ A download policy condition needs attention.
 | `data.pack.episodes[].result` | string | Episode outcome in plain words. |
 | `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
 | `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 | `data.condition` | string | The download policy condition that holds (DLD-057). |
 
 Default subject: `Download condition: {{data.condition}}: {{data.releaseTitle}}`
@@ -210,6 +234,12 @@ A media file was imported.
 | `data.pack.episodes[].result` | string | Episode outcome in plain words. |
 | `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
 | `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 | `data.file` | object | The imported media file. |
 | `data.file.id` | string | Media file ID. |
 | `data.file.rootId` | string | Root folder ID. |
@@ -265,6 +295,12 @@ A download was imported.
 | `data.pack.episodes[].result` | string | Episode outcome in plain words. |
 | `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
 | `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 
 Default subject: `Download imported: {{data.releaseTitle}}`
 
@@ -557,6 +593,12 @@ Extracting a completed download failed.
 | `data.pack.episodes[].result` | string | Episode outcome in plain words. |
 | `data.pack.episodes[].reasonCode` | string | Typed reason for an episode that was not imported. |
 | `data.pack.episodes[].reasonText` | string | Display text for the episode reason. |
+| `data.pack.episodes[].replacements` | list | Files replaced for this episode. |
+| `data.pack.episodes[].replacements[].rootId` | string | Old root folder ID. |
+| `data.pack.episodes[].replacements[].path` | string | Old path relative to the root folder. |
+| `data.pack.episodes[].replacements[].quality` | string | Old file quality. |
+| `data.pack.episodes[].replacements[].newRootId` | string | New root folder ID. |
+| `data.pack.episodes[].replacements[].newPath` | string | New path relative to the root folder. |
 
 Default subject: `Extraction failed: {{data.releaseTitle}}`
 
